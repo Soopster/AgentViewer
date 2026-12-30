@@ -1,11 +1,6 @@
 // Reuse the caller's unchanged objects. Suffix deliveries avoid cloning those
 // objects across the worker boundary; full deliveries remain safe on cache miss.
-export function restoreDeliveredPrefix<T>(
-  previous: T[] | undefined,
-  fresh: T[],
-  prefix: number,
-  suffixOnly = false,
-): T[] {
+export function restoreDeliveredPrefix<T>(previous: T[] | undefined, fresh: T[], prefix: number, suffixOnly = false): T[] {
   if (suffixOnly) {
     if (!previous || !Number.isInteger(prefix) || prefix < 0 || prefix > previous.length) {
       throw new Error('Invalid transcript delivery prefix')

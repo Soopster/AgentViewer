@@ -63,7 +63,11 @@ function compareRevision(left: string, right: string): number {
 
 const runBrowserExclusive: WebComposerQueueExclusive = async (name, task) => {
   let locks: LockManager | undefined
-  try { locks = typeof navigator === 'undefined' ? undefined : navigator.locks } catch { locks = undefined }
+  try {
+    locks = typeof navigator === 'undefined' ? undefined : navigator.locks
+  } catch {
+    locks = undefined
+  }
   if (!locks) return task()
   return locks.request(name, { mode: 'exclusive' }, task)
 }
@@ -238,11 +242,7 @@ export class WebComposerQueueStore<T> {
   commit(entries: T[]): QueueCommit {
     this.revisionCounter += 1
     const hydratedRevisionTime = Number.parseInt(this.currentRevision.slice(0, 13), 10)
-    this.lastRevisionTime = Math.max(
-      this.lastRevisionTime,
-      Number.isFinite(hydratedRevisionTime) ? hydratedRevisionTime : 0,
-      this.now(),
-    )
+    this.lastRevisionTime = Math.max(this.lastRevisionTime, Number.isFinite(hydratedRevisionTime) ? hydratedRevisionTime : 0, this.now())
     const revision = `${String(this.lastRevisionTime).padStart(13, '0')}:${this.origin}:${String(this.revisionCounter).padStart(8, '0')}`
     const inline = this.shouldInline(entries)
     const snapshot: WebComposerQueueSnapshot<T> = { version: 2, revision, external: !inline, entries }
@@ -260,16 +260,24 @@ export class WebComposerQueueStore<T> {
     const write = this.writeChain
       .catch(() => {})
       .then(() => this.asyncStore!.write({ ...snapshot, external: false }))
-      .then(() => { asyncWriteSucceeded = true })
+      .then(() => {
+        asyncWriteSucceeded = true
+      })
     this.writeChain = write
-    const settled = write.then<WebComposerQueueDurability>(() => {
-      if (this.currentRevision === revision) this.currentExternal = false
-      return 'durable'
-    }).catch<WebComposerQueueDurability>(() => localDurable && inline ? 'durable' : 'memory-only')
+    const settled = write
+      .then<WebComposerQueueDurability>(() => {
+        if (this.currentRevision === revision) this.currentExternal = false
+        return 'durable'
+      })
+      .catch<WebComposerQueueDurability>(() => (localDurable && inline ? 'durable' : 'memory-only'))
     const durability = localDurable && inline ? 'durable' : 'saving'
     void settled.finally(() => {
       if (!asyncWriteSucceeded) return
-      try { this.localStorage?.removeItem(LEGACY_LOCAL_KEY) } catch { /* best-effort migration cleanup */ }
+      try {
+        this.localStorage?.removeItem(LEGACY_LOCAL_KEY)
+      } catch {
+        /* best-effort migration cleanup */
+      }
     })
     return { durability, settled }
   }
@@ -314,12 +322,16 @@ export class WebComposerQueueStore<T> {
     try {
       const local = parseStoredSnapshot(this.localStorage?.getItem(LOCAL_KEY) ?? null, this.isEntry)
       if (local) candidates.push(local)
-    } catch { /* storage may be unavailable */ }
+    } catch {
+      /* storage may be unavailable */
+    }
     if (this.asyncStore) {
       try {
         const stored = normalizeSnapshot(await this.asyncStore.read(), this.isEntry)
         if (stored) candidates.push(stored)
-      } catch { /* the local or in-memory snapshot can still be authoritative */ }
+      } catch {
+        /* the local or in-memory snapshot can still be authoritative */
+      }
     }
     let latest: WebComposerQueueSnapshot<T> | null = null
     for (const candidate of candidates) {

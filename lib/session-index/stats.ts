@@ -56,14 +56,21 @@ export async function queryIndexStats(db: SqliteDatabase, sessions: PersistedSes
     stats.lastIndexedAt = stats.lastIndexedAt === null ? session.indexedAt : Math.max(stats.lastIndexedAt, session.indexedAt)
   }
 
-  for (const chunk of chunkArray(sessions.map((session) => session.key), 500)) {
+  for (const chunk of chunkArray(
+    sessions.map((session) => session.key),
+    500,
+  )) {
     const placeholders = chunk.map(() => '?').join(', ')
-    const rows = db.prepare(`
+    const rows = db
+      .prepare(
+        `
       SELECT name, COUNT(*) AS count
       FROM message_tools
       WHERE session_key IN (${placeholders})
       GROUP BY name
-    `).all(...chunk) as Row[]
+    `,
+      )
+      .all(...chunk) as Row[]
     for (const row of rows) {
       const name = optionalString(row.name)
       if (!name) continue

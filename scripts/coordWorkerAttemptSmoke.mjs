@@ -15,7 +15,9 @@ const mode = path.join(root, 'mode')
 await writeFile(count, '0')
 await writeFile(mode, 'hang')
 const provider = path.join(root, 'provider.mjs')
-await writeFile(provider, `#!/usr/bin/env node
+await writeFile(
+  provider,
+  `#!/usr/bin/env node
 import { readFileSync, writeFileSync } from 'node:fs'
 const count = ${JSON.stringify(count)}
 writeFileSync(count, String(Number(readFileSync(count, 'utf8')) + 1))
@@ -23,7 +25,8 @@ const mode = readFileSync(${JSON.stringify(mode)}, 'utf8')
 if (mode === 'silent') process.exit(0)
 console.log(JSON.stringify({ type: 'thread.started', thread_id: 'retained-native-session' }))
 if (mode === 'hang') setInterval(() => {}, 1000)
-`)
+`,
+)
 await chmod(provider, 0o700)
 const actions = []
 const daemon = createServer(async (request, response) => {
@@ -33,9 +36,16 @@ const daemon = createServer(async (request, response) => {
   actions.push(body.action)
   response.setHeader('Content-Type', 'application/json')
   const snapshot = { run: { id: 'attempt-run', status: 'running' }, agents: [], tasks: [], locks: [], messages: [], events: [] }
-  response.end(JSON.stringify(body.action === 'join_run' || body.action === 'resume'
-    ? { participant: { runId: 'attempt-run', agentId: 'worker', name: 'worker', role: 'teammate', token: 'fixture-token', provider: 'codex', cwd: root }, snapshot }
-    : { snapshot, actionable: { myTask: { id: 'owned-task', status: 'in_progress', planState: 'approved' }, inboxCount: 0 }, cursor: 'cursor' }))
+  response.end(
+    JSON.stringify(
+      body.action === 'join_run' || body.action === 'resume'
+        ? {
+            participant: { runId: 'attempt-run', agentId: 'worker', name: 'worker', role: 'teammate', token: 'fixture-token', provider: 'codex', cwd: root },
+            snapshot,
+          }
+        : { snapshot, actionable: { myTask: { id: 'owned-task', status: 'in_progress', planState: 'approved' }, inboxCount: 0 }, cursor: 'cursor' },
+    ),
+  )
 })
 daemon.listen(0, '127.0.0.1')
 await once(daemon, 'listening')
@@ -50,9 +60,12 @@ const launch = (args, entry = worker) => {
   children.push(child)
   return child
 }
-const exited = child => new Promise(resolve => child.once('exit', code => resolve(code)))
-const until = async check => {
-  for (let i = 0; i < 500; i++) { if (await check()) return; await new Promise(resolve => setTimeout(resolve, 10)) }
+const exited = (child) => new Promise((resolve) => child.once('exit', (code) => resolve(code)))
+const until = async (check) => {
+  for (let i = 0; i < 500; i++) {
+    if (await check()) return
+    await new Promise((resolve) => setTimeout(resolve, 10))
+  }
   assert.fail('worker attempt did not reach expected state')
 }
 let providerPid
@@ -63,7 +76,9 @@ try {
       const state = JSON.parse(await readFile(identity, 'utf8'))
       providerPid = state.providerAttempt?.pid
       return providerPid && state.providerSessionId === 'retained-native-session'
-    } catch { return false }
+    } catch {
+      return false
+    }
   })
   const original = JSON.parse(await readFile(identity, 'utf8')).providerAttempt
   const stopped = exited(initial)
@@ -89,7 +104,7 @@ try {
   assert.equal(await exited(recovered), 0)
   assert.equal(await readFile(count, 'utf8'), '2', 'exact explicit reconciliation permits one provider turn')
   const record = JSON.parse(await readFile(workerRecordPath(identity), 'utf8'))
-  assert.equal(record.providerAttempts.find(attempt => attempt.id === original.id).state, 'reconciled')
+  assert.equal(record.providerAttempts.find((attempt) => attempt.id === original.id).state, 'reconciled')
   assert.equal(record.providerAttempt.state, 'closed')
   assert.equal(record.providerAttempt.sessionId, 'retained-native-session')
   assert.equal(record.providerAttempt.providerInstanceId, null, 'unobserved provider account remains unknown')
@@ -108,9 +123,14 @@ try {
   const rejected = launch(['--identity', identity, '--attach', attach])
   assert.equal(await exited(rejected), 1)
   assert.equal(await readFile(count, 'utf8'), '3', 'silent success must never trigger an automatic replay')
-  console.log('Worker attempts passed: killed supervisor retains a live detached child; default/provider-change/pinned restarts refuse duplicates, stale pins reject, exact post-stop reconciliation starts one turn and preserves history/session.')
+  console.log(
+    'Worker attempts passed: killed supervisor retains a live detached child; default/provider-change/pinned restarts refuse duplicates, stale pins reject, exact post-stop reconciliation starts one turn and preserves history/session.',
+  )
 } finally {
   for (const child of children) if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL')
-  if (providerPid && processAlive(providerPid)) try { process.kill(providerPid, 'SIGKILL') } catch {}
+  if (providerPid && processAlive(providerPid))
+    try {
+      process.kill(providerPid, 'SIGKILL')
+    } catch {}
   daemon.close()
 }

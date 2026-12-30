@@ -11,7 +11,16 @@ import { isLightThemeMode } from '../themes'
 const PROVIDER_OPTION_ROWS = 2
 const PROVIDER_VIEWPORT_ROWS = 10
 
-export function ProviderMenuOverlay({ themeMode, theme, close, presentationFocusMode, options, selected, choose, width }: {
+export function ProviderMenuOverlay({
+  themeMode,
+  theme,
+  close,
+  presentationFocusMode,
+  options,
+  selected,
+  choose,
+  width,
+}: {
   themeMode: TuiThemeMode
   theme: TuiThemePalette
   close: () => void
@@ -27,9 +36,8 @@ export function ProviderMenuOverlay({ themeMode, theme, close, presentationFocus
   const chip = renderer.root.findDescendantById('sidebar-provider-badge')
   // The overlay is positioned within the content row, whose top is the rail's; the chip's x/y are screen cells.
   const rail = chip ? renderer.root.findDescendantById('session-rail') : undefined
-  const providerMenuPlacement = chip && rail
-    ? { top: chip.y - rail.y + 1, left: Math.max(0, Math.min(chip.x, width - 34)) }
-    : { top: presentationFocusMode ? 1 : 3, right: 2 }
+  const providerMenuPlacement =
+    chip && rail ? { top: chip.y - rail.y + 1, left: Math.max(0, Math.min(chip.x, width - 34)) } : { top: presentationFocusMode ? 1 : 3, right: 2 }
   const pickProvider = (option: SelectOption | undefined) => {
     const [nextProvider, nextInstanceId] = String(option?.value ?? '').split('|') as [ProviderSelection | '', string | undefined]
     if (nextProvider) void choose(nextProvider, null, nextInstanceId ?? null)
@@ -50,8 +58,19 @@ export function ProviderMenuOverlay({ themeMode, theme, close, presentationFocus
   return (
     <>
       {/* A press anywhere else closes the menu. Same layer as the menu: one lower would be under the scrim. */}
-      <box id="provider-picker-backdrop" position="absolute" top={0} left={0} width="100%" height="100%" zIndex={MODAL_CONTENT_Z_INDEX}
-        onMouseDown={event => { event.stopPropagation(); close() }} />
+      <box
+        id="provider-picker-backdrop"
+        position="absolute"
+        top={0}
+        left={0}
+        width="100%"
+        height="100%"
+        zIndex={MODAL_CONTENT_Z_INDEX}
+        onMouseDown={(event) => {
+          event.stopPropagation()
+          close()
+        }}
+      />
       <box
         id="provider-picker"
         position="absolute"

@@ -38,16 +38,14 @@ export function useIndexedMessageSearch({ open, query: deferredQuery, includeWor
       params.set('provider', 'all')
       params.set('includeWorktrees', String(includeWorktrees))
       params.set('messagesOnly', '1')
-      const searchDir = scopeMode === 'project'
-        ? selectedProjectDir ?? selectedSessionCwd
-        : undefined
+      const searchDir = scopeMode === 'project' ? (selectedProjectDir ?? selectedSessionCwd) : undefined
       if (searchDir) params.set('dir', searchDir)
 
       try {
         const response = await fetch(`/api/session-index/search?${params.toString()}`, {
           signal: controller.signal,
         })
-        const data = await response.json() as IndexedSearchResponse & { error?: string }
+        const data = (await response.json()) as IndexedSearchResponse & { error?: string }
         if (!response.ok || data.error) throw new Error(data.error ?? `HTTP ${response.status}`)
         setIndexedResults(data.results ?? [])
       } catch (err) {
@@ -74,7 +72,7 @@ export function useIndexedMessageSearch({ open, query: deferredQuery, includeWor
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ provider: 'all', includeWorktrees: true }),
       })
-      const data = await response.json() as IndexRebuildResponse & { error?: string }
+      const data = (await response.json()) as IndexRebuildResponse & { error?: string }
       if (!response.ok || data.error) throw new Error(data.error ?? `HTTP ${response.status}`)
       const errorCount = data.errors?.length ?? 0
       setIndexedResults([])

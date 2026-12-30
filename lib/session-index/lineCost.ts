@@ -30,14 +30,20 @@ function chunks<T>(items: T[]): T[][] {
 }
 
 export async function querySessionCwds(readRows: IndexReader): Promise<IndexedSessionCwd[]> {
-  const rows = await readRows('SELECT key, provider, session_id, cwd, title, custom_title FROM sessions WHERE cwd IS NOT NULL AND cwd != \'\'', [])
+  const rows = await readRows("SELECT key, provider, session_id, cwd, title, custom_title FROM sessions WHERE cwd IS NOT NULL AND cwd != ''", [])
   const sessions: IndexedSessionCwd[] = []
   for (const row of rows) {
     const provider = optionalString(row.provider)
     const key = optionalString(row.key)
     const cwd = optionalString(row.cwd)
     if (!provider || !isAgentProvider(provider) || !key || !cwd) continue
-    sessions.push({ key, provider, sessionId: optionalString(row.session_id) ?? '', cwd, title: optionalString(row.custom_title) || optionalString(row.title) || null })
+    sessions.push({
+      key,
+      provider,
+      sessionId: optionalString(row.session_id) ?? '',
+      cwd,
+      title: optionalString(row.custom_title) || optionalString(row.title) || null,
+    })
   }
   return sessions
 }
@@ -46,12 +52,15 @@ export async function querySessionCwds(readRows: IndexReader): Promise<IndexedSe
 export async function queryUsageRowsForSessions(readRows: IndexReader, sessionKeys: string[]): Promise<UsageRow[]> {
   const out: UsageRow[] = []
   for (const chunk of chunks(sessionKeys)) {
-    const rows = await readRows(`
+    const rows = await readRows(
+      `
       SELECT session_key, uuid, is_prompt, model, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens
       FROM messages
       WHERE session_key IN (${chunk.map(() => '?').join(', ')})
       ORDER BY session_key, COALESCE(timestamp_ms, 0), rowid
-    `, chunk)
+    `,
+      chunk,
+    )
     for (const row of rows) {
       const sessionKey = optionalString(row.session_key)
       const uuid = optionalString(row.uuid)
@@ -74,12 +83,15 @@ export async function queryUsageRowsForSessions(readRows: IndexReader, sessionKe
 export async function queryFileEditsForSessions(readRows: IndexReader, sessionKeys: string[]): Promise<PersistedFileEditRecord[]> {
   const out: PersistedFileEditRecord[] = []
   for (const chunk of chunks(sessionKeys)) {
-    const rows = await readRows(`
+    const rows = await readRows(
+      `
       SELECT fe.*, s.title AS session_title, s.custom_title AS session_custom_title, s.cwd AS session_cwd
       FROM file_edits fe LEFT JOIN sessions s ON s.key = fe.session_key
       WHERE fe.session_key IN (${chunk.map(() => '?').join(', ')})
       ORDER BY COALESCE(fe.timestamp_ms, 0) ASC, fe.id ASC
-    `, chunk)
+    `,
+      chunk,
+    )
     for (const row of rows) {
       const record = rowToFileEditRecord(row)
       if (record) out.push(record)

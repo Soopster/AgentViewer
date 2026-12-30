@@ -7,8 +7,16 @@ const keys = Array.from({ length: 1000 }, (_, i) => String(i))
 function project(start: number, directory = keys) {
   const resident = { start, end: start + 20 }
   const cards: TuiTranscriptCard[] = directory.map((key, i) => ({
-    key, role: 'assistant', label: '', category: 'technical', autoFold: false,
-    compactSummary: '', lines: [], expandedLines: [], searchText: '', searchHaystackLower: '',
+    key,
+    role: 'assistant',
+    label: '',
+    category: 'technical',
+    autoFold: false,
+    compactSummary: '',
+    lines: [],
+    expandedLines: [],
+    searchText: '',
+    searchHaystackLower: '',
     markdownContent: i >= start && i < resident.end ? 'a'.repeat(250) : '',
   }))
   linkScrollbackPositions(cards, directory, start, cards.slice(start, resident.end))
@@ -16,9 +24,18 @@ function project(start: number, directory = keys) {
 }
 let visits = 0
 const options = {
-  measuredHeights: new Map(), cardExpanded: () => { visits++; return true },
-  width: 90, gap: 1, expanded: new Set<string>(), policy: 'scrollback',
-  opened: new Set<string>(), folded: new Set<string>(), previous: null,
+  measuredHeights: new Map(),
+  cardExpanded: () => {
+    visits++
+    return true
+  },
+  width: 90,
+  gap: 1,
+  expanded: new Set<string>(),
+  policy: 'scrollback',
+  opened: new Set<string>(),
+  folded: new Set<string>(),
+  previous: null,
 }
 const first = layoutTranscript({ ...options, ...project(100) })
 assert.ok(first.page)
@@ -31,8 +48,14 @@ const fresh = layoutTranscript({ ...next, previous: null })
 for (let i = 0; i <= keys.length; i++) assert.equal(moved.rows.offset(i), fresh.rows.offset(i))
 moved.rows.update(110, 999)
 assert.equal(first.rows.total, original, 'native measurement cannot change the prior snapshot')
-for (const change of [{ width: 50 }, { gap: 0 }, { policy: 'expanded' }, { opened: new Set(['50']) },
-  { folded: new Set(['70']) }, project(110, keys.slice())]) {
+for (const change of [
+  { width: 50 },
+  { gap: 0 },
+  { policy: 'expanded' },
+  { opened: new Set(['50']) },
+  { folded: new Set(['70']) },
+  project(110, keys.slice()),
+]) {
   visits = 0
   layoutTranscript({ ...next, ...change })
   assert.equal(visits, keys.length, 'incompatible page must rebuild')

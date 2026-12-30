@@ -16,7 +16,19 @@ export const TranscriptViewportContext = createContext<RefObject<ScrollBoxRender
  * extent, while only visible blocks/rows and overscan own native renderables.
  * Measurement keys include document geometry (e.g. width and diff layout).
  */
-export function VirtualTranscriptRows<Row>({ pushDownAt = -1, rows, rowKey, estimateHeight, geometryKey, renderRow, revealRef, jumpKey, documentKey = '', threshold = 160, overscanRows }: {
+export function VirtualTranscriptRows<Row>({
+  pushDownAt = -1,
+  rows,
+  rowKey,
+  estimateHeight,
+  geometryKey,
+  renderRow,
+  revealRef,
+  jumpKey,
+  documentKey = '',
+  threshold = 160,
+  overscanRows,
+}: {
   /** Give spare viewport rows to the gap before this group, outside measured rows. */
   pushDownAt?: number
   rows: readonly Row[]
@@ -48,7 +60,9 @@ export function VirtualTranscriptRows<Row>({ pushDownAt = -1, rows, rowKey, esti
     })
     return { keys, index: new RowHeightIndex(heights), measurements: { key: geometryKey, heights: retained } }
   }, [rows, geometryKey])
-  useLayoutEffect(() => { measurements.current = model.measurements }, [model])
+  useLayoutEffect(() => {
+    measurements.current = model.measurements
+  }, [model])
   const virtual = Boolean(viewport && rows.length > threshold)
   const [range, setRange] = useState(() => model.index.window(0, viewport?.current?.viewport.height || 24, overscanRows))
   const currentRange = useRef(range)
@@ -64,14 +78,18 @@ export function VirtualTranscriptRows<Row>({ pushDownAt = -1, rows, rowKey, esti
     let relativeTop = sb.scrollTop - (block.y - sb.content.y)
     const request = restoring?.current
     if (request && (restoreLookup.current?.id !== request.id || restoreLookup.current.model !== model)) {
-      restoreLookup.current = { id: request.id, model, index: model.keys.findIndex(key => idForKey(key) === request.id) }
+      restoreLookup.current = { id: request.id, model, index: model.keys.findIndex((key) => idForKey(key) === request.id) }
     }
     if (request && (restoreLookup.current?.index ?? -1) >= 0) {
       relativeTop = model.index.offset(restoreLookup.current!.index) - request.offset
       const top = block.y - sb.content.y + relativeTop
       if (!syncing.current && Math.abs(sb.scrollTop - top) > 0.5) {
         syncing.current = true
-        try { sb.scrollTo(top) } finally { syncing.current = false }
+        try {
+          sb.scrollTo(top)
+        } finally {
+          syncing.current = false
+        }
       }
     }
     // A block measured shorter than its estimate is laid out before the view follows it up. Until then the
@@ -82,9 +100,10 @@ export function VirtualTranscriptRows<Row>({ pushDownAt = -1, rows, rowKey, esti
       if (last) relativeTop = Math.min(relativeTop, last.y + last.height - block.y - block.height + model.index.total - sb.viewport.height)
     }
     // A far-offscreen block needs one placeholder, not a window at either end.
-    const next = relativeTop + sb.viewport.height < -sb.viewport.height || relativeTop > model.index.total + sb.viewport.height
-      ? { start: 0, end: 0, before: 0, after: model.index.total }
-      : model.index.window(relativeTop, sb.viewport.height, overscanRows)
+    const next =
+      relativeTop + sb.viewport.height < -sb.viewport.height || relativeTop > model.index.total + sb.viewport.height
+        ? { start: 0, end: 0, before: 0, after: model.index.total }
+        : model.index.window(relativeTop, sb.viewport.height, overscanRows)
     const previous = currentRange.current
     if (previous.start !== next.start || previous.end !== next.end || previous.before !== next.before || previous.after !== next.after) {
       currentRange.current = next
@@ -116,27 +135,37 @@ export function VirtualTranscriptRows<Row>({ pushDownAt = -1, rows, rowKey, esti
     // The layout event comes before the new sizes can be read: measured there, every height is the one of the
     // layout before, and the last layout is never measured at all.
     let changed = false
-    const unsubscribeLayout = subscribeTranscriptEvent(renderer.root, LayoutEvents.LAYOUT_CHANGED, () => { changed = true })
+    const unsubscribeLayout = subscribeTranscriptEvent(renderer.root, LayoutEvents.LAYOUT_CHANGED, () => {
+      changed = true
+    })
     const unsubscribeFrame = subscribeTranscriptEvent(renderer, CliRenderEvents.FRAME, () => {
       if (!changed) return
       changed = false
       measure()
     })
     sync()
-    return () => { bar?.off('change', sync); unsubscribeLayout(); unsubscribeFrame() }
+    return () => {
+      bar?.off('change', sync)
+      unsubscribeLayout()
+      unsubscribeFrame()
+    }
   }, [viewport, renderer, virtual, visible, model, sync])
   // A keyboard jump can target a row that has no native child yet.
-  React.useImperativeHandle(revealRef, () => (position, includePrevious, align) => {
-    const sb = viewport?.current
-    const block = root.current
-    if (!sb || !block || position < 0 || position >= rows.length) return
-    const origin = block.y - sb.content.y
-    const bottom = origin + model.index.offset(position + 1)
-    const top = origin + model.index.offset(includePrevious ? Math.max(0, position - 1) : position)
-    if (align === 'start' || top < sb.scrollTop) sb.scrollTo(top)
-    else if (bottom > sb.scrollTop + sb.viewport.height) sb.scrollTo(bottom - sb.viewport.height)
-    sync()
-  }, [model, viewport, rows.length, sync])
+  React.useImperativeHandle(
+    revealRef,
+    () => (position, includePrevious, align) => {
+      const sb = viewport?.current
+      const block = root.current
+      if (!sb || !block || position < 0 || position >= rows.length) return
+      const origin = block.y - sb.content.y
+      const bottom = origin + model.index.offset(position + 1)
+      const top = origin + model.index.offset(includePrevious ? Math.max(0, position - 1) : position)
+      if (align === 'start' || top < sb.scrollTop) sb.scrollTo(top)
+      else if (bottom > sb.scrollTop + sb.viewport.height) sb.scrollTo(bottom - sb.viewport.height)
+      sync()
+    },
+    [model, viewport, rows.length, sync],
+  )
   const lastJump = useRef(jumpKey)
   useEffect(() => {
     if (!virtual || !visible || !jumpKey || jumpKey === lastJump.current) return
@@ -151,19 +180,46 @@ export function VirtualTranscriptRows<Row>({ pushDownAt = -1, rows, rowKey, esti
       sync()
     }
   }, [jumpKey, virtual, visible, model, viewport, sync])
-  if (!virtual) return <>{rows.map((row, index) => <React.Fragment key={model.keys[index]}>{renderRow(row, index)}</React.Fragment>)}</>
+  if (!virtual)
+    return (
+      <>
+        {rows.map((row, index) => (
+          <React.Fragment key={model.keys[index]}>{renderRow(row, index)}</React.Fragment>
+        ))}
+      </>
+    )
   // A new document must not reuse another document's stale range bounds.
   const start = Math.min(range.start, rows.length)
   const end = Math.max(start, Math.min(range.end, rows.length))
-  return <box ref={root} flexDirection="column" flexGrow={pushDownAt >= 0 ? 1 : 0}>
-    {model.index.offset(start) > 0 ? <box height={model.index.offset(start)} flexShrink={0} /> : null}
-    {rows.slice(start, end).map((row, relative) => {
-      const index = start + relative
-      const item = <box key={model.keys[index]} id={idForKey(model.keys[index]!)} ref={node => { if (node) nodes.current.set(index, node); else nodes.current.delete(index) }} flexDirection="column" flexShrink={0}>
-        {renderRow(row, index)}
-      </box>
-      return index === pushDownAt ? <React.Fragment key={model.keys[index]}><box flexGrow={1} />{item}</React.Fragment> : item
-    })}
-    {model.index.total - model.index.offset(end) > 0 ? <box height={model.index.total - model.index.offset(end)} flexShrink={0} /> : null}
-  </box>
+  return (
+    <box ref={root} flexDirection="column" flexGrow={pushDownAt >= 0 ? 1 : 0}>
+      {model.index.offset(start) > 0 ? <box height={model.index.offset(start)} flexShrink={0} /> : null}
+      {rows.slice(start, end).map((row, relative) => {
+        const index = start + relative
+        const item = (
+          <box
+            key={model.keys[index]}
+            id={idForKey(model.keys[index]!)}
+            ref={(node) => {
+              if (node) nodes.current.set(index, node)
+              else nodes.current.delete(index)
+            }}
+            flexDirection="column"
+            flexShrink={0}
+          >
+            {renderRow(row, index)}
+          </box>
+        )
+        return index === pushDownAt ? (
+          <React.Fragment key={model.keys[index]}>
+            <box flexGrow={1} />
+            {item}
+          </React.Fragment>
+        ) : (
+          item
+        )
+      })}
+      {model.index.total - model.index.offset(end) > 0 ? <box height={model.index.total - model.index.offset(end)} flexShrink={0} /> : null}
+    </box>
+  )
 }

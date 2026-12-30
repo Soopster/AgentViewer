@@ -12,7 +12,7 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  const body = await request.json().catch(() => null) as { action?: string; cwd?: string; provider?: string; request?: string; rules?: unknown } | null
+  const body = (await request.json().catch(() => null)) as { action?: string; cwd?: string; provider?: string; request?: string; rules?: unknown } | null
   if (body?.action === 'save-rules') {
     if (!body.cwd || !Array.isArray(body.rules)) return NextResponse.json({ error: 'cwd and rules are required' }, { status: 400 })
     try {

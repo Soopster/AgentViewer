@@ -15,7 +15,9 @@ const entries = new Map<string, Entry>()
 const used = new Set<string>()
 
 /** Something was typed or pressed in it, so it may hold what only it knows. */
-export const noteWindowUsed = (surface: string): void => { used.add(surface) }
+export const noteWindowUsed = (surface: string): void => {
+  used.add(surface)
+}
 
 const resting = (surface: string, entry: Entry) => entry.hidden && !used.has(surface)
 export const hasUnusedHiddenWindows = (): boolean => [...entries].some(([surface, entry]) => resting(surface, entry))
@@ -31,8 +33,15 @@ export function RestingWindow({ surface, visible, children }: { surface: string;
     if (!built || ALWAYS_KEPT.has(kindOf(surface))) return
     const entry: Entry = { hidden: !visible, rest: () => setBuilt(false) }
     entries.set(surface, entry)
-    return () => { if (entries.get(surface) === entry) entries.delete(surface) }
+    return () => {
+      if (entries.get(surface) === entry) entries.delete(surface)
+    }
   }, [surface, visible, built])
-  useLayoutEffect(() => () => { used.delete(surface) }, [surface])
+  useLayoutEffect(
+    () => () => {
+      used.delete(surface)
+    },
+    [surface],
+  )
   return built ? children : null
 }

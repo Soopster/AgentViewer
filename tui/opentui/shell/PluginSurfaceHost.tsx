@@ -112,9 +112,15 @@ export function pluginInstanceId(surfaceId: string, sessionKey: string | null, c
 
 class PluginErrorBoundary extends React.Component<{ onError: (error: Error) => void; children: React.ReactNode }, { failed: boolean }> {
   state = { failed: false }
-  static getDerivedStateFromError() { return { failed: true } }
-  componentDidCatch(error: Error) { this.props.onError(error) }
-  render() { return this.state.failed ? null : this.props.children }
+  static getDerivedStateFromError() {
+    return { failed: true }
+  }
+  componentDidCatch(error: Error) {
+    this.props.onError(error)
+  }
+  render() {
+    return this.state.failed ? null : this.props.children
+  }
 }
 
 function PluginSurface(props: PluginSurfaceHostProps) {
@@ -123,9 +129,11 @@ function PluginSurface(props: PluginSurfaceHostProps) {
   const popupIcons = useTuiPopupIconSet()
   // Keyed by surface: an overlay host handed a different surface (one view's
   // command opening another's) must load that view, not keep the last one. So must one whose workspace was away.
-  return <TuiIconSetContext.Provider value={popupIcons}>
-    {disabled ? <DisabledPluginSurface {...props} /> : <ActivePluginSurface key={`${props.surfaceId}:${visit}`} {...props} />}
-  </TuiIconSetContext.Provider>
+  return (
+    <TuiIconSetContext.Provider value={popupIcons}>
+      {disabled ? <DisabledPluginSurface {...props} /> : <ActivePluginSurface key={`${props.surfaceId}:${visit}`} {...props} />}
+    </TuiIconSetContext.Provider>
+  )
 }
 
 /** Mounted by the root and by every window, whose callbacks are new on each of their renders: without this an
@@ -145,7 +153,12 @@ function DisabledPluginSurface({ surfaceId, theme, onClose, onKeyHandlerReady }:
   return (
     <box id={`plugin-disabled:${surfaceId}`} flexDirection="column" paddingX={1}>
       <text fg={theme.muted}>{surface.title.slice(2)} is turned off.</text>
-      <box flexDirection="row"><text fg={theme.dim} wrapMode="none">{"Turn it on from Plugins in the ⌃K palette · "}</text><KeyHints hint="esc close" theme={theme} /></box>
+      <box flexDirection="row">
+        <text fg={theme.dim} wrapMode="none">
+          {'Turn it on from Plugins in the ⌃K palette · '}
+        </text>
+        <KeyHints hint="esc close" theme={theme} />
+      </box>
     </box>
   )
 }
@@ -174,7 +187,12 @@ function ActivePluginSurface(props: PluginSurfaceHostProps) {
   // Services are resolved for the target, never for whatever is selected now.
   const wantsTranscript = surface.services.includes('session-transcript')
   const selectedDetail = wantsTranscript && sessionKey && sessionKey === selected.key ? selected.read() : null
-  const pinned = usePinnedSessionDetail(wantsTranscript && !loadFailure && !selectedDetail ? session : null, props.density ?? 'balanced', props.showToolCalls ?? true, props.shouldYield ?? NEVER_YIELD)
+  const pinned = usePinnedSessionDetail(
+    wantsTranscript && !loadFailure && !selectedDetail ? session : null,
+    props.density ?? 'balanced',
+    props.showToolCalls ?? true,
+    props.shouldYield ?? NEVER_YIELD,
+  )
   const transcript = selectedDetail ?? pinned.detail
   const transcriptStatus = selectedDetail ? 'ready' : pinned.status
   const wants = (service: PluginServiceId) => surface.services.includes(service) || (surface.optionalServices?.includes(service) ?? false)
@@ -190,53 +208,116 @@ function ActivePluginSurface(props: PluginSurfaceHostProps) {
     return resolvePluginServices<TuiPluginServices>(surface, {
       notifications,
       'time-machine': tuiTimeMachine,
-      'instructions-manager': tuiInstructionsManager, 'project-memory': tuiProjectMemory, 'code-graph': tuiCodeGraph, corrections: tuiCorrections, 'skills-manager': tuiSkillsManager, 'adaptive-ui': tuiAdaptiveUi, 'plan-review': tuiPlanReview, proof: tuiProof, 'model-runs': tuiModelRuns, 'second-opinion': tuiSecondOpinion, advisor: tuiAdvisor, 'focus-mode': tuiFocus, 'open-in-ide': tuiIde,
+      'instructions-manager': tuiInstructionsManager,
+      'project-memory': tuiProjectMemory,
+      'code-graph': tuiCodeGraph,
+      corrections: tuiCorrections,
+      'skills-manager': tuiSkillsManager,
+      'adaptive-ui': tuiAdaptiveUi,
+      'plan-review': tuiPlanReview,
+      proof: tuiProof,
+      'model-runs': tuiModelRuns,
+      'second-opinion': tuiSecondOpinion,
+      advisor: tuiAdvisor,
+      'focus-mode': tuiFocus,
+      'open-in-ide': tuiIde,
       ...offered,
       ...(wantsTranscript ? { 'session-transcript': { detail: transcript, status: transcriptStatus } } : {}),
-      ...(wants('repository') ? { repository: { cwd: repositoryCwd, sessionId: repositorySessionId, ...(repositoryLabel ? { label: repositoryLabel } : {}) } } : {}),
+      ...(wants('repository')
+        ? { repository: { cwd: repositoryCwd, sessionId: repositorySessionId, ...(repositoryLabel ? { label: repositoryLabel } : {}) } }
+        : {}),
       ...(wants('session') ? { session: { session: targetSession } } : {}),
       ...(wants('live-transcript') ? { 'live-transcript': { messages: liveMessages } } : {}),
     })
-  // `wants` reads only the surface, which `surfaceId` names.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [surfaceId, wantsTranscript, transcript, transcriptStatus, repositoryCwd, repositorySessionId, repositoryLabel, offered, targetSession, liveMessages, notifications])
+    // `wants` reads only the surface, which `surfaceId` names.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    surfaceId,
+    wantsTranscript,
+    transcript,
+    transcriptStatus,
+    repositoryCwd,
+    repositorySessionId,
+    repositoryLabel,
+    offered,
+    targetSession,
+    liveMessages,
+    notifications,
+  ])
 
   const { services } = resolved
   const failure = loadFailure ?? resolved.error
-  useEffect(() => { if (failure) recordModDiagnostic(surface.pluginId, `surface:${surfaceId}`, failure) }, [failure, surface.pluginId, surfaceId])
+  useEffect(() => {
+    if (failure) recordModDiagnostic(surface.pluginId, `surface:${surfaceId}`, failure)
+  }, [failure, surface.pluginId, surfaceId])
   useEffect(() => {
     if (View || resolved.error) return undefined
     let live = true
     registry.load(surface.pluginId).then(
-      (module) => { if (live) setView(() => module.views[surfaceId]!) },
-      (error: unknown) => { if (live) setFailure(error instanceof Error ? error : new Error(String(error))) },
+      (module) => {
+        if (live) setView(() => module.views[surfaceId]!)
+      },
+      (error: unknown) => {
+        if (live) setFailure(error instanceof Error ? error : new Error(String(error)))
+      },
     )
-    return () => { live = false }
+    return () => {
+      live = false
+    }
   }, [View, attempt, registry, surface.pluginId, surfaceId, resolved.error])
   const viewKeys = useRef<KeyHandler | null>(null)
-  const retry = useCallback(() => { setFailure(null); setView(null); setAttempt(value => value + 1) }, [])
+  const retry = useCallback(() => {
+    setFailure(null)
+    setView(null)
+    setAttempt((value) => value + 1)
+  }, [])
   const failed = useRef(false)
-  useLayoutEffect(() => { failed.current = failure !== null }, [failure])
-  const hostKeys = useCallback((key: Parameters<KeyHandler>[0]) => {
-    if (failed.current) {
-      if (key.name === 'escape' || key.sequence === 'q') onClose()
-      else if (key.sequence === 'r') retry()
-      return true
-    }
-    if (key.name === 'escape' && !viewKeys.current) { onClose(); return true }
-    return viewKeys.current?.(key)
-  }, [onClose, retry])
-  useEffect(() => { onKeyHandlerReady(hostKeys) }, [onKeyHandlerReady, hostKeys])
+  useLayoutEffect(() => {
+    failed.current = failure !== null
+  }, [failure])
+  const hostKeys = useCallback(
+    (key: Parameters<KeyHandler>[0]) => {
+      if (failed.current) {
+        if (key.name === 'escape' || key.sequence === 'q') onClose()
+        else if (key.sequence === 'r') retry()
+        return true
+      }
+      if (key.name === 'escape' && !viewKeys.current) {
+        onClose()
+        return true
+      }
+      return viewKeys.current?.(key)
+    },
+    [onClose, retry],
+  )
+  useEffect(() => {
+    onKeyHandlerReady(hostKeys)
+  }, [onKeyHandlerReady, hostKeys])
   // A click on a hint or tab in this view is that view's keystroke, even in an unfocused window.
-  const dispatchKey = useCallback((key: SyntheticKey) => {
-    // A key the view declines is the host's, as a typed one would be (only a window's reaches the root).
-    if (hostKeys(key as Parameters<KeyHandler>[0]) === false && placement !== 'overlay') dispatchRootKey(key)
-  }, [hostKeys, placement])
+  const dispatchKey = useCallback(
+    (key: SyntheticKey) => {
+      // A key the view declines is the host's, as a typed one would be (only a window's reaches the root).
+      if (hostKeys(key as Parameters<KeyHandler>[0]) === false && placement !== 'overlay') dispatchRootKey(key)
+    },
+    [hostKeys, placement],
+  )
   // A failed or unmounted view holds no input.
   const { onCaptureChange } = props
-  const setCapture = useCallback((capture: TuiPluginCapture) => { onCaptureChange?.(capture) }, [onCaptureChange])
-  useEffect(() => { if (failure) onCaptureChange?.(false) }, [failure, onCaptureChange])
-  useEffect(() => () => { onCaptureChange?.(false) }, [onCaptureChange])
+  const setCapture = useCallback(
+    (capture: TuiPluginCapture) => {
+      onCaptureChange?.(capture)
+    },
+    [onCaptureChange],
+  )
+  useEffect(() => {
+    if (failure) onCaptureChange?.(false)
+  }, [failure, onCaptureChange])
+  useEffect(
+    () => () => {
+      onCaptureChange?.(false)
+    },
+    [onCaptureChange],
+  )
   const { runCommand: hostRunCommand } = props
   const runCommand = useCallback((commandId: string) => hostRunCommand?.(commandId) ?? false, [hostRunCommand])
 
@@ -244,14 +325,21 @@ function ActivePluginSurface(props: PluginSurfaceHostProps) {
   const fileLine = props.line ?? null
   const request = props.request ?? 0
   const turn = props.turn ?? null
-  const target = useMemo<PluginTarget>(() => ({ sessionKey, cwd: surface.pin === 'cwd' ? repositoryCwd : null, path: filePath, line: fileLine, request, turn }), [sessionKey, surface.pin, repositoryCwd, filePath, fileLine, request, turn])
-  const useState_ = useCallback(<T,>(name: string, initial: T) => (
-    // Called from the view's render as a hook; the identity is stable per instance.
-    // eslint-disable-next-line react-hooks/rules-of-hooks
-    useScopedPluginState(store, surface.pluginId, instanceId, name, initial)
-  ), [store, surface.pluginId, instanceId])
+  const target = useMemo<PluginTarget>(
+    () => ({ sessionKey, cwd: surface.pin === 'cwd' ? repositoryCwd : null, path: filePath, line: fileLine, request, turn }),
+    [sessionKey, surface.pin, repositoryCwd, filePath, fileLine, request, turn],
+  )
+  const useState_ = useCallback(
+    <T,>(name: string, initial: T) =>
+      // Called from the view's render as a hook; the identity is stable per instance.
+      // eslint-disable-next-line react-hooks/rules-of-hooks
+      useScopedPluginState(store, surface.pluginId, instanceId, name, initial),
+    [store, surface.pluginId, instanceId],
+  )
   const onDispose = useCallback((cleanup: () => void) => store.onDispose(surface.pluginId, instanceId, cleanup), [store, surface.pluginId, instanceId])
-  const registerKeys = useCallback((handler: KeyHandler | null) => { viewKeys.current = handler }, [])
+  const registerKeys = useCallback((handler: KeyHandler | null) => {
+    viewKeys.current = handler
+  }, [])
 
   const overlay = placement === 'overlay'
   const { onDetach } = props
@@ -261,16 +349,26 @@ function ActivePluginSurface(props: PluginSurfaceHostProps) {
   const frame = useRef<unknown>(null)
   const [anchor, setAnchor] = useState<DetachAnchor | null>(null)
   useEffect(() => {
-    if (!offersWindow) { setAnchor(null); return }
-    const read = () => setAnchor(previous => {
-      const next = readOverlayDetachAnchor(frame.current)
-      return previous?.left === next?.left && previous?.top === next?.top && previous?.width === next?.width ? previous : next
-    })
+    if (!offersWindow) {
+      setAnchor(null)
+      return
+    }
+    const read = () =>
+      setAnchor((previous) => {
+        const next = readOverlayDetachAnchor(frame.current)
+        return previous?.left === next?.left && previous?.top === next?.top && previous?.width === next?.width ? previous : next
+      })
     const first = setTimeout(read, 0)
     const timer = setInterval(read, 400)
-    return () => { clearTimeout(first); clearInterval(timer) }
+    return () => {
+      clearTimeout(first)
+      clearInterval(timer)
+    }
   }, [offersWindow, width, height, attempt])
-  const scrim = overlay && props.scrim !== false ? <box position="absolute" top={0} left={0} width={width} height={height} backgroundColor={RGBA.fromValues(0, 0, 0, 0.35)} zIndex={zIndex - 1} /> : null
+  const scrim =
+    overlay && props.scrim !== false ? (
+      <box position="absolute" top={0} left={0} width={width} height={height} backgroundColor={RGBA.fromValues(0, 0, 0, 0.35)} zIndex={zIndex - 1} />
+    ) : null
 
   if (failure) {
     const boxWidth = overlay ? Math.min(width - 4, 72) : width
@@ -278,14 +376,26 @@ function ActivePluginSurface(props: PluginSurfaceHostProps) {
       <>
         {scrim}
         <box
-          {...(overlay ? { position: 'absolute' as const, top: Math.max(1, Math.floor(height / 3)), left: Math.max(0, Math.floor((width - boxWidth) / 2)), zIndex, border: true, borderColor: theme.red, title: ` ${surface.title} ` } : {})}
+          {...(overlay
+            ? {
+                position: 'absolute' as const,
+                top: Math.max(1, Math.floor(height / 3)),
+                left: Math.max(0, Math.floor((width - boxWidth) / 2)),
+                zIndex,
+                border: true,
+                borderColor: theme.red,
+                title: ` ${surface.title} `,
+              }
+            : {})}
           id={`plugin-failure:${surfaceId}`}
           width={boxWidth}
           flexDirection="column"
           paddingX={1}
           backgroundColor={theme.bg}
         >
-          <text fg={theme.red} wrapMode="word">{surface.title.slice(2)} stopped: {failure.message}</text>
+          <text fg={theme.red} wrapMode="word">
+            {surface.title.slice(2)} stopped: {failure.message}
+          </text>
           <KeyHints hint="r retry · esc close" theme={theme} fg={theme.muted} onKey={dispatchKey} />
         </box>
       </>
@@ -295,25 +405,53 @@ function ActivePluginSurface(props: PluginSurfaceHostProps) {
   // OpenTUI's JSX yields ReactNode; React renders any function component.
   const Component = steady(View as unknown as (props: TuiPluginViewProps) => React.ReactElement | null, ['close', 'detach'])
   const viewProps: TuiPluginViewProps = {
-    pluginId: surface.pluginId, surfaceId, instanceId, placement, target, services, theme, accent: props.accent ?? theme.cyan, syntaxStyle: props.syntaxStyle ?? null, width, height,
-    focused: props.focused, zIndex, useState: useState_, onDispose, registerKeys, setCapture, runCommand, close: onClose,
+    pluginId: surface.pluginId,
+    surfaceId,
+    instanceId,
+    placement,
+    target,
+    services,
+    theme,
+    accent: props.accent ?? theme.cyan,
+    syntaxStyle: props.syntaxStyle ?? null,
+    width,
+    height,
+    focused: props.focused,
+    zIndex,
+    useState: useState_,
+    onDispose,
+    registerKeys,
+    setCapture,
+    runCommand,
+    close: onClose,
     ...(offersWindow && onDetach ? { detach: onDetach } : {}),
   }
-  const detach = offersWindow && anchor && onDetach
-    ? <box position="absolute" top={anchor.top} left={anchor.left} width={anchor.width} height={1} zIndex={zIndex + 1}><PopoverDetachButton id={AUTO_DETACH_BUTTON_ID} theme={theme} inside onPress={onDetach} /></box>
-    : null
+  const detach =
+    offersWindow && anchor && onDetach ? (
+      <box position="absolute" top={anchor.top} left={anchor.left} width={anchor.width} height={1} zIndex={zIndex + 1}>
+        <PopoverDetachButton id={AUTO_DETACH_BUTTON_ID} theme={theme} inside onPress={onDetach} />
+      </box>
+    ) : null
   return (
     <>
       {scrim}
-      {offersWindow
-        ? (
-          // Same origin and layer as before; only here so the view's frame can be measured.
-          <box ref={frame as never} id={`plugin-overlay-frame:${surfaceId}`} position="absolute" top={0} left={0} width={width} height={height} zIndex={zIndex}>
-            <KeyDispatchProvider dispatch={dispatchKey}><PluginErrorBoundary key={attempt} onError={setFailure}><Component {...viewProps} /></PluginErrorBoundary></KeyDispatchProvider>
-            {detach}
-          </box>
-        )
-        : <KeyDispatchProvider dispatch={dispatchKey}><PluginErrorBoundary key={attempt} onError={setFailure}><Component {...viewProps} /></PluginErrorBoundary></KeyDispatchProvider>}
+      {offersWindow ? (
+        // Same origin and layer as before; only here so the view's frame can be measured.
+        <box ref={frame as never} id={`plugin-overlay-frame:${surfaceId}`} position="absolute" top={0} left={0} width={width} height={height} zIndex={zIndex}>
+          <KeyDispatchProvider dispatch={dispatchKey}>
+            <PluginErrorBoundary key={attempt} onError={setFailure}>
+              <Component {...viewProps} />
+            </PluginErrorBoundary>
+          </KeyDispatchProvider>
+          {detach}
+        </box>
+      ) : (
+        <KeyDispatchProvider dispatch={dispatchKey}>
+          <PluginErrorBoundary key={attempt} onError={setFailure}>
+            <Component {...viewProps} />
+          </PluginErrorBoundary>
+        </KeyDispatchProvider>
+      )}
     </>
   )
 }

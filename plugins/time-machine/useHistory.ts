@@ -1,15 +1,7 @@
 import { useEffect, useState, useMemo, useRef } from 'react'
 import { isAgentProvider } from '../../lib/provider'
 import type { Session } from '../../lib/types'
-import type {
-  Moment,
-  Timeline,
-  Change,
-  Conversation,
-  TimeMachineService,
-  Range,
-  HistoryResults,
-} from '../../lib/plugins/timeMachine'
+import type { Moment, Timeline, Change, Conversation, TimeMachineService, Range, HistoryResults } from '../../lib/plugins/timeMachine'
 import type { ProofService, ProofRun } from '../../lib/plugins/proof'
 import type { PluginSessionNavigation } from '../../lib/plugins/bookmarks'
 import type { PluginIdeService } from '../../lib/plugins/openInIde'
@@ -30,13 +22,7 @@ const sessionKey = (s: { provider?: string; sessionId?: string; providerInstance
   [s.provider, s.providerInstanceId ?? s.provider, s.sessionId].join('/')
 const empty: Moment[] = []
 type ScopedState = <T>(name: string, initial: T) => [T, (next: T | ((previous: T) => T)) => void]
-export function useHistory(
-  services: Services,
-  mode: Mode,
-  close: () => void,
-  useScoped: ScopedState,
-  previewOverview = false,
-) {
+export function useHistory(services: Services, mode: Mode, close: () => void, useScoped: ScopedState, previewOverview = false) {
   const api = services['time-machine']!,
     cwd = services.repository!.cwd,
     proof = services.proof
@@ -79,20 +65,12 @@ export function useHistory(
   const [context, setContext] = useState<{ id: string; value: Conversation | null }>()
   const [detailError, setDetailError] = useState('')
   const root = data?.root ?? cwd
-  useEffect(
-    () => () => draft.current?.abort(),
-    [root, services.session?.session?.sessionId, services.session?.session?.providerInstanceId],
-  )
+  useEffect(() => () => draft.current?.abort(), [root, services.session?.session?.sessionId, services.session?.session?.providerInstanceId])
   const head = data?.moments[0]?.parent
   const extended = !!head && older.head === head
   const more = extended ? older.more : data?.more
   const all = useMemo(
-    () =>
-      !data
-        ? empty
-        : !extended
-          ? data.moments
-          : [data.moments[0], ...[...data.moments.slice(1), ...older.commits].sort((a, b) => b.at - a.at)],
+    () => (!data ? empty : !extended ? data.moments : [data.moments[0], ...[...data.moments.slice(1), ...older.commits].sort((a, b) => b.at - a.at)]),
     [data, older, extended],
   )
   useEffect(() => () => pageRequest.current?.abort(), [root, head])
@@ -190,11 +168,7 @@ export function useHistory(
             while (todo.length && !c.signal.aborted) {
               const m = todo.pop()!,
                 range = interval(data, m)
-              if (
-                range &&
-                (await readChanges(range, c.signal)).some((f) => f.path.toLowerCase().includes(filters.file.toLowerCase()))
-              )
-                matches.add(m.id)
+              if (range && (await readChanges(range, c.signal)).some((f) => f.path.toLowerCase().includes(filters.file.toLowerCase()))) matches.add(m.id)
             }
           }),
         )
@@ -217,8 +191,7 @@ export function useHistory(
       all.filter((m) => {
         const f = filters
         return (
-          (!f.query ||
-            [m.label, m.sha, m.branch, m.turn?.sessionId].join(' ').toLowerCase().includes(f.query.toLowerCase())) &&
+          (!f.query || [m.label, m.sha, m.branch, m.turn?.sessionId].join(' ').toLowerCase().includes(f.query.toLowerCase())) &&
           (!f.type || m.kind === f.type) &&
           (!f.provider || m.turn?.provider === f.provider) &&
           (!f.session || (!!m.turn && sessionKey(m.turn) === f.session)) &&
@@ -230,20 +203,17 @@ export function useHistory(
       }),
     [all, filters, paths, runs],
   )
-  const selected: Moment | undefined =
-    list.find((m) => m.id === id) ?? list[quick && list[0]?.kind === 'now' && list.length > 1 ? 1 : 0]
+  const selected: Moment | undefined = list.find((m) => m.id === id) ?? list[quick && list[0]?.kind === 'now' && list.length > 1 ? 1 : 0]
   const index = selected ? list.indexOf(selected) : -1
   const start = compare ? a : quick && !a && selected?.kind !== 'now' ? selected : undefined
   const finish = compare ? b : start ? all[0] : undefined
   const range = start && finish ? { a: start.sha, b: finish.sha } : selected && data ? interval(data, selected) : null
   const snapshotOnly = !start && selected?.kind === 'turn' && !selected.turn?.checkoutVerified
-  const basis = snapshotOnly
-    ? 'Before prompt · ' + (selected.parent?.slice(0, 8) ?? 'empty tree') + ' → ' + selected.sha.slice(0, 8)
-    : ''
+  const basis = snapshotOnly ? 'Before prompt · ' + (selected.parent?.slice(0, 8) ?? 'empty tree') + ' → ' + selected.sha.slice(0, 8) : ''
   const key = range ? JSON.stringify([root, range.a, range.b]) : ''
   const changes = result?.key === key ? result.changes : []
   const active = changes.find((f) => f.path === file) ?? changes[0]
-  const previewMode = tab===0?'diff':view
+  const previewMode = tab === 0 ? 'diff' : view
   const fileKey = JSON.stringify([key, active?.path, previewMode])
   const exchange = context?.id === selected?.id ? context?.value : undefined
   const from = start?.at ?? selected?.at ?? 0,
@@ -275,7 +245,7 @@ export function useHistory(
     const c = new AbortController()
     const timer = setTimeout(
       () =>
-        void api(root, 'file', { ...range, view:previewMode, path: active.path }, c.signal)
+        void api(root, 'file', { ...range, view: previewMode, path: active.path }, c.signal)
           .then((text) => {
             if (!c.signal.aborted) setText({ key: fileKey, text })
           })
@@ -417,17 +387,13 @@ export function useHistory(
     try {
       const files = await readChanges(range, controller.signal)
       const selectedFile = active ?? files[0]
-      const excerpt = selectedFile
-        ? await api(root, 'file', { ...range, path: selectedFile.path, view: 'diff' }, controller.signal)
-        : ''
+      const excerpt = selectedFile ? await api(root, 'file', { ...range, path: selectedFile.path, view: 'diff' }, controller.signal) : ''
       if (controller.signal.aborted) return
       insert(
         [
           question + ' in ' + root,
           'Snapshots ' + range.a + ' → ' + range.b,
-          ...(snapshotOnly
-            ? ['These edits were already present before this prompt. The original checkout is uncertain.']
-            : []),
+          ...(snapshotOnly ? ['These edits were already present before this prompt. The original checkout is uncertain.'] : []),
           ...activity.slice(0, 12).map((m) => stamp(m.at) + ' ' + kind(m) + ' ' + m.label),
           ...files.slice(0, 50).map((f) => f.status + ' ' + f.path),
           ...checks.slice(0, 5).map(checkLabel),
@@ -444,13 +410,7 @@ export function useHistory(
     stamp(r.createdAt) +
     ' · ' +
     r.results
-      .map(
-        (x) =>
-          x.check.label +
-          ' ' +
-          x.status +
-          (x.finishedAt && x.startedAt ? ' (' + ((x.finishedAt - x.startedAt) / 1000).toFixed(1) + 's)' : ''),
-      )
+      .map((x) => x.check.label + ' ' + x.status + (x.finishedAt && x.startedAt ? ' (' + ((x.finishedAt - x.startedAt) / 1000).toFixed(1) + 's)' : ''))
       .join(', ')
   const summary = changes.reduce((s, c) => ({ added: s.added + c.added, removed: s.removed + c.removed }), {
     added: 0,
@@ -551,13 +511,8 @@ export function useHistory(
           ? [short(start) + ' → ' + short(finish), activity.length + ' loaded events · ' + checks.length + ' checks']
           : selected.turn
             ? snapshotOnly
-              ? [
-                  'These changes were already present before the prompt. The original checkout is uncertain, so later edits are excluded.',
-                ]
-              : [
-                  'Snapshot before prompt. Interval may include other edits.',
-                  'Until next retained checkpoint or working tree.',
-                ]
+              ? ['These changes were already present before the prompt. The original checkout is uncertain, so later edits are excluded.']
+              : ['Snapshot before prompt. Interval may include other edits.', 'Until next retained checkpoint or working tree.']
             : [selected.kind === 'now' ? 'Changes since HEAD' : 'Changes since first parent']),
         ...(tab === 2
           ? [

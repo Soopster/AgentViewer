@@ -7,14 +7,30 @@
 // is shared by every chip for the same URL.
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
-import { CircleCheck, CircleDot, CircleSlash, GitCommitHorizontal, GitMerge, GitPullRequestArrow, GitPullRequestClosed, GitPullRequestDraft, Play, Tag } from 'lucide-react'
+import {
+  CircleCheck,
+  CircleDot,
+  CircleSlash,
+  GitCommitHorizontal,
+  GitMerge,
+  GitPullRequestArrow,
+  GitPullRequestClosed,
+  GitPullRequestDraft,
+  Play,
+  Tag,
+} from 'lucide-react'
 import { githubLinkLabel, parseGithubUrl, type GithubLink as ParsedLink } from '@/lib/github/links'
 import type { GithubLinkPreview } from '@/lib/github/types'
 import { readLinkPreview, useGithubRepo } from './repoContext'
 
 const seen = new Map<string, GithubLinkPreview>()
 const listeners = new Set<() => void>()
-const subscribe = (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener) } }
+const subscribe = (listener: () => void) => {
+  listeners.add(listener)
+  return () => {
+    listeners.delete(listener)
+  }
+}
 
 function remember(url: string, preview: GithubLinkPreview) {
   seen.set(url, preview)
@@ -36,9 +52,21 @@ export function githubStateLook(kind: 'pr' | 'issue', state?: string, isDraft?: 
 const KIND_ICONS = { commit: GitCommitHorizontal, run: Play, release: Tag, compare: GitCommitHorizontal, 'new-pr': GitPullRequestArrow } as const
 
 const CHIP: React.CSSProperties = {
-  display: 'inline-flex', alignItems: 'center', gap: 4, verticalAlign: 'baseline', padding: '0 6px', borderRadius: 999,
-  border: '1px solid var(--border-2)', background: 'var(--surface-2)', color: 'var(--text)', textDecoration: 'none',
-  fontFamily: "'IBM Plex Mono', monospace", fontSize: '0.86em', lineHeight: 1.6, whiteSpace: 'nowrap', maxWidth: '100%',
+  display: 'inline-flex',
+  alignItems: 'center',
+  gap: 4,
+  verticalAlign: 'baseline',
+  padding: '0 6px',
+  borderRadius: 999,
+  border: '1px solid var(--border-2)',
+  background: 'var(--surface-2)',
+  color: 'var(--text)',
+  textDecoration: 'none',
+  fontFamily: "'IBM Plex Mono', monospace",
+  fontSize: '0.86em',
+  lineHeight: 1.6,
+  whiteSpace: 'nowrap',
+  maxWidth: '100%',
 }
 
 function age(iso: string): string {
@@ -51,13 +79,20 @@ function age(iso: string): string {
 
 export function GithubChip({ link, label }: { link: ParsedLink; label?: string }) {
   const context = useGithubRepo()
-  const preview = useSyncExternalStore(subscribe, () => seen.get(link.url), () => undefined)
+  const preview = useSyncExternalStore(
+    subscribe,
+    () => seen.get(link.url),
+    () => undefined,
+  )
   const [open, setOpen] = useState<{ left: number; top: number; above: boolean } | null>(null)
   const [problem, setProblem] = useState('')
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const readable = (link.kind === 'pr' || link.kind === 'issue') && !!context
 
-  const cancel = () => { if (timer.current) clearTimeout(timer.current); timer.current = null }
+  const cancel = () => {
+    if (timer.current) clearTimeout(timer.current)
+    timer.current = null
+  }
   useEffect(() => cancel, [])
 
   const show = (element: HTMLElement) => {
@@ -67,10 +102,18 @@ export function GithubChip({ link, label }: { link: ParsedLink; label?: string }
       const box = element.getBoundingClientRect()
       const above = box.bottom + 180 > window.innerHeight
       setOpen({ left: Math.max(8, Math.min(box.left, window.innerWidth - 340)), top: above ? box.top - 6 : box.bottom + 6, above })
-      readLinkPreview(context!.cwd, link.url).then(value => { setProblem(''); remember(link.url, value) }).catch((error: Error) => setProblem(error.message))
+      readLinkPreview(context!.cwd, link.url)
+        .then((value) => {
+          setProblem('')
+          remember(link.url, value)
+        })
+        .catch((error: Error) => setProblem(error.message))
     }, 250)
   }
-  const hide = () => { cancel(); setOpen(null) }
+  const hide = () => {
+    cancel()
+    setOpen(null)
+  }
 
   const kind = preview?.kind ?? (link.kind === 'issue' ? 'issue' : 'pr')
   const stateful = link.kind === 'pr' || link.kind === 'issue'
@@ -81,43 +124,83 @@ export function GithubChip({ link, label }: { link: ParsedLink; label?: string }
   return (
     <>
       <a
-        href={link.url} target="_blank" rel="noreferrer" style={CHIP} data-github-link={link.kind}
+        href={link.url}
+        target="_blank"
+        rel="noreferrer"
+        style={CHIP}
+        data-github-link={link.kind}
         title={readable ? undefined : link.url}
         aria-label={preview ? `${look.label} ${kind === 'pr' ? 'pull request' : 'issue'} ${text}: ${preview.title}` : undefined}
-        onMouseEnter={event => show(event.currentTarget)} onMouseLeave={hide}
-        onFocus={event => show(event.currentTarget)} onBlur={hide}
+        onMouseEnter={(event) => show(event.currentTarget)}
+        onMouseLeave={hide}
+        onFocus={(event) => show(event.currentTarget)}
+        onBlur={hide}
       >
         <Icon aria-hidden size={12} style={{ color: stateful ? look.color : 'var(--text-3)', flexShrink: 0 }} />
         <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{text}</span>
       </a>
       {/* Portalled: a virtualized row is transformed, which would make `fixed` mean "inside this row". */}
-      {open ? createPortal(
-        <span role="tooltip" style={{
-          position: 'fixed', left: open.left, top: open.top, transform: open.above ? 'translateY(-100%)' : undefined, zIndex: 80, width: 320,
-          display: 'block', padding: '10px 12px', borderRadius: 8, border: '1px solid var(--border-2)', background: 'var(--surface)',
-          boxShadow: '0 10px 30px rgba(0,0,0,0.3)', fontFamily: "'IBM Plex Sans', sans-serif", fontSize: 12, lineHeight: 1.5,
-          color: 'var(--text-2)', whiteSpace: 'normal', textAlign: 'left', pointerEvents: 'none',
-        }}>
-          {preview ? (
-            <>
-              <span style={{ display: 'flex', gap: 6, alignItems: 'center', color: 'var(--text-3)', fontSize: 11 }}>
-                <span>{preview.repo} #{preview.number}</span>
-                <span style={{ color: look.color, display: 'inline-flex', gap: 4, alignItems: 'center' }}><look.Icon aria-hidden size={11} />{look.label}</span>
-              </span>
-              <span style={{ display: 'block', marginTop: 4, color: 'var(--text)', fontWeight: 600, fontSize: 13 }}>{preview.title}</span>
-              <span style={{ display: 'block', marginTop: 6, color: 'var(--text-3)' }}>{preview.author} · opened {age(preview.createdAt)}</span>
-              {preview.kind === 'pr' ? (
-                <span style={{ display: 'flex', gap: 8, marginTop: 4, flexWrap: 'wrap', fontFamily: "'IBM Plex Mono', monospace", fontSize: 11 }}>
-                  <span style={{ color: 'var(--green)' }}>+{preview.additions}</span>
-                  <span style={{ color: 'var(--red)' }}>−{preview.deletions}</span>
-                  {preview.checks && preview.checks !== 'none' ? <span style={{ color: preview.checks === 'failure' ? 'var(--red)' : preview.checks === 'pending' ? 'var(--yellow)' : 'var(--green)' }}>checks {preview.checks === 'success' ? 'passed' : preview.checks === 'failure' ? 'failing' : 'running'}</span> : null}
-                  {preview.reviewDecision ? <span>{preview.reviewDecision.toLowerCase().replace(/_/g, ' ')}</span> : null}
-                </span>
-              ) : null}
-            </>
-          ) : <span>{problem || 'Reading from GitHub…'}</span>}
-        </span>, document.body,
-      ) : null}
+      {open
+        ? createPortal(
+            <span
+              role="tooltip"
+              style={{
+                position: 'fixed',
+                left: open.left,
+                top: open.top,
+                transform: open.above ? 'translateY(-100%)' : undefined,
+                zIndex: 80,
+                width: 320,
+                display: 'block',
+                padding: '10px 12px',
+                borderRadius: 8,
+                border: '1px solid var(--border-2)',
+                background: 'var(--surface)',
+                boxShadow: '0 10px 30px rgba(0,0,0,0.3)',
+                fontFamily: "'IBM Plex Sans', sans-serif",
+                fontSize: 12,
+                lineHeight: 1.5,
+                color: 'var(--text-2)',
+                whiteSpace: 'normal',
+                textAlign: 'left',
+                pointerEvents: 'none',
+              }}
+            >
+              {preview ? (
+                <>
+                  <span style={{ display: 'flex', gap: 6, alignItems: 'center', color: 'var(--text-3)', fontSize: 11 }}>
+                    <span>
+                      {preview.repo} #{preview.number}
+                    </span>
+                    <span style={{ color: look.color, display: 'inline-flex', gap: 4, alignItems: 'center' }}>
+                      <look.Icon aria-hidden size={11} />
+                      {look.label}
+                    </span>
+                  </span>
+                  <span style={{ display: 'block', marginTop: 4, color: 'var(--text)', fontWeight: 600, fontSize: 13 }}>{preview.title}</span>
+                  <span style={{ display: 'block', marginTop: 6, color: 'var(--text-3)' }}>
+                    {preview.author} · opened {age(preview.createdAt)}
+                  </span>
+                  {preview.kind === 'pr' ? (
+                    <span style={{ display: 'flex', gap: 8, marginTop: 4, flexWrap: 'wrap', fontFamily: "'IBM Plex Mono', monospace", fontSize: 11 }}>
+                      <span style={{ color: 'var(--green)' }}>+{preview.additions}</span>
+                      <span style={{ color: 'var(--red)' }}>−{preview.deletions}</span>
+                      {preview.checks && preview.checks !== 'none' ? (
+                        <span style={{ color: preview.checks === 'failure' ? 'var(--red)' : preview.checks === 'pending' ? 'var(--yellow)' : 'var(--green)' }}>
+                          checks {preview.checks === 'success' ? 'passed' : preview.checks === 'failure' ? 'failing' : 'running'}
+                        </span>
+                      ) : null}
+                      {preview.reviewDecision ? <span>{preview.reviewDecision.toLowerCase().replace(/_/g, ' ')}</span> : null}
+                    </span>
+                  ) : null}
+                </>
+              ) : (
+                <span>{problem || 'Reading from GitHub…'}</span>
+              )}
+            </span>,
+            document.body,
+          )
+        : null}
     </>
   )
 }
@@ -132,7 +215,8 @@ const BARE = /^(?:https?:\/\/\S+|(?:[\w.-]+\/[\w.-]+)?#\d+|[0-9a-f]{7,40})$/
 export function githubAnchor(href: string | undefined, children: React.ReactNode): React.ReactElement | null {
   const link = href ? parseGithubUrl(href) : null
   if (!link) return null
-  const text = typeof children === 'string' ? children : Array.isArray(children) && children.every(part => typeof part === 'string') ? children.join('') : null
+  const text =
+    typeof children === 'string' ? children : Array.isArray(children) && children.every((part) => typeof part === 'string') ? children.join('') : null
   if (text === null || !BARE.test(text)) return null
   // A bare URL is shortened; a reference the author (or the autolinker) wrote keeps its text.
   return <GithubChip link={link} label={text.startsWith('http') ? undefined : text} />

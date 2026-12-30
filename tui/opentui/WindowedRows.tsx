@@ -10,7 +10,14 @@ import type { ScrollBoxRenderable } from '@opentui/core'
  *
  * Put it first in the scrollbox; what follows it may be anything. `children` draws exactly `rowHeight` cells.
  */
-export function WindowedRows<T>({ rows, rowHeight = 1, height, scrollRef, reveal, children }: {
+export function WindowedRows<T>({
+  rows,
+  rowHeight = 1,
+  height,
+  scrollRef,
+  reveal,
+  children,
+}: {
   rows: readonly T[]
   rowHeight?: number | ((row: T, index: number) => number)
   /** Rows the scrollbox shows. Without it, the terminal's: no viewport is taller. */
@@ -27,7 +34,8 @@ export function WindowedRows<T>({ rows, rowHeight = 1, height, scrollRef, reveal
   const margin = Math.max(8, Math.ceil(page / 8))
   const tops = useMemo(() => {
     const result = new Uint32Array(rows.length + 1)
-    for (let index = 0; index < rows.length; index++) result[index + 1] = result[index]! + (typeof rowHeight === 'number' ? rowHeight : rowHeight(rows[index]!, index))
+    for (let index = 0; index < rows.length; index++)
+      result[index + 1] = result[index]! + (typeof rowHeight === 'number' ? rowHeight : rowHeight(rows[index]!, index))
     return result
   }, [rows, rowHeight])
   const total = tops[rows.length]!
@@ -40,7 +48,9 @@ export function WindowedRows<T>({ rows, rowHeight = 1, height, scrollRef, reveal
     const changed = ({ position }: { position: number }) => setTop(Math.floor(position / margin) * margin)
     changed({ position: scroll.scrollTop })
     bar.on('change', changed)
-    return () => { bar.off('change', changed) }
+    return () => {
+      bar.off('change', changed)
+    }
   }, [scrollRef, windowed, rows.length, margin])
   useEffect(() => {
     if (reveal === undefined || reveal < 0 || reveal >= rows.length) return
@@ -48,7 +58,9 @@ export function WindowedRows<T>({ rows, rowHeight = 1, height, scrollRef, reveal
     const timer = setTimeout(() => {
       const scroll = scrollRef.current
       if (!scroll) return
-      const from = tops[reveal]!, to = tops[reveal + 1]!, shown = scroll.viewport.height
+      const from = tops[reveal]!,
+        to = tops[reveal + 1]!,
+        shown = scroll.viewport.height
       if (from < scroll.scrollTop) scroll.scrollTo(from)
       else if (to > scroll.scrollTop + shown) scroll.scrollTo(Math.max(0, to - shown))
     }, 0)
@@ -59,17 +71,21 @@ export function WindowedRows<T>({ rows, rowHeight = 1, height, scrollRef, reveal
   if (!windowed) return <>{rows.map(children)}</>
   const mounted = page + 3 * margin
   const from = Math.max(0, Math.min(top - margin, total - mounted))
-  const start = rowAt(tops, from), end = Math.min(rows.length, rowAt(tops, from + mounted) + 1)
-  return <>
-    <box height={tops[start]!} flexShrink={0} />
-    {rows.slice(start, end).map((row, index) => children(row, start + index))}
-    <box height={total - tops[end]!} flexShrink={0} />
-  </>
+  const start = rowAt(tops, from),
+    end = Math.min(rows.length, rowAt(tops, from + mounted) + 1)
+  return (
+    <>
+      <box height={tops[start]!} flexShrink={0} />
+      {rows.slice(start, end).map((row, index) => children(row, start + index))}
+      <box height={total - tops[end]!} flexShrink={0} />
+    </>
+  )
 }
 
 /** The row covering a line. */
 function rowAt(tops: Uint32Array, line: number): number {
-  let low = 0, high = tops.length - 2
+  let low = 0,
+    high = tops.length - 2
   while (low < high) {
     const middle = (low + high + 1) >>> 1
     if (tops[middle]! <= line) low = middle

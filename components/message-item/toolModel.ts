@@ -1,5 +1,3 @@
-
-
 import { pathBasename as basename } from '@/lib/projectPaths'
 
 import type { ToolThread } from '@/lib/threading'
@@ -21,7 +19,8 @@ export function canonicalToolName(name: string): string {
   if (['notebook_edit', 'notebookedit'].includes(lower)) return 'NotebookEdit'
   if (['todowrite', 'todo_write', 'todo'].includes(lower)) return 'TodoWrite'
   if (['agent', 'task', 'subtask', 'task_create', 'taskcreate'].includes(lower)) return 'Agent'
-  if (['task_status', 'taskstatus', 'task_get', 'taskget', 'task_update', 'taskupdate', 'task_list', 'tasklist', 'task_stop', 'taskstop'].includes(lower)) return 'task_status'
+  if (['task_status', 'taskstatus', 'task_get', 'taskget', 'task_update', 'taskupdate', 'task_list', 'tasklist', 'task_stop', 'taskstop'].includes(lower))
+    return 'task_status'
   if (['websearch', 'web_search'].includes(lower)) return 'WebSearch'
   if (['webfetch', 'web_fetch'].includes(lower)) return 'WebFetch'
   if (['toolsearch', 'tool_search'].includes(lower)) return 'ToolSearch'
@@ -51,7 +50,7 @@ export function resultToString(content: ToolResultBlock['content']): string {
   if (typeof content === 'string') return content
   if (Array.isArray(content)) {
     return content
-      .map(b => {
+      .map((b) => {
         if ((b as { type: string }).type !== 'text') return JSON.stringify(b)
         const text = (b as { text?: unknown }).text
         if (typeof text === 'string') return text
@@ -67,9 +66,7 @@ export function resultToString(content: ToolResultBlock['content']): string {
 }
 
 export function toolInputRecord(thread: ToolThread): Record<string, unknown> {
-  return thread.toolUse.input && typeof thread.toolUse.input === 'object' && !Array.isArray(thread.toolUse.input)
-    ? thread.toolUse.input
-    : {}
+  return thread.toolUse.input && typeof thread.toolUse.input === 'object' && !Array.isArray(thread.toolUse.input) ? thread.toolUse.input : {}
 }
 
 export function toolStringParam(input: Record<string, unknown>, keys: string[]): string | null {
@@ -118,11 +115,13 @@ export function agentsFileChanges(input: Record<string, unknown>): AgentsFileCha
   return changes.flatMap((change): AgentsFileChange[] => {
     if (!change || typeof change !== 'object' || Array.isArray(change)) return []
     const record = change as Record<string, unknown>
-    return [{
-      path: typeof record.path === 'string' && record.path.trim() ? record.path.trim() : undefined,
-      kind: record.kind,
-      diff: typeof record.diff === 'string' ? record.diff : undefined,
-    }]
+    return [
+      {
+        path: typeof record.path === 'string' && record.path.trim() ? record.path.trim() : undefined,
+        kind: record.kind,
+        diff: typeof record.diff === 'string' ? record.diff : undefined,
+      },
+    ]
   })
 }
 
@@ -279,15 +278,20 @@ export function summarizeAgentsTool(thread: ToolThread): string {
       toolNumberParam(input, ['offset']) != null ? `@${toolNumberParam(input, ['offset'])}` : null,
       toolNumberParam(input, ['limit']) != null ? `+${toolNumberParam(input, ['limit'])}` : null,
       toolStringParam(input, ['pages']) ? `pages ${toolStringParam(input, ['pages'])}` : null,
-    ].filter(Boolean).join(' ')
+    ]
+      .filter(Boolean)
+      .join(' ')
     return [filePath ?? 'read file', range].filter(Boolean).join(' · ')
   }
   if (name === 'FileChange') return summarizeAgentsFileChange(input)
   if (name === 'Edit' || name === 'MultiEdit' || name === 'Write') {
     const path = toolStringParam(input, ['file_path', 'path'])
-    const stats = name === 'Write'
-      ? (toolStringParam(input, ['content']) ? { additions: lineCount(toolStringParam(input, ['content']) ?? ''), deletions: 0 } : null)
-      : agentsEditStats(input)
+    const stats =
+      name === 'Write'
+        ? toolStringParam(input, ['content'])
+          ? { additions: lineCount(toolStringParam(input, ['content']) ?? ''), deletions: 0 }
+          : null
+        : agentsEditStats(input)
     const editSize = stats ? ` (-${stats.deletions} +${stats.additions})` : ''
     return `${path ?? 'file change'}${editSize}`
   }

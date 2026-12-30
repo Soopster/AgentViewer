@@ -1,7 +1,15 @@
 import { documentArray, getRow, heldPieceBytes, joinPieces, type Piece, type PagePart } from './documentPieces'
 import type { SessionMessage } from '../../lib/types'
 import { isCompactionSummary } from '../../lib/earlierHistory'
-import { sessionMessageFingerprint, checkpointRange, durableCheckpoint, persistedTurnProgress, installDurableCheckpoint, seedAppendedMessages, advanceDurableCheckpoint } from './messageFingerprint'
+import {
+  sessionMessageFingerprint,
+  checkpointRange,
+  durableCheckpoint,
+  persistedTurnProgress,
+  installDurableCheckpoint,
+  seedAppendedMessages,
+  advanceDurableCheckpoint,
+} from './messageFingerprint'
 
 // Keep just enough information to answer common metadata queries without
 // decoding source. Retain the model and usage in order (including duplicates)
@@ -44,12 +52,19 @@ const views = new WeakMap<readonly SessionMessage[], RawDocument>()
 // at older documents. Even a mid-page rewind shares only the surviving pages.
 export class RawDocument {
   private view?: WeakRef<SessionMessage[]>
-  private constructor(readonly length: number, private pieces: Piece<SessionMessage, RawHeaders>[], private durable?: Checkpoint) {}
-  get checkpoint() { return this.durable }
-  get heldBytes() { return heldPieceBytes(this.pieces) }
+  private constructor(
+    readonly length: number,
+    private pieces: Piece<SessionMessage, RawHeaders>[],
+    private durable?: Checkpoint,
+  ) {}
+  get checkpoint() {
+    return this.durable
+  }
+  get heldBytes() {
+    return heldPieceBytes(this.pieces)
+  }
 
-  static build(fresh: SessionMessage[], parts: RawPart[], previous?: RawDocument, prefix = 0,
-    suffixOnly = false, checkpoint?: Checkpoint) {
+  static build(fresh: SessionMessage[], parts: RawPart[], previous?: RawDocument, prefix = 0, suffixOnly = false, checkpoint?: Checkpoint) {
     const length = suffixOnly ? prefix + fresh.length : fresh.length
     const shared = previous ? Math.min(prefix, length, previous.length) : 0
     if (previous && shared === length && shared === previous.length) return previous
@@ -98,9 +113,7 @@ export class RawDocument {
     if (this.full && (kind === 'full' || !this.full.hasEphemeral)) return this.full
     let state: Checkpoint | undefined
     for (const part of this.pieces) {
-      state = 'rows' in part
-        ? checkpointRange(part.rows, kind, 0, part.count, state)
-        : checkpointRange(part.page.read(), kind, part.offset, part.count, state)
+      state = 'rows' in part ? checkpointRange(part.rows, kind, 0, part.count, state) : checkpointRange(part.page.read(), kind, part.offset, part.count, state)
     }
     this[kind] = state ?? durableCheckpoint([])
     return this[kind]
@@ -158,15 +171,17 @@ export class RawDocument {
 
   /** Whether a compaction summary is in it. Every open asks, so it must not decode the pages. */
   get compacted() {
-    return this.compactedAnswer ??= this.pieces.some(part => 'rows' in part
-      ? part.rows.some(isCompactionSummary)
-      : part.page.headers.compactions.some(index => index >= part.offset && index < part.offset + part.count))
+    return (this.compactedAnswer ??= this.pieces.some((part) =>
+      'rows' in part
+        ? part.rows.some(isCompactionSummary)
+        : part.page.headers.compactions.some((index) => index >= part.offset && index < part.offset + part.count),
+    ))
   }
 
   belongsTo(id: string) {
     for (const part of this.pieces) {
       if ('rows' in part) {
-        if (part.rows.some(row => row.session_id && row.session_id !== id)) return false
+        if (part.rows.some((row) => row.session_id && row.session_id !== id)) return false
       } else {
         const { owner, count } = part.page.headers
         if (owner === '' || owner === id) continue
@@ -216,7 +231,9 @@ export function rawDocument(detail: Detail) {
 
 export function withRawDocument<T extends object>(detail: T, document: RawDocument): T & Detail {
   const result = Object.defineProperty(detail, 'rawMessages', {
-    enumerable: true, configurable: true, get: () => document.array(),
+    enumerable: true,
+    configurable: true,
+    get: () => document.array(),
   }) as T & Detail
   documents.set(result, document)
   return result

@@ -21,11 +21,7 @@ const COMMAND_TIMEOUT_MS = 5_000
 
 /** Where the binary hides when it isn't on PATH — the macOS App Store build
  *  ships it inside the bundle, which is the common case on a laptop. */
-const FALLBACK_BINARIES = [
-  '/Applications/Tailscale.app/Contents/MacOS/Tailscale',
-  '/usr/local/bin/tailscale',
-  '/opt/homebrew/bin/tailscale',
-]
+const FALLBACK_BINARIES = ['/Applications/Tailscale.app/Contents/MacOS/Tailscale', '/usr/local/bin/tailscale', '/opt/homebrew/bin/tailscale']
 
 let binaryCache: string | null | undefined
 

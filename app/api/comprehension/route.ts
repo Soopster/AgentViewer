@@ -15,7 +15,7 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  const body = await request.json().catch(() => null) as { file?: unknown; lines?: unknown; all?: unknown; cwd?: unknown } | null
+  const body = (await request.json().catch(() => null)) as { file?: unknown; lines?: unknown; all?: unknown; cwd?: unknown } | null
   const file = typeof body?.file === 'string' ? body.file : null
   if (!file) return NextResponse.json({ error: 'file is required' }, { status: 400 })
   if (body?.all === true) return NextResponse.json({ added: await pluginService('comprehension').markFileSeen(file) })

@@ -10,8 +10,14 @@ function NewWorktreeTask({ services, theme, width, height, registerKeys }: TuiPl
   const worktrees = services['worktree-tasks']!
   useEffect(() => {
     registerKeys((key) => {
-      if (key.name === 'escape') { worktrees.cancel(); return true }
-      if (key.name === 'return') { void worktrees.submit(); return true }
+      if (key.name === 'escape') {
+        worktrees.cancel()
+        return true
+      }
+      if (key.name === 'return') {
+        void worktrees.submit()
+        return true
+      }
       // Everything else is the name field's.
       return false
     })
@@ -37,13 +43,28 @@ function NewWorktreeTask({ services, theme, width, height, registerKeys }: TuiPl
       titleAlignment="left"
     >
       <box paddingX={1} paddingTop={1}>
-        <text fg={theme.dim} wrapMode="none">{fitText('Name the task — it gets its own branch + checkout.', overlayWidth - 4)}</text>
+        <text fg={theme.dim} wrapMode="none">
+          {fitText('Name the task — it gets its own branch + checkout.', overlayWidth - 4)}
+        </text>
       </box>
       <box paddingX={1} marginTop={1} backgroundColor={theme.surface3}>
-        <input focused value={worktrees.draft} maxLength={60} onInput={(value: string) => worktrees.setDraft(value)} onSubmit={() => { void worktrees.submit() }} />
+        <input
+          focused
+          value={worktrees.draft}
+          maxLength={60}
+          onInput={(value: string) => worktrees.setDraft(value)}
+          onSubmit={() => {
+            void worktrees.submit()
+          }}
+        />
       </box>
       <box paddingX={1} marginTop={1}>
-        <KeyHints hint={worktrees.busy ? 'Creating worktree…' : '⏎ create · Esc cancel'} theme={theme} fg={worktrees.busy ? theme.amber : theme.dim} width={overlayWidth - 4} />
+        <KeyHints
+          hint={worktrees.busy ? 'Creating worktree…' : '⏎ create · Esc cancel'}
+          theme={theme}
+          fg={worktrees.busy ? theme.amber : theme.dim}
+          width={overlayWidth - 4}
+        />
       </box>
     </box>
   )
@@ -53,8 +74,14 @@ function ConfirmWorktreeTask({ services, theme, width, height, registerKeys }: T
   const worktrees = services['worktree-tasks']!
   useEffect(() => {
     registerKeys((key) => {
-      if (key.name === 'return' || key.name === 'y') { worktrees.confirmPending(); return true }
-      if (key.name === 'escape' || key.name === 'n') { worktrees.dismissPending(); return true }
+      if (key.name === 'return' || key.name === 'y') {
+        worktrees.confirmPending()
+        return true
+      }
+      if (key.name === 'escape' || key.name === 'n') {
+        worktrees.dismissPending()
+        return true
+      }
       // A confirmation swallows every other key: nothing under it may act while it is asking.
       return true
     })
@@ -82,9 +109,17 @@ function ConfirmWorktreeTask({ services, theme, width, height, registerKeys }: T
       zIndex={NEW_TASK_Z_INDEX}
       flexDirection="column"
     >
-      <box paddingX={1} paddingTop={1}><text fg={theme.text}>{isMerge ? 'MERGE WORKTREE TASK?' : 'DISCARD WORKTREE TASK?'}</text></box>
-      <box paddingX={1} marginTop={1}><text fg={theme.dim} wrapMode="word" width={overlayWidth - 4}>{body}</text></box>
-      <box paddingX={1} marginTop={1}><KeyHints hint="Enter/Y confirm · Esc/N cancel" theme={theme} fg={isMerge ? theme.green : theme.red} width={overlayWidth - 4} /></box>
+      <box paddingX={1} paddingTop={1}>
+        <text fg={theme.text}>{isMerge ? 'MERGE WORKTREE TASK?' : 'DISCARD WORKTREE TASK?'}</text>
+      </box>
+      <box paddingX={1} marginTop={1}>
+        <text fg={theme.dim} wrapMode="word" width={overlayWidth - 4}>
+          {body}
+        </text>
+      </box>
+      <box paddingX={1} marginTop={1}>
+        <KeyHints hint="Enter/Y confirm · Esc/N cancel" theme={theme} fg={isMerge ? theme.green : theme.red} width={overlayWidth - 4} />
+      </box>
     </box>
   )
 }

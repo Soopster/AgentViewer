@@ -24,11 +24,19 @@ const MODE_TEXT = {
 export function SessionAlertsPopover({ theme, width, height, onClose, onDetach, onKeyHandlerReady, docked = false }: Props) {
   const icons = useTuiIcons()
   const mode = useSessionAlertMode()
-  const handleKey = useCallback((key: TuiPluginKeyEvent) => {
-    if (key.name === 'escape') { onClose(); return }
-    if (key.name === 'return' || key.name === 'space' || key.sequence === ' ' || key.name === 'right' || key.name === 'left') cycleSessionAlertMode()
-  }, [onClose])
-  useEffect(() => { onKeyHandlerReady(handleKey) }, [handleKey, onKeyHandlerReady])
+  const handleKey = useCallback(
+    (key: TuiPluginKeyEvent) => {
+      if (key.name === 'escape') {
+        onClose()
+        return
+      }
+      if (key.name === 'return' || key.name === 'space' || key.sequence === ' ' || key.name === 'right' || key.name === 'left') cycleSessionAlertMode()
+    },
+    [onClose],
+  )
+  useEffect(() => {
+    onKeyHandlerReady(handleKey)
+  }, [handleKey, onKeyHandlerReady])
 
   const frame = popoverFrameCells(docked)
   const popW = docked ? width : Math.min(width - 4, 96)
@@ -50,11 +58,25 @@ export function SessionAlertsPopover({ theme, width, height, onClose, onDetach, 
       paddingX={1}
     >
       {!docked && onDetach ? <PopoverDetachButton theme={theme} onPress={onDetach} /> : null}
-      <text fg={mode === 'off' ? theme.muted : theme.green} wrapMode="none" {...rowMouse({ index: 0, selected: true, select: () => {}, dispatch: keyDispatch })}>{clip(mode === 'off' ? `${icons.g('○')} Off` : `${icons.g('●')} ${mode === 'desktop' ? 'Desktop' : 'In-app'}`)}</text>
-      <text fg={theme.text} wrapMode="none">{clip(MODE_TEXT[mode])}</text>
-      <text fg={theme.dim} wrapMode="none">{' '}</text>
-      <text fg={theme.text} wrapMode="none">{clip('You are told when a session needs your answer or approval, and when a turn')}</text>
-      <text fg={theme.text} wrapMode="none">{clip('that ran 15 seconds or more finishes. Turns already running at launch are not replayed.')}</text>
+      <text
+        fg={mode === 'off' ? theme.muted : theme.green}
+        wrapMode="none"
+        {...rowMouse({ index: 0, selected: true, select: () => {}, dispatch: keyDispatch })}
+      >
+        {clip(mode === 'off' ? `${icons.g('○')} Off` : `${icons.g('●')} ${mode === 'desktop' ? 'Desktop' : 'In-app'}`)}
+      </text>
+      <text fg={theme.text} wrapMode="none">
+        {clip(MODE_TEXT[mode])}
+      </text>
+      <text fg={theme.dim} wrapMode="none">
+        {' '}
+      </text>
+      <text fg={theme.text} wrapMode="none">
+        {clip('You are told when a session needs your answer or approval, and when a turn')}
+      </text>
+      <text fg={theme.text} wrapMode="none">
+        {clip('that ran 15 seconds or more finishes. Turns already running at launch are not replayed.')}
+      </text>
       <box flexGrow={1} />
       <KeyHints hint={'enter cycle desktop / in-app / off · esc close'} theme={theme} fg={theme.dim} />
     </box>

@@ -62,7 +62,10 @@ const pathLog = path.join(dir, 'path.txt')
 const handedBack = path.join(dir, 'handed-back')
 const sawTerminal = path.join(dir, 'saw-terminal.txt')
 const editor = path.join(dir, 'fake editor.sh')
-writeFileSync(editor, `#!/bin/sh\ncat "$1" > "${captured}"\nprintf '%s' "$1" > "${pathLog}"\nif [ -f "${handedBack}" ]; then echo yes; else echo no; fi > "${sawTerminal}"\n`)
+writeFileSync(
+  editor,
+  `#!/bin/sh\ncat "$1" > "${captured}"\nprintf '%s' "$1" > "${pathLog}"\nif [ -f "${handedBack}" ]; then echo yes; else echo no; fi > "${sawTerminal}"\n`,
+)
 chmodSync(editor, 0o755)
 
 const events: string[] = []
@@ -89,8 +92,14 @@ assert.equal(existsSync(readFileSync(pathLog, 'utf8')), false, 'the temporary tr
 writeFileSync(editor, `#!/bin/sh\nsleep 0.12\nprintf 'edited\\n' > "$1"\n`)
 let progressed = false
 const interactive = {
-  suspend: async () => { setTimeout(() => { progressed = true }, 30) },
-  resume: async () => { assert.ok(progressed, 'event loop stalled while editor ran') },
+  suspend: async () => {
+    setTimeout(() => {
+      progressed = true
+    }, 30)
+  },
+  resume: async () => {
+    assert.ok(progressed, 'event loop stalled while editor ran')
+  },
 }
 assert.deepEqual(await editTextInEditor(interactive, 'original', { env: { VISUAL: `"${editor}"` } }), { ok: true, text: 'edited' })
 

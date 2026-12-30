@@ -24,13 +24,18 @@ const advertised: SeatCheck = async (seat, cwd) =>
 
 async function readRoles(): Promise<{ roles: PstackRoles; problems: PstackRoleProblem[] }> {
   let source: string
-  try { source = await readFile(/* turbopackIgnore: true */ pstackConfigFile(), 'utf8') } catch (error) {
+  try {
+    source = await readFile(/* turbopackIgnore: true */ pstackConfigFile(), 'utf8')
+  } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return { roles: {}, problems: [] }
     return { roles: {}, problems: [{ role: 'pstack.json', message: String(error) }] }
   }
   try {
     const stored = (JSON.parse(source) as { roles?: Record<string, unknown> }).roles ?? {}
-    return { roles: Object.fromEntries(PSTACK_ROLES.flatMap(spec => typeof stored[spec.id] === 'string' ? [[spec.id, stored[spec.id]]] : [])), problems: [] }
+    return {
+      roles: Object.fromEntries(PSTACK_ROLES.flatMap((spec) => (typeof stored[spec.id] === 'string' ? [[spec.id, stored[spec.id]]] : []))),
+      problems: [],
+    }
   } catch (error) {
     return { roles: {}, problems: [{ role: 'pstack.json', message: `not valid JSON: ${error instanceof Error ? error.message : String(error)}` }] }
   }
@@ -43,18 +48,20 @@ let checked: { key: string; at: number; problems: PstackRoleProblem[] } | null =
 export async function validatePstackRoles(roles: PstackRoles, cwd: string, check: SeatCheck = advertised): Promise<PstackRoleProblem[]> {
   const key = JSON.stringify([roles, cwd])
   if (check === advertised && checked?.key === key && Date.now() - checked.at < CHECK_TTL_MS) return checked.problems
-  const results = await Promise.all(PSTACK_ROLES.map(async (spec): Promise<PstackRoleProblem | null> => {
-    const line = roles[spec.id]?.trim()
-    if (!line) return null
-    const parsed = parseRoleLine(spec.id, line)
-    if ('error' in parsed) return { role: spec.id, message: parsed.error }
-    try {
-      for (const seat of parsed.seats) await check(seat, cwd)
-      return null
-    } catch (error) {
-      return { role: spec.id, message: error instanceof Error ? error.message : String(error) }
-    }
-  }))
+  const results = await Promise.all(
+    PSTACK_ROLES.map(async (spec): Promise<PstackRoleProblem | null> => {
+      const line = roles[spec.id]?.trim()
+      if (!line) return null
+      const parsed = parseRoleLine(spec.id, line)
+      if ('error' in parsed) return { role: spec.id, message: parsed.error }
+      try {
+        for (const seat of parsed.seats) await check(seat, cwd)
+        return null
+      } catch (error) {
+        return { role: spec.id, message: error instanceof Error ? error.message : String(error) }
+      }
+    }),
+  )
   const problems = results.filter((item): item is PstackRoleProblem => item !== null)
   if (check === advertised) checked = { key, at: Date.now(), problems }
   return problems
@@ -65,7 +72,13 @@ export async function readPstack(cwd: string, check?: SeatCheck): Promise<Pstack
   let version = 'missing'
   const manifest = path.join(pstackLibraryDir(), 'VENDOR.json')
   if (existsSync(manifest)) version = String((JSON.parse(await readFile(manifest, 'utf8')) as { version?: string }).version ?? 'unknown')
-  return { configFile: pstackConfigFile(), version, skills: listPstackSkills(), roles, problems: [...problems, ...await validatePstackRoles(roles, cwd, check)] }
+  return {
+    configFile: pstackConfigFile(),
+    version,
+    skills: listPstackSkills(),
+    roles,
+    problems: [...problems, ...(await validatePstackRoles(roles, cwd, check))],
+  }
 }
 
 /**
@@ -73,7 +86,7 @@ export async function readPstack(cwd: string, check?: SeatCheck): Promise<Pstack
  * A readable line naming an unadvertised model is saved and then shown with its problem.
  */
 export async function savePstackRole(cwd: string, role: string, line: string, check?: SeatCheck): Promise<PstackState> {
-  if (!PSTACK_ROLES.some(spec => spec.id === role)) throw new Error(`Unknown role "${role}"`)
+  if (!PSTACK_ROLES.some((spec) => spec.id === role)) throw new Error(`Unknown role "${role}"`)
   const value = line.trim().slice(0, 600)
   if (value) {
     const parsed = parseRoleLine(role, value)
@@ -83,8 +96,10 @@ export async function savePstackRole(cwd: string, role: string, line: string, ch
   // Saving over an unreadable file would silently drop every other role.
   if (current.problems.length) throw new Error(`Fix ${pstackConfigFile()} first: ${current.problems[0]!.message}`)
   const roles: Record<string, string> = { ...current.roles }
-  if (value) roles[role] = value; else delete roles[role]
-  const file = pstackConfigFile(), temporary = `${file}.${process.pid}.tmp`
+  if (value) roles[role] = value
+  else delete roles[role]
+  const file = pstackConfigFile(),
+    temporary = `${file}.${process.pid}.tmp`
   await mkdir(path.dirname(file), { recursive: true })
   await writeFile(temporary, `${JSON.stringify({ roles }, null, 2)}\n`, { mode: 0o600 })
   await rename(temporary, file)

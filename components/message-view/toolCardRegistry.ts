@@ -28,16 +28,20 @@ export function registerToolCard(match: ToolCardMatch, component: ToolCardCompon
     byPredicate.unshift({ id, match, component })
     changed()
     return () => {
-      const at = byPredicate.findIndex(entry => entry.id === id)
-      if (at >= 0) { byPredicate.splice(at, 1); changed() }
+      const at = byPredicate.findIndex((entry) => entry.id === id)
+      if (at >= 0) {
+        byPredicate.splice(at, 1)
+        changed()
+      }
     }
   }
   for (const name of match) byName.set(name, [...(byName.get(name) ?? []), { id, component }])
   changed()
   return () => {
     for (const name of match) {
-      const next = (byName.get(name) ?? []).filter(entry => entry.id !== id)
-      if (next.length) byName.set(name, next); else byName.delete(name)
+      const next = (byName.get(name) ?? []).filter((entry) => entry.id !== id)
+      if (next.length) byName.set(name, next)
+      else byName.delete(name)
     }
     changed()
   }
@@ -47,12 +51,16 @@ export function registerToolCard(match: ToolCardMatch, component: ToolCardCompon
 export function resolveToolCard(toolName: string): ToolCardComponent | null {
   const named = byName.get(toolName)
   if (named?.length) return named[named.length - 1]!.component
-  return byPredicate.find(entry => entry.match(toolName))?.component ?? null
+  return byPredicate.find((entry) => entry.match(toolName))?.component ?? null
 }
 
 /** Re-render hook for hosts that show cards while plugins register: the snapshot changes on every (un)registration. */
 export function subscribeToolCards(listener: () => void): () => void {
   listeners.add(listener)
-  return () => { listeners.delete(listener) }
+  return () => {
+    listeners.delete(listener)
+  }
 }
-export function toolCardsVersion(): number { return version }
+export function toolCardsVersion(): number {
+  return version
+}

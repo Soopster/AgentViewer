@@ -30,7 +30,9 @@ function broadcast() {
     const snapshot = sample()
     active = snapshot.active
     for (const subscriber of subscribers) subscriber(snapshot.frame)
-  } catch { /* A provider payload can fail to serialize. Retry on the next sample. */ }
+  } catch {
+    /* A provider payload can fail to serialize. Retry on the next sample. */
+  }
   if (!subscribers.size) return
   clearTimeout(timer)
   // The in-process registry includes approvals from SDKs without change notifications.
@@ -83,9 +85,16 @@ export function sessionActivityStream(signal: AbortSignal): Response {
           unsubscribeRunning = undefined
           lastPi = undefined
         }
-        try { controller.close() } catch { /* already cancelled */ }
+        try {
+          controller.close()
+        } catch {
+          /* already cancelled */
+        }
       }
-      if (signal.aborted) { close(); return }
+      if (signal.aborted) {
+        close()
+        return
+      }
       signal.addEventListener('abort', close, { once: true })
       subscribers.add(send)
       if (subscribers.size === 1) {
@@ -93,10 +102,16 @@ export function sessionActivityStream(signal: AbortSignal): Response {
         unsubscribeRunning = onRunningSessionsChanged(broadcastSoon)
         broadcast()
       } else {
-        try { send(sample().frame) } catch { /* wait for the next shared sample */ }
+        try {
+          send(sample().frame)
+        } catch {
+          /* wait for the next shared sample */
+        }
       }
     },
-    cancel() { close() },
+    cancel() {
+      close()
+    },
   })
   return new Response(stream, {
     headers: {

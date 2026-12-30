@@ -5,12 +5,19 @@ import assert from 'node:assert/strict'
 import path from 'node:path'
 import { PTY_SUPPORTED, spawnPty } from '../../lib/ptyBridge'
 
-if (!PTY_SUPPORTED) { console.log('Terminal title image smoke skipped: no PTY here'); process.exit(0) }
+if (!PTY_SUPPORTED) {
+  console.log('Terminal title image smoke skipped: no PTY here')
+  process.exit(0)
+}
 
 const { TMUX: _tmux, ...env } = process.env
 const child = spawnPty({
-  exec: process.execPath, args: [path.join(import.meta.dirname, 'terminalTitleImageFixture.tsx')], cols: 100, rows: 40,
-  cwd: process.cwd(), env: { ...env, TERM: 'xterm-kitty', COLORTERM: 'truecolor' },
+  exec: process.execPath,
+  args: [path.join(import.meta.dirname, 'terminalTitleImageFixture.tsx')],
+  cols: 100,
+  rows: 40,
+  cwd: process.cwd(),
+  env: { ...env, TERM: 'xterm-kitty', COLORTERM: 'truecolor' },
 })
 const chunks: Buffer[] = []
 child.stdout!.on('data', (chunk: Buffer) => chunks.push(chunk))

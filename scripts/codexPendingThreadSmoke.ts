@@ -6,7 +6,7 @@ import type { Turn } from '../lib/codex-schema/v2'
 
 process.chdir(mkdtempSync(path.join(tmpdir(), 'codex-pending-thread-')))
 const bunTestSpecifier = 'bun:test'
-const { mock } = await import(bunTestSpecifier) as {
+const { mock } = (await import(bunTestSpecifier)) as {
   mock: { module(specifier: string, factory: () => unknown): void }
 }
 const sessionId = '01a186fb-2ad5-7112-b485-471d11611559'
@@ -16,25 +16,34 @@ let turnsError: Error | null = null
 let includeTurnsError: Error | null = null
 const calls: string[] = []
 const thread = {
-  id: sessionId, name: null, preview: '', cwd: process.cwd(),
-  createdAt: 1_700_000_000, updatedAt: 1_700_000_000,
-  status: { type: 'notLoaded' }, model: null, source: 'appServer', turns: [] as Turn[],
+  id: sessionId,
+  name: null,
+  preview: '',
+  cwd: process.cwd(),
+  createdAt: 1_700_000_000,
+  updatedAt: 1_700_000_000,
+  status: { type: 'notLoaded' },
+  model: null,
+  source: 'appServer',
+  turns: [] as Turn[],
 }
-mock.module('../lib/codexClient', () => ({ getCodexClient: () => ({
-  request: async (method: string, params: { includeTurns?: boolean }) => {
-    calls.push(method)
-    if (method === 'thread/read') {
-      if (params.includeTurns && includeTurnsError) throw includeTurnsError
-      if (metadataError) throw metadataError
-      return { thread }
-    }
-    if (method === 'thread/turns/list') {
-      if (turnsError) throw turnsError
-      return { data: thread.turns, nextCursor: null }
-    }
-    throw new Error(`Unexpected request: ${method}`)
-  },
-}) }))
+mock.module('../lib/codexClient', () => ({
+  getCodexClient: () => ({
+    request: async (method: string, params: { includeTurns?: boolean }) => {
+      calls.push(method)
+      if (method === 'thread/read') {
+        if (params.includeTurns && includeTurnsError) throw includeTurnsError
+        if (metadataError) throw metadataError
+        return { thread }
+      }
+      if (method === 'thread/turns/list') {
+        if (turnsError) throw turnsError
+        return { data: thread.turns, nextCursor: null }
+      }
+      throw new Error(`Unexpected request: ${method}`)
+    },
+  }),
+}))
 const { codexAdapter } = await import('../lib/adapters/codex')
 const { readCodexThreadWithFullTurns } = await import('../lib/codexThreads')
 const { isCodexMissingRolloutError } = await import('../lib/codexErrors')
@@ -59,10 +68,16 @@ assert.deepEqual(await codexAdapter.readAllMessages!(sessionId), { messages: [],
 turnsError = null
 includeTurnsError = null
 thread.turns.push({
-  id: 'first-turn', clientTurnId: null, rootTurnId: null, itemsView: 'full', status: 'completed',
-  error: null, startedAt: 1_700_000_001, completedAt: 1_700_000_002, durationMs: 1000,
-  items: [{ type: 'userMessage', id: 'first-message', clientId: null,
-    content: [{ type: 'text', text: 'Hello from the first turn', text_elements: [] }] }],
+  id: 'first-turn',
+  clientTurnId: null,
+  rootTurnId: null,
+  itemsView: 'full',
+  status: 'completed',
+  error: null,
+  startedAt: 1_700_000_001,
+  completedAt: 1_700_000_002,
+  durationMs: 1000,
+  items: [{ type: 'userMessage', id: 'first-message', clientId: null, content: [{ type: 'text', text: 'Hello from the first turn', text_elements: [] }] }],
 })
 assert.deepEqual(await readCodexThreadWithFullTurns(sessionId), thread)
 const loaded = await codexAdapter.readAllMessages!(sessionId)

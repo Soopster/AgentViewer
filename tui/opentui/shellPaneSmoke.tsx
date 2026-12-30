@@ -31,7 +31,10 @@ function assert(condition: unknown, message: string): asserts condition {
   assert(encodeTerminalKey(key('left', { ctrl: true })) === '\x1b[1;5D', '⌃← carries its modifier')
   assert(encodeTerminalKey(key('tab', { shift: true })) === '\x1b[Z', '⇧Tab')
   assert(encodeTerminalKey(key('b', { meta: true, sequence: 'b' })) === '\x1bb', 'Alt+B is ESC b')
-  assert(encodeTerminalKey(key('1', { shift: true, raw: '\x1b[49:33;2u', sequence: '\x1b[49:33;2u' })) === '!', 'a shifted kitty key types its shifted character')
+  assert(
+    encodeTerminalKey(key('1', { shift: true, raw: '\x1b[49:33;2u', sequence: '\x1b[49:33;2u' })) === '!',
+    'a shifted kitty key types its shifted character',
+  )
   assert(encodeTerminalKey(key('backspace')) === '\x7f' && encodeTerminalKey(key('escape')) === '\x1b', 'backspace and escape')
   assert(encodeTerminalKey(key('pageup')) === '\x1b[5~' && encodeTerminalKey(key('f5')) === '\x1b[15~', 'tilde keys')
   assert(encodeTerminalKey(key('é', { sequence: 'é' })) === 'é', 'non-ASCII text passes through')
@@ -60,27 +63,39 @@ try {
     return <>{children(size)}</>
   }
   const setup = await testRender(
-    <Harness>{(size) => (
-    <ProcessPane
-      theme={DARK_THEME}
-      width={size.width}
-      height={size.height}
-      focused
-      cwd={workspace}
-      onKeyHandlerReady={(handler) => { handleKey = handler }}
-      onCaptureChange={(value) => { capture = value }}
-      onOpenFile={() => {}}
-      onNotice={() => {}}
-    />
-    )}</Harness>,
+    <Harness>
+      {(size) => (
+        <ProcessPane
+          theme={DARK_THEME}
+          width={size.width}
+          height={size.height}
+          focused
+          cwd={workspace}
+          onKeyHandlerReady={(handler) => {
+            handleKey = handler
+          }}
+          onCaptureChange={(value) => {
+            capture = value
+          }}
+          onOpenFile={() => {}}
+          onNotice={() => {}}
+        />
+      )}
+    </Harness>,
     { width: 82, height: 20 },
   )
   const settle = async (ms: number) => {
     const deadline = performance.now() + ms
-    while (performance.now() < deadline) await act(async () => { await setup.flush(); await wait(10) })
+    while (performance.now() < deadline)
+      await act(async () => {
+        await setup.flush()
+        await wait(10)
+      })
   }
   const send = async (key: ProcessPaneKey) => {
-    act(() => { handleKey?.(key) })
+    act(() => {
+      handleKey?.(key)
+    })
     await settle(30)
   }
   const type = async (text: string) => {
@@ -106,47 +121,63 @@ try {
     await until(() => /[$#%>] ?$/m.test(shellText()), 'the shell never drew a prompt')
 
     // State that outlives a command is what a command box cannot do.
-    await type('cd sub'); await enter()
-    await type('export AV_SMOKE=kept'); await enter()
-    await type('echo "at:$PWD:$AV_SMOKE"'); await enter()
+    await type('cd sub')
+    await enter()
+    await type('export AV_SMOKE=kept')
+    await enter()
+    await type('echo "at:$PWD:$AV_SMOKE"')
+    await enter()
     await until(() => shellText().includes(`at:${workspace}/sub:kept`), 'cd and export did not persist across commands')
     console.log('cd and export persist from one command to the next.')
 
     // The PTY is the pane's size: 17 rows (20 less the tab row, status and hint) by 80 columns.
-    await type('stty size'); await enter()
+    await type('stty size')
+    await enter()
     await until(() => /^17 80$/m.test(shellText()), 'the PTY was not sized to the pane')
     // A narrower panel must reach the PTY too, or every line wraps at the old width.
-    act(() => { resizePane?.({ width: 70, height: 16 }) })
+    act(() => {
+      resizePane?.({ width: 70, height: 16 })
+    })
     await settle(100)
-    await type('stty size'); await enter()
+    await type('stty size')
+    await enter()
     await until(() => /^13 68$/m.test(shellText()), 'resizing the pane did not resize the PTY')
-    console.log('The shell sees the pane\'s size, and follows it when the pane is resized.')
+    console.log("The shell sees the pane's size, and follows it when the pane is resized.")
 
     // ⌃C interrupts the foreground program and the shell carries on.
-    await type('cat'); await enter()
+    await type('cat')
+    await enter()
     await settle(200)
     await send({ name: 'c', ctrl: true, shift: false, sequence: '\x1b[99;5u', raw: '\x1b[99;5u' })
-    await type('echo after-interrupt'); await enter()
+    await type('echo after-interrupt')
+    await enter()
     await until(() => /^after-interrupt$/m.test(shellText()), '⌃C did not reach the shell as an interrupt')
     console.log('⌃C goes to the shell, as an interrupt, while it has the keyboard.')
 
     // Colour comes through the emulator into painted runs.
-    await type("printf '\\033[31mREDTEXT\\033[0m\\n'"); await enter()
+    await type("printf '\\033[31mREDTEXT\\033[0m\\n'")
+    await enter()
     await until(() => shellText().includes('\nREDTEXT'), 'printf did not run')
     const term = shellTerminal(getShells()[0]!.id)!
-    const red = readScreenRuns(term, DARK_THEME).flat().find((run) => run.text.startsWith('REDTEXT'))
+    const red = readScreenRuns(term, DARK_THEME)
+      .flat()
+      .find((run) => run.text.startsWith('REDTEXT'))
     assert(red?.fg === DARK_THEME.red, `ANSI red was painted ${red?.fg}`)
     await until(() => setup.captureCharFrame().includes('REDTEXT'), 'the pane did not paint the shell')
-    console.log('ANSI colours are painted in the theme\'s own hues.')
+    console.log("ANSI colours are painted in the theme's own hues.")
 
     // Scrollback: output that scrolled off is reachable once the keys are handed back.
-    await type('seq 1 120'); await enter()
+    await type('seq 1 120')
+    await enter()
     await until(() => /^120$/m.test(shellText()), 'seq did not finish')
     await send({ name: ']', ctrl: true, shift: false, sequence: '\x1d' })
     assert(captured() === 'none', '⌃] did not hand the keys back')
     for (let press = 0; press < 3; press += 1) await send({ name: 'pageup', ctrl: false, shift: false, sequence: '' })
     await settle(100)
-    assert(/rows up/.test(setup.captureCharFrame()) && !/^\s*120\s*$/m.test(setup.captureCharFrame()), `PgUp did not scroll the shell back:\n${setup.captureCharFrame()}`)
+    assert(
+      /rows up/.test(setup.captureCharFrame()) && !/^\s*120\s*$/m.test(setup.captureCharFrame()),
+      `PgUp did not scroll the shell back:\n${setup.captureCharFrame()}`,
+    )
     await send({ name: 'G', ctrl: false, shift: true, sequence: 'G' })
     console.log('⌃] leaves the shell, and PgUp then reads its scrollback.')
 
@@ -156,7 +187,11 @@ try {
     assert(getShells()[0]?.status === 'running', 'closing the view ended the shell')
     console.log('The shell keeps running after its view is gone.')
   } finally {
-    try { act(() => setup.renderer.destroy()) } catch { /* already */ }
+    try {
+      act(() => setup.renderer.destroy())
+    } catch {
+      /* already */
+    }
   }
   console.log('Shell pane smoke passed')
 } finally {

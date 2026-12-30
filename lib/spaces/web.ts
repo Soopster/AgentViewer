@@ -34,7 +34,7 @@ export type SpacesAction =
 export const WEB_WORKSPACE_TAB_LIMIT = 50
 export const WEB_SPACE_KEYS = { tabs: 'web:tabs', pinned: 'web:pinned', location: 'web:location', scope: 'web:scope' } as const
 
-const text = (value: unknown, max = 4096) => typeof value === 'string' && value.length <= max ? value : undefined
+const text = (value: unknown, max = 4096) => (typeof value === 'string' && value.length <= max ? value : undefined)
 
 /** Reads a workspace's Web state out of its stored values, dropping anything malformed. */
 export function webWorkspaceState(values: Record<string, unknown>): WebWorkspaceState {
@@ -42,7 +42,7 @@ export function webWorkspaceState(values: Record<string, unknown>): WebWorkspace
     tabs: normalizeWebTabs(values[WEB_SPACE_KEYS.tabs]) ?? [],
     pinned: normalizeWebPinned(values[WEB_SPACE_KEYS.pinned]) ?? [],
     location: normalizeWebLocation(values[WEB_SPACE_KEYS.location]) ?? { kind: 'empty' },
-    scope: values[WEB_SPACE_KEYS.scope] === 'all' || values[WEB_SPACE_KEYS.scope] === 'project' ? values[WEB_SPACE_KEYS.scope] as 'all' | 'project' : null,
+    scope: values[WEB_SPACE_KEYS.scope] === 'all' || values[WEB_SPACE_KEYS.scope] === 'project' ? (values[WEB_SPACE_KEYS.scope] as 'all' | 'project') : null,
   }
 }
 
@@ -55,15 +55,22 @@ export function normalizeWebTabs(value: unknown): WebWorkspaceTab[] | null {
     const sessionId = text(record.sessionId, 512)
     if (!sessionId) continue
     const tab: WebWorkspaceTab = { sessionId }
-    const provider = text(record.provider, 64); if (provider) tab.provider = provider as WebWorkspaceTab['provider']
-    const instance = text(record.providerInstanceId, 128); if (instance) tab.providerInstanceId = instance as WebWorkspaceTab['providerInstanceId']
-    for (const field of ['cwd', 'summary', 'customTitle', 'firstPrompt'] as const) { const value = text(record[field], 500); if (value) tab[field] = value }
+    const provider = text(record.provider, 64)
+    if (provider) tab.provider = provider as WebWorkspaceTab['provider']
+    const instance = text(record.providerInstanceId, 128)
+    if (instance) tab.providerInstanceId = instance as WebWorkspaceTab['providerInstanceId']
+    for (const field of ['cwd', 'summary', 'customTitle', 'firstPrompt'] as const) {
+      const value = text(record[field], 500)
+      if (value) tab[field] = value
+    }
     tabs.push(tab)
   }
   return tabs
 }
 export function normalizeWebPinned(value: unknown): string[] | null {
-  return Array.isArray(value) ? value.filter((entry): entry is string => typeof entry === 'string' && entry.length <= 700).slice(0, WEB_WORKSPACE_TAB_LIMIT) : null
+  return Array.isArray(value)
+    ? value.filter((entry): entry is string => typeof entry === 'string' && entry.length <= 700).slice(0, WEB_WORKSPACE_TAB_LIMIT)
+    : null
 }
 export function normalizeWebLocation(value: unknown): WebWorkspaceLocation | null {
   if (!value || typeof value !== 'object') return null
@@ -77,9 +84,21 @@ export function normalizeWebLocation(value: unknown): WebWorkspaceLocation | nul
 /** The `web:` values a `set-web` request stores; `null` for a field that was sent malformed. */
 export function webStateToValues(web: Partial<WebWorkspaceState>): Record<string, unknown> {
   const values: Record<string, unknown> = {}
-  if ('tabs' in web) { const tabs = normalizeWebTabs(web.tabs); if (!tabs) throw new Error('tabs must be a list'); values[WEB_SPACE_KEYS.tabs] = tabs }
-  if ('pinned' in web) { const pinned = normalizeWebPinned(web.pinned); if (!pinned) throw new Error('pinned must be a list'); values[WEB_SPACE_KEYS.pinned] = pinned }
-  if ('location' in web) { const location = normalizeWebLocation(web.location); if (!location) throw new Error('location is not valid'); values[WEB_SPACE_KEYS.location] = location }
+  if ('tabs' in web) {
+    const tabs = normalizeWebTabs(web.tabs)
+    if (!tabs) throw new Error('tabs must be a list')
+    values[WEB_SPACE_KEYS.tabs] = tabs
+  }
+  if ('pinned' in web) {
+    const pinned = normalizeWebPinned(web.pinned)
+    if (!pinned) throw new Error('pinned must be a list')
+    values[WEB_SPACE_KEYS.pinned] = pinned
+  }
+  if ('location' in web) {
+    const location = normalizeWebLocation(web.location)
+    if (!location) throw new Error('location is not valid')
+    values[WEB_SPACE_KEYS.location] = location
+  }
   if ('scope' in web) {
     if (web.scope !== null && web.scope !== 'all' && web.scope !== 'project') throw new Error('scope must be all or project')
     values[WEB_SPACE_KEYS.scope] = web.scope ?? undefined

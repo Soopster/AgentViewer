@@ -17,7 +17,8 @@ function isToolResultBlock(block: ContentBlock): block is ToolResultBlock {
 export function resolveTimelineTargetMessageId(
   targetMessageId: string | null | undefined,
   messages: SessionMessage[],
-  timelineRows: TimelineRow[]): string | null {
+  timelineRows: TimelineRow[],
+): string | null {
   if (!targetMessageId) return null
   if (timelineRows.some((row) => row.message.uuid === targetMessageId)) return targetMessageId
 
@@ -31,21 +32,20 @@ export function resolveTimelineTargetMessageId(
 
   if (targetToolUseIds.length === 0) return targetMessageId
   const targetToolUseIdSet = new Set(targetToolUseIds)
-  const owningRow = timelineRows.find((row) => row.message.blocks.some((block) => (
-    block.type === 'tool_thread' &&
-    (targetToolUseIdSet.has(block.toolUse.id) || (block.result?.tool_use_id ? targetToolUseIdSet.has(block.result.tool_use_id) : false))
-  )))
+  const owningRow = timelineRows.find((row) =>
+    row.message.blocks.some(
+      (block) =>
+        block.type === 'tool_thread' &&
+        (targetToolUseIdSet.has(block.toolUse.id) || (block.result?.tool_use_id ? targetToolUseIdSet.has(block.result.tool_use_id) : false)),
+    ),
+  )
   return owningRow?.message.uuid ?? targetMessageId
 }
 export function timelineRowSearchText(row: TimelineRow): string {
-  return [
-    row.message.role,
-    row.message.provider,
-    row.message.sessionId,
-    row.previewBadge,
-    row.activityDetail,
-    messageToCopyText(row.message),
-  ].filter(Boolean).join(' ').toLowerCase()
+  return [row.message.role, row.message.provider, row.message.sessionId, row.previewBadge, row.activityDetail, messageToCopyText(row.message)]
+    .filter(Boolean)
+    .join(' ')
+    .toLowerCase()
 }
 function isAgentsToolOnlyRow(row: TimelineRow): boolean {
   const blocks = row.message.blocks
@@ -89,15 +89,31 @@ export function groupAgentsToolRows(rows: TimelineRow[], mode: 'agents' | 'succe
     if (mode !== 'agents') {
       const first = pending[0]?.message
       const message = row.message
-      if (row.live || row.activityDetail || row.previewBadge || row.showSession || row.dimmed ||
-          message.role !== 'assistant' || message.aborted || message.resumeReason || message.origin ||
-          !message.blocks.length || !message.blocks.every(mode === 'steps' ? isFoldableStep : mode === 'counts' ? isCountableActivity : isSuccessfulActivity)) {
+      if (
+        row.live ||
+        row.activityDetail ||
+        row.previewBadge ||
+        row.showSession ||
+        row.dimmed ||
+        message.role !== 'assistant' ||
+        message.aborted ||
+        message.resumeReason ||
+        message.origin ||
+        !message.blocks.length ||
+        !message.blocks.every(mode === 'steps' ? isFoldableStep : mode === 'counts' ? isCountableActivity : isSuccessfulActivity)
+      ) {
         flush()
         grouped.push(row)
         continue
       }
-      if (first && (first.sessionId !== message.sessionId || first.provider !== message.provider ||
-          first.providerInstanceId !== message.providerInstanceId || pending.length >= 50)) flush()
+      if (
+        first &&
+        (first.sessionId !== message.sessionId ||
+          first.provider !== message.provider ||
+          first.providerInstanceId !== message.providerInstanceId ||
+          pending.length >= 50)
+      )
+        flush()
       pending.push(row)
     } else if (isAgentsToolOnlyRow(row)) {
       pending.push(row)
@@ -125,16 +141,21 @@ function formatStreamElapsed(elapsedMs: number): string {
 }
 export function decorateStreamTurnLandmarks(rows: TimelineRow[], showLatestFooter: boolean, beforeReply = false): TimelineRow[] {
   const result = buildStreamTurnLandmarks(rows, showLatestFooter)
-  if (beforeReply) result.forEach((row, index) => {
-    const hint = row.streamTurnFooterHint || row.streamTurnHint
-    if (!hint) return
-    const target = row.streamTurnFooterHint ? index : index - 1
-    const reply = result[target]
-    if (reply?.message.role !== 'assistant' || !reply.message.blocks.some(block => block.type === 'text')
-      || reply.message.blocks.some(block => block.type === 'tool_thread')) return
-    if (target !== index) result[index] = { ...row, streamTurnHint: undefined, streamCompletedAt: undefined }
-    result[target] = { ...reply, streamTurnHint: hint, streamCompletedAt: row.streamCompletedAt, streamTurnFooterHint: undefined }
-  })
+  if (beforeReply)
+    result.forEach((row, index) => {
+      const hint = row.streamTurnFooterHint || row.streamTurnHint
+      if (!hint) return
+      const target = row.streamTurnFooterHint ? index : index - 1
+      const reply = result[target]
+      if (
+        reply?.message.role !== 'assistant' ||
+        !reply.message.blocks.some((block) => block.type === 'text') ||
+        reply.message.blocks.some((block) => block.type === 'tool_thread')
+      )
+        return
+      if (target !== index) result[index] = { ...row, streamTurnHint: undefined, streamCompletedAt: undefined }
+      result[target] = { ...reply, streamTurnHint: hint, streamCompletedAt: row.streamCompletedAt, streamTurnFooterHint: undefined }
+    })
   return result
 }
 function buildStreamTurnLandmarks(rows: TimelineRow[], showLatestFooter: boolean): TimelineRow[] {

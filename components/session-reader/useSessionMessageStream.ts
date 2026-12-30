@@ -2,12 +2,7 @@ import { useEffect, useState, type RefObject } from 'react'
 import type { Todo as OpenCodeTodo } from '@opencode-ai/sdk'
 import { sessionIdentityKey } from '@/lib/sessionIdentity'
 import type { Session } from '@/lib/types'
-import {
-  connectSessionMessageStream,
-  MESSAGE_POLL_BACKFILL,
-  type MessageStreamPayload,
-  type SessionPlan,
-} from './messageStream'
+import { connectSessionMessageStream, MESSAGE_POLL_BACKFILL, type MessageStreamPayload, type SessionPlan } from './messageStream'
 
 type StreamSnapshot = {
   key: string
@@ -29,9 +24,7 @@ type SessionMessageStreamOptions = {
 /** Stream metadata belongs to the complete provider/session identity. The
  * page supplies transcript updates; this hook owns task state and connection
  * lifetime without depending on reader layout or navigation state. */
-export function useSessionMessageStream({
-  session, enabled, messageCountRef, needsInitialTail, tailRequest, onMessages, poll,
-}: SessionMessageStreamOptions) {
+export function useSessionMessageStream({ session, enabled, messageCountRef, needsInitialTail, tailRequest, onMessages, poll }: SessionMessageStreamOptions) {
   const [snapshot, setSnapshot] = useState<StreamSnapshot | null>(null)
   const sessionId = session?.sessionId
   const provider = session?.provider
@@ -46,15 +39,19 @@ export function useSessionMessageStream({
     setSnapshot({ key })
     return connectSessionMessageStream({
       session: target,
-      getOffset: () => needsInitialTail?.() ? null : Math.max(0, messageCountRef.current - MESSAGE_POLL_BACKFILL),
+      getOffset: () => (needsInitialTail?.() ? null : Math.max(0, messageCountRef.current - MESSAGE_POLL_BACKFILL)),
       onMessages,
       poll,
-      onTodos: todos => setSnapshot(previous => ({
-        ...(previous?.key === key ? previous : { key }), todos,
-      })),
-      onPlan: plan => setSnapshot(previous => ({
-        ...(previous?.key === key ? previous : { key }), plan,
-      })),
+      onTodos: (todos) =>
+        setSnapshot((previous) => ({
+          ...(previous?.key === key ? previous : { key }),
+          todos,
+        })),
+      onPlan: (plan) =>
+        setSnapshot((previous) => ({
+          ...(previous?.key === key ? previous : { key }),
+          plan,
+        })),
     })
   }, [sessionId, provider, providerInstanceId, pending, key, enabled, messageCountRef, needsInitialTail, tailRequest, onMessages, poll])
 

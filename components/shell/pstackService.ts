@@ -8,5 +8,6 @@ async function json<T>(response: Response): Promise<T> {
 
 export const webPstack: PluginPstackService = {
   read: async (cwd, signal) => json(await fetch(`/api/pstack?cwd=${encodeURIComponent(cwd)}`, { signal })),
-  saveRole: async (cwd, role, line) => json(await fetch('/api/pstack', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cwd, role, line }) })),
+  saveRole: async (cwd, role, line) =>
+    json(await fetch('/api/pstack', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cwd, role, line }) })),
 }

@@ -11,7 +11,7 @@ const root = mkdtempSync(path.join(tmpdir(), 'brumby-spaces-async-'))
 const controller = new SpacesController(root)
 const runtime = controller.runtime(controller.activeWorkspace()!)
 const file = (controller as unknown as { file: string }).file
-const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
 runtime.get('draft:a', '', true)
 runtime.set('draft:a', 'first')

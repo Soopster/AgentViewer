@@ -16,18 +16,23 @@ const chrome = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
 import { readFileSync, writeFileSync, rmSync } from 'node:fs'
 const providerFile = '.brumby-data/provider.json'
 const savedProvider = existsSync(providerFile) ? readFileSync(providerFile, 'utf8') : null
-process.on('exit', () => { if (savedProvider === null) rmSync(providerFile, { force: true }); else writeFileSync(providerFile, savedProvider) })
+process.on('exit', () => {
+  if (savedProvider === null) rmSync(providerFile, { force: true })
+  else writeFileSync(providerFile, savedProvider)
+})
 const browser = await chromium.launch({ headless: true, executablePath: existsSync(chrome) ? chrome : undefined })
 const results = []
 try {
   const page = await browser.newPage({ viewport: { width: 1500, height: 1000 } })
   page.setDefaultTimeout(30000)
   const errors = []
-  page.on('pageerror', error => errors.push(error.message))
+  page.on('pageerror', (error) => errors.push(error.message))
   await page.goto(base, { waitUntil: 'domcontentloaded' })
   await page.waitForSelector('[data-sidebar], aside, nav', { timeout: 90000 })
   await page.waitForTimeout(4000)
-  const shot = async name => { if (shots) await page.screenshot({ path: `${shots}/${name}.png` }) }
+  const shot = async (name) => {
+    if (shots) await page.screenshot({ path: `${shots}/${name}.png` })
+  }
   const palette = async (query) => {
     await page.keyboard.press('Meta+k')
     const input = page.getByPlaceholder(/Search messages, sessions/)
@@ -42,8 +47,18 @@ try {
     if (only && !only.test(name)) return
     // Each check is capped, so one stuck step reports itself instead of hanging the run.
     let timer
-    const cap = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('timed out after 90s')), 90_000) })
-    try { await Promise.race([run(), cap]); results.push(`PASS ${name}`) } catch (error) { results.push(`FAIL ${name}: ${error.message.split('\n')[0]}`); await shot(`fail-${name.replace(/\W+/g, '-')}`).catch(() => {}) } finally { clearTimeout(timer) }
+    const cap = new Promise((_, reject) => {
+      timer = setTimeout(() => reject(new Error('timed out after 90s')), 90_000)
+    })
+    try {
+      await Promise.race([run(), cap])
+      results.push(`PASS ${name}`)
+    } catch (error) {
+      results.push(`FAIL ${name}: ${error.message.split('\n')[0]}`)
+      await shot(`fail-${name.replace(/\W+/g, '-')}`).catch(() => {})
+    } finally {
+      clearTimeout(timer)
+    }
     console.log(results.at(-1))
   }
 
@@ -62,19 +77,28 @@ try {
   })
   await check('bookmarks plugin', async () => {
     await palette('Browse all bookmarks')
-    await page.getByText(/bookmark/i).first().waitFor()
+    await page
+      .getByText(/bookmark/i)
+      .first()
+      .waitFor()
     await shot('bookmarks')
     await page.keyboard.press('Escape')
   })
   await check('provenance plugin', async () => {
     await palette('Code provenance')
-    await page.getByText(/provenance|blame/i).first().waitFor()
+    await page
+      .getByText(/provenance|blame/i)
+      .first()
+      .waitFor()
     await shot('provenance')
     await page.keyboard.press('Escape')
   })
   await check('remote access plugin', async () => {
     await palette('Remote access')
-    await page.getByText(/pair|remote/i).first().waitFor()
+    await page
+      .getByText(/pair|remote/i)
+      .first()
+      .waitFor()
     await shot('remote-access')
     await page.keyboard.press('Escape')
   })
@@ -108,10 +132,13 @@ try {
   })
   await check('toasts: a dismissed toast leaves', async () => {
     const toast = page.locator('[data-plugin-widget-slot="viewport"] [data-toast]').first()
-    if (!(await toast.count())) { await palette('Checkpoints & review'); await toast.waitFor() }
+    if (!(await toast.count())) {
+      await palette('Checkpoints & review')
+      await toast.waitFor()
+    }
     const before = await page.locator('[data-plugin-widget-slot="viewport"] [data-toast]').count()
     await toast.getByRole('button', { name: 'Dismiss' }).click()
-    await page.waitForFunction(count => document.querySelectorAll('[data-plugin-widget-slot="viewport"] [data-toast]').length < count, before)
+    await page.waitForFunction((count) => document.querySelectorAll('[data-plugin-widget-slot="viewport"] [data-toast]').length < count, before)
   })
   await check('mod command from the palette', async () => {
     await palette('E2E mod says hello')
@@ -139,7 +166,7 @@ try {
     await card.scrollIntoViewIfNeeded()
     await shot('tool-card')
   })
-  await check('checkpoints plugin: turns, a turn\'s changes, working changes', async () => {
+  await check("checkpoints plugin: turns, a turn's changes, working changes", async () => {
     await palette('Checkpoints & review')
     const view = page.locator('[data-plugin-view="checkpoints"]')
     await view.waitFor()
@@ -147,11 +174,21 @@ try {
     const first = view.locator('[data-checkpoint]').first()
     if (await first.count()) {
       await first.click()
-      await view.getByText(/Changed since|Nothing has changed/).first().waitFor()
+      await view
+        .getByText(/Changed since|Nothing has changed/)
+        .first()
+        .waitFor()
     }
     await view.getByRole('button', { name: /^Working changes/ }).click()
     await view.getByPlaceholder('Commit message').waitFor()
-    assert.equal(await view.locator('[role="status"]').filter({ hasText: /error|failed|unknown/i }).count(), 0, 'the view reported an error')
+    assert.equal(
+      await view
+        .locator('[role="status"]')
+        .filter({ hasText: /error|failed|unknown/i })
+        .count(),
+      0,
+      'the view reported an error',
+    )
     // A changed file's history opens the file-history plugin in its place.
     await view.getByRole('button', { name: /^Turns/ }).click()
     // The first turn with a changed file still on disk; a silent skip would prove nothing.
@@ -159,7 +196,10 @@ try {
     const history = view.locator('[data-checkpoint-history]').first()
     for (let index = 0; index < Math.min(await turns.count(), 15) && !(await history.count()); index++) {
       await turns.nth(index).click()
-      await view.getByText(/Changed since|Nothing has changed/).first().waitFor()
+      await view
+        .getByText(/Changed since|Nothing has changed/)
+        .first()
+        .waitFor()
       // Wait for this turn's own changes, not the previous turn's still on screen.
       await view.getByText('Reading…', { exact: true }).waitFor({ state: 'detached' })
     }
@@ -168,7 +208,14 @@ try {
     const fileView = page.locator('[data-plugin-view="file-history"]')
     await fileView.waitFor()
     await fileView.locator('[data-file-history-step], :text("No turn changed this file")').first().waitFor()
-    assert.equal(await fileView.locator('[role="status"]').filter({ hasText: /outside|error|failed/i }).count(), 0, 'file history reported an error')
+    assert.equal(
+      await fileView
+        .locator('[role="status"]')
+        .filter({ hasText: /outside|error|failed/i })
+        .count(),
+      0,
+      'file history reported an error',
+    )
     await shot('file-history')
     await page.keyboard.press('Escape')
     await fileView.waitFor({ state: 'detached' })
@@ -177,7 +224,10 @@ try {
     await palette('Files touched by this session')
     const files = page.locator('[data-plugin-view="changed-files"]')
     await files.waitFor()
-    await files.getByText(/turns ·|no edits recorded/).first().waitFor()
+    await files
+      .getByText(/turns ·|no edits recorded/)
+      .first()
+      .waitFor()
     await page.keyboard.press('Escape')
     await files.waitFor({ state: 'detached' })
     await palette('Tool timing by turn')
@@ -201,7 +251,11 @@ try {
     const view = page.locator('[data-plugin-view="subagents"]')
     await view.waitFor()
     await view.locator('[data-subagent], :text("started no subagents")').first().waitFor()
-    if (await view.locator('[data-subagent]').count()) await view.getByText(/Asked|Answered|No messages were captured/).first().waitFor()
+    if (await view.locator('[data-subagent]').count())
+      await view
+        .getByText(/Asked|Answered|No messages were captured/)
+        .first()
+        .waitFor()
     assert.equal(await view.locator('[role="status"]').count(), 0, 'the view reported an error')
     await page.keyboard.press('Escape')
     await view.waitFor({ state: 'detached' })
@@ -252,11 +306,16 @@ try {
       await view.getByText(/CRLF/).waitFor()
       // The caret at the end of the buffer (End/⌘End differ by platform in a textarea).
       await buffer.click()
-      await buffer.evaluate(element => { element.selectionStart = element.selectionEnd = element.value.length })
+      await buffer.evaluate((element) => {
+        element.selectionStart = element.selectionEnd = element.value.length
+      })
       await buffer.type('three')
       await page.keyboard.press('ControlOrMeta+s')
       await view.getByText(`Saved ${fixture}`).waitFor()
-      { const written = readFileSync(fixture, 'utf8'); assert.equal(written, 'one\r\ntwo\r\nthree', `line endings survive the textarea; wrote ${JSON.stringify(written)}`) }
+      {
+        const written = readFileSync(fixture, 'utf8')
+        assert.equal(written, 'one\r\ntwo\r\nthree', `line endings survive the textarea; wrote ${JSON.stringify(written)}`)
+      }
       writeFileSync(fixture, 'changed elsewhere\r\n')
       await buffer.type('!')
       await page.keyboard.press('ControlOrMeta+s')
@@ -269,25 +328,43 @@ try {
       await view.locator('[data-editor-buffer="lib/plugins/sessionTabs.ts"]').waitFor()
       await view.locator('[data-editor-highlight="on"]').waitFor()
       // Distinct painted colours, not just styled spans: an undefined CSS variable paints the default.
-      const painted = await view.locator('[data-editor-highlight="on"] span').evaluateAll(spans => new Set(spans.map(span => getComputedStyle(span).color)).size)
+      const painted = await view
+        .locator('[data-editor-highlight="on"] span')
+        .evaluateAll((spans) => new Set(spans.map((span) => getComputedStyle(span).color)).size)
       assert.ok(painted >= 3, `the source is highlighted in ${painted} distinct colours`)
       await page.keyboard.press('ControlOrMeta+f')
       await view.getByLabel('Find in file').fill('session')
-      await view.locator('[data-editor-find-count]').getByText(/^1 of \d+$/).waitFor()
+      await view
+        .locator('[data-editor-find-count]')
+        .getByText(/^1 of \d+$/)
+        .waitFor()
       await view.getByLabel('Find in file').press('Enter')
-      await view.locator('[data-editor-find-count]').getByText(/^2 of \d+$/).waitFor()
+      await view
+        .locator('[data-editor-find-count]')
+        .getByText(/^2 of \d+$/)
+        .waitFor()
       await view.getByLabel('Find in file').press('Shift+Enter')
-      await view.locator('[data-editor-find-count]').getByText(/^1 of \d+$/).waitFor()
-      const selected = await view.locator('[data-editor-buffer="lib/plugins/sessionTabs.ts"]').evaluate(element => element.value.slice(element.selectionStart, element.selectionEnd))
+      await view
+        .locator('[data-editor-find-count]')
+        .getByText(/^1 of \d+$/)
+        .waitFor()
+      const selected = await view
+        .locator('[data-editor-buffer="lib/plugins/sessionTabs.ts"]')
+        .evaluate((element) => element.value.slice(element.selectionStart, element.selectionEnd))
       assert.equal(selected.toLowerCase(), 'session', 'the match is selected in the buffer')
       await shot('editor')
       // The CRLF buffer is unsaved: closing asks, and accepting discards it.
       let asked = ''
-      page.once('dialog', dialog => { asked = dialog.message(); void dialog.accept() })
+      page.once('dialog', (dialog) => {
+        asked = dialog.message()
+        void dialog.accept()
+      })
       await view.getByRole('button', { name: 'Close', exact: true }).click()
       await view.waitFor({ state: 'detached' })
       assert.match(asked, /Discard unsaved changes/)
-    } finally { rmSync(fixture, { force: true }) }
+    } finally {
+      rmSync(fixture, { force: true })
+    }
   })
   await check('editor language server: a type error in the gutter, completion on `.`, F8 to the error', async () => {
     const fixture = 'e2e-editor-lsp-fixture.ts'
@@ -304,22 +381,29 @@ try {
       await view.locator('[data-editor-lsp="ready"]').waitFor({ timeout: 45000 })
       await view.locator('[data-editor-diagnostic-line="1"]').waitFor({ timeout: 30000 })
       // Completion: a new line `box.` offers the object's members; Enter accepts the highlighted one.
-      await buffer.evaluate(element => { element.selectionStart = element.selectionEnd = element.value.length })
+      await buffer.evaluate((element) => {
+        element.selectionStart = element.selectionEnd = element.value.length
+      })
       await buffer.type('box.')
       await view.locator('[data-editor-completion="width"]').waitFor({ timeout: 20000 })
       await view.locator('[data-editor-completion="height"]').waitFor()
       await buffer.type('wi')
       await page.waitForTimeout(150)
       await view.locator('[data-editor-completion="width"]').click()
-      await page.waitForFunction(name => document.querySelector(`[data-editor-buffer="${name}"]`)?.value.endsWith('box.width'), fixture)
+      await page.waitForFunction((name) => document.querySelector(`[data-editor-buffer="${name}"]`)?.value.endsWith('box.width'), fixture)
       // F8 jumps to the error and says what it is.
-      await buffer.evaluate(element => { element.selectionStart = element.selectionEnd = 0 })
+      await buffer.evaluate((element) => {
+        element.selectionStart = element.selectionEnd = 0
+      })
       await buffer.press('F8')
       await view.getByText(/2:\d+ .*not assignable to type 'string'/).waitFor()
       await shot('editor-lsp')
       // F2 renames the symbol under the caret; the edit lands in the buffer, unsaved.
       await buffer.focus()
-      await buffer.evaluate(element => { element.focus(); element.setSelectionRange(element.value.indexOf('box') + 1, element.value.indexOf('box') + 1) })
+      await buffer.evaluate((element) => {
+        element.focus()
+        element.setSelectionRange(element.value.indexOf('box') + 1, element.value.indexOf('box') + 1)
+      })
       await page.keyboard.press('F2')
       const rename = view.getByLabel('Rename symbol')
       await rename.waitFor()
@@ -328,7 +412,10 @@ try {
       await view.getByText(/Renamed to crate: changed 1 file, unsaved/).waitFor({ timeout: 20000 })
       const renamedText = await buffer.inputValue()
       // The declaration and its uses are renamed; TypeScript keeps the module's export name (`crate as box`).
-      assert.ok(renamedText.includes('const crate =') && renamedText.includes('crate.width') && renamedText.includes('crate as box'), `the symbol was renamed: ${JSON.stringify(renamedText)}`)
+      assert.ok(
+        renamedText.includes('const crate =') && renamedText.includes('crate.width') && renamedText.includes('crate as box'),
+        `the symbol was renamed: ${JSON.stringify(renamedText)}`,
+      )
       assert.ok(readFileSync(fixture, 'utf8').includes('const box'), 'a rename does not write the file behind the buffer')
       // ⌘⇧F searches the project and opens a hit.
       await view.getByRole('button', { name: 'Search in project' }).click()
@@ -341,10 +428,14 @@ try {
       await searchBox.press('Enter')
       await view.locator('[data-editor-search-result^="plugins/editor/web/index.tsx:"]').first().click()
       await view.locator('[data-editor-buffer="plugins/editor/web/index.tsx"]').waitFor()
-      page.once('dialog', dialog => { void dialog.accept() })
+      page.once('dialog', (dialog) => {
+        void dialog.accept()
+      })
       await view.getByRole('button', { name: 'Close', exact: true }).click()
       await view.waitFor({ state: 'detached' })
-    } finally { rmSync(fixture, { force: true }) }
+    } finally {
+      rmSync(fixture, { force: true })
+    }
   })
   await check('mod view: draw and run an action', async () => {
     await palette('Mod views')
@@ -375,7 +466,7 @@ try {
     await palette('Gauge')
     await page.locator('[data-plugin-view="mod-view:e2e-mod:gauge"]').waitFor()
     await page.getByText('GAUGE level').first().waitFor()
-    assert.equal(await page.getByRole('button', { name: 'Tally', exact: true }).count(), 0, 'a pinned view shows no tabs for the mod\'s other views')
+    assert.equal(await page.getByRole('button', { name: 'Tally', exact: true }).count(), 0, "a pinned view shows no tabs for the mod's other views")
     await shot('mod-view-surface')
     await page.keyboard.press('Escape')
   })

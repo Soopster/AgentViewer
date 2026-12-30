@@ -20,22 +20,17 @@ import {
   type ChannelPermissionRequestEvent,
 } from '@/lib/channelBridge'
 import { useSteadyValue } from '@/lib/plugins/steady'
-import {
-  browserChannelBridgeOutboxStorage,
-  createChannelBridgeMessageId,
-  flushChannelBridgeOutbox,
-  sendDurableChannelMessage,
-} from '@/lib/channelBridgeOutbox'
+import { browserChannelBridgeOutboxStorage, createChannelBridgeMessageId, flushChannelBridgeOutbox, sendDurableChannelMessage } from '@/lib/channelBridgeOutbox'
 
 export type ChannelLogEntry =
   | {
-    kind: 'sent'
-    id: string
-    text: string
-    chatId: string
-    messageId: string
-    delivery: ChannelDeliveryState
-  }
+      kind: 'sent'
+      id: string
+      text: string
+      chatId: string
+      messageId: string
+      delivery: ChannelDeliveryState
+    }
   | { kind: 'reply'; id: string; text: string; chatId: string }
   | { kind: 'permission'; id: string; request: ChannelPermissionRequestEvent; resolved?: 'allow' | 'deny' }
 
@@ -128,7 +123,9 @@ export function useChannelBridge({
     setUnread(0)
     lastChatIdRef.current = undefined
     deliveryStatusRef.current.clear()
-    return () => { lifetime.active = false }
+    return () => {
+      lifetime.active = false
+    }
   }, [lifetime, ownerKey])
 
   const openRef = useRef(open)
@@ -146,13 +143,16 @@ export function useChannelBridge({
     window.localStorage.setItem(CONFIG_STORAGE_KEY, JSON.stringify({ baseUrl, token }))
   }, [baseUrl, token])
 
-  const setRouteComposer = useCallback((value: boolean) => {
-    const next = available && value
-    setRouteComposerState(next)
-    if (typeof window !== 'undefined') {
-      window.localStorage.setItem(ROUTE_STORAGE_KEY, next ? '1' : '0')
-    }
-  }, [available])
+  const setRouteComposer = useCallback(
+    (value: boolean) => {
+      const next = available && value
+      setRouteComposerState(next)
+      if (typeof window !== 'undefined') {
+        window.localStorage.setItem(ROUTE_STORAGE_KEY, next ? '1' : '0')
+      }
+    },
+    [available],
+  )
 
   useEffect(() => {
     if (available) return
@@ -183,21 +183,20 @@ export function useChannelBridge({
         if (!current()) return
         if (event.type === 'reply') {
           lastChatIdRef.current = event.chat_id
-          setEntries((prev) => [
-            ...prev,
-            { kind: 'reply', id: nextEntryId('reply'), text: event.text, chatId: event.chat_id },
-          ])
+          setEntries((prev) => [...prev, { kind: 'reply', id: nextEntryId('reply'), text: event.text, chatId: event.chat_id }])
         } else if (event.type === 'permission_request') {
           setEntries((prev) => [...prev, { kind: 'permission', id: nextEntryId('perm'), request: event }])
         } else {
           const delivery = event.status === 'processed' ? 'processed' : 'accepted'
           const advanced = advanceChannelDeliveryState(deliveryStatusRef.current.get(event.message_id), delivery)
           deliveryStatusRef.current.set(event.message_id, advanced)
-          setEntries((prev) => prev.map((entry) => (
-            entry.kind === 'sent' && entry.messageId === event.message_id
-              ? { ...entry, chatId: event.chat_id, delivery: advanceChannelDeliveryState(entry.delivery, advanced) }
-              : entry
-          )))
+          setEntries((prev) =>
+            prev.map((entry) =>
+              entry.kind === 'sent' && entry.messageId === event.message_id
+                ? { ...entry, chatId: event.chat_id, delivery: advanceChannelDeliveryState(entry.delivery, advanced) }
+                : entry,
+            ),
+          )
         }
         if (event.type !== 'delivery_ack' && !openRef.current) setUnread((n) => n + 1)
       },
@@ -205,32 +204,32 @@ export function useChannelBridge({
         if (!current()) return
         setStatus(next)
         if (next !== 'connected' || !sessionId) return
-        void flushChannelBridgeOutbox(
-          browserChannelBridgeOutboxStorage,
-          config,
-          sessionId,
-          {
-            ownerKey,
-            onDelivered: ({ entry, response }) => {
-              if (!current()) return
-              const delivery = response.status === 'processed' ? 'processed' : 'accepted'
-              const advanced = advanceChannelDeliveryState(deliveryStatusRef.current.get(entry.messageId), delivery)
-              deliveryStatusRef.current.set(entry.messageId, advanced)
-              setEntries((prev) => prev.map((item) => (
+        void flushChannelBridgeOutbox(browserChannelBridgeOutboxStorage, config, sessionId, {
+          ownerKey,
+          onDelivered: ({ entry, response }) => {
+            if (!current()) return
+            const delivery = response.status === 'processed' ? 'processed' : 'accepted'
+            const advanced = advanceChannelDeliveryState(deliveryStatusRef.current.get(entry.messageId), delivery)
+            deliveryStatusRef.current.set(entry.messageId, advanced)
+            setEntries((prev) =>
+              prev.map((item) =>
                 item.kind === 'sent' && item.messageId === entry.messageId
                   ? { ...item, chatId: response.chat_id, delivery: advanceChannelDeliveryState(item.delivery, advanced) }
-                  : item
-              )))
-            },
+                  : item,
+              ),
+            )
           },
-        ).then((result) => {
+        }).then((result) => {
           if (!current()) return
           if (result.error) setSendError(`Channel message remains queued: ${result.error.message}`)
           else setSendError(null)
         })
       },
     )
-    return () => { subscribed = false; unsubscribe() }
+    return () => {
+      subscribed = false
+      unsubscribe()
+    }
   }, [config, enabled, sessionId, ownerKey, lifetime])
 
   const send = useCallback(
@@ -253,21 +252,22 @@ export function useChannelBridge({
         })
         if (!lifetime.active) return { chat_id: result.response?.chat_id ?? chatId, message_id: result.entry.messageId, queued: result.queued }
         const response = result.response
-        const delivery = response?.status === 'processed'
-          ? 'processed'
-          : response ? 'accepted' : 'queued'
+        const delivery = response?.status === 'processed' ? 'processed' : response ? 'accepted' : 'queued'
         const advanced = advanceChannelDeliveryState(deliveryStatusRef.current.get(result.entry.messageId), delivery)
         deliveryStatusRef.current.set(result.entry.messageId, advanced)
         const resolvedChatId = response?.chat_id ?? chatId
         lastChatIdRef.current = resolvedChatId
-        setEntries((prev) => [...prev, {
-          kind: 'sent',
-          id: nextEntryId('sent'),
-          text: trimmed,
-          chatId: resolvedChatId,
-          messageId: result.entry.messageId,
-          delivery: advanced,
-        }])
+        setEntries((prev) => [
+          ...prev,
+          {
+            kind: 'sent',
+            id: nextEntryId('sent'),
+            text: trimmed,
+            chatId: resolvedChatId,
+            messageId: result.entry.messageId,
+            delivery: advanced,
+          },
+        ])
         if (result.queued) {
           setSendError(`Queued for replay when the Claude channel reconnects${result.error ? `: ${result.error.message}` : ''}`)
         }
@@ -277,7 +277,7 @@ export function useChannelBridge({
         if (lifetime.active) setSendError(message)
         throw err instanceof Error ? err : new Error(message)
       } finally {
-        setSending(current => lifetime.active ? false : current)
+        setSending((current) => (lifetime.active ? false : current))
       }
     },
     [available, config, sessionId, ownerKey, lifetime],

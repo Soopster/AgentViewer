@@ -11,12 +11,31 @@ function CompoundStrip(props: ComposerAccessoryProps) {
   const rows = !strip ? 0 : strip.skills.length ? 2 : 1
   useEffect(() => props.report({ rows }), [props.report, rows])
   if (!strip) return null
-  return <div className="brumby-ce-strip" data-warn={strip.warn || undefined}>
-    {strip.skills.length ? <div>{strip.skills.map(item => <button key={item.name} type="button" onClick={item.run}>/{item.name}</button>)}</div> : null}
-    <div><span title={strip.text}>{strip.text}</span>{strip.actions.map(action => <button key={action.id} type="button" disabled={props.disabled && action.id === 'approve'} onClick={action.run}>{action.label}</button>)}</div>
-  </div>
+  return (
+    <div className="brumby-ce-strip" data-warn={strip.warn || undefined}>
+      {strip.skills.length ? (
+        <div>
+          {strip.skills.map((item) => (
+            <button key={item.name} type="button" onClick={item.run}>
+              /{item.name}
+            </button>
+          ))}
+        </div>
+      ) : null}
+      <div>
+        <span title={strip.text}>{strip.text}</span>
+        {strip.actions.map((action) => (
+          <button key={action.id} type="button" disabled={props.disabled && action.id === 'approve'} onClick={action.run}>
+            {action.label}
+          </button>
+        ))}
+      </div>
+    </div>
+  )
 }
 
 export const composer: PluginComposerModule<ComponentType<ComposerAccessoryProps>> = {
-  apiVersion: PLUGIN_API_VERSION, pluginId: 'compound-engineering', accessories: { 'compound-strip': CompoundStrip },
+  apiVersion: PLUGIN_API_VERSION,
+  pluginId: 'compound-engineering',
+  accessories: { 'compound-strip': CompoundStrip },
 }

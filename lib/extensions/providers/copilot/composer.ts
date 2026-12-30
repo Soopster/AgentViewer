@@ -11,17 +11,9 @@ export const composer: ProviderComposerConfig = {
   footerHintIdle: '⏎ send · ⇧⏎ newline · / commands · ! shell · mode picker · ↑↓ history',
   footerHintSending: 'Esc view transcript · ⌃C cancel · ⏎ steer/queue follow-up',
   sendVerb: 'Ask',
-  examples: [
-    'Try "what changed in the last release?"',
-    'Try "open a PR titled \'flaky test fix\'"',
-    'Try "review the diff for security issues"',
-  ],
+  examples: ['Try "what changed in the last release?"', 'Try "open a PR titled \'flaky test fix\'"', 'Try "review the diff for security issues"'],
   tuiAccentKey: 'cyan',
   welcomeTitle: '» GitHub Copilot',
   welcomeSubtitle: '/help · /clear · ask about this repo',
-  welcomeBullets: [
-    'what changed in the last release?',
-    'open a PR titled "flaky test fix"',
-    'review the diff for security issues',
-  ],
+  welcomeBullets: ['what changed in the last release?', 'open a PR titled "flaky test fix"', 'review the diff for security issues'],
 }

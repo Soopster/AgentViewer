@@ -69,11 +69,19 @@ console.log('Transcript session loader: bounded cache and workspace isolation pa
 // find the previous detail while another consumer holds it.
 const a = { ...oldDetail, estimatedRetainedBytes: 60 }
 const b = { ...newDetail, estimatedRetainedBytes: 60 }
-const tabs = new TranscriptSessionLoader(async target => target === session ? a : b, 8, 100)
+const tabs = new TranscriptSessionLoader(async (target) => (target === session ? a : b), 8, 100)
 const observer: TranscriptObserver = {
-  session, density: 'balanced' as const, tools: true, revision: () => 1,
-  active: () => false, priority: () => 0, shouldYield: () => false,
-  onDetail: () => {}, onError: error => { throw error },
+  session,
+  density: 'balanced' as const,
+  tools: true,
+  revision: () => 1,
+  active: () => false,
+  priority: () => 0,
+  shouldYield: () => false,
+  onDetail: () => {},
+  onError: (error) => {
+    throw error
+  },
 }
 async function alternate() {
   await tabs.read(session, 'balanced', true, 1)
@@ -83,7 +91,7 @@ async function alternate() {
 }
 function mount(options: Partial<TranscriptObserver>, expected?: TuiSessionDetail) {
   const seen: TuiSessionDetail[] = []
-  const stop = tabs.observe({ ...observer, ...options, onDetail: detail => seen.push(detail) })
+  const stop = tabs.observe({ ...observer, ...options, onDetail: (detail) => seen.push(detail) })
   stop()
   assert.deepEqual(seen, expected ? [expected] : [])
   assert.equal(tabs.stats.estimatedBytes, 60)
@@ -92,8 +100,14 @@ await alternate()
 mount({}, a)
 assert.equal(tabs.peek(second, 'balanced', true), undefined)
 mount({ session: second }, b)
-for (const options of [{ active: () => true }, { revision: () => 2 }, { revision: () => undefined }, { tools: false }, { density: 'dense' as const },
-  { session: { ...session, providerInstanceId: 'other' } }]) {
+for (const options of [
+  { active: () => true },
+  { revision: () => 2 },
+  { revision: () => undefined },
+  { tools: false },
+  { density: 'dense' as const },
+  { session: { ...session, providerInstanceId: 'other' } },
+]) {
   await alternate()
   mount(options)
 }
@@ -103,7 +117,11 @@ mount({})
 
 await alternate()
 const unregister = registerBlockParser({ id: 'tab-handoff', find: () => [] })
-try { mount({}) } finally { unregister() }
+try {
+  mount({})
+} finally {
+  unregister()
+}
 
 // A third tab can displace the second before the first one remounts.
 await alternate()

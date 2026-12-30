@@ -20,6 +20,6 @@ export function useSessionTrail(overview: PluginShellOverview | undefined, layou
     }, TRAIL_SETTLE_MS)
     return () => clearTimeout(timer)
   }, [currentKey, known])
-  if (!layout.some(item => item.id === 'history' && item.enabled)) return { back: false, forward: false }
+  if (!layout.some((item) => item.id === 'history' && item.enabled)) return { back: false, forward: false }
   return { back: sessionTrail.can(-1, currentKey), forward: sessionTrail.can(1, currentKey) }
 }

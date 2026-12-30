@@ -12,7 +12,9 @@ export function sharedSessionListRead(read: (provider: ProviderSelection, instan
     if (reuseRecent && prior && (prior.pending || started - prior.started < SESSION_REFRESH_MS)) return prior.result
     const entry = { result: read(provider, instance, poll), started, pending: true }
     recent.set(key, entry)
-    const forget = () => { if (recent.get(key) === entry) recent.delete(key) }
+    const forget = () => {
+      if (recent.get(key) === entry) recent.delete(key)
+    }
     entry.result.then(() => {
       entry.pending = false
       setTimeout(forget, Math.max(0, SESSION_REFRESH_MS - (Date.now() - started))).unref?.()

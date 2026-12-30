@@ -32,7 +32,7 @@ export type ChordHelpMouse = {
 /** The rows on show and the runnable entries the selection indexes, for the overlay and the key handler alike. */
 export function chordHelpView(state: ChordHelpState): { rows: ChordHelpRow[]; entries: ChordHelpRow[]; selected: ChordHelpRow | null; index: number } {
   const rows = filterChordHelpRows(chordHelpRows(state.map), state.query ?? '')
-  const entries = rows.filter(row => row.keys !== null && row.runnable)
+  const entries = rows.filter((row) => row.keys !== null && row.runnable)
   const index = entries.length ? clamp(state.index ?? 0, 0, entries.length - 1) : 0
   return { rows, entries, selected: entries[index] ?? null, index }
 }
@@ -40,7 +40,17 @@ export function chordHelpView(state: ChordHelpState): { rows: ChordHelpRow[]; en
 type MouseLike = { button?: number; stopPropagation?: () => void; scroll?: { direction?: string } }
 const WHEEL_ROWS = 3
 
-export function ChordHelpOverlay({ chordHelp, width, height, areaHeight, composerDockHeight, composerStatusBlockHeight, toasts, theme, mouse }: {
+export function ChordHelpOverlay({
+  chordHelp,
+  width,
+  height,
+  areaHeight,
+  composerDockHeight,
+  composerStatusBlockHeight,
+  toasts,
+  theme,
+  mouse,
+}: {
   chordHelp: ChordHelpState | null
   width: number
   height: number
@@ -56,14 +66,23 @@ export function ChordHelpOverlay({ chordHelp, width, height, areaHeight, compose
   // The tab strip's connector is painted after the frame; without this it draws
   // through the panel's top rows wherever the panel sits over the strip.
   const panelRef = useRef<BoxRenderable | null>(null)
-  useLayoutEffect(() => registerTabPaintOccluder(() => {
-    const box = panelRef.current
-    return box && !box.isDestroyed ? { x: box.x, y: box.y, width: box.width, height: box.height } : null
-  }), [])
+  useLayoutEffect(
+    () =>
+      registerTabPaintOccluder(() => {
+        const box = panelRef.current
+        return box && !box.isDestroyed ? { x: box.x, y: box.y, width: box.width, height: box.height } : null
+      }),
+    [],
+  )
   const hovered = useRef<number | null>(null)
   const index = chordHelp?.index ?? 0
-  useEffect(() => { if (hovered.current !== index) setWheelStart(null) }, [index])
-  useEffect(() => { hovered.current = null; setWheelStart(null) }, [chordHelp?.map, chordHelp?.query, chordHelp === null])
+  useEffect(() => {
+    if (hovered.current !== index) setWheelStart(null)
+  }, [index])
+  useEffect(() => {
+    hovered.current = null
+    setWheelStart(null)
+  }, [chordHelp?.map, chordHelp?.query, chordHelp === null])
   if (!chordHelp) return null
 
   const map = chordHelp.map
@@ -85,7 +104,9 @@ export function ChordHelpOverlay({ chordHelp, width, height, areaHeight, compose
     if (!twoColumns) return view.rows.length
     const half = Math.ceil(view.rows.length / 2)
     let best = half
-    view.rows.forEach((row, i) => { if (row.keys === null && i > 0 && Math.abs(i - half) < Math.abs(best - half)) best = i })
+    view.rows.forEach((row, i) => {
+      if (row.keys === null && i > 0 && Math.abs(i - half) < Math.abs(best - half)) best = i
+    })
     return Math.abs(best - half) <= Math.ceil(view.rows.length / 6) ? best : half
   })()
   const columns = (() => {
@@ -93,12 +114,12 @@ export function ChordHelpOverlay({ chordHelp, width, height, areaHeight, compose
     const right = view.rows.slice(split)
     // A section split across the columns says so at the top of the second.
     if (right[0] && right[0].keys !== null) {
-      const heading = [...view.rows.slice(0, split)].reverse().find(row => row.keys === null)
+      const heading = [...view.rows.slice(0, split)].reverse().find((row) => row.keys === null)
       if (heading) right.unshift({ ...heading, id: `${heading.id}:continued`, label: `${heading.label} (continued)` })
     }
     return [view.rows.slice(0, split), right]
   })()
-  const lineCount = Math.max(...columns.map(column => column.length), 0)
+  const lineCount = Math.max(...columns.map((column) => column.length), 0)
   const overlayTop = 2
   // Two borders, the title row and the footer, plus the filter row (with its padding) when opened with `?`.
   const overlayChromeRows = 4 + (chordHelp.dismissOnKey ? 3 : 0)
@@ -107,10 +128,19 @@ export function ChordHelpOverlay({ chordHelp, width, height, areaHeight, compose
   const areaOffset = Math.max(0, height - composerDockHeight - composerStatusBlockHeight - areaHeight)
   const panelBottom = Math.min(
     areaHeight - 1,
-    toasts.length > 0 ? toastStackTop(toasts.length, height, toastExtraRows(toasts.map(item => item.message), width)) - areaOffset : areaHeight,
+    toasts.length > 0
+      ? toastStackTop(
+          toasts.length,
+          height,
+          toastExtraRows(
+            toasts.map((item) => item.message),
+            width,
+          ),
+        ) - areaOffset
+      : areaHeight,
   )
   const bodyRows = Math.max(Math.min(lineCount, panelBottom - overlayTop - overlayChromeRows), 3)
-  const selectedLine = view.selected ? columns.map(column => column.indexOf(view.selected!)).find(line => line >= 0) ?? 0 : 0
+  const selectedLine = view.selected ? (columns.map((column) => column.indexOf(view.selected!)).find((line) => line >= 0) ?? 0) : 0
   const maxStart = Math.max(0, lineCount - bodyRows)
   const followStart = clamp(selectedLine - Math.floor(bodyRows / 2), 0, maxStart)
   const startIdx = clamp(wheelStart ?? followStart, 0, maxStart)
@@ -121,7 +151,9 @@ export function ChordHelpOverlay({ chordHelp, width, height, areaHeight, compose
     if (row.keys === null) {
       return (
         <box key={key} width={cellW} paddingX={1} backgroundColor={theme.surface2} flexDirection="row">
-          <text fg={theme.cyan} wrapMode="none" selectable={false}>{fitText(`┄ ${row.label.toUpperCase()}`, cellW - 2)}</text>
+          <text fg={theme.cyan} wrapMode="none" selectable={false}>
+            {fitText(`┄ ${row.label.toUpperCase()}`, cellW - 2)}
+          </text>
         </box>
       )
     }
@@ -135,19 +167,30 @@ export function ChordHelpOverlay({ chordHelp, width, height, areaHeight, compose
         paddingX={1}
         flexDirection="row"
         backgroundColor={isSelected ? theme.surface3 : theme.surface}
-        onMouseOver={() => { if (entryIndex >= 0 && !isSelected) { hovered.current = entryIndex; mouse?.select(entryIndex) } }}
+        onMouseOver={() => {
+          if (entryIndex >= 0 && !isSelected) {
+            hovered.current = entryIndex
+            mouse?.select(entryIndex)
+          }
+        }}
         onMouseDown={(event: MouseLike) => {
           event.stopPropagation?.()
           if ((event.button ?? 0) !== 0 || entryIndex < 0) return
           mouse?.run(row)
         }}
       >
-        <text fg={theme.cyan} wrapMode="none" selectable={false}>{isSelected ? '▎' : ' '}</text>
+        <text fg={theme.cyan} wrapMode="none" selectable={false}>
+          {isSelected ? '▎' : ' '}
+        </text>
         <box width={keysW} flexShrink={0}>
-          <text fg={row.runnable ? theme.amber : theme.dim} wrapMode="none" selectable={false}>{fitText(row.keys, keysW)}</text>
+          <text fg={row.runnable ? theme.amber : theme.dim} wrapMode="none" selectable={false}>
+            {fitText(row.keys, keysW)}
+          </text>
         </box>
         <box flexGrow={1} paddingLeft={2}>
-          <text fg={isSelected ? theme.text : row.runnable ? theme.muted : theme.dim} wrapMode="none" selectable={false}>{fitText(row.label, labelW)}</text>
+          <text fg={isSelected ? theme.text : row.runnable ? theme.muted : theme.dim} wrapMode="none" selectable={false}>
+            {fitText(row.label, labelW)}
+          </text>
         </box>
       </box>
     )
@@ -158,8 +201,18 @@ export function ChordHelpOverlay({ chordHelp, width, height, areaHeight, compose
   return (
     <>
       {mouse ? (
-        <box position="absolute" top={0} left={0} width={width} height={height} zIndex={MODAL_CONTENT_Z_INDEX + 1}
-          onMouseDown={(event: MouseLike) => { event.stopPropagation?.(); mouse.close() }} />
+        <box
+          position="absolute"
+          top={0}
+          left={0}
+          width={width}
+          height={height}
+          zIndex={MODAL_CONTENT_Z_INDEX + 1}
+          onMouseDown={(event: MouseLike) => {
+            event.stopPropagation?.()
+            mouse.close()
+          }}
+        />
       ) : null}
       <box
         id="chord-help"
@@ -176,11 +229,16 @@ export function ChordHelpOverlay({ chordHelp, width, height, areaHeight, compose
         zIndex={MODAL_CONTENT_Z_INDEX + 2}
         flexDirection="column"
         onMouseDown={(event: MouseLike) => event.stopPropagation?.()}
-        onMouseScroll={(event: MouseLike) => { event.stopPropagation?.(); scrollBy(event.scroll?.direction === 'up' ? -WHEEL_ROWS : WHEEL_ROWS) }}
+        onMouseScroll={(event: MouseLike) => {
+          event.stopPropagation?.()
+          scrollBy(event.scroll?.direction === 'up' ? -WHEEL_ROWS : WHEEL_ROWS)
+        }}
       >
         <box paddingX={1} backgroundColor={theme.surface2} flexDirection="row">
           <box flexGrow={1}>
-            <text fg={theme.amber} wrapMode="none" selectable={false}>{map.title}</text>
+            <text fg={theme.amber} wrapMode="none" selectable={false}>
+              {map.title}
+            </text>
           </box>
           <text fg={theme.dim} wrapMode="none" selectable={false}>
             {map === SPLIT_CHORD_MAP && RUNNING_INSIDE_TMUX ? 'tmux owns ⌃B — use ?' : `prefix ${map.prefix}`}
@@ -189,32 +247,51 @@ export function ChordHelpOverlay({ chordHelp, width, height, areaHeight, compose
         {chordHelp.dismissOnKey ? (
           <box paddingX={1} paddingTop={1} paddingBottom={1} backgroundColor={theme.surface2}>
             <SpanText wrapMode="none" selectable={false}>
-              {renderInlineTextSegments([
-                { text: '> ', fg: theme.dim },
-                { text: chordHelp.query || 'type to filter', fg: chordHelp.query ? theme.text : theme.dim },
-                { text: '█', fg: theme.cyan },
-                { text: view.entries.length ? `  ${view.index + 1}/${view.entries.length}` : '', fg: theme.muted },
-                { text: '  j/k move', fg: theme.dim },
-              ], overlayW - 4, theme.dim)}
+              {renderInlineTextSegments(
+                [
+                  { text: '> ', fg: theme.dim },
+                  { text: chordHelp.query || 'type to filter', fg: chordHelp.query ? theme.text : theme.dim },
+                  { text: '█', fg: theme.cyan },
+                  { text: view.entries.length ? `  ${view.index + 1}/${view.entries.length}` : '', fg: theme.muted },
+                  { text: '  j/k move', fg: theme.dim },
+                ],
+                overlayW - 4,
+                theme.dim,
+              )}
             </SpanText>
           </box>
         ) : null}
         <box flexDirection="row">
           <box flexGrow={1} flexDirection="column">
             {view.rows.length === 0 ? (
-              <box paddingX={1}><text fg={theme.dim}>no matches</text></box>
-            ) : Array.from({ length: Math.min(bodyRows, lineCount - startIdx) }, (_, slot) => {
-              const line = startIdx + slot
-              return (
-                <box key={`chord-line:${slot}`} flexDirection="row">
-                  {renderCell(columns[0]![line], 'left')}
-                  {twoColumns ? <text fg={theme.border} wrapMode="none" selectable={false}>│</text> : null}
-                  {twoColumns ? renderCell(columns[1]![line], 'right') : null}
-                </box>
-              )
-            })}
+              <box paddingX={1}>
+                <text fg={theme.dim}>no matches</text>
+              </box>
+            ) : (
+              Array.from({ length: Math.min(bodyRows, lineCount - startIdx) }, (_, slot) => {
+                const line = startIdx + slot
+                return (
+                  <box key={`chord-line:${slot}`} flexDirection="row">
+                    {renderCell(columns[0]![line], 'left')}
+                    {twoColumns ? (
+                      <text fg={theme.border} wrapMode="none" selectable={false}>
+                        │
+                      </text>
+                    ) : null}
+                    {twoColumns ? renderCell(columns[1]![line], 'right') : null}
+                  </box>
+                )
+              })
+            )}
           </box>
-          <ListScrollbar id="chord-help-scrollbar" total={lineCount} rows={Math.min(bodyRows, lineCount)} start={startIdx} theme={theme} onJump={setWheelStart} />
+          <ListScrollbar
+            id="chord-help-scrollbar"
+            total={lineCount}
+            rows={Math.min(bodyRows, lineCount)}
+            start={startIdx}
+            theme={theme}
+            onJump={setWheelStart}
+          />
         </box>
         <box paddingX={1} backgroundColor={theme.surface2}>
           <KeyHints hint={footer} theme={theme} width={overlayW - 4} />

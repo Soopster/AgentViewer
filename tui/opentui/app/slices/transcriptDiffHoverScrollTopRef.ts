@@ -16,7 +16,13 @@ import { resolveComposerTargetSession } from '../../splitPaneState'
 import { type QueuedComposerSend } from '../types'
 import { FLOATING_PANE_INDEX } from '../layoutConstants'
 import { sessionKey } from '../sessionList'
-import { type TranscriptDiffNoteDraft, type TranscriptDiffNote, transcriptDiffCardNamespace, transcriptDiffSelectionKey, transcriptDiffSelectionLineLabel } from '../transcriptDiffSelection'
+import {
+  type TranscriptDiffNoteDraft,
+  type TranscriptDiffNote,
+  transcriptDiffCardNamespace,
+  transcriptDiffSelectionKey,
+  transcriptDiffSelectionLineLabel,
+} from '../transcriptDiffSelection'
 
 export type UseTranscriptDiffHoverScrollTopRefGroupContext = {
   setHoveredTranscriptDiffAnchor: React.Dispatch<React.SetStateAction<string | null>>
@@ -35,7 +41,7 @@ export type UseTranscriptDiffHoverScrollTopRefGroupContext = {
   splitPinnedKeys: string[]
   splitPaneCount: number
   windowSurfaces: string[]
-  floatingWindow: { key: string; rect: FloatingRect; slot: number; } | null
+  floatingWindow: { key: string; rect: FloatingRect; slot: number } | null
   openTabSessions: Session[]
   composerPaneTargetKey: string | null
   composerPreferredTargetKey: string | null
@@ -45,12 +51,28 @@ export type UseTranscriptDiffHoverScrollTopRefGroupContext = {
 
 export function useTranscriptDiffHoverScrollTopRefGroup(ctx: UseTranscriptDiffHoverScrollTopRefGroupContext) {
   const {
-    setHoveredTranscriptDiffAnchor, transcriptDiffNotesCell,
-    setTranscriptDiffDraft, setTranscriptDiffNotes, setTranscriptDiffSelectionAnchorByCardKey,
-    setTranscriptDiffRowCursorByCardKey, selectedSession, selectedSessionIdentity, sessionDetail,
-    runningSessionsCell, provider, splitFocusIndex, windowOrder, splitPinnedKeys, splitPaneCount,
-    windowSurfaces, floatingWindow, openTabSessions, composerPaneTargetKey,
-    composerPreferredTargetKey, sessions, queuedComposerSends,
+    setHoveredTranscriptDiffAnchor,
+    transcriptDiffNotesCell,
+    setTranscriptDiffDraft,
+    setTranscriptDiffNotes,
+    setTranscriptDiffSelectionAnchorByCardKey,
+    setTranscriptDiffRowCursorByCardKey,
+    selectedSession,
+    selectedSessionIdentity,
+    sessionDetail,
+    runningSessionsCell,
+    provider,
+    splitFocusIndex,
+    windowOrder,
+    splitPinnedKeys,
+    splitPaneCount,
+    windowSurfaces,
+    floatingWindow,
+    openTabSessions,
+    composerPaneTargetKey,
+    composerPreferredTargetKey,
+    sessions,
+    queuedComposerSends,
   } = ctx
 
   // A hover caused by the transcript scrolling under a still pointer is not a
@@ -62,7 +84,7 @@ export function useTranscriptDiffHoverScrollTopRefGroup(ctx: UseTranscriptDiffHo
   const transcriptDiffHoverScrollTopRef = useRef(new Map<string, number | null>())
   const activateTranscriptDiffHover = useCallback((anchor: string, position?: { namespace: string; scrollTop: number | null }, active = true) => {
     if (!active) {
-      setHoveredTranscriptDiffAnchor(current => current === anchor ? null : current)
+      setHoveredTranscriptDiffAnchor((current) => (current === anchor ? null : current))
       return
     }
     const scrollTop = position ? position.scrollTop : null
@@ -81,7 +103,8 @@ export function useTranscriptDiffHoverScrollTopRefGroup(ctx: UseTranscriptDiffHo
     const legacyKey = transcriptDiffSelectionKey(namespace, selection)
     const legacyAnchor = !transcriptDiffNotes.has(key) && transcriptDiffNotes.has(legacyKey) ? legacyKey : undefined
     setTranscriptDiffDraft({
-      anchor: key, legacyAnchor,
+      anchor: key,
+      legacyAnchor,
       range: selection,
       lineLabel: transcriptDiffSelectionLineLabel(selection),
       text: (transcriptDiffNotes.get(key) ?? transcriptDiffNotes.get(legacyKey))?.text ?? '',
@@ -117,18 +140,23 @@ export function useTranscriptDiffHoverScrollTopRefGroup(ctx: UseTranscriptDiffHo
   const setTranscriptDiffSelectionAnchorForCard = useCallback((cardKey: string, rowIndex: number) => {
     setTranscriptDiffSelectionAnchorByCardKey((prev) => ({ ...prev, [cardKey]: Math.max(0, rowIndex) }))
   }, [])
-  const setTranscriptDiffRowCursorForCard = useCallback((cardKey: string, rowIndex: number, preserveSelection = false) => {
-    setTranscriptDiffRowCursorByCardKey((prev) => ({ ...prev, [cardKey]: Math.max(0, rowIndex) }))
-    if (!preserveSelection) clearTranscriptDiffSelectionForCard(cardKey)
-  }, [clearTranscriptDiffSelectionForCard])
-  const selectedSessionTarget = useMemo<Session | null>(() => (
-    selectedSession
-      ? {
-          sessionId: selectedSession.sessionId,
-          provider: selectedSession.provider,
-        }
-      : null
-  ), [selectedSessionIdentity])
+  const setTranscriptDiffRowCursorForCard = useCallback(
+    (cardKey: string, rowIndex: number, preserveSelection = false) => {
+      setTranscriptDiffRowCursorByCardKey((prev) => ({ ...prev, [cardKey]: Math.max(0, rowIndex) }))
+      if (!preserveSelection) clearTranscriptDiffSelectionForCard(cardKey)
+    },
+    [clearTranscriptDiffSelectionForCard],
+  )
+  const selectedSessionTarget = useMemo<Session | null>(
+    () =>
+      selectedSession
+        ? {
+            sessionId: selectedSession.sessionId,
+            provider: selectedSession.provider,
+          }
+        : null,
+    [selectedSessionIdentity],
+  )
   // The session that the currently-loaded `sessionDetail` actually belongs to.
   // Memoized on `info` alone so its identity is stable as long as the detail is
   // — this is what keeps the transcript card cache from being busted mid-scrub.
@@ -146,9 +174,9 @@ export function useTranscriptDiffHoverScrollTopRefGroup(ctx: UseTranscriptDiffHo
   const transcriptSession = useMemo<Session | null>(() => {
     if (!detailSession) return selectedSessionTarget
     if (
-      selectedSessionTarget
-      && selectedSessionTarget.sessionId === detailSession.sessionId
-      && (selectedSessionTarget.provider ?? 'claude') === (detailSession.provider ?? 'claude')
+      selectedSessionTarget &&
+      selectedSessionTarget.sessionId === detailSession.sessionId &&
+      (selectedSessionTarget.provider ?? 'claude') === (detailSession.provider ?? 'claude')
     ) {
       return selectedSessionTarget
     }
@@ -160,10 +188,7 @@ export function useTranscriptDiffHoverScrollTopRefGroup(ctx: UseTranscriptDiffHo
   // cursor reconcile, bookmark load) that would otherwise reset/rebuild the
   // transcript on every step simply don't fire until you settle. This is the
   // load-bearing guard against scrub jank on large sessions.
-  const committedSessionKey = useMemo(
-    () => (transcriptSession ? sessionKey(transcriptSession) : null),
-    [transcriptSession],
-  )
+  const committedSessionKey = useMemo(() => (transcriptSession ? sessionKey(transcriptSession) : null), [transcriptSession])
   const providerRunningSessions = () => runningSessionsCell.get().filter((running) => provider === 'all' || running.provider === provider)
   // The session behind the focused pane, resolved from the pins rather than the
   // rendered pane list (which the layout computes much later). Session-scoped
@@ -172,37 +197,47 @@ export function useTranscriptDiffHoverScrollTopRefGroup(ctx: UseTranscriptDiffHo
     if (splitFocusIndex === null) return null
     const keys = orderWindows(windowOrder, splitPinnedKeys.slice(0, splitPaneCount), windowSurfaces)
     const key = splitFocusIndex === FLOATING_PANE_INDEX ? floatingWindow?.key : keys[splitFocusIndex]
-    return key && !isSurfaceWindowKey(key) ? openTabSessions.find(tab => sessionKey(tab) === key) ?? null : null
+    return key && !isSurfaceWindowKey(key) ? (openTabSessions.find((tab) => sessionKey(tab) === key) ?? null) : null
   }, [splitFocusIndex, splitPinnedKeys, openTabSessions, windowOrder, splitPaneCount, windowSurfaces, floatingWindow])
 
-  const composerTargetSession = useDerived<Session | null>([runningSessionsCell], () => resolveComposerTargetSession({
-    paneTargetKey: composerPaneTargetKey,
-    preferredTargetKey: composerPreferredTargetKey,
-    selectedSession,
-    runningSessions: providerRunningSessions(),
-    sessions,
-    openTabSessions,
-    keyOf: sessionKey,
-  }))
-  const composerTargetSessionIdentity = composerTargetSession
-    ? sessionKey(composerTargetSession)
-    : null
+  const composerTargetSession = useDerived<Session | null>([runningSessionsCell], () =>
+    resolveComposerTargetSession({
+      paneTargetKey: composerPaneTargetKey,
+      preferredTargetKey: composerPreferredTargetKey,
+      selectedSession,
+      runningSessions: providerRunningSessions(),
+      sessions,
+      openTabSessions,
+      keyOf: sessionKey,
+    }),
+  )
+  const composerTargetSessionIdentity = composerTargetSession ? sessionKey(composerTargetSession) : null
   const activeQueuedComposerSends = useMemo(
     () => selectComposerQueueTarget(queuedComposerSends, composerTargetSessionIdentity),
     [composerTargetSessionIdentity, queuedComposerSends],
   )
-  const composerTargetTurnKnownRunning = useDerived([runningSessionsCell], () => Boolean(
-    composerTargetSessionIdentity
-    && providerRunningSessions().some((running) => sessionKey(running) === composerTargetSessionIdentity),
-  ))
+  const composerTargetTurnKnownRunning = useDerived([runningSessionsCell], () =>
+    Boolean(composerTargetSessionIdentity && providerRunningSessions().some((running) => sessionKey(running) === composerTargetSessionIdentity)),
+  )
   const composerTargetSessionRef = useRef<Session | null>(null)
 
   return {
-    activateTranscriptDiffHover, openScopedTranscriptDiffNote, openTranscriptDiffNote,
-    deleteTranscriptDiffNote, toggleTranscriptDiffCardSet, clearTranscriptDiffSelectionForCard,
-    setTranscriptDiffSelectionAnchorForCard, setTranscriptDiffRowCursorForCard,
-    selectedSessionTarget, transcriptSession, committedSessionKey, focusedSplitPaneSession,
-    composerTargetSession, composerTargetSessionIdentity, activeQueuedComposerSends,
-    composerTargetTurnKnownRunning, composerTargetSessionRef,
+    activateTranscriptDiffHover,
+    openScopedTranscriptDiffNote,
+    openTranscriptDiffNote,
+    deleteTranscriptDiffNote,
+    toggleTranscriptDiffCardSet,
+    clearTranscriptDiffSelectionForCard,
+    setTranscriptDiffSelectionAnchorForCard,
+    setTranscriptDiffRowCursorForCard,
+    selectedSessionTarget,
+    transcriptSession,
+    committedSessionKey,
+    focusedSplitPaneSession,
+    composerTargetSession,
+    composerTargetSessionIdentity,
+    activeQueuedComposerSends,
+    composerTargetTurnKnownRunning,
+    composerTargetSessionRef,
   }
 }

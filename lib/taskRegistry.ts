@@ -90,7 +90,11 @@ function resultText(result: ToolResultBlock): string {
 
 function safeParse<T>(text: string): T | null {
   if (!text) return null
-  try { return JSON.parse(text) as T } catch { return null }
+  try {
+    return JSON.parse(text) as T
+  } catch {
+    return null
+  }
 }
 
 export function parseCreatedTaskId(text: string): string | undefined {
@@ -140,9 +144,7 @@ function readNumberField(record: Record<string, unknown>, ...keys: string[]): nu
 }
 
 function asRecord(value: unknown): Record<string, unknown> | null {
-  return value && typeof value === 'object' && !Array.isArray(value)
-    ? value as Record<string, unknown>
-    : null
+  return value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : null
 }
 
 function addUsagePatch(patch: Patch, source: Record<string, unknown>): void {
@@ -174,9 +176,7 @@ function readCodexTodoEntries(value: unknown): unknown[] {
   }
 
   for (const key of ['arguments', 'input', 'value']) {
-    const nested = typeof record[key] === 'string'
-      ? safeParse<unknown>(record[key])
-      : record[key]
+    const nested = typeof record[key] === 'string' ? safeParse<unknown>(record[key]) : record[key]
     const entries = readCodexTodoEntries(nested)
     if (entries.length > 0) return entries
   }
@@ -221,11 +221,7 @@ function parseCodexTodoMarkdown(text: string): CodexTodoSnapshotItem[] {
     const subject = match[2].trim()
     if (!subject) continue
 
-    const status: TaskStatus = marker === 'x' || marker === 'X'
-      ? 'completed'
-      : marker === '~' || marker === '-'
-      ? 'in_progress'
-      : 'pending'
+    const status: TaskStatus = marker === 'x' || marker === 'X' ? 'completed' : marker === '~' || marker === '-' ? 'in_progress' : 'pending'
     items.push({ subject, status })
   }
 
@@ -246,17 +242,24 @@ function upsertCodexTodoSnapshot(
     const idPart = item.id ?? String(index)
     const id = `${idPrefix}:${idPart}`
     seen.add(id)
-    upsert(registry, id, {
-      subject: item.subject,
-      status: item.status,
-      activeForm: item.activeForm,
-    }, uuid, timestamp, {
-      kind: 'updated',
-      status: item.status,
-      subject: item.subject,
-      activeForm: item.activeForm,
-      details,
-    })
+    upsert(
+      registry,
+      id,
+      {
+        subject: item.subject,
+        status: item.status,
+        activeForm: item.activeForm,
+      },
+      uuid,
+      timestamp,
+      {
+        kind: 'updated',
+        status: item.status,
+        subject: item.subject,
+        activeForm: item.activeForm,
+        details,
+      },
+    )
   }
 
   for (const id of [...registry.keys()]) {
@@ -290,14 +293,7 @@ function codexTodoIdPrefix(message: ThreadedMessage): string {
 type Patch = Partial<Omit<TaskState, 'id' | 'latestEventUuid' | 'firstSeenAt' | 'lastUpdatedAt' | 'createdEventUuid' | 'events'>>
 type EventPatch = Omit<TaskEvent, 'uuid' | 'timestamp'>
 
-function upsert(
-  registry: TaskRegistry,
-  id: string,
-  patch: Patch,
-  uuid: string,
-  timestamp?: string,
-  event?: EventPatch,
-): void {
+function upsert(registry: TaskRegistry, id: string, patch: Patch, uuid: string, timestamp?: string, event?: EventPatch): void {
   const existing = registry.get(id)
   const nextEvent: TaskEvent | null = event ? { ...event, uuid, timestamp } : null
   if (existing) {
@@ -330,12 +326,7 @@ function upsert(
   })
 }
 
-function upsertFromSystemEvent(
-  registry: TaskRegistry,
-  payload: SystemMessagePayload,
-  uuid: string,
-  timestamp?: string,
-): void {
+function upsertFromSystemEvent(registry: TaskRegistry, payload: SystemMessagePayload, uuid: string, timestamp?: string): void {
   const id = readStringField(payload, 'task_id', 'taskId')
   if (!id) return
 
@@ -407,13 +398,8 @@ function upsertFromSystemEvent(
   if (toolUseId) patch.toolUseId = toolUseId
   addUsagePatch(patch, payload)
 
-  const kind: TaskEventKind = subtype === 'task_started'
-    ? 'started'
-    : subtype === 'task_progress'
-    ? 'progress'
-    : subtype === 'task_updated'
-    ? 'updated'
-    : 'notified'
+  const kind: TaskEventKind =
+    subtype === 'task_started' ? 'started' : subtype === 'task_progress' ? 'progress' : subtype === 'task_updated' ? 'updated' : 'notified'
   upsert(registry, id, patch, uuid, timestamp, {
     kind,
     status: patch.status,
@@ -452,9 +438,17 @@ export function projectTaskMessage(message: ThreadedMessage, includeTool?: (name
         // The second pass links commands by tool id even without a result.
         const started = provider === 'claude' && block.result && backgroundTaskId(resultText(block.result))
         blocks.push(started ? block : { ...block, result: null })
-      } else if (name === 'TaskStop' || name === 'KillShell' || name === 'TaskCreate' ||
-        name === 'TaskUpdate' || name === 'TaskList' || name === 'TaskGet' ||
-        name === 'TodoWrite' || (provider === 'codex' && isCodexTodoToolName(name)) || includeTool?.(name)) {
+      } else if (
+        name === 'TaskStop' ||
+        name === 'KillShell' ||
+        name === 'TaskCreate' ||
+        name === 'TaskUpdate' ||
+        name === 'TaskList' ||
+        name === 'TaskGet' ||
+        name === 'TodoWrite' ||
+        (provider === 'codex' && isCodexTodoToolName(name)) ||
+        includeTool?.(name)
+      ) {
         blocks.push(block)
       }
     }
@@ -498,14 +492,7 @@ export function buildTaskRegistry(messages: ThreadedMessage[]): TaskRegistry {
       if (message.provider === 'codex' && block.type === 'text') {
         const items = parseCodexTodoMarkdown(block.text)
         if (items.length > 0) {
-          upsertCodexTodoSnapshot(
-            registry,
-            items,
-            uuid,
-            ts,
-            codexTodoIdPrefix(message),
-            'Codex Todos',
-          )
+          upsertCodexTodoSnapshot(registry, items, uuid, ts, codexTodoIdPrefix(message), 'Codex Todos')
         }
         continue
       }
@@ -520,11 +507,22 @@ export function buildTaskRegistry(messages: ThreadedMessage[]): TaskRegistry {
         if (id) {
           const command = readStringField(thread.toolUse.input, 'command')
           const outputFile = raw.match(/Output is being written to:\s*(\S+)/i)?.[1]
-          upsert(registry, id, {
-            subject: readStringField(thread.toolUse.input, 'description') ?? command,
-            command, outputFile, taskType: 'local_bash', isBackgrounded: true,
-            toolUseId: thread.toolUse.id, status: 'in_progress',
-          }, uuid, ts, { kind: 'started', status: 'in_progress', toolName: 'Bash' })
+          upsert(
+            registry,
+            id,
+            {
+              subject: readStringField(thread.toolUse.input, 'description') ?? command,
+              command,
+              outputFile,
+              taskType: 'local_bash',
+              isBackgrounded: true,
+              toolUseId: thread.toolUse.id,
+              status: 'in_progress',
+            },
+            uuid,
+            ts,
+            { kind: 'started', status: 'in_progress', toolName: 'Bash' },
+          )
         }
         continue
       }
@@ -544,19 +542,26 @@ export function buildTaskRegistry(messages: ThreadedMessage[]): TaskRegistry {
         const subject = readStringField(inp, 'subject', 'task_subject', 'title')
         const description = readStringField(inp, 'description', 'task_description')
         const activeForm = readStringField(inp, 'activeForm', 'active_form')
-        upsert(registry, id, {
-          subject,
-          description,
-          activeForm,
-          status: 'pending',
-        }, uuid, ts, {
-          kind: 'created',
-          status: 'pending',
-          subject,
-          description,
-          activeForm,
-          details: cleanString(raw),
-        })
+        upsert(
+          registry,
+          id,
+          {
+            subject,
+            description,
+            activeForm,
+            status: 'pending',
+          },
+          uuid,
+          ts,
+          {
+            kind: 'created',
+            status: 'pending',
+            subject,
+            description,
+            activeForm,
+            details: cleanString(raw),
+          },
+        )
         continue
       }
 
@@ -618,7 +623,7 @@ export function buildTaskRegistry(messages: ThreadedMessage[]): TaskRegistry {
         const parsed = safeParse<unknown>(resultText(thread.result))
         const tasksArr: unknown[] = Array.isArray(parsed)
           ? parsed
-          : (parsed && typeof parsed === 'object' && Array.isArray((parsed as { tasks?: unknown }).tasks))
+          : parsed && typeof parsed === 'object' && Array.isArray((parsed as { tasks?: unknown }).tasks)
             ? (parsed as { tasks: unknown[] }).tasks
             : []
         for (const raw of tasksArr) {
@@ -627,9 +632,7 @@ export function buildTaskRegistry(messages: ThreadedMessage[]): TaskRegistry {
           const id = readStringField(t, 'id', 'taskId', 'task_id')
           if (!id) continue
           const patch: Patch = {
-            blockedBy: Array.isArray(t.blockedBy)
-              ? (t.blockedBy as unknown[]).filter((x): x is string => typeof x === 'string')
-              : [],
+            blockedBy: Array.isArray(t.blockedBy) ? (t.blockedBy as unknown[]).filter((x): x is string => typeof x === 'string') : [],
           }
           const subject = readStringField(t, 'subject', 'task_subject', 'title')
           const owner = readStringField(t, 'owner', 'assignee')
@@ -650,7 +653,9 @@ export function buildTaskRegistry(messages: ThreadedMessage[]): TaskRegistry {
 
       if (name === 'TaskGet') {
         if (!thread.result) continue
-        const parsed = safeParse<{ task?: { id?: string; subject?: string; description?: string; status?: string; blocks?: string[]; blockedBy?: string[] } | null }>(resultText(thread.result))
+        const parsed = safeParse<{
+          task?: { id?: string; subject?: string; description?: string; status?: string; blocks?: string[]; blockedBy?: string[] } | null
+        }>(resultText(thread.result))
         const task = parsed?.task
         if (!task || typeof task.id !== 'string' || !task.id) continue
         const patch: Patch = {}
@@ -676,14 +681,7 @@ export function buildTaskRegistry(messages: ThreadedMessage[]): TaskRegistry {
       }
 
       if (message.provider === 'codex' && isCodexTodoToolName(name)) {
-        upsertCodexTodoSnapshot(
-          registry,
-          normalizeCodexTodoSnapshot(thread.toolUse.input),
-          uuid,
-          ts,
-          codexTodoIdPrefix(message),
-          'Codex update_plan',
-        )
+        upsertCodexTodoSnapshot(registry, normalizeCodexTodoSnapshot(thread.toolUse.input), uuid, ts, codexTodoIdPrefix(message), 'Codex update_plan')
         continue
       }
 
@@ -699,24 +697,31 @@ export function buildTaskRegistry(messages: ThreadedMessage[]): TaskRegistry {
           const id = `todo:${uuid}:${i}`
           const status = normalizeStatus(todo.status)
           if (!status) continue
-          upsert(registry, id, {
-            subject: todo.content,
-            status,
-            activeForm: todo.activeForm,
-          }, uuid, ts, {
-            kind: 'created',
-            status,
-            subject: todo.content,
-            activeForm: todo.activeForm,
-            details: 'TodoWrite',
-          })
+          upsert(
+            registry,
+            id,
+            {
+              subject: todo.content,
+              status,
+              activeForm: todo.activeForm,
+            },
+            uuid,
+            ts,
+            {
+              kind: 'created',
+              status,
+              subject: todo.content,
+              activeForm: todo.activeForm,
+              details: 'TodoWrite',
+            },
+          )
         }
         continue
       }
     }
   }
 
-  const tasksByTool = new Map([...registry.values()].filter(task => task.toolUseId).map(task => [task.toolUseId, task]))
+  const tasksByTool = new Map([...registry.values()].filter((task) => task.toolUseId).map((task) => [task.toolUseId, task]))
   for (const message of messages) {
     for (const block of message.blocks) {
       if (block.type !== 'tool_thread' || block.toolUse.name !== 'Bash') continue
@@ -739,14 +744,7 @@ export type CodexPlanStep = CodexTodo
  */
 export function buildTaskRegistryFromCodexPlan(steps: CodexPlanStep[]): TaskRegistry {
   const registry: TaskRegistry = new Map()
-  upsertCodexTodoSnapshot(
-    registry,
-    normalizeCodexTodoSnapshot({ plan: steps }),
-    'codex-todos',
-    undefined,
-    'codex-todo',
-    'Codex Todos',
-  )
+  upsertCodexTodoSnapshot(registry, normalizeCodexTodoSnapshot({ plan: steps }), 'codex-todos', undefined, 'codex-todo', 'Codex Todos')
   return registry
 }
 
@@ -759,19 +757,24 @@ export function buildTaskRegistryFromTodos(todos: OpenCodeTodo[]): TaskRegistry 
   for (const todo of todos) {
     if (!todo || typeof todo !== 'object') continue
     const subject = todo.content
-    const status = normalizeStatus(todo.status) ?? (
-      todo.status === 'cancelled' ? 'stopped' as TaskStatus : undefined
-    )
+    const status = normalizeStatus(todo.status) ?? (todo.status === 'cancelled' ? ('stopped' as TaskStatus) : undefined)
     if (!status) continue
-    upsert(registry, todo.id, {
-      subject,
-      status,
-    }, `todo:${todo.id}`, undefined, {
-      kind: 'updated',
-      status,
-      subject,
-      details: `priority: ${todo.priority}`,
-    })
+    upsert(
+      registry,
+      todo.id,
+      {
+        subject,
+        status,
+      },
+      `todo:${todo.id}`,
+      undefined,
+      {
+        kind: 'updated',
+        status,
+        subject,
+        details: `priority: ${todo.priority}`,
+      },
+    )
   }
   return registry
 }
@@ -841,11 +844,9 @@ export function splitWorkflowTasks(registry: TaskRegistry): { workflows: Workflo
       id: task.id,
       name: task.workflowName || compactTaskText(task.subject) || `#${task.id}`,
       status: task.status,
-      activity: compactTaskText(
-        task.status === 'in_progress'
-          ? task.activeForm ?? task.summary ?? task.description
-          : task.summary ?? task.description,
-      ) || undefined,
+      activity:
+        compactTaskText(task.status === 'in_progress' ? (task.activeForm ?? task.summary ?? task.description) : (task.summary ?? task.description)) ||
+        undefined,
       error: task.error,
       agentTotal,
       agentRunning,

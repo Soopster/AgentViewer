@@ -49,7 +49,10 @@ function baseName(session: Pick<Session, 'customTitle' | 'summary' | 'cwd' | 'pr
   // Names are command-safe on every shell and terminal. Preserve Unicode
   // letters and numbers, but collapse punctuation and whitespace so a title
   // containing a URL or Windows path never becomes an awkward address.
-  const safe = value.normalize('NFKC').replace(/[^\p{L}\p{N}._-]+/gu, '-').replace(/^-+|-+$/g, '')
+  const safe = value
+    .normalize('NFKC')
+    .replace(/[^\p{L}\p{N}._-]+/gu, '-')
+    .replace(/^-+|-+$/g, '')
   return (safe || session.provider || 'session').slice(0, 40)
 }
 
@@ -58,8 +61,11 @@ export function addressableSessionName(session: Pick<Session, 'sessionId' | 'cus
 }
 
 /** Running turns first, followed by sessions active in the last six hours. The terminal reads `recent` out of its own process. */
-export async function listAddressableSessions(excludeSessionId?: string, readRecent: () => Promise<Session[]> = listRecentSessions): Promise<AddressableSession[]> {
-  const runningByAddress = new Map(listRunningSessionRefs().map(ref => [sessionIdentityKey(ref), ref]))
+export async function listAddressableSessions(
+  excludeSessionId?: string,
+  readRecent: () => Promise<Session[]> = listRecentSessions,
+): Promise<AddressableSession[]> {
+  const runningByAddress = new Map(listRunningSessionRefs().map((ref) => [sessionIdentityKey(ref), ref]))
   const recent = await readRecent()
   const byAddress = new Map<string, AddressableSession>()
   const cutoff = Date.now() - RECENT_WINDOW_MS
@@ -72,7 +78,8 @@ export async function listAddressableSessions(excludeSessionId?: string, readRec
     const modified = typeof session.lastModified === 'number' ? session.lastModified : undefined
     if (!running && (!modified || modified < cutoff)) continue
     byAddress.set(address, {
-      address, providerInstanceId: session.providerInstanceId,
+      address,
+      providerInstanceId: session.providerInstanceId,
       sessionId: session.sessionId,
       provider: session.provider,
       name: addressableSessionName(session),
@@ -88,22 +95,22 @@ export async function listAddressableSessions(excludeSessionId?: string, readRec
     const { sessionId, provider, providerInstanceId } = ref
     if (address === excludeSessionId || sessionId === excludeSessionId || byAddress.has(address)) continue
     byAddress.set(address, {
-      address, sessionId, providerInstanceId,
+      address,
+      sessionId,
+      providerInstanceId,
       provider,
       name: addressableSessionName({ sessionId, provider }),
       running: true,
     })
   }
 
-  return [...byAddress.values()]
-    .sort((a, b) => Number(b.running) - Number(a.running) || a.name.localeCompare(b.name))
-    .slice(0, MAX_LISTED)
+  return [...byAddress.values()].sort((a, b) => Number(b.running) - Number(a.running) || a.name.localeCompare(b.name)).slice(0, MAX_LISTED)
 }
 
 /** Best-effort display name for an MCP tool that only knows its own id. */
 export async function describeSelf(sessionId: string): Promise<string> {
   const sessions = await listRecentSessions()
-  const matches = sessions.filter(session => session.sessionId === sessionId)
+  const matches = sessions.filter((session) => session.sessionId === sessionId)
   const match = matches.length === 1 ? matches[0] : undefined
   return match ? addressableSessionName(match) : `session-${shortId(sessionId)}`
 }
@@ -194,7 +201,9 @@ export function beginDetachedTurnDrain(response: Response): { accepted: Promise<
   return { accepted, completion }
 }
 
-export async function sendCrossSessionMessage(params: import('./crossSessionMessagingTypes').SendCrossSessionMessageParams): Promise<SendCrossSessionMessageResult> {
+export async function sendCrossSessionMessage(
+  params: import('./crossSessionMessagingTypes').SendCrossSessionMessageParams,
+): Promise<SendCrossSessionMessageResult> {
   const text = params.text.trim()
   if (!text) return { delivered: false, mode: 'error', error: 'Message text is required' }
   if (text.length > MAX_MESSAGE_CHARS) {
@@ -240,19 +249,21 @@ export async function sendCrossSessionMessage(params: import('./crossSessionMess
     const { streamViewSessionTurn } = await import('./sessionBackend')
     const { withProviderInstance } = await import('./providerInstances')
     const turnRequestId = randomUUID()
-    const response = await withProviderInstance(target.providerInstanceId, target.provider, () => streamViewSessionTurn({
-      sessionId: target.sessionId,
-      signal: new AbortController().signal,
-      provider: target.provider,
-      body: {
-        message: wrapped,
+    const response = await withProviderInstance(target.providerInstanceId, target.provider, () =>
+      streamViewSessionTurn({
+        sessionId: target.sessionId,
+        signal: new AbortController().signal,
         provider: target.provider,
-        providerInstanceId: target.providerInstanceId,
-        cwd: target.cwd,
-        detachOnClientAbort: true,
-        turnRequestId,
-      },
-    }))
+        body: {
+          message: wrapped,
+          provider: target.provider,
+          providerInstanceId: target.providerInstanceId,
+          cwd: target.cwd,
+          detachOnClientAbort: true,
+          turnRequestId,
+        },
+      }),
+    )
     if (!response.ok) {
       return { delivered: false, mode: 'error', error: `Failed to start turn: HTTP ${response.status}` }
     }
@@ -263,7 +274,10 @@ export async function sendCrossSessionMessage(params: import('./crossSessionMess
       await Promise.race([
         drain.accepted,
         new Promise<never>((_, reject) => {
-          timeout = setTimeout(() => reject(new Error(`The destination did not accept the message within ${TURN_ACCEPT_TIMEOUT_MS / 1000} seconds`)), TURN_ACCEPT_TIMEOUT_MS)
+          timeout = setTimeout(
+            () => reject(new Error(`The destination did not accept the message within ${TURN_ACCEPT_TIMEOUT_MS / 1000} seconds`)),
+            TURN_ACCEPT_TIMEOUT_MS,
+          )
           if (typeof timeout === 'object' && timeout && 'unref' in timeout) timeout.unref()
         }),
       ])

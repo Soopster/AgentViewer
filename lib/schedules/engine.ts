@@ -113,13 +113,14 @@ async function defaultRunner(schedule: Schedule): Promise<ScheduleFireResult> {
 export async function promptSessionUnattended(provider: string, sessionId: string, body: Record<string, unknown>): Promise<ScheduleFireResult> {
   const backend = await import('../sessionBackend')
   const coordination = await import('../agentCoordination')
-  const response = await coordination.withCooperativeInbox(sessionId, body, outgoing =>
+  const response = await coordination.withCooperativeInbox(sessionId, body, (outgoing) =>
     backend.streamViewSessionTurn({
       sessionId,
       signal: new AbortController().signal,
       body: outgoing,
       provider: provider as never,
-    }))
+    }),
+  )
   if (!response.ok) {
     const detail = await response.text().catch(() => '')
     return { outcome: 'failed', sessionId, error: `HTTP ${response.status} ${detail}`.slice(0, 300) }
@@ -133,7 +134,7 @@ async function sessionIsRunning(schedule: Schedule): Promise<boolean> {
   if (schedule.action.kind !== 'prompt-session') return false
   const { sessionId } = schedule.action
   const { listViewRunningSessions } = await import('../sessionActivity')
-  return listViewRunningSessions().some(running => running.sessionId === sessionId)
+  return listViewRunningSessions().some((running) => running.sessionId === sessionId)
 }
 
 async function notifyFailure(schedule: Schedule, sessionId: string | undefined, error: string): Promise<void> {
@@ -172,13 +173,13 @@ export async function runScheduleTick(nowMs: number = Date.now(), clock: () => n
   if (!acquireScheduleLease(nowMs)) return []
   // Watched pull requests share the lease. Loaded only when there is one, and never awaited:
   // reading GitHub must not delay a due schedule.
-  if (existsSync(prWatchFile())) void import('../github/watchEngine').then(watch => watch.runPrWatchTick(nowMs)).catch(() => {})
+  if (existsSync(prWatchFile())) void import('../github/watchEngine').then((watch) => watch.runPrWatchTick(nowMs)).catch(() => {})
   // Project work whose own process is gone waits for this one; a live process keeps its own.
-  if (existsSync(projectsDirectory())) void import('../projects/host').then(host => host.runProjectsTick()).catch(() => {})
+  if (existsSync(projectsDirectory())) void import('../projects/host').then((host) => host.runProjectsTick()).catch(() => {})
   const due: Schedule[] = []
   const skipped: Schedule[] = []
   const handled: string[] = []
-  updateScheduleState(state => {
+  updateScheduleState((state) => {
     for (const schedule of state.schedules) {
       if (schedule.expiresAt !== undefined && schedule.expiresAt <= nowMs) schedule.enabled = false
       if (!schedule.enabled) continue
@@ -216,8 +217,8 @@ export async function runScheduleTick(nowMs: number = Date.now(), clock: () => n
     if (await sessionIsRunning(schedule).catch(() => false)) {
       if (schedule.overlap === 'queue') {
         // Retry on the next tick, once the session is idle.
-        updateScheduleState(state => {
-          const stored = state.schedules.find(candidate => candidate.id === schedule.id)
+        updateScheduleState((state) => {
+          const stored = state.schedules.find((candidate) => candidate.id === schedule.id)
           if (stored) stored.nextRunAt = nowMs + SCHEDULE_TICK_MS
         })
       } else {
@@ -233,7 +234,7 @@ export async function runScheduleTick(nowMs: number = Date.now(), clock: () => n
 
 /** Fire one schedule now regardless of its trigger (does not move nextRunAt). */
 export async function runScheduleNow(id: string): Promise<void> {
-  const schedule = readScheduleState().schedules.find(candidate => candidate.id === id)
+  const schedule = readScheduleState().schedules.find((candidate) => candidate.id === id)
   if (!schedule) throw new Error(`No schedule "${id}"`)
   if (inFlight.has(id)) throw new Error('Schedule is already running')
   inFlight.add(id)
@@ -257,11 +258,13 @@ export function ensureScheduleEngine(): void {
   if (running || process.env.BRUMBY_SCHEDULES === '0') return
   running = true
   const loop = () => {
-    void runScheduleTick().catch(() => {}).finally(() => {
-      if (!running) return
-      timer = setTimeout(loop, nextWakeDelay())
-      timer.unref?.()
-    })
+    void runScheduleTick()
+      .catch(() => {})
+      .finally(() => {
+        if (!running) return
+        timer = setTimeout(loop, nextWakeDelay())
+        timer.unref?.()
+      })
   }
   loop()
 }

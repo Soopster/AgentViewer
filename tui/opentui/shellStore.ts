@@ -47,8 +47,20 @@ let counter = 0
 let exitHookInstalled = false
 
 function notifyNow(): void {
-  for (const entry of entries.values()) if (entry.meta.ownerId) updateWorkspaceResource({ id: entry.meta.id, ownerId: entry.meta.ownerId, label: entry.meta.name, running: entry.meta.status === 'running', error: entry.meta.status === 'failed', stop: () => closeShell(entry.meta.id) })
-  if (notifyTimer) { clearTimeout(notifyTimer); notifyTimer = null }
+  for (const entry of entries.values())
+    if (entry.meta.ownerId)
+      updateWorkspaceResource({
+        id: entry.meta.id,
+        ownerId: entry.meta.ownerId,
+        label: entry.meta.name,
+        running: entry.meta.status === 'running',
+        error: entry.meta.status === 'failed',
+        stop: () => closeShell(entry.meta.id),
+      })
+  if (notifyTimer) {
+    clearTimeout(notifyTimer)
+    notifyTimer = null
+  }
   snapshot = [...entries.values()].map((entry) => ({ ...entry.meta }))
   for (const listener of listeners) listener()
 }
@@ -69,7 +81,9 @@ export function reassignShell(id: string, sourceId: string, destinationId: strin
 
 export function subscribeShells(listener: () => void): () => void {
   listeners.add(listener)
-  return () => { listeners.delete(listener) }
+  return () => {
+    listeners.delete(listener)
+  }
 }
 
 export function getShells(): readonly ShellSession[] {
@@ -104,7 +118,9 @@ export async function startShell(options: { cwd: string; cols: number; rows: num
   const rows = clampPtySize(options.rows, 24)
   // Loaded with the first shell: the store itself is part of every launch.
   const term = await (await import('@wterm/core')).WasmBridge.load()
-  if (isWorkspaceClosed(options.ownerId)) { throw new Error('Workspace has been closed') }
+  if (isWorkspaceClosed(options.ownerId)) {
+    throw new Error('Workspace has been closed')
+  }
   term.init(cols, rows)
   const { exec, args, name } = shellCommand()
   const entry: Entry = {
@@ -201,10 +217,15 @@ export function closeShell(id: string): void {
 /** Test seam: end every shell and wait until each is gone. */
 export async function resetShellsForTest(): Promise<void> {
   const running = [...entries.values()].flatMap((entry) => (entry.proc ? [entry.proc] : []))
-  await Promise.all(running.map((proc) => new Promise<void>((done) => {
-    proc.once('exit', () => done())
-    killGroup(proc, 'SIGKILL')
-  })))
+  await Promise.all(
+    running.map(
+      (proc) =>
+        new Promise<void>((done) => {
+          proc.once('exit', () => done())
+          killGroup(proc, 'SIGKILL')
+        }),
+    ),
+  )
   entries.clear()
   notifyNow()
 }

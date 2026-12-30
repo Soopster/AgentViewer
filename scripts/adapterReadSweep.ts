@@ -97,9 +97,9 @@ async function assertAcpListing(provider: AgentProvider) {
     // A listed session that cannot be identified or opened is the failure this
     // feature exists to avoid, so every entry is checked rather than the count.
     const malformed = sessions.filter((session) => !session.sessionId || session.provider !== provider || !session.summary)
-    console.log(malformed.length === 0
-      ? '    ok   every listed session carries an id, provider and summary'
-      : `    FAIL ${malformed.length} listed session(s) malformed`)
+    console.log(
+      malformed.length === 0 ? '    ok   every listed session carries an id, provider and summary' : `    FAIL ${malformed.length} listed session(s) malformed`,
+    )
     if (malformed.length > 0) failures += 1
 
     // And it must actually open: listing something the transcript read cannot
@@ -127,11 +127,17 @@ async function assertAcpListing(provider: AgentProvider) {
 await step('capabilities match adapters (all providers)', assertAllAdapterCapabilities)
 
 for (const provider of PROVIDERS) {
-  if (isProviderDisabled(provider)) { console.log(`=== ${provider} ===\n    SKIP  turned off in the plugin manager`); continue }
+  if (isProviderDisabled(provider)) {
+    console.log(`=== ${provider} ===\n    SKIP  turned off in the plugin manager`)
+    continue
+  }
   await sweep(provider)
 }
 for (const provider of ACP) {
-  if (isProviderDisabled(provider)) { console.log(`=== ${provider} ===\n    SKIP  turned off in the plugin manager`); continue }
+  if (isProviderDisabled(provider)) {
+    console.log(`=== ${provider} ===\n    SKIP  turned off in the plugin manager`)
+    continue
+  }
   await assertAcpListing(provider)
 }
 

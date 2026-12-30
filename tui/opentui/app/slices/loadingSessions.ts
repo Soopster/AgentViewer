@@ -1,7 +1,7 @@
 /** @jsxImportSource @opentui/react */
 import { useCell } from '../../cell'
 import { useDistinctState } from '../../useDistinctState'
-import { useRef,  } from 'react'
+import { useRef } from 'react'
 import { useDisabledPlugins } from '../../../../lib/plugins/useDisabledPlugins'
 import { useToasts } from '../../ToastOverlay'
 import { useMenuState } from '../state/menuState'
@@ -14,25 +14,56 @@ export type UseLoadingSessionsGroupContext = {
 }
 
 export function useLoadingSessionsGroup(ctx: UseLoadingSessionsGroupContext) {
-  const {
-    workspaceCwd,
-  } = ctx
+  const { workspaceCwd } = ctx
 
   const [loadingSessions, setLoadingSessions] = useDistinctState(!ctx.hasSessionList)
-  const loadingDetailCell = useCell(false), setLoadingDetail = loadingDetailCell.set
-  const errorCell = useCell<string | null>(null), setError = errorCell.set
+  const loadingDetailCell = useCell(false),
+    setLoadingDetail = loadingDetailCell.set
+  const errorCell = useCell<string | null>(null),
+    setError = errorCell.set
   const notificationToasts = useToasts()
   const {
-    focusedPane, setFocusedPane, providerMenuOpenCell, setProviderMenuOpen, providerMenuIndex,
-    setProviderMenuIndex, themeMenuOpen, setThemeMenuOpen, transcriptViewMenuOpenCell,
-    setTranscriptViewMenuOpen, transcriptViewMenuIndexCell, setTranscriptViewMenuIndex,
-    commandPaletteOpenCell, setCommandPaletteOpen, commandPalette, exitConfirmOpenCell, setExitConfirmOpen,
-    exitCleanupInProgressCell, setExitCleanupInProgress, folderPickerKeyHandlerRef, editorInitialPathCell,
-    setEditorInitialPath, editorInitialLineCell, setEditorInitialLine, newSessionModalOpen,
-    setNewSessionModalOpen, newSessionProviderCell, setNewSessionProvider, newSessionCwdCell,
-    setNewSessionCwd, newSessionBusyCell, setNewSessionBusy, folderPickerForNewSession,
-    setFolderPickerForNewSession, newSessionKeyHandlerRef, pluginOverlay, setPluginOverlay,
-    pluginOpenRequestsCell, setPluginOpenRequests, pluginManagerOpenCell, setPluginManagerOpen,
+    focusedPane,
+    setFocusedPane,
+    providerMenuOpenCell,
+    setProviderMenuOpen,
+    providerMenuIndex,
+    setProviderMenuIndex,
+    themeMenuOpen,
+    setThemeMenuOpen,
+    transcriptViewMenuOpenCell,
+    setTranscriptViewMenuOpen,
+    transcriptViewMenuIndexCell,
+    setTranscriptViewMenuIndex,
+    commandPaletteOpenCell,
+    setCommandPaletteOpen,
+    commandPalette,
+    exitConfirmOpenCell,
+    setExitConfirmOpen,
+    exitCleanupInProgressCell,
+    setExitCleanupInProgress,
+    folderPickerKeyHandlerRef,
+    editorInitialPathCell,
+    setEditorInitialPath,
+    editorInitialLineCell,
+    setEditorInitialLine,
+    newSessionModalOpen,
+    setNewSessionModalOpen,
+    newSessionProviderCell,
+    setNewSessionProvider,
+    newSessionCwdCell,
+    setNewSessionCwd,
+    newSessionBusyCell,
+    setNewSessionBusy,
+    folderPickerForNewSession,
+    setFolderPickerForNewSession,
+    newSessionKeyHandlerRef,
+    pluginOverlay,
+    setPluginOverlay,
+    pluginOpenRequestsCell,
+    setPluginOpenRequests,
+    pluginManagerOpenCell,
+    setPluginManagerOpen,
     pluginManagerKeyHandlerRef,
   } = useMenuState({
     workspaceCwd,
@@ -55,20 +86,63 @@ export function useLoadingSessionsGroup(ctx: UseLoadingSessionsGroupContext) {
   const routeComposerToIdeRef = useRef(false)
 
   return {
-    loadingSessions, setLoadingSessions, loadingDetailCell,
-    setLoadingDetail, errorCell, setError, toasts, focusedPane, setFocusedPane, providerMenuOpenCell,
-    setProviderMenuOpen, providerMenuIndex, setProviderMenuIndex, themeMenuOpen, setThemeMenuOpen,
-    transcriptViewMenuOpenCell, setTranscriptViewMenuOpen, transcriptViewMenuIndexCell,
-    setTranscriptViewMenuIndex, commandPaletteOpenCell, setCommandPaletteOpen, commandPalette,
+    loadingSessions,
+    setLoadingSessions,
+    loadingDetailCell,
+    setLoadingDetail,
+    errorCell,
+    setError,
+    toasts,
+    focusedPane,
+    setFocusedPane,
+    providerMenuOpenCell,
+    setProviderMenuOpen,
+    providerMenuIndex,
+    setProviderMenuIndex,
+    themeMenuOpen,
+    setThemeMenuOpen,
+    transcriptViewMenuOpenCell,
+    setTranscriptViewMenuOpen,
+    transcriptViewMenuIndexCell,
+    setTranscriptViewMenuIndex,
+    commandPaletteOpenCell,
+    setCommandPaletteOpen,
+    commandPalette,
     exitConfirmOpenCell,
-    setExitConfirmOpen, exitCleanupInProgressCell, setExitCleanupInProgress, folderPickerKeyHandlerRef,
-    editorInitialPathCell, setEditorInitialPath, editorInitialLineCell, setEditorInitialLine,
-    newSessionModalOpen, setNewSessionModalOpen, newSessionProviderCell, setNewSessionProvider,
-    newSessionCwdCell, setNewSessionCwd, newSessionBusyCell, setNewSessionBusy, folderPickerForNewSession,
-    setFolderPickerForNewSession, newSessionKeyHandlerRef, pluginOverlay, setPluginOverlay,
-    pluginOpenRequestsCell, setPluginOpenRequests, pluginManagerOpenCell, setPluginManagerOpen,
-    pluginManagerKeyHandlerRef, disabledPlugins, pluginOverlayKeyHandlerRef,
-    channelBridgeOpen, routeComposerToBridge, setRouteComposerToBridge,
-    routeComposerToBridgeRef, routeComposerToIde, setRouteComposerToIde, routeComposerToIdeRef,
+    setExitConfirmOpen,
+    exitCleanupInProgressCell,
+    setExitCleanupInProgress,
+    folderPickerKeyHandlerRef,
+    editorInitialPathCell,
+    setEditorInitialPath,
+    editorInitialLineCell,
+    setEditorInitialLine,
+    newSessionModalOpen,
+    setNewSessionModalOpen,
+    newSessionProviderCell,
+    setNewSessionProvider,
+    newSessionCwdCell,
+    setNewSessionCwd,
+    newSessionBusyCell,
+    setNewSessionBusy,
+    folderPickerForNewSession,
+    setFolderPickerForNewSession,
+    newSessionKeyHandlerRef,
+    pluginOverlay,
+    setPluginOverlay,
+    pluginOpenRequestsCell,
+    setPluginOpenRequests,
+    pluginManagerOpenCell,
+    setPluginManagerOpen,
+    pluginManagerKeyHandlerRef,
+    disabledPlugins,
+    pluginOverlayKeyHandlerRef,
+    channelBridgeOpen,
+    routeComposerToBridge,
+    setRouteComposerToBridge,
+    routeComposerToBridgeRef,
+    routeComposerToIde,
+    setRouteComposerToIde,
+    routeComposerToIdeRef,
   }
 }

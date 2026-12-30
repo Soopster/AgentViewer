@@ -237,7 +237,13 @@ export function buildDailySummary(input: DailySummaryInput): DailySummary {
     if (source?.dirtyFiles) repo.waiting.push({ text: `${source.dirtyFiles} uncommitted file${source.dirtyFiles === 1 ? '' : 's'}` })
     for (const pr of repo.pullRequests) {
       if (pr.state !== 'OPEN') continue
-      const status = pr.isDraft ? 'draft' : pr.reviewDecision === 'CHANGES_REQUESTED' ? 'changes requested' : pr.reviewDecision === 'APPROVED' ? 'approved, not merged' : 'open'
+      const status = pr.isDraft
+        ? 'draft'
+        : pr.reviewDecision === 'CHANGES_REQUESTED'
+          ? 'changes requested'
+          : pr.reviewDecision === 'APPROVED'
+            ? 'approved, not merged'
+            : 'open'
       repo.waiting.push({ text: `#${pr.number} ${status}: ${oneLine(pr.title, 80)}` })
     }
     repo.files.sort()
@@ -290,13 +296,15 @@ function plural(count: number, word: string): string {
 export function formatDailySummaryMarkdown(summary: DailySummary): string {
   const { totals } = summary
   const lines: string[] = [`# ${summary.label}`, '']
-  lines.push([
-    plural(totals.sessions, 'session'),
-    plural(totals.prompts, 'prompt'),
-    plural(totals.files, 'file') + ' changed',
-    plural(totals.commits, 'commit'),
-    plural(totals.pullRequests, 'pull request'),
-  ].join(' · '))
+  lines.push(
+    [
+      plural(totals.sessions, 'session'),
+      plural(totals.prompts, 'prompt'),
+      plural(totals.files, 'file') + ' changed',
+      plural(totals.commits, 'commit'),
+      plural(totals.pullRequests, 'pull request'),
+    ].join(' · '),
+  )
   if (totals.waiting > 0) lines.push(`**${totals.waiting} waiting on you**`)
   if (summary.repos.length === 0) lines.push('', 'No recorded agent activity in this range.')
 
@@ -335,7 +343,8 @@ export function formatDailySummaryMarkdown(summary: DailySummary): string {
   }
 
   const notes: string[] = []
-  if (summary.unindexedSessions > 0) notes.push(`${plural(summary.unindexedSessions, 'session')} ran without being indexed; open them to include what they did.`)
+  if (summary.unindexedSessions > 0)
+    notes.push(`${plural(summary.unindexedSessions, 'session')} ran without being indexed; open them to include what they did.`)
   if (summary.pullRequestsUnavailable) notes.push(`Pull requests not read: ${summary.pullRequestsUnavailable}.`)
   if (notes.length > 0) lines.push('', ...notes.map((note) => `_${note}_`))
   return `${lines.join('\n')}\n`

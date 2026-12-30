@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import { RowHeightIndex } from './rowHeightIndex'
-const values = Array.from({ length: 1000 }, (_, index) => index % 13 + 1)
+const values = Array.from({ length: 1000 }, (_, index) => (index % 13) + 1)
 const index = new RowHeightIndex(values)
-const derived = new RowHeightIndex(values.length, i => values[i]!)
+const derived = new RowHeightIndex(values.length, (i) => values[i]!)
 const pane = new RowHeightIndex(derived)
 pane.update(0, 999)
 assert.equal(derived.height(0), 1)
@@ -11,22 +11,22 @@ assert.equal(derived.revision, 0)
 assert.equal(derived.total, index.total)
 for (let i = 0; i < values.length; i++) assert.equal(derived.offset(i), index.offset(i))
 for (let step = 0; step < 300; step++) {
- const at = step * 197 % values.length
- const next = step % 41 + 1
- values[at] = next
- index.update(at, next)
- let offset = 0
- for (let i = 0; i < values.length; i++) {
-  assert.equal(index.height(i), values[i])
-  assert.equal(index.offset(i), offset)
-  assert.equal(index.at(offset), i)
-  assert.equal(index.at(offset + values[i]! - 1), i)
-  offset += values[i]!
- }
- assert.equal(index.total, offset)
- assert.equal(index.at(offset), values.length)
- const window = index.window(step * 17, 40)
- assert.equal(window.before + index.offset(window.end) - index.offset(window.start) + window.after, offset)
+  const at = (step * 197) % values.length
+  const next = (step % 41) + 1
+  values[at] = next
+  index.update(at, next)
+  let offset = 0
+  for (let i = 0; i < values.length; i++) {
+    assert.equal(index.height(i), values[i])
+    assert.equal(index.offset(i), offset)
+    assert.equal(index.at(offset), i)
+    assert.equal(index.at(offset + values[i]! - 1), i)
+    offset += values[i]!
+  }
+  assert.equal(index.total, offset)
+  assert.equal(index.at(offset), values.length)
+  const window = index.window(step * 17, 40)
+  assert.equal(window.before + index.offset(window.end) - index.offset(window.start) + window.after, offset)
 }
 assert.deepEqual(new RowHeightIndex([]).window(0, 40), { start: 0, end: 0, before: 0, after: 0 })
 assert.equal(new RowHeightIndex([NaN, Infinity, 0, -4]).total, 4)
@@ -47,18 +47,18 @@ assert.equal(liveTail.end, tallBeforeTail.length, 'following must include all th
 const detachedEnd = deriveRowReaderWindow(tallBeforeTail, 120, 200, false, liveTail.maxStart)
 assert.equal(detachedEnd.end, tallBeforeTail.length, 'the final detached window must also reach the true tail')
 for (let count = 1; count <= 300; count++) {
- const varied = new RowHeightIndex(Array.from({ length: count }, (_, i) => i % 7 ? i % 13 + 1 : 1_000))
- for (const budget of [1, 19, 120, 241, 1000]) {
-  const tail = deriveRowReaderWindow(varied, 120, budget, true, null)
-  assert.equal(tail.end, count, `tail excludes messages: count=${count}, budget=${budget}`)
-  assert.ok(tail.end - tail.start <= 120, 'keep the card safety cap')
- }
+  const varied = new RowHeightIndex(Array.from({ length: count }, (_, i) => (i % 7 ? (i % 13) + 1 : 1_000)))
+  for (const budget of [1, 19, 120, 241, 1000]) {
+    const tail = deriveRowReaderWindow(varied, 120, budget, true, null)
+    assert.equal(tail.end, count, `tail excludes messages: count=${count}, budget=${budget}`)
+    assert.ok(tail.end - tail.start <= 120, 'keep the card safety cap')
+  }
 }
 console.log('Tail completeness passed: tall-card boundary, detached end and 1500 varied layouts')
 
 for (const cut of [0, 1, 7, 31, 511, 512, 997, 1000]) {
   const prefix = new RowHeightIndex(values.slice(0, cut))
-  const extended = prefix.withTail(values.length, i => {
+  const extended = prefix.withTail(values.length, (i) => {
     assert.ok(i >= cut)
     return values[i]!
   })
@@ -70,12 +70,12 @@ for (const cut of [0, 1, 7, 31, 511, 512, 997, 1000]) {
   assert.equal(prefix.total, index.offset(cut))
 }
 
-const source = new RowHeightIndex(60_000, i => 2 + i % 11)
+const source = new RowHeightIndex(60_000, (i) => 2 + (i % 11))
 const original = source.total
 const from = { start: 59_760, end: 60_000 }
 for (const to of [{ start: 59_700, end: 59_940 }, { start: 0, end: 240 }, from]) {
   const touched = new Set<number>()
-  const next = source.withPage(from, to, i => {
+  const next = source.withPage(from, to, (i) => {
     assert.ok(!touched.has(i))
     touched.add(i)
     return i >= to.start && i < to.end ? 22 : 5

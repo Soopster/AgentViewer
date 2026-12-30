@@ -25,7 +25,11 @@ export function runReportProcess(args: string[], onLine: (value: Record<string, 
     delete env.NODE_OPTIONS
     const child = spawn(process.execPath, [entry, 'report', ...args], { env, stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true })
     // Nobody waits on it as they do on a page.
-    try { if (child.pid) os.setPriority(child.pid, os.constants.priority.PRIORITY_BELOW_NORMAL) } catch { /* not allowed here */ }
+    try {
+      if (child.pid) os.setPriority(child.pid, os.constants.priority.PRIORITY_BELOW_NORMAL)
+    } catch {
+      /* not allowed here */
+    }
     let rest = ''
     child.stdout.setEncoding('utf8')
     child.stdout.on('data', (chunk: string) => {
@@ -33,11 +37,15 @@ export function runReportProcess(args: string[], onLine: (value: Record<string, 
       rest = lines.pop()!
       for (const line of lines) {
         let value: unknown
-        try { value = JSON.parse(line) } catch { continue }
+        try {
+          value = JSON.parse(line)
+        } catch {
+          continue
+        }
         if (value && typeof value === 'object') onLine(value as Record<string, unknown>)
       }
     })
     child.once('error', () => resolve(false))
-    child.once('close', code => resolve(code === 0))
+    child.once('close', (code) => resolve(code === 0))
   })
 }

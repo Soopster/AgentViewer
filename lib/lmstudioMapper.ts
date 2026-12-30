@@ -51,11 +51,11 @@ export function mapLmstudioSessionToMessages(record: LmstudioSessionRecord): Ses
       content: message.content,
       ...(message.role === 'assistant' && message.usage
         ? {
-          usage: {
-            input_tokens: message.usage.promptTokens ?? 0,
-            output_tokens: message.usage.completionTokens ?? 0,
-          },
-        }
+            usage: {
+              input_tokens: message.usage.promptTokens ?? 0,
+              output_tokens: message.usage.completionTokens ?? 0,
+            },
+          }
         : {}),
     },
     parent_tool_use_id: null,

@@ -34,10 +34,17 @@ export function lazyComponent<C extends JSXElementConstructor<any>>(load: () => 
     useEffect(() => {
       if (loaded) return undefined
       let mounted = true
-      ensure().then(() => { if (mounted) setReady(true) }, (error: unknown) => {
-        console.error('Failed to load overlay:', error)
-      })
-      return () => { mounted = false }
+      ensure().then(
+        () => {
+          if (mounted) setReady(true)
+        },
+        (error: unknown) => {
+          console.error('Failed to load overlay:', error)
+        },
+      )
+      return () => {
+        mounted = false
+      }
     }, [])
     if (!loaded) return null
     const Component = loaded as unknown as (props: ComponentProps<C>) => ReactElement | null

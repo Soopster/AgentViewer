@@ -13,7 +13,21 @@ process.chdir(repo)
 
 // The worker every plugin service runs in, answering as one for a repository that uses no plugin.
 const calls: string[] = []
-const NOTHING = { root: repo, docs: 'docs', configured: false, initialized: false, version: '', plans: [], solutions: [], documents: [], skills: [], features: [], active: null, constitution: null, pipeline: null }
+const NOTHING = {
+  root: repo,
+  docs: 'docs',
+  configured: false,
+  initialized: false,
+  version: '',
+  plans: [],
+  solutions: [],
+  documents: [],
+  skills: [],
+  features: [],
+  active: null,
+  constitution: null,
+  pipeline: null,
+}
 class PluginProcess {
   onmessage: ((event: { data: unknown }) => void) | null = null
   onerror = null
@@ -37,10 +51,10 @@ const { tuiSpecKit } = await import('./shell/specKitService')
 
 const specs = listComposerAccessories('tui', PLUGIN_MANIFESTS)
 assert.ok(specs.length >= 5, 'the composer strips were not listed')
-const views = await Promise.all(specs.map(async spec => ({ spec, View: (await tuiComposerPlugins.load(spec.pluginId)).accessories[spec.id] as any })))
+const views = await Promise.all(specs.map(async (spec) => ({ spec, View: (await tuiComposerPlugins.load(spec.pluginId)).accessories[spec.id] as any })))
 // Anything else a strip asks for answers with nothing.
-const quiet: any = new Proxy(() => {}, { get: (_, name) => name === 'then' ? undefined : quiet, apply: () => new Promise(() => {}) })
-const services = Object.fromEntries(specs.flatMap(spec => spec.services).map(id => [id, quiet]))
+const quiet: any = new Proxy(() => {}, { get: (_, name) => (name === 'then' ? undefined : quiet), apply: () => new Promise(() => {}) })
+const services = Object.fromEntries(specs.flatMap((spec) => spec.services).map((id) => [id, quiet]))
 Object.assign(services, { compound: tuiCompound, 'spec-kit': tuiSpecKit, commands: { run() {} }, composer: { sendDraft() {}, stageDraft() {} } })
 
 let show: (next: { session: number; draft: string }) => void = () => {}
@@ -48,16 +62,46 @@ const signal = new AbortController().signal
 function Composer() {
   const [{ session, draft }, set] = useState({ session: 0, draft: '' })
   show = set
-  return <box key={session} flexDirection="column">{views.map(({ spec, View }) => (
-    <View key={spec.id} pluginId={spec.pluginId} accessoryId={spec.id} session={{ provider: 'claude', sessionId: `session-${session}` }} cwd={repo} draft={draft}
-      disabled={false} visible signal={signal} openRequest={0} services={services} report={() => {}} registerKeys={() => {}}
-      theme={DARK_THEME} width={100} viewportWidth={110} height={20} marginLeft={0} modalZIndex={1} />
-  ))}</box>
+  return (
+    <box key={session} flexDirection="column">
+      {views.map(({ spec, View }) => (
+        <View
+          key={spec.id}
+          pluginId={spec.pluginId}
+          accessoryId={spec.id}
+          session={{ provider: 'claude', sessionId: `session-${session}` }}
+          cwd={repo}
+          draft={draft}
+          disabled={false}
+          visible
+          signal={signal}
+          openRequest={0}
+          services={services}
+          report={() => {}}
+          registerKeys={() => {}}
+          theme={DARK_THEME}
+          width={100}
+          viewportWidth={110}
+          height={20}
+          marginLeft={0}
+          modalZIndex={1}
+        />
+      ))}
+    </box>
+  )
 }
 const t = await testRender(<Composer />, { width: 110, height: 40 })
-const wait = (ms: number) => act(async () => { await new Promise(resolve => setTimeout(resolve, ms)) })
-const most = (list: string[]) => Math.max(0, ...[...new Set(list)].map(name => list.filter(call => call === name).length))
-const walk = async (from: number) => { for (let session = from; session < from + 15; session++) { act(() => show({ session, draft: '' })); await wait(100) } }
+const wait = (ms: number) =>
+  act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, ms))
+  })
+const most = (list: string[]) => Math.max(0, ...[...new Set(list)].map((name) => list.filter((call) => call === name).length))
+const walk = async (from: number) => {
+  for (let session = from; session < from + 15; session++) {
+    act(() => show({ session, draft: '' }))
+    await wait(100)
+  }
+}
 try {
   await walk(1)
   assert.equal(calls.length, 0, 'a strip asked at a step nobody stopped at')

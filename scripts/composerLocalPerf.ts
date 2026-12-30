@@ -1,11 +1,7 @@
 import assert from 'node:assert/strict'
 
 import { deliverComposerSteer } from '../lib/composerSteering'
-import {
-  clearRunningSession,
-  setRunningSession,
-  steerRunningSessionIdempotent,
-} from '../lib/sessionRuntime'
+import { clearRunningSession, setRunningSession, steerRunningSessionIdempotent } from '../lib/sessionRuntime'
 import { WebComposerQueueStore } from '../lib/webComposerQueue'
 
 type Entry = { id: string; text: string }
@@ -13,9 +9,15 @@ type Metric = { name: string; runs: number; p50Ms: number; p95Ms: number; budget
 
 class MemoryStorage {
   private readonly values = new Map<string, string>()
-  getItem(key: string): string | null { return this.values.get(key) ?? null }
-  setItem(key: string, value: string): void { this.values.set(key, value) }
-  removeItem(key: string): void { this.values.delete(key) }
+  getItem(key: string): string | null {
+    return this.values.get(key) ?? null
+  }
+  setItem(key: string, value: string): void {
+    this.values.set(key, value)
+  }
+  removeItem(key: string): void {
+    this.values.delete(key)
+  }
 }
 
 function percentile(values: number[], quantile: number): number {
@@ -23,12 +25,7 @@ function percentile(values: number[], quantile: number): number {
   return sorted[Math.min(sorted.length - 1, Math.floor((sorted.length - 1) * quantile))]!
 }
 
-async function measure(
-  name: string,
-  runs: number,
-  budgetMs: number,
-  operation: (run: number) => void | Promise<void>,
-): Promise<Metric> {
+async function measure(name: string, runs: number, budgetMs: number, operation: (run: number) => void | Promise<void>): Promise<Metric> {
   for (let run = 0; run < Math.min(20, runs); run += 1) await operation(-run - 1)
   const samples: number[] = []
   for (let run = 0; run < runs; run += 1) {
@@ -61,12 +58,7 @@ setRunningSession(sessionId, {
 })
 
 await measure('steer-receipt-create', 500, 16, async (run) => {
-  const result = await steerRunningSessionIdempotent(
-    sessionId,
-    `follow-up ${run}`,
-    'perf-turn',
-    `perf-steer-${run}`,
-  )
+  const result = await steerRunningSessionIdempotent(sessionId, `follow-up ${run}`, 'perf-turn', `perf-steer-${run}`)
   assert.equal(result.delivered, true)
 })
 
@@ -82,21 +74,19 @@ assert.equal(providerSteers, providerSteersBeforeCacheHits, 'cached steer receip
 await measure('ambiguous-steer-retry', 500, 16, async (run) => {
   let attempts = 0
   const providerSteersBeforeRetry = providerSteers
-  const result = await deliverComposerSteer(async (payload) => {
-    attempts += 1
-    const delivered = await steerRunningSessionIdempotent(
-      sessionId,
-      payload.message,
-      payload.turnRequestId,
-      payload.steerRequestId,
-    )
-    if (attempts === 1) throw new Error('synthetic lost response')
-    return delivered
-  }, {
-    message: `retry ${run}`,
-    provider: 'codex',
-    turnRequestId: 'perf-turn',
-  })
+  const result = await deliverComposerSteer(
+    async (payload) => {
+      attempts += 1
+      const delivered = await steerRunningSessionIdempotent(sessionId, payload.message, payload.turnRequestId, payload.steerRequestId)
+      if (attempts === 1) throw new Error('synthetic lost response')
+      return delivered
+    },
+    {
+      message: `retry ${run}`,
+      provider: 'codex',
+      turnRequestId: 'perf-turn',
+    },
+  )
   assert.equal(result.delivered, true)
   assert.equal(attempts, 2)
   assert.equal(providerSteers, providerSteersBeforeRetry + 1, 'transport retry must invoke the provider once')
@@ -107,12 +97,8 @@ clearRunningSession(sessionId, 'perf-turn')
 const storage = new MemoryStorage()
 let revisionTime = 10_000
 const queueStore = new WebComposerQueueStore<Entry>({
-  isEntry: (value): value is Entry => Boolean(
-    value
-    && typeof value === 'object'
-    && typeof (value as Partial<Entry>).id === 'string'
-    && typeof (value as Partial<Entry>).text === 'string',
-  ),
+  isEntry: (value): value is Entry =>
+    Boolean(value && typeof value === 'object' && typeof (value as Partial<Entry>).id === 'string' && typeof (value as Partial<Entry>).text === 'string'),
   getEntryId: (entry) => entry.id,
   localStorage: storage,
   shouldInline: () => true,

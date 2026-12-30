@@ -41,12 +41,8 @@ import type { AgentProvider } from '../../lib/types'
 import { TUI_FRAME_BUDGET_MS } from './performanceBudget'
 
 const METRICS_ENABLED = process.env.BRUMBY_TUI_METRICS === '1'
-const METRICS_PATH = process.env.BRUMBY_TUI_METRICS_LOG
-  ?? join(process.cwd(), '.brumby-data', 'tui-metrics.jsonl')
-const METRICS_INTERVAL_SEC = Math.max(
-  5,
-  Number.parseInt(process.env.BRUMBY_TUI_METRICS_INTERVAL ?? '', 10) || 15,
-)
+const METRICS_PATH = process.env.BRUMBY_TUI_METRICS_LOG ?? join(process.cwd(), '.brumby-data', 'tui-metrics.jsonl')
+const METRICS_INTERVAL_SEC = Math.max(5, Number.parseInt(process.env.BRUMBY_TUI_METRICS_INTERVAL ?? '', 10) || 15)
 // Reading heap stats walks the whole heap, on the thread being timed. The frame harnesses turn it off.
 const SAMPLE_HEAP = process.env.BRUMBY_TUI_METRICS_HEAP !== '0'
 // Forces a full GC immediately before each sample so heap readings reflect
@@ -128,7 +124,9 @@ function startMonitors(): void {
   try {
     loopDelay = monitorEventLoopDelay({ resolution: 20 })
     loopDelay.enable()
-  } catch { /* not supported under this runtime — sample omits loopDelay */ }
+  } catch {
+    /* not supported under this runtime — sample omits loopDelay */
+  }
   try {
     gcByKind = new Map()
     const obs = new PerformanceObserver((list) => {
@@ -142,7 +140,9 @@ function startMonitors(): void {
       }
     })
     obs.observe({ entryTypes: ['gc'] })
-  } catch { /* gc timing unavailable — sample omits gc */ }
+  } catch {
+    /* gc timing unavailable — sample omits gc */
+  }
 }
 
 // ── Render-frame rollup ──────────────────────────────────────────────────────
@@ -159,11 +159,7 @@ export function noteRenderFrame(durationMs: number): void {
   if (durationMs > frameWindow.maxMs) frameWindow.maxMs = durationMs
 }
 
-export function noteTuiComposerLatency(
-  provider: AgentProvider,
-  phase: 'send-to-ack' | 'first-output',
-  durationMs: number,
-): void {
+export function noteTuiComposerLatency(provider: AgentProvider, phase: 'send-to-ack' | 'first-output', durationMs: number): void {
   if (!METRICS_ENABLED || !Number.isFinite(durationMs) || durationMs < 0) return
   composerLatencyStats.record(`composer.${provider}.${phase}`, durationMs)
 }
@@ -182,10 +178,7 @@ if (METRICS_ENABLED) {
   })
 }
 
-export function noteTuiNavLatency(
-  phase: 'select-to-open' | 'open-to-detail' | 'detail-to-paint' | 'select-to-paint',
-  durationMs: number,
-): void {
+export function noteTuiNavLatency(phase: 'select-to-open' | 'open-to-detail' | 'detail-to-paint' | 'select-to-paint', durationMs: number): void {
   if (!METRICS_ENABLED || !Number.isFinite(durationMs) || durationMs < 0) return
   navLatencyStats.record(`nav.${phase}`, durationMs)
 }
@@ -208,13 +201,19 @@ const gaugeReporters = new Set<GaugeReporter>()
 
 export function registerTuiMetricsGauge(reporter: GaugeReporter): () => void {
   if (METRICS_ENABLED) gaugeReporters.add(reporter)
-  return () => { gaugeReporters.delete(reporter) }
+  return () => {
+    gaugeReporters.delete(reporter)
+  }
 }
 
 function collectGauges(): Record<string, number> {
   const out: Record<string, number> = {}
   for (const reporter of gaugeReporters) {
-    try { Object.assign(out, reporter()) } catch { /* one bad reporter shouldn't drop the sample */ }
+    try {
+      Object.assign(out, reporter())
+    } catch {
+      /* one bad reporter shouldn't drop the sample */
+    }
   }
   return out
 }
@@ -236,8 +235,7 @@ function collectGauges(): Record<string, number> {
 // .brumby-data/tui-card-profile.jsonl (override via
 // BRUMBY_TUI_CARD_PROFILE_LOG).
 const CARD_PROFILE = process.env.BRUMBY_TUI_CARD_PROFILE === '1'
-const CARD_PROFILE_PATH = process.env.BRUMBY_TUI_CARD_PROFILE_LOG
-  ?? join(process.cwd(), '.brumby-data', 'tui-card-profile.jsonl')
+const CARD_PROFILE_PATH = process.env.BRUMBY_TUI_CARD_PROFILE_LOG ?? join(process.cwd(), '.brumby-data', 'tui-card-profile.jsonl')
 
 let cardProfileReady = false
 let cardProfileBuffer = ''
@@ -245,7 +243,11 @@ let cardProfileFlushTimer: ReturnType<typeof setTimeout> | null = null
 function ensureCardProfileFile(): void {
   if (cardProfileReady || !CARD_PROFILE) return
   cardProfileReady = true
-  try { mkdirSync(dirname(CARD_PROFILE_PATH), { recursive: true }) } catch { /* logging is best-effort */ }
+  try {
+    mkdirSync(dirname(CARD_PROFILE_PATH), { recursive: true })
+  } catch {
+    /* logging is best-effort */
+  }
   console.log(`[tui-card-profile] enabled → ${CARD_PROFILE_PATH}`)
 }
 
@@ -256,7 +258,9 @@ function scheduleCardProfileFlush(): void {
     const pending = cardProfileBuffer
     cardProfileBuffer = ''
     if (!pending) return
-    appendFile(CARD_PROFILE_PATH, pending, () => { /* profiling is best-effort */ })
+    appendFile(CARD_PROFILE_PATH, pending, () => {
+      /* profiling is best-effort */
+    })
   }, 50)
   if (typeof cardProfileFlushTimer === 'object' && cardProfileFlushTimer && 'unref' in cardProfileFlushTimer) {
     cardProfileFlushTimer.unref()
@@ -297,7 +301,11 @@ export function startTuiMetricsLogger(): void {
   if (started || !METRICS_ENABLED) return
   started = true
 
-  try { mkdirSync(dirname(METRICS_PATH), { recursive: true }) } catch { /* logging is best-effort */ }
+  try {
+    mkdirSync(dirname(METRICS_PATH), { recursive: true })
+  } catch {
+    /* logging is best-effort */
+  }
   startMonitors()
   console.log(`[tui-metrics] enabled — sampling every ${METRICS_INTERVAL_SEC}s → ${METRICS_PATH}`)
 
@@ -306,7 +314,11 @@ export function startTuiMetricsLogger(): void {
 
   const tick = async () => {
     if (FORCE_GC_BEFORE_SAMPLE && bun) {
-      try { bun.gc(true) } catch { /* best-effort */ }
+      try {
+        bun.gc(true)
+      } catch {
+        /* best-effort */
+      }
     }
 
     const mem = process.memoryUsage()
@@ -334,7 +346,9 @@ export function startTuiMetricsLogger(): void {
           protectedObjectCount: h.protectedObjectCount,
           globalObjectCount: h.globalObjectCount,
         }
-      } catch { /* heap stats unavailable this tick */ }
+      } catch {
+        /* heap stats unavailable this tick */
+      }
     }
 
     if (loopDelay) {
@@ -370,12 +384,16 @@ export function startTuiMetricsLogger(): void {
 
     try {
       appendFileSync(METRICS_PATH, JSON.stringify(sample) + '\n')
-    } catch { /* never break the UI for logging */ }
+    } catch {
+      /* never break the UI for logging */
+    }
   }
 
   void tick()
-  const handle = setInterval(() => { void tick() }, METRICS_INTERVAL_SEC * 1000)
+  const handle = setInterval(() => {
+    void tick()
+  }, METRICS_INTERVAL_SEC * 1000)
   if (typeof handle === 'object' && handle && 'unref' in handle) {
-    (handle as { unref: () => void }).unref()
+    ;(handle as { unref: () => void }).unref()
   }
 }

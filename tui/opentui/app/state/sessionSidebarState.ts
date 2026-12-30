@@ -11,9 +11,9 @@ type LegacySidebarPreferences = { pinned?: string[]; activity?: SidebarActivity;
 
 /** Adopt the existing workspace pins once; future changes belong to the shared sidebar. */
 export function migrateSessionSidebarPreferences(legacy: LegacySidebarPreferences, activity?: SidebarActivity): SessionSidebarPreferences {
-  const savedActivity = activity !== undefined ? activity : legacy.activity ?? legacy.filter
+  const savedActivity = activity !== undefined ? activity : (legacy.activity ?? legacy.filter)
   return {
-    pinned: Array.isArray(legacy.pinned) ? legacy.pinned.filter(key => typeof key === 'string') : [],
+    pinned: Array.isArray(legacy.pinned) ? legacy.pinned.filter((key) => typeof key === 'string') : [],
     activity: isSidebarActivity(savedActivity) ? savedActivity : null,
   }
 }
@@ -29,8 +29,8 @@ export function useSessionSidebarState() {
   const pinnedKeys = useMemo(() => new Set(preferences.pinned), [preferences.pinned])
   // Pins now live in the session inbox; the workspace list is only read, and emptied as its pins are dropped.
   const dropLegacyPin = useStableEvent((key: string) => {
-    setPreferences(previous => previous.pinned.includes(key) ? { ...previous, pinned: previous.pinned.filter(value => value !== key) } : previous)
+    setPreferences((previous) => (previous.pinned.includes(key) ? { ...previous, pinned: previous.pinned.filter((value) => value !== key) } : previous))
   })
-  const setActivity = useStableEvent((activity: SidebarActivity) => setPreferences(previous => ({ ...previous, activity })))
+  const setActivity = useStableEvent((activity: SidebarActivity) => setPreferences((previous) => ({ ...previous, activity })))
   return { activity: preferences.activity, pinnedKeys, dropLegacyPin, setActivity }
 }

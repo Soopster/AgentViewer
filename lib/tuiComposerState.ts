@@ -141,9 +141,7 @@ function createJsonListStore(file: string, options: { delayMs: number; max?: num
     },
     write<T>(entries: T[]): void {
       // The cap keeps the newest, which is the end of the list for both callers.
-      state = options.max !== undefined && entries.length > options.max
-        ? entries.slice(entries.length - options.max)
-        : entries
+      state = options.max !== undefined && entries.length > options.max ? entries.slice(entries.length - options.max) : entries
       if (!timer) timer = setTimeout(flush, options.delayMs)
     },
     flushWrites(): boolean {

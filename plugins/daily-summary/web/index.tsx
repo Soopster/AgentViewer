@@ -12,7 +12,14 @@ function DailySummarySurface({ services, placement, close }: WebPluginViewProps)
       service={services['daily-summary']!}
       docked={placement !== 'overlay'}
       onClose={close}
-      onDraft={insertText ? (text) => { insertText(text); if (placement === 'overlay') close() } : undefined}
+      onDraft={
+        insertText
+          ? (text) => {
+              insertText(text)
+              if (placement === 'overlay') close()
+            }
+          : undefined
+      }
     />
   )
 }

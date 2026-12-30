@@ -12,9 +12,14 @@ function ProvenanceView({ services, close }: WebPluginViewProps) {
     <ProvenancePopover
       open
       onClose={close}
-      session={session && !session.isPending ? { sessionId: session.sessionId, provider: session.provider, providerInstanceId: session.providerInstanceId } : null}
+      session={
+        session && !session.isPending ? { sessionId: session.sessionId, provider: session.provider, providerInstanceId: session.providerInstanceId } : null
+      }
       cwd={services.repository?.cwd ?? session?.cwd ?? null}
-      onOpenSession={({ sessionId, provider, uuid }) => { close(); navigation.open({ sessionId, provider }, uuid) }}
+      onOpenSession={({ sessionId, provider, uuid }) => {
+        close()
+        navigation.open({ sessionId, provider }, uuid)
+      }}
     />
   )
 }

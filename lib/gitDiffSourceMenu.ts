@@ -12,11 +12,7 @@ import type { GitDiffSource, GitTurnRef } from './gitProvider'
  *  it is resolved against the turn list on every read rather than frozen into
  *  a sha when the menu is clicked. */
 export type DiffSourceSelection =
-  | { kind: 'working' }
-  | { kind: 'branch' }
-  | { kind: 'latest' }
-  | { kind: 'turn'; sha: string }
-  | { kind: 'commit-range'; base: string; head: string }
+  { kind: 'working' } | { kind: 'branch' } | { kind: 'latest' } | { kind: 'turn'; sha: string } | { kind: 'commit-range'; base: string; head: string }
 
 /** Turns are listed newest first; numbering counts up from the oldest so a
  *  turn keeps its number as newer ones arrive. */
@@ -60,9 +56,7 @@ export function formatTurnTime(createdAt: number, now: Date = new Date()): strin
   if (!createdAt) return ''
   const at = new Date(createdAt)
   const time = at.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }).toLowerCase()
-  const sameDay = at.getFullYear() === now.getFullYear()
-    && at.getMonth() === now.getMonth()
-    && at.getDate() === now.getDate()
+  const sameDay = at.getFullYear() === now.getFullYear() && at.getMonth() === now.getMonth() && at.getDate() === now.getDate()
   return sameDay ? time : `${at.toLocaleDateString([], { month: 'short', day: 'numeric' })} ${time}`
 }
 

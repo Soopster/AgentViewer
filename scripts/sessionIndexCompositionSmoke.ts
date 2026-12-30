@@ -16,8 +16,26 @@ const index = await import('../lib/sessionPersistence')
 try {
   const sessionId = 'composition-smoke'
   const messages: SessionMessage[] = [
-    { type: 'user', uuid: 'prompt', session_id: sessionId, parent_tool_use_id: null, timestamp: '2026-10-28T00:00:00Z', message: { role: 'user', content: 'Refactor the quasar function' } },
-    { type: 'assistant', uuid: 'reply', session_id: sessionId, parent_tool_use_id: null, timestamp: '2026-10-28T00:00:01Z', message: { role: 'assistant', content: [{ type: 'tool_use', id: 'edit', name: 'Edit', input: { file_path: '/workspace/quasar.ts', old_string: 'old', new_string: 'new' } }], usage: { input_tokens: 100, output_tokens: 20 } } },
+    {
+      type: 'user',
+      uuid: 'prompt',
+      session_id: sessionId,
+      parent_tool_use_id: null,
+      timestamp: '2026-10-28T00:00:00Z',
+      message: { role: 'user', content: 'Refactor the quasar function' },
+    },
+    {
+      type: 'assistant',
+      uuid: 'reply',
+      session_id: sessionId,
+      parent_tool_use_id: null,
+      timestamp: '2026-10-28T00:00:01Z',
+      message: {
+        role: 'assistant',
+        content: [{ type: 'tool_use', id: 'edit', name: 'Edit', input: { file_path: '/workspace/quasar.ts', old_string: 'old', new_string: 'new' } }],
+        usage: { input_tokens: 100, output_tokens: 20 },
+      },
+    },
   ]
   await index.syncPersistedSessions([{ sessionId, provider: 'claude', cwd: '/workspace', summary: 'Composition fixture' }])
   await index.syncPersistedSessionMessages('claude', sessionId, messages)
@@ -51,18 +69,34 @@ try {
   let invalidations = 0
   initializeSchema(db, () => invalidations++)
   assert.equal(getMeta(db, 'schema_version'), String(SCHEMA_VERSION))
-  db.prepare("INSERT INTO sessions (key, provider, session_id, title, indexed_at, message_signature) VALUES (?, ?, ?, ?, ?, ?)").run('claude:migration', 'claude', 'migration', 'migration', 0, 'cached')
+  db.prepare('INSERT INTO sessions (key, provider, session_id, title, indexed_at, message_signature) VALUES (?, ?, ?, ?, ?, ?)').run(
+    'claude:migration',
+    'claude',
+    'migration',
+    'migration',
+    0,
+    'cached',
+  )
   db.exec('ALTER TABLE messages DROP COLUMN is_prompt')
   setMeta(db, 'schema_version', '2')
   invalidations = 0
   applySchemaMigrations(db, () => invalidations++)
   assert.ok(invalidations > 0)
-  assert.ok(db.prepare("PRAGMA table_info('messages')").all().some(row => row.name === 'is_prompt'))
+  assert.ok(
+    db
+      .prepare("PRAGMA table_info('messages')")
+      .all()
+      .some((row) => row.name === 'is_prompt'),
+  )
   assert.equal(db.prepare('SELECT message_signature FROM sessions').get()?.message_signature, null)
-  assert.throws(() => withTransaction(db, () => {
-    setMeta(db, 'rollback', 'should not persist')
-    throw new Error('rollback fixture')
-  }), /rollback fixture/)
+  assert.throws(
+    () =>
+      withTransaction(db, () => {
+        setMeta(db, 'rollback', 'should not persist')
+        throw new Error('rollback fixture')
+      }),
+    /rollback fixture/,
+  )
   assert.equal(getMeta(db, 'rollback'), null)
 } finally {
   db.close()

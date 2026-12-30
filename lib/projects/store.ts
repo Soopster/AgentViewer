@@ -23,12 +23,18 @@ const projectFile = (id: string) => path.join(projectDirectory(id), 'project.jso
 /** Null when there is no such project. One that cannot be parsed throws, so nothing overwrites it. */
 export async function readProject(id: string): Promise<Project | null> {
   let source: string
-  try { source = await readFile(projectFile(id), 'utf8') } catch (error) {
+  try {
+    source = await readFile(projectFile(id), 'utf8')
+  } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null
     throw error
   }
   let parsed: { version?: number; project?: Project }
-  try { parsed = JSON.parse(source) } catch { throw new Error(`${projectFile(id)} is not valid JSON; fix or remove it`) }
+  try {
+    parsed = JSON.parse(source)
+  } catch {
+    throw new Error(`${projectFile(id)} is not valid JSON; fix or remove it`)
+  }
   if (parsed.version !== 1 || !parsed.project) throw new Error(`${projectFile(id)} is not a project this version can read`)
   // Fields added since a project was written.
   return { ...{ maxRunning: RUNNING_DEFAULT, alerts: 'attention' as const, pullRequests: 'asked' as const, setup: [], outputs: [] }, ...parsed.project }
@@ -52,7 +58,7 @@ export async function insertProject(project: Project): Promise<void> {
 
 /** `change` returning false leaves the file as it was. */
 export async function updateProject(id: string, change: (project: Project) => void | false, now = Date.now()): Promise<Project> {
-  if (!await readProject(id)) throw new Error(`No project "${id}"`)
+  if (!(await readProject(id))) throw new Error(`No project "${id}"`)
   return withFileLock(projectFile(id), async () => {
     const project = await readProject(id)
     if (!project) throw new Error(`No project "${id}"`)
@@ -67,9 +73,15 @@ export async function updateProject(id: string, change: (project: Project) => vo
  * whenever a thread worked. Ones that cannot be read are named rather than dropped. */
 export async function listProjects(): Promise<{ projects: Project[]; problems: string[] }> {
   const names = await readdir(/* turbopackIgnore: true */ projectsDirectory()).catch(() => [] as string[])
-  const projects: Project[] = [], problems: string[] = []
-  for (const name of names.filter(entry => PROJECT_ID.test(entry))) {
-    try { const project = await readProject(name); if (project) projects.push(project) } catch (error) { problems.push(error instanceof Error ? error.message : String(error)) }
+  const projects: Project[] = [],
+    problems: string[] = []
+  for (const name of names.filter((entry) => PROJECT_ID.test(entry))) {
+    try {
+      const project = await readProject(name)
+      if (project) projects.push(project)
+    } catch (error) {
+      problems.push(error instanceof Error ? error.message : String(error))
+    }
   }
   return { projects: projects.sort((a, b) => b.createdAt - a.createdAt || a.id.localeCompare(b.id)), problems }
 }
@@ -78,7 +90,7 @@ export async function listProjects(): Promise<{ projects: Project[]; problems: s
 export async function projectForSession(sessionId: string): Promise<{ project: Project; thread: ProjectThread | null } | null> {
   for (const project of (await listProjects()).projects) {
     if (project.coordinator.session?.sessionId === sessionId) return { project, thread: null }
-    const thread = project.threads.find(item => item.session?.sessionId === sessionId)
+    const thread = project.threads.find((item) => item.session?.sessionId === sessionId)
     if (thread) return { project, thread }
   }
   return null

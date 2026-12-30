@@ -32,26 +32,29 @@ async function machineJson<T>(machine: WatchedMachine, route: string, deadline: 
     throw new Error('credential revoked or expired · re-add it with `brumby machines`')
   }
   if (!response.ok) throw new Error(`HTTP ${response.status}`)
-  return await response.json() as T
+  return (await response.json()) as T
 }
 
 export async function readMachineRoster(machine: WatchedMachine, limit: number, timeoutMs = MACHINE_READ_TIMEOUT_MS): Promise<MachineRoster> {
   const deadline = AbortSignal.timeout(timeoutMs)
   try {
     const { runs } = await machineJson<{ runs: ProtocolRun[] }>(machine, `/api/agent-protocol/runs?limit=${limit}`, deadline)
-    const loaded = await Promise.all(runs.map((run) =>
-      machineJson<ProtocolRunSnapshot>(machine, `/api/agent-protocol/runs/${encodeURIComponent(run.id)}`, deadline).catch(() => null)))
+    const loaded = await Promise.all(
+      runs.map((run) => machineJson<ProtocolRunSnapshot>(machine, `/api/agent-protocol/runs/${encodeURIComponent(run.id)}`, deadline).catch(() => null)),
+    )
     return {
       name: machine.name,
       baseUrl: machine.baseUrl,
       runs,
-      snapshots: new Map(loaded.flatMap((snapshot) => snapshot ? [[snapshot.run.id, snapshot] as const] : [])),
+      snapshots: new Map(loaded.flatMap((snapshot) => (snapshot ? [[snapshot.run.id, snapshot] as const] : []))),
       error: null,
     }
   } catch (error) {
-    const reason = deadline.aborted ? `unreachable · no answer in ${Math.round(timeoutMs / 1000)}s`
-      : error instanceof Error && /credential/.test(error.message) ? error.message
-      : `unreachable · ${error instanceof Error ? error.message : String(error)}`
+    const reason = deadline.aborted
+      ? `unreachable · no answer in ${Math.round(timeoutMs / 1000)}s`
+      : error instanceof Error && /credential/.test(error.message)
+        ? error.message
+        : `unreachable · ${error instanceof Error ? error.message : String(error)}`
     return { name: machine.name, baseUrl: machine.baseUrl, runs: [], snapshots: new Map(), error: reason }
   }
 }

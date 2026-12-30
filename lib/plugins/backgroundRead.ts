@@ -22,7 +22,10 @@ function keep(key: string, value: unknown) {
 }
 const noteUse = (place: string, used: boolean) => {
   if (used) unused.delete(place)
-  else { if (unused.size > 200) unused.clear(); unused.add(place) }
+  else {
+    if (unused.size > 200) unused.clear()
+    unused.add(place)
+  }
 }
 
 export type BackgroundReadOptions<T> = {
@@ -50,7 +53,8 @@ export type BackgroundReadOptions<T> = {
  */
 export function useBackgroundRead<T>(read: (signal: AbortSignal) => Promise<T>, options: BackgroundReadOptions<T>): { value: T | null; refresh: () => void } {
   const { plugin, place, key = '', enabled, now = false, signal } = options
-  const where = `${plugin}\n${place}`, id = `${where}\n${key}`
+  const where = `${plugin}\n${place}`,
+    id = `${where}\n${key}`
   const [state, setState] = useState(() => ({ id, value: (kept.get(id) ?? null) as T | null }))
   const [asked, setAsked] = useState(0)
   const answered = useRef(0)
@@ -60,29 +64,42 @@ export function useBackgroundRead<T>(read: (signal: AbortSignal) => Promise<T>, 
     if (!enabled || !place || signal?.aborted) return undefined
     const controller = new AbortController()
     let timer: ReturnType<typeof setTimeout>
-    let last: { value: T } | null = null, same = 0
+    let last: { value: T } | null = null,
+      same = 0
     const once = async () => {
       let value: T | null = null
       try {
-        const next = value = await latest.current.read(controller.signal)
+        const next = (value = await latest.current.read(controller.signal))
         if (controller.signal.aborted) return
         same = last && sameData(last.value, next) ? same + 1 : 0
         last = { value: next }
         keep(id, next)
         noteUse(where, latest.current.options.uses?.(next) ?? true)
-        setState(previous => previous.id === id && sameData(previous.value, next) ? previous : { id, value: next })
-      } catch { /* The last answer stays. */ }
+        setState((previous) => (previous.id === id && sameData(previous.value, next) ? previous : { id, value: next }))
+      } catch {
+        /* The last answer stays. */
+      }
       if (!controller.signal.aborted) wait(latest.current.options.every(value, same))
     }
-    const wait = (ms: number) => { timer = setTimeout(() => { void once() }, ms) }
+    const wait = (ms: number) => {
+      timer = setTimeout(() => {
+        void once()
+      }, ms)
+    }
     const wanted = now || asked !== answered.current
     answered.current = asked
     if (wanted) void once()
     else wait(unused.has(where) ? UNUSED_SETTLE_MS : SETTLE_MS)
-    const stop = () => { controller.abort(); clearTimeout(timer) }
+    const stop = () => {
+      controller.abort()
+      clearTimeout(timer)
+    }
     signal?.addEventListener('abort', stop, { once: true })
-    return () => { signal?.removeEventListener('abort', stop); stop() }
+    return () => {
+      signal?.removeEventListener('abort', stop)
+      stop()
+    }
   }, [id, where, place, enabled, now, asked, signal])
-  const refresh = useCallback(() => setAsked(count => count + 1), [])
-  return { value: state.id === id ? state.value : (kept.get(id) ?? null) as T | null, refresh }
+  const refresh = useCallback(() => setAsked((count) => count + 1), [])
+  return { value: state.id === id ? state.value : ((kept.get(id) ?? null) as T | null), refresh }
 }

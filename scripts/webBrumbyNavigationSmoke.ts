@@ -1,5 +1,11 @@
 import assert from 'node:assert/strict'
-import { initialBrumbyNavigation, brumbyNavigationReducer as reduce, brumbySessionKey, selectedBrumbySession, materializeSessionList } from '../components/brumby-navigation/model'
+import {
+  initialBrumbyNavigation,
+  brumbyNavigationReducer as reduce,
+  brumbySessionKey,
+  selectedBrumbySession,
+  materializeSessionList,
+} from '../components/brumby-navigation/model'
 import type { Session } from '../lib/types'
 
 const alpha: Session = { sessionId: 'same', provider: 'codex', providerInstanceId: 'work', summary: 'Alpha', cwd: '/alpha' }
@@ -35,8 +41,7 @@ state = reduce(state, { type: 'project-sessions', dir: '/alpha', sessions: [{ ..
 assert.equal(state.location.kind === 'project' && state.location.project.sessions[0]!.summary, 'Current alpha')
 state = reduce(state, { type: 'session', session: beta, target: { messageId: 'fresh-anchor', requestId: 2 } })
 const selected = state
-assert.equal(reduce(state, { type: 'project-sessions', dir: '/alpha', sessions: [alpha] }), selected,
-  'project results cannot replace a newer session location')
+assert.equal(reduce(state, { type: 'project-sessions', dir: '/alpha', sessions: [alpha] }), selected, 'project results cannot replace a newer session location')
 state = reduce(state, { type: 'remove', target: alpha })
 assert.equal(state.location.kind === 'session' && state.location.target?.messageId, 'fresh-anchor')
 state = reduce(state, { type: 'catalog', sessions: [], provider: 'all', scope: 'all' })

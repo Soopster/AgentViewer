@@ -2,17 +2,38 @@ import { parseCron } from './cron'
 import { DURATION_SOURCE, parseDuration, unitOf } from './duration'
 import type { ScheduleTrigger } from './types'
 
-export const SCHEDULE_SLASH_USAGE = '/schedule every 10 minutes <prompt> [for 2 hours] · every weekday at 9am <prompt> · in 30 minutes <prompt> · "0 9 * * 1-5" <prompt>'
+export const SCHEDULE_SLASH_USAGE =
+  '/schedule every 10 minutes <prompt> [for 2 hours] · every weekday at 9am <prompt> · in 30 minutes <prompt> · "0 9 * * 1-5" <prompt>'
 
-export type ScheduleSlashParse =
-  | { trigger: ScheduleTrigger; prompt: string; /** Stop repeating after this long. */ expiresInMs?: number }
-  | { error: string }
+export type ScheduleSlashParse = { trigger: ScheduleTrigger; prompt: string; /** Stop repeating after this long. */ expiresInMs?: number } | { error: string }
 
 const TIME_SOURCE = '(noon|midnight|\\d{1,2}(?::\\d{2})?\\s*(?:am|pm)?)'
 const DAY_CRON: Record<string, string> = {
-  day: '*', daily: '*', everyday: '*', weekday: '1-5', weekdays: '1-5', weekend: '0,6', weekends: '0,6',
-  sun: '0', sunday: '0', mon: '1', monday: '1', tue: '2', tues: '2', tuesday: '2', wed: '3', weds: '3', wednesday: '3',
-  thu: '4', thur: '4', thurs: '4', thursday: '4', fri: '5', friday: '5', sat: '6', saturday: '6',
+  day: '*',
+  daily: '*',
+  everyday: '*',
+  weekday: '1-5',
+  weekdays: '1-5',
+  weekend: '0,6',
+  weekends: '0,6',
+  sun: '0',
+  sunday: '0',
+  mon: '1',
+  monday: '1',
+  tue: '2',
+  tues: '2',
+  tuesday: '2',
+  wed: '3',
+  weds: '3',
+  wednesday: '3',
+  thu: '4',
+  thur: '4',
+  thurs: '4',
+  thursday: '4',
+  fri: '5',
+  friday: '5',
+  sat: '6',
+  saturday: '6',
 }
 
 /** "9am" → [9,0]; "17:30" → [17,30]; "noon" → [12,0]; null when it is not a time of day. */
@@ -78,7 +99,11 @@ export function parseScheduleSlash(args: string, now = Date.now()): ScheduleSlas
 
   const quoted = /^(["'])(.+?)\1\s*([\s\S]*)$/.exec(text)
   if (quoted) {
-    try { parseCron(quoted[2]) } catch (error) { return { error: `Bad cron "${quoted[2]}": ${error instanceof Error ? error.message : error}` } }
+    try {
+      parseCron(quoted[2])
+    } catch (error) {
+      return { error: `Bad cron "${quoted[2]}": ${error instanceof Error ? error.message : error}` }
+    }
     return finish({ kind: 'cron', expression: quoted[2].trim() }, quoted[3])
   }
 
@@ -114,7 +139,7 @@ export function parseScheduleSlash(args: string, now = Date.now()): ScheduleSlas
 
   // Five bare cron fields, only when they really parse as cron.
   const tokens = text.split(/\s+/)
-  if (tokens.length > 5 && tokens.slice(0, 5).every(token => /^[\d*/,\-a-z]+$/i.test(token) && /[\d*]/.test(token))) {
+  if (tokens.length > 5 && tokens.slice(0, 5).every((token) => /^[\d*/,\-a-z]+$/i.test(token) && /[\d*]/.test(token))) {
     const expression = tokens.slice(0, 5).join(' ')
     try {
       parseCron(expression)

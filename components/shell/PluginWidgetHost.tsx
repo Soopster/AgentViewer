@@ -20,23 +20,48 @@ import { webPluginWidgets } from './widgetPlugins'
 
 class WidgetBoundary extends React.Component<{ id: string; children: React.ReactNode }, { failed: boolean }> {
   state = { failed: false }
-  static getDerivedStateFromError() { return { failed: true } }
-  componentDidCatch(error: Error) { console.error(`Plugin widget ${this.props.id} failed:`, error) }
-  render() { return this.state.failed ? null : this.props.children }
+  static getDerivedStateFromError() {
+    return { failed: true }
+  }
+  componentDidCatch(error: Error) {
+    console.error(`Plugin widget ${this.props.id} failed:`, error)
+  }
+  render() {
+    return this.state.failed ? null : this.props.children
+  }
 }
 
 const SLOT_STYLE: Record<Exclude<PluginWidgetSlot, 'top-bar'>, React.CSSProperties> = {
   // Floating over the page at the top right: toasts.
-  viewport: { position: 'fixed', right: 16, top: 16, zIndex: 70, display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 8, pointerEvents: 'none' },
+  viewport: {
+    position: 'fixed',
+    right: 16,
+    top: 16,
+    zIndex: 70,
+    display: 'flex',
+    flexDirection: 'column',
+    alignItems: 'flex-end',
+    gap: 8,
+    pointerEvents: 'none',
+  },
   // Only when no header is showing: the maximized transcript, beside its restore button.
   'top-center': { position: 'fixed', left: '50%', top: 0, transform: 'translateX(-50%)', zIndex: 49, maxWidth: 'calc(100vw - 16px)', pointerEvents: 'none' },
   'composer-status': { display: 'inline-flex', alignItems: 'center', gap: 6, maxWidth: '100%' },
-  corner: { position: 'fixed', right: 20, bottom: 20, zIndex: 50, display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 8, pointerEvents: 'none' },
+  corner: {
+    position: 'fixed',
+    right: 20,
+    bottom: 20,
+    zIndex: 50,
+    display: 'flex',
+    flexDirection: 'column',
+    alignItems: 'flex-end',
+    gap: 8,
+    pointerEvents: 'none',
+  },
 }
 
-
 export function PluginWidgetHost({ slot }: { slot: Exclude<PluginWidgetSlot, 'top-bar'> }) {
-  const cwd = useAppValue(app => app.cwd)
+  const cwd = useAppValue((app) => app.cwd)
   const repository = cwd ? { cwd, sessionId: null } : undefined
   const widgets = usePluginWidgets('web', webPluginWidgets, slot)
   // Mods' widgets are content from their server module; the shell draws them.
@@ -47,25 +72,69 @@ export function PluginWidgetHost({ slot }: { slot: Exclude<PluginWidgetSlot, 'to
   const composerCorner = useHeaderSlot('corner')
   if (widgets.length === 0 && local.length === 0) return null
   // A mod's card is too tall for the header and floats.
-  const dock = composerWidget ? composerStatus ?? headerStatus
-    : slot === 'corner' ? composerCorner
-    : slot === 'top-center' && local.length === 0 ? headerStatus : null
+  const dock = composerWidget
+    ? (composerStatus ?? headerStatus)
+    : slot === 'corner'
+      ? composerCorner
+      : slot === 'top-center' && local.length === 0
+        ? headerStatus
+        : null
   if (composerWidget && !dock) return null
-  const cards = local.map(entry => (
-    <div key={`local:${entry.pluginId}:${entry.id}`} data-plugin-widget={`${entry.pluginId}:${entry.id}`}
-      style={{ pointerEvents: 'auto', minWidth: 200, maxWidth: 360, background: 'var(--surface)', border: `1px solid ${LOCAL_TONE[entry.tone]}`, borderRadius: 8, padding: '8px 10px', fontSize: 12, boxShadow: '0 6px 20px rgba(0,0,0,0.25)' }}>
+  const cards = local.map((entry) => (
+    <div
+      key={`local:${entry.pluginId}:${entry.id}`}
+      data-plugin-widget={`${entry.pluginId}:${entry.id}`}
+      style={{
+        pointerEvents: 'auto',
+        minWidth: 200,
+        maxWidth: 360,
+        background: 'var(--surface)',
+        border: `1px solid ${LOCAL_TONE[entry.tone]}`,
+        borderRadius: 8,
+        padding: '8px 10px',
+        fontSize: 12,
+        boxShadow: '0 6px 20px rgba(0,0,0,0.25)',
+      }}
+    >
       <div style={{ fontWeight: 600, color: LOCAL_TONE[entry.tone], marginBottom: 4 }}>{entry.title}</div>
-      {entry.lines.map((line, index) => <div key={index} style={{ color: 'var(--text-2)', whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>{line || '\u00a0'}</div>)}
+      {entry.lines.map((line, index) => (
+        <div key={index} style={{ color: 'var(--text-2)', whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
+          {line || '\u00a0'}
+        </div>
+      ))}
     </div>
   ))
   const dockedCorner = slot === 'corner' && dock !== null
   const content = (
-    <div data-plugin-widget-slot={slot} className={dockedCorner ? 'brumby-corner-widgets' : undefined} style={dockedCorner ? undefined : dock && !composerWidget ? { display: 'flex', alignItems: 'center', gap: 6 } : SLOT_STYLE[slot]}>
-      {widgets.map(({ pluginId, id, view }) => { const Widget = steady(view); return (
-        <div key={`${pluginId}:${id}`} data-plugin-widget={`${pluginId}:${id}`} style={{ pointerEvents: 'auto', ...(composerWidget ? { minWidth: 0, maxWidth: '100%' } : {}) }}>
-          <WidgetBoundary id={`${pluginId}:${id}`}><Widget slot={slot} services={{ notifications: webNotifications.service, 'plan-review': webPlanReview, proof: webProof, schedules: webSchedules, 'focus-mode': webFocus, repository }} /></WidgetBoundary>
-        </div>
-      ) })}
+    <div
+      data-plugin-widget-slot={slot}
+      className={dockedCorner ? 'brumby-corner-widgets' : undefined}
+      style={dockedCorner ? undefined : dock && !composerWidget ? { display: 'flex', alignItems: 'center', gap: 6 } : SLOT_STYLE[slot]}
+    >
+      {widgets.map(({ pluginId, id, view }) => {
+        const Widget = steady(view)
+        return (
+          <div
+            key={`${pluginId}:${id}`}
+            data-plugin-widget={`${pluginId}:${id}`}
+            style={{ pointerEvents: 'auto', ...(composerWidget ? { minWidth: 0, maxWidth: '100%' } : {}) }}
+          >
+            <WidgetBoundary id={`${pluginId}:${id}`}>
+              <Widget
+                slot={slot}
+                services={{
+                  notifications: webNotifications.service,
+                  'plan-review': webPlanReview,
+                  proof: webProof,
+                  schedules: webSchedules,
+                  'focus-mode': webFocus,
+                  repository,
+                }}
+              />
+            </WidgetBoundary>
+          </div>
+        )
+      })}
       {/* A mod's card can be tall: it floats above the composer rather than squeezing the transcript. */}
       {dockedCorner && cards.length > 0 ? <div className="brumby-corner-cards">{cards}</div> : cards}
     </div>

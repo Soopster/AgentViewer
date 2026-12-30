@@ -40,7 +40,20 @@ import type { Later } from './later'
 
 export type SessionActions = ReturnType<typeof useSessionActions>
 
-export function useSessionActions({ props, shell, selection, interaction, lifecycle, attention, transcript, rail, composer, geometry, reader, later }: {
+export function useSessionActions({
+  props,
+  shell,
+  selection,
+  interaction,
+  lifecycle,
+  attention,
+  transcript,
+  rail,
+  composer,
+  geometry,
+  reader,
+  later,
+}: {
   props: WorkspaceProps
   shell: WorkspaceShell
   selection: SessionSelection
@@ -54,64 +67,144 @@ export function useSessionActions({ props, shell, selection, interaction, lifecy
   reader: ReaderGeometry
   later: Later
 }) {
+  const { setComposerPaneTargetKey } = props
   const {
-    setComposerPaneTargetKey,
-  } = props
-  const {
-    setWorkspaceLaunched, setWorkspaceHasSession, renderer, provider, setProvider, providerInstanceId,
-    setProviderInstanceId, providerInstanceIdRef, setOverviewPendingTarget, setActivePopoverTab,
+    setWorkspaceLaunched,
+    setWorkspaceHasSession,
+    renderer,
+    provider,
+    setProvider,
+    providerInstanceId,
+    setProviderInstanceId,
+    providerInstanceIdRef,
+    setOverviewPendingTarget,
+    setActivePopoverTab,
     setComposerPreferredTargetKey,
   } = shell
+  const { setBrumbyAttentionNotes, setSelectedSessionKey, sessionDetail, setSessionDetail } = selection
   const {
-    setBrumbyAttentionNotes, setSelectedSessionKey, sessionDetail, setSessionDetail,
-  } = selection
-  const {
-    setError, setFocusedPane, disabledPlugins, setAttentionOpen, setBackgroundPrompts, setAttentionDone,
-    attentionRespondingIdCell, setAttentionRespondingId, setWorktreeModalOpen, worktreeDraftCell, setWorktreeDraft,
-    worktreeBusyCell, setWorktreeBusy, selectedWorktreeTaskCell, setSelectedWorktreeTask,
-    selectedWorktreeTaskCacheRef, worktreeSubmitInFlightRef, setAwaitingPersistedTurn, setSearchMode, setSearchQuery,
-    setSearchMatchIndex, setTranscriptCursorKey, setExpandedCardKeys, setCollapsedCardKeys, setFollowTail,
-    setPendingNewCount, setUnreadBoundaryKey, setResumeMarkerKey, restoredReaderStateRef, setComposerActive,
-    composerDraft, setComposerDraft, setComposerMentionAttachments, setComposerPromptParts,
-    composerMentionAttachmentsRef, composerPromptPartsRef, setComposerSendState, setInterruptPressActive,
-    backgroundingTasksCell, setBackgroundingTasks, interruptPressTimeoutRef, setPendingPermissions,
-    setAsyncQuestionPrompt, permissionActionLoadingCell, setPermissionActionLoading, setPermissionOptionIndex,
-    setReattachedRunning, reattachedRunningRef, reattachedRunningKeyRef, reattachMarksRef, setQuestionFocusIndex,
-    setQuestionOptionIndex, questionSelectionsCell, setQuestionSelections, questionFreeformAnswersCell,
-    setQuestionFreeformAnswers, setQuestionFreeformEditing, setComposerLiveText, setComposerLiveReasoning,
-    setComposerThinkingTokens, setLiveTranscriptMessages, queuedComposerSendsRef, commitQueuedComposerSends,
-    activeComposerTurnRequestIdRef, steeredComposerSendsRef, setLiveStatus, setLiveSubagentText,
-    setLiveToolActivities, setTuiPermissionModeByKey, tuiPermissionModeByKeyRef, setOpenTabSessions,
-    providerSwitchRef, composerAbortRef, composerRetryCountRef, composerRetryTimerRef, composerInterruptPendingRef,
-    composerTextareaRef, liveToolIndexesRef, liveTranscriptBaselineRef, liveTextFlushTimerRef,
-    pendingLiveTextRef, pendingLiveReasoningRef, liveTextTargetSessionRef,
+    setError,
+    setFocusedPane,
+    disabledPlugins,
+    setAttentionOpen,
+    setBackgroundPrompts,
+    setAttentionDone,
+    attentionRespondingIdCell,
+    setAttentionRespondingId,
+    setWorktreeModalOpen,
+    worktreeDraftCell,
+    setWorktreeDraft,
+    worktreeBusyCell,
+    setWorktreeBusy,
+    selectedWorktreeTaskCell,
+    setSelectedWorktreeTask,
+    selectedWorktreeTaskCacheRef,
+    worktreeSubmitInFlightRef,
+    setAwaitingPersistedTurn,
+    setSearchMode,
+    setSearchQuery,
+    setSearchMatchIndex,
+    setTranscriptCursorKey,
+    setExpandedCardKeys,
+    setCollapsedCardKeys,
+    setFollowTail,
+    setPendingNewCount,
+    setUnreadBoundaryKey,
+    setResumeMarkerKey,
+    restoredReaderStateRef,
+    setComposerActive,
+    composerDraft,
+    setComposerDraft,
+    setComposerMentionAttachments,
+    setComposerPromptParts,
+    composerMentionAttachmentsRef,
+    composerPromptPartsRef,
+    setComposerSendState,
+    setInterruptPressActive,
+    backgroundingTasksCell,
+    setBackgroundingTasks,
+    interruptPressTimeoutRef,
+    setPendingPermissions,
+    setAsyncQuestionPrompt,
+    permissionActionLoadingCell,
+    setPermissionActionLoading,
+    setPermissionOptionIndex,
+    setReattachedRunning,
+    reattachedRunningRef,
+    reattachedRunningKeyRef,
+    reattachMarksRef,
+    setQuestionFocusIndex,
+    setQuestionOptionIndex,
+    questionSelectionsCell,
+    setQuestionSelections,
+    questionFreeformAnswersCell,
+    setQuestionFreeformAnswers,
+    setQuestionFreeformEditing,
+    setComposerLiveText,
+    setComposerLiveReasoning,
+    setComposerThinkingTokens,
+    setLiveTranscriptMessages,
+    queuedComposerSendsRef,
+    commitQueuedComposerSends,
+    activeComposerTurnRequestIdRef,
+    steeredComposerSendsRef,
+    setLiveStatus,
+    setLiveSubagentText,
+    setLiveToolActivities,
+    setTuiPermissionModeByKey,
+    tuiPermissionModeByKeyRef,
+    setOpenTabSessions,
+    providerSwitchRef,
+    composerAbortRef,
+    composerRetryCountRef,
+    composerRetryTimerRef,
+    composerInterruptPendingRef,
+    composerTextareaRef,
+    liveToolIndexesRef,
+    liveTranscriptBaselineRef,
+    liveTextFlushTimerRef,
+    pendingLiveTextRef,
+    pendingLiveReasoningRef,
+    liveTextTargetSessionRef,
   } = interaction
-  const {
-    sessionsByKeyRef, clearClosedSession, selectedSession, selectedSessionIdentity,
-  } = lifecycle
-  const {
-    composerTargetSession, attentionItemsCell, visibleFleetEntriesCell, markAttentionSeen,
-  } = attention
-  const {
-    liveTranscriptMessagesForSession,
-  } = transcript
-  const {
-    restoreComposerPromptPartExtmarks, orderedWindowKeys,
-  } = composer
-  const {
-    openTabByKey, windowItems, laidOutWindowKeys, floatingKey, windowStackFor, windowItemKey, openTabInWindow,
-  } = geometry
-  const {
-    refreshSessions, clearSessionRunning, closeProviderMenu,
-  } = reader
+  const { sessionsByKeyRef, clearClosedSession, selectedSession, selectedSessionIdentity } = lifecycle
+  const { composerTargetSession, attentionItemsCell, visibleFleetEntriesCell, markAttentionSeen } = attention
+  const { liveTranscriptMessagesForSession } = transcript
+  const { restoreComposerPromptPartExtmarks, orderedWindowKeys } = composer
+  const { openTabByKey, windowItems, laidOutWindowKeys, floatingKey, windowStackFor, windowItemKey, openTabInWindow } = geometry
+  const { refreshSessions, clearSessionRunning, closeProviderMenu } = reader
 
-  const chooseProvider = useStableEvent(async (nextProvider: ProviderSelection, targetSession: Session | null = null, nextInstanceId: string | null = null) => runChooseProvider({
-    provider, providerInstanceIdRef, closeProviderMenu, setComposerPaneTargetKey,
-    setSelectedSessionKey, providerSwitchRef, setProviderInstanceId, setProvider, setSessionDetail,
-    setTranscriptCursorKey, setExpandedCardKeys, setCollapsedCardKeys, setFollowTail,
-    setPendingNewCount, setUnreadBoundaryKey, setResumeMarkerKey, setSearchMode, setSearchQuery,
-    setSearchMatchIndex, restoredReaderStateRef, setError, refreshSessions,
-  }, nextProvider, targetSession, nextInstanceId))
+  const chooseProvider = useStableEvent(async (nextProvider: ProviderSelection, targetSession: Session | null = null, nextInstanceId: string | null = null) =>
+    runChooseProvider(
+      {
+        provider,
+        providerInstanceIdRef,
+        closeProviderMenu,
+        setComposerPaneTargetKey,
+        setSelectedSessionKey,
+        providerSwitchRef,
+        setProviderInstanceId,
+        setProvider,
+        setSessionDetail,
+        setTranscriptCursorKey,
+        setExpandedCardKeys,
+        setCollapsedCardKeys,
+        setFollowTail,
+        setPendingNewCount,
+        setUnreadBoundaryKey,
+        setResumeMarkerKey,
+        setSearchMode,
+        setSearchQuery,
+        setSearchMatchIndex,
+        restoredReaderStateRef,
+        setError,
+        refreshSessions,
+      },
+      nextProvider,
+      targetSession,
+      nextInstanceId,
+    ),
+  )
 
   // Select a session that is already an open tab. If the tab belongs to a
   // different provider than the one currently active, transparently switch
@@ -121,17 +214,20 @@ export function useSessionActions({ props, shell, selection, interaction, lifecy
   const closeSessionTab = useStableEvent((session: Session) => {
     const key = sessionKey(session)
     // A pinned tab is closed on purpose: unpin it first.
-    if (isPluginEnabled('tab-manager') && readPinnedTabs().has(key)) { later.showNotice('info', 'Pinned tab — unpin it to close'); return }
-    const pane = windowItems.findIndex(item => windowItemKey(item) === key)
+    if (isPluginEnabled('tab-manager') && readPinnedTabs().has(key)) {
+      later.showNotice('info', 'Pinned tab — unpin it to close')
+      return
+    }
+    const pane = windowItems.findIndex((item) => windowItemKey(item) === key)
     if (windowStackFor(key)) later.closeWindowTab(key)
     else if (floatingKey === key) later.closeFloatingWindow()
     else if (pane >= 0) later.closeSplitPane(pane)
     else if (laidOutWindowKeys.has(key)) {
       later.rememberClosedWindow(key)
       later.checkpointWindowLayout()
-      later.commitWindowKeys(orderedWindowKeys.filter(entry => entry !== key))
+      later.commitWindowKeys(orderedWindowKeys.filter((entry) => entry !== key))
     }
-    setOpenTabSessions(current => current.filter(tab => sessionKey(tab) !== key))
+    setOpenTabSessions((current) => current.filter((tab) => sessionKey(tab) !== key))
     clearClosedSession(key)
   })
 
@@ -140,11 +236,24 @@ export function useSessionActions({ props, shell, selection, interaction, lifecy
     setActivePopoverTab(null)
     const key = sessionKey(session)
     setComposerPaneTargetKey(key)
-    const existing = windowItems.findIndex(item => windowItemKey(item) === key)
-    if (existing >= 0) { setSelectedSessionKey(key); later.focusSplitPane(existing); return false }
-    if (floatingKey === key) { setSelectedSessionKey(key); later.focusSplitPane(FLOATING_PANE_INDEX); return false }
-    if (windowStackFor(key)) { later.activateWindowTab(key); setOverviewPendingTarget(key); return false }
-    setWorkspaceHasSession(true); setWorkspaceLaunched(true)
+    const existing = windowItems.findIndex((item) => windowItemKey(item) === key)
+    if (existing >= 0) {
+      setSelectedSessionKey(key)
+      later.focusSplitPane(existing)
+      return false
+    }
+    if (floatingKey === key) {
+      setSelectedSessionKey(key)
+      later.focusSplitPane(FLOATING_PANE_INDEX)
+      return false
+    }
+    if (windowStackFor(key)) {
+      later.activateWindowTab(key)
+      setOverviewPendingTarget(key)
+      return false
+    }
+    setWorkspaceHasSession(true)
+    setWorkspaceLaunched(true)
     const targetProvider: ProviderSelection = session.provider ?? 'claude'
     // A tab from another instance than the one the list is narrowed to is not
     // in that list either; widen to the whole provider.
@@ -164,19 +273,20 @@ export function useSessionActions({ props, shell, selection, interaction, lifecy
   })
 
   // Diagnostics is the diagnostics plugin's; every opener names the session to read.
-  const openDiagnostics = useStableEvent((session?: Session | null) => { later.runPluginCommandId('diagnostics', session ?? selectedSession) })
+  const openDiagnostics = useStableEvent((session?: Session | null) => {
+    later.runPluginCommandId('diagnostics', session ?? selectedSession)
+  })
 
   // Fire-and-forget push of model/permission changes through the actions
   // route, mirroring MessageView.tsx. For warm Claude sessions the server's
   // claudePool applies these live via setModel/setPermissionMode on the
   // persistent Query; otherwise the change still rides on the next send's
   // body. Skips when no Claude target, or when the target is still pending.
-  const pushClaudeControl = useCallback((
-    target: Session | null | undefined,
-    body: Record<string, unknown>,
-  ): void => {
+  const pushClaudeControl = useCallback((target: Session | null | undefined, body: Record<string, unknown>): void => {
     if (!target || target.provider !== 'claude' || target.isPending) return
-    void runTuiSessionAction(target, body).catch(() => { /* swallow */ })
+    void runTuiSessionAction(target, body).catch(() => {
+      /* swallow */
+    })
   }, [])
   later.pushClaudeControl = pushClaudeControl
 
@@ -191,44 +301,80 @@ export function useSessionActions({ props, shell, selection, interaction, lifecy
     if (target.isPending) return
     const token = Symbol()
     claudePermissionRequests.current.set(targetKey, token)
-    void runTuiSessionAction(target, { action: 'setPermissionMode', permissionMode: nextMode }).then(result => {
-      const mode = result.permissionMode
-      if (claudePermissionRequests.current.get(targetKey) !== token || !isClaudeComposerPermissionMode(mode)) return
-      const latest = tuiPermissionModeByKeyRef.current
-      if (latest[targetKey] !== nextMode || mode === nextMode) return
-      const applied = { ...latest, [targetKey]: mode }
-      tuiPermissionModeByKeyRef.current = applied
-      setTuiPermissionModeByKey(applied)
-      later.showToggleOutcome('Claude applied permission mode:', mode)
-    }).catch(() => { /* next send carries permissionMode */ }).finally(() => {
-      if (claudePermissionRequests.current.get(targetKey) === token) claudePermissionRequests.current.delete(targetKey)
-    })
+    void runTuiSessionAction(target, { action: 'setPermissionMode', permissionMode: nextMode })
+      .then((result) => {
+        const mode = result.permissionMode
+        if (claudePermissionRequests.current.get(targetKey) !== token || !isClaudeComposerPermissionMode(mode)) return
+        const latest = tuiPermissionModeByKeyRef.current
+        if (latest[targetKey] !== nextMode || mode === nextMode) return
+        const applied = { ...latest, [targetKey]: mode }
+        tuiPermissionModeByKeyRef.current = applied
+        setTuiPermissionModeByKey(applied)
+        later.showToggleOutcome('Claude applied permission mode:', mode)
+      })
+      .catch(() => {
+        /* next send carries permissionMode */
+      })
+      .finally(() => {
+        if (claudePermissionRequests.current.get(targetKey) === token) claudePermissionRequests.current.delete(targetKey)
+      })
   })
   later.setClaudeComposerPermissionMode = setClaudeComposerPermissionMode
 
   const cycleClaudeComposerPermissionMode = useStableEvent((target: Session | null | undefined) => {
     if (!target || target.provider !== 'claude') return
     const current = tuiPermissionModeByKeyRef.current[sessionKey(target)] ?? 'default'
-    const currentIndex = CLAUDE_PERMISSION_MODE_ORDER.findIndex(mode => mode === current)
+    const currentIndex = CLAUDE_PERMISSION_MODE_ORDER.findIndex((mode) => mode === current)
     const next = CLAUDE_PERMISSION_MODE_ORDER[(currentIndex + 1) % CLAUDE_PERMISSION_MODE_ORDER.length]!
     later.showToggleOutcome('Claude permission mode:', next)
     setClaudeComposerPermissionMode(target, next)
   })
 
-  const cancelComposerSend = useStableEvent(() => cancelComposerSendAction({
-    composerTargetSession, activeComposerTurnRequestIdRef, steeredComposerSendsRef,
-    setLiveTranscriptMessages, composerTextareaRef, composerDraft, setComposerDraft,
-    composerRetryTimerRef, composerRetryCountRef, liveTranscriptBaselineRef,
-    composerInterruptPendingRef, composerAbortRef, reattachedRunningKeyRef, reattachedRunningRef,
-    setReattachedRunning, reattachMarksRef, clearSessionRunning, setInterruptPressActive,
-    interruptPressTimeoutRef, setPendingPermissions, setPermissionOptionIndex,
-    queuedComposerSendsRef, commitQueuedComposerSends, composerMentionAttachmentsRef,
-    composerPromptPartsRef, setComposerMentionAttachments, setComposerPromptParts,
-    restoreComposerPromptPartExtmarks, setComposerSendState, setAwaitingPersistedTurn,
-    setLiveStatus, setComposerLiveText, setComposerLiveReasoning, setComposerThinkingTokens,
-    pendingLiveReasoningRef, liveToolIndexesRef, liveTextFlushTimerRef,
-    pendingLiveTextRef, liveTextTargetSessionRef, setLiveSubagentText, setLiveToolActivities,
-  }))
+  const cancelComposerSend = useStableEvent(() =>
+    cancelComposerSendAction({
+      composerTargetSession,
+      activeComposerTurnRequestIdRef,
+      steeredComposerSendsRef,
+      setLiveTranscriptMessages,
+      composerTextareaRef,
+      composerDraft,
+      setComposerDraft,
+      composerRetryTimerRef,
+      composerRetryCountRef,
+      liveTranscriptBaselineRef,
+      composerInterruptPendingRef,
+      composerAbortRef,
+      reattachedRunningKeyRef,
+      reattachedRunningRef,
+      setReattachedRunning,
+      reattachMarksRef,
+      clearSessionRunning,
+      setInterruptPressActive,
+      interruptPressTimeoutRef,
+      setPendingPermissions,
+      setPermissionOptionIndex,
+      queuedComposerSendsRef,
+      commitQueuedComposerSends,
+      composerMentionAttachmentsRef,
+      composerPromptPartsRef,
+      setComposerMentionAttachments,
+      setComposerPromptParts,
+      restoreComposerPromptPartExtmarks,
+      setComposerSendState,
+      setAwaitingPersistedTurn,
+      setLiveStatus,
+      setComposerLiveText,
+      setComposerLiveReasoning,
+      setComposerThinkingTokens,
+      pendingLiveReasoningRef,
+      liveToolIndexesRef,
+      liveTextFlushTimerRef,
+      pendingLiveTextRef,
+      liveTextTargetSessionRef,
+      setLiveSubagentText,
+      setLiveToolActivities,
+    }),
+  )
 
   const backgroundComposerTasks = useStableEvent(async () => {
     const backgroundingTasks = backgroundingTasksCell.get()
@@ -263,11 +409,23 @@ export function useSessionActions({ props, shell, selection, interaction, lifecy
     }
   })
 
-  const respondToTuiPermission = useStableEvent(async (permission: PendingPermission, response: PermissionResponse, permissionMode?: TuiPermissionMode) => runRespondToTuiPermission({
-    setAsyncQuestionPrompt, composerTargetSession, permissionActionLoading: permissionActionLoadingCell.get(),
-    setPermissionActionLoading, setLiveTranscriptMessages, setPendingPermissions,
-    setPermissionOptionIndex, showNotice: later.showNotice,
-  }, permission, response, permissionMode))
+  const respondToTuiPermission = useStableEvent(async (permission: PendingPermission, response: PermissionResponse, permissionMode?: TuiPermissionMode) =>
+    runRespondToTuiPermission(
+      {
+        setAsyncQuestionPrompt,
+        composerTargetSession,
+        permissionActionLoading: permissionActionLoadingCell.get(),
+        setPermissionActionLoading,
+        setLiveTranscriptMessages,
+        setPendingPermissions,
+        setPermissionOptionIndex,
+        showNotice: later.showNotice,
+      },
+      permission,
+      response,
+      permissionMode,
+    ),
+  )
 
   // Respond to an ExitPlanMode plan-approval. Approving allows the tool (the SDK
   // exits plan mode for this turn) and switches the composer + warm query to the
@@ -288,26 +446,44 @@ export function useSessionActions({ props, shell, selection, interaction, lifecy
   // replaces; multi-select adds/removes.
   const toggleTuiQuestionOption = useStableEvent((qi: number, multiSelect: boolean, label: string) => {
     if (!multiSelect) {
-      setQuestionFreeformAnswers((prev) => prev[qi] ? { ...prev, [qi]: '' } : prev)
+      setQuestionFreeformAnswers((prev) => (prev[qi] ? { ...prev, [qi]: '' } : prev))
     }
     setQuestionSelections((prev) => {
       const current = prev[qi] ?? []
-      const next = multiSelect
-        ? (current.includes(label) ? current.filter((l) => l !== label) : [...current, label])
-        : [label]
+      const next = multiSelect ? (current.includes(label) ? current.filter((l) => l !== label) : [...current, label]) : [label]
       return { ...prev, [qi]: next }
     })
   })
 
   // Submit the AskUserQuestion answers back into the running turn (allows the
   // tool with the user's selections merged into its input).
-  const submitTuiQuestion = useStableEvent(async (permission: PendingPermission, options?: QuestionResponseOptions) => runSubmitTuiQuestion({
-    composerTargetSession, permissionActionLoading: permissionActionLoadingCell.get(), questionSelections: questionSelectionsCell.get(), questionFreeformAnswers: questionFreeformAnswersCell.get(),
-    setQuestionFocusIndex, setQuestionOptionIndex, setAsyncQuestionPrompt, showNotice: later.showNotice,
-    composerTextareaRef, composerDraft, setComposerDraft, setComposerActive, setFocusedPane,
-    setPermissionActionLoading, setLiveTranscriptMessages, setPendingPermissions,
-    setQuestionSelections, setQuestionFreeformAnswers, setQuestionFreeformEditing,
-  }, permission, options))
+  const submitTuiQuestion = useStableEvent(async (permission: PendingPermission, options?: QuestionResponseOptions) =>
+    runSubmitTuiQuestion(
+      {
+        composerTargetSession,
+        permissionActionLoading: permissionActionLoadingCell.get(),
+        questionSelections: questionSelectionsCell.get(),
+        questionFreeformAnswers: questionFreeformAnswersCell.get(),
+        setQuestionFocusIndex,
+        setQuestionOptionIndex,
+        setAsyncQuestionPrompt,
+        showNotice: later.showNotice,
+        composerTextareaRef,
+        composerDraft,
+        setComposerDraft,
+        setComposerActive,
+        setFocusedPane,
+        setPermissionActionLoading,
+        setLiveTranscriptMessages,
+        setPendingPermissions,
+        setQuestionSelections,
+        setQuestionFreeformAnswers,
+        setQuestionFreeformEditing,
+      },
+      permission,
+      options,
+    ),
+  )
 
   // Desktop-notify that a background turn is blocked on a prompt the user
   // can't see (mirrors the slow-send OSC notification; BMP-sanitized).
@@ -317,10 +493,7 @@ export function useSessionActions({ props, shell, selection, interaction, lifecy
     const sessionTitle = session ? formatSessionTitle(session) : sessionId.slice(-8)
     if (NATIVE_OSC_ENABLED && renderer.capabilities?.notifications !== false) {
       try {
-        renderer.triggerNotification(
-          toBmpSafe(title),
-          toBmpSafe(`brumby · needs input · ${sessionTitle}`),
-        )
+        renderer.triggerNotification(toBmpSafe(title), toBmpSafe(`brumby · needs input · ${sessionTitle}`))
       } catch {
         // terminal doesn't support OSC notifications — silently ignore
       }
@@ -333,16 +506,15 @@ export function useSessionActions({ props, shell, selection, interaction, lifecy
     const key = sessionKey({ sessionId: ref.sessionId, provider: ref.provider })
     const session = sessionsByKeyRef.current.get(key)
     const title = session ? formatSessionTitle(session) : ref.sessionId.slice(-8)
-    setAttentionDone((prev) => [
-      { key: `done:${key}:${Date.now()}`, sessionId: ref.sessionId, provider: ref.provider, sessionKey: key, title, createdAt: Date.now() },
-      ...prev.filter((item) => item.sessionKey !== key),
-    ].slice(0, ATTENTION_DONE_LIMIT))
+    setAttentionDone((prev) =>
+      [
+        { key: `done:${key}:${Date.now()}`, sessionId: ref.sessionId, provider: ref.provider, sessionKey: key, title, createdAt: Date.now() },
+        ...prev.filter((item) => item.sessionKey !== key),
+      ].slice(0, ATTENTION_DONE_LIMIT),
+    )
     if (NATIVE_OSC_ENABLED && renderer.capabilities?.notifications !== false) {
       try {
-        renderer.triggerNotification(
-          toBmpSafe('Turn finished'),
-          toBmpSafe(`brumby · ${title}`),
-        )
+        renderer.triggerNotification(toBmpSafe('Turn finished'), toBmpSafe(`brumby · ${title}`))
       } catch {
         // terminal doesn't support OSC notifications — silently ignore
       }
@@ -351,10 +523,19 @@ export function useSessionActions({ props, shell, selection, interaction, lifecy
 
   // Answer a plain tool permission straight from the inbox. Questions and plan
   // approvals need their full pickers — those route through openAttentionSession.
-  const respondToAttentionItem = useStableEvent(async (item: AttentionItem, response: PermissionResponse) => runRespondToAttentionItem({
-    attentionRespondingId: attentionRespondingIdCell.get(), setAttentionRespondingId, setPendingPermissions, setBackgroundPrompts,
-    showNotice: later.showNotice,
-  }, item, response))
+  const respondToAttentionItem = useStableEvent(async (item: AttentionItem, response: PermissionResponse) =>
+    runRespondToAttentionItem(
+      {
+        attentionRespondingId: attentionRespondingIdCell.get(),
+        setAttentionRespondingId,
+        setPendingPermissions,
+        setBackgroundPrompts,
+        showNotice: later.showNotice,
+      },
+      item,
+      response,
+    ),
+  )
 
   const openAttentionSession = useStableEvent((item: AttentionItem) => {
     setAttentionOpen(false)
@@ -371,8 +552,7 @@ export function useSessionActions({ props, shell, selection, interaction, lifecy
       setFocusedPane('messages')
       return
     }
-    const session = sessionsByKeyRef.current.get(item.sessionKey)
-      ?? ({ sessionId: item.sessionId, provider: item.provider } as Session)
+    const session = sessionsByKeyRef.current.get(item.sessionKey) ?? ({ sessionId: item.sessionId, provider: item.provider } as Session)
     if (rail.revealInOtherWorkspace(session)) return
     selectTabSession(session)
     setFocusedPane('messages')
@@ -407,8 +587,7 @@ export function useSessionActions({ props, shell, selection, interaction, lifecy
     const visibleFleetEntries = visibleFleetEntriesCell.get()
     const entry = visibleFleetEntries[index]
     if (!entry || entry.key === selectedSessionIdentity) return
-    const session = sessionsByKeyRef.current.get(entry.key)
-      ?? ({ sessionId: entry.sessionId, provider: entry.provider } as Session)
+    const session = sessionsByKeyRef.current.get(entry.key) ?? ({ sessionId: entry.sessionId, provider: entry.provider } as Session)
     selectTabSession(session)
     setFocusedPane('messages')
   })
@@ -416,24 +595,44 @@ export function useSessionActions({ props, shell, selection, interaction, lifecy
   // Resolve whether the selected session lives in an agent worktree — drives
   // the composer badge and the merge/discard affordances.
   const selectedSessionCwdForWorktree = selectedSession?.cwd ?? sessionDetail?.info?.cwd ?? null
-  useEffect(() => runWorktreeTaskSelectionEffect({
-    selectedSessionCwdForWorktree, setSelectedWorktreeTask, selectedWorktreeTaskCacheRef,
-  }), [selectedSessionCwdForWorktree])
+  useEffect(
+    () =>
+      runWorktreeTaskSelectionEffect({
+        selectedSessionCwdForWorktree,
+        setSelectedWorktreeTask,
+        selectedWorktreeTaskCacheRef,
+      }),
+    [selectedSessionCwdForWorktree],
+  )
 
   // Name → isolated worktree + branch + fresh session cwd'd into it, composer
   // focused for the first prompt. The task then runs without touching the main
   // checkout until the user merges it back.
-  const submitWorktreeTask = useStableEvent(async () => runSubmitWorktreeTask({
-    worktreeDraft: worktreeDraftCell.get(), worktreeSubmitInFlightRef, selectedSession, sessionDetail, setWorktreeBusy,
-    provider, setOpenTabSessions, setSelectedSessionKey, setComposerPaneTargetKey,
-    setComposerPreferredTargetKey, prepareCreatedSessionForComposer: later.prepareCreatedSessionForComposer, setWorktreeModalOpen,
-    setWorktreeDraft, setComposerActive, showNotice: later.showNotice,
-  }))
+  const submitWorktreeTask = useStableEvent(async () =>
+    runSubmitWorktreeTask({
+      worktreeDraft: worktreeDraftCell.get(),
+      worktreeSubmitInFlightRef,
+      selectedSession,
+      sessionDetail,
+      setWorktreeBusy,
+      provider,
+      setOpenTabSessions,
+      setSelectedSessionKey,
+      setComposerPaneTargetKey,
+      setComposerPreferredTargetKey,
+      prepareCreatedSessionForComposer: later.prepareCreatedSessionForComposer,
+      setWorktreeModalOpen,
+      setWorktreeDraft,
+      setComposerActive,
+      showNotice: later.showNotice,
+    }),
+  )
 
   // Adopt the task's work: commit whatever the agent left uncommitted, then
   // squash-merge into the main checkout, leaving the result STAGED for review.
   const mergeSelectedWorktreeTask = useStableEvent(async () => {
-    const selectedWorktreeTask = selectedWorktreeTaskCell.get(), worktreeBusy = worktreeBusyCell.get()
+    const selectedWorktreeTask = selectedWorktreeTaskCell.get(),
+      worktreeBusy = worktreeBusyCell.get()
     const task = selectedWorktreeTask
     if (!task || worktreeBusy) return
     setWorktreeBusy(true)
@@ -441,9 +640,7 @@ export function useSessionActions({ props, shell, selection, interaction, lifecy
       const result = await mergeTuiWorktreeTask(task)
       later.showNotice(
         'info',
-        result.staged
-          ? `Merged ${task.branch} — changes are staged in the main checkout`
-          : `${task.branch} has no changes to merge`,
+        result.staged ? `Merged ${task.branch} — changes are staged in the main checkout` : `${task.branch} has no changes to merge`,
         5000,
       )
       const refreshedTask = await findTuiWorktreeTask(task.path).catch(() => null)
@@ -457,7 +654,8 @@ export function useSessionActions({ props, shell, selection, interaction, lifecy
   })
 
   const discardSelectedWorktreeTask = useStableEvent(async () => {
-    const selectedWorktreeTask = selectedWorktreeTaskCell.get(), worktreeBusy = worktreeBusyCell.get()
+    const selectedWorktreeTask = selectedWorktreeTaskCell.get(),
+      worktreeBusy = worktreeBusyCell.get()
     const task = selectedWorktreeTask
     if (!task || worktreeBusy) return
     setWorktreeBusy(true)
@@ -484,16 +682,24 @@ export function useSessionActions({ props, shell, selection, interaction, lifecy
     }
     const seen = new Set(persisted.map((m) => m.uuid))
     const messages = [...persisted, ...liveTranscriptMessagesForSession.filter((m) => !seen.has(m.uuid))]
-    void transcriptText(messages).then(text => openTranscriptInPager(renderer, text)).then((result) => {
-      if (!result.ok) later.showNotice('error', `Could not open ${result.command}: ${result.error}`, 5000)
-    }, (err) => {
-      later.showNotice('error', `Could not hand the terminal to the pager: ${err instanceof Error ? err.message : String(err)}`, 5000)
-    })
+    void transcriptText(messages)
+      .then((text) => openTranscriptInPager(renderer, text))
+      .then(
+        (result) => {
+          if (!result.ok) later.showNotice('error', `Could not open ${result.command}: ${result.error}`, 5000)
+        },
+        (err) => {
+          later.showNotice('error', `Could not hand the terminal to the pager: ${err instanceof Error ? err.message : String(err)}`, 5000)
+        },
+      )
   })
 
-  const openTeammatesPanel = useStableEvent(() => runOpenTeammatesPanel({
-    showNotice: later.showNotice, selectedSession,
-  }))
+  const openTeammatesPanel = useStableEvent(() =>
+    runOpenTeammatesPanel({
+      showNotice: later.showNotice,
+      selectedSession,
+    }),
+  )
 
   // Turning the selected provider off in the plugin manager moves the list to all providers still on.
   useEffect(() => {
@@ -501,11 +707,33 @@ export function useSessionActions({ props, shell, selection, interaction, lifecy
   }, [provider, disabledPlugins, chooseProvider])
 
   return {
-    chooseProvider, closeSessionTab, selectTabSession, switchToTab, openDiagnostics, pushClaudeControl,
-    setClaudeComposerPermissionMode, cycleClaudeComposerPermissionMode, cancelComposerSend, backgroundComposerTasks,
-    readTaskOutput, respondToTuiPermission, respondToTuiPlan, toggleTuiQuestionOption, submitTuiQuestion,
-    notifyAttention, recordAttentionTurnDone, respondToAttentionItem, openAttentionSession, dismissAttentionItem,
-    jumpToNextAttention, jumpToFleetEntry, submitWorktreeTask, mergeSelectedWorktreeTask,
-    discardSelectedWorktreeTask, openCoordinationBoard, openSelectedTranscriptInPager, openTeammatesPanel,
+    chooseProvider,
+    closeSessionTab,
+    selectTabSession,
+    switchToTab,
+    openDiagnostics,
+    pushClaudeControl,
+    setClaudeComposerPermissionMode,
+    cycleClaudeComposerPermissionMode,
+    cancelComposerSend,
+    backgroundComposerTasks,
+    readTaskOutput,
+    respondToTuiPermission,
+    respondToTuiPlan,
+    toggleTuiQuestionOption,
+    submitTuiQuestion,
+    notifyAttention,
+    recordAttentionTurnDone,
+    respondToAttentionItem,
+    openAttentionSession,
+    dismissAttentionItem,
+    jumpToNextAttention,
+    jumpToFleetEntry,
+    submitWorktreeTask,
+    mergeSelectedWorktreeTask,
+    discardSelectedWorktreeTask,
+    openCoordinationBoard,
+    openSelectedTranscriptInPager,
+    openTeammatesPanel,
   } as const
 }

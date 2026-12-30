@@ -20,7 +20,7 @@ writeFileSync(path.join(testCwd, 'README.md'), 'pre-existing dirty change\n')
 // Coordinator must migrate real pre-existing rows, not only pass on a fresh DB.
 const coordinationDir = path.join(testCwd, '.brumby-data', 'agent-coordination')
 mkdirSync(coordinationDir, { recursive: true })
-const { Database } = await (0, eval)('import("bun:sqlite")') as {
+const { Database } = (await (0, eval)('import("bun:sqlite")')) as {
   Database: new (file: string) => {
     exec(sql: string): void
     prepare(sql: string): {
@@ -85,7 +85,11 @@ assert.doesNotMatch(leadResult.instructions, /claim one unblocked teammate task/
 // Another Brumby process can briefly hold the WAL writer lock. Normal
 // multi-process contention must wait for that writer instead of immediately
 // failing the Coordinator mutation with SQLITE_BUSY.
-const lockHolder = spawn(process.execPath, ['-e', `
+const lockHolder = spawn(
+  process.execPath,
+  [
+    '-e',
+    `
   import { Database } from 'bun:sqlite'
   const db = new Database(process.argv[1])
   db.exec('BEGIN IMMEDIATE')
@@ -95,7 +99,11 @@ const lockHolder = spawn(process.execPath, ['-e', `
     db.close()
     process.exit(0)
   }, 150)
-`, path.join(coordinationDir, 'coordination.sqlite')], { stdio: ['ignore', 'pipe', 'pipe'] })
+`,
+    path.join(coordinationDir, 'coordination.sqlite'),
+  ],
+  { stdio: ['ignore', 'pipe', 'pipe'] },
+)
 const [lockedChunk] = await once(lockHolder.stdout, 'data')
 assert.match(String(lockedChunk), /locked/)
 const contendedMutation = coordination.reportExternalProtocolProgress(lead, {
@@ -109,30 +117,49 @@ assert.equal(lockExitCode, 0)
 // A long-running supervisor gets a bounded idempotency retry window and does
 // not persist empty heartbeat noise forever.
 for (let index = 0; index < 12; index += 1) {
-  await coordination.runExternalProtocolIdempotent(
-    lead,
-    'retention-smoke',
-    `retention-${index}`,
-    async () => ({ index }),
-  )
+  await coordination.runExternalProtocolIdempotent(lead, 'retention-smoke', `retention-${index}`, async () => ({ index }))
 }
 const retentionDb = new Database(path.join(coordinationDir, 'coordination.sqlite'))
-assert.equal(Number(retentionDb.prepare(`
+assert.equal(
+  Number(
+    retentionDb
+      .prepare(
+        `
   SELECT COUNT(*) AS n FROM protocol_idempotency
   WHERE run_id = ? AND agent_id = ?
-`).get(lead.runId, lead.agentId)?.n), 8)
-const heartbeatRowsBefore = Number(retentionDb.prepare(`
+`,
+      )
+      .get(lead.runId, lead.agentId)?.n,
+  ),
+  8,
+)
+const heartbeatRowsBefore = Number(
+  retentionDb
+    .prepare(
+      `
   SELECT COUNT(*) AS n FROM protocol_events
   WHERE run_id = ? AND agent_id = ? AND type = 'agent.heartbeat'
-`).get(lead.runId, lead.agentId)?.n)
+`,
+    )
+    .get(lead.runId, lead.agentId)?.n,
+)
 retentionDb.close()
 await coordination.reportExternalProtocolProgress(lead, { status: 'heartbeat' })
 await coordination.reportExternalProtocolProgress(lead, { status: 'heartbeat' })
 const heartbeatDb = new Database(path.join(coordinationDir, 'coordination.sqlite'))
-assert.equal(Number(heartbeatDb.prepare(`
+assert.equal(
+  Number(
+    heartbeatDb
+      .prepare(
+        `
   SELECT COUNT(*) AS n FROM protocol_events
   WHERE run_id = ? AND agent_id = ? AND type = 'agent.heartbeat'
-`).get(lead.runId, lead.agentId)?.n), heartbeatRowsBefore)
+`,
+      )
+      .get(lead.runId, lead.agentId)?.n,
+  ),
+  heartbeatRowsBefore,
+)
 heartbeatDb.close()
 
 await assert.rejects(
@@ -157,31 +184,33 @@ const replacementRun = await coordination.createExternalProtocolRun({
   participantName: 'Replacement lead',
   maxAgents: 2,
 })
-const retiringWorker = (await coordination.joinExternalProtocolRun({
-  runId: replacementRun.participant.runId,
-  provider: 'pi',
-  cwd: testCwd,
-  participantName: 'Replaceable worker',
-})).participant
+const retiringWorker = (
+  await coordination.joinExternalProtocolRun({
+    runId: replacementRun.participant.runId,
+    provider: 'pi',
+    cwd: testCwd,
+    participantName: 'Replaceable worker',
+  })
+).participant
 await coordination.leaveExternalProtocolRun(retiringWorker, 'Provider authentication failed before claim')
 assert.equal(
-  (await coordination.readExternalProtocolRun(replacementRun.participant)).agents
-    .find((agent) => agent.id === retiringWorker.agentId)?.status,
+  (await coordination.readExternalProtocolRun(replacementRun.participant)).agents.find((agent) => agent.id === retiringWorker.agentId)?.status,
   'stopped',
 )
-const replacementWorker = (await coordination.joinExternalProtocolRun({
-  runId: replacementRun.participant.runId,
-  provider: 'copilot',
-  cwd: testCwd,
-  participantName: 'Replaceable worker',
-})).participant
+const replacementWorker = (
+  await coordination.joinExternalProtocolRun({
+    runId: replacementRun.participant.runId,
+    provider: 'copilot',
+    cwd: testCwd,
+    participantName: 'Replaceable worker',
+  })
+).participant
 assert.notEqual(replacementWorker.agentId, retiringWorker.agentId)
 await coordination.sendExternalProtocolMessage(replacementRun.participant, {
   to: 'Replaceable worker',
   body: 'This must reach the active replacement, not retired history.',
 })
-assert.ok((await coordination.readExternalProtocolInbox(replacementWorker)).messages
-  .some((message) => message.body.includes('active replacement')))
+assert.ok((await coordination.readExternalProtocolInbox(replacementWorker)).messages.some((message) => message.body.includes('active replacement')))
 const failedOverWorker = await coordination.resumeExternalProtocolParticipant(replacementWorker, {
   provider: 'opencode',
   client: { name: 'worker-supervisor', protocolVersion: 2 },
@@ -194,11 +223,7 @@ for (let index = 0; index < 25; index += 1) {
     summary: `Complete audit evidence ${index}`,
   })
 }
-assert.equal(
-  (await coordination.readExternalProtocolStatus(replacementRun.participant)).snapshot.events
-    .filter((event) => event.type === 'finding').length,
-  25,
-)
+assert.equal((await coordination.readExternalProtocolStatus(replacementRun.participant)).snapshot.events.filter((event) => event.type === 'finding').length, 25)
 await coordination.appendProtocolEvent({
   version: '1.0',
   runId: replacementWorker.runId,
@@ -207,8 +232,7 @@ await coordination.appendProtocolEvent({
   summary: 'Replacement supervisor intentionally stopped',
 })
 assert.equal(
-  (await coordination.readExternalProtocolRun(replacementRun.participant)).agents
-    .find((agent) => agent.id === replacementWorker.agentId)?.status,
+  (await coordination.readExternalProtocolRun(replacementRun.participant)).agents.find((agent) => agent.id === replacementWorker.agentId)?.status,
   'stopped',
 )
 await coordination.stopProtocolRun(replacementRun.participant.runId)
@@ -220,16 +244,15 @@ const departedLeadRun = await coordination.createExternalProtocolRun({
   participantName: 'Departing lead',
   maxAgents: 2,
 })
-const departedLeadTeammate = (await coordination.joinExternalProtocolRun({
-  runId: departedLeadRun.participant.runId,
-  provider: 'opencode',
-  cwd: testCwd,
-  participantName: 'Leadless teammate',
-})).participant
-const departedLead = await coordination.leaveExternalProtocolRun(
-  departedLeadRun.participant,
-  'Lead provider failed before synthesis',
-)
+const departedLeadTeammate = (
+  await coordination.joinExternalProtocolRun({
+    runId: departedLeadRun.participant.runId,
+    provider: 'opencode',
+    cwd: testCwd,
+    participantName: 'Leadless teammate',
+  })
+).participant
+const departedLead = await coordination.leaveExternalProtocolRun(departedLeadRun.participant, 'Lead provider failed before synthesis')
 assert.equal(departedLead.runStatus, 'failed')
 const departedLeadSnapshot = await coordination.readExternalProtocolRun(departedLeadTeammate)
 assert.equal(departedLeadSnapshot.run.status, 'failed')
@@ -242,54 +265,70 @@ const claimInvariantRun = await coordination.createExternalProtocolRun({
   participantName: 'Claim invariant lead',
   maxAgents: 2,
 })
-const claimInvariantTeammate = (await coordination.joinExternalProtocolRun({
-  runId: claimInvariantRun.participant.runId,
-  provider: 'opencode',
-  cwd: testCwd,
-  participantName: 'Claim invariant teammate',
-})).participant
-const firstOwnedTask = (await coordination.createExternalProtocolTask(claimInvariantRun.participant, {
-  title: 'Own the shared path first', detail: 'Hold the declared path.', paths: ['shared-lock.txt'], targetRole: 'any',
-})).task!
-const conflictingTask = (await coordination.createExternalProtocolTask(claimInvariantRun.participant, {
-  title: 'Conflicting task', detail: 'Must not claim without its declared lock.', paths: ['shared-lock.txt'], targetRole: 'any',
-})).task!
+const claimInvariantTeammate = (
+  await coordination.joinExternalProtocolRun({
+    runId: claimInvariantRun.participant.runId,
+    provider: 'opencode',
+    cwd: testCwd,
+    participantName: 'Claim invariant teammate',
+  })
+).participant
+const firstOwnedTask = (
+  await coordination.createExternalProtocolTask(claimInvariantRun.participant, {
+    title: 'Own the shared path first',
+    detail: 'Hold the declared path.',
+    paths: ['shared-lock.txt'],
+    targetRole: 'any',
+  })
+).task!
+const conflictingTask = (
+  await coordination.createExternalProtocolTask(claimInvariantRun.participant, {
+    title: 'Conflicting task',
+    detail: 'Must not claim without its declared lock.',
+    paths: ['shared-lock.txt'],
+    targetRole: 'any',
+  })
+).task!
 await coordination.claimExternalProtocolTask(claimInvariantRun.participant, firstOwnedTask.id)
-await assert.rejects(
-  coordination.claimExternalProtocolTask(claimInvariantRun.participant, conflictingTask.id),
-  new RegExp(`already owns ${firstOwnedTask.id}`),
-)
-await assert.rejects(
-  coordination.claimExternalProtocolTask(claimInvariantTeammate, conflictingTask.id),
-  /requires a path locked by/,
-)
+await assert.rejects(coordination.claimExternalProtocolTask(claimInvariantRun.participant, conflictingTask.id), new RegExp(`already owns ${firstOwnedTask.id}`))
+await assert.rejects(coordination.claimExternalProtocolTask(claimInvariantTeammate, conflictingTask.id), /requires a path locked by/)
 assert.equal(
   (await coordination.readExternalProtocolRun(claimInvariantRun.participant)).tasks.find((entry) => entry.id === conflictingTask.id)?.status,
   'pending',
 )
 assert.deepEqual((await coordination.readExternalProtocolActionableStatus(claimInvariantTeammate)).actionable.claimableTasks, [])
-const independentTask = (await coordination.createExternalProtocolTask(claimInvariantRun.participant, {
-  title: 'Independent task', detail: 'Use an unrelated path.', paths: ['independent.txt'], targetRole: 'any',
-})).task!
-const dependentTask = (await coordination.createExternalProtocolTask(claimInvariantRun.participant, {
-  title: 'Dependent task', detail: 'Wait for the conflicting task.', paths: ['dependent.txt'],
-  dependsOn: [conflictingTask.id], targetRole: 'any',
-})).task!
+const independentTask = (
+  await coordination.createExternalProtocolTask(claimInvariantRun.participant, {
+    title: 'Independent task',
+    detail: 'Use an unrelated path.',
+    paths: ['independent.txt'],
+    targetRole: 'any',
+  })
+).task!
+const dependentTask = (
+  await coordination.createExternalProtocolTask(claimInvariantRun.participant, {
+    title: 'Dependent task',
+    detail: 'Wait for the conflicting task.',
+    paths: ['dependent.txt'],
+    dependsOn: [conflictingTask.id],
+    targetRole: 'any',
+  })
+).task!
 const runnable = await coordination.readExternalProtocolActionableStatus(claimInvariantTeammate)
-assert.deepEqual(runnable.actionable.claimableTasks.map(task => task.id), [independentTask.id])
+assert.deepEqual(
+  runnable.actionable.claimableTasks.map((task) => task.id),
+  [independentTask.id],
+)
 const independentClaim = await coordination.claimExternalProtocolTask(claimInvariantTeammate)
 assert.equal(independentClaim.task.id, independentTask.id, 'implicit claims skip locked work and preserve dependencies')
 assert.deepEqual(independentClaim.grantedPaths, ['independent.txt'])
 const waitingCursor = (await coordination.readExternalProtocolActionableStatus(claimInvariantTeammate)).cursor
 await coordination.releaseExternalProtocolTask(claimInvariantRun.participant, { taskId: firstOwnedTask.id, reason: 'Fixture released its paths' })
 const afterRelease = await coordination.waitForExternalProtocolChange(claimInvariantTeammate, { cursor: waitingCursor ?? undefined, timeoutMs: 1000 })
-assert.ok(afterRelease.actionable.claimableTasks.some(task => task.id === conflictingTask.id))
-assert.ok(!afterRelease.actionable.claimableTasks.some(task => task.id === dependentTask.id))
+assert.ok(afterRelease.actionable.claimableTasks.some((task) => task.id === conflictingTask.id))
+assert.ok(!afterRelease.actionable.claimableTasks.some((task) => task.id === dependentTask.id))
 await coordination.stopProtocolRun(claimInvariantRun.participant.runId)
-await assert.rejects(
-  coordination.claimExternalProtocolTask(claimInvariantTeammate, conflictingTask.id),
-  /Coordinator run is stopped/,
-)
+await assert.rejects(coordination.claimExternalProtocolTask(claimInvariantTeammate, conflictingTask.id), /Coordinator run is stopped/)
 
 const teammateResult = await coordination.joinExternalProtocolRun({
   runId: lead.runId,
@@ -320,14 +359,32 @@ await coordination.readExternalProtocolInbox(teammate)
 // Any following event performs the post-ack status-row sweep.
 await coordination.reportExternalProtocolProgress(teammate, { status: 'heartbeat' })
 const liveNoiseDb = new Database(path.join(coordinationDir, 'coordination.sqlite'))
-assert.equal(Number(liveNoiseDb.prepare(`
+assert.equal(
+  Number(
+    liveNoiseDb
+      .prepare(
+        `
   SELECT COUNT(*) AS n FROM protocol_messages
   WHERE run_id = ? AND delivered_at IS NOT NULL AND (kind = 'status' OR priority = 'status')
-`).get(lead.runId)?.n), 8)
-assert.equal(Number(liveNoiseDb.prepare(`
+`,
+      )
+      .get(lead.runId)?.n,
+  ),
+  8,
+)
+assert.equal(
+  Number(
+    liveNoiseDb
+      .prepare(
+        `
   SELECT COUNT(*) AS n FROM protocol_events
   WHERE run_id = ? AND type = 'message' AND payload_json LIKE '%"priority":"status"%'
-`).get(lead.runId)?.n), 8)
+`,
+      )
+      .get(lead.runId)?.n,
+  ),
+  8,
+)
 liveNoiseDb.close()
 assert.doesNotMatch(teammateResult.instructions, /You are the lead: decompose the objective/)
 const resumedTeammate = await coordination.resumeExternalProtocolParticipant(teammate, {
@@ -347,10 +404,7 @@ await assert.rejects(
   /participant limit/,
 )
 
-await assert.rejects(
-  coordination.readExternalProtocolRun({ ...teammate, token: 'invalid-token' }),
-  /Invalid Coordinator participant capability/,
-)
+await assert.rejects(coordination.readExternalProtocolRun({ ...teammate, token: 'invalid-token' }), /Invalid Coordinator participant capability/)
 
 const createResult = await coordination.createExternalProtocolTask(lead, {
   title: 'Implement the shared change',
@@ -363,19 +417,20 @@ assert.ok(task)
 assert.equal(createResult.runStatus, 'running')
 // A fresh unattended teammate is an active executor. Reserve teammate work for
 // it instead of letting a fast lead absorb the task before its first poll.
-assert.equal(createResult.actionable.claimableTasks.some((entry) => entry.id === task.id), false)
-assert.ok((await coordination.readExternalProtocolStatus(teammate)).actionable.claimableTasks
-  .some((entry) => entry.id === task.id && entry.targetRole === 'teammate'))
+assert.equal(
+  createResult.actionable.claimableTasks.some((entry) => entry.id === task.id),
+  false,
+)
+assert.ok(
+  (await coordination.readExternalProtocolStatus(teammate)).actionable.claimableTasks.some((entry) => entry.id === task.id && entry.targetRole === 'teammate'),
+)
 assert.ok(!('snapshot' in createResult))
 
 const claim = await coordination.claimExternalProtocolTask(teammate, task.id)
 assert.equal(claim.task.ownerAgentId, teammate.agentId)
 
 // Claim failures explain themselves.
-await assert.rejects(
-  coordination.claimExternalProtocolTask(lead, task.id),
-  /already owned/,
-)
+await assert.rejects(coordination.claimExternalProtocolTask(lead, task.id), /already owned/)
 
 // Reporting blocked is sufficient to wake the lead even if the model omits a
 // separate message event. The lead's guidance then wakes the blocked teammate,
@@ -423,14 +478,15 @@ assert.equal((await coordination.readExternalProtocolStatus(teammate)).actionabl
 const initialWait = await coordination.waitForExternalProtocolChange(teammate, { timeoutMs: 0 })
 assert.ok(initialWait.cursor)
 
-const sendPlanRequest = () => coordination.sendExternalProtocolMessage(lead, {
-  to: teammate.agentId,
-  body: 'Please send a plan before completing the task.',
-  kind: 'request',
-  priority: 'urgent',
-  replyRequired: true,
-  correlationId: 'plan-approval',
-})
+const sendPlanRequest = () =>
+  coordination.sendExternalProtocolMessage(lead, {
+    to: teammate.agentId,
+    body: 'Please send a plan before completing the task.',
+    kind: 'request',
+    priority: 'urgent',
+    replyRequired: true,
+    correlationId: 'plan-approval',
+  })
 await Promise.all([
   coordination.runExternalProtocolIdempotent(lead, 'send_message', 'plan-request-1', sendPlanRequest),
   coordination.runExternalProtocolIdempotent(lead, 'send_message', 'plan-request-1', sendPlanRequest),
@@ -521,11 +577,8 @@ assert.equal(selfWait.changed, false)
 assert.equal(selfWait.actionable.myTask?.id, task.id)
 
 // Rejected completions are not replayed from the idempotency cache.
-const rejected = await coordination.runExternalProtocolIdempotent(
-  teammate,
-  'complete_task',
-  'complete-task-1',
-  () => coordination.completeExternalProtocolTask(teammate, {
+const rejected = await coordination.runExternalProtocolIdempotent(teammate, 'complete_task', 'complete-task-1', () =>
+  coordination.completeExternalProtocolTask(teammate, {
     taskId: task.id,
     summary: 'Premature completion',
   }),
@@ -549,12 +602,15 @@ await coordination.reportExternalProtocolProgress(teammate, {
 })
 await coordination.runProtocolMaintenanceSweep()
 const supervisionInbox = await coordination.readExternalProtocolInbox(lead)
-assert.ok(supervisionInbox.messages.some((message) => (
-  message.kind === 'review_request'
-  && message.body.startsWith('Supervision checkpoint:')
-  && message.body.includes(teammate.name)
-  && message.body.includes(task.id)
-)))
+assert.ok(
+  supervisionInbox.messages.some(
+    (message) =>
+      message.kind === 'review_request' &&
+      message.body.startsWith('Supervision checkpoint:') &&
+      message.body.includes(teammate.name) &&
+      message.body.includes(task.id),
+  ),
+)
 
 // Lock results are explicit: the holder re-requests and is granted. A
 // taskless participant cannot reserve or perpetually renew arbitrary paths.
@@ -565,19 +621,17 @@ const lockEventCursor = (await coordination.waitForExternalProtocolChange(lead, 
 const renewedOwnLocks = await coordination.requestExternalProtocolLocks(teammate, ['owned.txt'])
 assert.equal(renewedOwnLocks.granted[0]?.lockId, ownLocks.granted[0]?.lockId)
 const lockSnapshot = await coordination.readExternalProtocolRun(teammate)
-assert.equal(lockSnapshot.locks.filter((lock) => lock.agentId === teammate.agentId
-  && lock.taskId === task.id
-  && lock.path === 'owned.txt'
-  && lock.status === 'active').length, 1)
+assert.equal(
+  lockSnapshot.locks.filter((lock) => lock.agentId === teammate.agentId && lock.taskId === task.id && lock.path === 'owned.txt' && lock.status === 'active')
+    .length,
+  1,
+)
 const renewalWake = await coordination.waitForExternalProtocolChange(lead, {
   cursor: lockEventCursor ?? undefined,
   timeoutMs: 0,
 })
 assert.equal(renewalWake.changed, false)
-await assert.rejects(
-  coordination.requestExternalProtocolLocks(lead, ['owned.txt']),
-  /without owning a Coordinator task/,
-)
+await assert.rejects(coordination.requestExternalProtocolLocks(lead, ['owned.txt']), /without owning a Coordinator task/)
 
 writeFileSync(path.join(testCwd, 'owned.txt'), 'participant change\n')
 
@@ -623,11 +677,8 @@ assert.equal(released.task.ownerAgentId, undefined)
 
 // The retried completion re-runs the gates instead of replaying the cached
 // rejection, and the still-open follow-up task keeps the run out of synthesis.
-const completed = await coordination.runExternalProtocolIdempotent(
-  teammate,
-  'complete_task',
-  'complete-task-1',
-  () => coordination.completeExternalProtocolTask(teammate, {
+const completed = await coordination.runExternalProtocolIdempotent(teammate, 'complete_task', 'complete-task-1', () =>
+  coordination.completeExternalProtocolTask(teammate, {
     taskId: task.id,
     summary: 'Implemented and verified the shared change.',
     detail: 'owned.txt contains the verified participant change.',
@@ -640,11 +691,14 @@ const completedTask = completedStatus.snapshot.tasks.find((entry) => entry.id ==
 assert.equal(completedTask?.resultSummary, 'Implemented and verified the shared change.')
 assert.equal(completedTask?.resultDetail, 'owned.txt contains the verified participant change.')
 const resultInbox = await coordination.readExternalProtocolInbox(lead)
-assert.ok(resultInbox.messages.some((message) => (
-  message.kind === 'handoff'
-  && message.body.includes(`${task.id} completed`)
-  && message.body.includes('owned.txt contains the verified participant change.')
-)))
+assert.ok(
+  resultInbox.messages.some(
+    (message) =>
+      message.kind === 'handoff' &&
+      message.body.includes(`${task.id} completed`) &&
+      message.body.includes('owned.txt contains the verified participant change.'),
+  ),
+)
 
 const reclaimed = await coordination.claimExternalProtocolTask(teammate, followUp.id)
 assert.equal(reclaimed.task.ownerAgentId, teammate.agentId)
@@ -760,10 +814,7 @@ assert.equal(leadStatus.actionable.runStatus, 'synthesizing')
 assert.equal(leadStatus.actionable.allTasksTerminal, true)
 assert.ok(leadStatus.actionable.inboxCount >= 1)
 
-const finalSnapshot = await coordination.finalizeExternalProtocolRun(
-  lead,
-  'Codex and Claude completed the task through the external MCP protocol.',
-)
+const finalSnapshot = await coordination.finalizeExternalProtocolRun(lead, 'Codex and Claude completed the task through the external MCP protocol.')
 assert.equal(finalSnapshot.run.status, 'completed')
 assert.match(finalSnapshot.run.summary ?? '', /external MCP protocol/)
 assert.ok(finalSnapshot.events.some((event) => event.type === 'run.status'))
@@ -796,11 +847,13 @@ assert.equal(discovered.participant.role, 'teammate')
 
 // A classified provider failure checkpoints and atomically hands owned work
 // back: task pending, locks released, worker blocked, lead urgently notified.
-const handoffTask = (await coordination.createExternalProtocolTask(secondRun.participant, {
-  title: 'Provider failure handoff',
-  detail: 'This work should survive a failed CLI.',
-  paths: ['handoff.txt'],
-})).task!
+const handoffTask = (
+  await coordination.createExternalProtocolTask(secondRun.participant, {
+    title: 'Provider failure handoff',
+    detail: 'This work should survive a failed CLI.',
+    paths: ['handoff.txt'],
+  })
+).task!
 await coordination.claimExternalProtocolTask(discovered.participant, handoffTask.id)
 await coordination.requestExternalProtocolLocks(discovered.participant, ['handoff.txt'])
 const handedOff = await coordination.handoffExternalProtocolTask(discovered.participant, {
@@ -813,10 +866,11 @@ assert.equal(handedOff.task.status, 'pending')
 assert.equal(handedOff.task.ownerAgentId, undefined)
 const handoffSnapshot = await coordination.readExternalProtocolRun(secondRun.participant)
 assert.equal(handoffSnapshot.agents.find((agent) => agent.id === discovered.participant.agentId)?.status, 'blocked')
-assert.equal(handoffSnapshot.locks.some((lock) => lock.taskId === handoffTask.id && lock.status === 'active'), false)
-assert.ok(handoffSnapshot.events.some((event) => event.type === 'handoff'
-  && event.taskId === handoffTask.id
-  && event.payload?.failureClass === 'rate_limited'))
+assert.equal(
+  handoffSnapshot.locks.some((lock) => lock.taskId === handoffTask.id && lock.status === 'active'),
+  false,
+)
+assert.ok(handoffSnapshot.events.some((event) => event.type === 'handoff' && event.taskId === handoffTask.id && event.payload?.failureClass === 'rate_limited'))
 const handoffInbox = await coordination.readExternalProtocolInbox(secondRun.participant)
 assert.equal(handoffInbox.messages.at(-1)?.kind, 'handoff')
 assert.equal(handoffInbox.messages.at(-1)?.priority, 'urgent')
@@ -824,10 +878,7 @@ assert.equal(handoffInbox.messages.at(-1)?.priority, 'urgent')
 // --- Playbooks: workflow-style runs where the artifact holds the plan ------
 
 const { parseRunPlaybook, interpolatePlaybookText, makeA2AStreamResponse } = await import('../../lib/agentProtocol')
-assert.equal(
-  interpolatePlaybookText('Audit {{args.dir}} then {{ args }}', { dir: 'src/routes' }),
-  'Audit src/routes then {"dir":"src/routes"}',
-)
+assert.equal(interpolatePlaybookText('Audit {{args.dir}} then {{ args }}', { dir: 'src/routes' }), 'Audit src/routes then {"dir":"src/routes"}')
 
 const playbook = parseRunPlaybook({
   name: 'smoke-audit',
@@ -839,16 +890,19 @@ const playbook = parseRunPlaybook({
       title: 'Survey',
       tasks: [
         {
-          key: 'survey', title: 'Survey {{args.target}}', detail: 'Survey the checkout for {{args.target}}.',
-          provider: 'codex', model: 'gpt-smoke', effort: 'high', verifyCommands: ['test -f README.md'],
+          key: 'survey',
+          title: 'Survey {{args.target}}',
+          detail: 'Survey the checkout for {{args.target}}.',
+          provider: 'codex',
+          model: 'gpt-smoke',
+          effort: 'high',
+          verifyCommands: ['test -f README.md'],
         },
       ],
     },
     {
       title: 'Fix',
-      tasks: [
-        { key: 'fix', role: 'lead', title: 'Fix findings', detail: 'Apply fixes for {{args.target}}.', paths: ['third.txt'] },
-      ],
+      tasks: [{ key: 'fix', role: 'lead', title: 'Fix findings', detail: 'Apply fixes for {{args.target}}.', paths: ['third.txt'] }],
     },
   ],
 })
@@ -886,10 +940,7 @@ assert.equal(seeded[0].requestedModel, 'gpt-smoke')
 assert.deepEqual(seeded[0].verifyCommands, ['test -f README.md'])
 
 // Barrier is enforced at claim time, and phases roll up in status.
-await assert.rejects(
-  coordination.claimExternalProtocolTask(playbookLead, seeded[1].id),
-  /blocked by incomplete dependencies/,
-)
+await assert.rejects(coordination.claimExternalProtocolTask(playbookLead, seeded[1].id), /blocked by incomplete dependencies/)
 const playbookStatus = await coordination.readExternalProtocolStatus(playbookLead)
 assert.deepEqual(
   playbookStatus.phases.map((phase) => `${phase.title}:${phase.total}`),
@@ -926,13 +977,19 @@ await coordination.promoteExternalLearningCandidate(playbookLead, {
   target: 'playbook',
 })
 await coordination.reviewExternalProtocolPhase(playbookLead, {
-  phase: 'Survey', approved: true, summary: 'Survey receipt reviewed.',
+  phase: 'Survey',
+  approved: true,
+  summary: 'Survey receipt reviewed.',
 })
 await coordination.claimExternalProtocolTask(playbookLead, seeded[1].id)
 writeFileSync(path.join(testCwd, 'third.txt'), 'fixed\n')
 const openDecision = {
-  id: 'ship-mode', question: 'Use the normal release path?', options: ['yes'], assumed: 'yes',
-  impactIfWrong: 'Release timing changes.', status: 'open' as const,
+  id: 'ship-mode',
+  question: 'Use the normal release path?',
+  options: ['yes'],
+  assumed: 'yes',
+  impactIfWrong: 'Release timing changes.',
+  status: 'open' as const,
 }
 const decisionBlocked = await coordination.completeExternalProtocolTask(playbookLead, {
   taskId: seeded[1].id,
@@ -944,7 +1001,9 @@ assert.equal(decisionBlocked.accepted, false)
 assert.match(decisionBlocked.reason ?? '', /Open decisions/)
 assert.equal((await coordination.readExternalProtocolRun(playbookLead)).tasks.find((entry) => entry.id === seeded[1].id)?.receipt?.stopReason, 'needs_decision')
 await coordination.resolveExternalProtocolDecision(playbookLead, {
-  taskId: seeded[1].id, decisionId: openDecision.id, answer: 'yes',
+  taskId: seeded[1].id,
+  decisionId: openDecision.id,
+  answer: 'yes',
 })
 const playbookDone = await coordination.completeExternalProtocolTask(playbookLead, {
   taskId: seeded[1].id,
@@ -978,28 +1037,30 @@ const managed = await coordination.writeRunPlaybook(testCwd, {
   description: 'Created by the playbook manager smoke',
   argsHint: 'target',
   maxAgents: 2,
-  phases: [{
-    title: 'Managed',
-    tasks: [{ key: 'managed', title: 'Manage {{args}}', detail: 'Manage {{args}}.' }],
-  }],
+  phases: [
+    {
+      title: 'Managed',
+      tasks: [{ key: 'managed', title: 'Manage {{args}}', detail: 'Manage {{args}}.' }],
+    },
+  ],
 })
 assert.equal(managed.playbook.name, 'manager-smoke')
-const managedSummary = (await coordination.listRunPlaybooks(testCwd)).playbooks
-  .find((entry) => entry.name === 'manager-smoke')
+const managedSummary = (await coordination.listRunPlaybooks(testCwd)).playbooks.find((entry) => entry.name === 'manager-smoke')
 assert.equal(managedSummary?.expectsArgs, true)
 assert.equal(managedSummary?.maxAgents, 2)
 
-const renamed = await coordination.writeRunPlaybook(testCwd, {
-  ...managed.playbook,
-  name: 'manager-smoke-renamed',
-  description: 'Edited and renamed by the playbook manager smoke',
-}, 'manager-smoke')
+const renamed = await coordination.writeRunPlaybook(
+  testCwd,
+  {
+    ...managed.playbook,
+    name: 'manager-smoke-renamed',
+    description: 'Edited and renamed by the playbook manager smoke',
+  },
+  'manager-smoke',
+)
 assert.equal(renamed.playbook.name, 'manager-smoke-renamed')
 await assert.rejects(coordination.loadRunPlaybook(testCwd, 'manager-smoke'), /not found/)
-assert.equal(
-  (await coordination.loadRunPlaybook(testCwd, 'manager-smoke-renamed')).description,
-  'Edited and renamed by the playbook manager smoke',
-)
+assert.equal((await coordination.loadRunPlaybook(testCwd, 'manager-smoke-renamed')).description, 'Edited and renamed by the playbook manager smoke')
 await coordination.deleteRunPlaybook(testCwd, 'manager-smoke-renamed')
 assert.equal(
   (await coordination.listRunPlaybooks(testCwd)).playbooks.some((entry) => entry.name === 'manager-smoke-renamed'),
@@ -1042,15 +1103,14 @@ await coordination.joinExternalProtocolRun({
   cwd: testCwd,
   participantName: 'Joined but inactive teammate',
 })
-const rosterOnlyTask = (await coordination.createExternalProtocolTask(rosterOnlyRun.participant, {
-  title: 'Fallback teammate lane',
-  detail: 'The lead must be able to absorb this lane.',
-  paths: [],
-})).task!
-assert.equal(
-  (await coordination.claimExternalProtocolTask(rosterOnlyRun.participant, rosterOnlyTask.id)).task.ownerAgentId,
-  rosterOnlyRun.participant.agentId,
-)
+const rosterOnlyTask = (
+  await coordination.createExternalProtocolTask(rosterOnlyRun.participant, {
+    title: 'Fallback teammate lane',
+    detail: 'The lead must be able to absorb this lane.',
+    paths: [],
+  })
+).task!
+assert.equal((await coordination.claimExternalProtocolTask(rosterOnlyRun.participant, rosterOnlyTask.id)).task.ownerAgentId, rosterOnlyRun.participant.agentId)
 await coordination.failExternalProtocolTask(rosterOnlyRun.participant, {
   taskId: rosterOnlyTask.id,
   summary: 'Roster-only fallback covered',
@@ -1073,13 +1133,14 @@ await coordination.joinExternalProtocolRun({
   participantName: 'Fresh unattended worker',
   capabilities: { unattended: true },
 })
-const liveWorkerTask = (await coordination.createExternalProtocolTask(liveWorkerRun.participant, {
-  title: 'Delegated unattended lane', detail: 'Only the live teammate should claim this.', paths: [],
-})).task!
-await assert.rejects(
-  coordination.claimExternalProtocolTask(liveWorkerRun.participant, liveWorkerTask.id),
-  /targets the teammate role/,
-)
+const liveWorkerTask = (
+  await coordination.createExternalProtocolTask(liveWorkerRun.participant, {
+    title: 'Delegated unattended lane',
+    detail: 'Only the live teammate should claim this.',
+    paths: [],
+  })
+).task!
+await assert.rejects(coordination.claimExternalProtocolTask(liveWorkerRun.participant, liveWorkerTask.id), /targets the teammate role/)
 await coordination.stopProtocolRun(liveWorkerRun.participant.runId)
 
 // The shared SQL prefilter must admit the shorter unattended timeout before
@@ -1092,22 +1153,27 @@ const staleClassRun = await coordination.createExternalProtocolRun({
   participantName: 'Stale-class lead',
   maxAgents: 3,
 })
-const staleUnattended = (await coordination.joinExternalProtocolRun({
-  runId: staleClassRun.participant.runId,
-  provider: 'opencode',
-  cwd: testCwd,
-  participantName: 'Stale unattended',
-  capabilities: { unattended: true },
-})).participant
-const quietInteractive = (await coordination.joinExternalProtocolRun({
-  runId: staleClassRun.participant.runId,
-  provider: 'copilot',
-  cwd: testCwd,
-  participantName: 'Quiet interactive',
-})).participant
+const staleUnattended = (
+  await coordination.joinExternalProtocolRun({
+    runId: staleClassRun.participant.runId,
+    provider: 'opencode',
+    cwd: testCwd,
+    participantName: 'Stale unattended',
+    capabilities: { unattended: true },
+  })
+).participant
+const quietInteractive = (
+  await coordination.joinExternalProtocolRun({
+    runId: staleClassRun.participant.runId,
+    provider: 'copilot',
+    cwd: testCwd,
+    participantName: 'Quiet interactive',
+  })
+).participant
 const staleClassDb = new Database(path.join(coordinationDir, 'coordination.sqlite'))
 const tenMinutesAgo = new Date(Date.now() - 10 * 60_000).toISOString()
-staleClassDb.prepare('UPDATE protocol_agents SET last_seen_at = ?, updated_at = ? WHERE run_id = ? AND id IN (?, ?)')
+staleClassDb
+  .prepare('UPDATE protocol_agents SET last_seen_at = ?, updated_at = ? WHERE run_id = ? AND id IN (?, ?)')
   .run(tenMinutesAgo, tenMinutesAgo, staleClassRun.participant.runId, staleUnattended.agentId, quietInteractive.agentId)
 staleClassDb.close()
 await coordination.waitForExternalProtocolChange(staleClassRun.participant, { timeoutMs: 0 })
@@ -1127,15 +1193,18 @@ const staleLeadRun = await coordination.createExternalProtocolRun({
   maxAgents: 2,
   capabilities: { unattended: true },
 })
-const staleLeadObserver = (await coordination.joinExternalProtocolRun({
-  runId: staleLeadRun.participant.runId,
-  provider: 'opencode',
-  cwd: testCwd,
-  participantName: 'Stale lead observer',
-  capabilities: { unattended: true },
-})).participant
+const staleLeadObserver = (
+  await coordination.joinExternalProtocolRun({
+    runId: staleLeadRun.participant.runId,
+    provider: 'opencode',
+    cwd: testCwd,
+    participantName: 'Stale lead observer',
+    capabilities: { unattended: true },
+  })
+).participant
 const staleLeadDb = new Database(path.join(coordinationDir, 'coordination.sqlite'))
-staleLeadDb.prepare('UPDATE protocol_agents SET last_seen_at = ?, updated_at = ? WHERE run_id = ? AND id = ?')
+staleLeadDb
+  .prepare('UPDATE protocol_agents SET last_seen_at = ?, updated_at = ? WHERE run_id = ? AND id = ?')
   .run(tenMinutesAgo, tenMinutesAgo, staleLeadRun.participant.runId, staleLeadRun.participant.agentId)
 staleLeadDb.close()
 await coordination.waitForExternalProtocolChange(staleLeadObserver, { timeoutMs: 0 })
@@ -1152,26 +1221,32 @@ const dependencyFailureRun = await coordination.createExternalProtocolRun({
   baseCwd: testCwd,
   participantName: 'Dependency failure lead',
 })
-const dependencyRoot = (await coordination.createExternalProtocolTask(dependencyFailureRun.participant, {
-  title: 'Root prerequisite',
-  detail: 'Fail this task to exercise downstream propagation.',
-  paths: [],
-  targetRole: 'any',
-})).task!
-const dependencyChild = (await coordination.createExternalProtocolTask(dependencyFailureRun.participant, {
-  title: 'Direct dependent',
-  detail: 'Must not remain pending after its prerequisite fails.',
-  paths: [],
-  dependsOn: [dependencyRoot.id],
-  targetRole: 'any',
-})).task!
-const dependencyGrandchild = (await coordination.createExternalProtocolTask(dependencyFailureRun.participant, {
-  title: 'Transitive dependent',
-  detail: 'Must fail transitively in the same ledger transaction.',
-  paths: [],
-  dependsOn: [dependencyChild.id],
-  targetRole: 'any',
-})).task!
+const dependencyRoot = (
+  await coordination.createExternalProtocolTask(dependencyFailureRun.participant, {
+    title: 'Root prerequisite',
+    detail: 'Fail this task to exercise downstream propagation.',
+    paths: [],
+    targetRole: 'any',
+  })
+).task!
+const dependencyChild = (
+  await coordination.createExternalProtocolTask(dependencyFailureRun.participant, {
+    title: 'Direct dependent',
+    detail: 'Must not remain pending after its prerequisite fails.',
+    paths: [],
+    dependsOn: [dependencyRoot.id],
+    targetRole: 'any',
+  })
+).task!
+const dependencyGrandchild = (
+  await coordination.createExternalProtocolTask(dependencyFailureRun.participant, {
+    title: 'Transitive dependent',
+    detail: 'Must fail transitively in the same ledger transaction.',
+    paths: [],
+    dependsOn: [dependencyChild.id],
+    targetRole: 'any',
+  })
+).task!
 await coordination.claimExternalProtocolTask(dependencyFailureRun.participant, dependencyRoot.id)
 await coordination.failExternalProtocolTask(dependencyFailureRun.participant, {
   taskId: dependencyRoot.id,
@@ -1182,20 +1257,26 @@ assert.equal(failedDependencyStatus.actionable.runStatus, 'synthesizing')
 assert.equal(failedDependencyStatus.snapshot.tasks.find((task) => task.id === dependencyChild.id)?.status, 'failed')
 assert.equal(failedDependencyStatus.snapshot.tasks.find((task) => task.id === dependencyGrandchild.id)?.status, 'failed')
 assert.equal(failedDependencyStatus.actionable.allTasksTerminal, true)
-assert.ok(failedDependencyStatus.snapshot.events.some((event) => (
-  event.taskId === dependencyGrandchild.id && event.type === 'task.failed' && event.payload?.cascaded === true
-)))
+assert.ok(
+  failedDependencyStatus.snapshot.events.some(
+    (event) => event.taskId === dependencyGrandchild.id && event.type === 'task.failed' && event.payload?.cascaded === true,
+  ),
+)
 await coordination.finalizeExternalProtocolRun(dependencyFailureRun.participant, 'Dependency cascade smoke complete.')
 
 // Later-phase dependencies are rejected at parse time — with the barrier they
 // can never complete first, so seeding them would deadlock the board.
-assert.throws(() => parseRunPlaybook({
-  name: 'fwd-bad',
-  phases: [
-    { title: 'P1', tasks: [{ key: 'a', title: 'A', detail: 'a', dependsOn: ['b'] }] },
-    { title: 'P2', tasks: [{ key: 'b', title: 'B', detail: 'b' }] },
-  ],
-}), /later phase/)
+assert.throws(
+  () =>
+    parseRunPlaybook({
+      name: 'fwd-bad',
+      phases: [
+        { title: 'P1', tasks: [{ key: 'a', title: 'A', detail: 'a', dependsOn: ['b'] }] },
+        { title: 'P2', tasks: [{ key: 'b', title: 'B', detail: 'b' }] },
+      ],
+    }),
+  /later phase/,
+)
 
 // A playbook whose text expects {{args}} refuses to seed without args.
 await assert.rejects(
@@ -1217,13 +1298,15 @@ const fwd = await coordination.createExternalProtocolRun({
   participantName: 'Fwd lead',
   playbook: parseRunPlaybook({
     name: 'fwd-ok',
-    phases: [{
-      title: 'P1',
-      tasks: [
-        { key: 'first', title: 'First', detail: 'x', dependsOn: ['second'] },
-        { key: 'second', title: 'Second', detail: 'y' },
-      ],
-    }],
+    phases: [
+      {
+        title: 'P1',
+        tasks: [
+          { key: 'first', title: 'First', detail: 'x', dependsOn: ['second'] },
+          { key: 'second', title: 'Second', detail: 'y' },
+        ],
+      },
+    ],
   }),
 })
 assert.deepEqual(fwd.snapshot.tasks[0].blockedBy, ['task-2'])
@@ -1258,7 +1341,9 @@ const manualSteers: string[] = []
 sessionRuntime.setRunningSession(manualTeammateSessionId, {
   provider: 'codex',
   interrupt: async () => {},
-  steer: async (text) => { manualSteers.push(text) },
+  steer: async (text) => {
+    manualSteers.push(text)
+  },
 })
 const manualEvent = {
   version: '1.0' as const,
@@ -1288,10 +1373,14 @@ sessionRuntime.clearRunningSession(manualTeammateSessionId)
 assert.equal(manualSteers.length, 1)
 assert.match(manualSteers[0]!, /Change priority now and keep working/)
 const manualDeliveryDb = new Database(path.join(coordinationDir, 'coordination.sqlite'))
-const manualDelivery = manualDeliveryDb.prepare(`
+const manualDelivery = manualDeliveryDb
+  .prepare(
+    `
   SELECT delivered_at FROM protocol_messages
   WHERE run_id = ? AND from_agent_id = 'manual-lead' AND to_agent_id = 'manual-agent'
-`).get(manualRunId)
+`,
+  )
+  .get(manualRunId)
 manualDeliveryDb.close()
 assert.ok(manualDelivery?.delivered_at)
 
@@ -1339,10 +1428,14 @@ sessionRuntime.clearRunningSession('live-session')
 assert.equal(steeredMessages.length, 1)
 assert.match(steeredMessages[0]!, /^\[team message [^ ]+ from Delivery lead kind=request priority=normal\] priority changed while you were working$/)
 const deliveredDb = new Database(deliveryDbPath)
-const deliveredRow = deliveredDb.prepare(`
+const deliveredRow = deliveredDb
+  .prepare(
+    `
   SELECT delivered_at FROM protocol_messages
   WHERE run_id = ? AND to_agent_id = 'live-agent' AND body = ?
-`).get(deliveryLead.participant.runId, 'priority changed while you were working')
+`,
+  )
+  .get(deliveryLead.participant.runId, 'priority changed while you were working')
 deliveredDb.close()
 assert.ok(deliveredRow?.delivered_at)
 
@@ -1352,10 +1445,14 @@ await coordination.sendExternalProtocolMessage(deliveryLead.participant, {
 })
 await new Promise((resolve) => setTimeout(resolve, 100))
 const queuedDb = new Database(deliveryDbPath)
-const queuedRow = queuedDb.prepare(`
+const queuedRow = queuedDb
+  .prepare(
+    `
   SELECT delivered_at FROM protocol_messages
   WHERE run_id = ? AND to_agent_id = 'queued-agent' AND body = ?
-`).get(deliveryLead.participant.runId, 'retain this until steering becomes available')
+`,
+  )
+  .get(deliveryLead.participant.runId, 'retain this until steering becomes available')
 queuedDb.close()
 assert.equal(queuedRow?.delivered_at, null)
 
@@ -1369,22 +1466,30 @@ await coordination.sendExternalProtocolMessage(deliveryLead.participant, {
   replyRequired: true,
 })
 const staleInboxDb = new Database(deliveryDbPath)
-staleInboxDb.prepare(`
+staleInboxDb
+  .prepare(
+    `
   UPDATE protocol_messages SET delivered_at = ?, created_at = ?
   WHERE run_id = ? AND to_agent_id = 'queued-agent' AND body = ?
-`).run(
-  new Date(Date.now() - 4 * 60_000).toISOString(),
-  new Date(Date.now() - 4 * 60_000).toISOString(),
-  deliveryLead.participant.runId,
-  'Please acknowledge this stale request.',
-)
+`,
+  )
+  .run(
+    new Date(Date.now() - 4 * 60_000).toISOString(),
+    new Date(Date.now() - 4 * 60_000).toISOString(),
+    deliveryLead.participant.runId,
+    'Please acknowledge this stale request.',
+  )
 staleInboxDb.close()
 await new Promise((resolve) => setTimeout(resolve, 5_500))
 const escalationDb = new Database(deliveryDbPath)
-const reminderRow = escalationDb.prepare(`
+const reminderRow = escalationDb
+  .prepare(
+    `
   SELECT reply_required, priority FROM protocol_messages
   WHERE run_id = ? AND to_agent_id = 'queued-agent' AND body LIKE 'Reminder:%'
-`).get(deliveryLead.participant.runId)
+`,
+  )
+  .get(deliveryLead.participant.runId)
 escalationDb.close()
 assert.equal(reminderRow?.reply_required, 0)
 assert.equal(reminderRow?.priority, 'urgent')
@@ -1401,19 +1506,25 @@ const scaleLead = await coordination.createExternalProtocolRun({
 })
 const scaleTeammates = []
 for (let index = 1; index < 16; index += 1) {
-  scaleTeammates.push((await coordination.joinExternalProtocolRun({
-    runId: scaleLead.participant.runId,
-    provider: 'codex',
-    cwd: testCwd,
-    participantName: `Scale teammate ${index}`,
-  })).participant)
+  scaleTeammates.push(
+    (
+      await coordination.joinExternalProtocolRun({
+        runId: scaleLead.participant.runId,
+        provider: 'codex',
+        cwd: testCwd,
+        participantName: `Scale teammate ${index}`,
+      })
+    ).participant,
+  )
 }
 assert.equal((await coordination.readExternalProtocolRun(scaleLead.participant)).agents.length, 16)
-const scaleTask = (await coordination.createExternalProtocolTask(scaleLead.participant, {
-  title: 'Peer-assisted task',
-  detail: 'Ask another teammate for the missing context, then resume.',
-  paths: [],
-})).task!
+const scaleTask = (
+  await coordination.createExternalProtocolTask(scaleLead.participant, {
+    title: 'Peer-assisted task',
+    detail: 'Ask another teammate for the missing context, then resume.',
+    paths: [],
+  })
+).task!
 const blockedTeammate = scaleTeammates[0]!
 const helperTeammate = scaleTeammates[1]!
 await coordination.claimExternalProtocolTask(blockedTeammate, scaleTask.id)
@@ -1498,26 +1609,40 @@ const idleLead = await coordination.createExternalProtocolRun({
   participantName: 'Idle-sweep lead',
   maxAgents: 3,
 })
-const idleTeammateA = (await coordination.joinExternalProtocolRun({
-  runId: idleLead.participant.runId,
-  provider: 'claude',
-  cwd: testCwd,
-  participantName: 'Idle-sweep A',
-})).participant
-const idleTeammateB = (await coordination.joinExternalProtocolRun({
-  runId: idleLead.participant.runId,
-  provider: 'codex',
-  cwd: testCwd,
-  participantName: 'Idle-sweep B',
-})).participant
-const idleTaskA = (await coordination.createExternalProtocolTask(idleLead.participant, {
-  title: 'Task for A', detail: 'a', paths: ['idle-a.txt'],
-})).task!
-const idleTaskB = (await coordination.createExternalProtocolTask(idleLead.participant, {
-  title: 'Task for B', detail: 'b', paths: ['idle-b.txt'],
-})).task!
+const idleTeammateA = (
+  await coordination.joinExternalProtocolRun({
+    runId: idleLead.participant.runId,
+    provider: 'claude',
+    cwd: testCwd,
+    participantName: 'Idle-sweep A',
+  })
+).participant
+const idleTeammateB = (
+  await coordination.joinExternalProtocolRun({
+    runId: idleLead.participant.runId,
+    provider: 'codex',
+    cwd: testCwd,
+    participantName: 'Idle-sweep B',
+  })
+).participant
+const idleTaskA = (
+  await coordination.createExternalProtocolTask(idleLead.participant, {
+    title: 'Task for A',
+    detail: 'a',
+    paths: ['idle-a.txt'],
+  })
+).task!
+const idleTaskB = (
+  await coordination.createExternalProtocolTask(idleLead.participant, {
+    title: 'Task for B',
+    detail: 'b',
+    paths: ['idle-b.txt'],
+  })
+).task!
 await coordination.createExternalProtocolTask(idleLead.participant, {
-  title: 'Leftover task nobody claims', detail: 'c', paths: ['idle-c.txt'],
+  title: 'Leftover task nobody claims',
+  detail: 'c',
+  paths: ['idle-c.txt'],
 })
 await coordination.claimExternalProtocolTask(idleTeammateA, idleTaskA.id)
 await coordination.claimExternalProtocolTask(idleTeammateB, idleTaskB.id)
@@ -1544,31 +1669,39 @@ const deadlockRun = await coordination.createExternalProtocolRun({
   maxAgents: 3,
 })
 const deadlockLead = deadlockRun.participant
-const laneA = (await coordination.joinExternalProtocolRun({
-  runId: deadlockLead.runId,
-  provider: 'codex',
-  cwd: testCwd,
-  participantName: 'Lane A',
-  capabilities: { unattended: true },
-})).participant
-const laneB = (await coordination.joinExternalProtocolRun({
-  runId: deadlockLead.runId,
-  provider: 'claude',
-  cwd: testCwd,
-  participantName: 'Lane B',
-  capabilities: { unattended: true },
-})).participant
+const laneA = (
+  await coordination.joinExternalProtocolRun({
+    runId: deadlockLead.runId,
+    provider: 'codex',
+    cwd: testCwd,
+    participantName: 'Lane A',
+    capabilities: { unattended: true },
+  })
+).participant
+const laneB = (
+  await coordination.joinExternalProtocolRun({
+    runId: deadlockLead.runId,
+    provider: 'claude',
+    cwd: testCwd,
+    participantName: 'Lane B',
+    capabilities: { unattended: true },
+  })
+).participant
 
-const taskA = (await coordination.createExternalProtocolTask(deadlockLead, {
-  title: 'Lane A edits its own file',
-  detail: 'Write lane-a.txt only.',
-  paths: ['lane-a.txt'],
-})).task
-const taskB = (await coordination.createExternalProtocolTask(deadlockLead, {
-  title: 'Lane B edits its own file',
-  detail: 'Write lane-b.txt only.',
-  paths: ['lane-b.txt'],
-})).task
+const taskA = (
+  await coordination.createExternalProtocolTask(deadlockLead, {
+    title: 'Lane A edits its own file',
+    detail: 'Write lane-a.txt only.',
+    paths: ['lane-a.txt'],
+  })
+).task
+const taskB = (
+  await coordination.createExternalProtocolTask(deadlockLead, {
+    title: 'Lane B edits its own file',
+    detail: 'Write lane-b.txt only.',
+    paths: ['lane-b.txt'],
+  })
+).task
 assert.ok(taskA && taskB, 'expected both deadlock-regression tasks to be created')
 
 await coordination.claimExternalProtocolTask(laneA, taskA.id)
@@ -1582,20 +1715,12 @@ const laneAResult = await coordination.completeExternalProtocolTask(laneA, {
   taskId: taskA.id,
   summary: 'Lane A finished its own file.',
 })
-assert.equal(
-  laneAResult.accepted,
-  true,
-  `Lane A blocked by lane B's disjoint edits: ${laneAResult.reason ?? ''}`,
-)
+assert.equal(laneAResult.accepted, true, `Lane A blocked by lane B's disjoint edits: ${laneAResult.reason ?? ''}`)
 const laneBResult = await coordination.completeExternalProtocolTask(laneB, {
   taskId: taskB.id,
   summary: 'Lane B finished its own file.',
 })
-assert.equal(
-  laneBResult.accepted,
-  true,
-  `Lane B blocked by lane A's edits: ${laneBResult.reason ?? ''}`,
-)
+assert.equal(laneBResult.accepted, true, `Lane B blocked by lane A's edits: ${laneBResult.reason ?? ''}`)
 
 // A lead or isolated worker can start from a checkout that is already dirty.
 // If another actor commits that exact pre-existing content while the task is
@@ -1616,12 +1741,14 @@ const baselineRun = await coordination.createExternalProtocolRun({
   participantName: 'Baseline lead',
   maxAgents: 2,
 })
-const baselineTask = (await coordination.createExternalProtocolTask(baselineRun.participant, {
-  title: 'Write the owned file only',
-  detail: 'Write owned-after-baseline.txt and do not touch README.md.',
-  paths: ['owned-after-baseline.txt'],
-  targetRole: 'lead',
-})).task!
+const baselineTask = (
+  await coordination.createExternalProtocolTask(baselineRun.participant, {
+    title: 'Write the owned file only',
+    detail: 'Write owned-after-baseline.txt and do not touch README.md.',
+    paths: ['owned-after-baseline.txt'],
+    targetRole: 'lead',
+  })
+).task!
 await coordination.claimExternalProtocolTask(baselineRun.participant, baselineTask.id)
 execFileSync('git', ['add', 'README.md'], { cwd: baselineCwd })
 execFileSync('git', ['commit', '-qm', 'commit pre-existing content elsewhere'], { cwd: baselineCwd })
@@ -1630,11 +1757,7 @@ const baselineCompletion = await coordination.completeExternalProtocolTask(basel
   taskId: baselineTask.id,
   summary: 'Owned file completed without touching the pre-existing dirty path.',
 })
-assert.equal(
-  baselineCompletion.accepted,
-  true,
-  `Pre-existing dirty path was misattributed after a concurrent commit: ${baselineCompletion.reason ?? ''}`,
-)
+assert.equal(baselineCompletion.accepted, true, `Pre-existing dirty path was misattributed after a concurrent commit: ${baselineCompletion.reason ?? ''}`)
 
 // Stopping a run is an observable terminal transition. Long-polling external
 // supervisors must wake immediately instead of discovering it only after their
@@ -1666,16 +1789,11 @@ const afterStop = await Promise.race([
 assert.ok(Date.now() - stopStartedAt < 500, 'durable stop should wake waiters before provider interruption settles')
 assert.equal(afterStop.changed, true)
 assert.equal(afterStop.actionable.runStatus, 'stopped')
-assert.ok(afterStop.events.some((event) => (
-  event.type === 'run.status' && event.payload?.status === 'stopped'
-)))
+assert.ok(afterStop.events.some((event) => event.type === 'run.status' && event.payload?.status === 'stopped'))
 // A supervisor commonly polls once more after seeing the terminal event. That
 // final wait must not make the stopped participant look live again.
 await coordination.waitForExternalProtocolChange(stopWakeLead, { timeoutMs: 0 })
-assert.equal(
-  (await coordination.readExternalProtocolRun(stopWakeLead)).agents.find((agent) => agent.id === stopWakeLead.agentId)?.status,
-  'stopped',
-)
+assert.equal((await coordination.readExternalProtocolRun(stopWakeLead)).agents.find((agent) => agent.id === stopWakeLead.agentId)?.status, 'stopped')
 await stopPromise
 sessionRuntime.clearRunningSession(`external:${stopWakeLead.agentId}`)
 
@@ -1715,8 +1833,7 @@ const expiredRun = await coordination.createExternalProtocolRun({
 })
 await coordination.stopProtocolRun(expiredRun.participant.runId)
 const expiryDb = new Database(path.join(coordinationDir, 'coordination.sqlite'))
-expiryDb.prepare('UPDATE protocol_runs SET updated_at = ? WHERE id = ?')
-  .run(new Date(Date.now() - 2 * 86_400_000).toISOString(), expiredRun.participant.runId)
+expiryDb.prepare('UPDATE protocol_runs SET updated_at = ? WHERE id = ?').run(new Date(Date.now() - 2 * 86_400_000).toISOString(), expiredRun.participant.runId)
 expiryDb.close()
 await new Promise((resolve) => setTimeout(resolve, 120))
 const pruneTrigger = await coordination.createExternalProtocolRun({
@@ -1726,8 +1843,7 @@ const pruneTrigger = await coordination.createExternalProtocolRun({
   participantName: 'Prune-trigger lead',
 })
 const prunedDb = new Database(path.join(coordinationDir, 'coordination.sqlite'))
-assert.equal(Number(prunedDb.prepare('SELECT COUNT(*) AS n FROM protocol_runs WHERE id = ?')
-  .get(expiredRun.participant.runId)?.n ?? 0), 0)
+assert.equal(Number(prunedDb.prepare('SELECT COUNT(*) AS n FROM protocol_runs WHERE id = ?').get(expiredRun.participant.runId)?.n ?? 0), 0)
 prunedDb.close()
 await coordination.stopProtocolRun(pruneTrigger.participant.runId)
 
@@ -1742,12 +1858,14 @@ const messageCompatRun = await coordination.createExternalProtocolRun({
   maxAgents: 2,
 })
 const messageCompatLead = messageCompatRun.participant
-const messageCompatTeammate = (await coordination.joinExternalProtocolRun({
-  runId: messageCompatLead.runId,
-  provider: 'claude',
-  cwd: testCwd,
-  participantName: 'Message teammate',
-})).participant
+const messageCompatTeammate = (
+  await coordination.joinExternalProtocolRun({
+    runId: messageCompatLead.runId,
+    provider: 'claude',
+    cwd: testCwd,
+    participantName: 'Message teammate',
+  })
+).participant
 await externalActions.executeExternalCoordinatorAction({
   action: 'send_message',
   runId: messageCompatLead.runId,

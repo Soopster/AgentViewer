@@ -14,12 +14,16 @@ await exec('git', ['-c', 'user.name=Smoke', '-c', 'user.email=smoke@example.test
 const coord = await import('../lib/agentCoordination')
 const { getCoordinatorBridgeUrl } = await import('../lib/coordinatorBridgeServer')
 const { writeCoordinatorSessionClient } = await import('../lib/coordinatorSessionClient')
-const lead = (await coord.createExternalProtocolRun({ baseCwd: cwd, provider: 'codex', prompt: 'Session client smoke', participantName: 'lead', maxAgents: 2 })).participant
+const lead = (await coord.createExternalProtocolRun({ baseCwd: cwd, provider: 'codex', prompt: 'Session client smoke', participantName: 'lead', maxAgents: 2 }))
+  .participant
 try {
   const directory = path.join(cwd, 'private binding with spaces')
   const command = await writeCoordinatorSessionClient(directory, await getCoordinatorBridgeUrl(), lead)
   assert.ok(!command.includes(lead.token), 'credentials must not enter the model prompt')
-  const binding = path.join(directory, (await readdir(directory)).find(file => file.endsWith('.json'))!)
+  const binding = path.join(
+    directory,
+    (await readdir(directory)).find((file) => file.endsWith('.json'))!,
+  )
   const client = path.join(directory, 'client.mjs')
   assert.equal((await stat(binding)).mode & 0o777, 0o600)
   const call = async (tool: string, args: object) => JSON.parse((await exec(process.execPath, [client, binding, tool, JSON.stringify(args)])).stdout)
@@ -33,7 +37,11 @@ try {
   const light = await call('coord_status', { view: 'actionable' })
   assert.equal(light.snapshot, undefined)
   assert.ok(light.actionable)
-  assert.equal((await call('coord_read_task', { task_id: first.task.id })).task.id, first.task.id, 'new read-only tools do not require irrelevant mutation keys')
+  assert.equal(
+    (await call('coord_read_task', { task_id: first.task.id })).task.id,
+    first.task.id,
+    'new read-only tools do not require irrelevant mutation keys',
+  )
   assert.ok((await call('coord_list_tasks', {})).tasks.some((task: { id: string }) => task.id === first.task.id))
   assert.equal((await call('coord_inspect_operation', { tool_name: 'coord_create_task', operation_request_id: args.request_id })).state, 'completed')
   assert.equal((await call('coord_read_inbox', { acknowledge: false })).messages.length, 0)
@@ -62,5 +70,9 @@ try {
   await writeFile(binding, JSON.stringify({ ...secret, token: 'invalid-participant-token' }))
   await assert.rejects(() => call('coord_status', {}))
   assert.equal((await coord.readExternalProtocolStatus(lead)).snapshot.tasks.length, 1)
-  console.log('Existing-thread CLI fallback: authenticated reads, keyed mutation replay, missing-key rejection, private bindings and invalid-token rejection passed')
-} finally { await coord.stopProtocolRun(lead.runId) }
+  console.log(
+    'Existing-thread CLI fallback: authenticated reads, keyed mutation replay, missing-key rejection, private bindings and invalid-token rejection passed',
+  )
+} finally {
+  await coord.stopProtocolRun(lead.runId)
+}

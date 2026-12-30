@@ -1,10 +1,5 @@
 import assert from 'node:assert/strict'
-import {
-  claudeAgentPolicyKey,
-  claudeAgentPolicyOptions,
-  claudeQueryBudgetOptions,
-  parseClaudeAgentPolicy,
-} from '../lib/claudeRuntimePolicy'
+import { claudeAgentPolicyKey, claudeAgentPolicyOptions, claudeQueryBudgetOptions, parseClaudeAgentPolicy } from '../lib/claudeRuntimePolicy'
 
 const policy = parseClaudeAgentPolicy({
   name: 'reviewer',

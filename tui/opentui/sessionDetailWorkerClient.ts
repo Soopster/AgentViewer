@@ -14,23 +14,24 @@ export async function readTuiSessionDetailAsync(
 ): Promise<TuiSessionDetail> {
   // Read + normalize + thread + format all happen in the worker; only the
   // finished payload crosses back to the main thread.
-  const payload = await readAndBuildTranscriptAsync(
-    session,
-    density,
-    showToolCalls,
-    options,
-  )
+  const payload = await readAndBuildTranscriptAsync(session, density, showToolCalls, options)
   const { info, transcriptCards, externalWriter, provisional, estimatedRetainedBytes } = payload
-  return withThreadDocument(withRawDocument({
-    info,
-    transcriptCards,
-    transcriptCardsDensity: density,
-    transcriptCardsShowToolCalls: showToolCalls,
-    contextUsage: null,
-    externalWriter,
-    provisional,
-    estimatedRetainedBytes,
-  }, rawDocument(payload)), threadDocument(payload))
+  return withThreadDocument(
+    withRawDocument(
+      {
+        info,
+        transcriptCards,
+        transcriptCardsDensity: density,
+        transcriptCardsShowToolCalls: showToolCalls,
+        contextUsage: null,
+        externalWriter,
+        provisional,
+        estimatedRetainedBytes,
+      },
+      rawDocument(payload),
+    ),
+    threadDocument(payload),
+  )
 }
 
 // A source adapter can also serve display-only reads. Keep both capabilities
@@ -42,18 +43,21 @@ readTuiSessionDetailAsync.readRange = readTranscriptRange
  * variant that produced them. This is the first-open and cache-revisit path;
  * density/tool-visibility changes still go through the worker variant cache.
  */
-export function attachedTranscriptCardsForVariant(
-  detail: TuiSessionDetail,
-  density: TuiDensity,
-  showToolCalls: boolean,
-): TuiTranscriptCard[] | null {
-  return detail.transcriptCardsDensity === density
-    && detail.transcriptCardsShowToolCalls === showToolCalls
-    ? detail.transcriptCards ?? null
-    : null
+export function attachedTranscriptCardsForVariant(detail: TuiSessionDetail, density: TuiDensity, showToolCalls: boolean): TuiTranscriptCard[] | null {
+  return detail.transcriptCardsDensity === density && detail.transcriptCardsShowToolCalls === showToolCalls ? (detail.transcriptCards ?? null) : null
 }
 
-export { retainTranscriptSession, formatTranscriptCardsAsync, getTranscriptCardsSync, readTuiComposerAffordancesAsync, readTuiSessionsAsync, readTuiSubagentSummariesAsync, readTuiWorkingSubagentsAsync, turnDurationLabelsForCards, warmTranscriptAsync } from './threadingWorkerClient'
+export {
+  retainTranscriptSession,
+  formatTranscriptCardsAsync,
+  getTranscriptCardsSync,
+  readTuiComposerAffordancesAsync,
+  readTuiSessionsAsync,
+  readTuiSubagentSummariesAsync,
+  readTuiWorkingSubagentsAsync,
+  turnDurationLabelsForCards,
+  warmTranscriptAsync,
+} from './threadingWorkerClient'
 export type { TranscriptCardOptions, TurnDurationLabels } from './threadingWorkerClient'
 
 export { readTuiSubagentTranscriptAsync } from './threadingWorkerClient'

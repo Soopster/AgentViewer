@@ -15,7 +15,7 @@ process.chdir(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'))
 const workers = tuiWorkerPaths()
 const bun = (globalThis as unknown as { Bun: { build(options: unknown): Promise<{ success: boolean; logs: unknown[] }> } }).Bun
 const result = await bun.build({
-  entrypoints: ['bin/brumby-desktop.ts', ...workers.map(worker => `${worker}.ts`)],
+  entrypoints: ['bin/brumby-desktop.ts', ...workers.map((worker) => `${worker}.ts`)],
   // Keeps each worker at its repository path, where tui/opentui/workerUrl.ts looks for it.
   root: '.',
   target: 'bun',

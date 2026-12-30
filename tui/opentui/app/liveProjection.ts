@@ -29,9 +29,17 @@ export function projectedPrefix(cards: readonly TuiTranscriptCard[]) {
 function boundary(base: Cards, count: number) {
   for (let i = count - 1; i >= 0; i--) {
     const card = base[i]!
-    if (card.role === 'user' && card.category === 'conversation' && !card.autoFold
-      && !card.subagents && !card.subagentDepth && !card.thinkingTranscript
-      && card.lines.some(line => line.tone !== 'thinking') && !isStreamGhostCard(card)) return i + 1
+    if (
+      card.role === 'user' &&
+      card.category === 'conversation' &&
+      !card.autoFold &&
+      !card.subagents &&
+      !card.subagentDepth &&
+      !card.thinkingTranscript &&
+      card.lines.some((line) => line.tone !== 'thinking') &&
+      !isStreamGhostCard(card)
+    )
+      return i + 1
   }
   return 0
 }

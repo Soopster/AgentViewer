@@ -6,11 +6,16 @@ export type BuiltinTheme = 'dark' | 'light'
 export type Theme = string
 
 export type ThemeCategory = 'dark' | 'light'
-export type ThemeMeta = { category: ThemeCategory; icon: string; label: string; /** The pack's own menu category; without one the theme is under Light or Dark. */ menu?: string }
+export type ThemeMeta = {
+  category: ThemeCategory
+  icon: string
+  label: string
+  /** The pack's own menu category; without one the theme is under Light or Dark. */ menu?: string
+}
 
 const BUILTIN_THEME_META: Record<BuiltinTheme, ThemeMeta> = {
   light: { category: 'light', icon: '☀', label: 'Light' },
-  dark:  { category: 'dark',  icon: '☾', label: 'Dark' },
+  dark: { category: 'dark', icon: '☾', label: 'Dark' },
 }
 
 /**
@@ -24,7 +29,7 @@ export type ThemeGroup = { id: string; label: string; category: ThemeCategory; p
 /** The menu's categories: light, dark, then both halves of each pack that asks for its own. */
 export const THEME_GROUPS: ThemeGroup[] = []
 
-const groupId = (category: ThemeCategory, pack?: string) => pack ? `${pack}:${category}` : category
+const groupId = (category: ThemeCategory, pack?: string) => (pack ? `${pack}:${category}` : category)
 export const themeGroupId = (theme: Theme): string => groupId(THEME_META[theme]?.category ?? 'dark', THEME_META[theme]?.menu)
 
 const BUILTIN_IDS: ReadonlySet<string> = new Set(THEMES)
@@ -42,36 +47,51 @@ let batching = false
 let changed = false
 /** Sorts the menus and tells listeners once for all the themes `run` registers or removes, not once for each. */
 export function batchThemes(run: () => void): void {
-  if (batching) { run(); return }
+  if (batching) {
+    run()
+    return
+  }
   batching = true
-  try { run() } finally {
+  try {
+    run()
+  } finally {
     batching = false
     if (changed) themesChanged()
   }
 }
 
 function themesChanged() {
-  if (batching) { changed = true; return }
+  if (batching) {
+    changed = true
+    return
+  }
   changed = false
   rebuildThemeGroups()
   notifyThemeListeners()
 }
 
 function rebuildThemeGroups() {
-  const packs = [...new Set(THEMES.flatMap(theme => THEME_META[theme].menu ?? []))].sort((a, b) => a.localeCompare(b))
-  const groups = [undefined, ...packs].flatMap(pack => (['light', 'dark'] as const).map((category): ThemeGroup => {
-    const id = groupId(category, pack)
-    const side = BUILTIN_THEME_META[category].label
-    return {
-      id, category, label: pack ? `${pack} ${side}` : side, ...(pack ? { pack } : {}),
-      themes: THEMES
-        .filter((theme) => themeGroupId(theme) === id)
-        .sort((a, b) => THEME_META[a].label.localeCompare(THEME_META[b].label) || a.localeCompare(b)),
-    }
-  })).filter(group => !group.pack || group.themes.length)
+  const packs = [...new Set(THEMES.flatMap((theme) => THEME_META[theme].menu ?? []))].sort((a, b) => a.localeCompare(b))
+  const groups = [undefined, ...packs]
+    .flatMap((pack) =>
+      (['light', 'dark'] as const).map((category): ThemeGroup => {
+        const id = groupId(category, pack)
+        const side = BUILTIN_THEME_META[category].label
+        return {
+          id,
+          category,
+          label: pack ? `${pack} ${side}` : side,
+          ...(pack ? { pack } : {}),
+          themes: THEMES.filter((theme) => themeGroupId(theme) === id).sort(
+            (a, b) => THEME_META[a].label.localeCompare(THEME_META[b].label) || a.localeCompare(b),
+          ),
+        }
+      }),
+    )
+    .filter((group) => !group.pack || group.themes.length)
   THEME_GROUPS.splice(0, THEME_GROUPS.length, ...groups)
   // THEMES follows the menu, so cycling and listing never depend on which plugin registered first.
-  THEMES.splice(0, THEMES.length, ...THEME_GROUPS.flatMap(group => group.themes))
+  THEMES.splice(0, THEMES.length, ...THEME_GROUPS.flatMap((group) => group.themes))
 }
 rebuildThemeGroups()
 
@@ -147,7 +167,11 @@ export function subscribeTheme(listener: ThemeListener): () => void {
 let viewOverride: Theme | null = null
 
 function globalTheme(): Theme {
-  try { return localStorage.getItem('theme') || 'dark' } catch { return 'dark' }
+  try {
+    return localStorage.getItem('theme') || 'dark'
+  } catch {
+    return 'dark'
+  }
 }
 
 function renderTheme() {

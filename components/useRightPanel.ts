@@ -54,10 +54,11 @@ export function useRightPanel() {
       const index = current.surfaces.findIndex((surface) => surface.id === id)
       if (index === -1) return current
       const surfaces = current.surfaces.filter((surface) => surface.id !== id)
-      const activeId = current.activeId === id
-        // Fall back to the neighbour on the left, matching every other tab strip.
-        ? surfaces[Math.max(0, index - 1)]?.id ?? null
-        : current.activeId
+      const activeId =
+        current.activeId === id
+          ? // Fall back to the neighbour on the left, matching every other tab strip.
+            (surfaces[Math.max(0, index - 1)]?.id ?? null)
+          : current.activeId
       return { ...current, surfaces, activeId }
     })
   }, [])
@@ -69,18 +70,21 @@ export function useRightPanel() {
     }))
   }, [])
 
-  const actions = useMemo(() => ({
-    openSurface,
-    close,
-    setBrowserUrl,
-    toggle: () => setState((current) => ({ ...current, open: !current.open })),
-    collapse: () => setState((current) => ({ ...current, open: false })),
-    toggleExpanded: () => setState((current) => ({ ...current, expanded: !current.expanded })),
-    expand: () => setState((current) => ({ ...current, open: true })),
-    activate: (id: string) => setState((current) => ({ ...current, activeId: id })),
-    closeAll: () => setState((current) => ({ ...current, surfaces: [], activeId: null })),
-    setWidth: (width: number) => setState((current) => (current.width === width ? current : { ...current, width })),
-  }), [close, openSurface, setBrowserUrl])
+  const actions = useMemo(
+    () => ({
+      openSurface,
+      close,
+      setBrowserUrl,
+      toggle: () => setState((current) => ({ ...current, open: !current.open })),
+      collapse: () => setState((current) => ({ ...current, open: false })),
+      toggleExpanded: () => setState((current) => ({ ...current, expanded: !current.expanded })),
+      expand: () => setState((current) => ({ ...current, open: true })),
+      activate: (id: string) => setState((current) => ({ ...current, activeId: id })),
+      closeAll: () => setState((current) => ({ ...current, surfaces: [], activeId: null })),
+      setWidth: (width: number) => setState((current) => (current.width === width ? current : { ...current, width })),
+    }),
+    [close, openSurface, setBrowserUrl],
+  )
 
   return { ...state, ...actions }
 }

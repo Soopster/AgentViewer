@@ -16,7 +16,10 @@ const SANITIZE_PROBE = /[\u0000-\u0009\u000B-\u001F\u007F]/
 // Reuse locale setup across transcript messages. toLocaleTimeString with
 // options repeats it for every card, dominating large-session formatting.
 const TIMESTAMP_FORMATTER = new Intl.DateTimeFormat(undefined, {
-  hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false,
+  hour: '2-digit',
+  minute: '2-digit',
+  second: '2-digit',
+  hour12: false,
 })
 
 export function sanitizeLine(value: string): string {
@@ -55,9 +58,7 @@ export function compactLines(text: string): string[] {
     if (normalized.length > 0) {
       count++
       if (visible.length < MAX_BLOCK_LINES) {
-        visible.push(normalized.length <= MAX_PREVIEW_CHARS
-          ? normalized
-          : `${normalized.slice(0, Math.max(MAX_PREVIEW_CHARS - 1, 1))}…`)
+        visible.push(normalized.length <= MAX_PREVIEW_CHARS ? normalized : `${normalized.slice(0, Math.max(MAX_PREVIEW_CHARS - 1, 1))}…`)
       }
     }
     if (newline === -1) break

@@ -9,10 +9,7 @@ import type { AgentProvider } from './types'
  */
 export type DegradableFeature = 'steer' | 'fork' | 'rewind'
 
-export type FeaturePlan =
-  | { mode: 'native' }
-  | { mode: 'fallback'; strategy: FallbackStrategy; note: string }
-  | { mode: 'unsupported'; reason: string }
+export type FeaturePlan = { mode: 'native' } | { mode: 'fallback'; strategy: FallbackStrategy; note: string } | { mode: 'unsupported'; reason: string }
 
 export type FallbackStrategy =
   /** Cancel the running turn, then send the message as a fresh turn that carries it. */
@@ -27,7 +24,11 @@ export function planFeature(provider: AgentProvider, feature: DegradableFeature)
   if (feature === 'steer') {
     return capabilities.activeSteering
       ? { mode: 'native' }
-      : { mode: 'fallback', strategy: 'interrupt_restart', note: 'This runtime cannot take input mid-turn; sending interrupts the turn and restarts it with your message.' }
+      : {
+          mode: 'fallback',
+          strategy: 'interrupt_restart',
+          note: 'This runtime cannot take input mid-turn; sending interrupts the turn and restarts it with your message.',
+        }
   }
   if (feature === 'fork') {
     return capabilities.messageFork

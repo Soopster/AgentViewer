@@ -10,8 +10,10 @@ export const tuiArchive: ArchiveService = {
     if (stale) requestArchiveScan(false)
     return { ...document, scan: archiveScanStatus(document.scan) }
   },
-  insight: request => pluginService('archive').insight(request),
-  async rescan(full) { requestArchiveScan(full === true) },
+  insight: (request) => pluginService('archive').insight(request),
+  async rescan(full) {
+    requestArchiveScan(full === true)
+  },
 }
 
 export const tuiSessionExport: SessionExportService = {

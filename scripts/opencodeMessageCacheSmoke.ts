@@ -25,10 +25,12 @@ const server = http.createServer((request, response) => {
       'Cache-Control': 'no-cache',
       Connection: 'keep-alive',
     })
-    response.write(`data: ${JSON.stringify({
-      directory: 'global',
-      payload: { type: 'server.connected', properties: {} },
-    })}\n\n`)
+    response.write(
+      `data: ${JSON.stringify({
+        directory: 'global',
+        payload: { type: 'server.connected', properties: {} },
+      })}\n\n`,
+    )
     return
   }
   response.writeHead(404)
@@ -55,40 +57,46 @@ assert.equal(messageReads, 1, 'unchanged transcript poll should reuse the event-
 // first composer message persists, but its event is missed while the shared
 // SSE transport is starting/reconnecting. The verification backstop must
 // still discover the new row instead of trusting the empty cache forever.
-messagesResponse = [{
-  info: {
-    id: 'user-message',
-    sessionID: 'session',
-    role: 'user',
-    time: { created: 1 },
+messagesResponse = [
+  {
+    info: {
+      id: 'user-message',
+      sessionID: 'session',
+      role: 'user',
+      time: { created: 1 },
+    },
+    parts: [
+      {
+        id: 'user-part',
+        sessionID: 'session',
+        messageID: 'user-message',
+        type: 'text',
+        text: 'first composer message',
+      },
+    ],
   },
-  parts: [{
-    id: 'user-part',
-    sessionID: 'session',
-    messageID: 'user-message',
-    type: 'text',
-    text: 'first composer message',
-  }],
-}]
+]
 await new Promise((resolve) => setTimeout(resolve, 1_050))
 const recovered = await listViewSessionMessages('session', { limit: 100, offset: 0 }, 'opencode')
 assert.equal(messageReads, 2, 'event cache should be verified against OpenCode after its bounded TTL')
 assert.equal(recovered.length, 1, 'a missed first-message event must not leave the transcript empty')
 
 const previousVersion = harness.getOpenCodeTranscriptCacheVersion('session')
-eventStream?.write(`data: ${JSON.stringify({
-  directory: '/repo',
-  payload: {
-    type: 'message.part.delta',
-    properties: {
-      sessionID: 'session',
-      messageID: 'message',
-      partID: 'part',
-      field: 'text',
-      delta: 'changed',
+eventStream?.write(
+  `data: ${JSON.stringify({
+    directory: '/repo',
+    payload: {
+      type: 'message.part.delta',
+      properties: {
+        sessionID: 'session',
+        messageID: 'message',
+        partID: 'part',
+        field: 'text',
+        delta: 'changed',
+      },
     },
-  },
-})}\n\n`)
+  })}\n\n`,
+)
 for (let attempt = 0; attempt < 200 && harness.getOpenCodeTranscriptCacheVersion('session') === previousVersion; attempt += 1) {
   await new Promise((resolve) => setTimeout(resolve, 5))
 }

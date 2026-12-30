@@ -46,8 +46,8 @@ export const WindowButton = memo(function WindowButton({
       }}
     >
       <text
-        fg={hovered ? (tone === 'danger' ? theme.red : theme.cyan) : foreground ?? theme.dim}
-        bg={hovered ? theme.surface3 : background ?? theme.surface}
+        fg={hovered ? (tone === 'danger' ? theme.red : theme.cyan) : (foreground ?? theme.dim)}
+        bg={hovered ? theme.surface3 : (background ?? theme.surface)}
         wrapMode="none"
         selectable={false}
       >

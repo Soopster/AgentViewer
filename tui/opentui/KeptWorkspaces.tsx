@@ -20,7 +20,12 @@ export const KEEP_WORKSPACE_MS = 120_000
 type Entry = { id: string; key: number; visit: number; value: WorkspaceContextValue; width: number; height: number }
 let keys = 0
 
-export function KeptWorkspaces({ id, value, children, keepMs = KEEP_WORKSPACE_MS }: {
+export function KeptWorkspaces({
+  id,
+  value,
+  children,
+  keepMs = KEEP_WORKSPACE_MS,
+}: {
   id: string
   value: WorkspaceContextValue
   /** One element for every workspace; a new one here renders the hidden workspace too. */
@@ -39,25 +44,31 @@ export function KeptWorkspaces({ id, value, children, keepMs = KEEP_WORKSPACE_MS
       ...kept.filter((entry) => entry.id !== id && entry.width === width && entry.height === height),
     ].slice(0, 2)
     setKept(entries)
-  } else if (left?.value.runtime.disposed) setKept(entries = [shown])
+  } else if (left?.value.runtime.disposed) setKept((entries = [shown]))
   useEffect(() => {
     if (!left) return
-    const timer = setTimeout(() => setKept(([current]) => current ? [current] : []), keepMs)
+    const timer = setTimeout(() => setKept(([current]) => (current ? [current] : [])), keepMs)
     return () => clearTimeout(timer)
   }, [left, keepMs])
   // In an order that does not change with the switch, so neither tree is moved.
-  return [...entries].sort((a, b) => a.id < b.id ? -1 : 1).map((entry) => (
-    <Activity key={entry.key} mode={entry.id === id ? 'visible' : 'hidden'}>
-      <Workspace value={entry.value} visit={entry.visit}>{children}</Workspace>
-    </Activity>
-  ))
+  return [...entries]
+    .sort((a, b) => (a.id < b.id ? -1 : 1))
+    .map((entry) => (
+      <Activity key={entry.key} mode={entry.id === id ? 'visible' : 'hidden'}>
+        <Workspace value={entry.value} visit={entry.visit}>
+          {children}
+        </Workspace>
+      </Activity>
+    ))
 }
 
 const Workspace = memo(function Workspace({ value, visit, children }: { value: WorkspaceContextValue; visit: number; children: ReactNode }) {
   return (
     <WorkspaceContext.Provider value={value}>
       <WorkspaceVisitContext.Provider value={visit}>
-        <workspace-frame width="100%" height="100%" flexShrink={0}>{children}</workspace-frame>
+        <workspace-frame width="100%" height="100%" flexShrink={0}>
+          {children}
+        </workspace-frame>
       </WorkspaceVisitContext.Provider>
     </WorkspaceContext.Provider>
   )
@@ -78,7 +89,9 @@ export class WorkspaceFrame extends BoxRenderable {
     return this.visible ? super.findDescendantById(id) : undefined
   }
 
-  override get visible(): boolean { return super.visible }
+  override get visible(): boolean {
+    return super.visible
+  }
   override set visible(value: boolean) {
     if (value === super.visible) return
     if (value) {
@@ -121,6 +134,8 @@ export class WorkspaceFrame extends BoxRenderable {
 }
 
 declare module '@opentui/react' {
-  interface OpenTUIComponents { 'workspace-frame': typeof WorkspaceFrame }
+  interface OpenTUIComponents {
+    'workspace-frame': typeof WorkspaceFrame
+  }
 }
 extend({ 'workspace-frame': WorkspaceFrame })

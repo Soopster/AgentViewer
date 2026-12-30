@@ -23,13 +23,32 @@ const sourcePath = join(workspace, 'notes.txt')
 await writeFile(sourcePath, Array.from({ length: LINES }, (_, index) => `line ${index + 1}`).join('\n') + '\n', 'utf8')
 
 let syntaxStyle!: SyntaxStyle
-const setup = await testRenderWithSyntaxStyle({ default: { fg: RGBA.fromHex(DARK_THEME.text) } }, (style) => {
-  syntaxStyle = style
-  return <EditorPopover cwd={workspace} initialPath={sourcePath} theme={DARK_THEME} width={100} height={30} syntaxStyle={syntaxStyle} onClose={() => {}} onKeyHandlerReady={() => {}} />
-}, { width: 100, height: 30 })
+const setup = await testRenderWithSyntaxStyle(
+  { default: { fg: RGBA.fromHex(DARK_THEME.text) } },
+  (style) => {
+    syntaxStyle = style
+    return (
+      <EditorPopover
+        cwd={workspace}
+        initialPath={sourcePath}
+        theme={DARK_THEME}
+        width={100}
+        height={30}
+        syntaxStyle={syntaxStyle}
+        onClose={() => {}}
+        onKeyHandlerReady={() => {}}
+      />
+    )
+  },
+  { width: 100, height: 30 },
+)
 const settle = async (ms: number) => {
   const until = performance.now() + ms
-  while (performance.now() < until) await act(async () => { await setup.flush(); await new Promise((resolve) => setTimeout(resolve, 8)) })
+  while (performance.now() < until)
+    await act(async () => {
+      await setup.flush()
+      await new Promise((resolve) => setTimeout(resolve, 8))
+    })
 }
 await settle(600)
 const editor = setup.renderer.root.findDescendantById('project-editor-textarea') as TextareaRenderable | null
@@ -49,13 +68,19 @@ const check = (label: string) => {
 
 const shown: string[] = []
 for (const line of [0, 1500, LINES - 5]) {
-  await act(async () => { editor.gotoLine(line) })
+  await act(async () => {
+    editor.gotoLine(line)
+  })
   await settle(250)
   shown.push(`${line + 1}:${check(`line ${line + 1}`)} rows`)
 }
 // Word wrap goes through OpenTUI's own full read; it must still agree.
-await act(async () => { editor.wrapMode = 'word' })
-await act(async () => { editor.gotoLine(2000) })
+await act(async () => {
+  editor.wrapMode = 'word'
+})
+await act(async () => {
+  editor.gotoLine(2000)
+})
 await settle(250)
 shown.push(`wrapped:${check('word wrap')} rows`)
 console.log(`Editor gutter smoke passed (${shown.join(', ')})`)

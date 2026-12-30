@@ -1,5 +1,13 @@
 import { NextResponse, type NextRequest } from 'next/server'
-import { fetchGitBranches, fetchGitData, fetchGitReviewData, fetchGitSummary, isAllowedGitCommand, isSafeGitBranchName, parseGitDiffSource } from '@/lib/gitProvider'
+import {
+  fetchGitBranches,
+  fetchGitData,
+  fetchGitReviewData,
+  fetchGitSummary,
+  isAllowedGitCommand,
+  isSafeGitBranchName,
+  parseGitDiffSource,
+} from '@/lib/gitProvider'
 import { fetchSourceStatus, listGitTurnsForMenu } from '@/lib/gitDiffSources'
 import { runGitCommand, runGitCommandStrict } from '@/lib/gitNodeProvider'
 
@@ -41,10 +49,7 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ data })
     }
     if (action === 'turns') {
-      return NextResponse.json(
-        await listGitTurnsForMenu(cwd, searchParams.get('sessionId')),
-        { headers: { 'Cache-Control': 'no-store' } },
-      )
+      return NextResponse.json(await listGitTurnsForMenu(cwd, searchParams.get('sessionId')), { headers: { 'Cache-Control': 'no-store' } })
     }
     if (action === 'review') {
       return NextResponse.json({ review: await fetchGitReviewData(cwd, runGitCommand) })
@@ -53,10 +58,7 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ summary: await fetchGitSummary(cwd, runGitCommand) })
     }
     if (action === 'branches') {
-      return NextResponse.json(
-        { branches: await fetchGitBranches(cwd, runGitCommand) },
-        { headers: { 'Cache-Control': 'no-store' } },
-      )
+      return NextResponse.json({ branches: await fetchGitBranches(cwd, runGitCommand) }, { headers: { 'Cache-Control': 'no-store' } })
     }
     return NextResponse.json({ error: 'action must be data, turns, review, summary, or branches' }, { status: 400 })
   } catch (error) {
@@ -72,17 +74,14 @@ export async function GET(request: NextRequest) {
  *  as a read without narrowing the allowlist itself. */
 export async function POST(request: NextRequest) {
   try {
-    const body = await request.json() as GitRequestBody
+    const body = (await request.json()) as GitRequestBody
     if (!body.cwd) return NextResponse.json({ error: 'invalid' }, { status: 400 })
     if (body.action === 'switch') {
       if (!isSafeGitBranchName(body.branch)) {
         return NextResponse.json({ error: 'Invalid local branch name' }, { status: 400 })
       }
       await runGitCommandStrict(body.cwd, ['switch', '--', body.branch])
-      return NextResponse.json(
-        { summary: await fetchGitSummary(body.cwd, runGitCommand) },
-        { headers: { 'Cache-Control': 'no-store' } },
-      )
+      return NextResponse.json({ summary: await fetchGitSummary(body.cwd, runGitCommand) }, { headers: { 'Cache-Control': 'no-store' } })
     }
     if (!isAllowedGitCommand(body.args)) {
       return NextResponse.json({ error: 'invalid' }, { status: 400 })

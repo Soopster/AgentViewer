@@ -10,7 +10,36 @@ import { readTuiSurfacePanelPlacement, readTuiWindowArrangement } from '../../..
 import { type RefObject } from 'react'
 import { type CliRenderer } from '@opentui/core'
 import { setActiveTheme, type TuiDensity, type TuiThemeMode, type TuiTranscriptView } from '../../../theme'
-import { readTuiDensity, readTuiDiffLayout, readTuiFocusMode, readTuiStickyHeaders, readTuiLightweightWindows, readTuiBorders, readTuiProvider, readTuiProviderInstances, readTuiRailVisible, readTuiSidebarSort, readTuiHideScratchSessions, readTuiSidebarWidth, readTuiShowToolCalls, readTuiTabsEnabled, readTuiTabOrientation, readTuiSplitPanes, readTuiSplitOrientation, readTuiSplitReaderShare, readTuiDaemonWarning, readTuiTheme, readTuiThemeFollow, readTuiTranscriptView, readTuiTranscriptWidth, readTuiVelocityScroll, type TuiProviderInstanceChoice, type TuiDiffLayout, type TuiSidebarSort, type TuiTranscriptWidth } from '../../../../lib/tui/service'
+import {
+  readTuiDensity,
+  readTuiDiffLayout,
+  readTuiFocusMode,
+  readTuiStickyHeaders,
+  readTuiLightweightWindows,
+  readTuiBorders,
+  readTuiProvider,
+  readTuiProviderInstances,
+  readTuiRailVisible,
+  readTuiSidebarSort,
+  readTuiHideScratchSessions,
+  readTuiSidebarWidth,
+  readTuiShowToolCalls,
+  readTuiTabsEnabled,
+  readTuiTabOrientation,
+  readTuiSplitPanes,
+  readTuiSplitOrientation,
+  readTuiSplitReaderShare,
+  readTuiDaemonWarning,
+  readTuiTheme,
+  readTuiThemeFollow,
+  readTuiTranscriptView,
+  readTuiTranscriptWidth,
+  readTuiVelocityScroll,
+  type TuiProviderInstanceChoice,
+  type TuiDiffLayout,
+  type TuiSidebarSort,
+  type TuiTranscriptWidth,
+} from '../../../../lib/tui/service'
 import { type ProviderSelection } from '../../../../lib/types'
 import { type SplitPaneOrientation } from '../../splitPaneState'
 import { type LiveTurnBaseline, type PaneFocus, type NoticeTone } from '../types'
@@ -38,27 +67,33 @@ export type SurfacePlacementEffectContext = {
 }
 
 export function runSurfacePlacementEffect(ctx: SurfacePlacementEffectContext) {
-  const {
-    workspaceContext, setSurfacePanelPlacement, setSplitArrangement, setSplitReaderLast,
-    setSplitSecondaryShare, setSplitBottomShare, setSplitWeights,
-  } = ctx
+  const { workspaceContext, setSurfacePanelPlacement, setSplitArrangement, setSplitReaderLast, setSplitSecondaryShare, setSplitBottomShare, setSplitWeights } =
+    ctx
   let cancelled = false
-  void readTuiSurfacePanelPlacement().then((placement) => { if (!cancelled && !workspaceContext.runtime.restoredKeys.has('surfacePanelPlacement')) setSurfacePanelPlacement(placement) }).catch(() => {})
-  void readTuiWindowArrangement().then((stored) => {
-    if (cancelled) return
-    if (workspaceContext.runtime.restoredKeys.has('splitArrangement') || workspaceContext.runtime.values.get('legacyInitialWorkspace') !== true) return
-    setSplitArrangement(stored.arrangement)
-    setSplitReaderLast(stored.readerLast)
-    setSplitSecondaryShare(stored.secondaryShare)
-    setSplitBottomShare(stored.bottomShare)
-    setSplitWeights(stored.weights ?? {})
-  }).catch(() => {})
-  return () => { cancelled = true }
+  void readTuiSurfacePanelPlacement()
+    .then((placement) => {
+      if (!cancelled && !workspaceContext.runtime.restoredKeys.has('surfacePanelPlacement')) setSurfacePanelPlacement(placement)
+    })
+    .catch(() => {})
+  void readTuiWindowArrangement()
+    .then((stored) => {
+      if (cancelled) return
+      if (workspaceContext.runtime.restoredKeys.has('splitArrangement') || workspaceContext.runtime.values.get('legacyInitialWorkspace') !== true) return
+      setSplitArrangement(stored.arrangement)
+      setSplitReaderLast(stored.readerLast)
+      setSplitSecondaryShare(stored.secondaryShare)
+      setSplitBottomShare(stored.bottomShare)
+      setSplitWeights(stored.weights ?? {})
+    })
+    .catch(() => {})
+  return () => {
+    cancelled = true
+  }
 }
 
 export type ThemeFollowEffectContext = {
   showNotice: (tone: NoticeTone, text: string, durationMs?: number) => void
-  themeSlotsRef: React.RefObject<{ light: TuiThemeMode; dark: TuiThemeMode; }>
+  themeSlotsRef: React.RefObject<{ light: TuiThemeMode; dark: TuiThemeMode }>
   themeFollowsTerminalRef: React.RefObject<boolean>
   setThemeFollowsTerminal: React.Dispatch<React.SetStateAction<boolean>>
   renderer: CliRenderer
@@ -99,14 +134,43 @@ export type ThemeFollowEffectContext = {
 
 export function runThemeFollowEffect(ctx: ThemeFollowEffectContext) {
   const {
-    showNotice, themeSlotsRef, themeFollowsTerminalRef, setThemeFollowsTerminal, renderer,
-    setThemeMode, workspaceContext, provider, providerInstanceId, providerInstanceIdRef,
-    setProviderInstanceId, setProviderInstances, setProvider, setRailVisible, setFocusMode,
-    setStickyHeaders, setLightweightWindows, setShowBorders, setDensity, setDiffLayout, setTranscriptView,
-    setTranscriptWidth, setTabsEnabled, setTabOrientation, setSidebarSort, setHideScratch,
-    setSidebarWidthPreference, setShowToolCalls, setVelocityScrollEnabled, setSplitPaneCount,
-    setSplitOrientation, setSplitReaderShare, setFocusedPane, refreshSessions, setError,
-    setLoadingSessions, setBootstrapped,
+    showNotice,
+    themeSlotsRef,
+    themeFollowsTerminalRef,
+    setThemeFollowsTerminal,
+    renderer,
+    setThemeMode,
+    workspaceContext,
+    provider,
+    providerInstanceId,
+    providerInstanceIdRef,
+    setProviderInstanceId,
+    setProviderInstances,
+    setProvider,
+    setRailVisible,
+    setFocusMode,
+    setStickyHeaders,
+    setLightweightWindows,
+    setShowBorders,
+    setDensity,
+    setDiffLayout,
+    setTranscriptView,
+    setTranscriptWidth,
+    setTabsEnabled,
+    setTabOrientation,
+    setSidebarSort,
+    setHideScratch,
+    setSidebarWidthPreference,
+    setShowToolCalls,
+    setVelocityScrollEnabled,
+    setSplitPaneCount,
+    setSplitOrientation,
+    setSplitReaderShare,
+    setFocusedPane,
+    refreshSessions,
+    setError,
+    setLoadingSessions,
+    setBootstrapped,
   } = ctx
   let cancelled = false
   let refreshTimer: ReturnType<typeof setTimeout> | undefined
@@ -164,9 +228,11 @@ export function runThemeFollowEffect(ctx: ThemeFollowEffectContext) {
       if (cancelled) return
       // Attached to a daemon that may be older than this client: say so once,
       // rather than letting each feature fail with its own HTTP error.
-      void readTuiDaemonWarning().then((warning) => {
-        if (!cancelled && warning) showNotice('error', warning, 10000)
-      }).catch(() => {})
+      void readTuiDaemonWarning()
+        .then((warning) => {
+          if (!cancelled && warning) showNotice('error', warning, 10000)
+        })
+        .catch(() => {})
       themeSlotsRef.current = {
         light: configuredThemeFollow.light ?? 'light',
         dark: configuredThemeFollow.dark ?? 'dark',
@@ -175,22 +241,22 @@ export function runThemeFollowEffect(ctx: ThemeFollowEffectContext) {
       setThemeFollowsTerminal(configuredThemeFollow.follow)
       // Until the terminal has answered, the stored theme is the last one it
       // was seen in, which beats a guess.
-      const bootTheme = (configuredThemeFollow.follow && renderer.themeMode
-        ? themeSlotsRef.current[renderer.themeMode]
-        : null) ?? configuredTheme
+      const bootTheme = (configuredThemeFollow.follow && renderer.themeMode ? themeSlotsRef.current[renderer.themeMode] : null) ?? configuredTheme
       setThemeMode(bootTheme)
       setActiveTheme(bootTheme)
       // Restore the instance the list was narrowed to, if it is still offered.
       const instanceState = await readTuiProviderInstances().catch(() => ({ selected: null, choices: [] as TuiProviderInstanceChoice[] }))
       if (cancelled) return
-      const configuredInstanceId = instanceState.choices.some((choice) => choice.provider === configuredProvider && choice.providerInstanceId === instanceState.selected)
+      const configuredInstanceId = instanceState.choices.some(
+        (choice) => choice.provider === configuredProvider && choice.providerInstanceId === instanceState.selected,
+      )
         ? instanceState.selected
         : null
       const bootProvider = workspaceContext.runtime.restoredKeys.has('provider') ? provider : configuredProvider
       const bootInstance = workspaceContext.runtime.restoredKeys.has('providerInstanceId') ? providerInstanceId : configuredInstanceId
       providerInstanceIdRef.current = bootInstance
       setProviderInstanceId(bootInstance)
-      setProviderInstances(current => JSON.stringify(current) === JSON.stringify(instanceState.choices) ? current : instanceState.choices)
+      setProviderInstances((current) => (JSON.stringify(current) === JSON.stringify(instanceState.choices) ? current : instanceState.choices))
       setProvider(bootProvider)
       setRailVisible(configuredRailVisible)
       setFocusMode(configuredFocusMode)
@@ -249,20 +315,33 @@ export type RendererListenersEffectContext = {
 }
 
 export function runRendererListenersEffect(ctx: RendererListenersEffectContext) {
-  const {
-    terminalFocusedRef, renderer, showNotice, notifyTeamEvent,
-  } = ctx
-  const onFocus = () => { terminalFocusedRef.current = true }
-  const onBlur = () => { terminalFocusedRef.current = false }
+  const { terminalFocusedRef, renderer, showNotice, notifyTeamEvent } = ctx
+  const onFocus = () => {
+    terminalFocusedRef.current = true
+  }
+  const onBlur = () => {
+    terminalFocusedRef.current = false
+  }
   renderer.on('focus', onFocus)
   renderer.on('blur', onBlur)
   const unsubscribe = subscribeInteractiveCoordinatorNotifications(({ session, signal, viewing }) => {
     // Herdr's delivery setting: read at delivery, so a change applies at once.
     const delivery = coordinatorAlertDelivery(getInteractiveCoordinatorNotifications(), viewing, terminalFocusedRef.current)
     // A finished teammate can wait out a focus block; one that needs the lead cannot.
-    if ((delivery.notice || delivery.desktop) && holdDelivery({ channel: 'notice', urgent: signal.kind !== 'finished', title: `Teammates · ${signal.title}`, detail: signal.detail, source: 'coordination' })) return
+    if (
+      (delivery.notice || delivery.desktop) &&
+      holdDelivery({
+        channel: 'notice',
+        urgent: signal.kind !== 'finished',
+        title: `Teammates · ${signal.title}`,
+        detail: signal.detail,
+        source: 'coordination',
+      })
+    )
+      return
     if (delivery.notice) showNotice('info', `Teammates · ${signal.title} — ⌃K t in ${session.title}`, 6000)
-    if (delivery.desktop) notifyTeamEvent(signal.kind === 'finished' ? 'teammate finished' : 'teammate needs attention', `${signal.title}: ${signal.detail}`.slice(0, 160))
+    if (delivery.desktop)
+      notifyTeamEvent(signal.kind === 'finished' ? 'teammate finished' : 'teammate needs attention', `${signal.title}: ${signal.detail}`.slice(0, 160))
   })
   return () => {
     unsubscribe()
@@ -278,9 +357,7 @@ export type WorktreeTaskSelectionEffectContext = {
 }
 
 export function runWorktreeTaskSelectionEffect(ctx: WorktreeTaskSelectionEffectContext) {
-  const {
-    selectedSessionCwdForWorktree, setSelectedWorktreeTask, selectedWorktreeTaskCacheRef,
-  } = ctx
+  const { selectedSessionCwdForWorktree, setSelectedWorktreeTask, selectedWorktreeTaskCacheRef } = ctx
   if (!selectedSessionCwdForWorktree || !selectedSessionCwdForWorktree.includes(WORKTREE_TASK_CWD_SEGMENT)) {
     setSelectedWorktreeTask(null)
     return
@@ -299,7 +376,9 @@ export function runWorktreeTaskSelectionEffect(ctx: WorktreeTaskSelectionEffectC
       selectedWorktreeTaskCacheRef.current.set(selectedSessionCwdForWorktree, null)
       if (!cancelled) setSelectedWorktreeTask(null)
     })
-  return () => { cancelled = true }
+  return () => {
+    cancelled = true
+  }
 }
 
 export type ExitConfirmOpenEffectContext = {
@@ -308,9 +387,7 @@ export type ExitConfirmOpenEffectContext = {
 }
 
 export function runExitConfirmOpenEffect(ctx: ExitConfirmOpenEffectContext) {
-  const {
-    currentThemeRef, themeMode,
-  } = ctx
+  const { currentThemeRef, themeMode } = ctx
   currentThemeRef.current = themeMode
 }
 
@@ -322,9 +399,7 @@ export type ExitDelayEffectContext = {
 }
 
 export function runExitDelayEffect(ctx: ExitDelayEffectContext) {
-  const {
-    exitConfirmOpenRef, confirmExit, setExitConfirmOpen, persistTheme,
-  } = ctx
+  const { exitConfirmOpenRef, confirmExit, setExitConfirmOpen, persistTheme } = ctx
   const onInterrupt = () => {
     if (exitConfirmOpenRef.current) {
       confirmExit()
@@ -364,26 +439,34 @@ export type MetricsGaugeEffectContext = {
 
 export function runMetricsGaugeEffect(ctx: MetricsGaugeEffectContext) {
   const {
-    sessions, runningSessionsRef, sessionDetail, sessionDetailCacheRef, loader,
-    sessionContextUsageCacheRef, sessionMetadataFetchedAtRef, sessionMetadataInFlightRef,
-    liveToolIndexesRef, liveTranscriptBaselineRef,
-    backgroundRefreshInFlightRef, sessionDetailMtimeRef,
+    sessions,
+    runningSessionsRef,
+    sessionDetail,
+    sessionDetailCacheRef,
+    loader,
+    sessionContextUsageCacheRef,
+    sessionMetadataFetchedAtRef,
+    sessionMetadataInFlightRef,
+    liveToolIndexesRef,
+    liveTranscriptBaselineRef,
+    backgroundRefreshInFlightRef,
+    sessionDetailMtimeRef,
   } = ctx
-return registerTuiMetricsGauge(() => ({
-  sessions: sessions.length,
-  runningSessions: runningSessionsRef.current.length,
-  transcriptMessages: sessionDetail ? rawDocument(sessionDetail).length : 0,
-  threadedMessages: sessionDetail ? threadDocument(sessionDetail).length : 0,
-  sessionDetailCache: sessionDetailCacheRef.current.size,
-  transcriptEstimatedBytes: mainTranscriptBudget.bytes,
-  transcriptBrokerObservers: loader.stats.pinned,
-  transcriptBrokerTimer: loader.stats.timer ? 1 : 0,
-  sessionContextUsageCache: sessionContextUsageCacheRef.current.size,
-  sessionMetadataFetchedAt: sessionMetadataFetchedAtRef.current.size,
-  sessionMetadataInFlight: sessionMetadataInFlightRef.current.size,
-  liveToolIndexes: liveToolIndexesRef.current.size,
-  liveTranscriptBaseline: liveTranscriptBaselineRef.current.size,
-  backgroundRefreshInFlight: backgroundRefreshInFlightRef.current.size,
-  sessionDetailMtime: sessionDetailMtimeRef.current.size,
-}))
+  return registerTuiMetricsGauge(() => ({
+    sessions: sessions.length,
+    runningSessions: runningSessionsRef.current.length,
+    transcriptMessages: sessionDetail ? rawDocument(sessionDetail).length : 0,
+    threadedMessages: sessionDetail ? threadDocument(sessionDetail).length : 0,
+    sessionDetailCache: sessionDetailCacheRef.current.size,
+    transcriptEstimatedBytes: mainTranscriptBudget.bytes,
+    transcriptBrokerObservers: loader.stats.pinned,
+    transcriptBrokerTimer: loader.stats.timer ? 1 : 0,
+    sessionContextUsageCache: sessionContextUsageCacheRef.current.size,
+    sessionMetadataFetchedAt: sessionMetadataFetchedAtRef.current.size,
+    sessionMetadataInFlight: sessionMetadataInFlightRef.current.size,
+    liveToolIndexes: liveToolIndexesRef.current.size,
+    liveTranscriptBaseline: liveTranscriptBaselineRef.current.size,
+    backgroundRefreshInFlight: backgroundRefreshInFlightRef.current.size,
+    sessionDetailMtime: sessionDetailMtimeRef.current.size,
+  }))
 }

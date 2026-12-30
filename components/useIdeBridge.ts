@@ -130,7 +130,9 @@ export function useIdeBridge({ open, available, ownerKey }: { open: boolean; ava
     setSendError(null)
     setUnread(0)
     setClaudeConnected(false)
-    return () => { lifetime.active = false }
+    return () => {
+      lifetime.active = false
+    }
   }, [lifetime, ownerKey])
 
   const openRef = useRef(open)
@@ -204,9 +206,14 @@ export function useIdeBridge({ open, available, ownerKey }: { open: boolean; ava
         }
         if (!openRef.current) setUnread((n) => n + 1)
       },
-      (next) => { if (current()) setStatus(next) },
+      (next) => {
+        if (current()) setStatus(next)
+      },
     )
-    return () => { subscribed = false; unsubscribe() }
+    return () => {
+      subscribed = false
+      unsubscribe()
+    }
   }, [config, enabled, lifetime])
 
   const send = useCallback(
@@ -231,7 +238,7 @@ export function useIdeBridge({ open, available, ownerKey }: { open: boolean; ava
         if (lifetime.active) setSendError(message)
         throw err instanceof Error ? err : new Error(message)
       } finally {
-        setSending(current => lifetime.active ? false : current)
+        setSending((current) => (lifetime.active ? false : current))
       }
     },
     [available, config, lifetime],
@@ -249,9 +256,7 @@ export function useIdeBridge({ open, available, ownerKey }: { open: boolean; ava
         await resolveIdeDiff(config, entry.request.diff_id, behavior)
       } catch (err) {
         if (!lifetime.active) return
-        setEntries((prev) =>
-          prev.map((item) => (item.id === entry.id && item.kind === 'diff' ? { ...item, resolved: undefined } : item)),
-        )
+        setEntries((prev) => prev.map((item) => (item.id === entry.id && item.kind === 'diff' ? { ...item, resolved: undefined } : item)))
         setSendError(err instanceof Error ? err.message : 'Failed to send the diff verdict')
       }
     },

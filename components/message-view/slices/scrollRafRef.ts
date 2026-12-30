@@ -18,8 +18,15 @@ export function useScrollRafRefGroup() {
   const followBaselineRef = useRef<{ top: number; height: number } | null>(null)
 
   return {
-    scrollRafRef, programmaticScrollUntilRef, wheelScrollCompensationUntilRef,
-    timelineHeightOverrideRef, activeTimelineScrollAnchorRef, pendingTimelineAnchorRestoreRef,
-    userScrollingRef, userScrollingTimerRef, suppressFollowEvalUntilRef, followBaselineRef,
+    scrollRafRef,
+    programmaticScrollUntilRef,
+    wheelScrollCompensationUntilRef,
+    timelineHeightOverrideRef,
+    activeTimelineScrollAnchorRef,
+    pendingTimelineAnchorRestoreRef,
+    userScrollingRef,
+    userScrollingTimerRef,
+    suppressFollowEvalUntilRef,
+    followBaselineRef,
   }
 }

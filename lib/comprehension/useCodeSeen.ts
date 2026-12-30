@@ -29,7 +29,7 @@ export type SeenDiffRow = {
 /** A unified diff's lines as rows, each carrying the file its `+++ b/` header names. */
 export function rowsOfUnifiedDiff(lines: readonly string[]): SeenDiffRow[] {
   let filePath: string | undefined
-  return lines.map(text => {
+  return lines.map((text) => {
     if (text.startsWith('diff --git ')) filePath = undefined
     else if (text.startsWith('+++ ')) {
       const target = text.slice(4).replace(/\t.*$/, '')
@@ -53,7 +53,7 @@ export function addedLinesOfRows(rows: readonly SeenDiffRow[], fallbackFile?: st
     else if ((row.tone === undefined || row.tone === 'meta') && row.text?.startsWith('+') && !row.text.startsWith('+++')) line = row.text.slice(1)
     if (line === null) continue
     let lines = byFile.get(file)
-    if (!lines) byFile.set(file, lines = [])
+    if (!lines) byFile.set(file, (lines = []))
     lines.push(line)
   }
   return [...byFile].map(([file, lines]) => ({ file, lines }))
@@ -74,14 +74,15 @@ export function useCodeSeen(file: string | null | undefined, lines: string[] | n
  * it (how a git diff names files); without it, only absolute paths count.
  */
 export function useCodeSeenGroups(groups: readonly SeenGroup[], shown: boolean, repoCwd?: string | null): void {
-  const usable = groups.filter(group => group.lines.length > 0 && (repoCwd || isAbsolutePath(group.file)))
-  const key = shown && usable.length
-    ? JSON.stringify([repoCwd ?? '', usable.map(({ file, lines }) => [file, lines.length, lines[0], lines[lines.length - 1]])])
-    : null
+  const usable = groups.filter((group) => group.lines.length > 0 && (repoCwd || isAbsolutePath(group.file)))
+  const key =
+    shown && usable.length ? JSON.stringify([repoCwd ?? '', usable.map(({ file, lines }) => [file, lines.length, lines[0], lines[lines.length - 1]])]) : null
   useEffect(() => {
     if (!key || !codeSeenRecording()) return undefined
     const pending = usable
-    const timer = setTimeout(() => { for (const { file, lines } of pending) noteCodeSeen(file, lines, repoCwd ?? undefined) }, CODE_SEEN_DWELL_MS)
+    const timer = setTimeout(() => {
+      for (const { file, lines } of pending) noteCodeSeen(file, lines, repoCwd ?? undefined)
+    }, CODE_SEEN_DWELL_MS)
     return () => clearTimeout(timer)
     // Keyed on what is shown, not the arrays: a re-render showing the same lines must not restart the dwell.
     // eslint-disable-next-line react-hooks/exhaustive-deps

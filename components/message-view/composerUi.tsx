@@ -4,7 +4,7 @@ import type { GitSummary } from '../../lib/gitProvider'
 import type { ReasoningEffortLevel, ContextUsage } from '../../lib/types'
 import { SPINNER_FRAMES } from './constants'
 
-export function detectMentionAtCursor(text: string, cursor: number): { start: number; query: string}  | null {
+export function detectMentionAtCursor(text: string, cursor: number): { start: number; query: string } | null {
   if (cursor === 0) return null
   let i = cursor - 1
   while (i >= 0) {
@@ -66,18 +66,12 @@ export function effortLabel(level: ReasoningEffortLevel): string {
   return level.charAt(0).toUpperCase() + level.slice(1)
 }
 export function gitSummariesMatch(left: GitSummary | null, right: GitSummary | null): boolean {
-  return left?.branch === right?.branch
-    && left?.modified === right?.modified
-    && left?.untracked === right?.untracked
-    && left?.stashes === right?.stashes
+  return left?.branch === right?.branch && left?.modified === right?.modified && left?.untracked === right?.untracked && left?.stashes === right?.stashes
 }
-export function ComposerContextUsageRing({ usage }: { usage: ContextUsage | null} ) {
+export function ComposerContextUsageRing({ usage }: { usage: ContextUsage | null }) {
   const percentage = usage ? Math.max(0, Math.min(usage.percentage, 100)) : 0
-  const ringColor = usage?.percentage && usage.percentage > 80
-    ? 'var(--red, #f87171)'
-    : usage?.percentage && usage.percentage > 60
-      ? 'var(--yellow, #fbbf24)'
-      : 'var(--violet)'
+  const ringColor =
+    usage?.percentage && usage.percentage > 80 ? 'var(--red, #f87171)' : usage?.percentage && usage.percentage > 60 ? 'var(--yellow, #fbbf24)' : 'var(--violet)'
   const label = usage
     ? `Context usage: ${usage.totalTokens.toLocaleString()} of ${usage.maxTokens.toLocaleString()} tokens, ${Math.round(usage.percentage)}%`
     : 'Context usage unavailable until the provider reports it'
@@ -89,14 +83,20 @@ export function ComposerContextUsageRing({ usage }: { usage: ContextUsage | null
       aria-label={label}
       title={label}
       data-available={usage ? 'true' : 'false'}
-      style={{
-        '--brumby-context-progress': `${percentage * 3.6}deg`,
-        '--brumby-context-color': ringColor,
-      } as React.CSSProperties} />
+      style={
+        {
+          '--brumby-context-progress': `${percentage * 3.6}deg`,
+          '--brumby-context-color': ringColor,
+        } as React.CSSProperties
+      }
+    />
   )
 }
 export function ComposerStatusBanner({
-  tone, icon, children, action,
+  tone,
+  icon,
+  children,
+  action,
 }: {
   tone: 'info' | 'success' | 'warning' | 'error'
   icon: React.ReactNode
@@ -104,18 +104,16 @@ export function ComposerStatusBanner({
   action?: React.ReactNode
 }) {
   return (
-    <div
-      className="brumby-web-composer-banner"
-      data-tone={tone}
-      role={tone === 'error' ? 'alert' : 'status'}
-    >
-      <span className="brumby-web-composer-banner-icon" aria-hidden="true">{icon}</span>
+    <div className="brumby-web-composer-banner" data-tone={tone} role={tone === 'error' ? 'alert' : 'status'}>
+      <span className="brumby-web-composer-banner-icon" aria-hidden="true">
+        {icon}
+      </span>
       <span className="brumby-web-composer-banner-message">{children}</span>
       {action ? <span className="brumby-web-composer-banner-action">{action}</span> : null}
     </div>
   )
 }
-export function LiveSpinner({ label }: { label: string} ) {
+export function LiveSpinner({ label }: { label: string }) {
   return (
     <span
       aria-label={label}
@@ -130,7 +128,11 @@ export function LiveSpinner({ label }: { label: string} ) {
     >
       {/* Frames slide under a one-line window: a transform runs on the compositor, so waiting costs no renders or layouts. */}
       <span aria-hidden="true" className="brumby-live-spinner">
-        <span>{SPINNER_FRAMES.map(frame => <span key={frame}>{frame}</span>)}</span>
+        <span>
+          {SPINNER_FRAMES.map((frame) => (
+            <span key={frame}>{frame}</span>
+          ))}
+        </span>
       </span>
       <span>{label}</span>
     </span>

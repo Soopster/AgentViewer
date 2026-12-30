@@ -14,10 +14,30 @@ const signal = controller.signal
 const cwd = '/workspace/project with spaces & unicode-λ'
 const name = 'release & review/λ'
 const playbook: RunPlaybook = {
-  name: 'release-review', description: 'Preserve the whole definition', argsHint: '{{args.branch}}',
-  maxAgents: 3, gateCommand: 'npm run check', requirePlanApproval: true, requireReview: true,
-  phases: [{ title: 'Review', tasks: [{ key: 'audit', title: 'Audit', detail: '{{args.branch}}',
-    paths: ['src/**'], provider: 'codex', model: 'fixture-model', effort: 'high', verifyCommands: ['npm run check'] }] }],
+  name: 'release-review',
+  description: 'Preserve the whole definition',
+  argsHint: '{{args.branch}}',
+  maxAgents: 3,
+  gateCommand: 'npm run check',
+  requirePlanApproval: true,
+  requireReview: true,
+  phases: [
+    {
+      title: 'Review',
+      tasks: [
+        {
+          key: 'audit',
+          title: 'Audit',
+          detail: '{{args.branch}}',
+          paths: ['src/**'],
+          provider: 'codex',
+          model: 'fixture-model',
+          effort: 'high',
+          verifyCommands: ['npm run check'],
+        },
+      ],
+    },
+  ],
 }
 function last(method: string, expectedName?: string, body?: unknown) {
   const call = calls.at(-1)!
@@ -52,7 +72,10 @@ last('DELETE', undefined, { cwd, name })
 
 // Start a request, then change the caller's selected repository before it settles.
 let release!: (response: Response) => void
-respond = () => new Promise(resolve => { release = resolve })
+respond = () =>
+  new Promise((resolve) => {
+    release = resolve
+  })
 let selectedCwd = cwd
 const pending = service.read(selectedCwd, name, signal)
 selectedCwd = '/workspace/next-project'
@@ -62,8 +85,10 @@ last('GET', name)
 assert.notEqual(calls.at(-1)!.url.searchParams.get('cwd'), selectedCwd)
 
 for (const operation of [
-  () => service.list(cwd, signal), () => service.read(cwd, name, signal),
-  () => service.write(cwd, playbook, undefined, signal), () => service.remove(cwd, name, signal),
+  () => service.list(cwd, signal),
+  () => service.read(cwd, name, signal),
+  () => service.write(cwd, playbook, undefined, signal),
+  () => service.remove(cwd, name, signal),
 ]) {
   respond = async () => Response.json({ error: 'Playbook already exists' }, { status: 409 })
   await assert.rejects(operation, /Playbook already exists/, 'HTTP errors must reach the feature')
@@ -73,21 +98,36 @@ for (const operation of [
 respond = async () => Response.json({ error: 'Rejected definition' })
 await assert.rejects(() => service.write(cwd, playbook), /Rejected definition/)
 const transportFailure = new Error('network unavailable')
-respond = async () => { throw transportFailure }
-await assert.rejects(() => service.list(cwd), error => error === transportFailure)
+respond = async () => {
+  throw transportFailure
+}
+await assert.rejects(
+  () => service.list(cwd),
+  (error) => error === transportFailure,
+)
 
 const aborted = new AbortController()
 const cancellation = new DOMException('manager closed', 'AbortError')
 aborted.abort(cancellation)
 const before = calls.length
-await assert.rejects(() => service.list(cwd, aborted.signal), error => error === cancellation)
+await assert.rejects(
+  () => service.list(cwd, aborted.signal),
+  (error) => error === cancellation,
+)
 assert.equal(calls.length, before, 'already cancelled operations never issue HTTP')
 
 const closing = new AbortController()
-respond = () => new Promise(resolve => { release = resolve })
+respond = () =>
+  new Promise((resolve) => {
+    release = resolve
+  })
 const lateRead = service.read(cwd, name, closing.signal)
 closing.abort(cancellation)
 release(Response.json({ playbook }))
-await assert.rejects(() => lateRead, error => error === cancellation, 'a transport ignoring cancellation cannot return late data')
+await assert.rejects(
+  () => lateRead,
+  (error) => error === cancellation,
+  'a transport ignoring cancellation cannot return late data',
+)
 assert.equal(calls.at(-1)!.init.signal, closing.signal)
 console.log('Playbook service: PASS (HTTP CRUD, complete payloads, repository capture, invalid definitions, errors and cancellation)')

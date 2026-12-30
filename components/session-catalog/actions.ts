@@ -8,9 +8,7 @@ export type SessionMetadataCallbacks = {
 }
 export type SessionDeleteCallback = (target: SessionIdentity) => void
 
-export function createSessionMetadataCallbacks(
-  apply: (target: SessionIdentity, patch: SessionMetadataPatch) => void,
-): SessionMetadataCallbacks {
+export function createSessionMetadataCallbacks(apply: (target: SessionIdentity, patch: SessionMetadataPatch) => void): SessionMetadataCallbacks {
   return {
     onRename: (target, title) => apply(target, { customTitle: title, summary: title }),
     onTag: (target, tag) => apply(target, { tag }),
@@ -25,7 +23,7 @@ export function patchSessionMetadata(session: Session, target: SessionIdentity, 
 
 export function patchSessionList(sessions: Session[], target: SessionIdentity, patch: SessionMetadataPatch): Session[] {
   let changed = false
-  const next = sessions.map(session => {
+  const next = sessions.map((session) => {
     const updated = patchSessionMetadata(session, target, patch)
     if (updated !== session) changed = true
     return updated
@@ -35,17 +33,21 @@ export function patchSessionList(sessions: Session[], target: SessionIdentity, p
 
 export function removeSessionFromList(sessions: Session[], target: SessionIdentity): Session[] {
   const key = sessionIdentityKey(target)
-  const next = sessions.filter(session => sessionIdentityKey(session) !== key)
+  const next = sessions.filter((session) => sessionIdentityKey(session) !== key)
   return next.length === sessions.length ? sessions : next
 }
 
 /** Resolve active navigation when a deletion completes, not when it starts. */
-export function createSessionDeleteCallback({ remove, isActive, clearActive }: {
+export function createSessionDeleteCallback({
+  remove,
+  isActive,
+  clearActive,
+}: {
   remove: (target: SessionIdentity) => void
   isActive: (target: SessionIdentity) => boolean
   clearActive: () => void
 }): SessionDeleteCallback {
-  return target => {
+  return (target) => {
     const wasActive = isActive(target)
     remove(target)
     if (wasActive) clearActive()

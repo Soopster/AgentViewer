@@ -180,12 +180,14 @@ assert.equal(recoveredCompletion?.type, 'task.completed')
 assert.equal(recoveredCompletion?.taskId, 'task-1')
 assert.equal(recoveredCompletion?.summary, 'Committed successfully.')
 
-const legacy = parseAgentProtocolEvents(`\`\`\`agent-protocol\n${JSON.stringify({
-  version: 'OLD/2',
-  runId: 'legacy-run',
-  agentId: 'legacy-agent',
-  type: 'agent.heartbeat',
-})}\n\`\`\``)
+const legacy = parseAgentProtocolEvents(
+  `\`\`\`agent-protocol\n${JSON.stringify({
+    version: 'OLD/2',
+    runId: 'legacy-run',
+    agentId: 'legacy-agent',
+    type: 'agent.heartbeat',
+  })}\n\`\`\``,
+)
 assert.equal(legacy[0]?.version, '1.0')
 assert.equal(legacy[0]?.type, 'agent.heartbeat')
 

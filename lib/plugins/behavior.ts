@@ -21,9 +21,7 @@ export type PluginBeforeTurnContext = {
 }
 
 export type PluginBeforeTurnResult =
-  | { readonly action: 'patch'; readonly body: Readonly<Record<string, unknown>> }
-  | { readonly action: 'block'; readonly reason: string }
-  | void
+  { readonly action: 'patch'; readonly body: Readonly<Record<string, unknown>> } | { readonly action: 'block'; readonly reason: string } | void
 
 export type PluginAfterTurnContext = {
   /** The session whose turn just settled, provider instance included. */
@@ -46,9 +44,7 @@ export type PluginAfterTurnContext = {
  * path (so every beforeTurn hook sees it). The first contributor to ask wins,
  * and the host stops following up after PLUGIN_FOLLOW_UP_LIMIT in a row.
  */
-export type PluginAfterTurnResult =
-  | { readonly action: 'follow-up'; readonly message: string }
-  | void
+export type PluginAfterTurnResult = { readonly action: 'follow-up'; readonly message: string } | void
 
 export type PluginBeforeSteerContext = {
   readonly target: PluginTurnTarget
@@ -58,10 +54,7 @@ export type PluginBeforeSteerContext = {
 }
 
 /** Rewrite a mid-turn message, or refuse to deliver it (the caller is told why). */
-export type PluginBeforeSteerResult =
-  | { readonly action: 'patch'; readonly message: string }
-  | { readonly action: 'block'; readonly reason: string }
-  | void
+export type PluginBeforeSteerResult = { readonly action: 'patch'; readonly message: string } | { readonly action: 'block'; readonly reason: string } | void
 
 /**
  * A tool approval an agent is asking for, in one shape for every provider.
@@ -89,9 +82,7 @@ export type PluginPermissionContext = {
  * wins, and a failed/slow policy or explicit ask requires a person. Automation
  * retains first-decision order after policy checks. Hook failures never approve.
  */
-export type PluginPermissionResult =
-  | { readonly decision: 'allow' | 'deny' | 'ask'; readonly reason?: string }
-  | void
+export type PluginPermissionResult = { readonly decision: 'allow' | 'deny' | 'ask'; readonly reason?: string } | void
 
 export const PLUGIN_PERMISSION_TIMEOUT_MS = 5_000
 
@@ -99,16 +90,27 @@ export type PluginToolCardContext = {
   readonly target: PluginTurnTarget
   readonly tool: { readonly id: string; readonly name: string; readonly input: Readonly<Record<string, unknown>> }
   /** The call's result once it has one (text only, at most PLUGIN_TOOL_RESULT_MAX_CHARS); absent while the call is running. */
-  readonly result?: { readonly text: string; readonly isError: boolean; readonly truncated: boolean; /** The result parsed as JSON, from the WHOLE result (a cut-off `text` would not parse), thinned to a bounded size; absent when it is not JSON. */ readonly json?: unknown; readonly structured?: unknown }
+  readonly result?: {
+    readonly text: string
+    readonly isError: boolean
+    readonly truncated: boolean
+    /** The result parsed as JSON, from the WHOLE result (a cut-off `text` would not parse), thinned to a bounded size; absent when it is not JSON. */ readonly json?: unknown
+    readonly structured?: unknown
+  }
 }
 
 export const PLUGIN_TOOL_RESULT_MAX_CHARS = 8_000
 
 /** How a tool call should read in the transcript: a title, a few lines, a tone. Nothing keeps the built-in card. */
-export type PluginToolCardResult =
-  | { readonly title?: string; readonly lines?: readonly string[]; readonly text?: string; readonly blocks?: readonly CardBlock[]; /** Present as a labelled preview BESIDE the built-in card, not instead of it. */ readonly draft?: boolean; readonly ref?: string; readonly tone?: 'info' | 'success' | 'warning' | 'error' }
-  | void
-  | null
+export type PluginToolCardResult = {
+  readonly title?: string
+  readonly lines?: readonly string[]
+  readonly text?: string
+  readonly blocks?: readonly CardBlock[]
+  /** Present as a labelled preview BESIDE the built-in card, not instead of it. */ readonly draft?: boolean
+  readonly ref?: string
+  readonly tone?: 'info' | 'success' | 'warning' | 'error'
+} | void | null
 
 /**
  * A transcript block that is not a tool call: today a system message (a notice, a retry, a status), which the
@@ -149,10 +151,20 @@ export type PluginBehaviorModule = {
 }
 
 /** A tool an agent may call. Its result goes to a model, so it is bounded; a thrown error is returned to the agent as text. */
-export type PluginToolHandler = (args: Record<string, string | number | boolean>, context: { readonly signal: AbortSignal; /** The calling agent's working directory, when its bridge reported one (an absolute path). */ readonly cwd?: string; /** The calling session, when the host itself runs it. */ readonly session?: { readonly provider: AgentProvider; readonly sessionId: string } }) => unknown | Promise<unknown>
+export type PluginToolHandler = (
+  args: Record<string, string | number | boolean>,
+  context: {
+    readonly signal: AbortSignal
+    /** The calling agent's working directory, when its bridge reported one (an absolute path). */ readonly cwd?: string
+    /** The calling session, when the host itself runs it. */ readonly session?: { readonly provider: AgentProvider; readonly sessionId: string }
+  },
+) => unknown | Promise<unknown>
 
 export class PluginTurnBlockedError extends Error {
-  constructor(readonly pluginId: string, reason: string) {
+  constructor(
+    readonly pluginId: string,
+    reason: string,
+  ) {
     super(reason)
     this.name = 'PluginTurnBlockedError'
   }

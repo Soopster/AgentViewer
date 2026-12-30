@@ -154,7 +154,10 @@ export interface SessionAdapter {
    *  everything, not a page. `externalWriter` is Codex's stale-snapshot flag.
    *  Omitted → raises: an empty transcript and an unreadable one must not look
    *  alike. `provisional`: something is still to be filled in, so the answer must not be kept. */
-  readAllMessages?(sessionId: string, options?: Pick<MessageListParams, 'diffsMayFollow'>): Promise<{ messages: SessionMessage[]; externalWriter?: boolean; provisional?: boolean; diffsFollow?: boolean }>
+  readAllMessages?(
+    sessionId: string,
+    options?: Pick<MessageListParams, 'diffsMayFollow'>,
+  ): Promise<{ messages: SessionMessage[]; externalWriter?: boolean; provisional?: boolean; diffsFollow?: boolean }>
 
   /** Changes whenever readAllMessages would answer differently, and costs far less to
    *  ask. Omitted, or `null` → the provider cannot tell, so the transcript is read. */

@@ -1,0 +1,10 @@
+# `bun fmt` formats the code. Not what a tool generates, skills copied from elsewhere, or prose and data.
+lib/codex-schema/
+.agents/
+.claude/
+.opencode/
+*.md
+*.json
+*.yml
+*.yaml
+*.html

@@ -5,9 +5,15 @@
     await import('./brumby-coord-worker.mjs')
   } catch (error) {
     if (process.connected) {
-      await new Promise((resolve) => process.send({
-        type: 'coordinator-worker-startup-error', error: error instanceof Error ? error.message : String(error),
-      }, resolve))
+      await new Promise((resolve) =>
+        process.send(
+          {
+            type: 'coordinator-worker-startup-error',
+            error: error instanceof Error ? error.message : String(error),
+          },
+          resolve,
+        ),
+      )
       if (process.connected) process.disconnect()
     }
     process.exit(1)

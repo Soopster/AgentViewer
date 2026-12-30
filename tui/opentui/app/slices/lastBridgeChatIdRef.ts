@@ -3,7 +3,7 @@ import { useCell } from '../../cell'
 import { useDistinctState } from '../../useDistinctState'
 import { type WorkspaceContextValue, useWorkspaceCell } from '../../workspaceContext'
 import { useComposerSessionState } from '../../../../lib/composerSessions'
-import { useCallback, useRef,  } from 'react'
+import { useCallback, useRef } from 'react'
 import { useEngineeringWorkspaceState, useEngineeringStateKey } from '../../engineering/state'
 import { useStableEvent } from '../../useStableEvent'
 import { type Session } from '../../../../lib/types'
@@ -18,31 +18,71 @@ export type UseLastBridgeChatIdRefGroupContext = {
 }
 
 export function useLastBridgeChatIdRefGroup(ctx: UseLastBridgeChatIdRefGroupContext) {
-  const {
-    composerPaneTargetKey, selectedSessionKey, sessions, workspaceContext,
-  } = ctx
+  const { composerPaneTargetKey, selectedSessionKey, sessions, workspaceContext } = ctx
 
   const {
-    lastBridgeChatIdRef, bridgeTranscriptEntries, setBridgeTranscriptEntries,
-    persistedBridgeCountRef, attentionOpen, setAttentionOpen, attentionKeyHandlerRef,
-    backgroundPromptsCell, setBackgroundPrompts, attentionDoneCell, setAttentionDone,
-    attentionRespondingIdCell, setAttentionRespondingId, attentionNotifiedRef, worktreeModalOpen,
-    setWorktreeModalOpen, worktreeDraftCell, setWorktreeDraft, worktreeBusyCell, setWorktreeBusy,
-    selectedWorktreeTaskCell, setSelectedWorktreeTask, selectedWorktreeTaskCacheRef, worktreeConfirm,
-    setWorktreeConfirm, worktreeSubmitInFlightRef, coordWatchIdsCell, setCoordWatchIds, coordWatchStateRef, coordinationActionBusyCell, setCoordinationActionBusy, coordBoardRunIdCell,
-    setCoordBoardRunId, fleetStripEnabled,
-    setFleetStripEnabled, fleetPageCell, setFleetPage, checkpointFocusPromptCell, setCheckpointFocusPrompt,
-    fileHistoryPath, setFileHistoryPath, fileHistoryKeyHandlerRef, taskPanelOpen, setTaskPanelOpen,
-    taskPanelTabCell, setTaskPanelTab, composerSessions,
+    lastBridgeChatIdRef,
+    bridgeTranscriptEntries,
+    setBridgeTranscriptEntries,
+    persistedBridgeCountRef,
+    attentionOpen,
+    setAttentionOpen,
+    attentionKeyHandlerRef,
+    backgroundPromptsCell,
+    setBackgroundPrompts,
+    attentionDoneCell,
+    setAttentionDone,
+    attentionRespondingIdCell,
+    setAttentionRespondingId,
+    attentionNotifiedRef,
+    worktreeModalOpen,
+    setWorktreeModalOpen,
+    worktreeDraftCell,
+    setWorktreeDraft,
+    worktreeBusyCell,
+    setWorktreeBusy,
+    selectedWorktreeTaskCell,
+    setSelectedWorktreeTask,
+    selectedWorktreeTaskCacheRef,
+    worktreeConfirm,
+    setWorktreeConfirm,
+    worktreeSubmitInFlightRef,
+    coordWatchIdsCell,
+    setCoordWatchIds,
+    coordWatchStateRef,
+    coordinationActionBusyCell,
+    setCoordinationActionBusy,
+    coordBoardRunIdCell,
+    setCoordBoardRunId,
+    fleetStripEnabled,
+    setFleetStripEnabled,
+    fleetPageCell,
+    setFleetPage,
+    checkpointFocusPromptCell,
+    setCheckpointFocusPrompt,
+    fileHistoryPath,
+    setFileHistoryPath,
+    fileHistoryKeyHandlerRef,
+    taskPanelOpen,
+    setTaskPanelOpen,
+    taskPanelTabCell,
+    setTaskPanelTab,
+    composerSessions,
   } = useBridgeAttentionState()
   const composerOwnerKey = composerPaneTargetKey ?? selectedSessionKey ?? (sessions[0] ? sessionKey(sessions[0]) : 'unselected')
-  const ownsComposerStream = useCallback((key: string) => Boolean(composerSessions.peekRef<AbortController | null>(key, 'composerAbortRef')?.current), [composerSessions])
+  const ownsComposerStream = useCallback(
+    (key: string) => Boolean(composerSessions.peekRef<AbortController | null>(key, 'composerAbortRef')?.current),
+    [composerSessions],
+  )
   const [awaitingPersistedTurn, setAwaitingPersistedTurn] = useComposerSessionState(composerSessions, composerOwnerKey, 'awaitingPersistedTurn', false)
   const [searchMode, setSearchMode] = useDistinctState(false)
-  const searchQueryCell = useWorkspaceCell('searchQuery', ''), setSearchQuery = searchQueryCell.set
-  const searchMatchIndexCell = useWorkspaceCell('searchMatchIndex', 0), setSearchMatchIndex = searchMatchIndexCell.set
+  const searchQueryCell = useWorkspaceCell('searchQuery', ''),
+    setSearchQuery = searchQueryCell.set
+  const searchMatchIndexCell = useWorkspaceCell('searchMatchIndex', 0),
+    setSearchMatchIndex = searchMatchIndexCell.set
   const [sessionSearchMode, setSessionSearchMode] = useDistinctState(false)
-  const sessionSearchQueryCell = useWorkspaceCell('sessionSearchQuery', ''), setSessionSearchQuery = sessionSearchQueryCell.set
+  const sessionSearchQueryCell = useWorkspaceCell('sessionSearchQuery', ''),
+    setSessionSearchQuery = sessionSearchQueryCell.set
 
   // The selected window's cursor, for the root's key handlers and the saved
   // reader position. It lives in the workspace runtime and the root does not
@@ -58,24 +98,79 @@ export function useLastBridgeChatIdRefGroup(ctx: UseLastBridgeChatIdRefGroupCont
   const [expandedCardKeys, setExpandedCardKeys] = useEngineeringWorkspaceState<Set<string>>('expandedCardKeys', () => new Set())
   const [collapsedCardKeys, setCollapsedCardKeys] = useEngineeringWorkspaceState<Set<string>>('collapsedCardKeys', () => new Set())
   // Bookmarked message uuids (== card keys) for the active session.
-  const bookmarkKeysCell = useCell<Set<string>>(() => new Set()), setBookmarkKeys = bookmarkKeysCell.set
+  const bookmarkKeysCell = useCell<Set<string>>(() => new Set()),
+    setBookmarkKeys = bookmarkKeysCell.set
 
   return {
-    lastBridgeChatIdRef, bridgeTranscriptEntries, setBridgeTranscriptEntries,
-    persistedBridgeCountRef, attentionOpen, setAttentionOpen, attentionKeyHandlerRef,
-    backgroundPromptsCell, setBackgroundPrompts, attentionDoneCell, setAttentionDone,
-    attentionRespondingIdCell, setAttentionRespondingId, attentionNotifiedRef, worktreeModalOpen,
-    setWorktreeModalOpen, worktreeDraftCell, setWorktreeDraft, worktreeBusyCell, setWorktreeBusy,
-    selectedWorktreeTaskCell, setSelectedWorktreeTask, selectedWorktreeTaskCacheRef, worktreeConfirm,
-    setWorktreeConfirm, worktreeSubmitInFlightRef, coordWatchIdsCell, setCoordWatchIds, coordWatchStateRef, coordinationActionBusyCell, setCoordinationActionBusy, coordBoardRunIdCell,
-    setCoordBoardRunId, fleetStripEnabled,
-    setFleetStripEnabled, fleetPageCell, setFleetPage, checkpointFocusPromptCell, setCheckpointFocusPrompt,
-    fileHistoryPath, setFileHistoryPath, fileHistoryKeyHandlerRef, taskPanelOpen, setTaskPanelOpen,
-    taskPanelTabCell, setTaskPanelTab, composerSessions, composerOwnerKey, ownsComposerStream,
-    awaitingPersistedTurn, setAwaitingPersistedTurn, searchMode, setSearchMode, searchQueryCell,
-    setSearchQuery, searchMatchIndexCell, setSearchMatchIndex, sessionSearchMode, setSessionSearchMode,
-    sessionSearchQueryCell, setSessionSearchQuery, cursorRuntime, readTranscriptCursorKey,
-    setTranscriptCursorKey, expandedCardKeys, setExpandedCardKeys, collapsedCardKeys,
-    setCollapsedCardKeys, bookmarkKeysCell, setBookmarkKeys,
+    lastBridgeChatIdRef,
+    bridgeTranscriptEntries,
+    setBridgeTranscriptEntries,
+    persistedBridgeCountRef,
+    attentionOpen,
+    setAttentionOpen,
+    attentionKeyHandlerRef,
+    backgroundPromptsCell,
+    setBackgroundPrompts,
+    attentionDoneCell,
+    setAttentionDone,
+    attentionRespondingIdCell,
+    setAttentionRespondingId,
+    attentionNotifiedRef,
+    worktreeModalOpen,
+    setWorktreeModalOpen,
+    worktreeDraftCell,
+    setWorktreeDraft,
+    worktreeBusyCell,
+    setWorktreeBusy,
+    selectedWorktreeTaskCell,
+    setSelectedWorktreeTask,
+    selectedWorktreeTaskCacheRef,
+    worktreeConfirm,
+    setWorktreeConfirm,
+    worktreeSubmitInFlightRef,
+    coordWatchIdsCell,
+    setCoordWatchIds,
+    coordWatchStateRef,
+    coordinationActionBusyCell,
+    setCoordinationActionBusy,
+    coordBoardRunIdCell,
+    setCoordBoardRunId,
+    fleetStripEnabled,
+    setFleetStripEnabled,
+    fleetPageCell,
+    setFleetPage,
+    checkpointFocusPromptCell,
+    setCheckpointFocusPrompt,
+    fileHistoryPath,
+    setFileHistoryPath,
+    fileHistoryKeyHandlerRef,
+    taskPanelOpen,
+    setTaskPanelOpen,
+    taskPanelTabCell,
+    setTaskPanelTab,
+    composerSessions,
+    composerOwnerKey,
+    ownsComposerStream,
+    awaitingPersistedTurn,
+    setAwaitingPersistedTurn,
+    searchMode,
+    setSearchMode,
+    searchQueryCell,
+    setSearchQuery,
+    searchMatchIndexCell,
+    setSearchMatchIndex,
+    sessionSearchMode,
+    setSessionSearchMode,
+    sessionSearchQueryCell,
+    setSessionSearchQuery,
+    cursorRuntime,
+    readTranscriptCursorKey,
+    setTranscriptCursorKey,
+    expandedCardKeys,
+    setExpandedCardKeys,
+    collapsedCardKeys,
+    setCollapsedCardKeys,
+    bookmarkKeysCell,
+    setBookmarkKeys,
   }
 }

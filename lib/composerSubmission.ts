@@ -34,9 +34,10 @@ export function prepareComposerTurnRequest(session: Session, draft: ComposerDraf
     contextTier: provider === 'copilot' ? options.contextTier : undefined,
     permissionMode: provider === 'claude' || provider === 'copilot' ? options.permissionMode : undefined,
     approvalPolicy: provider === 'codex' && options.approvalPolicy !== 'auto' ? options.approvalPolicy : undefined,
-    manualPermissions: provider === 'copilot'
-      || (provider === 'claude' && options.permissionMode !== 'bypassPermissions' && options.permissionMode !== 'plan')
-      ? true : undefined,
+    manualPermissions:
+      provider === 'copilot' || (provider === 'claude' && options.permissionMode !== 'bypassPermissions' && options.permissionMode !== 'plan')
+        ? true
+        : undefined,
     nativeCommands: provider === 'copilot' ? true : undefined,
     taskBudgetTokens: options.taskBudgetTokens ?? undefined,
     enableWorkflow: provider === 'claude' && options.enableWorkflow ? true : undefined,

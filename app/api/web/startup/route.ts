@@ -14,13 +14,15 @@ const readers = {
 } satisfies Record<WebStartupPath, () => Promise<Response>>
 
 export async function GET() {
-  const entries = await Promise.all(WEB_STARTUP_PATHS.map(async path => {
-    try {
-      const response = await readers[path]()
-      return [path, { ok: response.ok, status: response.status, body: await response.json() }] as const
-    } catch {
-      return [path, { ok: false, status: 500, body: null }] as const
-    }
-  }))
+  const entries = await Promise.all(
+    WEB_STARTUP_PATHS.map(async (path) => {
+      try {
+        const response = await readers[path]()
+        return [path, { ok: response.ok, status: response.status, body: await response.json() }] as const
+      } catch {
+        return [path, { ok: false, status: 500, body: null }] as const
+      }
+    }),
+  )
   return Response.json(Object.fromEntries(entries), { headers: { 'Cache-Control': 'no-store' } })
 }

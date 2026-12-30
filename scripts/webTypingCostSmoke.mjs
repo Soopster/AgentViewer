@@ -5,13 +5,21 @@ import { build } from 'esbuild'
 import { chromium } from 'playwright-core'
 
 // With `:has()` on the page itself, every element added anywhere restyles all of it. Use <PageMark>.
-for (const file of readdirSync('app').filter(name => /\w\.css$/.test(name) && name !== 'themes.css')) {
-  assert.deepEqual(readFileSync(`app/${file}`, 'utf8').match(/(?<![\w-])(?::root|html|body)[^\s,{>+~]*:has\([^)]*\)/g), null, `app/${file}: a page-level :has() rule`)
+for (const file of readdirSync('app').filter((name) => /\w\.css$/.test(name) && name !== 'themes.css')) {
+  assert.deepEqual(
+    readFileSync(`app/${file}`, 'utf8').match(/(?<![\w-])(?::root|html|body)[^\s,{>+~]*:has\([^)]*\)/g),
+    null,
+    `app/${file}: a page-level :has() rule`,
+  )
 }
 
-const { outputFiles: [bundle] } = await build({
+const {
+  outputFiles: [bundle],
+} = await build({
   stdin: {
-    resolveDir: process.cwd(), loader: 'tsx', contents: `
+    resolveDir: process.cwd(),
+    loader: 'tsx',
+    contents: `
       import { useState } from 'react'
       import { createRoot } from 'react-dom/client'
       import ContextComposer from './components/ContextComposer'
@@ -27,11 +35,20 @@ const { outputFiles: [bundle] } = await build({
       }
       createRoot(document.getElementById('root')).render(<App />)`,
   },
-  bundle: true, format: 'iife', platform: 'browser', jsx: 'automatic', write: false, logLevel: 'silent', tsconfig: 'tsconfig.json',
+  bundle: true,
+  format: 'iife',
+  platform: 'browser',
+  jsx: 'automatic',
+  write: false,
+  logLevel: 'silent',
+  tsconfig: 'tsconfig.json',
   define: { 'process.env.NODE_ENV': '"development"' },
 })
 const chrome = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
-const browser = await chromium.launch({ headless: true, executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE ?? (existsSync(chrome) ? chrome : undefined) })
+const browser = await chromium.launch({
+  headless: true,
+  executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE ?? (existsSync(chrome) ? chrome : undefined),
+})
 try {
   const page = await browser.newPage()
   page.setDefaultTimeout(5000)
@@ -43,8 +60,9 @@ try {
   await page.keyboard.type('a')
   await page.evaluate(() => {
     window.rewrites = 0
-    new MutationObserver(records => { window.rewrites += records.filter(record => record.type === 'childList').length })
-      .observe(document.querySelector('[role=textbox]'), { childList: true, subtree: true })
+    new MutationObserver((records) => {
+      window.rewrites += records.filter((record) => record.type === 'childList').length
+    }).observe(document.querySelector('[role=textbox]'), { childList: true, subtree: true })
   })
   await page.keyboard.type(' long prompt')
   await page.keyboard.press('Home')
@@ -62,7 +80,13 @@ try {
   await page.evaluate(() => window.setValue('see [a.ts](brumby-context://one)'))
   await page.locator('.brumby-context-chip').waitFor()
   await editor.focus()
-  await page.evaluate(() => { const range = document.createRange(); range.selectNodeContents(document.querySelector('[role=textbox]')); range.collapse(false); getSelection().removeAllRanges(); getSelection().addRange(range) })
+  await page.evaluate(() => {
+    const range = document.createRange()
+    range.selectNodeContents(document.querySelector('[role=textbox]'))
+    range.collapse(false)
+    getSelection().removeAllRanges()
+    getSelection().addRange(range)
+  })
   await page.keyboard.type(' now')
   assert.equal(await value(), 'see [a.ts](brumby-context://one) now')
   assert.equal(await page.locator('.brumby-context-chip').count(), 1)
@@ -70,9 +94,13 @@ try {
   // The mark stays until its last holder goes.
   const marked = () => page.evaluate(() => document.documentElement.hasAttribute('data-page-sample'))
   assert.equal(await marked(), true)
-  await page.evaluate(() => window.setMarks(1)); await page.waitForTimeout(50)
+  await page.evaluate(() => window.setMarks(1))
+  await page.waitForTimeout(50)
   assert.equal(await marked(), true)
-  await page.evaluate(() => window.setMarks(0)); await page.waitForTimeout(50)
+  await page.evaluate(() => window.setMarks(0))
+  await page.waitForTimeout(50)
   assert.equal(await marked(), false)
   console.log('web typing cost: ok')
-} finally { await browser.close() }
+} finally {
+  await browser.close()
+}

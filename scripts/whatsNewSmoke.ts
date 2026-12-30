@@ -6,7 +6,14 @@ import { parseWhatsNewLog, readWhatsNew } from '../lib/whatsNewReader'
 
 const at = (day: number, hour = 12) => new Date(2026, 10, day, hour).getTime()
 const commit = (sha: string, subject: string, when: number, extra: Partial<WhatsNewCommit> = {}): WhatsNewCommit => ({
-  sha, subject, body: '', author: 'me', timestampMs: when, tags: [], files: [{ path: 'lib/x.ts', added: 10, removed: 2 }], ...extra,
+  sha,
+  subject,
+  body: '',
+  author: 'me',
+  timestampMs: when,
+  tags: [],
+  files: [{ path: 'lib/x.ts', added: 10, removed: 2 }],
+  ...extra,
 })
 
 assert.equal(classifyCommit('Add a gallery'), 'feature')
@@ -17,7 +24,10 @@ assert.equal(classifyCommit('Adaptive UI: patches and history'), 'improvement')
 
 // No tags: one revision per local day, newest first; a chore never headlines.
 {
-  const big = commit('a', 'Add the gallery', at(15), { body: 'Why: people could not find recipes.\n\nMore.', files: Array.from({ length: 12 }, (_, i) => ({ path: `plugins/adaptive-ui/f${i}.ts`, added: 120, removed: 4 })) })
+  const big = commit('a', 'Add the gallery', at(15), {
+    body: 'Why: people could not find recipes.\n\nMore.',
+    files: Array.from({ length: 12 }, (_, i) => ({ path: `plugins/adaptive-ui/f${i}.ts`, added: 120, removed: 4 })),
+  })
   const small = commit('b', 'Fix a typo in a label', at(15, 9))
   const chore = commit('c', 'Bump dependencies', at(14), { files: [{ path: 'package-lock.json', added: 9000, removed: 9000 }] })
   const summary = buildWhatsNew([chore, small, big])
@@ -50,7 +60,10 @@ assert.equal(classifyCommit('Adaptive UI: patches and history'), 'improvement')
   ]
   const summary = buildWhatsNew(commits)
   assert.equal(summary.grouping, 'release')
-  assert.deepEqual(summary.revisions.map(r => r.id), ['unreleased', 'v2.0.0', 'v1.0.0'])
+  assert.deepEqual(
+    summary.revisions.map((r) => r.id),
+    ['unreleased', 'v2.0.0', 'v1.0.0'],
+  )
   assert.equal(summary.revisions[1]!.commits, 2)
   assert.equal(buildWhatsNew(commits, { limit: 2 }).truncated, true)
   assert.equal(buildWhatsNew(commits, { limit: 3 }).truncated, false)
@@ -61,15 +74,25 @@ assert.equal(classifyCommit('Adaptive UI: patches and history'), 'improvement')
 // The view model: rows, per-change files, and a selection that survives a refresh.
 {
   const files = Array.from({ length: 200 }, (_, i) => ({ path: `plugins/p/f${i}.ts`, added: i + 1, removed: 0 }))
-  const big = commit('a', 'Add the gallery', at(15), { files: [...files, { path: 'package-lock.json', added: 5000, removed: 5000 }, { path: 'lib/x.ts', added: 3, removed: 1 }, { path: 'lib/x.ts', added: 2, removed: 0 }] })
+  const big = commit('a', 'Add the gallery', at(15), {
+    files: [
+      ...files,
+      { path: 'package-lock.json', added: 5000, removed: 5000 },
+      { path: 'lib/x.ts', added: 3, removed: 1 },
+      { path: 'lib/x.ts', added: 2, removed: 0 },
+    ],
+  })
   const summary = buildWhatsNew([big, commit('b', 'Fix a thing', at(15, 9))])
   const rows = whatsNewRows(summary)
-  assert.deepEqual(rows.map(r => r.type), ['revision', 'highlight', 'highlight'])
+  assert.deepEqual(
+    rows.map((r) => r.type),
+    ['revision', 'highlight', 'highlight'],
+  )
   const item = whatsNewDetail(summary, rows[1]!.key)!
   assert.equal(item.files.length, 150, 'files are capped')
   assert.equal(item.hiddenFiles, 51, 'the cap is reported, not silent: 201 distinct files minus 150 (lockfile excluded, a path edited twice counted once)')
   assert.equal(item.files[0]!.path, 'plugins/p/f199.ts', 'the largest change is first')
-  assert.ok(!item.files.some(f => f.path.endsWith('package-lock.json')), 'lockfiles are not files changed')
+  assert.ok(!item.files.some((f) => f.path.endsWith('package-lock.json')), 'lockfiles are not files changed')
   const revision = whatsNewDetail(summary, rows[0]!.key)!
   assert.match(revision.markdown, /### Files changed/)
   assert.match(item.markdown, /plugins\/p\/f199\.ts \(\+200 −0\)/)
@@ -100,7 +123,10 @@ assert.equal(classifyCommit('Adaptive UI: patches and history'), 'improvement')
   const [first, second] = parseWhatsNewLog(out)
   assert.deepEqual(first!.tags, ['v1.2.0'])
   assert.equal(first!.body, 'Line one\n\nLine two')
-  assert.deepEqual(first!.files.map(f => f.path), ['lib/a.ts', 'logo.png', 'lib/new/b.ts'])
+  assert.deepEqual(
+    first!.files.map((f) => f.path),
+    ['lib/a.ts', 'logo.png', 'lib/new/b.ts'],
+  )
   assert.equal(first!.files[1]!.added, 0, 'a binary file counts as zero lines')
   assert.equal(second!.tags.length, 0)
   assert.equal(second!.files.length, 1)
@@ -110,7 +136,7 @@ assert.equal(classifyCommit('Adaptive UI: patches and history'), 'improvement')
 {
   const summary = await readWhatsNew({ limit: 3 })
   assert.ok(summary.scanned > 0 && summary.revisions.length > 0 && summary.revisions.length <= 3)
-  assert.ok(summary.revisions.some(r => r.highlights.length > 0))
+  assert.ok(summary.revisions.some((r) => r.highlights.length > 0))
 }
 await assert.rejects(readWhatsNew({ cwd: '/' }), /not a git repository|Could not read/i)
 

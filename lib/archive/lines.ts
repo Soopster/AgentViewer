@@ -40,7 +40,9 @@ function fit(spans: ReportSpan[], width: number): ReportSpan[] {
   let used = 0
   for (const part of spans) {
     if (used >= width) break
-    const text = Array.from(part.text).slice(0, width - used).join('')
+    const text = Array.from(part.text)
+      .slice(0, width - used)
+      .join('')
     out.push({ ...part, text })
     used += size(text)
   }
@@ -50,11 +52,17 @@ function fit(spans: ReportSpan[], width: number): ReportSpan[] {
 
 function frame(title: string | null, body: ReportLine[], width: number): ReportLine[] {
   const inner = width - 4
-  const head = title ? [span('╭─ ', 'border'), span(clip(title, width - 8), 'heading'), span(` ${'─'.repeat(Math.max(width - 5 - size(clip(title, width - 8)), 0))}╮`, 'border')]
+  const head = title
+    ? [span('╭─ ', 'border'), span(clip(title, width - 8), 'heading'), span(` ${'─'.repeat(Math.max(width - 5 - size(clip(title, width - 8)), 0))}╮`, 'border')]
     : [span(`╭${'─'.repeat(width - 2)}╮`, 'border')]
   return [
     { spans: head },
-    ...body.map((row) => ({ ref: row.ref, control: row.control, toggle: row.toggle, spans: [span('│ ', 'border'), ...fit(row.spans, inner), span(' │', 'border')] })),
+    ...body.map((row) => ({
+      ref: row.ref,
+      control: row.control,
+      toggle: row.toggle,
+      spans: [span('│ ', 'border'), ...fit(row.spans, inner), span(' │', 'border')],
+    })),
     line(span(`╰${'─'.repeat(width - 2)}╯`, 'border')),
   ]
 }
@@ -66,14 +74,28 @@ function cards(block: Extract<ArchiveBlock, { kind: 'tiles' }>, width: number): 
   for (let start = 0; start < block.tiles.length; start += perRow) {
     const row = block.tiles.slice(start, start + perRow)
     const edge = (left: string, right: string) => line(...row.map((tile) => span(`${left}${'─'.repeat(cell - 3)}${right} `, tile.strong ? 'accent' : 'border')))
-    const body = (text: (tile: (typeof row)[number]) => string, tone: (tile: (typeof row)[number]) => LineTone) => line(...row.flatMap((tile) => [
-      span('│ ', tile.strong ? 'accent' : 'border'), span(pad(text(tile), cell - 5), tone(tile)), span(' │ ', tile.strong ? 'accent' : 'border'),
-    ]))
+    const body = (text: (tile: (typeof row)[number]) => string, tone: (tile: (typeof row)[number]) => LineTone) =>
+      line(
+        ...row.flatMap((tile) => [
+          span('│ ', tile.strong ? 'accent' : 'border'),
+          span(pad(text(tile), cell - 5), tone(tile)),
+          span(' │ ', tile.strong ? 'accent' : 'border'),
+        ]),
+      )
     lines.push(
       edge('╭', '╮'),
-      body((tile) => tile.value, (tile) => tile.tone ?? 'text'),
-      body((tile) => tile.label, () => 'muted'),
-      body((tile) => tile.detail ?? '', () => 'dim'),
+      body(
+        (tile) => tile.value,
+        (tile) => tile.tone ?? 'text',
+      ),
+      body(
+        (tile) => tile.label,
+        () => 'muted',
+      ),
+      body(
+        (tile) => tile.detail ?? '',
+        () => 'dim',
+      ),
       edge('╰', '╯'),
     )
   }
@@ -89,10 +111,11 @@ function chart(block: Extract<ArchiveBlock, { kind: 'chart' }>, width: number, h
   // More points than columns: group neighbours, adding money and tokens but keeping the peak of a level.
   const per = Math.max(1, Math.ceil(block.labels.length / room))
   const count = Math.ceil(block.labels.length / per)
-  const group = (values: number[]) => Array.from({ length: count }, (_, index) => {
-    const slice = values.slice(index * per, (index + 1) * per)
-    return summed ? slice.reduce((a, b) => a + b, 0) : Math.max(0, ...slice)
-  })
+  const group = (values: number[]) =>
+    Array.from({ length: count }, (_, index) => {
+      const slice = values.slice(index * per, (index + 1) * per)
+      return summed ? slice.reduce((a, b) => a + b, 0) : Math.max(0, ...slice)
+    })
   const series = block.series.map((entry) => ({ ...entry, values: group(entry.values) }))
   const totals = Array.from({ length: count }, (_, column) => series.reduce((sum, entry) => sum + entry.values[column], 0))
   const max = block.max ?? Math.max(0, ...totals)
@@ -107,17 +130,17 @@ function chart(block: Extract<ArchiveBlock, { kind: 'chart' }>, width: number, h
     const mark = row === height - 1 ? formatUnit(block.unit, max) : row === Math.floor((height - 1) / 2) ? formatUnit(block.unit, max / 2) : ''
     const spans: ReportSpan[] = [span(`${pad(mark, axisWidth - 1, true)} `, 'dim')]
     for (let column = 0; column < count; column += 1) {
-      const total = totals[column] / max * height
+      const total = (totals[column] / max) * height
       const filled = Math.max(0, Math.min(1, total - row))
       let glyph = ' '
       let tone: LineTone = 'text'
       if (filled > 0 || (row === 0 && totals[column] > 0)) {
         glyph = PARTIALS[Math.max(0, Math.ceil(filled * 8) - 1)]
         // The segment at the middle of this cell decides its colour.
-        const at = (row + Math.max(filled, 0.01) / 2) / height * max
+        const at = ((row + Math.max(filled, 0.01) / 2) / height) * max
         let below = 0
         const owner = series.find((entry) => (below += entry.values[column]) >= at) ?? series.at(-1)!
-        tone = block.tones ? block.tones[column * per] ?? 'accent' : seriesColor(owner.color)
+        tone = block.tones ? (block.tones[column * per] ?? 'accent') : seriesColor(owner.color)
       }
       spans.push(span(glyph.repeat(body) + (columnWidth > body ? ' ' : ''), tone))
     }
@@ -136,21 +159,27 @@ function proportions(parts: { value: number; tone: LineTone }[], width: number):
   const total = parts.reduce((sum, part) => sum + part.value, 0)
   let used = 0
   return parts.map((part, index) => {
-    const cells = index === parts.length - 1 ? Math.max(width - used, 0) : Math.min(Math.max(1, Math.round(part.value / total * width)), Math.max(width - used, 0))
+    const cells =
+      index === parts.length - 1 ? Math.max(width - used, 0) : Math.min(Math.max(1, Math.round((part.value / total) * width)), Math.max(width - used, 0))
     used += cells
     return span('█'.repeat(cells), part.tone)
   })
 }
 
 function panelBody(block: Exclude<ArchiveBlock, { kind: 'tiles' } | { kind: 'note' }>, width: number, opened: ReadonlySet<string>): ReportLine[] {
-  if (block.kind === 'prose') return block.text.split('\n').flatMap((part) => part.trim() ? noteLines(part, part.startsWith('#') ? 'heading' : 'text', width) : [line(span(''))])
+  if (block.kind === 'prose')
+    return block.text.split('\n').flatMap((part) => (part.trim() ? noteLines(part, part.startsWith('#') ? 'heading' : 'text', width) : [line(span(''))]))
   if (block.kind === 'groups') {
     if (!block.rows.length) return [line(span(block.empty ?? 'Nothing to show.', 'dim'))]
     return block.rows.flatMap((row) => {
       const open = opened.has(row.id)
       const right = row.right ?? ''
       const label = Math.max(width - size(right) - 4, 10)
-      const head: ReportLine = { toggle: row.id, ref: row.ref, spans: [span(open ? '▾ ' : '▸ ', 'accent'), span(pad(row.label, label)), span(`  ${right}`, row.tone ?? 'muted')] }
+      const head: ReportLine = {
+        toggle: row.id,
+        ref: row.ref,
+        spans: [span(open ? '▾ ' : '▸ ', 'accent'), span(pad(row.label, label)), span(`  ${right}`, row.tone ?? 'muted')],
+      }
       if (!open) return [head]
       return [
         head,
@@ -171,7 +200,9 @@ function panelBody(block: Exclude<ArchiveBlock, { kind: 'tiles' } | { kind: 'not
     const cell = width >= 52 ? 2 : 1
     return [
       line(span('    ' + Array.from({ length: 8 }, (_, index) => pad(String(index * 3), cell * 3)).join(''), 'dim')),
-      ...block.values.map((row, day) => line(span(pad(block.rowLabels[day], 4), 'muted'), span(row.map((value) => heatShade(value, max).repeat(cell)).join(''), '#2fa36b'))),
+      ...block.values.map((row, day) =>
+        line(span(pad(block.rowLabels[day], 4), 'muted'), span(row.map((value) => heatShade(value, max).repeat(cell)).join(''), '#2fa36b')),
+      ),
     ]
   }
   if (block.kind === 'calendar') {
@@ -185,22 +216,49 @@ function panelBody(block: Exclude<ArchiveBlock, { kind: 'tiles' } | { kind: 'not
     }
     return [
       line(span(`    ${header}`, 'dim')),
-      ...['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((name, day) => line(span(pad(day % 2 === 0 ? name : '', 4), 'muted'), ...weeks.map((week) => week[day] < 0 ? span('  ') : week[day] === 0 ? span('· ', 'dim') : span(`${heatShade(week[day], max)} `, '#2fa36b')))),
+      ...['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((name, day) =>
+        line(
+          span(pad(day % 2 === 0 ? name : '', 4), 'muted'),
+          ...weeks.map((week) => (week[day] < 0 ? span('  ') : week[day] === 0 ? span('· ', 'dim') : span(`${heatShade(week[day], max)} `, '#2fa36b'))),
+        ),
+      ),
     ]
   }
   if (block.kind === 'treemap') {
     if (!block.items.length) return empty(block.empty)
-    const bar = { spans: proportions(block.items.slice(0, 12).map((item) => ({ value: item.value, tone: seriesColor(item.color) })), width) }
+    const bar = {
+      spans: proportions(
+        block.items.slice(0, 12).map((item) => ({ value: item.value, tone: seriesColor(item.color) })),
+        width,
+      ),
+    }
     const money = Math.max(...block.items.map((item) => size(item.text)))
-    return [bar, bar, line(span('')), ...block.items.slice(0, 10).map((item, index) => line(
-      span(pad(String(index + 1), 3), 'dim'), span('● ', seriesColor(item.color)), span(pad(item.label, width - money - 14)),
-      span(pad(item.text, money, true)), span(pad(`${(item.share * 100).toFixed(1)}%`, 8, true), 'muted'),
-    ))]
+    return [
+      bar,
+      bar,
+      line(span('')),
+      ...block.items
+        .slice(0, 10)
+        .map((item, index) =>
+          line(
+            span(pad(String(index + 1), 3), 'dim'),
+            span('● ', seriesColor(item.color)),
+            span(pad(item.label, width - money - 14)),
+            span(pad(item.text, money, true)),
+            span(pad(`${(item.share * 100).toFixed(1)}%`, 8, true), 'muted'),
+          ),
+        ),
+    ]
   }
   if (block.kind === 'split') {
     if (!block.parts.length) return empty(block.empty)
     return [
-      { spans: proportions(block.parts.map((part) => ({ value: part.value, tone: part.tone ?? 'accent' })), width) },
+      {
+        spans: proportions(
+          block.parts.map((part) => ({ value: part.value, tone: part.tone ?? 'accent' })),
+          width,
+        ),
+      },
       line(...block.parts.flatMap((part) => [span('■ ', part.tone ?? 'accent'), span(`${part.label} ${part.value}  `, 'muted')])),
     ]
   }
@@ -210,7 +268,16 @@ function panelBody(block: Exclude<ArchiveBlock, { kind: 'tiles' } | { kind: 'not
       const right = `${row.middle ? `${row.middle}  ` : ''}${row.value}`
       const label = Math.max(width - 4 - size(row.pill) - 3 - size(right) - 1, 8)
       return [
-        { ref: row.ref, spans: [span(pad(String(index + 1), 4), 'dim'), span(`[${row.pill}] `, 'accent'), span(pad(row.label, label)), span(` ${row.middle ? `${row.middle}  ` : ''}`, 'muted'), span(row.value)] },
+        {
+          ref: row.ref,
+          spans: [
+            span(pad(String(index + 1), 4), 'dim'),
+            span(`[${row.pill}] `, 'accent'),
+            span(pad(row.label, label)),
+            span(` ${row.middle ? `${row.middle}  ` : ''}`, 'muted'),
+            span(row.value),
+          ],
+        },
         { ref: row.ref, spans: [span(`    ${clip(row.sub, width - 4)}`, 'dim')] },
       ]
     })
@@ -224,28 +291,36 @@ function panelBody(block: Exclude<ArchiveBlock, { kind: 'tiles' } | { kind: 'not
     const barWidth = Math.max(Math.floor((width - labelWidth - textWidth - 2) * (detailed ? 0.45 : 1)), 6)
     const lines: ReportLine[] = block.rows.map((row) => {
       const filled = max > 0 ? Math.max(Math.round((row.value / max) * barWidth), row.value > 0 ? 1 : 0) : 0
-      return { ref: row.ref, spans: [
-        span(`${pad(row.label, labelWidth)} `, row.tone ?? 'muted'),
-        span('█'.repeat(filled), row.color !== undefined ? seriesColor(row.color) : row.tone ?? 'accent'),
-        span('·'.repeat(barWidth - filled), 'dim'),
-        span(` ${pad(row.text, textWidth, true)}`),
-        span(row.detail ? `  ${row.detail}` : '', 'muted'),
-      ] }
+      return {
+        ref: row.ref,
+        spans: [
+          span(`${pad(row.label, labelWidth)} `, row.tone ?? 'muted'),
+          span('█'.repeat(filled), row.color !== undefined ? seriesColor(row.color) : (row.tone ?? 'accent')),
+          span('·'.repeat(barWidth - filled), 'dim'),
+          span(` ${pad(row.text, textWidth, true)}`),
+          span(row.detail ? `  ${row.detail}` : '', 'muted'),
+        ],
+      }
     })
     if (block.footer) lines.push(line(span('')), line(span(block.footer.text, block.footer.tone ?? 'dim')))
     return lines
   }
   if (!block.rows.length) return empty(block.empty)
   // Fixed columns take their natural width (capped); the growing one takes the rest.
-  const widths = block.columns.map((column, index) => column.grow ? 0
-    : Math.min(Math.max(size(column.label), ...block.rows.map((row) => size(row.cells[index] ?? ''))), 24))
+  const widths = block.columns.map((column, index) =>
+    column.grow ? 0 : Math.min(Math.max(size(column.label), ...block.rows.map((row) => size(row.cells[index] ?? ''))), 24),
+  )
   const grow = block.columns.findIndex((column) => column.grow)
   let shown = block.columns.length
   const used = () => widths.slice(0, shown).reduce((sum, value) => sum + value + 2, 0)
   // On a narrow screen, trailing columns go before the growing one gets unreadable.
   while (shown > grow + 1 && width - used() < 24) shown -= 1
   if (grow >= 0) widths[grow] = Math.max(width - used(), 10)
-  const cells = (values: string[]) => values.slice(0, shown).map((value, index) => pad(value ?? '', widths[index], block.columns[index].align === 'right')).join('  ')
+  const cells = (values: string[]) =>
+    values
+      .slice(0, shown)
+      .map((value, index) => pad(value ?? '', widths[index], block.columns[index].align === 'right'))
+      .join('  ')
   return [
     line(span(cells(block.columns.map((column) => column.label)), 'dim')),
     ...block.rows.map((row) => ({ ref: row.ref, spans: [span(cells(row.cells), row.tone ?? 'text')] })),
@@ -271,14 +346,21 @@ export function reportLines(document: ArchiveDocument, width: number, opened: Re
     if (!control) return []
     const current = control.options.findIndex((option) => option.id === control.value)
     // A short list shows every choice; a long one only the chosen.
-    const choices = control.options.length <= 5
-      ? control.options.flatMap((option, at) => [span(at === current ? `[${option.label}]` : ` ${option.label} `, at === current ? 'accent' : 'muted'), span(' ')])
-      : [span(`[${control.options[current]?.label ?? ''} ▾]`, 'accent'), span(` ${current + 1}/${control.options.length}`, 'dim')]
+    const choices =
+      control.options.length <= 5
+        ? control.options.flatMap((option, at) => [
+            span(at === current ? `[${option.label}]` : ` ${option.label} `, at === current ? 'accent' : 'muted'),
+            span(' '),
+          ])
+        : [span(`[${control.options[current]?.label ?? ''} ▾]`, 'accent'), span(` ${current + 1}/${control.options.length}`, 'dim')]
     return [{ control: id, spans: [span(`⇄ ${control.label}  `, 'dim'), ...choices] }]
   }
-  const draw = (block: ArchiveBlock, at: number): ReportLine[] => block.kind === 'tiles' ? [...(block.controls ?? []).flatMap((id) => controlLine(id)), ...cards(block, at)]
-    : block.kind === 'note' ? noteLines(block.text, block.tone ?? 'dim', at)
-    : frame(block.title, [...(block.controls ?? []).flatMap((id) => controlLine(id)), ...panelBody(block, at - 4, opened)], at)
+  const draw = (block: ArchiveBlock, at: number): ReportLine[] =>
+    block.kind === 'tiles'
+      ? [...(block.controls ?? []).flatMap((id) => controlLine(id)), ...cards(block, at)]
+      : block.kind === 'note'
+        ? noteLines(block.text, block.tone ?? 'dim', at)
+        : frame(block.title, [...(block.controls ?? []).flatMap((id) => controlLine(id)), ...panelBody(block, at - 4, opened)], at)
   for (let index = 0; index < document.blocks.length; index += 1) {
     const block = document.blocks[index]
     const next = document.blocks[index + 1]
@@ -289,7 +371,9 @@ export function reportLines(document: ArchiveDocument, width: number, opened: Re
       for (let row = 0; row < Math.max(left.length, right.length); row += 1) {
         const side = [left[row], right[row]].find((entry) => entry?.ref || entry?.control || entry?.toggle)
         lines.push({
-          ref: side?.ref, control: side?.control, toggle: side?.toggle,
+          ref: side?.ref,
+          control: side?.control,
+          toggle: side?.toggle,
           actionColumns: side ? (side === left[row] ? { from: 0, to: half } : { from: half + 1, to: width }) : undefined,
           spans: [...fit(left[row]?.spans ?? [], half), span(' '), ...(right[row]?.spans ?? [])],
         })

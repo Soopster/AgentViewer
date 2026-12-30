@@ -28,40 +28,28 @@ export type TranscriptCardsSyncEffectContext = {
 }
 
 export function runTranscriptCardsSyncEffect(ctx: TranscriptCardsSyncEffectContext) {
-  const {
-    sessionDetail, transcriptSession, density, showToolCalls, setError, setWorkerCardCacheVersion,
-  } = ctx
+  const { sessionDetail, transcriptSession, density, showToolCalls, setError, setWorkerCardCacheVersion } = ctx
   if (!sessionDetail || !transcriptSession) return
   const attachedCardsMatch = attachedTranscriptCardsForVariant(sessionDetail, density, showToolCalls) !== null
-  const cachedSync = !attachedCardsMatch && getTranscriptCardsSync(
-    transcriptSession,
-    threadDocument(sessionDetail),
-    density,
-    showToolCalls,
-  )
+  const cachedSync = !attachedCardsMatch && getTranscriptCardsSync(transcriptSession, threadDocument(sessionDetail), density, showToolCalls)
   if (attachedCardsMatch || cachedSync) {
-    setError((current) => current?.startsWith('Failed to format transcript') ? null : current)
+    setError((current) => (current?.startsWith('Failed to format transcript') ? null : current))
     return
   }
   let cancelled = false
-  setError((current) => current?.startsWith('Failed to format transcript') ? null : current)
-  void formatTranscriptCardsAsync(
-    transcriptSession,
-    sessionDetail.threadedMessages,
-    density,
-    showToolCalls,
-  ).then(() => {
-    // Re-render so baseTranscriptCards picks the cards up from the sync
-    // cache — required for over-SYNC_FORMAT_CARD_LIMIT sessions, which
-    // render empty until this format lands.
-    if (!cancelled) setWorkerCardCacheVersion((version) => version + 1)
-  }).catch((cause) => {
-    if (!cancelled) {
-      setError(cause instanceof Error
-        ? `Failed to format transcript: ${cause.message}`
-        : 'Failed to format transcript')
-    }
-  })
+  setError((current) => (current?.startsWith('Failed to format transcript') ? null : current))
+  void formatTranscriptCardsAsync(transcriptSession, sessionDetail.threadedMessages, density, showToolCalls)
+    .then(() => {
+      // Re-render so baseTranscriptCards picks the cards up from the sync
+      // cache — required for over-SYNC_FORMAT_CARD_LIMIT sessions, which
+      // render empty until this format lands.
+      if (!cancelled) setWorkerCardCacheVersion((version) => version + 1)
+    })
+    .catch((cause) => {
+      if (!cancelled) {
+        setError(cause instanceof Error ? `Failed to format transcript: ${cause.message}` : 'Failed to format transcript')
+      }
+    })
   return () => {
     cancelled = true
   }
@@ -80,8 +68,13 @@ export type LiveOverlayTimeoutEffectContext = {
 
 export function runLiveOverlayTimeoutEffect(ctx: LiveOverlayTimeoutEffectContext) {
   const {
-    sessionDetailRef, awaitingPersistedTurn, composerActivitySessionKey, liveTranscriptBaselineRef,
-    setLiveTranscriptMessages, liveToolIndexesRef, setComposerLiveText,
+    sessionDetailRef,
+    awaitingPersistedTurn,
+    composerActivitySessionKey,
+    liveTranscriptBaselineRef,
+    setLiveTranscriptMessages,
+    liveToolIndexesRef,
+    setComposerLiveText,
     setAwaitingPersistedTurn,
   } = ctx
   if (!awaitingPersistedTurn) return
@@ -121,10 +114,19 @@ export type LiveTranscriptOverlayEffectContext = {
 
 export function runLiveTranscriptOverlayEffect(ctx: LiveTranscriptOverlayEffectContext) {
   const {
-    selectedSessionTarget, sessionDetail, liveTranscriptBaselineRef, hasLiveText,
-    liveTranscriptMessages, liveTranscriptMessagesForSession, awaitingPersistedTurn, ownsComposerStream,
-    setLiveTranscriptMessages, persistedComposerMessages, liveToolIndexesRef,
-    setComposerLiveText, setAwaitingPersistedTurn,
+    selectedSessionTarget,
+    sessionDetail,
+    liveTranscriptBaselineRef,
+    hasLiveText,
+    liveTranscriptMessages,
+    liveTranscriptMessagesForSession,
+    awaitingPersistedTurn,
+    ownsComposerStream,
+    setLiveTranscriptMessages,
+    persistedComposerMessages,
+    liveToolIndexesRef,
+    setComposerLiveText,
+    setAwaitingPersistedTurn,
   } = ctx
   if (!selectedSessionTarget || !sessionDetail) return
   const key = sessionKey(selectedSessionTarget)
@@ -132,15 +134,19 @@ export function runLiveTranscriptOverlayEffect(ctx: LiveTranscriptOverlayEffectC
   if (!baseline) return
   const progress = rawDocument(sessionDetail).progress(baseline.count)
   const persistedTurnArrived =
-    progress.summary.count > baseline.count
-    || progress.summary.lastFingerprint !== baseline.lastFingerprint
-    || progress.summary.sequenceFingerprint !== baseline.sequenceFingerprint
+    progress.summary.count > baseline.count ||
+    progress.summary.lastFingerprint !== baseline.lastFingerprint ||
+    progress.summary.sequenceFingerprint !== baseline.sequenceFingerprint
   if (!persistedTurnArrived) return
-  const liveAssistantVisible = hasLiveText
-    || hasLiveAssistantMessage(liveTranscriptMessagesForSession, key)
-  const turnLanded = (awaitingPersistedTurn ? progress.settled : progress.assistant)
-    && (baseline.interrupted || !awaitingPersistedTurn
-      || liveReplySaved(liveTranscriptMessages.filter((message) => liveMessageSessionKey(message) === key), persistedComposerMessages))
+  const liveAssistantVisible = hasLiveText || hasLiveAssistantMessage(liveTranscriptMessagesForSession, key)
+  const turnLanded =
+    (awaitingPersistedTurn ? progress.settled : progress.assistant) &&
+    (baseline.interrupted ||
+      !awaitingPersistedTurn ||
+      liveReplySaved(
+        liveTranscriptMessages.filter((message) => liveMessageSessionKey(message) === key),
+        persistedComposerMessages,
+      ))
   // See refreshSelectedSessionDetail: never finalize under a live stream.
   const streamStillOwned = ownsComposerStream(key)
   if (streamStillOwned || (liveAssistantVisible && !turnLanded)) {
@@ -155,8 +161,7 @@ export function runLiveTranscriptOverlayEffect(ctx: LiveTranscriptOverlayEffectC
     // Guard before dispatching from a layout effect. A no-op updater can still
     // participate in nested React commits when other effects update state.
     // Check the unfiltered overlay: the visible snapshot already hides echoes.
-    if (progress.user
-      && heldComposerMessages(liveTranscriptMessages, persistedComposerMessages).length < liveTranscriptMessages.length) {
+    if (progress.user && heldComposerMessages(liveTranscriptMessages, persistedComposerMessages).length < liveTranscriptMessages.length) {
       setLiveTranscriptMessages((prev) => {
         const next = heldComposerMessages(prev, persistedComposerMessages)
         return next.length === prev.length ? prev : next

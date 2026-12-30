@@ -21,7 +21,7 @@ function stage(field: Field) {
 }
 
 function starfield(field: Field, density = 1) {
-  const count = Math.floor(field.width * field.height / 30 * density)
+  const count = Math.floor(((field.width * field.height) / 30) * density)
   for (let star = 0; star < count; star++) {
     field.dot(hash(star) * field.width * 2, hash(star + 4000) * field.height * 4, star % 7 === 0 ? CYAN : WHITE, 0.14 + 0.2 * hash(star + 9))
   }
@@ -34,7 +34,7 @@ function orbits(field: Field, phase: number, reveal: number) {
   field.glow(cellX, cellY, wide * 0.45, field.artHeight * 0.55, VIOLET, 0.2)
   const rings = 5
   for (let ring = 0; ring < rings; ring++) {
-    const size = (0.34 + ring / rings * 0.66) * ease(reveal)
+    const size = (0.34 + (ring / rings) * 0.66) * ease(reveal)
     const tilt = (ring % 2 ? 1 : -1) * (0.12 + ring * 0.09)
     const accent = ring % 3
     const point = (angle: number): [number, number] => {
@@ -43,10 +43,10 @@ function orbits(field: Field, phase: number, reveal: number) {
       return [cx + x * Math.cos(tilt * 0.5) - y * Math.sin(tilt), cy + x * Math.sin(tilt) * 0.5 + y * Math.cos(tilt * 0.5)]
     }
     const steps = Math.ceil(wide * size * 3)
-    for (let step = 0; step < steps; step += 2) field.dot(...point(step / steps * TAU), accent, 0.17)
+    for (let step = 0; step < steps; step += 2) field.dot(...point((step / steps) * TAU), accent, 0.17)
     const direction = ring % 2 ? 1 : -1
-    for (let body = 0; body < 1 + ring % 2; body++) {
-      const head = direction * TAU * (phase * (1 + (rings - ring) % 3)) + hash(ring) * TAU + body * Math.PI
+    for (let body = 0; body < 1 + (ring % 2); body++) {
+      const head = direction * TAU * (phase * (1 + ((rings - ring) % 3))) + hash(ring) * TAU + body * Math.PI
       for (let tail = 70; tail >= 0; tail--) {
         const [x, y] = point(head - direction * tail * 0.016)
         const strength = (1 - tail / 71) ** 1.6
@@ -59,7 +59,7 @@ function orbits(field: Field, phase: number, reveal: number) {
   }
   const pulse = 0.5 + 0.5 * Math.sin(TAU * phase * 3)
   for (let ray = 0; ray < 12; ray++) {
-    const angle = ray / 12 * TAU + phase * TAU / 12
+    const angle = (ray / 12) * TAU + (phase * TAU) / 12
     const reach = radius * (0.1 + 0.05 * pulse + 0.04 * (ray % 2))
     field.line(cx, cy, cx + Math.cos(angle) * reach, cy + Math.sin(angle) * reach, WHITE, 0.9, 0.1)
   }
@@ -77,7 +77,7 @@ function signalRain(field: Field, phase: number, reveal: number) {
     const speed = 1 + Math.floor(hash(x) * 3)
     const length = 6 + Math.floor(hash(x + 5) * 14)
     // The first drops fall in from above rather than appearing mid-screen.
-    const head = Math.floor((phase * speed + hash(x + 31)) % 1 * span)
+    const head = Math.floor(((phase * speed + hash(x + 31)) % 1) * span)
     const accent = hash(x + 13) > 0.86 ? VIOLET : hash(x + 13) > 0.72 ? CYAN : GREEN
     for (let tail = length; tail >= 0; tail--) {
       const y = head - tail
@@ -107,23 +107,31 @@ function radar(field: Field, phase: number, reveal: number) {
   for (let spoke = spokes; spoke >= 0; spoke--) {
     const age = spoke / spokes
     const angle = sweep - age * 1.7
-    for (let r = 2 + spoke % 3; r < outer; r += 1 + Math.floor(age * 6)) {
+    for (let r = 2 + (spoke % 3); r < outer; r += 1 + Math.floor(age * 6)) {
       field.dot(cx + Math.cos(angle) * r, cy + Math.sin(angle) * r, GREEN, (1 - age) ** 1.5 * 0.62)
     }
   }
   field.line(cx, cy, cx + Math.cos(sweep) * outer, cy + Math.sin(sweep) * outer, WHITE, 0.7, 1)
   for (let ring = 1; ring <= 4; ring++) {
-    const r = outer * ring / 4
+    const r = (outer * ring) / 4
     const steps = Math.ceil(r * 7)
     for (let step = 0; step < steps; step++) {
-      const angle = step / steps * TAU
+      const angle = (step / steps) * TAU
       field.dot(cx + Math.cos(angle) * r, cy + Math.sin(angle) * r, CYAN, ring === 4 ? 0.7 : 0.3)
     }
   }
   for (let tick = 0; tick < 72; tick++) {
-    const angle = tick / 72 * TAU
+    const angle = (tick / 72) * TAU
     const length = tick % 6 === 0 ? 1.09 : 1.04
-    field.line(cx + Math.cos(angle) * outer, cy + Math.sin(angle) * outer, cx + Math.cos(angle) * outer * length, cy + Math.sin(angle) * outer * length, CYAN, 0.6, 0.35)
+    field.line(
+      cx + Math.cos(angle) * outer,
+      cy + Math.sin(angle) * outer,
+      cx + Math.cos(angle) * outer * length,
+      cy + Math.sin(angle) * outer * length,
+      CYAN,
+      0.6,
+      0.35,
+    )
   }
   const agents = ['CLAUDE', 'CODEX', 'OPENCODE', 'COPILOT', 'PI']
   agents.forEach((name, index) => {
@@ -143,10 +151,10 @@ function hyperspace(field: Field, phase: number, reveal: number) {
   const { cx, cy, cellX, cellY } = stage(field)
   const reach = Math.hypot(field.width, field.height * 2)
   field.glow(cellX, cellY, field.width * 0.42, field.artHeight * 0.7, VIOLET, 0.24)
-  const count = Math.min(220, Math.floor(field.width * field.height / 30) + 50)
+  const count = Math.min(220, Math.floor((field.width * field.height) / 30) + 50)
   for (let star = 0; star < count; star++) {
     const angle = star * 2.39996 + hash(star) * 0.4
-    const distance = (phase * (2 + star % 3) + hash(star + 50)) % 1
+    const distance = (phase * (2 + (star % 3)) + hash(star + 50)) % 1
     const head = distance ** 2.4 * reach * 1.25 + 5
     const length = distance ** 2 * reach * 0.14 * (0.35 + reveal * 0.65)
     const tail = Math.max(4, head - length)
@@ -174,9 +182,10 @@ function oscilloscope(field: Field, phase: number, reveal: number) {
     for (let x = 0; x < width * ease(reveal); x++) {
       const t = x / width
       const envelope = Math.sin(Math.PI * t) ** 0.8
-      const wave = Math.sin(t * TAU * 3 - phase * TAU * 3 + trace * 0.5) * 0.62
-        + Math.sin(t * TAU * 7 + phase * TAU * 2 + trace * 0.9) * 0.24
-        + Math.sin(t * TAU * 17 - phase * TAU * 5) * 0.09
+      const wave =
+        Math.sin(t * TAU * 3 - phase * TAU * 3 + trace * 0.5) * 0.62 +
+        Math.sin(t * TAU * 7 + phase * TAU * 2 + trace * 0.9) * 0.24 +
+        Math.sin(t * TAU * 17 - phase * TAU * 5) * 0.09
       const next: [number, number] = [x, cy + wave * envelope * amplitude * (1 - trace * 0.14)]
       const strength = trace === 0 ? 1 : 0.62 - trace * 0.1
       if (previous) field.line(...previous, ...next, accent, strength, strength)
@@ -187,9 +196,9 @@ function oscilloscope(field: Field, phase: number, reveal: number) {
   // Spectrum bars hang off the baseline.
   for (let x = 1; x < width; x += 6) {
     const level = Math.abs(Math.sin(x * 0.043 + phase * TAU * 4) * Math.sin(x * 0.011 - phase * TAU)) * field.artHeight * 0.7 * reveal
-    for (let y = 0; y < level; y += 2) field.dot(x, field.artHeight * 4 - 1 - y, GREEN, 0.18 + y / Math.max(1, level) * 0.4)
+    for (let y = 0; y < level; y += 2) field.dot(x, field.artHeight * 4 - 1 - y, GREEN, 0.18 + (y / Math.max(1, level)) * 0.4)
   }
-  const sweep = Math.floor((phase * 2 % 1) * field.width)
+  const sweep = Math.floor(((phase * 2) % 1) * field.width)
   for (let y = 0; y < field.artHeight; y++) field.glyph(sweep, y, '│', WHITE, 0.22)
   field.glyph(sweep, cellY, '╋', WHITE, 1)
 }
@@ -205,10 +214,15 @@ function galaxy(field: Field, phase: number, reveal: number) {
     const distance = hash(star) ** 0.85
     const scatter = (hash(star + 1000) - 0.5) * (0.35 + (1 - distance) * 0.9)
     // Arms trail the core, and a third of a turn brings each onto the next.
-    const angle = (star % arms) / arms * TAU + distance * 5.2 * ease(reveal) + scatter - phase * TAU / arms
+    const angle = ((star % arms) / arms) * TAU + distance * 5.2 * ease(reveal) + scatter - (phase * TAU) / arms
     const x = Math.cos(angle) * distance * wide
     const y = Math.sin(angle) * distance * radius * 0.52
-    field.dot(cx + x * 0.98 + y * 0.12, cy + y - x * 0.07, distance < 0.22 ? WHITE : distance < 0.55 ? CYAN : star % arms === 1 ? GREEN : VIOLET, (1 - distance * 0.6) * (0.75 + 0.25 * hash(star + 2000)) * reveal ** 0.5)
+    field.dot(
+      cx + x * 0.98 + y * 0.12,
+      cy + y - x * 0.07,
+      distance < 0.22 ? WHITE : distance < 0.55 ? CYAN : star % arms === 1 ? GREEN : VIOLET,
+      (1 - distance * 0.6) * (0.75 + 0.25 * hash(star + 2000)) * reveal ** 0.5,
+    )
   }
   field.glyph(cellX, cellY, '◉', WHITE, 1)
 }

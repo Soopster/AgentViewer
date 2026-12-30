@@ -6,16 +6,51 @@ import { cpSync, existsSync, lstatSync, readdirSync, readlinkSync, realpathSync,
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 
 const privateNames = new Set([
-  '.brumby', '.brumby-data', '.brumby-worktrees', '.git', '.claude',
-  '.agents', '.codex', '.kiro', '.opencode', '.remember', '.aws', '.ssh', '.npmrc',
-  '.gnupg', '.config', '.cursor', '.vscode', '.idea', '.pi', '.env',
-  'remote-access.json', 'session-instances.json', 'git-drafts',
+  '.brumby',
+  '.brumby-data',
+  '.brumby-worktrees',
+  '.git',
+  '.claude',
+  '.agents',
+  '.codex',
+  '.kiro',
+  '.opencode',
+  '.remember',
+  '.aws',
+  '.ssh',
+  '.npmrc',
+  '.gnupg',
+  '.config',
+  '.cursor',
+  '.vscode',
+  '.idea',
+  '.pi',
+  '.env',
+  'remote-access.json',
+  'session-instances.json',
+  'git-drafts',
 ])
 // The bundled Copilot and Pi SDKs use these names for shipped metadata.
 const sdkMetadata = new Set(['.plugin', '.mcp.json', '.manifest.json', '.release-target'])
 const scratch = new Set(['memory', 'tmp', 'work', 'run-artifacts', 'src-tauri', 'design'])
-const runtimeRoots = new Set(['.next', 'node_modules', 'server.js', 'package.json', 'public',
-  'app', 'bin', 'channels', 'components', 'editors', 'lib', 'plugins', 'scripts', 'tui', 'workers', 'typescript-lsp'])
+const runtimeRoots = new Set([
+  '.next',
+  'node_modules',
+  'server.js',
+  'package.json',
+  'public',
+  'app',
+  'bin',
+  'channels',
+  'components',
+  'editors',
+  'lib',
+  'plugins',
+  'scripts',
+  'tui',
+  'workers',
+  'typescript-lsp',
+])
 
 // In a checkout, unexpected source directories (even ordinary names such as
 // lib/personal-notes) must not enter a package through a broad files glob.
@@ -24,7 +59,9 @@ const checkout = fileURLToPath(new URL('..', import.meta.url))
 const directories = new Set()
 if (existsSync(join(checkout, '.git'))) {
   const paths = execFileSync('git', ['ls-files', '--cached', '-z'], {
-    cwd: checkout, encoding: 'utf8', maxBuffer: 32 * 1024 * 1024,
+    cwd: checkout,
+    encoding: 'utf8',
+    maxBuffer: 32 * 1024 * 1024,
   })
   for (const file of paths.split('\0')) {
     for (let i = file.indexOf('/'); i !== -1; i = file.indexOf('/', i + 1)) {
@@ -46,8 +83,7 @@ export function privatePath(path, npm = false) {
     if (dependency) return name.startsWith('.') && !(index === 0 && name === '.next') && !sdkMetadata.has(name)
     if (scratch.has(lower) || /\.(sqlite(-.*)?|pem|key|p12|pfx|log)$/.test(lower)) return true
     if (!name.startsWith('.')) return false
-    return !(name === '.next' && index === 0 && !npm)
-      && name !== '.well-known' && path !== 'channels/.mcp.json'
+    return !(name === '.next' && index === 0 && !npm) && name !== '.well-known' && path !== 'channels/.mcp.json'
   })
 }
 
@@ -64,7 +100,9 @@ function aliasTarget(root, file, path) {
   if (!/^node_modules\/(?:@[^/]+\/)?[^/]+$/.test(dest) || privatePath(dest)) return null
   try {
     return realpathSync(target) === join(realpathSync(root), dest) && lstatSync(target).isDirectory() ? target : null
-  } catch { return null }
+  } catch {
+    return null
+  }
 }
 
 export function checkTree(root, { prune = false, aliases = false } = {}) {

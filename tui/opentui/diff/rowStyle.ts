@@ -11,35 +11,50 @@ export function isDiffCodeRow(row: Pick<TuiPierreDiffRow, 'tone'>): boolean {
 
 export function diffRowColor(row: Pick<TuiPierreDiffRow, 'tone'>, theme: TuiThemePalette): string {
   switch (row.tone) {
-    case 'addition': return theme.green
-    case 'deletion': return theme.red
+    case 'addition':
+      return theme.green
+    case 'deletion':
+      return theme.red
     case 'file':
-    case 'hunk': return theme.cyan
+    case 'hunk':
+      return theme.cyan
     case 'tree':
-    case 'meta': return theme.dim
-    default: return theme.text
+    case 'meta':
+      return theme.dim
+    default:
+      return theme.text
   }
 }
 
 export function diffRowBackground(row: Pick<TuiPierreDiffRow, 'tone'>, theme: TuiThemePalette): string | undefined {
   switch (row.tone) {
-    case 'addition': return theme.diffAddBg
-    case 'deletion': return theme.diffRemoveBg
+    case 'addition':
+      return theme.diffAddBg
+    case 'deletion':
+      return theme.diffRemoveBg
     case 'file':
-    case 'hunk': return theme.diffMetaBg
-    default: return undefined
+    case 'hunk':
+      return theme.diffMetaBg
+    default:
+      return undefined
   }
 }
 
 export function diffRowIndicator(row: Pick<TuiPierreDiffRow, 'tone' | 'indicator'>): string {
   if (row.indicator) return row.indicator
   switch (row.tone) {
-    case 'addition': return '+'
-    case 'deletion': return '-'
-    case 'file': return '>'
-    case 'hunk': return '@'
-    case 'tree': return '|'
-    default: return ' '
+    case 'addition':
+      return '+'
+    case 'deletion':
+      return '-'
+    case 'file':
+      return '>'
+    case 'hunk':
+      return '@'
+    case 'tree':
+      return '|'
+    default:
+      return ' '
   }
 }
 
@@ -78,6 +93,8 @@ export function fitDiffCell(text: string, width: number): string {
 /** Which syntax palette a theme wants, from its background's luminance. */
 export function diffAppearance(theme: Pick<TuiThemePalette, 'bg'>): 'dark' | 'light' {
   const hex = theme.bg.replace('#', '')
-  const r = parseInt(hex.slice(0, 2), 16), g = parseInt(hex.slice(2, 4), 16), b = parseInt(hex.slice(4, 6), 16)
+  const r = parseInt(hex.slice(0, 2), 16),
+    g = parseInt(hex.slice(2, 4), 16),
+    b = parseInt(hex.slice(4, 6), 16)
   return (r * 299 + g * 587 + b * 114) / 1000 > 128 ? 'light' : 'dark'
 }

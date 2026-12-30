@@ -23,8 +23,26 @@ function tomorrow(): number {
   return date.getTime()
 }
 
-export function SessionMenu({ machine, client, session, canAct, answer, view, onView, onRenamed, onClose }: {
-  machine: string; client: Client; session: Session; canAct: boolean; /** The newest answer, to read aloud. */ answer?: string; view?: string; onView?: () => void; onRenamed?: (title: string) => void; onClose: () => void
+export function SessionMenu({
+  machine,
+  client,
+  session,
+  canAct,
+  answer,
+  view,
+  onView,
+  onRenamed,
+  onClose,
+}: {
+  machine: string
+  client: Client
+  session: Session
+  canAct: boolean
+  /** The newest answer, to read aloud. */ answer?: string
+  view?: string
+  onView?: () => void
+  onRenamed?: (title: string) => void
+  onClose: () => void
 }) {
   const theme = useTheme()
   const navigation = useNavigation<SplitNavigationProp<Routes>>()
@@ -35,11 +53,25 @@ export function SessionMenu({ machine, client, session, canAct, answer, view, on
   const run = (work: Promise<unknown>, then: () => void) => {
     setBusy(true)
     setProblem(null)
-    work.then(() => { void refreshSessions(); then() }, (reason: unknown) => { setBusy(false); setProblem(reason instanceof Error ? reason.message : String(reason)) })
+    work.then(
+      () => {
+        void refreshSessions()
+        then()
+      },
+      (reason: unknown) => {
+        setBusy(false)
+        setProblem(reason instanceof Error ? reason.message : String(reason))
+      },
+    )
   }
   const open = (work: Promise<Session>) => {
     let next: Session | undefined
-    run(work.then(made => { next = made }), () => navigation.replace('Conversation', { machine, session: next! }))
+    run(
+      work.then((made) => {
+        next = made
+      }),
+      () => navigation.replace('Conversation', { machine, session: next! }),
+    )
   }
   const { inbox } = session
   const snoozed = (inbox?.snoozedUntil ?? 0) > Date.now()
@@ -47,8 +79,24 @@ export function SessionMenu({ machine, client, session, canAct, answer, view, on
     return (
       <Sheet title="Rename" height={0.4} onClose={onClose}>
         {problem ? <Notice text={problem} tone="bad" /> : null}
-        <TextInput defaultValue={title} onTextChanged={change => setTitle(change.text)} name="Session name" layout={{ height: 50, paddingHorizontal: 18 }} style={{ background: theme.card, cornerRadius: 25 }} />
-        <Button label={busy ? 'Saving…' : 'Save'} tone="primary" disabled={busy || !title.trim()} onPress={() => run(renameSession(client, session, title.trim()), () => { onRenamed?.(title.trim()); onClose() })} />
+        <TextInput
+          defaultValue={title}
+          onTextChanged={(change) => setTitle(change.text)}
+          name="Session name"
+          layout={{ height: 50, paddingHorizontal: 18 }}
+          style={{ background: theme.card, cornerRadius: 25 }}
+        />
+        <Button
+          label={busy ? 'Saving…' : 'Save'}
+          tone="primary"
+          disabled={busy || !title.trim()}
+          onPress={() =>
+            run(renameSession(client, session, title.trim()), () => {
+              onRenamed?.(title.trim())
+              onClose()
+            })
+          }
+        />
       </Sheet>
     )
   }
@@ -57,16 +105,54 @@ export function SessionMenu({ machine, client, session, canAct, answer, view, on
       {problem ? <Notice text={problem} tone="bad" /> : null}
       <View layout={{ paddingVertical: 4 }} style={{ background: theme.card, cornerRadius: 26 }}>
         {view && onView ? <GroupRow icon="palette" label="View" value={view} onPress={onView} /> : null}
-        {phone && answer ? <GroupRow acts icon="speaker" label={phone.isReadingAloud() ? 'Stop reading' : 'Read the answer aloud'} onPress={() => { if (phone!.isReadingAloud()) phone!.stopReadingAloud(); else phone!.readAloud(answer); onClose() }} /> : null}
-        {session.cwd ? <GroupRow icon="changes" label="Changed files" onPress={() => { onClose(); navigation.push('Changes', { machine, cwd: session.cwd! }) }} /> : null}
+        {phone && answer ? (
+          <GroupRow
+            acts
+            icon="speaker"
+            label={phone.isReadingAloud() ? 'Stop reading' : 'Read the answer aloud'}
+            onPress={() => {
+              if (phone!.isReadingAloud()) phone!.stopReadingAloud()
+              else phone!.readAloud(answer)
+              onClose()
+            }}
+          />
+        ) : null}
+        {session.cwd ? (
+          <GroupRow
+            icon="changes"
+            label="Changed files"
+            onPress={() => {
+              onClose()
+              navigation.push('Changes', { machine, cwd: session.cwd! })
+            }}
+          />
+        ) : null}
         {canAct ? (
           <>
             <GroupRow acts icon="compose" label="New session here" disabled={busy} onPress={() => open(createSession(client, session))} />
             <GroupRow acts icon="fork" label="Fork" disabled={busy} onPress={() => open(forkSession(client, session))} />
             <GroupRow acts icon="pencil" label="Rename" disabled={busy} onPress={() => setRenaming(true)} />
-            <GroupRow acts icon="pin" label={inbox?.pinnedAt ? 'Unpin' : 'Pin'} disabled={busy} onPress={() => run(moveSession(client, session, inbox?.pinnedAt ? 'unpin' : 'pin'), onClose)} />
-            <GroupRow acts icon="clock" label={snoozed ? 'End snooze' : 'Snooze until tomorrow'} disabled={busy} onPress={() => run(moveSession(client, session, snoozed ? 'unsnooze' : 'snooze', snoozed ? undefined : tomorrow()), onClose)} />
-            <GroupRow acts icon="archive" label={inbox?.settledAt ? 'Reopen' : 'Settle'} disabled={busy} onPress={() => run(moveSession(client, session, inbox?.settledAt ? 'reopen' : 'settle'), onClose)} />
+            <GroupRow
+              acts
+              icon="pin"
+              label={inbox?.pinnedAt ? 'Unpin' : 'Pin'}
+              disabled={busy}
+              onPress={() => run(moveSession(client, session, inbox?.pinnedAt ? 'unpin' : 'pin'), onClose)}
+            />
+            <GroupRow
+              acts
+              icon="clock"
+              label={snoozed ? 'End snooze' : 'Snooze until tomorrow'}
+              disabled={busy}
+              onPress={() => run(moveSession(client, session, snoozed ? 'unsnooze' : 'snooze', snoozed ? undefined : tomorrow()), onClose)}
+            />
+            <GroupRow
+              acts
+              icon="archive"
+              label={inbox?.settledAt ? 'Reopen' : 'Settle'}
+              disabled={busy}
+              onPress={() => run(moveSession(client, session, inbox?.settledAt ? 'reopen' : 'settle'), onClose)}
+            />
           </>
         ) : null}
       </View>

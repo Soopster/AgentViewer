@@ -10,7 +10,10 @@ const listeners = new Set<(query: string) => void>()
 export function seedSkillQuery(query: string): void {
   const words = query.trim()
   if (!words) return
-  if (listeners.size) { pending = null; for (const listener of listeners) listener(words) } else pending = words
+  if (listeners.size) {
+    pending = null
+    for (const listener of listeners) listener(words)
+  } else pending = words
 }
 
 export function takeSkillQuery(): string | null {
@@ -21,5 +24,7 @@ export function takeSkillQuery(): string | null {
 
 export function subscribeSkillQuery(listener: (query: string) => void): () => void {
   listeners.add(listener)
-  return () => { listeners.delete(listener) }
+  return () => {
+    listeners.delete(listener)
+  }
 }

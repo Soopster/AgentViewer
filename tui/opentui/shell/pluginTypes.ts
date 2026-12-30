@@ -10,7 +10,17 @@ import type { AgentProvider, ContextUsage, Session } from '../../../lib/types'
 import type { ProtocolAgent, ProtocolRunSnapshot } from '../../../lib/agentProtocol'
 import type { ThreadedMessage } from '../../../lib/threading'
 
-export type TuiPluginKeyEvent = { name: string; ctrl: boolean; shift: boolean; meta?: boolean; option?: boolean; sequence: string; eventType?: 'press' | 'repeat' | 'release'; repeated?: boolean; raw?: string }
+export type TuiPluginKeyEvent = {
+  name: string
+  ctrl: boolean
+  shift: boolean
+  meta?: boolean
+  option?: boolean
+  sequence: string
+  eventType?: 'press' | 'repeat' | 'release'
+  repeated?: boolean
+  raw?: string
+}
 
 /**
  * How a view holds the keyboard as a panel or window. false: it does not.
@@ -93,7 +103,11 @@ export type TuiPluginServices = {
   'session-tabs'?: import('../../../lib/plugins/sessionTabs').PluginSessionTabs
   'remote-access'?: import('../../../lib/plugins/remoteAccess').PluginRemoteAccessService
   messaging?: import('../../../lib/plugins/messaging').PluginMessagingService
-  'subagent-transcript'?: { readonly label: string; readonly agentId: string; readonly load: (signal: AbortSignal) => Promise<import('../../../tui/format').TuiTranscriptCard[]> }
+  'subagent-transcript'?: {
+    readonly label: string
+    readonly agentId: string
+    readonly load: (signal: AbortSignal) => Promise<import('../../../tui/format').TuiTranscriptCard[]>
+  }
   'session-transcript'?: {
     readonly detail: TuiSessionDetail | null
     readonly status: 'loading' | 'ready' | 'error' | 'gone'

@@ -6,8 +6,13 @@ import { useTheme } from './theme'
 export function Notice({ text, tone = 'muted' }: { text: string; tone?: 'muted' | 'warn' | 'bad' }) {
   const theme = useTheme()
   return (
-    <View layout={{ marginHorizontal: 14, marginVertical: 6, paddingHorizontal: 16, paddingVertical: 12, borderWidth: 1 }} style={{ background: theme.screen, borderColor: tone === 'muted' ? theme.border : theme[tone], cornerRadius: 18 }}>
-      <Text fontSize={14} color={theme[tone]}>{text}</Text>
+    <View
+      layout={{ marginHorizontal: 14, marginVertical: 6, paddingHorizontal: 16, paddingVertical: 12, borderWidth: 1 }}
+      style={{ background: theme.screen, borderColor: tone === 'muted' ? theme.border : theme[tone], cornerRadius: 18 }}
+    >
+      <Text fontSize={14} color={theme[tone]}>
+        {text}
+      </Text>
     </View>
   )
 }

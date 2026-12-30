@@ -22,10 +22,13 @@ const currentRunResource = 'coord://brumby/current-run'
 const bun = process.env.BUN_PATH || 'bun'
 const fakeCodex = path.join(testCwd, 'fake-codex.mjs')
 
-await writeFile(fakeCodex, `#!/usr/bin/env node
+await writeFile(
+  fakeCodex,
+  `#!/usr/bin/env node
 console.log(JSON.stringify({ type: 'thread.started', thread_id: '019-ahp-worker-smoke' }))
 console.log(JSON.stringify({ type: 'item.completed', item: { type: 'agent_message', text: 'bounded AHP tick complete' } }))
-`)
+`,
+)
 await chmod(fakeCodex, 0o700)
 
 await writeFile(path.join(testCwd, '.gitignore'), '.brumby-data/\n')
@@ -33,21 +36,17 @@ await writeFile(path.join(testCwd, 'README.md'), 'MCP over AHP smoke\n')
 await new Promise((resolve, reject) => {
   const child = spawn('git', ['init', '-q'], { cwd: testCwd })
   child.on('error', reject)
-  child.on('exit', (code) => code === 0 ? resolve() : reject(new Error(`git init exited ${code}`)))
+  child.on('exit', (code) => (code === 0 ? resolve() : reject(new Error(`git init exited ${code}`))))
 })
 await new Promise((resolve, reject) => {
   const child = spawn('git', ['add', '.gitignore', 'README.md'], { cwd: testCwd })
   child.on('error', reject)
-  child.on('exit', (code) => code === 0 ? resolve() : reject(new Error(`git add exited ${code}`)))
+  child.on('exit', (code) => (code === 0 ? resolve() : reject(new Error(`git add exited ${code}`))))
 })
 await new Promise((resolve, reject) => {
-  const child = spawn('git', [
-    '-c', 'user.name=AHP Smoke',
-    '-c', 'user.email=ahp-smoke@example.test',
-    'commit', '-qm', 'baseline',
-  ], { cwd: testCwd })
+  const child = spawn('git', ['-c', 'user.name=AHP Smoke', '-c', 'user.email=ahp-smoke@example.test', 'commit', '-qm', 'baseline'], { cwd: testCwd })
   child.on('error', reject)
-  child.on('exit', (code) => code === 0 ? resolve() : reject(new Error(`git commit exited ${code}`)))
+  child.on('exit', (code) => (code === 0 ? resolve() : reject(new Error(`git commit exited ${code}`))))
 })
 
 const portProbe = createServer()
@@ -56,7 +55,7 @@ await once(portProbe, 'listening')
 const probeAddress = portProbe.address()
 assert.ok(probeAddress && typeof probeAddress === 'object')
 const websocketPort = probeAddress.port
-await new Promise((resolve, reject) => portProbe.close((error) => error ? reject(error) : resolve()))
+await new Promise((resolve, reject) => portProbe.close((error) => (error ? reject(error) : resolve())))
 const attachPort = websocketPort - 1
 
 async function startAhpHost() {
@@ -103,10 +102,7 @@ function createMcpClient(name, identityFile) {
     },
   })
   return {
-    client: new Client(
-      { name, version: '1.0.0' },
-      { versionNegotiation: { mode: { pin: '2026-07-28' } } },
-    ),
+    client: new Client({ name, version: '1.0.0' }, { versionNegotiation: { mode: { pin: '2026-07-28' } } }),
     transport,
   }
 }
@@ -147,7 +143,9 @@ try {
 
   let resolvePush
   let pushCount = 0
-  const pushed = new Promise((resolve) => { resolvePush = resolve })
+  const pushed = new Promise((resolve) => {
+    resolvePush = resolve
+  })
   lead.client.setNotificationHandler('notifications/resources/updated', (notification) => {
     if (notification.params.uri !== currentRunResource) return
     pushCount += 1
@@ -158,14 +156,13 @@ try {
   })
   assert.deepEqual(pushSubscription.honoredFilter.resourceSubscriptions, [currentRunResource])
   const initialProjection = await lead.client.readResource({ uri: currentRunResource })
-  assert.equal(
-    JSON.parse(initialProjection.contents[0].text).snapshot.run.id,
-    runId,
-    'the subscribed MCP resource must project the authoritative current run',
-  )
+  assert.equal(JSON.parse(initialProjection.contents[0].text).snapshot.run.id, runId, 'the subscribed MCP resource must project the authoritative current run')
 
   const listed = await call(lead.client, 'coord_list_runs', { limit: 5 })
-  assert.equal(listed.runs.some((run) => run.id === runId), true)
+  assert.equal(
+    listed.runs.some((run) => run.id === runId),
+    true,
+  )
 
   const joined = await call(teammate.client, 'coord_join_run', {
     run_id: runId,
@@ -176,14 +173,8 @@ try {
   assert.equal(joined.participant.role, 'teammate')
   assert.equal(joined.participant.capabilities?.ahpClientId?.length > 0, true)
   assert.equal((await stat(teammateIdentity)).mode & 0o077, 0)
-  await Promise.race([
-    pushed,
-    new Promise((_, reject) => setTimeout(() => reject(new Error('Coordinator MCP push notification timed out')), 3_000)),
-  ])
-  const pushedProjection = await lead.client.readResource(
-    { uri: currentRunResource },
-    { cacheMode: 'reload' },
-  )
+  await Promise.race([pushed, new Promise((_, reject) => setTimeout(() => reject(new Error('Coordinator MCP push notification timed out')), 3_000))])
+  const pushedProjection = await lead.client.readResource({ uri: currentRunResource }, { cacheMode: 'reload' })
   assert.equal(
     JSON.parse(pushedProjection.contents[0].text).snapshot.agents.length,
     2,
@@ -224,8 +215,10 @@ try {
   await call(teammate.client, 'coord_progress', { status: 'working', task_id: taskId })
   await call(lead.client, 'coord_cancel_turn', { agent_id: joined.participant.agentId, request_id: 'cancel-ahp-turn' })
   const afterCancel = await call(lead.client, 'coord_status')
-  assert.ok(afterCancel.snapshot.agents.find((agent) => agent.id === joined.participant.agentId)?.cancelRequestedAt,
-    'MCP cancellation must preserve caller credentials and target the teammate')
+  assert.ok(
+    afterCancel.snapshot.agents.find((agent) => agent.id === joined.participant.agentId)?.cancelRequestedAt,
+    'MCP cancellation must preserve caller credentials and target the teammate',
+  )
   assert.equal(afterCancel.snapshot.tasks.find((task) => task.id === taskId)?.ownerAgentId, joined.participant.agentId)
   await assert.rejects(
     call(lead.client, 'coord_progress', {
@@ -253,8 +246,11 @@ try {
   const replayedInbox = await call(teammate.client, 'coord_read_inbox', { request_id: 'verify-inbox-read' })
   assert.deepEqual(replayedInbox, teammateInbox, 'a repeated inbox key must recover the acknowledged batch')
   const freshInbox = await call(teammate.client, 'coord_read_inbox', { request_id: 'verify-inbox-next' })
-  assert.equal(freshInbox.messages?.some((message) => message.body === `Please verify ${taskId}`), false,
-    'a fresh inbox key must not redeliver the acknowledged request')
+  assert.equal(
+    freshInbox.messages?.some((message) => message.body === `Please verify ${taskId}`),
+    false,
+    'a fresh inbox key must not redeliver the acknowledged request',
+  )
   const request = teammateInbox.messages?.find((message) => message.body === `Please verify ${taskId}`)
   assert.ok(request)
   await call(teammate.client, 'coord_send_message', {
@@ -264,7 +260,10 @@ try {
     in_reply_to: request.id,
   })
   const leadInbox = await call(lead.client, 'coord_read_inbox')
-  assert.equal(leadInbox.messages?.some((message) => message.body === `${taskId} is underway`), true)
+  assert.equal(
+    leadInbox.messages?.some((message) => message.body === `${taskId} is underway`),
+    true,
+  )
 
   // A generic AHP client must see the exact MCP tool identities and durable
   // mailbox traffic through standard session/chat state, without knowing the
@@ -278,17 +277,13 @@ try {
     initialSubscriptions: ['ahp-root://'],
   })
   const ahpSession = await ahpClient.subscribe(`ahp-session:/${encodeURIComponent(runId)}`)
-  const projectedLead = ahpSession.result.snapshot?.state.activeClients.find(
-    (client) => client.clientId === created.participant.capabilities.ahpClientId,
-  )
+  const projectedLead = ahpSession.result.snapshot?.state.activeClients.find((client) => client.clientId === created.participant.capabilities.ahpClientId)
   assert.deepEqual(
     projectedLead?.tools.map((tool) => tool.name),
     [...COORDINATOR_MCP_TOOL_NAMES],
     'AHP active-client state must publish exact callable MCP tool names',
   )
-  const leadChat = await ahpClient.subscribe(
-    `ahp-chat:/${encodeURIComponent(runId)}/${encodeURIComponent(created.participant.agentId)}`,
-  )
+  const leadChat = await ahpClient.subscribe(`ahp-chat:/${encodeURIComponent(runId)}/${encodeURIComponent(created.participant.agentId)}`)
   assert.equal(
     leadChat.result.snapshot?.state.turns.some((turn) => turn.message.text === `${taskId} is underway`),
     true,
@@ -324,9 +319,10 @@ try {
     check()
   })
   const recoveryInbox = await call(teammate.client, 'coord_read_inbox')
-  assert.equal(recoveryInbox.messages?.some((message) => (
-    message.body === 'AHP host restarted; continue the lane'
-  )), true)
+  assert.equal(
+    recoveryInbox.messages?.some((message) => message.body === 'AHP host restarted; continue the lane'),
+    true,
+  )
   const teammateAfterRestart = await call(teammate.client, 'coord_status')
   for (const status of [leadAfterRestart, teammateAfterRestart]) {
     assert.equal(status.snapshot.run.id, runId)
@@ -382,8 +378,7 @@ try {
   })
   assert.equal(rememberAttempts, 2, 'lost mutation response must reconnect and retry once')
   const memory = await readFile(path.join(testCwd, '.brumby', 'memory.md'), 'utf8')
-  assert.equal(memory.split('Lost-response recovery marker').length - 1, 1,
-    'replayed mutation must not append duplicate durable memory')
+  assert.equal(memory.split('Lost-response recovery marker').length - 1, 1, 'replayed mutation must not append duplicate durable memory')
   shutdownClient.sendRequest = originalSend
   shutdownClient.handleMessage = originalMessage
 
@@ -392,19 +387,21 @@ try {
     timeoutMs: 0,
   })
   const shutdownAbort = new AbortController()
-  const shutdownWait = shutdownClient.request('wait', {
-    ...shutdownRun.participant,
-    cursor: shutdownCursor.cursor,
-    timeoutMs: 55_000,
-  }, 65_000, shutdownAbort.signal)
+  const shutdownWait = shutdownClient.request(
+    'wait',
+    {
+      ...shutdownRun.participant,
+      cursor: shutdownCursor.cursor,
+      timeoutMs: 55_000,
+    },
+    65_000,
+    shutdownAbort.signal,
+  )
   await new Promise((resolve) => setTimeout(resolve, 50))
   shutdownAbort.abort(new Error('supervisor shutdown'))
   shutdownClient.close()
   await assert.rejects(
-    Promise.race([
-      shutdownWait,
-      new Promise((_, reject) => setTimeout(() => reject(new Error('AHP shutdown wait did not abort promptly')), 2_000)),
-    ]),
+    Promise.race([shutdownWait, new Promise((_, reject) => setTimeout(() => reject(new Error('AHP shutdown wait did not abort promptly')), 2_000))]),
     /supervisor shutdown/,
   )
   const retiredShutdownLead = await shutdownClient.request('leave_run', {
@@ -420,19 +417,16 @@ try {
   // socket opened for its shutdown checkpoint is closed and the OS process
   // exits instead of merely writing an "exiting" worker record.
   await new Promise((resolve, reject) => {
-    const child = spawn(process.execPath, [
-      workerEntrypoint,
-      '--identity', teammateIdentity,
-      '--attach', String(attachPort),
-      '--once',
-    ], {
+    const child = spawn(process.execPath, [workerEntrypoint, '--identity', teammateIdentity, '--attach', String(attachPort), '--once'], {
       cwd: testCwd,
       env: { ...process.env, CODEX_PATH: fakeCodex },
       stdio: ['ignore', 'ignore', 'pipe'],
     })
     let stderr = ''
     child.stderr.setEncoding('utf8')
-    child.stderr.on('data', (chunk) => { stderr += chunk })
+    child.stderr.on('data', (chunk) => {
+      stderr += chunk
+    })
     const timer = setTimeout(() => {
       child.kill('SIGKILL')
       reject(new Error(`bounded AHP worker did not exit: ${stderr}`))
@@ -449,10 +443,7 @@ try {
   const afterStoppedHandoff = await call(lead.client, 'coord_status')
   assert.equal(afterStoppedHandoff.snapshot.tasks.find((task) => task.id === taskId)?.status, 'pending')
   assert.equal(afterStoppedHandoff.snapshot.tasks.find((task) => task.id === taskId)?.ownerAgentId, undefined)
-  assert.equal(
-    afterStoppedHandoff.snapshot.agents.find((agent) => agent.id === joined.participant.agentId)?.status,
-    'stopped',
-  )
+  assert.equal(afterStoppedHandoff.snapshot.agents.find((agent) => agent.id === joined.participant.agentId)?.status, 'stopped')
   const reclaimed = await call(lead.client, 'coord_claim_task', {
     task_id: taskId,
     request_id: 'ahp-smoke-lead-reclaim-after-handoff',
@@ -477,9 +468,10 @@ try {
 
   const finalStatus = await call(lead.client, 'coord_status')
   assert.equal(finalStatus.snapshot.tasks.find((task) => task.id === taskId)?.status, 'completed')
-  assert.equal(finalStatus.snapshot.events.some((event) => (
-    event.agentId === created.participant.agentId && event.type === 'finding'
-  )), true)
+  assert.equal(
+    finalStatus.snapshot.events.some((event) => event.agentId === created.participant.agentId && event.type === 'finding'),
+    true,
+  )
   const finalized = await call(lead.client, 'coord_finalize_run', {
     summary: 'Two MCP clients coordinated through default AHP and recovered from a host restart.',
   })

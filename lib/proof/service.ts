@@ -8,12 +8,24 @@ function invoke<T>(action: string, payload: object, signal?: AbortSignal): Promi
     const compiled = import.meta.url.includes('$bunfs') || import.meta.url.includes('~BUN')
     const source = path.join(path.dirname(fileURLToPath(import.meta.url)), 'rpc.mjs')
     const worker = !compiled && existsSync(source) ? source : path.join(/* turbopackIgnore: true */ process.cwd(), 'lib/proof/rpc.mjs')
-    const child = execFile(compiled ? 'node' : process.execPath, [worker, action],
-      { maxBuffer: 16 * 1024 * 1024, signal, timeout: 120_000 }, (error, stdout) => {
-        try { const body = JSON.parse(stdout); if (body.error) reject(new Error(body.error)); else if (error) reject(error); else resolve(body.result) }
-        catch { reject(error ?? new Error('Proof worker returned invalid data')) }
-      })
-    child.stdin?.on('error', () => { /* execFile reports worker startup failures. */ })
+    const child = execFile(
+      compiled ? 'node' : process.execPath,
+      [worker, action],
+      { maxBuffer: 16 * 1024 * 1024, signal, timeout: 120_000 },
+      (error, stdout) => {
+        try {
+          const body = JSON.parse(stdout)
+          if (body.error) reject(new Error(body.error))
+          else if (error) reject(error)
+          else resolve(body.result)
+        } catch {
+          reject(error ?? new Error('Proof worker returned invalid data'))
+        }
+      },
+    )
+    child.stdin?.on('error', () => {
+      /* execFile reports worker startup failures. */
+    })
     child.stdin?.end(JSON.stringify(payload))
   })
 }

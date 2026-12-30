@@ -35,23 +35,43 @@ CREATE INDEX IF NOT EXISTS edges_ref ON edges(ref_id);
 `
 
 /** Split `getUserById` / `get_user_by_id` into words, so a search for "user" finds it. */
-export const identifierWords = (text: string) => text.replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/[^A-Za-z0-9]+/g, ' ').toLowerCase().trim()
+export const identifierWords = (text: string) =>
+  text
+    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+    .replace(/[^A-Za-z0-9]+/g, ' ')
+    .toLowerCase()
+    .trim()
 
 const nodeFromRow = (row: Row): GraphNode => ({
-  id: String(row.id), path: String(row.path), kind: row.kind as GraphNode['kind'], name: String(row.name), qname: String(row.qname),
-  container: String(row.container), ns: String(row.ns), line: Number(row.line), endLine: Number(row.end_line),
-  signature: String(row.signature), arity: Number(row.arity), exported: Boolean(row.exported),
+  id: String(row.id),
+  path: String(row.path),
+  kind: row.kind as GraphNode['kind'],
+  name: String(row.name),
+  qname: String(row.qname),
+  container: String(row.container),
+  ns: String(row.ns),
+  line: Number(row.line),
+  endLine: Number(row.end_line),
+  signature: String(row.signature),
+  arity: Number(row.arity),
+  exported: Boolean(row.exported),
 })
 
 export class CodeGraphStore {
   fts = true
   private readonly statements = new Map<string, Statement>()
-  constructor(readonly db: GraphDatabase, readonly file: string) {}
+  constructor(
+    readonly db: GraphDatabase,
+    readonly file: string,
+  ) {}
 
   /** Prepared statements are native objects; preparing one per call in a resolve loop held ~900MB on a large repository. */
   stmt(sql: string): Statement {
     let statement = this.statements.get(sql)
-    if (!statement) { statement = this.db.prepare(sql); this.statements.set(sql, statement) }
+    if (!statement) {
+      statement = this.db.prepare(sql)
+      this.statements.set(sql, statement)
+    }
     return statement
   }
 
@@ -76,31 +96,64 @@ export class CodeGraphStore {
       for (const table of ['edges', 'imports', 'refs', 'nodes', 'files', 'meta', 'nodes_fts']) this.db.exec(`DROP TABLE IF EXISTS ${table}`)
     }
     this.db.exec(SCHEMA)
-    try { this.db.exec('CREATE VIRTUAL TABLE IF NOT EXISTS nodes_fts USING fts5(words, qname, signature, tokenize="unicode61")') } catch { this.fts = false }
+    try {
+      this.db.exec('CREATE VIRTUAL TABLE IF NOT EXISTS nodes_fts USING fts5(words, qname, signature, tokenize="unicode61")')
+    } catch {
+      this.fts = false
+    }
     this.setMeta('schema', String(CODE_GRAPH_SCHEMA_VERSION))
   }
 
-  close() { this.statements.clear(); this.db.close() }
+  close() {
+    this.statements.clear()
+    this.db.close()
+  }
   transaction<T>(work: () => T): T {
     this.db.exec('BEGIN IMMEDIATE')
-    try { const result = work(); this.db.exec('COMMIT'); return result } catch (error) { this.db.exec('ROLLBACK'); throw error }
+    try {
+      const result = work()
+      this.db.exec('COMMIT')
+      return result
+    } catch (error) {
+      this.db.exec('ROLLBACK')
+      throw error
+    }
   }
 
-  meta(key: string) { const row = this.stmt('SELECT value FROM meta WHERE key=?').get(key); return row ? String(row.value) : null }
-  setMeta(key: string, value: string) { this.stmt('INSERT INTO meta(key,value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value').run(key, value) }
+  meta(key: string) {
+    const row = this.stmt('SELECT value FROM meta WHERE key=?').get(key)
+    return row ? String(row.value) : null
+  }
+  setMeta(key: string, value: string) {
+    this.stmt('INSERT INTO meta(key,value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value').run(key, value)
+  }
 
   files(): FileRecord[] {
-    return this.stmt('SELECT * FROM files').all().map(row => ({ path: String(row.path), lang: String(row.lang), size: Number(row.size), mtime: Number(row.mtime), hash: String(row.hash), status: row.status as FileStatus, reason: String(row.reason) }))
+    return this.stmt('SELECT * FROM files')
+      .all()
+      .map((row) => ({
+        path: String(row.path),
+        lang: String(row.lang),
+        size: Number(row.size),
+        mtime: Number(row.mtime),
+        hash: String(row.hash),
+        status: row.status as FileStatus,
+        reason: String(row.reason),
+      }))
   }
   putFile(file: FileRecord) {
-    this.stmt('INSERT INTO files(path,lang,size,mtime,hash,status,reason) VALUES (?,?,?,?,?,?,?) ON CONFLICT(path) DO UPDATE SET lang=excluded.lang,size=excluded.size,mtime=excluded.mtime,hash=excluded.hash,status=excluded.status,reason=excluded.reason')
-      .run(file.path, file.lang, file.size, file.mtime, file.hash, file.status, file.reason)
+    this.stmt(
+      'INSERT INTO files(path,lang,size,mtime,hash,status,reason) VALUES (?,?,?,?,?,?,?) ON CONFLICT(path) DO UPDATE SET lang=excluded.lang,size=excluded.size,mtime=excluded.mtime,hash=excluded.hash,status=excluded.status,reason=excluded.reason',
+    ).run(file.path, file.lang, file.size, file.mtime, file.hash, file.status, file.reason)
   }
 
   /** Remove everything a file contributed. Returns the names it defined, which may have changed what other files resolve to. */
   dropFile(filePath: string): string[] {
-    const names = this.stmt('SELECT DISTINCT name FROM nodes WHERE path=?').all(filePath).map(row => String(row.name))
-    if (this.fts) for (const row of this.stmt('SELECT rowid FROM nodes WHERE path=?').all(filePath)) this.stmt('DELETE FROM nodes_fts WHERE rowid=?').run(row.rowid)
+    const names = this.stmt('SELECT DISTINCT name FROM nodes WHERE path=?')
+      .all(filePath)
+      .map((row) => String(row.name))
+    if (this.fts)
+      for (const row of this.stmt('SELECT rowid FROM nodes WHERE path=?').all(filePath)) this.stmt('DELETE FROM nodes_fts WHERE rowid=?').run(row.rowid)
     this.stmt('DELETE FROM edges WHERE from_id IN (SELECT id FROM nodes WHERE path=?) OR to_id IN (SELECT id FROM nodes WHERE path=?)').run(filePath, filePath)
     this.stmt('DELETE FROM nodes WHERE path=?').run(filePath)
     this.stmt('DELETE FROM refs WHERE path=?').run(filePath)
@@ -110,10 +163,25 @@ export class CodeGraphStore {
   }
 
   putNodes(nodes: readonly GraphNode[]) {
-    const insert = this.stmt('INSERT OR REPLACE INTO nodes(id,path,kind,name,qname,container,ns,line,end_line,signature,arity,exported) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)')
+    const insert = this.stmt(
+      'INSERT OR REPLACE INTO nodes(id,path,kind,name,qname,container,ns,line,end_line,signature,arity,exported) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)',
+    )
     const index = this.fts ? this.stmt('INSERT INTO nodes_fts(rowid,words,qname,signature) VALUES (?,?,?,?)') : null
     for (const node of nodes) {
-      const { lastInsertRowid } = insert.run(node.id, node.path, node.kind, node.name, node.qname, node.container, node.ns, node.line, node.endLine, node.signature, node.arity, node.exported ? 1 : 0)
+      const { lastInsertRowid } = insert.run(
+        node.id,
+        node.path,
+        node.kind,
+        node.name,
+        node.qname,
+        node.container,
+        node.ns,
+        node.line,
+        node.endLine,
+        node.signature,
+        node.arity,
+        node.exported ? 1 : 0,
+      )
       if (index && node.kind !== 'file') index.run(lastInsertRowid, identifierWords(`${node.name} ${node.qname}`), node.qname, node.signature)
     }
   }
@@ -130,74 +198,147 @@ export class CodeGraphStore {
     for (const edge of edges) insert.run(edge.fromId, edge.toId, edge.kind, edge.heuristic ? 1 : 0, edge.line, refId)
   }
 
-  allNodes(): GraphNode[] { return this.stmt('SELECT * FROM nodes').all().map(nodeFromRow) }
-  node(id: string): GraphNode | undefined { const row = this.stmt('SELECT * FROM nodes WHERE id=?').get(id); return row ? nodeFromRow(row) : undefined }
-  nodesByName(name: string): GraphNode[] { return this.stmt('SELECT * FROM nodes WHERE name=? COLLATE NOCASE AND kind!=\'file\' LIMIT 200').all(name).map(nodeFromRow) }
-  nodesByQname(qname: string): GraphNode[] { return this.stmt('SELECT * FROM nodes WHERE qname=?').all(qname).map(nodeFromRow) }
-  nodesInFile(filePath: string): GraphNode[] { return this.stmt('SELECT * FROM nodes WHERE path=? ORDER BY line').all(filePath).map(nodeFromRow) }
-  membersOf(qname: string): GraphNode[] { return this.stmt('SELECT * FROM nodes WHERE container=?').all(qname).map(nodeFromRow) }
+  allNodes(): GraphNode[] {
+    return this.stmt('SELECT * FROM nodes').all().map(nodeFromRow)
+  }
+  node(id: string): GraphNode | undefined {
+    const row = this.stmt('SELECT * FROM nodes WHERE id=?').get(id)
+    return row ? nodeFromRow(row) : undefined
+  }
+  nodesByName(name: string): GraphNode[] {
+    return this.stmt("SELECT * FROM nodes WHERE name=? COLLATE NOCASE AND kind!='file' LIMIT 200").all(name).map(nodeFromRow)
+  }
+  nodesByQname(qname: string): GraphNode[] {
+    return this.stmt('SELECT * FROM nodes WHERE qname=?').all(qname).map(nodeFromRow)
+  }
+  nodesInFile(filePath: string): GraphNode[] {
+    return this.stmt('SELECT * FROM nodes WHERE path=? ORDER BY line').all(filePath).map(nodeFromRow)
+  }
+  membersOf(qname: string): GraphNode[] {
+    return this.stmt('SELECT * FROM nodes WHERE container=?').all(qname).map(nodeFromRow)
+  }
   searchFts(match: string, limit: number): Array<{ node: GraphNode; rank: number }> {
     if (!this.fts || !match) return []
     try {
-      return this.stmt('SELECT n.*, bm25(nodes_fts) AS rank FROM nodes_fts JOIN nodes n ON n.rowid = nodes_fts.rowid WHERE nodes_fts MATCH ? ORDER BY rank LIMIT ?').all(match, limit).map(row => ({ node: nodeFromRow(row), rank: Number(row.rank) }))
-    } catch { return [] }
+      return this.stmt(
+        'SELECT n.*, bm25(nodes_fts) AS rank FROM nodes_fts JOIN nodes n ON n.rowid = nodes_fts.rowid WHERE nodes_fts MATCH ? ORDER BY rank LIMIT ?',
+      )
+        .all(match, limit)
+        .map((row) => ({ node: nodeFromRow(row), rank: Number(row.rank) }))
+    } catch {
+      return []
+    }
   }
   searchLike(term: string, limit: number): GraphNode[] {
     const pattern = `%${term.replace(/[%_\\]/g, '\\$&')}%`
-    return this.stmt("SELECT * FROM nodes WHERE (name LIKE ? ESCAPE '\\' OR qname LIKE ? ESCAPE '\\') AND kind!='file' LIMIT ?").all(pattern, pattern, limit).map(nodeFromRow)
+    return this.stmt("SELECT * FROM nodes WHERE (name LIKE ? ESCAPE '\\' OR qname LIKE ? ESCAPE '\\') AND kind!='file' LIMIT ?")
+      .all(pattern, pattern, limit)
+      .map(nodeFromRow)
   }
 
-  refsByPath(filePath: string): Array<GraphRef & { id: number }> { return this.stmt('SELECT * FROM refs WHERE path=?').all(filePath).map(refFromRow) }
+  refsByPath(filePath: string): Array<GraphRef & { id: number }> {
+    return this.stmt('SELECT * FROM refs WHERE path=?').all(filePath).map(refFromRow)
+  }
   refsByNames(names: readonly string[]): Array<GraphRef & { id: number }> {
     const out: Array<GraphRef & { id: number }> = []
     for (let i = 0; i < names.length; i += 400) {
       const slice = names.slice(i, i + 400)
-      out.push(...this.stmt(`SELECT * FROM refs WHERE name IN (${slice.map(() => '?').join(',')})`).all(...slice).map(refFromRow))
+      out.push(
+        ...this.stmt(`SELECT * FROM refs WHERE name IN (${slice.map(() => '?').join(',')})`)
+          .all(...slice)
+          .map(refFromRow),
+      )
     }
     return out
   }
   /** Names written in `extends`/`implements` position by declarations of `qname`. */
   baseNamesOf(qname: string): string[] {
-    return this.stmt("SELECT DISTINCT r.name FROM refs r JOIN nodes n ON n.id=r.from_id WHERE n.qname=? AND r.kind IN ('extends','implements')").all(qname).map(row => String(row.name))
+    return this.stmt("SELECT DISTINCT r.name FROM refs r JOIN nodes n ON n.id=r.from_id WHERE n.qname=? AND r.kind IN ('extends','implements')")
+      .all(qname)
+      .map((row) => String(row.name))
   }
-  allRefs(): Array<GraphRef & { id: number }> { return this.stmt('SELECT * FROM refs').all().map(refFromRow) }
-  refsOfKind(kind: string): Array<GraphRef & { id: number }> { return this.stmt('SELECT * FROM refs WHERE kind=?').all(kind).map(refFromRow) }
+  allRefs(): Array<GraphRef & { id: number }> {
+    return this.stmt('SELECT * FROM refs').all().map(refFromRow)
+  }
+  refsOfKind(kind: string): Array<GraphRef & { id: number }> {
+    return this.stmt('SELECT * FROM refs WHERE kind=?').all(kind).map(refFromRow)
+  }
   dropEdgesForRefs(ids: readonly number[]) {
     const drop = this.stmt('DELETE FROM edges WHERE ref_id=?')
     for (const id of ids) drop.run(id)
   }
-  importsOf(filePath: string): FileImport[] { return this.stmt('SELECT * FROM imports WHERE path=?').all(filePath).map(importFromRow) }
-  allImports(): FileImport[] { return this.stmt('SELECT * FROM imports').all().map(importFromRow) }
-  setResolvedImport(filePath: string, spec: string, resolvedPath: string) { this.stmt('UPDATE imports SET resolved_path=? WHERE path=? AND spec=?').run(resolvedPath, filePath, spec) }
-
-  edgesFrom(id: string, kinds: readonly string[]) { return this.edgeRows('from_id', id, kinds) }
-  edgesTo(id: string, kinds: readonly string[]) { return this.edgeRows('to_id', id, kinds) }
-  private edgeRows(column: 'from_id' | 'to_id', id: string, kinds: readonly string[]): GraphEdge[] {
-    return this.stmt(`SELECT * FROM edges WHERE ${column}=? AND kind IN (${kinds.map(() => '?').join(',')})`).all(id, ...kinds)
-      .map(row => ({ fromId: String(row.from_id), toId: String(row.to_id), kind: row.kind as GraphEdge['kind'], heuristic: Boolean(row.heuristic), line: Number(row.line) }))
+  importsOf(filePath: string): FileImport[] {
+    return this.stmt('SELECT * FROM imports WHERE path=?').all(filePath).map(importFromRow)
+  }
+  allImports(): FileImport[] {
+    return this.stmt('SELECT * FROM imports').all().map(importFromRow)
+  }
+  setResolvedImport(filePath: string, spec: string, resolvedPath: string) {
+    this.stmt('UPDATE imports SET resolved_path=? WHERE path=? AND spec=?').run(resolvedPath, filePath, spec)
   }
 
-  symbolsByFile(): Map<string, number> { return new Map(this.stmt("SELECT path, COUNT(*) n FROM nodes WHERE kind!='file' GROUP BY path").all().map(row => [String(row.path), Number(row.n)])) }
+  edgesFrom(id: string, kinds: readonly string[]) {
+    return this.edgeRows('from_id', id, kinds)
+  }
+  edgesTo(id: string, kinds: readonly string[]) {
+    return this.edgeRows('to_id', id, kinds)
+  }
+  private edgeRows(column: 'from_id' | 'to_id', id: string, kinds: readonly string[]): GraphEdge[] {
+    return this.stmt(`SELECT * FROM edges WHERE ${column}=? AND kind IN (${kinds.map(() => '?').join(',')})`)
+      .all(id, ...kinds)
+      .map((row) => ({
+        fromId: String(row.from_id),
+        toId: String(row.to_id),
+        kind: row.kind as GraphEdge['kind'],
+        heuristic: Boolean(row.heuristic),
+        line: Number(row.line),
+      }))
+  }
+
+  symbolsByFile(): Map<string, number> {
+    return new Map(
+      this.stmt("SELECT path, COUNT(*) n FROM nodes WHERE kind!='file' GROUP BY path")
+        .all()
+        .map((row) => [String(row.path), Number(row.n)]),
+    )
+  }
 
   /** The symbols most other code depends on, counted by distinct caller over scope-resolved links only: a name-only match (`.trim()`) would make every builtin-named method a hot spot. */
   hotSpots(limit: number, options: { includeTests?: boolean } = {}): Array<{ node: GraphNode; dependents: number; files: number }> {
     // Callers in test files are not counted either: a helper every smoke test uses is not a hot spot of the product.
     const counted = options.includeTests
-      ? this.stmt("SELECT to_id, COUNT(DISTINCT from_id) n FROM edges WHERE kind IN ('calls','extends','implements') AND heuristic=0 GROUP BY to_id ORDER BY n DESC LIMIT ?").all(limit * 4)
-      : this.stmt("SELECT e.to_id, COUNT(DISTINCT e.from_id) n FROM edges e JOIN nodes f ON f.id=e.from_id WHERE e.kind IN ('calls','extends','implements') AND e.heuristic=0 AND f.path NOT GLOB '*Smoke*' AND f.path NOT GLOB '*.test.*' AND f.path NOT GLOB '*.spec.*' AND f.path NOT GLOB '*/tests/*' AND f.path NOT GLOB '*/__tests__/*' GROUP BY e.to_id ORDER BY n DESC LIMIT ?").all(limit * 4)
+      ? this.stmt(
+          "SELECT to_id, COUNT(DISTINCT from_id) n FROM edges WHERE kind IN ('calls','extends','implements') AND heuristic=0 GROUP BY to_id ORDER BY n DESC LIMIT ?",
+        ).all(limit * 4)
+      : this.stmt(
+          "SELECT e.to_id, COUNT(DISTINCT e.from_id) n FROM edges e JOIN nodes f ON f.id=e.from_id WHERE e.kind IN ('calls','extends','implements') AND e.heuristic=0 AND f.path NOT GLOB '*Smoke*' AND f.path NOT GLOB '*.test.*' AND f.path NOT GLOB '*.spec.*' AND f.path NOT GLOB '*/tests/*' AND f.path NOT GLOB '*/__tests__/*' GROUP BY e.to_id ORDER BY n DESC LIMIT ?",
+        ).all(limit * 4)
     return counted
-      .flatMap(row => { const node = this.node(String(row.to_id)); return node && node.kind !== 'file' && (options.includeTests || !isTestPath(node.path)) ? [{ node, dependents: Number(row.n), files: this.filesUsing(node.id) }] : [] }).slice(0, limit)
+      .flatMap((row) => {
+        const node = this.node(String(row.to_id))
+        return node && node.kind !== 'file' && (options.includeTests || !isTestPath(node.path))
+          ? [{ node, dependents: Number(row.n), files: this.filesUsing(node.id) }]
+          : []
+      })
+      .slice(0, limit)
   }
 
   /** Scope-resolved links between different files, weighted by how many symbols-to-symbols links join them. */
   fileLinks(): Array<{ a: string; b: string; weight: number }> {
-    return this.stmt("SELECT x.path a, y.path b, COUNT(*) n FROM edges e JOIN nodes x ON x.id=e.from_id JOIN nodes y ON y.id=e.to_id WHERE e.heuristic=0 AND e.kind IN ('calls','extends','implements') AND x.path!=y.path GROUP BY x.path, y.path").all()
-      .map(row => ({ a: String(row.a), b: String(row.b), weight: Number(row.n) }))
+    return this.stmt(
+      "SELECT x.path a, y.path b, COUNT(*) n FROM edges e JOIN nodes x ON x.id=e.from_id JOIN nodes y ON y.id=e.to_id WHERE e.heuristic=0 AND e.kind IN ('calls','extends','implements') AND x.path!=y.path GROUP BY x.path, y.path",
+    )
+      .all()
+      .map((row) => ({ a: String(row.a), b: String(row.b), weight: Number(row.n) }))
   }
 
   /** How many different files hold a scope-resolved caller of this symbol. */
   filesUsing(id: string): number {
-    return Number(this.stmt("SELECT COUNT(DISTINCT f.path) n FROM edges e JOIN nodes f ON f.id=e.from_id WHERE e.to_id=? AND e.heuristic=0 AND e.kind IN ('calls','extends','implements')").get(id)?.n ?? 0)
+    return Number(
+      this.stmt(
+        "SELECT COUNT(DISTINCT f.path) n FROM edges e JOIN nodes f ON f.id=e.from_id WHERE e.to_id=? AND e.heuristic=0 AND e.kind IN ('calls','extends','implements')",
+      ).get(id)?.n ?? 0,
+    )
   }
 
   counts() {
@@ -211,5 +352,21 @@ export class CodeGraphStore {
   }
 }
 
-const refFromRow = (row: Row): GraphRef & { id: number } => ({ id: Number(row.id), path: String(row.path), fromId: String(row.from_id), kind: row.kind as GraphRef['kind'], name: String(row.name), qualifier: String(row.qualifier), arity: Number(row.arity), line: Number(row.line) })
-const importFromRow = (row: Row): FileImport => ({ path: String(row.path), spec: String(row.spec), alias: String(row.alias), names: JSON.parse(String(row.names)), isStatic: Boolean(row.is_static), resolvedPath: String(row.resolved_path) })
+const refFromRow = (row: Row): GraphRef & { id: number } => ({
+  id: Number(row.id),
+  path: String(row.path),
+  fromId: String(row.from_id),
+  kind: row.kind as GraphRef['kind'],
+  name: String(row.name),
+  qualifier: String(row.qualifier),
+  arity: Number(row.arity),
+  line: Number(row.line),
+})
+const importFromRow = (row: Row): FileImport => ({
+  path: String(row.path),
+  spec: String(row.spec),
+  alias: String(row.alias),
+  names: JSON.parse(String(row.names)),
+  isStatic: Boolean(row.is_static),
+  resolvedPath: String(row.resolved_path),
+})

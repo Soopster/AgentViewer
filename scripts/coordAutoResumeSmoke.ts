@@ -25,7 +25,9 @@ if (!phase) {
       })
     }
   }
-  console.log('Coordinator auto-resume smoke passed (adopting a dead host resumes a teammate that died between turns once, on the same task; one cut off mid-turn waits for a person and says why; the sweep, the env switch, the conversation setting and a task past its cap do not; r resets the count)')
+  console.log(
+    'Coordinator auto-resume smoke passed (adopting a dead host resumes a teammate that died between turns once, on the same task; one cut off mid-turn waits for a person and says why; the sweep, the env switch, the conversation setting and a task past its cap do not; r resets the count)',
+  )
 } else {
   process.chdir(process.argv[3]!)
   const { mock } = await (0, eval)('import("bun:test")')
@@ -36,7 +38,8 @@ if (!phase) {
       assert.equal(phase, 'crash', 'recovery must not create a second session')
       return { provider: 'codex', sessionId: 'persistent-reviewer', isPending: false }
     },
-    readViewSessionInfo: async (sessionId: string) => sessionId === 'persistent-reviewer' ? JSON.parse(readFileSync('native.json', 'utf8')) : { sessionId, provider: 'codex', cwd: process.cwd() },
+    readViewSessionInfo: async (sessionId: string) =>
+      sessionId === 'persistent-reviewer' ? JSON.parse(readFileSync('native.json', 'utf8')) : { sessionId, provider: 'codex', cwd: process.cwd() },
     readViewSessionRunning: () => ({ running: false, pendingPermissions: [], pendingPrompts: [] }),
     streamViewSessionTurn: async ({ sessionId }: { sessionId: string }) => {
       assert.equal(sessionId, 'persistent-reviewer')
@@ -45,7 +48,7 @@ if (!phase) {
     },
   }))
   const coord = await import('../lib/agentCoordination')
-  const settle = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
+  const settle = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
   const ledgerPath = () => execFileSync('find', ['.brumby-data', '-name', 'coordination.sqlite'], { encoding: 'utf8' }).trim().split('\n')[0]!
   async function until(predicate: () => boolean) {
     const deadline = Date.now() + 5000
@@ -86,10 +89,18 @@ if (!phase) {
     db.close()
     await coord.adoptOrphanedInteractiveHost('lead-chat', 'codex')
     await settle(600)
-    assert.equal(starts, 0, phase === 'adopt-capped' ? 'a task past its cap was resumed automatically again' : 'auto-resume ran with the conversation setting off')
+    assert.equal(
+      starts,
+      0,
+      phase === 'adopt-capped' ? 'a task past its cap was resumed automatically again' : 'auto-resume ran with the conversation setting off',
+    )
     assert.deepEqual(await coord.readInteractiveRecoveries(before.run.id), ['agent-1'])
     if (phase === 'adopt-capped') {
-      assert.deepEqual((await coord.readInteractiveCoordinator('lead-chat')).autoResumeExhausted, ['agent-1'], 'the panel is not told which teammate ran out of tries')
+      assert.deepEqual(
+        (await coord.readInteractiveCoordinator('lead-chat')).autoResumeExhausted,
+        ['agent-1'],
+        'the panel is not told which teammate ran out of tries',
+      )
       // A person resuming it is a fresh start for the count.
       await coord.resumeInteractiveAgent(await coord.sessionCoordinatorIdentity('lead-chat', 'codex'), 'agent-1')
       await until(() => starts === 1)
@@ -128,7 +139,7 @@ if (!phase) {
   const after = (await coord.readSessionCoordinator('lead-chat', 'codex'))!
   assert.equal(after.tasks.length, 1, 'resuming created a second task')
   assert.equal(after.tasks[0]!.id, before.tasks[0]!.id)
-  assert.equal(after.agents.filter(agent => agent.role === 'teammate').length, 1, 'resuming staffed a second teammate')
+  assert.equal(after.agents.filter((agent) => agent.role === 'teammate').length, 1, 'resuming staffed a second teammate')
   // Reading again (every poll adopts) must not start it a second time.
   await coord.adoptOrphanedInteractiveHost('lead-chat', 'codex')
   await coord.adoptOrphanedInteractiveHost('lead-chat', 'codex')
@@ -136,7 +147,11 @@ if (!phase) {
   assert.equal(starts, 1, 'a later read resumed the same teammate again')
   const { Database } = await (0, eval)('import("bun:sqlite")')
   const db = new Database(ledgerPath(), { readonly: true })
-  assert.equal((db.prepare('SELECT auto_resume_count AS tries FROM protocol_tasks').get() as { tries: number }).tries, 1, 'the automatic try was not counted on the task')
+  assert.equal(
+    (db.prepare('SELECT auto_resume_count AS tries FROM protocol_tasks').get() as { tries: number }).tries,
+    1,
+    'the automatic try was not counted on the task',
+  )
   db.close()
   process.exit(0)
 }

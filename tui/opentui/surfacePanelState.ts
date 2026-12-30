@@ -6,10 +6,7 @@
  * localStorage.
  */
 
-import {
-  isMultiInstanceSurface,
-  type RightPanelSurfaceKind,
-} from '../../lib/rightPanel'
+import { isMultiInstanceSurface, type RightPanelSurfaceKind } from '../../lib/rightPanel'
 
 export type TuiSurface = {
   id: string
@@ -44,13 +41,16 @@ export function closeSurface(state: SurfacePanelState, id: string): SurfacePanel
   if (index === -1) return state
   const surfaces = state.surfaces.filter((surface) => surface.id !== id)
   // Fall back to the neighbour on the left, matching every other tab strip.
-  const activeId = state.activeId === id ? surfaces[Math.max(0, index - 1)]?.id ?? null : state.activeId
+  const activeId = state.activeId === id ? (surfaces[Math.max(0, index - 1)]?.id ?? null) : state.activeId
   return { surfaces, activeId }
 }
 
 export function cycleSurface(state: SurfacePanelState, delta: number): SurfacePanelState {
   if (state.surfaces.length === 0) return state
-  const index = Math.max(0, state.surfaces.findIndex((surface) => surface.id === state.activeId))
+  const index = Math.max(
+    0,
+    state.surfaces.findIndex((surface) => surface.id === state.activeId),
+  )
   const next = (index + delta + state.surfaces.length) % state.surfaces.length
   return { ...state, activeId: state.surfaces[next]?.id ?? state.activeId }
 }

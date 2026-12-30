@@ -96,18 +96,19 @@ function goalFixture(patch: Partial<SessionGoal> = {}): SessionGoal {
 
 // ── Tokens and transcript reading ───────────────────────────────────────────
 {
-  const message = (type: 'user' | 'assistant', timestamp: string | undefined, tokens: number) => ({
-    type,
-    uuid: `${type}-${timestamp}-${tokens}`,
-    session_id: 's',
-    parent_tool_use_id: null,
-    ...(timestamp ? { timestamp } : {}),
-    message: {
-      role: type,
-      content: type === 'user' ? 'go' : 'working',
-      usage: { input_tokens: tokens, output_tokens: 0 },
-    },
-  }) as never
+  const message = (type: 'user' | 'assistant', timestamp: string | undefined, tokens: number) =>
+    ({
+      type,
+      uuid: `${type}-${timestamp}-${tokens}`,
+      session_id: 's',
+      parent_tool_use_id: null,
+      ...(timestamp ? { timestamp } : {}),
+      message: {
+        role: type,
+        content: type === 'user' ? 'go' : 'working',
+        usage: { input_tokens: tokens, output_tokens: 0 },
+      },
+    }) as never
   const messages = [
     message('assistant', '2026-01-01T00:00:01.000Z', 100),
     message('user', '2026-01-01T00:00:02.000Z', 999),
@@ -130,7 +131,7 @@ function goalFixture(patch: Partial<SessionGoal> = {}): SessionGoal {
   const goal = goalFixture({ continuations: 4 })
   const prompt = buildGoalContinuationPrompt(goal, 'Tests are still missing for the failure path.')
   assert(prompt.includes(goal.objective), 'the continuation carries the objective')
-  assert(prompt.includes('Continuation 5 of at most 25'), `the counter advances: ${prompt.split('\n').find(line => line.startsWith('Continuation'))}`)
+  assert(prompt.includes('Continuation 5 of at most 25'), `the counter advances: ${prompt.split('\n').find((line) => line.startsWith('Continuation'))}`)
   assert(prompt.includes('Tests are still missing'), 'the auditor note reaches the agent')
   assert(!buildGoalContinuationPrompt(goal, '').includes('Auditor note'), 'an empty note is left out')
 
@@ -170,10 +171,14 @@ function goalFixture(patch: Partial<SessionGoal> = {}): SessionGoal {
 // ── The strip ───────────────────────────────────────────────────────────────
 async function renderGoalStrip() {
   const setup = await testRender(
-    <box width="100%" height={1} flexDirection="column"><SessionGoalStrip goal={goalFixture()} theme={DARK_THEME} width={100} /></box>,
+    <box width="100%" height={1} flexDirection="column">
+      <SessionGoalStrip goal={goalFixture()} theme={DARK_THEME} width={100} />
+    </box>,
     { width: 100, height: 1 },
   )
-  await act(async () => { await setup.flush() })
+  await act(async () => {
+    await setup.flush()
+  })
   const frame = setup.captureCharFrame()
   assert(frame.includes('GOAL ACTIVE'), `the strip names the state:\n${frame}`)
   assert(frame.includes('Ship the login flow'), `the strip shows the objective:\n${frame}`)
@@ -186,11 +191,17 @@ async function renderGoalStrip() {
 async function renderErrorStrip() {
   const setup = await testRender(
     <box width="100%" height={1} flexDirection="column">
-      <SessionGoalStrip goal={goalFixture({ status: 'blocked', error: 'Auditor is unreachable', tokenBudget: null, tokensUsed: 900 })} theme={DARK_THEME} width={100} />
+      <SessionGoalStrip
+        goal={goalFixture({ status: 'blocked', error: 'Auditor is unreachable', tokenBudget: null, tokensUsed: 900 })}
+        theme={DARK_THEME}
+        width={100}
+      />
     </box>,
     { width: 100, height: 1 },
   )
-  await act(async () => { await setup.flush() })
+  await act(async () => {
+    await setup.flush()
+  })
   const frame = setup.captureCharFrame()
   assert(frame.includes('GOAL BLOCKED') && frame.includes('Auditor is unreachable'), `an error replaces the objective:\n${frame}`)
   assert(frame.includes('900 tok ·'), `an absent ceiling shows spend alone:\n${frame}`)
@@ -218,7 +229,9 @@ async function renderGoalOverlay(goal: SessionGoal | null, focus: 'objective' | 
     </box>,
     { width: 80, height: 30 },
   )
-  await act(async () => { await setup.flush() })
+  await act(async () => {
+    await setup.flush()
+  })
   return setup.captureCharFrame()
 }
 
@@ -241,7 +254,10 @@ async function renderGoalOverlay(goal: SessionGoal | null, focus: 'objective' | 
   assert(stopped.includes('^P resume'), `a stopped goal offers to run again:\n${stopped}`)
   // The dialog fits the screen it is drawn on, at the narrow end too.
   const narrow = await renderGoalOverlay(goalFixture(), 'objective')
-  assert(narrow.split('\n').every((line) => [...line].length <= 80), 'the dialog never overruns the screen')
+  assert(
+    narrow.split('\n').every((line) => [...line].length <= 80),
+    'the dialog never overruns the screen',
+  )
   console.log('The goal dialog starts, edits and clears, and says which keys do it.')
 }
 

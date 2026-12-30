@@ -88,7 +88,10 @@ function fail(message: string, code = 2): never {
 /** Standard output, or the --out file. */
 async function emit(text: string): Promise<void> {
   const out = option('out')
-  if (out === undefined) { process.stdout.write(text); return }
+  if (out === undefined) {
+    process.stdout.write(text)
+    return
+  }
   if (!out) fail('--out takes a file path')
   const target = path.resolve(process.env.BRUMBY_CALLER_CWD || process.cwd(), out)
   await writeFile(target, text, { mode: 0o600 })
@@ -101,21 +104,29 @@ async function refresh(force: boolean, quiet: boolean) {
   const show = !quiet && process.stderr.isTTY
   // For the web server, which shows it on the page.
   const progress = args.includes('--progress') ? setInterval(() => console.log(JSON.stringify(scanStatus())), 500) : undefined
-  const timer = show ? setInterval(() => {
-    const { done, total } = scanStatus()
-    if (total) process.stderr.write(`\rReading sessions ${done}/${total}…`)
-  }, 200) : null
+  const timer = show
+    ? setInterval(() => {
+        const { done, total } = scanStatus()
+        if (total) process.stderr.write(`\rReading sessions ${done}/${total}…`)
+      }, 200)
+    : null
   try {
     await scanArchive({ full: args.includes('--full') })
   } finally {
     clearInterval(progress)
-    if (timer) { clearInterval(timer); process.stderr.write('\r\x1b[K') }
+    if (timer) {
+      clearInterval(timer)
+      process.stderr.write('\r\x1b[K')
+    }
   }
 }
 
 async function main() {
   const command = args[0]
-  if (!command || command === 'help' || args.includes('--help')) { console.log(HELP); return }
+  if (!command || command === 'help' || args.includes('--help')) {
+    console.log(HELP)
+    return
+  }
   const provider = option('provider')
   if (provider !== undefined && !(INDEXABLE_PROVIDER_IDS as readonly string[]).includes(provider)) {
     fail(`--provider takes one of: ${INDEXABLE_PROVIDER_IDS.join(', ')}`)
@@ -146,10 +157,16 @@ async function main() {
   if (command === 'scan' || command === 'refresh') {
     await refresh(true, args.includes('--json'))
     const status = scanStatus()
-    if (args.includes('--progress')) { console.log(JSON.stringify(status)); return }
+    if (args.includes('--progress')) {
+      console.log(JSON.stringify(status))
+      return
+    }
     const records = Object.keys((await readArchive()).records).length
-    console.log(args.includes('--json') ? JSON.stringify({ read: status.done, onRecord: records, errors: status.errors })
-      : `Read ${status.done} changed sessions; ${records} on record${status.errors ? `; ${status.errors} unreadable` : ''}.`)
+    console.log(
+      args.includes('--json')
+        ? JSON.stringify({ read: status.done, onRecord: records, errors: status.errors })
+        : `Read ${status.done} changed sessions; ${records} on record${status.errors ? `; ${status.errors} unreadable` : ''}.`,
+    )
     return
   }
 
@@ -163,8 +180,13 @@ async function main() {
     const record = Object.values((await readArchive()).records).find((entry) => entry.sessionId === sessionId && entry.provider === provider)
     const target = args.includes('--public-gist') ? 'gist-public' : args.includes('--gist') ? 'gist' : args.includes('--file') ? 'file' : 'text'
     const result = await exportSession({
-      provider: provider as ArchiveRequest['provider'] & string, sessionId, providerInstanceId: record?.providerInstanceId,
-      title: record?.title, includeTools: !args.includes('--no-tools'), target, format,
+      provider: provider as ArchiveRequest['provider'] & string,
+      sessionId,
+      providerInstanceId: record?.providerInstanceId,
+      title: record?.title,
+      includeTools: !args.includes('--no-tools'),
+      target,
+      format,
     })
     await emit(result.content ?? `${result.location}\n`)
     if (result.redacted) console.error(`${result.redacted} secret(s) redacted`)
@@ -177,7 +199,11 @@ async function main() {
     if (sessionId && !provider) fail('--provider is required for a session')
     const request: ArchiveRequest = sessionId
       ? { report: 'session', session: { provider: provider as NonNullable<ArchiveRequest['session']>['provider'], sessionId } }
-      : { report: 'quality', range: (option('range') as ArchiveRange) || '30d', options: { template: option('template') || 'overview', focus: option('focus') || '' } }
+      : {
+          report: 'quality',
+          range: (option('range') as ArchiveRange) || '30d',
+          options: { template: option('template') || 'overview', focus: option('focus') || '' },
+        }
     const { id } = await generateArchiveInsight(request)
     const shown: ArchiveRequest = sessionId ? request : { report: 'quality', view: 'insights', options: { insight: id } }
     const records = Object.values((await readArchive()).records)
@@ -193,10 +219,17 @@ async function main() {
     const project = option('project')
     const root = project === undefined ? null : project || process.env.BRUMBY_CALLER_CWD || process.cwd()
     const minimum = Number(option('min-messages') || 0)
-    const rows = Object.values((await readArchive()).records).filter((record) => (record.endedAt ?? record.modified) >= since
-      && (!provider || record.provider === provider) && (!root || record.cwd?.startsWith(root))
-      && (!option('outcome') || record.health.outcome === option('outcome')) && (!option('grade') || record.health.grade === option('grade'))
-      && (!args.includes('--has-secret') || record.secrets.length > 0) && record.prompts + record.replies >= minimum)
+    const rows = Object.values((await readArchive()).records)
+      .filter(
+        (record) =>
+          (record.endedAt ?? record.modified) >= since &&
+          (!provider || record.provider === provider) &&
+          (!root || record.cwd?.startsWith(root)) &&
+          (!option('outcome') || record.health.outcome === option('outcome')) &&
+          (!option('grade') || record.health.grade === option('grade')) &&
+          (!args.includes('--has-secret') || record.secrets.length > 0) &&
+          record.prompts + record.replies >= minimum,
+      )
       .sort((a, b) => (b.endedAt ?? b.modified) - (a.endedAt ?? a.modified))
       .map((record) => ({ ...sessionRow(record), ...readAnnotations()[record.sessionId] }))
       .filter((row) => !option('label') || (row as { labels?: string[] }).labels?.includes(option('label')!))
@@ -206,8 +239,12 @@ async function main() {
 
   if (command === 'hour' || command === 'day' || command === 'digest') {
     await refresh(false, true)
-    const records = [...Object.values((await readArchive()).records), ...await importedUsageRecords()]
-    const documents = periodDocuments(applyProjectRules(records, await readProjectRules()), command, command === 'digest' ? [option('from') ?? '', option('to') ?? ''] : [args[1] ?? ''])
+    const records = [...Object.values((await readArchive()).records), ...(await importedUsageRecords())]
+    const documents = periodDocuments(
+      applyProjectRules(records, await readProjectRules()),
+      command,
+      command === 'digest' ? [option('from') ?? '', option('to') ?? ''] : [args[1] ?? ''],
+    )
     await emit(`${JSON.stringify(documents, null, 2)}\n`)
     return
   }
@@ -224,14 +261,23 @@ async function main() {
     const { sharedChat } = await import('../lib/archive/replica')
     const { readTrash } = await import('../lib/panels/trashStore')
     const trash = await readTrash()
-    const records = Object.values((await readArchive()).records).filter((record) => !trash[record.key] && (only ? record.sessionId === only
-      : (record.endedAt ?? record.modified) >= since && (!root || record.cwd?.startsWith(root))) && (!provider || record.provider === provider))
+    const records = Object.values((await readArchive()).records).filter(
+      (record) =>
+        !trash[record.key] &&
+        (only ? record.sessionId === only : (record.endedAt ?? record.modified) >= since && (!root || record.cwd?.startsWith(root))) &&
+        (!provider || record.provider === provider),
+    )
     if (only && !records.length) fail(`No session ${only} on record.`, 1)
     let unread = 0
     const lines: string[] = []
     for (const record of records) {
-      const messages = await listViewSessionMessages(record.sessionId, { offset: 0, limit: 100_000 }, record.provider, record.providerInstanceId).catch(() => null)
-      if (!messages) { unread += 1; continue }
+      const messages = await listViewSessionMessages(record.sessionId, { offset: 0, limit: 100_000 }, record.provider, record.providerInstanceId).catch(
+        () => null,
+      )
+      if (!messages) {
+        unread += 1
+        continue
+      }
       const { id: _id, source, ...chat } = sharedChat(record, messages)
       lines.push(`${JSON.stringify({ provider: source, sessionId: record.sessionId, project: record.cwd, ...chat })}\n`)
     }
@@ -262,7 +308,10 @@ async function main() {
     if (!id || !value.length) fail('--set takes id=value')
     options[id] = value.join('=')
   }
-  for (const id of ['group', 'metric']) { const value = option(id); if (value) options[id] = value }
+  for (const id of ['group', 'metric']) {
+    const value = option(id)
+    if (value) options[id] = value
+  }
   const state = await readArchive()
   const request: ArchiveRequest = {
     report,
@@ -279,7 +328,10 @@ async function main() {
   const stored = Object.values(state.records)
   const extras = await reportExtras(stored, request)
   const rules = await readProjectRules()
-  const records = applyProjectRules(applyCustomPricing(applyAutomatedPatterns([...stored, ...await importedUsageRecords()], await readAutomatedPatterns()), await readCustomPricing()), rules)
+  const records = applyProjectRules(
+    applyCustomPricing(applyAutomatedPatterns([...stored, ...(await importedUsageRecords())], await readAutomatedPatterns()), await readCustomPricing()),
+    rules,
+  )
   if (request.cwd) request.cwd = mappedFolder(request.cwd, rules)
   const spoken = await readLanguage()
   const document = translateReport(buildReport(records, request, { ...scanStatus(), finishedAt: state.finishedAt }, Date.now(), extras), spoken)
@@ -287,25 +339,41 @@ async function main() {
   if (statusline) {
     const since = rangeStart(range as ArchiveRange, Date.now())
     const sessions = Object.values(state.records).filter((record) => record.usage.length && (record.endedAt ?? 0) >= since).length
-    const tiles = document.blocks.flatMap((block) => block.kind === 'tiles' ? block.tiles : [])
+    const tiles = document.blocks.flatMap((block) => (block.kind === 'tiles' ? block.tiles : []))
     const value = (label: string) => tiles.find((tile) => tile.label === label)?.value ?? '0'
-    console.log(args.includes('--json') ? JSON.stringify({ range, cost: value('Total Cost'), input: value('Total Input'), output: value('Output Tokens'), sessions: String(sessions) })
-      : `${value('Total Cost')} ${range === '1d' ? 'today' : range} · ${value('Total Input')} in / ${value('Output Tokens')} out · ${sessions} sessions`)
+    console.log(
+      args.includes('--json')
+        ? JSON.stringify({ range, cost: value('Total Cost'), input: value('Total Input'), output: value('Output Tokens'), sessions: String(sessions) })
+        : `${value('Total Cost')} ${range === '1d' ? 'today' : range} · ${value('Total Input')} in / ${value('Output Tokens')} out · ${sessions} sessions`,
+    )
     return
   }
   const limit = Math.max(1, Number(option('limit') || (everything ? 1_000_000 : 40)) || 40)
   // `all` is every view of every report; the others are one view, except a dashboard CSV, which is every page.
-  const wanted = everything ? (Object.keys(REPORT_VIEWS) as ArchiveReportId[]).filter((id) => id !== 'session')
-    : report === 'dashboard' && !view && args.includes('--csv') ? [report] : []
+  const wanted = everything
+    ? (Object.keys(REPORT_VIEWS) as ArchiveReportId[]).filter((id) => id !== 'session')
+    : report === 'dashboard' && !view && args.includes('--csv')
+      ? [report]
+      : []
   const documents = wanted.length
-    ? await Promise.all(wanted.flatMap((id) => REPORT_VIEWS[id].map(async (entry) => {
-        const asked = { ...request, report: id, view: entry.id }
-        return translateReport(buildReport(records, asked, { ...scanStatus(), finishedAt: state.finishedAt }, Date.now(), await reportExtras(stored, asked)), spoken)
-      })))
+    ? await Promise.all(
+        wanted.flatMap((id) =>
+          REPORT_VIEWS[id].map(async (entry) => {
+            const asked = { ...request, report: id, view: entry.id }
+            return translateReport(
+              buildReport(records, asked, { ...scanStatus(), finishedAt: state.finishedAt }, Date.now(), await reportExtras(stored, asked)),
+              spoken,
+            )
+          }),
+        ),
+      )
     : [document]
   if (args.includes('--csv')) await emit(reportCsv(documents))
   else if (args.includes('--json')) await emit(`${JSON.stringify(everything ? documents : document, null, 2)}\n`)
   else await emit(documents.map((entry) => reportMarkdown(entry, limit)).join('\n'))
 }
 
-main().then(() => process.exit(0), (error) => fail(error instanceof Error ? error.message : String(error), 1))
+main().then(
+  () => process.exit(0),
+  (error) => fail(error instanceof Error ? error.message : String(error), 1),
+)

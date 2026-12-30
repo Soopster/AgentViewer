@@ -35,7 +35,9 @@ export function PiActivityWidget({ theme, width, height }: TuiPluginWidgetProps)
       <text fg={snapshot.stage === 'error' ? theme.red : theme.text} wrapMode="none">
         {snapshot.active ? `${icons.g('●')} ${snapshot.headline}` : snapshot.headline}
       </text>
-      <text fg={theme.dim} wrapMode="none">Pi may run npm with --legacy-peer-deps</text>
+      <text fg={theme.dim} wrapMode="none">
+        Pi may run npm with --legacy-peer-deps
+      </text>
       {events.map((event) => (
         <text key={event.id} fg={event.tone === 'error' ? theme.red : event.tone === 'success' ? theme.green : theme.dim} wrapMode="none">
           {event.message}

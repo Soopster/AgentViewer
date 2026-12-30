@@ -22,11 +22,7 @@ export const SPLIT_SHARE_MAX = 0.8
 export const SPLIT_SHARE_STEP = 0.05
 export const SPLIT_SHARE_EVEN = 0
 
-export function adjustSplitReaderShare(
-  current: number,
-  delta: number,
-  evenShare: number,
-): number {
+export function adjustSplitReaderShare(current: number, delta: number, evenShare: number): number {
   const base = current === SPLIT_SHARE_EVEN ? evenShare : current
   const next = Math.round((base + delta) * 100) / 100
   if (next <= SPLIT_SHARE_MIN) return SPLIT_SHARE_MIN
@@ -86,7 +82,7 @@ export const SPLIT_CHORD_HELP: SplitChordSection[] = [
       { keys: '<', label: 'shrink the focused pane', short: 'shrink' },
       { keys: '>', label: 'grow the focused pane', short: 'grow' },
       { keys: '=', label: 'even sizes', short: 'even' },
-      { keys: '+ · -', label: 'the grid\'s row split', hint: false },
+      { keys: '+ · -', label: "the grid's row split", hint: false },
       { keys: '[ · ]', label: 'shrink · grow the focused pane in its row or column', hint: false },
       { keys: 'm', label: 'zoom the focused window / restore the layout', hint: false },
       { keys: 't', label: 'make the focused window a tab of the one before', hint: false },
@@ -132,9 +128,9 @@ export const SPLIT_CHORD_HELP: SplitChordSection[] = [
 
 /** Flat set of prefix keys the help documents, for the anti-drift assertion. */
 export function documentedSplitChordKeys(): string[] {
-  return SPLIT_CHORD_HELP
-    .filter((section) => !section.title.includes('no ⌃B'))
-    .flatMap((section) => section.entries.flatMap((entry) => entry.keys.split(' · ')))
+  return SPLIT_CHORD_HELP.filter((section) => !section.title.includes('no ⌃B')).flatMap((section) =>
+    section.entries.flatMap((entry) => entry.keys.split(' · ')),
+  )
 }
 
 export function splitCommandKey(command: string, runningInsideTmux: boolean): string {
@@ -248,9 +244,7 @@ export function transcriptSessionKey(session: Pick<Session, 'sessionId' | 'provi
   return sessionIdentityKey(session)
 }
 
-export type CoordinationTranscriptTarget =
-  | { kind: 'unreadable'; reason: string }
-  | { kind: 'open'; sessionKey: string; session: Session; indexed: boolean }
+export type CoordinationTranscriptTarget = { kind: 'unreadable'; reason: string } | { kind: 'open'; sessionKey: string; session: Session; indexed: boolean }
 
 /**
  * Resolve a coordinator agent to the transcript session the reader should
@@ -321,9 +315,9 @@ export function planTeammateWatch<T extends { sessionKey: string }>({
   currentCount: number
   maxPanes: number
 }): { watched: T[]; pins: string[]; count: number; skipped: number } {
-  const eligible = targets.filter((target, index) =>
-    target.sessionKey !== selectedSessionKey
-    && targets.findIndex((other) => other.sessionKey === target.sessionKey) === index)
+  const eligible = targets.filter(
+    (target, index) => target.sessionKey !== selectedSessionKey && targets.findIndex((other) => other.sessionKey === target.sessionKey) === index,
+  )
   // The selected session's own window stays, first: watching a team keeps
   // the lead's chat on screen beside it.
   const lead = selectedSessionKey && currentPins.slice(0, currentCount).includes(selectedSessionKey) ? [selectedSessionKey] : []
@@ -337,11 +331,7 @@ export function planTeammateWatch<T extends { sessionKey: string }>({
   }
 }
 
-export function resolveSelectedSessionIndex<S>(
-  selectedSessionKey: string | null,
-  sessions: readonly S[],
-  keyOf: (session: S) => string,
-): number {
+export function resolveSelectedSessionIndex<S>(selectedSessionKey: string | null, sessions: readonly S[], keyOf: (session: S) => string): number {
   if (sessions.length === 0) return -1
   if (!selectedSessionKey) return 0
   return sessions.findIndex((session) => keyOf(session) === selectedSessionKey)
@@ -400,9 +390,7 @@ export function resolveComposerTargetSession({
     // function can produce. Look the target up in the full session list too,
     // so the ordinary case still resolves, and refuse rather than guess when
     // it genuinely cannot be found.
-    return openTabSessions.find((tab) => keyOf(tab) === paneTargetKey)
-      ?? sessions.find((session) => keyOf(session) === paneTargetKey)
-      ?? null
+    return openTabSessions.find((tab) => keyOf(tab) === paneTargetKey) ?? sessions.find((session) => keyOf(session) === paneTargetKey) ?? null
   }
 
   // Running status never changes the destination of a user-authored message.
@@ -433,10 +421,6 @@ export async function runComposerSessionPreparation({
   loadDetail: () => Promise<unknown>
   loadAffordances: () => Promise<unknown>
 }): Promise<void> {
-  await Promise.all([
-    refreshSessions(),
-    prewarmRuntime(),
-    loadDetail(),
-  ])
+  await Promise.all([refreshSessions(), prewarmRuntime(), loadDetail()])
   await loadAffordances()
 }

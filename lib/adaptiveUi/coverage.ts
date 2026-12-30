@@ -17,22 +17,30 @@ const isEmpty = (value: unknown) => value === undefined || value === null || val
 
 export function ruleCoverage(rule: CardRule, calls: readonly CardRuleContext[]): RuleCoverage {
   const paths = ruleBindingPaths(rule)
-  const readsJson = paths.some(path => path.startsWith('result.json'))
-  const bindings = paths.map(path => {
+  const readsJson = paths.some((path) => path.startsWith('result.json'))
+  const bindings = paths.map((path) => {
     // A call with no result yet says nothing about result.* bindings.
-    const relevant = calls.filter(call => !path.startsWith('result.') || call.result)
-    return { path, checked: relevant.length, empty: relevant.filter(call => isEmpty(evaluateBinding(path, call))).length }
+    const relevant = calls.filter((call) => !path.startsWith('result.') || call.result)
+    return { path, checked: relevant.length, empty: relevant.filter((call) => isEmpty(evaluateBinding(path, call))).length }
   })
-  const withResult = calls.filter(call => call.result)
-  const notJson = readsJson ? withResult.filter(call => isEmpty(evaluateBinding('result.json', call))).length : 0
+  const withResult = calls.filter((call) => call.result)
+  const notJson = readsJson ? withResult.filter((call) => isEmpty(evaluateBinding('result.json', call))).length : 0
   const warnings: string[] = []
-  if (readsJson && withResult.length && notJson === withResult.length) warnings.push(`the result is not JSON in ${notJson === 1 ? 'the sample' : `all ${notJson} samples`}, so every result.json field reads empty: use result.text`)
+  if (readsJson && withResult.length && notJson === withResult.length)
+    warnings.push(
+      `the result is not JSON in ${notJson === 1 ? 'the sample' : `all ${notJson} samples`}, so every result.json field reads empty: use result.text`,
+    )
   else if (notJson) warnings.push(`the result is not JSON in ${notJson} of ${withResult.length} samples`)
-  if (!(readsJson && notJson === withResult.length)) for (const binding of [...bindings].sort((a, b) => b.empty / (b.checked || 1) - a.empty / (a.checked || 1))) if (binding.checked && binding.empty) warnings.push(`${binding.path} is empty in ${binding.empty} of ${binding.checked} samples`)
+  if (!(readsJson && notJson === withResult.length))
+    for (const binding of [...bindings].sort((a, b) => b.empty / (b.checked || 1) - a.empty / (a.checked || 1)))
+      if (binding.checked && binding.empty) warnings.push(`${binding.path} is empty in ${binding.empty} of ${binding.checked} samples`)
   return { calls: calls.length, bindings, notJson, warnings }
 }
 
 /** The calls a rule's stored samples stand for. */
 export function sampleCalls(rule: CardRule): CardRuleContext[] {
-  return (rule.samples ?? []).map(sample => ({ tool: { name: rule.match.tool.replace(/\*/g, 'x'), input: sample.input }, ...(sample.result ? { result: { text: sample.result.text, isError: sample.result.isError === true } } : {}) }))
+  return (rule.samples ?? []).map((sample) => ({
+    tool: { name: rule.match.tool.replace(/\*/g, 'x'), input: sample.input },
+    ...(sample.result ? { result: { text: sample.result.text, isError: sample.result.isError === true } } : {}),
+  }))
 }

@@ -85,20 +85,31 @@ const SCHEDULED_EVERY_MS = 4
 export const act: typeof reactAct = ((callback: Parameters<typeof reactAct>[0]) => {
   const running = setInterval(runScheduled, SCHEDULED_EVERY_MS)
   const result = reactAct(callback as never) as unknown
-  if (!result || typeof (result as PromiseLike<unknown>).then !== 'function') { clearInterval(running); return result }
+  if (!result || typeof (result as PromiseLike<unknown>).then !== 'function') {
+    clearInterval(running)
+    return result
+  }
   // React's act hands back a bare thenable whose `then` returns nothing, so it is wrapped in a real promise.
-  return new Promise((resolve, reject) => (result as PromiseLike<unknown>).then(resolve, reject)).finally(() => clearInterval(running)).then(async (value) => {
-    if (latestSetup) await settleScreen(latestSetup)
-    return value
-  })
+  return new Promise((resolve, reject) => (result as PromiseLike<unknown>).then(resolve, reject))
+    .finally(() => clearInterval(running))
+    .then(async (value) => {
+      if (latestSetup) await settleScreen(latestSetup)
+      return value
+    })
 }) as typeof reactAct
 
 export async function testRender(...args: Parameters<typeof upstreamTestRender>) {
   const setup = await upstreamTestRender(...args)
   latestSetup = setup
   const { flush, renderOnce, captureCharFrame } = setup
-  setup.flush = async (...flushArgs) => { await flush(...flushArgs); await untilDrained(captureCharFrame) }
-  setup.renderOnce = async () => { await renderOnce(); await untilDrained(captureCharFrame) }
+  setup.flush = async (...flushArgs) => {
+    await flush(...flushArgs)
+    await untilDrained(captureCharFrame)
+  }
+  setup.renderOnce = async () => {
+    await renderOnce()
+    await untilDrained(captureCharFrame)
+  }
   return setup
 }
 
@@ -112,18 +123,25 @@ export async function watchCells(setup: TestSetup, ms: number): Promise<{ frames
   const write = session.write.bind(session)
   const written: string[] = []
   let frames = 0
-  const count = () => { frames += 1 }
+  const count = () => {
+    frames += 1
+  }
   await settleScreen(setup)
   await new Promise((resolve) => setTimeout(resolve, 60))
-  session.write = (bytes) => { written.push(new TextDecoder().decode(bytes)); return write(bytes) }
+  session.write = (bytes) => {
+    written.push(new TextDecoder().decode(bytes))
+    return write(bytes)
+  }
   setup.renderer.on('frame', count)
   await new Promise((resolve) => setTimeout(resolve, ms))
   setup.renderer.off('frame', count)
   session.write = write
-  const runs = written.flatMap((bytes) => bytes.split(/(?=\x1b\[\d+;\d+H)/).flatMap((run) => {
-    const at = /^\x1b\[(\d+);(\d+)H/.exec(run)
-    return at ? [{ x: Number(at[2]) - 1, y: Number(at[1]) - 1, text: run.replace(/\x1b(?:\[[\d;]*[Hm]|8)/g, '') }] : []
-  }))
+  const runs = written.flatMap((bytes) =>
+    bytes.split(/(?=\x1b\[\d+;\d+H)/).flatMap((run) => {
+      const at = /^\x1b\[(\d+);(\d+)H/.exec(run)
+      return at ? [{ x: Number(at[2]) - 1, y: Number(at[1]) - 1, text: run.replace(/\x1b(?:\[[\d;]*[Hm]|8)/g, '') }] : []
+    }),
+  )
   return { frames, runs }
 }
 

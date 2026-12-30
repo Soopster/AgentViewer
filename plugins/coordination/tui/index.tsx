@@ -23,7 +23,9 @@ function ControlCenterSurface({ services, theme, width, height, placement, regis
       initialRunId={coordination.initialRunId}
       onOpenSession={coordination.openAgentSession}
       onWatchRun={coordination.watchRun}
-      onNewRun={() => { runCommand('coord-start') }}
+      onNewRun={() => {
+        runCommand('coord-start')
+      }}
       onClose={close}
       onNotice={services.notices?.show ?? NO_NOTICES}
       onCopyJoinCommand={coordination.copyJoinCommand}
@@ -53,18 +55,22 @@ function TeammatesSurface({ services, theme, width, height, placement, registerK
 }
 
 function PlaybooksSurface({ services, useState, theme, width, height, placement, registerKeys, close, detach }: TuiPluginViewProps) {
-  return <PlaybookManagerPopover
-    key={services.repository!.cwd}
-    service={services.playbooks!}
-    useState={useState}
-    cwd={services.repository!.cwd}
-    theme={theme} width={width} height={height}
-    docked={placement !== 'overlay'}
-    onClose={close}
-    onNotice={services.notices?.show ?? NO_NOTICES}
-    onKeyHandlerReady={registerKeys}
-    {...(detach ? { onDetach: detach } : {})}
-  />
+  return (
+    <PlaybookManagerPopover
+      key={services.repository!.cwd}
+      service={services.playbooks!}
+      useState={useState}
+      cwd={services.repository!.cwd}
+      theme={theme}
+      width={width}
+      height={height}
+      docked={placement !== 'overlay'}
+      onClose={close}
+      onNotice={services.notices?.show ?? NO_NOTICES}
+      onKeyHandlerReady={registerKeys}
+      {...(detach ? { onDetach: detach } : {})}
+    />
+  )
 }
 
 export const module: PluginViewModule<TuiPluginView> = {
@@ -72,4 +78,3 @@ export const module: PluginViewModule<TuiPluginView> = {
   pluginId: 'coordination',
   views: { coordination: ControlCenterSurface, teammates: TeammatesSurface, playbooks: PlaybooksSurface, 'new-workflow': NewWorkflowSurface },
 }
-

@@ -11,17 +11,38 @@ export type CoordinatorMachineRef = { name: string; baseUrl: string }
 
 export type CoordinatorSidebarEntry =
   | { type: 'machine'; key: string; machine: CoordinatorMachineRef; agentCount: number; error: string | null }
-  | { type: 'run'; key: string; runId: string; run: ProtocolRun; agentCount: number; machine?: CoordinatorMachineRef
+  | {
+      type: 'run'
+      key: string
+      runId: string
+      run: ProtocolRun
+      agentCount: number
+      machine?: CoordinatorMachineRef
       /** A finished run with nobody waiting on the user starts folded; a click or `e` changes it. */
-      defaultFolded: boolean; folded: boolean }
+      defaultFolded: boolean
+      folded: boolean
+    }
   | { type: 'group'; key: string; label: string; count: number }
   /** Today / Yesterday / … over runs by when they started, as the sessions rail buckets sessions. */
   | { type: 'date'; key: string; label: string; count: number; defaultFolded: boolean; folded: boolean }
-  | { type: 'agent'; key: string; runId: string; agent: ProtocolAgent; isLast: boolean; taskTitle: string | null; state: CoordinatorPickerState; machine?: CoordinatorMachineRef }
+  | {
+      type: 'agent'
+      key: string
+      runId: string
+      agent: ProtocolAgent
+      isLast: boolean
+      taskTitle: string | null
+      state: CoordinatorPickerState
+      machine?: CoordinatorMachineRef
+    }
 
 /** The labels of the agent-state filter. */
 export const COORDINATOR_FILTER_LABELS: Record<CoordinatorPickerFilter, string> = {
-  all: 'All', blocked: 'Needs you', working: 'Working', done: 'To review', idle: 'Idle',
+  all: 'All',
+  blocked: 'Needs you',
+  working: 'Working',
+  done: 'To review',
+  idle: 'Idle',
 }
 
 /** Sidebar analogue of buildSidebarEntries: one header per run, lead first then
@@ -85,9 +106,10 @@ function shapeEntries(
   foldToggles: ReadonlySet<string>,
   now = new Date(),
 ): CoordinatorSidebarEntry[] {
-  const lifted = filter === 'all'
-    ? entries.filter((entry): entry is Extract<CoordinatorSidebarEntry, { type: 'agent' }> => entry.type === 'agent' && entry.state === 'blocked')
-    : []
+  const lifted =
+    filter === 'all'
+      ? entries.filter((entry): entry is Extract<CoordinatorSidebarEntry, { type: 'agent' }> => entry.type === 'agent' && entry.state === 'blocked')
+      : []
   const liftedKeys = new Set(lifted.map((entry) => entry.key))
   const searching = Boolean(query.trim())
   const isFolded = (key: string, byDefault: boolean) => !searching && (foldToggles.has(key) ? !byDefault : byDefault)
@@ -160,20 +182,18 @@ function buildRunEntries(
     const agents = snapshot?.agents ?? []
     const tasksById = new Map((snapshot?.tasks ?? []).map((task) => [task.id, task]))
     const reviewed = snapshot ? reviewedFor(snapshot) : []
-    const ordered = [
-      ...agents.filter((agent) => agent.role === 'lead'),
-      ...agents.filter((agent) => agent.role !== 'lead'),
-    ]
+    const ordered = [...agents.filter((agent) => agent.role === 'lead'), ...agents.filter((agent) => agent.role !== 'lead')]
     const attention = snapshot ? coordinatorAttention(snapshot) : []
     const stated = ordered.map((agent) => ({
       agent,
-      state: snapshot ? coordinatorPickerState(agent, snapshot, reviewed, attention) : 'unknown' as const,
+      state: snapshot ? coordinatorPickerState(agent, snapshot, reviewed, attention) : ('unknown' as const),
     }))
     const taskTitleOf = (agent: ProtocolAgent) => (agent.taskId ? tasksById.get(agent.taskId)?.title : undefined) ?? null
     const byState = filter === 'all' ? stated : stated.filter((entry) => entry.state === filter)
     const titleMatches = !needle || run.prompt.toLowerCase().includes(needle)
-    const visible = titleMatches ? byState : byState.filter(({ agent }) =>
-      agent.name.toLowerCase().includes(needle) || (taskTitleOf(agent) ?? '').toLowerCase().includes(needle))
+    const visible = titleMatches
+      ? byState
+      : byState.filter(({ agent }) => agent.name.toLowerCase().includes(needle) || (taskTitleOf(agent) ?? '').toLowerCase().includes(needle))
     // A filtered list is a list of agents, as herdr's picker is; a run with
     // none of them is noise between the ones that matter. A search keeps a run
     // whose title matches even when it has no agents to show.
@@ -181,7 +201,16 @@ function buildRunEntries(
     if (needle && !titleMatches && visible.length === 0) continue
     // Anyone waiting in a folded run is still listed: NEEDS YOU lifts them out of it.
     const defaultFolded = ENDED_RUN_STATUSES.has(run.status) || Date.now() - (Date.parse(run.updatedAt) || 0) > STALE_RUN_MS
-    entries.push({ type: 'run', key: `run:${scope}${run.id}`, runId: run.id, run, agentCount: stated.length, defaultFolded, folded: defaultFolded, ...(machine ? { machine } : {}) })
+    entries.push({
+      type: 'run',
+      key: `run:${scope}${run.id}`,
+      runId: run.id,
+      run,
+      agentCount: stated.length,
+      defaultFolded,
+      folded: defaultFolded,
+      ...(machine ? { machine } : {}),
+    })
     visible.forEach(({ agent, state }, index) => {
       entries.push({
         type: 'agent',

@@ -4,7 +4,7 @@ import { useDistinctState } from '../../useDistinctState'
 import { threadDocument } from '../../threadDocument'
 import type { ViewSpec } from '../../../viewSpec'
 import type { RefObject } from 'react'
-import React, { useMemo,  } from 'react'
+import React, { useMemo } from 'react'
 import { buildTaskActiveForms, formatTranscriptCard, type TuiTranscriptCard } from '../../../format'
 import { stripToolCallBlocks, type ThreadedMessage } from '../../../../lib/threading'
 import { buildTaskRegistry } from '../../../../lib/taskRegistry'
@@ -23,7 +23,7 @@ export type UseTaskPanelMessagesGroupContext = {
   transcriptSession: Session | null
   density: TuiDensity
   showToolCalls: boolean
-  bridgeTranscriptEntries: { kind: 'sent' | 'reply'; text: string; timestamp: string; }[]
+  bridgeTranscriptEntries: { kind: 'sent' | 'reply'; text: string; timestamp: string }[]
   selectedSessionTarget: Session | null
   liveTranscriptBaselineRef: React.RefObject<Map<string, LiveTurnBaseline>>
   transcriptView: TuiTranscriptView
@@ -44,9 +44,9 @@ export function createTaskMessageMerge(persisted: ThreadedMessage[]) {
     }
     if (!persisted.length) return live
     if (ids.length !== live.length || live.some((message, i) => message.uuid !== ids[i])) {
-      ids = live.map(message => message.uuid)
+      ids = live.map((message) => message.uuid)
       const seen = new Set(ids)
-      const filtered = persisted.filter(message => !seen.has(message.uuid))
+      const filtered = persisted.filter((message) => !seen.has(message.uuid))
       remaining = filtered.length === persisted.length ? persisted : filtered
     }
     return live.concat(remaining)
@@ -55,16 +55,23 @@ export function createTaskMessageMerge(persisted: ThreadedMessage[]) {
 
 export function useTaskPanelMessagesGroup(ctx: UseTaskPanelMessagesGroupContext) {
   const {
-    sessionDetail, liveTranscriptMessagesForSession, liveOverlay, transcriptSession, density, showToolCalls,
-    bridgeTranscriptEntries, selectedSessionTarget, liveTranscriptBaselineRef, viewSpec,
+    sessionDetail,
+    liveTranscriptMessagesForSession,
+    liveOverlay,
+    transcriptSession,
+    density,
+    showToolCalls,
+    bridgeTranscriptEntries,
+    selectedSessionTarget,
+    liveTranscriptBaselineRef,
+    viewSpec,
   } = ctx
 
   const source = sessionDetail && threadDocument(sessionDetail)
   // Merge live replacements first, including those whose persisted rows
   // have no task blocks. Keep the original ordering for the task worker.
   const mergeTasks = useMemo(() => createTaskMessageMerge(source?.taskRows() ?? []), [source])
-  const taskSnapshot = useMemo(() => mergeTasks(liveTranscriptMessagesForSession),
-    [mergeTasks, liveTranscriptMessagesForSession])
+  const taskSnapshot = useMemo(() => mergeTasks(liveTranscriptMessagesForSession), [mergeTasks, liveTranscriptMessagesForSession])
   const readPanelMessages = useMemo(() => {
     let merged: WeakRef<ThreadedMessage[]> | undefined
     return () => {
@@ -75,10 +82,7 @@ export function useTaskPanelMessagesGroup(ctx: UseTaskPanelMessagesGroupContext)
       return rows
     }
   }, [source, liveTranscriptMessagesForSession])
-  const liveAssistantTextCardVisible = useMemo(
-    () => liveTranscriptMessagesForSession.some(isLiveAssistantTextMessage),
-    [liveTranscriptMessagesForSession],
-  )
+  const liveAssistantTextCardVisible = useMemo(() => liveTranscriptMessagesForSession.some(isLiveAssistantTextMessage), [liveTranscriptMessagesForSession])
 
   // Card formatting runs in the threading worker. The worker client keeps only
   // the most recent card variant; if it has been evicted, this render path can
@@ -96,26 +100,30 @@ export function useTaskPanelMessagesGroup(ctx: UseTaskPanelMessagesGroupContext)
   // sessions above SYNC_FORMAT_CARD_LIMIT, where the main-thread fallback is
   // skipped.
   const [workerCardCacheVersion, setWorkerCardCacheVersion] = useDistinctState(0)
-  const baseTranscriptCards = useMemo(() => runBaseTranscriptCards({
-    transcriptSession, sessionDetail, density, showToolCalls,
-  }), [density, sessionDetail, transcriptSession, showToolCalls, workerCardCacheVersion])
+  const baseTranscriptCards = useMemo(
+    () =>
+      runBaseTranscriptCards({
+        transcriptSession,
+        sessionDetail,
+        density,
+        showToolCalls,
+      }),
+    [density, sessionDetail, transcriptSession, showToolCalls, workerCardCacheVersion],
+  )
 
   // ── Task context for live cards — stable across streaming deltas ───────────
   // The worker already projected task blocks from cold history.
   const hasTranscriptOverlay = liveTranscriptMessagesForSession.length > 0 || bridgeTranscriptEntries.length > 0
   const baseTaskContext = useMemo(() => {
-    if (!source || !hasTranscriptOverlay) return { activeForms: new Map() as ReturnType<typeof buildTaskActiveForms>, taskRegistry: new Map() as ReturnType<typeof buildTaskRegistry> }
-    const filtered = showToolCalls
-      ? source.taskRows()
-      : stripToolCallBlocks(source.taskRows())
+    if (!source || !hasTranscriptOverlay)
+      return { activeForms: new Map() as ReturnType<typeof buildTaskActiveForms>, taskRegistry: new Map() as ReturnType<typeof buildTaskRegistry> }
+    const filtered = showToolCalls ? source.taskRows() : stripToolCallBlocks(source.taskRows())
     return {
       activeForms: buildTaskActiveForms(filtered),
       taskRegistry: buildTaskRegistry(filtered),
     }
   }, [source, hasTranscriptOverlay, showToolCalls])
-  const liveTurnStartedAt = selectedSessionTarget
-    ? liveTranscriptBaselineRef.current.get(sessionKey(selectedSessionTarget))?.startedAt
-    : undefined
+  const liveTurnStartedAt = selectedSessionTarget ? liveTranscriptBaselineRef.current.get(sessionKey(selectedSessionTarget))?.startedAt : undefined
 
   // Bridge entries change rarely compared with streamed assistant deltas.
   // Format and interleave them with the persisted transcript separately so a
@@ -135,35 +143,53 @@ export function useTaskPanelMessagesGroup(ctx: UseTaskPanelMessagesGroupContext)
         key: `bridge:${i}`,
       }
     })
-    return [...baseTranscriptCards, ...bridgeCards]
-      .sort((a, b) => (a.timestampMs ?? 0) - (b.timestampMs ?? 0))
+    return [...baseTranscriptCards, ...bridgeCards].sort((a, b) => (a.timestampMs ?? 0) - (b.timestampMs ?? 0))
   }, [baseTaskContext, baseTranscriptCards, bridgeTranscriptEntries, density])
 
   const hasLiveRows = liveTranscriptMessagesForSession.length > 0
   const latestBaseAndBridgeTimestamp = useMemo(
-    () => !hasLiveRows ? 0 : baseAndBridgeTranscriptCards.reduce(
-      (latest, card) => Math.max(latest, card.timestampMs ?? 0),
-      0,
-    ),
+    () => (!hasLiveRows ? 0 : baseAndBridgeTranscriptCards.reduce((latest, card) => Math.max(latest, card.timestampMs ?? 0), 0)),
     [hasLiveRows, baseAndBridgeTranscriptCards],
   )
 
   // ── Live overlay — O(N_live) per delta, base cards always cache-hit ────────
-  const transcriptCards = useMemo(() => runTranscriptCards({
-    liveTranscriptMessagesForSession, liveOverlay, baseAndBridgeTranscriptCards, showToolCalls,
-    liveTurnStartedAt, latestBaseAndBridgeTimestamp, density, baseTaskContext,
-  }), [baseAndBridgeTranscriptCards, baseTaskContext, density, latestBaseAndBridgeTimestamp, liveOverlay, liveTranscriptMessagesForSession, liveTurnStartedAt, showToolCalls])
+  const transcriptCards = useMemo(
+    () =>
+      runTranscriptCards({
+        liveTranscriptMessagesForSession,
+        liveOverlay,
+        baseAndBridgeTranscriptCards,
+        showToolCalls,
+        liveTurnStartedAt,
+        latestBaseAndBridgeTimestamp,
+        density,
+        baseTaskContext,
+      }),
+    [
+      baseAndBridgeTranscriptCards,
+      baseTaskContext,
+      density,
+      latestBaseAndBridgeTimestamp,
+      liveOverlay,
+      liveTranscriptMessagesForSession,
+      liveTurnStartedAt,
+      showToolCalls,
+    ],
+  )
 
   // Continue is prose-only. Stream mirrors native agent CLIs: conversation plus
   // compact operational rows, while low-level system bookkeeping stays hidden.
   const groupedToolView = viewSpec.toolGrouping !== 'none'
-  const visibleTranscriptCards = useMemo(
-    () => visibleCardsForTranscriptView(transcriptCards, viewSpec),
-    [transcriptCards, viewSpec],
-  )
+  const visibleTranscriptCards = useMemo(() => visibleCardsForTranscriptView(transcriptCards, viewSpec), [transcriptCards, viewSpec])
 
   return {
-    readPanelMessages, taskSnapshot, liveAssistantTextCardVisible, setWorkerCardCacheVersion,
-    baseAndBridgeTranscriptCards, transcriptCards, groupedToolView, visibleTranscriptCards,
+    readPanelMessages,
+    taskSnapshot,
+    liveAssistantTextCardVisible,
+    setWorkerCardCacheVersion,
+    baseAndBridgeTranscriptCards,
+    transcriptCards,
+    groupedToolView,
+    visibleTranscriptCards,
   }
 }

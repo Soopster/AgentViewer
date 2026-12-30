@@ -20,9 +20,5 @@ export const composer: ProviderComposerConfig = {
   tuiAccentKey: 'violet',
   welcomeTitle: '✻ Welcome to Claude Code',
   welcomeSubtitle: '/help for help · /status for your setup · /model to change model',
-  welcomeBullets: [
-    'find where API errors are logged',
-    'refactor this component to use hooks',
-    'summarise the diff on this branch',
-  ],
+  welcomeBullets: ['find where API errors are logged', 'refactor this component to use hooks', 'summarise the diff on this branch'],
 }

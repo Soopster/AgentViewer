@@ -14,7 +14,9 @@ import { skillsContext } from '../lib/skills-manager/roots'
 
 const home = mkdtempSync(path.join(tmpdir(), 'pstack-smoke-'))
 process.env.BRUMBY_PSTACK_CONFIG = path.join(home, 'pstack.json')
-const check = async (seat: { model?: string }) => { if (seat.model === 'nope') throw new Error('Model nope is not advertised') }
+const check = async (seat: { model?: string }) => {
+  if (seat.model === 'nope') throw new Error('Model nope is not advertised')
+}
 try {
   // Library: every playbook and principle poteto-mode names must be shipped.
   const skills = listPstackSkills()
@@ -22,11 +24,15 @@ try {
   assert(!skills.includes('setup-pstack') && !skills.includes('statechart'), 'excluded skills are not shipped')
   assert(existsSync(path.join(pstackDir(), 'adapter.md')) && existsSync(path.join(pstackDir(), 'vendor', 'LICENSE')), 'adapter and licence ship')
   const poteto = readFileSync(pstackSkillFile('poteto-mode'), 'utf8')
-  for (const [, file] of poteto.matchAll(/`(playbooks\/[a-z-]+\.md)`/g)) if (!file!.includes('<')) assert(existsSync(path.join(pstackSkillsDir(), 'poteto-mode', file!)), file)
+  for (const [, file] of poteto.matchAll(/`(playbooks\/[a-z-]+\.md)`/g))
+    if (!file!.includes('<')) assert(existsSync(path.join(pstackSkillsDir(), 'poteto-mode', file!)), file)
 
   // Slash menu lists it, but it is never handled locally: the message must reach the send path.
   for (const renderer of ['web', 'tui'] as const) {
-    assert(listPluginComposerSlashCommands(renderer, 'codex').some(item => item.command === '/pstack'), `${renderer} lists /pstack`)
+    assert(
+      listPluginComposerSlashCommands(renderer, 'codex').some((item) => item.command === '/pstack'),
+      `${renderer} lists /pstack`,
+    )
     assert.equal(matchPluginComposerSlashCommand('/pstack fix it', renderer, 'codex'), undefined)
   }
 
@@ -38,7 +44,10 @@ try {
   await savePstackRole(home, 'bug-fix', 'codex gpt-5.4 high', check)
   const saved = await savePstackRole(home, 'arena runners', 'claude opus, codex nope', check)
   assert.equal(saved.roles['bug-fix'], 'codex gpt-5.4 high')
-  assert.deepEqual(saved.problems.map(item => item.role), ['arena runners'])
+  assert.deepEqual(
+    saved.problems.map((item) => item.role),
+    ['arena runners'],
+  )
   const table = formatRoleTable(saved.roles, saved.problems)
   assert(table.includes('bug-fix: codex gpt-5.4 high') && !table.includes('arena runners: claude') && table.includes('NOT applied'))
   await assert.rejects(savePstackRole(home, 'bug-fix', 'nope x', check), /unknown provider/)
@@ -68,8 +77,13 @@ try {
   // Skills Manager sees the bundle as a read-only library copy source, loaded by no provider.
   const context = await skillsContext()
   const snapshot = await createSkillsManager(async () => ({ ...context, home, environment: {}, instances: [], dataDir: path.join(home, 'data') })).scan(home)
-  const root = snapshot.roots.find(item => item.label === 'pstack (bundled)')
-  assert(root && !root.writable && root.consumers.every(label => label.includes('not loaded by providers')), JSON.stringify(root))
-  assert(snapshot.skills.some(item => item.rootId === root.id && item.name === 'poteto-mode'), 'bundled skills are listed')
+  const root = snapshot.roots.find((item) => item.label === 'pstack (bundled)')
+  assert(root && !root.writable && root.consumers.every((label) => label.includes('not loaded by providers')), JSON.stringify(root))
+  assert(
+    snapshot.skills.some((item) => item.rootId === root.id && item.name === 'poteto-mode'),
+    'bundled skills are listed',
+  )
   console.log(`pstackSmoke ok (${skills.length} skills)`)
-} finally { rmSync(home, { recursive: true, force: true }) }
+} finally {
+  rmSync(home, { recursive: true, force: true })
+}

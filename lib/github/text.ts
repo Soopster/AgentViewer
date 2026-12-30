@@ -10,7 +10,10 @@ const ANSI = /\u001b(?:\[[0-?]*[ -/]*[@-~]|\][^\u0007\u001b]*(?:\u0007|\u001b\\)
 const CONTROL = /[\u0000-\u0008\u000b-\u001f\u007f‪-‮⁦-⁩]/g
 
 export function scrubGithubText(value: unknown): string {
-  return String(value ?? '').replace(ANSI, '').replace(/\r\n?/g, '\n').replace(CONTROL, '')
+  return String(value ?? '')
+    .replace(ANSI, '')
+    .replace(/\r\n?/g, '\n')
+    .replace(CONTROL, '')
 }
 
 /** Keep the end of a log: the failure is nearly always the last thing printed. */

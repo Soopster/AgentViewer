@@ -25,10 +25,13 @@ const { Bun } = globalThis as unknown as { Bun: { plugin(plugin: { name: string;
 Bun.plugin({
   name: 'send-path-trace',
   setup(build) {
-    build.onResolve({ filter: /(agentCoordination|sessionBackend|claudePool|(instructions-manager|skills-manager|project-memory)\/service)(\.ts)?$/ }, (args) => {
-      resolved.add(args.path)
-      return undefined
-    })
+    build.onResolve(
+      { filter: /(agentCoordination|sessionBackend|claudePool|(instructions-manager|skills-manager|project-memory)\/service)(\.ts)?$/ },
+      (args) => {
+        resolved.add(args.path)
+        return undefined
+      },
+    )
   },
 })
 
@@ -56,7 +59,7 @@ const sessions: Session[] = Array.from({ length: 4 }, (_, index) => ({
 const detail = { info: sessions[0], rawMessages: [], threadedMessages: [], transcriptCards: [], contextUsage: null }
 
 const bunTestSpecifier = 'bun:test'
-const { mock } = await import(bunTestSpecifier) as {
+const { mock } = (await import(bunTestSpecifier)) as {
   mock: { module(specifier: string, factory: () => unknown): void }
 }
 const detailClient = await import('./sessionDetailWorkerClient')
@@ -89,7 +92,9 @@ const settle = async (ms: number) => {
 
 await settle(2500)
 for (let step = 0; step < 3; step += 1) {
-  act(() => { setup.mockInput.pressKey('j') })
+  act(() => {
+    setup.mockInput.pressKey('j')
+  })
   await settle(600)
 }
 await settle(1500)
@@ -103,12 +108,16 @@ if (!setup.captureCharFrame().includes('Browse fixture')) {
 const LAUNCH_PACKAGES = /^(@opentui\/(core|react)(-[a-z0-9-]+)?|react|react-reconciler|scheduler|web-tree-sitter|@pierre\/(diffs|trees))$/
 // Bare package imports never reach onResolve, so these are read from what was evaluated.
 const evaluated = Object.keys(require.cache)
-if (!evaluated.some(file => file.endsWith('lib/tamagotchi/store.ts'))) {
+if (!evaluated.some((file) => file.endsWith('lib/tamagotchi/store.ts'))) {
   console.error('the pet never loaded, so the package check below proves nothing')
   process.exit(1)
 }
 for (const file of evaluated) {
-  const name = file.replaceAll('\\', '/').split('/node_modules/').at(-1)!.match(/^(@[^/]+\/)?[^/]+/)?.[0]
+  const name = file
+    .replaceAll('\\', '/')
+    .split('/node_modules/')
+    .at(-1)!
+    .match(/^(@[^/]+\/)?[^/]+/)?.[0]
   if (file.includes('node_modules') && name && !LAUNCH_PACKAGES.test(name)) resolved.add(name)
 }
 if (resolved.size > 0) {

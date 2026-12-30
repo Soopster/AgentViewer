@@ -15,5 +15,5 @@ export function stripBadgeSegment(style: ViewSpec['stripBadge'], label: string, 
 }
 
 export function joinStripSegments(segments: InlineTextSegment[], separator: ViewSpec['stripSeparator'], dim: string): InlineTextSegment[] {
-  return segments.flatMap((segment, index) => index ? [{ text: stripSeparatorText(separator), fg: dim }, segment] : [segment])
+  return segments.flatMap((segment, index) => (index ? [{ text: stripSeparatorText(separator), fg: dim }, segment] : [segment]))
 }

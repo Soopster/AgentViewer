@@ -14,7 +14,7 @@ type ProviderResponse = {
 }
 const DEFAULT_TARGET: ProviderTarget = { provider: 'claude', providerInstanceId: 'claude' }
 function targetFor(provider: ProviderSelection, instance?: string): ProviderTarget {
-  return { provider, providerInstanceId: provider === 'all' ? 'all' : instance ?? provider }
+  return { provider, providerInstanceId: provider === 'all' ? 'all' : (instance ?? provider) }
 }
 function sameTarget(a: ProviderTarget, b: ProviderTarget): boolean {
   return a.provider === b.provider && a.providerInstanceId === b.providerInstanceId
@@ -78,48 +78,55 @@ export function useProviderSelection() {
     }
   }, [publish, startup])
 
-  const adopt = useCallback((provider: ProviderSelection, instance?: string) => {
-    if (!mountedRef.current) return
-    intentRef.current++
-    publish(targetFor(provider, instance))
-    setReady(true)
-    setError(null)
-  }, [publish])
+  const adopt = useCallback(
+    (provider: ProviderSelection, instance?: string) => {
+      if (!mountedRef.current) return
+      intentRef.current++
+      publish(targetFor(provider, instance))
+      setReady(true)
+      setError(null)
+    },
+    [publish],
+  )
 
-  const select = useCallback(async (provider: ProviderSelection, instance?: string): Promise<boolean> => {
-    if (!mountedRef.current || switchRef.current) return false
-    const next = targetFor(provider, instance)
-    if (sameTarget(targetRef.current, next) && !bootstrapRef.current) return false
-    const intent = ++intentRef.current
-    const abort = new AbortController()
-    switchRef.current = abort
-    const current = () => mountedRef.current && !abort.signal.aborted && intentRef.current === intent
-    setSwitching(true)
-    setError(null)
-    try {
-      const response = await fetch('/api/provider', {
-        method: 'PATCH', signal: abort.signal,
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ provider, ...(provider !== 'all' ? { providerInstanceId: next.providerInstanceId } : {}) }),
-      })
-      const data = await readJsonResponse<ProviderResponse>(response)
-      if (data.error) throw new Error(data.error)
-      startup.invalidate('/api/provider')
-      invalidateSharedJson('/api/provider')
-      if (!current()) return false
-      publish(next)
-      return true
-    } catch (cause) {
-      if (current()) setError(cause instanceof Error ? cause.message : 'Failed to switch provider')
-      return false
-    } finally {
-      if (switchRef.current === abort) {
-        switchRef.current = null
-        if (mountedRef.current) setSwitching(false)
+  const select = useCallback(
+    async (provider: ProviderSelection, instance?: string): Promise<boolean> => {
+      if (!mountedRef.current || switchRef.current) return false
+      const next = targetFor(provider, instance)
+      if (sameTarget(targetRef.current, next) && !bootstrapRef.current) return false
+      const intent = ++intentRef.current
+      const abort = new AbortController()
+      switchRef.current = abort
+      const current = () => mountedRef.current && !abort.signal.aborted && intentRef.current === intent
+      setSwitching(true)
+      setError(null)
+      try {
+        const response = await fetch('/api/provider', {
+          method: 'PATCH',
+          signal: abort.signal,
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ provider, ...(provider !== 'all' ? { providerInstanceId: next.providerInstanceId } : {}) }),
+        })
+        const data = await readJsonResponse<ProviderResponse>(response)
+        if (data.error) throw new Error(data.error)
+        startup.invalidate('/api/provider')
+        invalidateSharedJson('/api/provider')
+        if (!current()) return false
+        publish(next)
+        return true
+      } catch (cause) {
+        if (current()) setError(cause instanceof Error ? cause.message : 'Failed to switch provider')
+        return false
+      } finally {
+        if (switchRef.current === abort) {
+          switchRef.current = null
+          if (mountedRef.current) setSwitching(false)
+        }
+        if (current()) setReady(true)
       }
-      if (current()) setReady(true)
-    }
-  }, [publish, startup])
+    },
+    [publish, startup],
+  )
 
   const currentTarget = useCallback(() => ({ ...targetRef.current }), [])
 

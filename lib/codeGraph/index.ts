@@ -8,16 +8,26 @@ import { languageForPath } from './parse'
 import { resolveRef, type ResolveWorld } from './resolve'
 import { CodeGraphStore, codeGraphFile, type FileRecord } from './store'
 import { listSourceFiles, MAX_FILE_BYTES, readCodeGraphConfig } from './walk'
-import { CODE_GRAPH_SCHEMA_VERSION, SYNC_STALE_MS, type CodeGraphStatus, type FileImport, type GraphEdge, type GraphNode, type GraphRef, type ImpactResult } from './types'
+import {
+  CODE_GRAPH_SCHEMA_VERSION,
+  SYNC_STALE_MS,
+  type CodeGraphStatus,
+  type FileImport,
+  type GraphEdge,
+  type GraphNode,
+  type GraphRef,
+  type ImpactResult,
+} from './types'
 
 const UNINDEXED_LISTED = 20
 const YIELD_EVERY_FILES = 25
 const BATCH_FILES = 40
 const TS_EXTENSIONS = ['.ts', '.tsx', '.mts', '.cts', '.js', '.jsx', '.mjs', '.cjs']
 
-const toplevel = (cwd: string) => new Promise<string | null>(resolve => {
-  execFile('git', ['rev-parse', '--show-toplevel'], { cwd }, (error, stdout) => resolve(error ? null : stdout.trim() || null))
-})
+const toplevel = (cwd: string) =>
+  new Promise<string | null>((resolve) => {
+    execFile('git', ['rev-parse', '--show-toplevel'], { cwd }, (error, stdout) => resolve(error ? null : stdout.trim() || null))
+  })
 
 /** The index belongs to a checkout, not a repository: a worktree's files differ from the main checkout's. */
 export async function codeGraphRoot(cwd: string): Promise<string> {
@@ -29,7 +39,11 @@ export async function codeGraphRoot(cwd: string): Promise<string> {
 const stores = new Map<string, Promise<CodeGraphStore>>()
 export function openCodeGraph(root: string): Promise<CodeGraphStore> {
   let pending = stores.get(root)
-  if (!pending) { pending = CodeGraphStore.open(root); stores.set(root, pending); pending.catch(() => stores.delete(root)) }
+  if (!pending) {
+    pending = CodeGraphStore.open(root)
+    stores.set(root, pending)
+    pending.catch(() => stores.delete(root))
+  }
   return pending
 }
 export async function closeCodeGraphs() {
@@ -45,11 +59,25 @@ export function resolveTsImport(fromPath: string, spec: string, files: ReadonlyS
   else if (spec.startsWith('@/')) base = spec.slice(2)
   else return ''
   const stem = base.replace(/\.(m|c)?jsx?$/, '')
-  const candidates = [base, ...TS_EXTENSIONS.map(ext => base + ext), ...TS_EXTENSIONS.map(ext => stem + ext), ...TS_EXTENSIONS.map(ext => `${base}/index${ext}`)]
-  return candidates.find(candidate => files.has(candidate)) ?? ''
+  const candidates = [
+    base,
+    ...TS_EXTENSIONS.map((ext) => base + ext),
+    ...TS_EXTENSIONS.map((ext) => stem + ext),
+    ...TS_EXTENSIONS.map((ext) => `${base}/index${ext}`),
+  ]
+  return candidates.find((candidate) => files.has(candidate)) ?? ''
 }
 
-export type SyncResult = { root: string; scanned: number; changed: number; removed: number; parsed: number; unchanged: number; refsResolved: number; durationMs: number }
+export type SyncResult = {
+  root: string
+  scanned: number
+  changed: number
+  removed: number
+  parsed: number
+  unchanged: number
+  refsResolved: number
+  durationMs: number
+}
 
 const syncing = new Map<string, Promise<SyncResult>>()
 
@@ -71,24 +99,46 @@ async function syncRoot(root: string, force: boolean): Promise<SyncResult> {
   const store = await openCodeGraph(root)
   const { files } = await listSourceFiles(root, await readCodeGraphConfig(root))
   const fileSet = new Set(files)
-  const known = new Map(store.files().map(file => [file.path, file]))
+  const known = new Map(store.files().map((file) => [file.path, file]))
 
-  const removed = [...known.keys()].filter(file => !fileSet.has(file))
+  const removed = [...known.keys()].filter((file) => !fileSet.has(file))
   const changed: FileRecord[] = []
   let unchanged = 0
   for (const [index, relative] of files.entries()) {
-    if (index % YIELD_EVERY_FILES === 0) await new Promise(resolve => setImmediate(resolve))
+    if (index % YIELD_EVERY_FILES === 0) await new Promise((resolve) => setImmediate(resolve))
     const language = languageForPath(relative)!
     const before = known.get(relative)
     let info
-    try { info = await stat(path.join(root, relative)) } catch { removed.push(relative); continue }
-    if (!force && before && before.size === info.size && before.mtime === info.mtimeMs && before.status !== 'failed') { unchanged++; continue }
-    if (info.size > MAX_FILE_BYTES) {
-      changed.push({ path: relative, lang: language, size: info.size, mtime: info.mtimeMs, hash: '', status: 'skipped', reason: `larger than ${MAX_FILE_BYTES / 1_000_000} MB` })
+    try {
+      info = await stat(path.join(root, relative))
+    } catch {
+      removed.push(relative)
       continue
     }
-    const hash = createHash('sha1').update(await readFile(path.join(root, relative))).digest('hex')
-    if (!force && before && before.hash === hash && before.status !== 'failed') { store.putFile({ ...before, size: info.size, mtime: info.mtimeMs }); unchanged++; continue }
+    if (!force && before && before.size === info.size && before.mtime === info.mtimeMs && before.status !== 'failed') {
+      unchanged++
+      continue
+    }
+    if (info.size > MAX_FILE_BYTES) {
+      changed.push({
+        path: relative,
+        lang: language,
+        size: info.size,
+        mtime: info.mtimeMs,
+        hash: '',
+        status: 'skipped',
+        reason: `larger than ${MAX_FILE_BYTES / 1_000_000} MB`,
+      })
+      continue
+    }
+    const hash = createHash('sha1')
+      .update(await readFile(path.join(root, relative)))
+      .digest('hex')
+    if (!force && before && before.hash === hash && before.status !== 'failed') {
+      store.putFile({ ...before, size: info.size, mtime: info.mtimeMs })
+      unchanged++
+      continue
+    }
     changed.push({ path: relative, lang: language, size: info.size, mtime: info.mtimeMs, hash, status: 'ok', reason: '' })
   }
 
@@ -97,13 +147,16 @@ async function syncRoot(root: string, force: boolean): Promise<SyncResult> {
   const resolveEverything = force || store.meta('resolved') === '0'
   store.setMeta('resolved', '0')
   const affectedNames = new Set<string>()
-  const changedPaths = new Set(changed.map(record => record.path))
-  for (const file of removed) store.transaction(() => { for (const name of store.dropFile(file)) affectedNames.add(name) })
+  const changedPaths = new Set(changed.map((record) => record.path))
+  for (const file of removed)
+    store.transaction(() => {
+      for (const name of store.dropFile(file)) affectedNames.add(name)
+    })
 
   // Parse and store in batches: holding every file's tree-walk result at once is what a large repository cannot afford.
   let parsed = 0
   for (let from = 0; from < changed.length; from += BATCH_FILES) {
-    await new Promise(resolve => setImmediate(resolve))
+    await new Promise((resolve) => setImmediate(resolve))
     const extracted = new Map<string, Awaited<ReturnType<typeof extractFile>>>()
     const batch = changed.slice(from, from + BATCH_FILES)
     for (const record of batch) {
@@ -111,7 +164,10 @@ async function syncRoot(root: string, force: boolean): Promise<SyncResult> {
       try {
         const result = await extractFile(record.path, languageForPath(record.path)!, await readFile(path.join(root, record.path), 'utf8'))
         parsed++
-        if (result.hadSyntaxErrors) { record.status = 'syntax-errors'; record.reason = 'The grammar reported syntax errors; symbols outside the broken region are kept' }
+        if (result.hadSyntaxErrors) {
+          record.status = 'syntax-errors'
+          record.reason = 'The grammar reported syntax errors; symbols outside the broken region are kept'
+        }
         for (const imported of result.imports) imported.resolvedPath = resolveTsImport(record.path, imported.spec, fileSet)
         extracted.set(record.path, result)
       } catch (error) {
@@ -140,7 +196,10 @@ async function syncRoot(root: string, force: boolean): Promise<SyncResult> {
     for (const entry of store.allImports()) {
       if (!entry.spec.startsWith('.') && !entry.spec.startsWith('@/')) continue
       const resolved = resolveTsImport(entry.path, entry.spec, fileSet)
-      if (resolved !== entry.resolvedPath) { store.setResolvedImport(entry.path, entry.spec, resolved); movedImports.add(entry.path) }
+      if (resolved !== entry.resolvedPath) {
+        store.setResolvedImport(entry.path, entry.spec, resolved)
+        movedImports.add(entry.path)
+      }
     }
   }
 
@@ -155,7 +214,7 @@ async function syncRoot(root: string, force: boolean): Promise<SyncResult> {
 function containsEdges(nodes: readonly GraphNode[]): GraphEdge[] {
   const byQname = new Map<string, GraphNode>()
   for (const node of nodes) if (node.kind !== 'file') byQname.set(node.qname, node)
-  const file = nodes.find(node => node.kind === 'file')
+  const file = nodes.find((node) => node.kind === 'file')
   const edges: GraphEdge[] = []
   for (const node of nodes) {
     if (node.kind === 'file') continue
@@ -166,15 +225,44 @@ function containsEdges(nodes: readonly GraphNode[]): GraphEdge[] {
 }
 
 function createWorld(store: CodeGraphStore): ResolveWorld {
-  const byName = new Map<string, GraphNode[]>(), nodes = new Map<string, GraphNode | undefined>(), imports = new Map<string, FileImport[]>(), bases = new Map<string, string[]>()
+  const byName = new Map<string, GraphNode[]>(),
+    nodes = new Map<string, GraphNode | undefined>(),
+    imports = new Map<string, FileImport[]>(),
+    bases = new Map<string, string[]>()
   const world: ResolveWorld = {
-    byName: name => { let hit = byName.get(name); if (!hit) { hit = store.nodesByName(name); byName.set(name, hit) } return hit },
-    node: id => { if (!nodes.has(id)) nodes.set(id, store.node(id)); return nodes.get(id) },
-    importsOf: file => { let hit = imports.get(file); if (!hit) { hit = store.importsOf(file); imports.set(file, hit) } return hit },
-    basesOf: qname => {
+    byName: (name) => {
+      let hit = byName.get(name)
+      if (!hit) {
+        hit = store.nodesByName(name)
+        byName.set(name, hit)
+      }
+      return hit
+    },
+    node: (id) => {
+      if (!nodes.has(id)) nodes.set(id, store.node(id))
+      return nodes.get(id)
+    },
+    importsOf: (file) => {
+      let hit = imports.get(file)
+      if (!hit) {
+        hit = store.importsOf(file)
+        imports.set(file, hit)
+      }
+      return hit
+    },
+    basesOf: (qname) => {
       let hit = bases.get(qname)
       if (!hit) {
-        hit = [...new Set(store.baseNamesOf(qname).flatMap(name => world.byName(name).filter(node => node.kind === 'class' || node.kind === 'struct' || node.kind === 'record' || node.kind === 'interface').map(node => node.qname)))]
+        hit = [
+          ...new Set(
+            store.baseNamesOf(qname).flatMap((name) =>
+              world
+                .byName(name)
+                .filter((node) => node.kind === 'class' || node.kind === 'struct' || node.kind === 'record' || node.kind === 'interface')
+                .map((node) => node.qname),
+            ),
+          ),
+        ]
         bases.set(qname, hit)
       }
       return hit
@@ -184,7 +272,13 @@ function createWorld(store: CodeGraphStore): ResolveWorld {
 }
 
 /** Re-resolve the references a change could have affected: those in changed files, those naming something that changed, those in files whose imports moved. */
-function resolveAffected(store: CodeGraphStore, changedPaths: ReadonlySet<string>, names: ReadonlySet<string>, movedImports: ReadonlySet<string>, everything: boolean): number {
+function resolveAffected(
+  store: CodeGraphStore,
+  changedPaths: ReadonlySet<string>,
+  names: ReadonlySet<string>,
+  movedImports: ReadonlySet<string>,
+  everything: boolean,
+): number {
   const refs = new Map<number, GraphRef & { id: number }>()
   if (everything) for (const ref of store.allRefs()) refs.set(ref.id, ref)
   for (const file of [...changedPaths, ...movedImports]) for (const ref of store.refsByPath(file)) refs.set(ref.id, ref)
@@ -221,12 +315,19 @@ export async function readyCodeGraph(cwd: string, options: ReadyOptions = {}): P
 
 export async function codeGraphStatus(cwd: string, options: ReadyOptions = { sync: 'never' }): Promise<CodeGraphStatus> {
   const { root, store, indexed } = await readyCodeGraph(cwd, options)
-  const counts = store.counts(), files = store.files()
+  const counts = store.counts(),
+    files = store.files()
   const languages = languageCounts(files)
-  const unindexed = files.filter(file => file.status !== 'ok')
+  const unindexed = files.filter((file) => file.status !== 'ok')
   return {
-    root, indexed, files: counts.files, symbols: counts.symbols, edges: counts.edges, heuristicEdges: counts.heuristic, languages,
-    unindexed: unindexed.slice(0, UNINDEXED_LISTED).map(file => ({ path: file.path, status: file.status, reason: file.reason })),
+    root,
+    indexed,
+    files: counts.files,
+    symbols: counts.symbols,
+    edges: counts.edges,
+    heuristicEdges: counts.heuristic,
+    languages,
+    unindexed: unindexed.slice(0, UNINDEXED_LISTED).map((file) => ({ path: file.path, status: file.status, reason: file.reason })),
     unindexedTotal: unindexed.length,
     indexedAt: store.meta('indexed_at') ? Number(store.meta('indexed_at')) : null,
     schemaVersion: CODE_GRAPH_SCHEMA_VERSION,
@@ -244,12 +345,28 @@ export type CodeGraphSummary = { files: number; symbols: number; edges: number; 
 /** What the last sync found, without creating an index or touching the checkout: null when there is none. */
 export async function peekCodeGraphSummary(cwd: string): Promise<CodeGraphSummary | null> {
   const root = await codeGraphRoot(cwd)
-  if (!stores.has(root) && !(await stat(codeGraphFile(root)).then(() => true, () => false))) return null
-  try { const raw = (await openCodeGraph(root)).meta('summary'); return raw ? JSON.parse(raw) : null } catch { return null }
+  if (
+    !stores.has(root) &&
+    !(await stat(codeGraphFile(root)).then(
+      () => true,
+      () => false,
+    ))
+  )
+    return null
+  try {
+    const raw = (await openCodeGraph(root)).meta('summary')
+    return raw ? JSON.parse(raw) : null
+  } catch {
+    return null
+  }
 }
 
 /** Files whose callers cannot be known, as paths. */
-export const unreadableFiles = (store: CodeGraphStore) => store.files().filter(file => file.status === 'failed' || file.status === 'skipped').map(file => file.path)
+export const unreadableFiles = (store: CodeGraphStore) =>
+  store
+    .files()
+    .filter((file) => file.status === 'failed' || file.status === 'skipped')
+    .map((file) => file.path)
 
 export function resolveSymbol(store: CodeGraphStore, text: string): GraphNode[] {
   const wanted = text.trim().replace(/\(\)$/, '')
@@ -258,25 +375,56 @@ export function resolveSymbol(store: CodeGraphStore, text: string): GraphNode[] 
   const hash = wanted.indexOf('#')
   if (hash > 0) {
     const file = wanted.slice(0, hash)
-    return resolveSymbol(store, wanted.slice(hash + 1)).filter(node => node.path === file || node.path.endsWith(`/${file}`))
+    return resolveSymbol(store, wanted.slice(hash + 1)).filter((node) => node.path === file || node.path.endsWith(`/${file}`))
   }
-  const file = store.nodesByQname(wanted).filter(node => node.kind === 'file')
+  const file = store.nodesByQname(wanted).filter((node) => node.kind === 'file')
   if (file.length) return file
-  const exact = store.nodesByQname(wanted).filter(node => node.kind !== 'file')
+  const exact = store.nodesByQname(wanted).filter((node) => node.kind !== 'file')
   if (exact.length) return exact
   if (wanted.includes('.')) {
     const suffix = store.stmt("SELECT * FROM nodes WHERE kind!='file' AND qname LIKE ? ESCAPE '\\' LIMIT 50").all(`%.${wanted.replace(/[%_\\]/g, '\\$&')}`)
     if (suffix.length) return store.nodesByQname(String(suffix[0].qname))
   }
   const byPath = store.stmt("SELECT * FROM nodes WHERE kind='file' AND qname LIKE ? ESCAPE '\\' LIMIT 5").all(`%${wanted.replace(/[%_\\]/g, '\\$&')}`)
-  if (byPath.length === 1) return store.nodesByQname(String(byPath[0].qname)).filter(node => node.kind === 'file')
+  if (byPath.length === 1) return store.nodesByQname(String(byPath[0].qname)).filter((node) => node.kind === 'file')
   return store.nodesByName(wanted)
 }
 
-const KIND_WEIGHT: Record<string, number> = { class: 6, struct: 6, record: 6, interface: 6, enum: 5, function: 5, method: 5, constructor: 3, type_alias: 3, property: 2, constant: 2, field: 1, enum_member: 1, namespace: 1, file: 0 }
-const ftsQuery = (text: string) => [...new Set((text.replace(/([a-z0-9])([A-Z])/g, '$1 $2').toLowerCase().match(/[a-z0-9]{2,}/g) ?? []))].slice(0, 12).map(word => `"${word}"*`).join(' OR ')
+const KIND_WEIGHT: Record<string, number> = {
+  class: 6,
+  struct: 6,
+  record: 6,
+  interface: 6,
+  enum: 5,
+  function: 5,
+  method: 5,
+  constructor: 3,
+  type_alias: 3,
+  property: 2,
+  constant: 2,
+  field: 1,
+  enum_member: 1,
+  namespace: 1,
+  file: 0,
+}
+const ftsQuery = (text: string) =>
+  [
+    ...new Set(
+      text
+        .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+        .toLowerCase()
+        .match(/[a-z0-9]{2,}/g) ?? [],
+    ),
+  ]
+    .slice(0, 12)
+    .map((word) => `"${word}"*`)
+    .join(' OR ')
 
-export function searchSymbols(store: CodeGraphStore, query: string, options: { kind?: string; limit?: number } = {}): Array<{ node: GraphNode; score: number }> {
+export function searchSymbols(
+  store: CodeGraphStore,
+  query: string,
+  options: { kind?: string; limit?: number } = {},
+): Array<{ node: GraphNode; score: number }> {
   const limit = options.limit ?? 20
   const scores = new Map<string, { node: GraphNode; score: number }>()
   const add = (node: GraphNode, score: number) => {
@@ -298,7 +446,12 @@ export function searchSymbols(store: CodeGraphStore, query: string, options: { k
 
 export type CallRow = { node: GraphNode; line: number; heuristic: boolean; via: GraphNode }
 
-function callEdges(store: CodeGraphStore, symbol: string, direction: 'callers' | 'callees', limit = 100): { targets: GraphNode[]; rows: CallRow[]; total: number } {
+function callEdges(
+  store: CodeGraphStore,
+  symbol: string,
+  direction: 'callers' | 'callees',
+  limit = 100,
+): { targets: GraphNode[]; rows: CallRow[]; total: number } {
   const targets = resolveSymbol(store, symbol)
   const rows: CallRow[] = []
   let total = 0
@@ -318,8 +471,9 @@ export const calleesOf = (store: CodeGraphStore, symbol: string, limit?: number)
 
 /** What a change to `symbol` can reach: callers, subclasses and implementers, walked outwards. */
 export function impactOf(store: CodeGraphStore, symbol: string, options: { depth?: number; limit?: number } = {}): ImpactResult {
-  const maxDepth = Math.min(Math.max(options.depth ?? 3, 1), 6), limit = options.limit ?? 200
-  const targets = resolveSymbol(store, symbol).filter(node => node.kind !== 'file')
+  const maxDepth = Math.min(Math.max(options.depth ?? 3, 1), 6),
+    limit = options.limit ?? 200
+  const targets = resolveSymbol(store, symbol).filter((node) => node.kind !== 'file')
   // A type's members are part of it: changing the class changes what its methods' callers depend on.
   const start = new Map<string, GraphNode>()
   for (const target of targets) {
@@ -327,7 +481,7 @@ export function impactOf(store: CodeGraphStore, symbol: string, options: { depth
     for (const member of store.membersOf(target.qname)) start.set(member.id, member)
   }
   const seen = new Map<string, { node: GraphNode; depth: number; heuristic: boolean }>()
-  let frontier = [...start.values()].map(node => ({ node, heuristic: false }))
+  let frontier = [...start.values()].map((node) => ({ node, heuristic: false }))
   let truncated = false
   for (let depth = 1; depth <= maxDepth && frontier.length && !truncated; depth++) {
     const next: typeof frontier = []
@@ -339,14 +493,17 @@ export function impactOf(store: CodeGraphStore, symbol: string, options: { depth
         const viaHeuristic = heuristic || edge.heuristic
         seen.set(from.id, { node: from, depth, heuristic: viaHeuristic })
         next.push({ node: from, heuristic: viaHeuristic })
-        if (seen.size >= limit) { truncated = true; break }
+        if (seen.size >= limit) {
+          truncated = true
+          break
+        }
       }
       if (truncated) break
     }
     frontier = next
   }
   const affected = [...seen.values()].sort((a, b) => a.depth - b.depth || a.node.qname.localeCompare(b.node.qname))
-  return { symbol, affected, heuristicHops: affected.filter(entry => entry.heuristic).length, unknownFiles: unreadableFiles(store), truncated }
+  return { symbol, affected, heuristicHops: affected.filter((entry) => entry.heuristic).length, unknownFiles: unreadableFiles(store), truncated }
 }
 
 export async function readExcerpt(root: string, node: GraphNode, maxLines = 40): Promise<string> {
@@ -354,7 +511,12 @@ export async function readExcerpt(root: string, node: GraphNode, maxLines = 40):
     const lines = (await readFile(path.join(root, node.path), 'utf8')).split('\n')
     const end = Math.min(node.endLine, node.line + maxLines - 1)
     const width = String(end).length
-    const body = lines.slice(node.line - 1, end).map((text, index) => `${String(node.line + index).padStart(width)}  ${text}`).join('\n')
+    const body = lines
+      .slice(node.line - 1, end)
+      .map((text, index) => `${String(node.line + index).padStart(width)}  ${text}`)
+      .join('\n')
     return node.endLine > end ? `${body}\n${' '.repeat(width)}  … ${node.endLine - end} more lines` : body
-  } catch { return '(source unavailable)' }
+  } catch {
+    return '(source unavailable)'
+  }
 }

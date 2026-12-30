@@ -6,11 +6,14 @@ import { pluginService } from '../pluginServices'
 import type { PanelService } from '../../../lib/panels/types'
 
 const startBuild = () => {
-  spawn(process.execPath, ['run', fileURLToPath(new URL('../../../bin/brumby-tools.ts', import.meta.url)), 'semantic', 'build'], { stdio: 'ignore', detached: true }).unref()
+  spawn(process.execPath, ['run', fileURLToPath(new URL('../../../bin/brumby-tools.ts', import.meta.url)), 'semantic', 'build'], {
+    stdio: 'ignore',
+    detached: true,
+  }).unref()
 }
 
 export const tuiPanels: PanelService = {
-  read: request => pluginService('panels').read(request),
+  read: (request) => pluginService('panels').read(request),
   async act(request) {
     const { result, build } = await pluginService('panels').act(request)
     if (build) startBuild()

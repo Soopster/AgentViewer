@@ -58,30 +58,36 @@ export const secondOpinionGlyph = (severity: SecondOpinionSeverity) => SEVERITY_
 export function secondOpinionLabel(record: SecondOpinionRecord): string {
   if (record.status === 'running') return `${record.reviewer} reviewing…`
   if (record.status !== 'done' || !record.review) return record.status === 'failed' ? 'review failed' : record.status
-  const open = record.review.findings.filter(finding => !record.dismissed.includes(finding.id))
+  const open = record.review.findings.filter((finding) => !record.dismissed.includes(finding.id))
   if (!open.length) return record.review.findings.length ? 'all dismissed' : 'no findings'
   const counts = { bug: 0, risk: 0, nit: 0 }
   for (const finding of open) counts[finding.severity]++
-  return (['bug', 'risk', 'nit'] as const).filter(severity => counts[severity]).map(severity => `${counts[severity]} ${severity}${counts[severity] === 1 ? '' : 's'}`).join(' · ')
+  return (['bug', 'risk', 'nit'] as const)
+    .filter((severity) => counts[severity])
+    .map((severity) => `${counts[severity]} ${severity}${counts[severity] === 1 ? '' : 's'}`)
+    .join(' · ')
 }
 
 /** The newest review of a turn, if any. */
 export function latestReviewFor(snapshot: SecondOpinionSnapshot | null, checkpointSha: string): SecondOpinionRecord | undefined {
-  return snapshot?.reviews.find(record => record.checkpointSha === checkpointSha)
+  return snapshot?.reviews.find((record) => record.checkpointSha === checkpointSha)
 }
 
 /** The open findings of a turn's newest settled review, with the record they came from. */
-export function openFindingsFor(snapshot: SecondOpinionSnapshot | null, checkpointSha: string): { record: SecondOpinionRecord; findings: import('../secondOpinion/review').SecondOpinionFinding[] } | null {
-  const record = snapshot?.reviews.find(entry => entry.checkpointSha === checkpointSha && entry.status === 'done' && entry.review)
+export function openFindingsFor(
+  snapshot: SecondOpinionSnapshot | null,
+  checkpointSha: string,
+): { record: SecondOpinionRecord; findings: import('../secondOpinion/review').SecondOpinionFinding[] } | null {
+  const record = snapshot?.reviews.find((entry) => entry.checkpointSha === checkpointSha && entry.status === 'done' && entry.review)
   if (!record?.review) return null
-  return { record, findings: record.review.findings.filter(finding => !record.dismissed.includes(finding.id)) }
+  return { record, findings: record.review.findings.filter((finding) => !record.dismissed.includes(finding.id)) }
 }
 
 /** The newest-turn review that still describes the working tree (not stale), for the working diff's hunks. */
 export function workingTreeFindings(snapshot: SecondOpinionSnapshot | null): ReturnType<typeof openFindingsFor> {
-  const record = snapshot?.reviews.find(entry => entry.untilSha === null && entry.status === 'done' && entry.review)
+  const record = snapshot?.reviews.find((entry) => entry.untilSha === null && entry.status === 'done' && entry.review)
   if (!record?.review || record.stale) return null
-  return { record, findings: record.review.findings.filter(finding => !record.dismissed.includes(finding.id)) }
+  return { record, findings: record.review.findings.filter((finding) => !record.dismissed.includes(finding.id)) }
 }
 
 type Finding = import('../secondOpinion/review').SecondOpinionFinding
@@ -92,7 +98,7 @@ export function findingsForRange(snapshot: SecondOpinionSnapshot | null, checkpo
   if (!open || open.record.stale || open.record.untilSha !== untilSha) return []
   return open.findings
 }
-const anchors = (finding: Finding) => finding.excerpts.map(excerpt => ({ path: excerpt.path, line: excerpt.startLine }))
+const anchors = (finding: Finding) => finding.excerpts.map((excerpt) => ({ path: excerpt.path, line: excerpt.startLine }))
 
 /**
  * Which `git diff` line each finding belongs under: the line carrying the new-file number its
@@ -108,15 +114,25 @@ export function placeFindingsInDiff(lines: readonly string[], findings: readonly
   for (let index = 0; index < lines.length && pending.size; index++) {
     const text = lines[index]!
     const header = /^diff --git a\/.+? b\/(.+)$/.exec(text)
-    if (header) { path = header[1]!; next = 0; continue }
+    if (header) {
+      path = header[1]!
+      next = 0
+      continue
+    }
     const plus = /^\+\+\+ b\/(.+)$/.exec(text)
-    if (plus) { path = plus[1]!; continue }
+    if (plus) {
+      path = plus[1]!
+      continue
+    }
     if (text.startsWith('--- ') || text.startsWith('+++ ')) continue
     const hunk = /^@@ -\d+(?:,\d+)? \+(\d+)/.exec(text)
-    if (hunk) { next = Number(hunk[1]) || 1; continue }
+    if (hunk) {
+      next = Number(hunk[1]) || 1
+      continue
+    }
     if (!next || text.startsWith('\\')) continue
     for (const finding of [...pending]) {
-      if (anchors(finding).some(anchor => anchor.path === path && anchor.line === next)) {
+      if (anchors(finding).some((anchor) => anchor.path === path && anchor.line === next)) {
         placed.set(index, [...(placed.get(index) ?? []), finding])
         pending.delete(finding)
       }
@@ -128,7 +144,7 @@ export function placeFindingsInDiff(lines: readonly string[], findings: readonly
 
 /** Findings about a file anywhere in it (an untracked file is one whole addition). */
 export function findingsInFile(file: string, findings: readonly Finding[]): Finding[] {
-  return findings.filter(finding => finding.excerpts.some(excerpt => excerpt.path === file))
+  return findings.filter((finding) => finding.excerpts.some((excerpt) => excerpt.path === file))
 }
 
 /** Findings whose lines fall inside a working-diff hunk (`@@ -a,b +c,d @@` on `file`). */
@@ -137,5 +153,5 @@ export function findingsInHunk(hunk: { file: string; header: string }, findings:
   if (!match) return []
   const start = Number(match[1])
   const end = start + Math.max(0, Number(match[2] ?? 1) - 1)
-  return findings.filter(finding => finding.excerpts.some(excerpt => excerpt.path === hunk.file && excerpt.endLine >= start && excerpt.startLine <= end))
+  return findings.filter((finding) => finding.excerpts.some((excerpt) => excerpt.path === hunk.file && excerpt.endLine >= start && excerpt.startLine <= end))
 }

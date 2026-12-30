@@ -9,7 +9,7 @@ function eventMessageId(event: OpenCodeEvent): string | undefined {
   if (typeof properties.messageID === 'string') return properties.messageID
   const part = properties.part
   return part && typeof part === 'object' && typeof (part as Record<string, unknown>).messageID === 'string'
-    ? (part as Record<string, unknown>).messageID as string
+    ? ((part as Record<string, unknown>).messageID as string)
     : undefined
 }
 

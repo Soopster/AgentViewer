@@ -49,7 +49,9 @@ export async function sessionRows({ range = 'all', project, provider }: SessionF
   const since = rangeStart(range, Date.now())
   const annotations = readAnnotations()
   return Object.values((await readArchive()).records)
-    .filter((record) => (record.endedAt ?? record.modified) >= since && (!provider || record.provider === provider) && (!project || record.cwd?.startsWith(project)))
+    .filter(
+      (record) => (record.endedAt ?? record.modified) >= since && (!provider || record.provider === provider) && (!project || record.cwd?.startsWith(project)),
+    )
     .sort((a, b) => (b.endedAt ?? b.modified) - (a.endedAt ?? a.modified))
     .map((record) => ({ ...sessionRow(record), ...annotations[record.sessionId] }))
 }
@@ -60,12 +62,14 @@ export async function sessionAnalytics(provider: AgentProvider, sessionId: strin
   const read = () => listViewSessionMessages(sessionId, { offset: 0, limit: 100_000 }, provider, record?.providerInstanceId)
   // Claude's transcript read stops at the last compaction; the reports count everything.
   const whole = () => withProviderProcessEnvironment(() => readClaudeHistory(sessionId))
-  const raw = provider !== 'claude' ? await read()
-    : await (record?.providerInstanceId ? withProviderInstance(record.providerInstanceId, 'claude', whole) : whole()).catch(read)
+  const raw =
+    provider !== 'claude'
+      ? await read()
+      : await (record?.providerInstanceId ? withProviderInstance(record.providerInstanceId, 'claude', whole) : whole()).catch(read)
   const analytics = computeAnalytics({ info: null, rawMessages: raw, threadedMessages: buildThreadedMessages(raw) })
   return { ...analytics, provider, model: analytics.models[0]?.model ?? analytics.model, compacted: provider === 'claude' ? false : analytics.compacted }
 }
 
 /** Sets and maps are written as lists and objects, which plain JSON would drop. */
 export const toJson = (value: unknown, indent = 2) =>
-  JSON.stringify(value, (_key, entry) => entry instanceof Set ? [...entry] : entry instanceof Map ? Object.fromEntries(entry) : entry, indent)
+  JSON.stringify(value, (_key, entry) => (entry instanceof Set ? [...entry] : entry instanceof Map ? Object.fromEntries(entry) : entry), indent)

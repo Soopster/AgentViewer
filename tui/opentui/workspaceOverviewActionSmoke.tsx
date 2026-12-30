@@ -19,7 +19,10 @@ const shelved: { current: OverviewNode | null } = { current: null }
 const controller = new SpacesController(cwd)
 const workspace = controller.activeWorkspace()!
 const runtime = controller.runtime(workspace)
-const set = (key: string, value: unknown) => { runtime.persistent.add(key); runtime.set(key, value) }
+const set = (key: string, value: unknown) => {
+  runtime.persistent.add(key)
+  runtime.set(key, value)
+}
 const sessions = [
   { sessionId: 'overview-a', provider: 'claude', cwd, summary: 'Alpha' },
   { sessionId: 'overview-b', provider: 'claude', cwd, summary: 'Beta' },
@@ -29,13 +32,32 @@ set('splitPinnedKeys', ['claude:overview-a', 'claude:overview-b'])
 set('splitPaneCount', 2)
 set('windowOrder', ['claude:overview-a', 'claude:overview-b'])
 
-const setup = await testRender(<WorkspaceOverview controller={controller} theme={DARK_THEME} width={100} height={30}
-  onPick={() => {}} onClose={() => { closed = true }}
-  onShelf={node => { shelved.current = node }}
-  onBatchAction={(action, nodes) => { applied.current = { action, nodes } }}
-  onKeyHandlerReady={handler => { handleKey = handler }} />, { width: 100, height: 30 })
+const setup = await testRender(
+  <WorkspaceOverview
+    controller={controller}
+    theme={DARK_THEME}
+    width={100}
+    height={30}
+    onPick={() => {}}
+    onClose={() => {
+      closed = true
+    }}
+    onShelf={(node) => {
+      shelved.current = node
+    }}
+    onBatchAction={(action, nodes) => {
+      applied.current = { action, nodes }
+    }}
+    onKeyHandlerReady={(handler) => {
+      handleKey = handler
+    }}
+  />,
+  { width: 100, height: 30 },
+)
 const key = async (name: string, sequence = '') => {
-  await act(async () => { handleKey?.({ name, sequence, ctrl: false, shift: false }) })
+  await act(async () => {
+    handleKey?.({ name, sequence, ctrl: false, shift: false })
+  })
   await setup.flush()
 }
 try {
@@ -45,7 +67,8 @@ try {
   assert.equal(shelved.current?.target, 'claude:overview-a', 'S runs the shelf shortcut while list focus is active')
   assert.ok(setup.captureCharFrame().includes('Press / to search'), 'shortcut characters do not enter the search field')
   await key('space', ' ')
-  await key('down'); await key('space', ' ')
+  await key('down')
+  await key('space', ' ')
   await key('a')
   assert.ok(setup.captureCharFrame().includes('Window actions · preview'), 'action menu opens for the selected set')
   await key('return')

@@ -7,7 +7,10 @@ import type { CompiledDisplay, PageQuery } from './transcriptPages'
 export type CompileRequest = { earlier: HistoryView | undefined; settings: PluginSettings; query: PageQuery }
 type Child = { send(value: CompileRequest): void; kill(): void }
 type Options = {
-  env: NodeJS.ProcessEnv; stdin: 'ignore'; stdout: 'ignore'; stderr: 'ignore'
+  env: NodeJS.ProcessEnv
+  stdin: 'ignore'
+  stdout: 'ignore'
+  stderr: 'ignore'
   ipc: (value: { document?: CompiledDisplay }) => void
   onExit: () => void
 }
@@ -22,19 +25,31 @@ function stop() {
   clearTimeout(idle)
   const previous = child
   child = undefined
-  try { previous?.kill() } catch { /* Already exited. */ }
+  try {
+    previous?.kill()
+  } catch {
+    /* Already exited. */
+  }
   complete?.()
 }
 
 export async function compileColdDisplay(query: PageQuery, signal: AbortSignal, earlier: HistoryView | undefined) {
-  if (complete || !runtime || query.count === 'all' || !isRemoteAttached() || process.env.BRUMBY_TUI_INGEST === '0'
-    || !import.meta.url.startsWith('file:') || /\$bunfs|~BUN/.test(import.meta.url)) return
+  if (
+    complete ||
+    !runtime ||
+    query.count === 'all' ||
+    !isRemoteAttached() ||
+    process.env.BRUMBY_TUI_INGEST === '0' ||
+    !import.meta.url.startsWith('file:') ||
+    /\$bunfs|~BUN/.test(import.meta.url)
+  )
+    return
   signal.throwIfAborted()
   clearTimeout(idle)
-  const result = await new Promise<CompiledDisplay | undefined>(resolve => {
+  const result = await new Promise<CompiledDisplay | undefined>((resolve) => {
     const timeout = setTimeout(stop, 15_000)
     signal.addEventListener('abort', stop, { once: true })
-    complete = document => {
+    complete = (document) => {
       clearTimeout(timeout)
       signal.removeEventListener('abort', stop)
       complete = undefined
@@ -45,14 +60,26 @@ export async function compileColdDisplay(query: PageQuery, signal: AbortSignal, 
       if (!child) {
         const path = fileURLToPath(new URL('./transcriptCompiler.ts', import.meta.url))
         const current = runtime!.spawn([process.execPath, '--smol', path], {
-          env: process.env, stdin: 'ignore', stdout: 'ignore', stderr: 'ignore',
-          ipc: reply => { if (current === child) complete?.(reply.document) },
-          onExit: () => { if (current === child) { child = undefined; complete?.() } },
+          env: process.env,
+          stdin: 'ignore',
+          stdout: 'ignore',
+          stderr: 'ignore',
+          ipc: (reply) => {
+            if (current === child) complete?.(reply.document)
+          },
+          onExit: () => {
+            if (current === child) {
+              child = undefined
+              complete?.()
+            }
+          },
         })
         child = current
       }
       child.send({ earlier, query, settings: readPluginSettings() })
-    } catch { stop() }
+    } catch {
+      stop()
+    }
   })
   signal.throwIfAborted()
   return result

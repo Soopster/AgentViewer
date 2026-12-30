@@ -8,7 +8,9 @@ import path from 'node:path'
 process.chdir(mkdtempSync(path.join(tmpdir(), 'brumby-codex-touch-')))
 const { recordCodexResumeTouch, codexActivityUpdatedAt } = await import('../lib/codexResumeTouch')
 
-const fail = (message: string): never => { throw new Error(message) }
+const fail = (message: string): never => {
+  throw new Error(message)
+}
 const thread = { updatedAt: 2_000, recencyAt: 1_000 }
 
 if (codexActivityUpdatedAt('codex:t1', thread) !== 2_000) fail('an unrecorded thread must report its own updatedAt')

@@ -37,22 +37,33 @@ export function TabManagerPopover({ theme, width, height, tabs, onSelect, onClos
   const at = Math.max(cursorKey ? keys.indexOf(cursorKey) : 0, 0)
   const current = tabs.sessions[at]
 
-  const handleKey = useCallback((key: TuiPluginKeyEvent) => {
-    if (key.name === 'escape') { onClose(); return }
-    const step = (delta: number) => { const next = keys[Math.max(0, Math.min(at + delta, keys.length - 1))]; if (next) setCursorKey(next) }
-    if (key.name === 'down' || key.sequence === 'j') step(1)
-    else if (key.name === 'up' || key.sequence === 'k') step(-1)
-    else if (key.sequence === 'g') step(-keys.length)
-    else if (key.sequence === 'G') step(keys.length)
-    else if (key.sequence === 'r') tabs.toggleRow()
-    else if (!current) return
-    else if (key.sequence === 'p') tabs.togglePin(current)
-    else if (key.sequence === '[' || key.sequence === '{') tabs.move(current, -1)
-    else if (key.sequence === ']' || key.sequence === '}') tabs.move(current, 1)
-    else if (key.sequence === 'x') tabs.close(current)
-    else if (key.name === 'return') onSelect(current)
-  }, [at, current, keys, onClose, onSelect, tabs])
-  useEffect(() => { onKeyHandlerReady(handleKey) }, [handleKey, onKeyHandlerReady])
+  const handleKey = useCallback(
+    (key: TuiPluginKeyEvent) => {
+      if (key.name === 'escape') {
+        onClose()
+        return
+      }
+      const step = (delta: number) => {
+        const next = keys[Math.max(0, Math.min(at + delta, keys.length - 1))]
+        if (next) setCursorKey(next)
+      }
+      if (key.name === 'down' || key.sequence === 'j') step(1)
+      else if (key.name === 'up' || key.sequence === 'k') step(-1)
+      else if (key.sequence === 'g') step(-keys.length)
+      else if (key.sequence === 'G') step(keys.length)
+      else if (key.sequence === 'r') tabs.toggleRow()
+      else if (!current) return
+      else if (key.sequence === 'p') tabs.togglePin(current)
+      else if (key.sequence === '[' || key.sequence === '{') tabs.move(current, -1)
+      else if (key.sequence === ']' || key.sequence === '}') tabs.move(current, 1)
+      else if (key.sequence === 'x') tabs.close(current)
+      else if (key.name === 'return') onSelect(current)
+    },
+    [at, current, keys, onClose, onSelect, tabs],
+  )
+  useEffect(() => {
+    onKeyHandlerReady(handleKey)
+  }, [handleKey, onKeyHandlerReady])
 
   const frame = popoverFrameCells(docked)
   const popW = docked ? width : Math.min(width - 4, 80)
@@ -80,8 +91,18 @@ export function TabManagerPopover({ theme, width, height, tabs, onSelect, onClos
     if (session && target !== from) tabs.move(session, target > from ? 1 : -1)
   }
   const button = (label: string, color: string, run: () => void) => (
-    <text fg={color} wrapMode="none" selectable={false}
-      onMouseDown={(event) => { if (event.button !== 0) return; event.stopPropagation(); run() }}>{label}</text>
+    <text
+      fg={color}
+      wrapMode="none"
+      selectable={false}
+      onMouseDown={(event) => {
+        if (event.button !== 0) return
+        event.stopPropagation()
+        run()
+      }}
+    >
+      {label}
+    </text>
   )
 
   return (
@@ -96,23 +117,42 @@ export function TabManagerPopover({ theme, width, height, tabs, onSelect, onClos
     >
       {!docked && onDetach ? <PopoverDetachButton theme={theme} onPress={onDetach} /> : null}
       <text fg={theme.muted} wrapMode="none">
-        {clip(tabs.sessions.length === 0 ? 'No open tabs' : `${tabs.sessions.length} tab${tabs.sessions.length === 1 ? '' : 's'} · ${tabs.pinned.size} pinned · pinned row ${tabs.row ? 'on' : 'off'}`)}
+        {clip(
+          tabs.sessions.length === 0
+            ? 'No open tabs'
+            : `${tabs.sessions.length} tab${tabs.sessions.length === 1 ? '' : 's'} · ${tabs.pinned.size} pinned · pinned row ${tabs.row ? 'on' : 'off'}`,
+        )}
       </text>
-      <box ref={listRef} flexDirection="column" height={listRows}
+      <box
+        ref={listRef}
+        flexDirection="column"
+        height={listRows}
         onMouseScroll={(event) => {
           event.stopPropagation()
           const next = keys[Math.max(0, Math.min(at + (event.scroll?.direction === 'up' ? -1 : 1), keys.length - 1))]
           if (next) setCursorKey(next)
-        }}>
+        }}
+      >
         {tabs.sessions.slice(top, top + listRows).map((session, index) => {
           const key = sessionIdentityKey(session)
           const selected = top + index === at
           const pinned = tabs.pinned.has(key)
           return (
-            <box key={key} id={`tab-manager-row:${key}`} flexDirection="row" height={1} backgroundColor={selected ? theme.surface3 : theme.surface}
-              onMouseOver={() => { if (!press.current) setCursorKey(key) }}
+            <box
+              key={key}
+              id={`tab-manager-row:${key}`}
+              flexDirection="row"
+              height={1}
+              backgroundColor={selected ? theme.surface3 : theme.surface}
+              onMouseOver={() => {
+                if (!press.current) setCursorKey(key)
+              }}
               onMouseDown={(event) => {
-                if (event.button === 1) { event.stopPropagation(); tabs.close(session); return }
+                if (event.button === 1) {
+                  event.stopPropagation()
+                  tabs.close(session)
+                  return
+                }
                 if (event.button !== 0) return
                 event.stopPropagation()
                 setCursorKey(key)
@@ -123,9 +163,13 @@ export function TabManagerPopover({ theme, width, height, tabs, onSelect, onClos
                 const held = press.current
                 press.current = null
                 if (held && !held.dragged && held.key === key) onSelect(session)
-              }}>
+              }}
+            >
               <text flexGrow={1} flexShrink={1} fg={selected ? theme.text : theme.muted} wrapMode="none" selectable={false}>
-                {clip(`${selected ? '▎' : ' '} ${pinned ? icons.g('◆') : ' '} ${key === tabs.selectedKey ? `${icons.g('●')} ` : '  '}${formatSessionTitle(session)}`, innerW - 8)}
+                {clip(
+                  `${selected ? '▎' : ' '} ${pinned ? icons.g('◆') : ' '} ${key === tabs.selectedKey ? `${icons.g('●')} ` : '  '}${formatSessionTitle(session)}`,
+                  innerW - 8,
+                )}
               </text>
               {/* Row actions appear on the row under the cursor, as Chrome's tab search shows × on hover. */}
               {selected ? button(pinned ? ' unpin ' : ' pin ', theme.cyan, () => tabs.togglePin(session)) : null}
@@ -136,9 +180,16 @@ export function TabManagerPopover({ theme, width, height, tabs, onSelect, onClos
       </box>
       <box flexGrow={1} />
       <box flexDirection="row" height={1}>
-        <text fg={theme.dim} wrapMode="none" selectable={false}>{clip('click open · drag reorder · ', innerW)}</text>
-        {button(`pinned row ${tabs.row ? 'on' : 'off'}`, theme.cyan, () => { tabs.toggleRow() })}
-        <text fg={theme.dim} wrapMode="none" selectable={false}> · j/k · p pin · [ ] · x · </text>
+        <text fg={theme.dim} wrapMode="none" selectable={false}>
+          {clip('click open · drag reorder · ', innerW)}
+        </text>
+        {button(`pinned row ${tabs.row ? 'on' : 'off'}`, theme.cyan, () => {
+          tabs.toggleRow()
+        })}
+        <text fg={theme.dim} wrapMode="none" selectable={false}>
+          {' '}
+          · j/k · p pin · [ ] · x ·{' '}
+        </text>
         {button('esc', theme.cyan, onClose)}
       </box>
     </box>

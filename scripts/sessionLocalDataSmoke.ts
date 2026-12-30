@@ -34,21 +34,23 @@ try {
     return {
       bookmarks: (await bookmarks.getSessionBookmarks(provider, sessionId)).length,
       bridge: (await bridge.loadBridgeMessagesForSession(provider, sessionId, providerInstanceId)).length,
-      goal: Number(!!await goals.readSessionGoal(target)),
-      inbox: Number(!!await inbox.readSessionInboxState(provider, sessionId, providerInstanceId)),
+      goal: Number(!!(await goals.readSessionGoal(target))),
+      inbox: Number(!!(await inbox.readSessionInboxState(provider, sessionId, providerInstanceId))),
       watch: Number(!!watches.findPrWatch(target)),
     }
   }
   const all = { bookmarks: 1, bridge: 1, goal: 1, inbox: 1, watch: 1 }
   const none = { bookmarks: 0, bridge: 0, goal: 0, inbox: 0, watch: 0 }
 
-  await seed('claude', 'gone'); await seed('claude', 'kept'); await seed('claude', 'account', 'work')
+  await seed('claude', 'gone')
+  await seed('claude', 'kept')
+  await seed('claude', 'account', 'work')
   assert.deepEqual(await held('claude', 'gone'), all)
   await removeSessionLocalData('claude', 'gone', 'claude')
   assert.deepEqual(await held('claude', 'gone'), none, 'nothing is left of the deleted session')
   assert.deepEqual(await held('claude', 'kept'), all, 'another session is untouched')
   await removeSessionLocalData('claude', 'account', 'work')
-  assert.deepEqual(await held('claude', 'account', 'work'), none, 'a second account\'s session goes too')
+  assert.deepEqual(await held('claude', 'account', 'work'), none, "a second account's session goes too")
   for (const name of ['message-bookmarks', 'bridge-messages', 'session-goals', 'session-recaps', 'session-inbox', 'pr-watches']) {
     const text = readFileSync(path.join(data, `${name}.json`), 'utf8')
     assert.ok(!text.includes('gone') && !text.includes('account') && text.includes('kept'), `${name}.json holds only the kept session`)
@@ -67,24 +69,34 @@ try {
   edited['codex::elsewhere'] = [{ provider: 'codex', sessionId: 'elsewhere', uuid: 'x', createdAt: 1 }]
   writeFileSync(file, JSON.stringify(edited))
   await bookmarks.setMessageBookmark({ provider: 'claude', sessionId: 'kept', uuid: 'm2', bookmarked: true })
-  assert.equal((await bookmarks.getSessionBookmarks('codex', 'elsewhere')).length, 1, 'the other process\'s bookmark survives')
-  await Promise.all(Array.from({ length: 20 }, (_, index) => bookmarks.setMessageBookmark({ provider: 'claude', sessionId: 'burst', uuid: `b${index}`, bookmarked: true })))
+  assert.equal((await bookmarks.getSessionBookmarks('codex', 'elsewhere')).length, 1, "the other process's bookmark survives")
+  await Promise.all(
+    Array.from({ length: 20 }, (_, index) => bookmarks.setMessageBookmark({ provider: 'claude', sessionId: 'burst', uuid: `b${index}`, bookmarked: true })),
+  )
   assert.equal((await bookmarks.getSessionBookmarks('claude', 'burst')).length, 20, 'concurrent bookmarks all land')
 
   const kept = { provider: 'claude', sessionId: 'kept' } as const
-  await inbox.readSessionInboxState('claude', 'kept'); await recaps.readSessionRecap(kept) // cached now
-  const inboxFile = path.join(data, 'session-inbox.json'), recapFile = path.join(data, 'session-recaps.json')
-  const otherInbox = JSON.parse(readFileSync(inboxFile, 'utf8')); otherInbox.states['codex:codex:elsewhere'] = { pinnedAt: 1 }
-  const otherRecaps = JSON.parse(readFileSync(recapFile, 'utf8')); otherRecaps.enabled = true
-  writeFileSync(inboxFile, JSON.stringify(otherInbox)); writeFileSync(recapFile, JSON.stringify(otherRecaps))
+  await inbox.readSessionInboxState('claude', 'kept')
+  await recaps.readSessionRecap(kept) // cached now
+  const inboxFile = path.join(data, 'session-inbox.json'),
+    recapFile = path.join(data, 'session-recaps.json')
+  const otherInbox = JSON.parse(readFileSync(inboxFile, 'utf8'))
+  otherInbox.states['codex:codex:elsewhere'] = { pinnedAt: 1 }
+  const otherRecaps = JSON.parse(readFileSync(recapFile, 'utf8'))
+  otherRecaps.enabled = true
+  writeFileSync(inboxFile, JSON.stringify(otherInbox))
+  writeFileSync(recapFile, JSON.stringify(otherRecaps))
   await Promise.all([
     ...Array.from({ length: 10 }, (_, index) => inbox.updateSessionInboxState({ provider: 'claude', sessionId: `pin${index}`, action: 'pin' })),
-    ...Array.from({ length: 10 }, (_, index) => recaps.writeSessionRecap({ provider: 'claude', sessionId: `recap${index}` }, { text: 'Recap', at: new Date().toISOString() } as never)),
+    ...Array.from({ length: 10 }, (_, index) =>
+      recaps.writeSessionRecap({ provider: 'claude', sessionId: `recap${index}` }, { text: 'Recap', at: new Date().toISOString() } as never),
+    ),
   ])
-  const states = JSON.parse(readFileSync(inboxFile, 'utf8')).states, recapsNow = JSON.parse(readFileSync(recapFile, 'utf8'))
+  const states = JSON.parse(readFileSync(inboxFile, 'utf8')).states,
+    recapsNow = JSON.parse(readFileSync(recapFile, 'utf8'))
   assert.ok(states['codex:codex:elsewhere'] && states['claude:claude:pin0'] && states['claude:claude:pin9'], 'inbox changes from both processes land')
-  assert.ok(recapsNow.enabled, 'the other process\'s recap switch survives')
-  assert.equal(Object.keys(recapsNow.recaps).filter(key => key.includes('"recap')).length, 10, 'concurrent recaps all land')
+  assert.ok(recapsNow.enabled, "the other process's recap switch survives")
+  assert.equal(Object.keys(recapsNow.recaps).filter((key) => key.includes('"recap')).length, 10, 'concurrent recaps all land')
 
   // A damaged file is an error, never an empty list to save over.
   for (const [name, write] of [

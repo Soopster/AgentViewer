@@ -12,32 +12,46 @@ let browser
 let server
 try {
   const bundle = path.join(directory, 'fixture.js')
-  await build({ entryPoints: ['scripts/webProviderSelectionBrowserFixture.tsx'], bundle: true,
-    platform: 'browser', jsx: 'automatic', outfile: bundle, logLevel: 'silent' })
+  await build({
+    entryPoints: ['scripts/webProviderSelectionBrowserFixture.tsx'],
+    bundle: true,
+    platform: 'browser',
+    jsx: 'automatic',
+    outfile: bundle,
+    logLevel: 'silent',
+  })
   const script = await readFile(bundle)
   server = createServer((request, response) => {
     response.setHeader('Content-Type', request.url === '/fixture.js' ? 'text/javascript' : 'text/html')
     response.end(request.url === '/fixture.js' ? script : '<!doctype html><div id="root"></div><script src="/fixture.js"></script>')
   })
-  await new Promise((resolve, reject) => { server.once('error', reject); server.listen(0, '127.0.0.1', resolve) })
+  await new Promise((resolve, reject) => {
+    server.once('error', reject)
+    server.listen(0, '127.0.0.1', resolve)
+  })
   const chrome = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
-  browser = await chromium.launch({ headless: true,
-    executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE ?? (existsSync(chrome) ? chrome : undefined) })
+  browser = await chromium.launch({ headless: true, executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE ?? (existsSync(chrome) ? chrome : undefined) })
   const page = await browser.newPage()
   const errors = []
-  page.on('pageerror', error => errors.push(error.message))
+  page.on('pageerror', (error) => errors.push(error.message))
   await page.clock.install()
   await page.goto(`http://127.0.0.1:${server.address().port}`)
   await page.getByRole('button', { name: 'Choose work', exact: true }).waitFor()
-  const click = async name => page.getByRole('button', { name, exact: true }).click()
+  const click = async (name) => page.getByRole('button', { name, exact: true }).click()
   const read = async () => JSON.parse(await page.locator('output').textContent())
-  const requests = async () => page.evaluate(() => window.__requests.map(({ url, init }) => ({ url, method: init?.method ?? 'GET', body: init?.body, aborted: init?.signal?.aborted })))
-  const waitRequests = async count => page.waitForFunction(count => window.__requests.length === count, count)
-  const answer = async (index, body, status = 200) => page.evaluate(({ index, body, status }) => window.__requests[index].resolve(body, status), { index, body, status })
-  const waitSelection = async (provider, instance) => page.waitForFunction(({ provider, instance }) => {
-    const output = JSON.parse(document.querySelector('output').textContent)
-    return output.provider === provider && output.instance === instance
-  }, { provider, instance })
+  const requests = async () =>
+    page.evaluate(() => window.__requests.map(({ url, init }) => ({ url, method: init?.method ?? 'GET', body: init?.body, aborted: init?.signal?.aborted })))
+  const waitRequests = async (count) => page.waitForFunction((count) => window.__requests.length === count, count)
+  const answer = async (index, body, status = 200) =>
+    page.evaluate(({ index, body, status }) => window.__requests[index].resolve(body, status), { index, body, status })
+  const waitSelection = async (provider, instance) =>
+    page.waitForFunction(
+      ({ provider, instance }) => {
+        const output = JSON.parse(document.querySelector('output').textContent)
+        return output.provider === provider && output.instance === instance
+      },
+      { provider, instance },
+    )
 
   // StrictMode effect replay shares one read while only the current effect can publish it.
   await waitRequests(1)
@@ -50,7 +64,7 @@ try {
   await answer(1, { sessions: [] })
   await click('Toggle scope')
   await waitRequests(3)
-  assert.equal((await requests()).filter(request => request.url === '/api/provider').length, 1, 'scope changes must not restore the default again')
+  assert.equal((await requests()).filter((request) => request.url === '/api/provider').length, 1, 'scope changes must not restore the default again')
   await answer(2, { sessions: [] })
   await click('Choose twice')
   await waitRequests(4)
@@ -116,9 +130,11 @@ try {
   await answer(1, { sessions: [] })
   await page.evaluate(() => window.__unmount())
   assert.deepEqual(errors, [])
-  console.log('Web provider selection browser: restoration, atomic queries, scope independence, serialized writes, superseded switches, errors, all-provider mode, and unmount passed')
+  console.log(
+    'Web provider selection browser: restoration, atomic queries, scope independence, serialized writes, superseded switches, errors, all-provider mode, and unmount passed',
+  )
 } finally {
   await browser?.close()
-  if (server) await new Promise(resolve => server.close(resolve))
+  if (server) await new Promise((resolve) => server.close(resolve))
   await rm(directory, { recursive: true, force: true })
 }

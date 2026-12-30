@@ -26,7 +26,14 @@ export async function reportExtras(records: ArchiveRecord[], request: ArchiveReq
   if (request.report === 'dashboard' && request.view === 'outcomes' && git && git !== 'off') {
     const { from, to } = reportWindow(request, Date.now())
     const scoped = request.cwd ? records.filter((record) => record.cwd?.startsWith(request.cwd!)) : records
-    return { outcomes: await readOutcomes(scoped.filter((record) => (record.endedAt ?? record.modified) >= from), from || Date.parse('2000-01-01'), to, git === 'github') }
+    return {
+      outcomes: await readOutcomes(
+        scoped.filter((record) => (record.endedAt ?? record.modified) >= from),
+        from || Date.parse('2000-01-01'),
+        to,
+        git === 'github',
+      ),
+    }
   }
   if (request.report === 'quality' && request.view === 'friction') return { insights: await readInsights(), diagnostics: await readDiagnostics() }
   if (request.report === 'session' || (request.report === 'quality' && request.view === 'insights')) return { insights: await readInsights() }
@@ -44,12 +51,23 @@ export async function readArchiveReport(request: ArchiveRequest, options: { refr
     running = true
   }
   const trash = await readTrash()
-  const records = (await withOtherMachines([...Object.values(state.records), ...await importedRecords(), ...await importedUsageRecords()])).filter((record) => !trash[record.key])
+  const records = (await withOtherMachines([...Object.values(state.records), ...(await importedRecords()), ...(await importedUsageRecords())])).filter(
+    (record) => !trash[record.key],
+  )
   // Git outcomes read the real folders; the report groups by the mapped ones.
   const extras = await reportExtras(records, request)
   const rules = await readProjectRules()
   const asked = rules.length && request.cwd ? { ...request, cwd: mappedFolder(request.cwd, rules) } : request
-  return translateReport(buildReport(applyProjectRules(applyCustomPricing(applyAutomatedPatterns(records, await readAutomatedPatterns()), await readCustomPricing()), rules), asked, { ...scanStatus(), running, finishedAt }, Date.now(), extras), await readLanguage())
+  return translateReport(
+    buildReport(
+      applyProjectRules(applyCustomPricing(applyAutomatedPatterns(records, await readAutomatedPatterns()), await readCustomPricing()), rules),
+      asked,
+      { ...scanStatus(), running, finishedAt },
+      Date.now(),
+      extras,
+    ),
+    await readLanguage(),
+  )
 }
 
 /** Asks a model about this scope and keeps the answer: one session's tool calls, or the quality report. Spends usage. */
@@ -67,6 +85,7 @@ export async function generateArchiveInsight(request: ArchiveRequest): Promise<{
     return { id: (await generateInsight(reportMarkdown(shown, 40), 'friction', request.options?.focus, day)).id }
   }
   const parts = (['health', 'patterns', 'friction'] as const).map((view) =>
-    reportMarkdown(buildReport(records, { ...request, report: 'quality', view, options: { ...request.options, day: 'all' } }, scanStatus()), 20))
+    reportMarkdown(buildReport(records, { ...request, report: 'quality', view, options: { ...request.options, day: 'all' } }, scanStatus()), 20),
+  )
   return { id: (await generateInsight(parts.join('\n'), request.options?.template, request.options?.focus)).id }
 }

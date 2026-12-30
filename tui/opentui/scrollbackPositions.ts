@@ -40,8 +40,12 @@ export class ScrollbackPositions {
     return -1
   }
 
-  get unique() { return !this.duplicates.size }
-  first(key: string) { return this.duplicates.get(key) ?? this.last(key) }
+  get unique() {
+    return !this.duplicates.size
+  }
+  first(key: string) {
+    return this.duplicates.get(key) ?? this.last(key)
+  }
   last(key: string) {
     const slot = this.slot(key)
     const offset = slot < 0 ? this.overflow.get(key) : this.slots[slot]
@@ -56,8 +60,10 @@ export function linkScrollbackPositions(cards: Card[], keys: string[], start: nu
   if (cards.length !== keys.length) return
   for (let i = 0; i < mounted.length; i++) if (keys[start + i] !== mounted[i]!.key) return
   let positions = directories.get(keys)
-  if (!positions) directories.set(keys, positions = new ScrollbackPositions(keys))
+  if (!positions) directories.set(keys, (positions = new ScrollbackPositions(keys)))
   projections.set(cards, positions)
 }
 
-export function scrollbackPositions(cards: readonly Card[]) { return projections.get(cards) }
+export function scrollbackPositions(cards: readonly Card[]) {
+  return projections.get(cards)
+}

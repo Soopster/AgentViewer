@@ -75,8 +75,9 @@ export function listContextTransfers(sessionId: string): ContextTransfer[] {
   const target = file()
   if (!existsSync(target)) return []
   const lines = readFileSync(target, 'utf8').split('\n')
-  return parseContextTransfers(lines.slice(-READ_TAIL_LINES).join('\n'))
-    .filter((transfer) => transfer.source.sessionId === sessionId || transfer.target.sessionId === sessionId)
+  return parseContextTransfers(lines.slice(-READ_TAIL_LINES).join('\n')).filter(
+    (transfer) => transfer.source.sessionId === sessionId || transfer.target.sessionId === sessionId,
+  )
 }
 
 /** Where `sessionId` came from, newest first: its ancestors by following target → source. */

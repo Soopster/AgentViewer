@@ -44,11 +44,13 @@ export function editorLineStartOffsets(content: string): number[] {
 export function applyEditorTextEdits(content: string, edits: readonly EditorTextEdit[]): string {
   if (edits.length === 0) return content
   const lineStarts = editorLineStartOffsets(content)
-  const resolved = edits.map((edit) => ({
-    start: editorPositionOffset(content, lineStarts, edit.range.start),
-    end: editorPositionOffset(content, lineStarts, edit.range.end),
-    newText: edit.newText,
-  })).sort((left, right) => right.start - left.start || right.end - left.end)
+  const resolved = edits
+    .map((edit) => ({
+      start: editorPositionOffset(content, lineStarts, edit.range.start),
+      end: editorPositionOffset(content, lineStarts, edit.range.end),
+      newText: edit.newText,
+    }))
+    .sort((left, right) => right.start - left.start || right.end - left.end)
   let boundary = content.length
   let output = content
   for (const edit of resolved) {
@@ -108,11 +110,7 @@ export const DEFAULT_EDITOR_SAVE_HYGIENE: EditorSaveHygiene = {
 }
 
 /** The text-only part of save hygiene; formatting is applied by the caller. */
-export function applyEditorSaveHygiene(
-  content: string,
-  hygiene: EditorSaveHygiene,
-  caretLine?: number,
-): string {
+export function applyEditorSaveHygiene(content: string, hygiene: EditorSaveHygiene, caretLine?: number): string {
   let result = content
   if (hygiene.trimTrailingWhitespace) result = trimEditorTrailingWhitespace(result, caretLine)
   if (hygiene.finalNewline) result = ensureEditorFinalNewline(result)

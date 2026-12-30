@@ -12,14 +12,40 @@ export type ThemeCategory = 'dark' | 'light'
  *  decoration on a dark panel. */
 export const WEB_TEXT_FLOORS: Readonly<Record<ThemeCategory, Readonly<Record<string, number>>>> = {
   light: {
-    text: 7, 'text-2': 4.5, 'text-3': 3,
-    violet: 3, cyan: 3, green: 3, red: 3, amber: 3,
-    't-bash': 3, 't-edit': 3, 't-write': 3, 't-read': 3, 't-grep': 3, 't-glob': 3, 't-agent': 3, 't-other': 3,
+    text: 7,
+    'text-2': 4.5,
+    'text-3': 3,
+    violet: 3,
+    cyan: 3,
+    green: 3,
+    red: 3,
+    amber: 3,
+    't-bash': 3,
+    't-edit': 3,
+    't-write': 3,
+    't-read': 3,
+    't-grep': 3,
+    't-glob': 3,
+    't-agent': 3,
+    't-other': 3,
   },
   dark: {
-    text: 8.5, 'text-2': 7, 'text-3': 4.5,
-    violet: 3, cyan: 3, green: 3, red: 3, amber: 3,
-    't-bash': 3, 't-edit': 3, 't-write': 3, 't-read': 3, 't-grep': 3, 't-glob': 3, 't-agent': 3, 't-other': 3,
+    text: 8.5,
+    'text-2': 7,
+    'text-3': 4.5,
+    violet: 3,
+    cyan: 3,
+    green: 3,
+    red: 3,
+    amber: 3,
+    't-bash': 3,
+    't-edit': 3,
+    't-write': 3,
+    't-read': 3,
+    't-grep': 3,
+    't-glob': 3,
+    't-agent': 3,
+    't-other': 3,
   },
 }
 /** Where text is painted: the page, panels, cards and hover/selected rows (--surface-3). */
@@ -39,12 +65,15 @@ type Rgb = [number, number, number]
 export function parseHexColor(value: string | undefined): Rgb | null {
   const match = value?.trim().match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i)
   if (!match) return null
-  const hex = match[1].length === 3 ? [...match[1]].map(c => c + c).join('') : match[1]
-  return [0, 2, 4].map(i => parseInt(hex.slice(i, i + 2), 16)) as Rgb
+  const hex = match[1].length === 3 ? [...match[1]].map((c) => c + c).join('') : match[1]
+  return [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16)) as Rgb
 }
 
 function luminance(rgb: Rgb): number {
-  const [r, g, b] = rgb.map(v => { const s = v / 255; return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4 })
+  const [r, g, b] = rgb.map((v) => {
+    const s = v / 255
+    return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4
+  })
   return 0.2126 * r + 0.7152 * g + 0.0722 * b
 }
 
@@ -62,7 +91,9 @@ export function contrastRatio(a: Rgb, b: Rgb): number {
 
 function toHsl([r, g, b]: Rgb): [number, number, number] {
   const [rn, gn, bn] = [r / 255, g / 255, b / 255]
-  const max = Math.max(rn, gn, bn), min = Math.min(rn, gn, bn), l = (max + min) / 2
+  const max = Math.max(rn, gn, bn),
+    min = Math.min(rn, gn, bn),
+    l = (max + min) / 2
   if (max === min) return [0, 0, l]
   const d = max - min
   const s = l > 0.5 ? d / (2 - max - min) : d / (max + min)
@@ -71,8 +102,9 @@ function toHsl([r, g, b]: Rgb): [number, number, number] {
 }
 
 function fromHsl(h: number, s: number, l: number): Rgb {
-  if (s === 0) return [l, l, l].map(v => Math.round(v * 255)) as Rgb
-  const q = l < 0.5 ? l * (1 + s) : l + s - l * s, p = 2 * l - q
+  if (s === 0) return [l, l, l].map((v) => Math.round(v * 255)) as Rgb
+  const q = l < 0.5 ? l * (1 + s) : l + s - l * s,
+    p = 2 * l - q
   const channel = (t: number) => {
     if (t < 0) t += 1
     if (t > 1) t -= 1
@@ -81,14 +113,14 @@ function fromHsl(h: number, s: number, l: number): Rgb {
     if (t < 2 / 3) return p + (q - p) * (2 / 3 - t) * 6
     return p
   }
-  return [channel(h + 1 / 3), channel(h), channel(h - 1 / 3)].map(v => Math.round(v * 255)) as Rgb
+  return [channel(h + 1 / 3), channel(h), channel(h - 1 / 3)].map((v) => Math.round(v * 255)) as Rgb
 }
 
-const toHex = (rgb: Rgb) => `#${rgb.map(v => v.toString(16).padStart(2, '0')).join('')}`
+const toHex = (rgb: Rgb) => `#${rgb.map((v) => v.toString(16).padStart(2, '0')).join('')}`
 
 /** The colour moved away from the backgrounds until it clears `floor` on each, or null when it already does. */
 export function adjustToFloor(color: Rgb, backgrounds: Rgb[], floor: number, category: ThemeCategory): string | null {
-  const passes = (rgb: Rgb) => backgrounds.every(bg => contrastRatio(rgb, bg) >= floor)
+  const passes = (rgb: Rgb) => backgrounds.every((bg) => contrastRatio(rgb, bg) >= floor)
   if (passes(color)) return null
   const [h, s, l] = toHsl(color)
   const step = category === 'light' ? -0.005 : 0.005
@@ -139,14 +171,19 @@ function structureFixes(colors: ReadonlyMap<string, string>, rules: readonly Str
   const current = new Map(colors)
   const fixes = new Map<string, string>()
   for (const rule of rules) {
-    const color = parseHexColor(current.get(rule.color)), against = parseHexColor(current.get(rule.against)), toward = parseHexColor(current.get(rule.toward))
+    const color = parseHexColor(current.get(rule.color)),
+      against = parseHexColor(current.get(rule.against)),
+      toward = parseHexColor(current.get(rule.toward))
     if (!color || !against || !toward) continue
     if (rule.neutralOnly && toHsl(color)[1] > 0.2) continue
-    const fixed = mixUntil(color, toward, rgb => {
+    const fixed = mixUntil(color, toward, (rgb) => {
       const ratio = contrastRatio(rgb, against)
       return (rule.min === undefined || ratio >= rule.min) && (rule.max === undefined || ratio <= rule.max)
     })
-    if (fixed) { fixes.set(rule.color, fixed); current.set(rule.color, fixed) }
+    if (fixed) {
+      fixes.set(rule.color, fixed)
+      current.set(rule.color, fixed)
+    }
   }
   return fixes
 }
@@ -155,12 +192,17 @@ function structureFixes(colors: ReadonlyMap<string, string>, rules: readonly Str
 const keepsHardLines = (id: string | undefined) => Boolean(id?.startsWith('high-contrast'))
 
 /** The colours in `colors` that fall below their floor on any of `backgroundNames`, adjusted. */
-export function readabilityFixes(colors: ReadonlyMap<string, string>, floors: Readonly<Record<string, number>>, backgroundNames: readonly string[], category: ThemeCategory): Map<string, string> {
-  const backgrounds = backgroundNames.map(name => parseHexColor(colors.get(name))).filter((rgb): rgb is Rgb => rgb !== null)
+export function readabilityFixes(
+  colors: ReadonlyMap<string, string>,
+  floors: Readonly<Record<string, number>>,
+  backgroundNames: readonly string[],
+  category: ThemeCategory,
+): Map<string, string> {
+  const backgrounds = backgroundNames.map((name) => parseHexColor(colors.get(name))).filter((rgb): rgb is Rgb => rgb !== null)
   const fixes = new Map<string, string>()
   for (const [name, floor] of Object.entries(floors)) {
     const color = parseHexColor(colors.get(name))
-    const reachable = backgrounds.filter(rgb => canCarryText(rgb, floor, category))
+    const reachable = backgrounds.filter((rgb) => canCarryText(rgb, floor, category))
     if (!color || !reachable.length) continue
     const fixed = adjustToFloor(color, reachable, floor, category)
     if (fixed) fixes.set(name, fixed)
@@ -171,7 +213,7 @@ export function readabilityFixes(colors: ReadonlyMap<string, string>, floors: Re
 /** A theme's CSS declarations with any colour short of its floor overridden after the theme's own. */
 export function readableThemeCss(css: string, category: ThemeCategory | undefined, id?: string): string {
   if (!category) return css
-  const vars = new Map([...css.matchAll(/--([\w-]+)\s*:\s*([^;]+);/g)].map(m => [m[1], m[2].trim()] as const))
+  const vars = new Map([...css.matchAll(/--([\w-]+)\s*:\s*([^;]+);/g)].map((m) => [m[1], m[2].trim()] as const))
   const structure = keepsHardLines(id) ? new Map<string, string>() : structureFixes(vars, WEB_STRUCTURE[category])
   for (const [name, value] of structure) vars.set(name, value)
   const fixes = [...structure, ...readabilityFixes(vars, WEB_TEXT_FLOORS[category], WEB_TEXT_BACKGROUNDS[category], category)]

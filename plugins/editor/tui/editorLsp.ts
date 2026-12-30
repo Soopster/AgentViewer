@@ -143,9 +143,7 @@ function textEdit(value: unknown): EditorTextEdit | null {
 function location(value: unknown): EditorLocation | null {
   if (!value || typeof value !== 'object') return null
   const record = value as Record<string, unknown>
-  const uri = typeof record.uri === 'string'
-    ? record.uri
-    : typeof record.targetUri === 'string' ? record.targetUri : null
+  const uri = typeof record.uri === 'string' ? record.uri : typeof record.targetUri === 'string' ? record.targetUri : null
   const rangeValue = record.targetSelectionRange ?? record.targetRange ?? record.range
   if (!uri || !rangeValue || typeof rangeValue !== 'object') return null
   const range = rangeValue as Record<string, unknown>
@@ -200,19 +198,21 @@ function codeAction(value: unknown): EditorCodeAction | null {
   if (!value || typeof value !== 'object') return null
   const record = value as Record<string, unknown>
   if (typeof record.title !== 'string') return null
-  const rawCommand = typeof record.command === 'string'
-    ? { command: record.command, arguments: Array.isArray(record.arguments) ? record.arguments : undefined }
-    : record.command && typeof record.command === 'object'
-      ? record.command as Record<string, unknown>
-      : null
+  const rawCommand =
+    typeof record.command === 'string'
+      ? { command: record.command, arguments: Array.isArray(record.arguments) ? record.arguments : undefined }
+      : record.command && typeof record.command === 'object'
+        ? (record.command as Record<string, unknown>)
+        : null
   return {
     title: record.title,
     kind: typeof record.kind === 'string' ? record.kind : undefined,
     preferred: record.isPreferred === true,
     edit: workspaceEdit(record.edit) ?? undefined,
-    command: rawCommand && typeof rawCommand.command === 'string'
-      ? { command: rawCommand.command, arguments: Array.isArray(rawCommand.arguments) ? rawCommand.arguments : undefined }
-      : undefined,
+    command:
+      rawCommand && typeof rawCommand.command === 'string'
+        ? { command: rawCommand.command, arguments: Array.isArray(rawCommand.arguments) ? rawCommand.arguments : undefined }
+        : undefined,
   }
 }
 
@@ -278,15 +278,9 @@ function completionItem(value: unknown, defaults: CompletionDefaults = {}): Edit
   if (typeof item.label !== 'string') return null
   const rawItem = defaults.data !== undefined && item.data === undefined ? { ...item, data: defaults.data } : item
   const explicitEdit = textEdit(item.textEdit)
-  const defaultEditRange = defaults.editRange && typeof defaults.editRange === 'object'
-    ? defaults.editRange as Record<string, unknown>
-    : null
-  const defaultNewText = typeof item.textEditText === 'string'
-    ? item.textEditText
-    : typeof item.insertText === 'string' ? item.insertText : item.label
-  const defaultEdit = explicitEdit ?? textEdit(defaultEditRange
-    ? { ...defaultEditRange, newText: defaultNewText }
-    : null)
+  const defaultEditRange = defaults.editRange && typeof defaults.editRange === 'object' ? (defaults.editRange as Record<string, unknown>) : null
+  const defaultNewText = typeof item.textEditText === 'string' ? item.textEditText : typeof item.insertText === 'string' ? item.insertText : item.label
+  const defaultEdit = explicitEdit ?? textEdit(defaultEditRange ? { ...defaultEditRange, newText: defaultNewText } : null)
   const insertText = defaultEdit?.newText ?? defaultNewText
   const rawInsertTextFormat = item.insertTextFormat ?? defaults.insertTextFormat
   const additionalTextEdits = Array.isArray(item.additionalTextEdits)
@@ -532,9 +526,9 @@ export class EditorLspClient {
         // `initialize` returning is not readiness. A server still loading a
         // solution answers every request with an empty result, and saying
         // "ready" there makes a two-minute load look like a broken editor.
-        this.statusHandler(session.workspaceLoaded
-          ? { state: 'ready', name: spec.name }
-          : { state: 'loading', name: spec.name, detail: workspaceLabel(this.rootPath) })
+        this.statusHandler(
+          session.workspaceLoaded ? { state: 'ready', name: spec.name } : { state: 'loading', name: spec.name, detail: workspaceLabel(this.rootPath) },
+        )
         void this.refreshDiagnostics()
         return true
       } catch (error) {
@@ -550,9 +544,11 @@ export class EditorLspClient {
       this.statusHandler({ state: 'unavailable', name: this.filetype || 'plain text' })
       return false
     }
-    this.statusHandler(missing || /ENOENT|not found/i.test(this.startupError)
-      ? { state: 'unavailable', name: lastSpec.name }
-      : { state: 'error', name: lastSpec.name, message: this.startupError })
+    this.statusHandler(
+      missing || /ENOENT|not found/i.test(this.startupError)
+        ? { state: 'unavailable', name: lastSpec.name }
+        : { state: 'error', name: lastSpec.name, message: this.startupError },
+    )
     return false
   }
 
@@ -568,11 +564,7 @@ export class EditorLspClient {
     // asked for no synchronisation gets none, and the version stays put — a
     // version that advances without a notification would make the next real
     // one look like it skipped an edit.
-    const contentChanges = lspContentChanges(
-      this.lastText ?? '',
-      text,
-      this.lastText == null ? LSP_SYNC_FULL : session.capabilities.syncKind,
-    )
+    const contentChanges = lspContentChanges(this.lastText ?? '', text, this.lastText == null ? LSP_SYNC_FULL : session.capabilities.syncKind)
     this.lastText = text
     if (contentChanges.length === 0) return
     const version = session.nextVersion(this.openedUri)
@@ -597,21 +589,22 @@ export class EditorLspClient {
   async completion(position: EditorPosition, triggerCharacter?: string, signal?: AbortSignal): Promise<EditorCompletion[]> {
     if (!this.openedUri || !this.child) return []
     const useTriggerCharacter = this.isCompletionTriggerCharacter(triggerCharacter)
-    const raw = await this.request('textDocument/completion', {
-      textDocument: { uri: this.openedUri },
-      position,
-      context: useTriggerCharacter
-        ? { triggerKind: 2, triggerCharacter }
-        : { triggerKind: 1 },
-    }, 2_500, signal).catch(() => null)
+    const raw = await this.request(
+      'textDocument/completion',
+      {
+        textDocument: { uri: this.openedUri },
+        position,
+        context: useTriggerCharacter ? { triggerKind: 2, triggerCharacter } : { triggerKind: 1 },
+      },
+      2_500,
+      signal,
+    ).catch(() => null)
     const list = Array.isArray(raw)
       ? raw
       : raw && typeof raw === 'object' && Array.isArray((raw as { items?: unknown[] }).items)
         ? (raw as { items: unknown[] }).items
         : []
-    const defaults = raw && typeof raw === 'object' && !Array.isArray(raw)
-      ? ((raw as { itemDefaults?: CompletionDefaults }).itemDefaults ?? {})
-      : {}
+    const defaults = raw && typeof raw === 'object' && !Array.isArray(raw) ? ((raw as { itemDefaults?: CompletionDefaults }).itemDefaults ?? {}) : {}
     const completions: EditorCompletion[] = []
     for (const entry of list.slice(0, 100)) {
       const parsed = completionItem(entry, defaults)
@@ -632,12 +625,10 @@ export class EditorLspClient {
     const raw = await this.request('completionItem/resolve', completion.rawItem, 2_500, signal).catch(() => null)
     const resolved = completionItem(raw)
     if (!resolved) return { ...completion, resolved: true }
-    const rawRecord = raw && typeof raw === 'object' ? raw as Record<string, unknown> : null
-    const resolvedInsertion = Boolean(rawRecord && (
-      typeof rawRecord.insertText === 'string'
-      || typeof rawRecord.textEditText === 'string'
-      || rawRecord.textEdit != null
-    ))
+    const rawRecord = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : null
+    const resolvedInsertion = Boolean(
+      rawRecord && (typeof rawRecord.insertText === 'string' || typeof rawRecord.textEditText === 'string' || rawRecord.textEdit != null),
+    )
     return {
       ...completion,
       ...resolved,
@@ -651,10 +642,14 @@ export class EditorLspClient {
 
   async hover(position: EditorPosition): Promise<EditorHover | null> {
     if (!this.openedUri || !this.child) return null
-    const raw = await this.request('textDocument/hover', {
-      textDocument: { uri: this.openedUri },
-      position,
-    }, 2_500).catch(() => null)
+    const raw = await this.request(
+      'textDocument/hover',
+      {
+        textDocument: { uri: this.openedUri },
+        position,
+      },
+      2_500,
+    ).catch(() => null)
     if (!raw || typeof raw !== 'object') return null
     const item = raw as Record<string, unknown>
     const contents = hoverText(item.contents)
@@ -668,15 +663,19 @@ export class EditorLspClient {
 
   async signatureHelp(position: EditorPosition, triggerCharacter?: string): Promise<EditorSignatureHelp | null> {
     if (!this.openedUri || !this.child) return null
-    const raw = await this.request('textDocument/signatureHelp', {
-      textDocument: { uri: this.openedUri },
-      position,
-      context: {
-        triggerKind: triggerCharacter ? 2 : 1,
-        triggerCharacter,
-        isRetrigger: false,
+    const raw = await this.request(
+      'textDocument/signatureHelp',
+      {
+        textDocument: { uri: this.openedUri },
+        position,
+        context: {
+          triggerKind: triggerCharacter ? 2 : 1,
+          triggerCharacter,
+          isRetrigger: false,
+        },
       },
-    }, 2_500).catch(() => null)
+      2_500,
+    ).catch(() => null)
     if (!raw || typeof raw !== 'object') return null
     const response = raw as Record<string, unknown>
     const signatures = Array.isArray(response.signatures) ? response.signatures : []
@@ -700,9 +699,12 @@ export class EditorLspClient {
     return {
       label: signatureLabel,
       documentation: markupText(signature.documentation),
-      activeParameter: typeof response.activeParameter === 'number'
-        ? response.activeParameter
-        : typeof signature.activeParameter === 'number' ? signature.activeParameter : undefined,
+      activeParameter:
+        typeof response.activeParameter === 'number'
+          ? response.activeParameter
+          : typeof signature.activeParameter === 'number'
+            ? signature.activeParameter
+            : undefined,
       parameters,
     }
   }
@@ -722,9 +724,14 @@ export class EditorLspClient {
   /** Every symbol in this buffer, in the order the server reports them. */
   async documentSymbols(signal?: AbortSignal): Promise<EditorSymbol[]> {
     if (!this.openedUri || !this.child) return []
-    const raw = await this.request('textDocument/documentSymbol', {
-      textDocument: { uri: this.openedUri },
-    }, 5_000, signal).catch(() => null)
+    const raw = await this.request(
+      'textDocument/documentSymbol',
+      {
+        textDocument: { uri: this.openedUri },
+      },
+      5_000,
+      signal,
+    ).catch(() => null)
     return editorSymbols(raw, this.openedUri)
   }
 
@@ -741,10 +748,14 @@ export class EditorLspClient {
 
   async prepareRename(position: EditorPosition): Promise<EditorPrepareRename | null> {
     if (!this.openedUri || !this.child) return null
-    const raw = await this.request('textDocument/prepareRename', {
-      textDocument: { uri: this.openedUri },
-      position,
-    }, 2_500).catch(() => null)
+    const raw = await this.request(
+      'textDocument/prepareRename',
+      {
+        textDocument: { uri: this.openedUri },
+        position,
+      },
+      2_500,
+    ).catch(() => null)
     const directRange = editorRange(raw)
     if (directRange) return { range: directRange }
     if (!raw || typeof raw !== 'object') return null
@@ -755,45 +766,70 @@ export class EditorLspClient {
 
   async rename(position: EditorPosition, newName: string): Promise<EditorWorkspaceEdit | null> {
     if (!this.openedUri || !this.child) return null
-    const raw = await this.request('textDocument/rename', {
-      textDocument: { uri: this.openedUri },
-      position,
-      newName,
-    }, 5_000).catch(() => null)
+    const raw = await this.request(
+      'textDocument/rename',
+      {
+        textDocument: { uri: this.openedUri },
+        position,
+        newName,
+      },
+      5_000,
+    ).catch(() => null)
     return workspaceEdit(raw)
   }
 
   async formatting(options: { tabSize: number; insertSpaces: boolean } = { tabSize: 2, insertSpaces: true }): Promise<EditorWorkspaceEdit | null> {
     if (!this.openedUri || !this.child) return null
-    const raw = await this.request('textDocument/formatting', {
-      textDocument: { uri: this.openedUri },
-      options,
-    }, 5_000).catch(() => null)
-    const edits = Array.isArray(raw) ? raw.flatMap((entry) => {
-      const parsed = textEdit(entry)
-      return parsed ? [parsed] : []
-    }) : []
+    const raw = await this.request(
+      'textDocument/formatting',
+      {
+        textDocument: { uri: this.openedUri },
+        options,
+      },
+      5_000,
+    ).catch(() => null)
+    const edits = Array.isArray(raw)
+      ? raw.flatMap((entry) => {
+          const parsed = textEdit(entry)
+          return parsed ? [parsed] : []
+        })
+      : []
     return edits.length > 0 ? { changes: [{ uri: this.openedUri, edits }] } : null
   }
 
-  async codeActions(
-    range: { start: EditorPosition; end: EditorPosition },
-    diagnostics: EditorDiagnostic[],
-  ): Promise<EditorCodeAction[]> {
+  async codeActions(range: { start: EditorPosition; end: EditorPosition }, diagnostics: EditorDiagnostic[]): Promise<EditorCodeAction[]> {
     if (!this.openedUri || !this.child) return []
-    const raw = await this.request('textDocument/codeAction', {
-      textDocument: { uri: this.openedUri },
-      range,
-      // LSP Diagnostics, as the server sent them: our flattened shape has no range, code or data.
-      context: { diagnostics: diagnostics.map(diagnostic => diagnostic.raw ?? {
-        range: { start: { line: diagnostic.line, character: diagnostic.character }, end: { line: diagnostic.endLine, character: diagnostic.endCharacter } },
-        severity: diagnostic.severity, message: diagnostic.message, ...(diagnostic.source ? { source: diagnostic.source } : {}),
-      }) },
-    }, 3_500).catch(() => null)
-    return Array.isArray(raw) ? raw.flatMap((entry) => {
-      const parsed = codeAction(entry)
-      return parsed ? [parsed] : []
-    }).sort((left, right) => Number(right.preferred) - Number(left.preferred)) : []
+    const raw = await this.request(
+      'textDocument/codeAction',
+      {
+        textDocument: { uri: this.openedUri },
+        range,
+        // LSP Diagnostics, as the server sent them: our flattened shape has no range, code or data.
+        context: {
+          diagnostics: diagnostics.map(
+            (diagnostic) =>
+              diagnostic.raw ?? {
+                range: {
+                  start: { line: diagnostic.line, character: diagnostic.character },
+                  end: { line: diagnostic.endLine, character: diagnostic.endCharacter },
+                },
+                severity: diagnostic.severity,
+                message: diagnostic.message,
+                ...(diagnostic.source ? { source: diagnostic.source } : {}),
+              },
+          ),
+        },
+      },
+      3_500,
+    ).catch(() => null)
+    return Array.isArray(raw)
+      ? raw
+          .flatMap((entry) => {
+            const parsed = codeAction(entry)
+            return parsed ? [parsed] : []
+          })
+          .sort((left, right) => Number(right.preferred) - Number(left.preferred))
+      : []
   }
 
   async executeCommand(command: { command: string; arguments?: unknown[] }): Promise<void> {
@@ -838,9 +874,13 @@ export class EditorLspClient {
   private async refreshDiagnostics(): Promise<void> {
     if (!this.pullDiagnostics || !this.openedUri || !this.child) return
     const request = ++this.diagnosticRequest
-    const raw = await this.request('textDocument/diagnostic', {
-      textDocument: { uri: this.openedUri },
-    }, 5_000).catch(() => null)
+    const raw = await this.request(
+      'textDocument/diagnostic',
+      {
+        textDocument: { uri: this.openedUri },
+      },
+      5_000,
+    ).catch(() => null)
     if (request !== this.diagnosticRequest || this.stopped || !raw || typeof raw !== 'object') return
     this.diagnosticsHandler(editorDiagnostics((raw as { items?: unknown }).items))
   }
@@ -857,11 +897,15 @@ export class EditorLspClient {
     context?: { includeDeclaration: boolean },
   ): Promise<EditorLocation[]> {
     if (!this.openedUri || !this.child) return []
-    const raw = await this.request(method, {
-      textDocument: { uri: this.openedUri },
-      position,
-      ...(context ? { context } : {}),
-    }, 3_500).catch(() => null)
+    const raw = await this.request(
+      method,
+      {
+        textDocument: { uri: this.openedUri },
+        position,
+        ...(context ? { context } : {}),
+      },
+      3_500,
+    ).catch(() => null)
     return locations(raw)
   }
 

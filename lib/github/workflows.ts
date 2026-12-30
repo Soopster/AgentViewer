@@ -9,8 +9,11 @@ export function fetchGithubWorkflows(cwd: string): Promise<GithubWorkflow[]> {
   return cachedGithubRead(githubCacheKey(cwd, 'workflows'), WORKFLOWS_TTL_MS, async () => {
     const result = await runGh(cwd, ['workflow', 'list', '--all', '--json', 'id,name,state,path'])
     if (result.code !== 0) throw ghFailure(result, 'Unable to list workflows.')
-    return parseJson<Array<Record<string, unknown>>>(result.stdout, []).map(raw => ({
-      id: Number(raw.id ?? 0), name: scrubGithubText(raw.name), state: String(raw.state ?? ''), path: scrubGithubText(raw.path),
+    return parseJson<Array<Record<string, unknown>>>(result.stdout, []).map((raw) => ({
+      id: Number(raw.id ?? 0),
+      name: scrubGithubText(raw.name),
+      state: String(raw.state ?? ''),
+      path: scrubGithubText(raw.path),
     }))
   })
 }

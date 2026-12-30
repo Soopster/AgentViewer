@@ -71,7 +71,7 @@ export const metadata: Metadata = {
 
 const THEME_CATEGORIES: Record<string, string> = {
   ...Object.fromEntries(Object.entries(THEME_META).map(([id, meta]) => [id, meta.category])),
-  ...Object.fromEntries(BUNDLED_THEMES.map(theme => [theme.id, theme.category])),
+  ...Object.fromEntries(BUNDLED_THEMES.map((theme) => [theme.id, theme.category])),
 }
 
 const THEMES_HREF = `/themes.css?v=${createHash('sha256').update(bundledThemeStylesheet()).digest('hex').slice(0, 12)}`
@@ -83,13 +83,19 @@ const themeScript = `(function(){try{var v=${JSON.stringify(THEME_CATEGORIES)};v
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const nonce = (await headers()).get('x-nonce') ?? undefined
   return (
-    <html lang="en" className={`${atkinson.variable} ${sourceSans.variable} ${merriweather.variable} ${lexend.variable} ${inter.variable} ${notoSans.variable} ${roboto.variable} ${openSans.variable}`} suppressHydrationWarning>
+    <html
+      lang="en"
+      className={`${atkinson.variable} ${sourceSans.variable} ${merriweather.variable} ${lexend.variable} ${inter.variable} ${notoSans.variable} ${roboto.variable} ${openSans.variable}`}
+      suppressHydrationWarning
+    >
       <head>
         {/* Intentional blocking inline script: must run synchronously before first paint to prevent theme FOUC. Content is a static literal, not user input. */}
         {/* eslint-disable-next-line react-doctor/no-danger, react-doctor/nextjs-no-native-script */}
         <script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
-      <body><RouteTransition>{children}</RouteTransition><ProviderLoadingToasts />
+      <body>
+        <RouteTransition>{children}</RouteTransition>
+        <ProviderLoadingToasts />
         {/* React hoists this into <head> and holds paint for it. Its precedence group follows the
             page stylesheets, so a theme's extra rules win ties. */}
         <link rel="stylesheet" href={THEMES_HREF} precedence="themes" />

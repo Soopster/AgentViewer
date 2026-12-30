@@ -14,12 +14,15 @@ export function mergeSubagentRun(run: readonly TuiTranscriptCard[]): TuiTranscri
   const latest = new Map<string, TuiTranscriptCardLine>()
   for (const card of run) for (const line of card.expandedLines) latest.set(line.subagent?.threadId ?? line.text, line)
   const lines = [...latest.values()]
-  const searchText = lines.map(line => line.text).join('\n')
+  const searchText = lines.map((line) => line.text).join('\n')
   const card: TuiTranscriptCard = {
-    ...first, lines, expandedLines: lines,
-    subagents: run.flatMap(item => item.subagents ?? []),
-    compactSummary: lines.map(line => line.text).join(' · '),
-    searchText, searchHaystackLower: searchText.toLowerCase(),
+    ...first,
+    lines,
+    expandedLines: lines,
+    subagents: run.flatMap((item) => item.subagents ?? []),
+    compactSummary: lines.map((line) => line.text).join(' · '),
+    searchText,
+    searchHaystackLower: searchText.toLowerCase(),
   }
   mergedByFirst.set(first, { sources: run, card })
   return card
@@ -59,16 +62,23 @@ export function latestTurnSubagents(cards: readonly TuiTranscriptCard[], running
       const startedAt = previous?.startedAt ?? card.timestampMs ?? null
       const state = activity.kind === 'completed' ? 'completed' : activity.kind === 'interrupted' ? 'failed' : running ? 'running' : 'unknown'
       entries.set(activity.threadId, {
-        id: activity.threadId, threadId: activity.threadId, name: subagentName(activity.path), state, startedAt,
+        id: activity.threadId,
+        threadId: activity.threadId,
+        name: subagentName(activity.path),
+        state,
+        startedAt,
         durationMs: state === 'completed' && startedAt != null && card.timestampMs != null ? card.timestampMs - startedAt : null,
       })
     }
     const header = card.lines[0]
-    if (header?.tone !== 'tool' || !header.text.startsWith('agent ') || !card.toolNames?.some(name => name === 'Agent' || name === 'Task')) continue
-    const failed = card.lines.some(line => line.tone === 'result_error')
-    const done = card.lines.some(line => line.tone === 'result_ok')
+    if (header?.tone !== 'tool' || !header.text.startsWith('agent ') || !card.toolNames?.some((name) => name === 'Agent' || name === 'Task')) continue
+    const failed = card.lines.some((line) => line.tone === 'result_error')
+    const done = card.lines.some((line) => line.tone === 'result_ok')
     entries.set(card.key, {
-      id: card.key, threadId: null, startedAt: null, durationMs: null,
+      id: card.key,
+      threadId: null,
+      startedAt: null,
+      durationMs: null,
       name: header.text.slice('agent '.length).replace(/ \[[^\]]*\]$/, ''),
       state: failed ? 'failed' : done ? 'completed' : running ? 'running' : 'unknown',
     })
@@ -79,6 +89,7 @@ export function latestTurnSubagents(cards: readonly TuiTranscriptCard[], running
 /** The latest turn's working agents where the provider reports none live. Claude does, and says more. */
 export function transcriptSubagents(cards: readonly TuiTranscriptCard[], running: boolean, session: Session | null): LiveSubagent[] {
   if (!running || !session || (session.provider ?? 'claude') === 'claude') return []
-  return latestTurnSubagents(cards, running).filter(entry => entry.state === 'running')
-    .map(entry => ({ id: entry.threadId ?? entry.id, type: entry.name, activity: '' }))
+  return latestTurnSubagents(cards, running)
+    .filter((entry) => entry.state === 'running')
+    .map((entry) => ({ id: entry.threadId ?? entry.id, type: entry.name, activity: '' }))
 }

@@ -11,6 +11,15 @@ export async function POST() {
   try {
     const request = requestModReload(readModReloadRequest().developmentDirs)
     const discovery = localPluginDiscovery()
-    return NextResponse.json({ revision: request.revision, loaded: discovery.plugins.map(plugin => plugin.manifest.id), refused: discovery.refused.map(entry => ({ id: entry.id, problems: entry.problems })) }, { headers: { 'Cache-Control': 'no-store' } })
-  } catch (error) { return NextResponse.json({ error: error instanceof Error ? error.message : String(error) }, { status: 500 }) }
+    return NextResponse.json(
+      {
+        revision: request.revision,
+        loaded: discovery.plugins.map((plugin) => plugin.manifest.id),
+        refused: discovery.refused.map((entry) => ({ id: entry.id, problems: entry.problems })),
+      },
+      { headers: { 'Cache-Control': 'no-store' } },
+    )
+  } catch (error) {
+    return NextResponse.json({ error: error instanceof Error ? error.message : String(error) }, { status: 500 })
+  }
 }

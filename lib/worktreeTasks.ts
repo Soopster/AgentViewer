@@ -200,22 +200,28 @@ export async function listWorktreeTasks(cwd: string): Promise<WorktreeTask[]> {
   }
   flush()
   if (sawPrunable) await pruneStaleWorktrees(repoRoot)
-  return Promise.all(tasks.map(async (task) => {
-    const [dirty, ahead] = await Promise.all([
-      git(task.path, ['status', '--porcelain']).then((out) => (out ? out.split('\n').length : 0)).catch(() => -1),
-      git(task.repoRoot, ['rev-list', '--count', `HEAD..${task.branch}`]).then((out) => Number(out) || 0).catch(() => -1),
-    ])
-    return { ...task, dirtyFiles: dirty, aheadCommits: ahead }
-  }))
+  return Promise.all(
+    tasks.map(async (task) => {
+      const [dirty, ahead] = await Promise.all([
+        git(task.path, ['status', '--porcelain'])
+          .then((out) => (out ? out.split('\n').length : 0))
+          .catch(() => -1),
+        git(task.repoRoot, ['rev-list', '--count', `HEAD..${task.branch}`])
+          .then((out) => Number(out) || 0)
+          .catch(() => -1),
+      ])
+      return { ...task, dirtyFiles: dirty, aheadCommits: ahead }
+    }),
+  )
 }
 
 /** The task whose worktree contains `cwd`, if any. */
 export async function findWorktreeTaskForCwd(cwd: string): Promise<WorktreeTask | null> {
   // realpath both sides: session cwds can arrive through symlinks (macOS /tmp)
   // while git reports resolved paths.
-  const normalized = await fs.realpath(
-    /* turbopackIgnore: true */ path.resolve(/* turbopackIgnore: true */ cwd),
-  ).catch(() => path.resolve(/* turbopackIgnore: true */ cwd))
+  const normalized = await fs
+    .realpath(/* turbopackIgnore: true */ path.resolve(/* turbopackIgnore: true */ cwd))
+    .catch(() => path.resolve(/* turbopackIgnore: true */ cwd))
   if (!normalized.includes(`${path.sep}${WORKTREE_TASKS_DIR}${path.sep}`)) return null
   const tasks = await listWorktreeTasks(normalized)
   return tasks.find((task) => normalized === task.path || normalized.startsWith(task.path + path.sep)) ?? null
@@ -249,8 +255,8 @@ export async function mergeWorktreeTask(task: WorktreeTask): Promise<{ staged: b
       await git(task.repoRoot, ['reset', '--merge']).catch(() => {})
       const shown = conflicted.slice(0, 6).join(', ')
       throw new Error(
-        `Squash-merge of ${task.branch} conflicts in ${shown}${conflicted.length > 6 ? ` (+${conflicted.length - 6} more)` : ''}. `
-        + 'The main checkout was restored; rebase the branch in its worktree onto the latest HEAD, then merge again.',
+        `Squash-merge of ${task.branch} conflicts in ${shown}${conflicted.length > 6 ? ` (+${conflicted.length - 6} more)` : ''}. ` +
+          'The main checkout was restored; rebase the branch in its worktree onto the latest HEAD, then merge again.',
       )
     }
     // Merge refused to start (e.g. overlapping local changes) — surface git's
@@ -265,7 +271,10 @@ export async function mergeWorktreeTask(task: WorktreeTask): Promise<{ staged: b
  * changes; without it, a dirty worktree makes git refuse and we surface that.
  */
 export async function removeWorktreeTask(task: WorktreeTask, opts?: { force?: boolean }): Promise<void> {
-  const dirExists = await fs.access(/* turbopackIgnore: true */ task.path).then(() => true, () => false)
+  const dirExists = await fs.access(/* turbopackIgnore: true */ task.path).then(
+    () => true,
+    () => false,
+  )
   if (!dirExists) {
     // Directory already gone — `worktree remove` would fail on the ghost
     // registration; prune it instead so the branch delete below can proceed.

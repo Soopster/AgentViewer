@@ -26,11 +26,12 @@ function delay(ms: number): Promise<void> {
 }
 
 export function claudeFallbackModelChain(): string | undefined {
-  const value = process.env.BRUMBY_CLAUDE_FALLBACK_MODELS
-    ?? process.env.CLAUDE_FALLBACK_MODELS
-    ?? process.env.CLAUDE_FALLBACK_MODEL
+  const value = process.env.BRUMBY_CLAUDE_FALLBACK_MODELS ?? process.env.CLAUDE_FALLBACK_MODELS ?? process.env.CLAUDE_FALLBACK_MODEL
   if (!value) return undefined
-  const models = value.split(',').map((model) => model.trim()).filter(Boolean)
+  const models = value
+    .split(',')
+    .map((model) => model.trim())
+    .filter(Boolean)
   return models.length > 0 ? models.join(',') : undefined
 }
 
@@ -60,15 +61,9 @@ export async function readClaudeSupportedModelsOnce(): Promise<SessionModelInfo[
   })
 
   try {
-    const initialization = await withTimeout(
-      q.initializationResult(),
-      PROVIDER_MODEL_DISCOVERY_TIMEOUT_MS,
-      'Claude model discovery',
-    )
+    const initialization = await withTimeout(q.initializationResult(), PROVIDER_MODEL_DISCOVERY_TIMEOUT_MS, 'Claude model discovery')
     const supportedModels = await q.supportedModels().catch(() => [] as SessionModelInfo[])
-    return supportedModels.length > 0
-      ? supportedModels
-      : (initialization.models ?? [])
+    return supportedModels.length > 0 ? supportedModels : (initialization.models ?? [])
   } finally {
     q.close()
   }
@@ -110,7 +105,9 @@ function readSavedModels(): SavedModels {
   try {
     const saved = JSON.parse(readFileSync(CLAUDE_MODELS_FILE, 'utf8')) as SavedModels
     return Object.fromEntries(Object.entries(saved).filter(([, entry]) => Array.isArray(entry?.models) && entry.models.length > 0 && Number.isFinite(entry.at)))
-  } catch { return {} }
+  } catch {
+    return {}
+  }
 }
 
 function saveModels(key: string, entry: SavedModels[string]): void {
@@ -119,7 +116,9 @@ function saveModels(key: string, entry: SavedModels[string]): void {
     mkdirSync(path.dirname(CLAUDE_MODELS_FILE), { recursive: true })
     writeFileSync(partial, JSON.stringify({ ...readSavedModels(), [key]: entry }))
     renameSync(partial, CLAUDE_MODELS_FILE)
-  } catch { rmSync(partial, { force: true }) }
+  } catch {
+    rmSync(partial, { force: true })
+  }
 }
 
 const claudeModelsInflight = new Map<string, Promise<SessionModelInfo[]>>()

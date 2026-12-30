@@ -21,7 +21,7 @@ export function useSpriteFrame(enabled: boolean) {
   const [frame, setFrame] = useState(0)
   useEffect(() => {
     if (!enabled) return
-    const interval = setInterval(() => setFrame(current => (current + 1) % SPRITE_FRAME_COUNT), SPRITE_TICK_MS)
+    const interval = setInterval(() => setFrame((current) => (current + 1) % SPRITE_FRAME_COUNT), SPRITE_TICK_MS)
     return () => clearInterval(interval)
   }, [enabled])
   return enabled ? frame : 0

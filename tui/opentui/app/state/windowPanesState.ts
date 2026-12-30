@@ -1,7 +1,7 @@
 /** @jsxImportSource @opentui/react */
 import { useCell } from '../../cell'
 import { useDistinctState } from '../../useDistinctState'
-import { useRef,  } from 'react'
+import { useRef } from 'react'
 import { type WindowSplitTree } from '../../windowSplitTree'
 import { type WindowArrangement } from '../../windowLayout'
 import { useWorkspaceState, useWorkspaceRef } from '../../workspaceContext'
@@ -34,8 +34,11 @@ export function useWindowPanesState() {
   const [splitArrangement, setSplitArrangement] = useEngineeringWorkspaceState<WindowArrangement>('splitArrangement', 'split')
   const [splitReaderLast, setSplitReaderLast] = useEngineeringWorkspaceState('splitReaderLast', false)
   const [windowSplitTree, setWindowSplitTree] = useEngineeringWorkspaceState<WindowSplitTree | null>('windowSplitTree', null)
-  const [shelvedWindowKeys, setShelvedWindowKeys] = useEngineeringWorkspaceState<Array<{ key: string; placement: 'window' | 'tab' | 'floating' | 'popover'; anchor?: string }>>('shelvedWindowKeys', [])
-  const treeDividerDragCell = useCell<string | null>(null), setTreeDividerDrag = treeDividerDragCell.set
+  const [shelvedWindowKeys, setShelvedWindowKeys] = useEngineeringWorkspaceState<
+    Array<{ key: string; placement: 'window' | 'tab' | 'floating' | 'popover'; anchor?: string }>
+  >('shelvedWindowKeys', [])
+  const treeDividerDragCell = useCell<string | null>(null),
+    setTreeDividerDrag = treeDividerDragCell.set
   const treeDividerCheckpointedRef = useRef(false)
   const treeDividerActivePathRef = useRef<string | null>(null)
   const [coordinatorWorkspace, setCoordinatorWorkspace] = useWorkspaceState<ProtocolRunSnapshot | null>('coordinatorWorkspace', null, false)
@@ -43,13 +46,36 @@ export function useWindowPanesState() {
   const watchedRosterRef = useWorkspaceRef<{ runId: string; keys: Set<string> } | null>('watchedRoster', null, true)
 
   return {
-    railVisible, setRailVisible, tabsEnabled, setTabsEnabled, tabOrientation, setTabOrientation,
-    splitPaneCount, setSplitPaneCount, splitPinnedKeys, setSplitPinnedKeys, splitOrientation,
-    setSplitOrientation, splitReaderShare, setSplitReaderShare, splitArrangement,
-    setSplitArrangement, splitReaderLast, setSplitReaderLast, windowSplitTree, setWindowSplitTree,
-    shelvedWindowKeys, setShelvedWindowKeys,
-    treeDividerDragCell, setTreeDividerDrag, treeDividerCheckpointedRef, treeDividerActivePathRef,
-    coordinatorWorkspace, setCoordinatorWorkspace, coordinatorWorkspaceRunId,
-    setCoordinatorWorkspaceRunId, watchedRosterRef,
+    railVisible,
+    setRailVisible,
+    tabsEnabled,
+    setTabsEnabled,
+    tabOrientation,
+    setTabOrientation,
+    splitPaneCount,
+    setSplitPaneCount,
+    splitPinnedKeys,
+    setSplitPinnedKeys,
+    splitOrientation,
+    setSplitOrientation,
+    splitReaderShare,
+    setSplitReaderShare,
+    splitArrangement,
+    setSplitArrangement,
+    splitReaderLast,
+    setSplitReaderLast,
+    windowSplitTree,
+    setWindowSplitTree,
+    shelvedWindowKeys,
+    setShelvedWindowKeys,
+    treeDividerDragCell,
+    setTreeDividerDrag,
+    treeDividerCheckpointedRef,
+    treeDividerActivePathRef,
+    coordinatorWorkspace,
+    setCoordinatorWorkspace,
+    coordinatorWorkspaceRunId,
+    setCoordinatorWorkspaceRunId,
+    watchedRosterRef,
   }
 }

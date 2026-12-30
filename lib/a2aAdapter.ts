@@ -15,24 +15,10 @@ import {
 } from './agentCoordination'
 import type { ProtocolPushConfig } from './agentCoordination'
 import { A2A_COORDINATION_EXTENSION_URI, taskStateFromStatus } from './agentProtocol'
-import type {
-  A2AAgentCard,
-  A2AArtifact,
-  A2AMessage,
-  A2ATask,
-  A2ATaskState,
-  A2ATaskStatus,
-  ProtocolTask,
-  ProtocolTaskStatus,
-} from './agentProtocol'
+import type { A2AAgentCard, A2AArtifact, A2AMessage, A2ATask, A2ATaskState, A2ATaskStatus, ProtocolTask, ProtocolTaskStatus } from './agentProtocol'
 
 export const A2A_PROTOCOL_VERSION = '1.0' as const
-export const A2A_TERMINAL_STATES = new Set<A2ATaskState>([
-  'TASK_STATE_COMPLETED',
-  'TASK_STATE_FAILED',
-  'TASK_STATE_CANCELED',
-  'TASK_STATE_REJECTED',
-])
+export const A2A_TERMINAL_STATES = new Set<A2ATaskState>(['TASK_STATE_COMPLETED', 'TASK_STATE_FAILED', 'TASK_STATE_CANCELED', 'TASK_STATE_REJECTED'])
 
 const TASK_ID_SEPARATOR = ':'
 const STREAM_POLL_MS = 750
@@ -98,15 +84,17 @@ export function protocolTaskToA2A(task: ProtocolTask, includeArtifacts = true, i
     status,
     artifacts: artifact ? [artifact] : undefined,
     history: taskHistory(task, historyLength),
-    metadata: includeExtensionMetadata ? {
-      coordinatorTaskId: task.id,
-      title: task.title,
-      prompt: task.prompt,
-      paths: task.paths,
-      blockedBy: task.blockedBy,
-      phase: task.phase,
-      ownerAgentId: task.ownerAgentId,
-    } : undefined,
+    metadata: includeExtensionMetadata
+      ? {
+          coordinatorTaskId: task.id,
+          title: task.title,
+          prompt: task.prompt,
+          paths: task.paths,
+          blockedBy: task.blockedBy,
+          phase: task.phase,
+          ownerAgentId: task.ownerAgentId,
+        }
+      : undefined,
   }
 }
 
@@ -115,9 +103,7 @@ export function extractMessageText(message: unknown): string {
   const parts = (message as { parts?: unknown }).parts
   if (!Array.isArray(parts)) return ''
   return parts
-    .filter((part): part is { text: string } => Boolean(
-      part && typeof part === 'object' && typeof (part as { text?: unknown }).text === 'string',
-    ))
+    .filter((part): part is { text: string } => Boolean(part && typeof part === 'object' && typeof (part as { text?: unknown }).text === 'string'))
     .map((part) => part.text)
     .join('\n')
     .trim()
@@ -145,10 +131,7 @@ async function getTask(address: { runId: string; taskId: string }): Promise<Prot
 
 function statusesForState(state: string | undefined): ProtocolTaskStatus[] | undefined {
   if (!state) return undefined
-  const states: ProtocolTaskStatus[] = [
-    'pending', 'claimed', 'planning', 'planned', 'in_progress', 'blocked',
-    'completed', 'failed', 'cancelled',
-  ]
+  const states: ProtocolTaskStatus[] = ['pending', 'claimed', 'planning', 'planned', 'in_progress', 'blocked', 'completed', 'failed', 'cancelled']
   const matches = states.filter((status) => taskStateFromStatus(status) === state)
   return matches.length ? matches : []
 }
@@ -180,11 +163,7 @@ function sseChunk(payload: unknown): Uint8Array {
   return new TextEncoder().encode(`data: ${JSON.stringify(payload)}\n\n`)
 }
 
-async function waitForTerminalTask(
-  address: { runId: string; taskId: string },
-  initial: ProtocolTask,
-  signal?: AbortSignal,
-): Promise<ProtocolTask> {
+async function waitForTerminalTask(address: { runId: string; taskId: string }, initial: ProtocolTask, signal?: AbortSignal): Promise<ProtocolTask> {
   let task = initial
   while (!A2A_TERMINAL_STATES.has(taskStateFromStatus(task.status))) {
     if (signal?.aborted) throw new Error('Request aborted')
@@ -222,17 +201,19 @@ export function streamA2ATaskUpdates(
           controller.enqueue(sseChunk({ jsonrpc: '2.0', id: rpcId, result: { task: protocolTaskToA2A(task, true, includeExtensionMetadata, historyLength) } }))
           break
         }
-        controller.enqueue(sseChunk({
-          jsonrpc: '2.0',
-          id: rpcId,
-          result: {
-            statusUpdate: {
-              taskId: externalTaskId(task),
-              contextId: task.runId,
-              status: { state, timestamp: task.updatedAt },
+        controller.enqueue(
+          sseChunk({
+            jsonrpc: '2.0',
+            id: rpcId,
+            result: {
+              statusUpdate: {
+                taskId: externalTaskId(task),
+                contextId: task.runId,
+                status: { state, timestamp: task.updatedAt },
+              },
             },
-          },
-        }))
+          }),
+        )
       }
       controller.close()
     },
@@ -305,8 +286,15 @@ function validatePushUrl(value: string): string {
     throw new Error('Push notification url must use HTTPS in production')
   }
   const hostname = url.hostname.toLowerCase()
-  if (hostname === 'localhost' || hostname === '::1' || hostname.startsWith('127.') || hostname.startsWith('169.254.')
-    || hostname.startsWith('10.') || hostname.startsWith('192.168.') || /^172\.(1[6-9]|2\d|3[01])\./.test(hostname)) {
+  if (
+    hostname === 'localhost' ||
+    hostname === '::1' ||
+    hostname.startsWith('127.') ||
+    hostname.startsWith('169.254.') ||
+    hostname.startsWith('10.') ||
+    hostname.startsWith('192.168.') ||
+    /^172\.(1[6-9]|2\d|3[01])\./.test(hostname)
+  ) {
     throw new Error('Push notification url must not target a local or private address')
   }
   return url.toString()
@@ -328,22 +316,16 @@ export async function handleA2AJsonRpc(
     if (method === 'SendMessage' || method === 'SendStreamingMessage') {
       const runId = pathRunId ?? contextIdFromParams(params)
       if (!runId) return rpcError(id, -32602, 'message.contextId (Coordinator run id) is required', 400)
-      const message = params.message && typeof params.message === 'object'
-        ? params.message as Record<string, unknown>
-        : undefined
+      const message = params.message && typeof params.message === 'object' ? (params.message as Record<string, unknown>) : undefined
       if (message && typeof message.taskId === 'string' && message.taskId) {
         return rpcError(id, -32004, 'Continuing an existing task through SendMessage is not supported')
       }
       const task = await submitA2AMessageAsTask(runId, params.message)
       const address = { runId, taskId: task.id }
-      const configuration = params.configuration && typeof params.configuration === 'object'
-        ? params.configuration as Record<string, unknown>
-        : {}
+      const configuration = params.configuration && typeof params.configuration === 'object' ? (params.configuration as Record<string, unknown>) : {}
       const historyLength = parseHistoryLength(configuration.historyLength)
       if (method === 'SendStreamingMessage') return streamA2ATaskUpdates(id, address, task, includeExtensionMetadata, historyLength)
-      const result = configuration.returnImmediately === true
-        ? task
-        : await waitForTerminalTask(address, task, signal)
+      const result = configuration.returnImmediately === true ? task : await waitForTerminalTask(address, task, signal)
       return rpcResult(id, { task: protocolTaskToA2A(result, true, includeExtensionMetadata, historyLength) })
     }
 
@@ -380,19 +362,13 @@ export async function handleA2AJsonRpc(
       const address = taskAddress(params.id, pathRunId)
       if (!address) return rpcError(id, -32602, 'A globally scoped task id is required', 400)
       if (method === 'GetTask') {
-      const task = await getTask(address)
-      const historyLength = parseHistoryLength(params.historyLength)
-      return task ? rpcResult(id, protocolTaskToA2A(task, true, includeExtensionMetadata, historyLength)) : rpcError(id, -32001, 'Task not found')
+        const task = await getTask(address)
+        const historyLength = parseHistoryLength(params.historyLength)
+        return task ? rpcResult(id, protocolTaskToA2A(task, true, includeExtensionMetadata, historyLength)) : rpcError(id, -32001, 'Task not found')
       }
       if (method === 'CancelTask') {
-        const metadata = params.metadata && typeof params.metadata === 'object'
-          ? params.metadata as Record<string, unknown>
-          : undefined
-        const reason = typeof metadata?.reason === 'string'
-          ? metadata.reason
-          : typeof metadata?.note === 'string'
-            ? metadata.note
-            : 'Cancelled through A2A 1.0'
+        const metadata = params.metadata && typeof params.metadata === 'object' ? (params.metadata as Record<string, unknown>) : undefined
+        const reason = typeof metadata?.reason === 'string' ? metadata.reason : typeof metadata?.note === 'string' ? metadata.note : 'Cancelled through A2A 1.0'
         const task = await cancelProtocolTask(address.runId, address.taskId, reason)
         return rpcResult(id, protocolTaskToA2A(task, true, includeExtensionMetadata))
       }
@@ -408,17 +384,15 @@ export async function handleA2AJsonRpc(
       const url = validatePushUrl(typeof params.url === 'string' ? params.url : '')
       const token = typeof params.token === 'string' ? params.token : undefined
       const configId = typeof params.id === 'string' ? params.id : undefined
-      const authenticationValue = params.authentication && typeof params.authentication === 'object'
-        ? params.authentication as Record<string, unknown>
-        : undefined
-      const authentication = authenticationValue && typeof authenticationValue.scheme === 'string'
-        ? {
-            scheme: authenticationValue.scheme,
-            credentials: typeof authenticationValue.credentials === 'string'
-              ? authenticationValue.credentials
-              : undefined,
-          }
-        : undefined
+      const authenticationValue =
+        params.authentication && typeof params.authentication === 'object' ? (params.authentication as Record<string, unknown>) : undefined
+      const authentication =
+        authenticationValue && typeof authenticationValue.scheme === 'string'
+          ? {
+              scheme: authenticationValue.scheme,
+              credentials: typeof authenticationValue.credentials === 'string' ? authenticationValue.credentials : undefined,
+            }
+          : undefined
       if (authenticationValue && !authentication?.scheme.trim()) {
         return rpcError(id, -32602, 'authentication.scheme is required', 400)
       }
@@ -502,14 +476,18 @@ export async function handleA2AHttpRequest(request: Request, pathRunId?: string)
   if (!request.headers.get('content-type')?.toLowerCase().includes('application/json')) {
     return rpcError(null, -32005, 'Content type not supported', 415)
   }
-  const body = await request.json().catch(() => null) as A2AJsonRpcRequest | null
+  const body = (await request.json().catch(() => null)) as A2AJsonRpcRequest | null
   if (!body) return rpcError(null, -32700, 'Parse error', 400)
   if (request.headers.get('a2a-version') !== A2A_PROTOCOL_VERSION) {
     return rpcError(body.id, -32009, `A2A-Version ${A2A_PROTOCOL_VERSION} is required`, 400)
   }
   const extensionsHeader = request.headers.get('a2a-extensions')
-  const includeExtensionMetadata = extensionsHeader === null
-    || extensionsHeader.split(',').map((uri) => uri.trim()).includes(A2A_COORDINATION_EXTENSION_URI)
+  const includeExtensionMetadata =
+    extensionsHeader === null ||
+    extensionsHeader
+      .split(',')
+      .map((uri) => uri.trim())
+      .includes(A2A_COORDINATION_EXTENSION_URI)
   return handleA2AJsonRpc(body, pathRunId, request.signal, includeExtensionMetadata)
 }
 
@@ -517,22 +495,23 @@ export function buildCoordinatorAgentCard(baseUrl: string): A2AAgentCard {
   const origin = baseUrl.replace(/\/$/, '')
   return {
     name: 'brumby-coordinator',
-    description: 'A gated A2A 1.0 facade over Brumby Coordinator. It submits work to an existing '
-      + 'durable run; CLI hosts continue to use MCP and the Coordinator retains persistent AHP internally.',
-    supportedInterfaces: [
-      { url: `${origin}/api/a2a`, protocolBinding: 'JSONRPC', protocolVersion: A2A_PROTOCOL_VERSION },
-    ],
+    description:
+      'A gated A2A 1.0 facade over Brumby Coordinator. It submits work to an existing ' +
+      'durable run; CLI hosts continue to use MCP and the Coordinator retains persistent AHP internally.',
+    supportedInterfaces: [{ url: `${origin}/api/a2a`, protocolBinding: 'JSONRPC', protocolVersion: A2A_PROTOCOL_VERSION }],
     version: '1.0.0',
     documentationUrl: 'https://github.com/Soopster/brumby',
     capabilities: {
       streaming: true,
       pushNotifications: true,
       extendedAgentCard: false,
-      extensions: [{
-        uri: A2A_COORDINATION_EXTENSION_URI,
-        description: 'Coordinator task-board metadata exposed on A2A Task objects.',
-        required: false,
-      }],
+      extensions: [
+        {
+          uri: A2A_COORDINATION_EXTENSION_URI,
+          description: 'Coordinator task-board metadata exposed on A2A Task objects.',
+          required: false,
+        },
+      ],
     },
     securitySchemes: {
       bearerAuth: {
@@ -546,15 +525,17 @@ export function buildCoordinatorAgentCard(baseUrl: string): A2AAgentCard {
     securityRequirements: [{ schemes: { bearerAuth: { list: [] } } }],
     defaultInputModes: ['text/plain'],
     defaultOutputModes: ['text/plain', 'application/json'],
-    skills: [{
-      id: 'submit-coordinator-task',
-      name: 'Submit Coordinator task',
-      description: 'Adds a user message as a task on an existing multi-agent Coordinator run.',
-      tags: ['coordination', 'multi-agent', 'task-board'],
-      examples: ['Submit this implementation objective to the existing Coordinator run identified by message.contextId.'],
-      inputModes: ['text/plain'],
-      outputModes: ['application/json'],
-    }],
+    skills: [
+      {
+        id: 'submit-coordinator-task',
+        name: 'Submit Coordinator task',
+        description: 'Adds a user message as a task on an existing multi-agent Coordinator run.',
+        tags: ['coordination', 'multi-agent', 'task-board'],
+        examples: ['Submit this implementation objective to the existing Coordinator run identified by message.contextId.'],
+        inputModes: ['text/plain'],
+        outputModes: ['application/json'],
+      },
+    ],
   }
 }
 

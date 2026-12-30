@@ -1,4 +1,13 @@
-import { BoxRenderable, parseColor, type ColorInput, type RGBA, type BorderCharacters, type BoxOptions, type RenderContext, type Renderable } from '@opentui/core'
+import {
+  BoxRenderable,
+  parseColor,
+  type ColorInput,
+  type RGBA,
+  type BorderCharacters,
+  type BoxOptions,
+  type RenderContext,
+  type Renderable,
+} from '@opentui/core'
 import { componentCatalogue, extend } from '@opentui/react'
 import type { ViewBorderTheme } from '../viewSpec'
 

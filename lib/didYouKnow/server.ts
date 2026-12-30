@@ -30,7 +30,9 @@ export function createFactsService({
     if (existing) return existing
 
     const request = (async () => {
-      const messages = await read(target).catch(() => { throw new FactsRefreshError('transcript') })
+      const messages = await read(target).catch(() => {
+        throw new FactsRefreshError('transcript')
+      })
       const evidence = transcriptEvidence(messages)
       const prompt = JSON.stringify(evidence)
       const fingerprint = createHash('sha256').update(prompt).digest('hex')
@@ -42,7 +44,7 @@ export function createFactsService({
       }
 
       let facts: FactsSnapshot['facts'] = []
-      if (evidence.some(item => item.role === 'assistant')) {
+      if (evidence.some((item) => item.role === 'assistant')) {
         const signal = timeout()
         let text: string
         try {

@@ -3,13 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 
 import type { TuiThemePalette } from '../theme'
-import {
-  RIGHT_PANEL_SURFACE_KINDS,
-  surfaceKindDescription,
-  surfaceKindLabel,
-  surfaceKindShortcut,
-  type RightPanelSurfaceKind,
-} from '../../lib/rightPanel'
+import { RIGHT_PANEL_SURFACE_KINDS, surfaceKindDescription, surfaceKindLabel, surfaceKindShortcut, type RightPanelSurfaceKind } from '../../lib/rightPanel'
 import { activeSurface, type SurfacePanelState, type TuiSurface } from './surfacePanelState'
 import { KeyHints } from './mouseKeys'
 import { WindowButton } from './WindowButton'
@@ -118,57 +112,81 @@ export function SurfacePanel({
   const showLauncher = state.surfaces.length === 0 || adding
   const [highlight, setHighlight] = useState(0)
 
-  const availableKinds = useMemo(
-    () => RIGHT_PANEL_SURFACE_KINDS.filter((kind) => availability[kind]),
-    [availability],
+  const availableKinds = useMemo(() => RIGHT_PANEL_SURFACE_KINDS.filter((kind) => availability[kind]), [availability])
+
+  const handleKey = useCallback(
+    (key: SurfacePanelKey) => {
+      // Panel-level chords first: they must work whichever surface is mounted, so
+      // a surface can never trap the user inside the panel.
+      if (key.name === 'escape') {
+        // Escape backs out of the add-a-tab launcher before it leaves the panel,
+        // so an accidental ⌃T does not also throw away the focus.
+        if (adding && state.surfaces.length > 0) {
+          setAdding(false)
+          return
+        }
+        onBlur()
+        return
+      }
+      if (key.ctrl && key.name === 'w' && active) {
+        setAdding(false)
+        onCloseSurface(active.id)
+        return
+      }
+      // Cycling deliberately avoids Tab: every docked surface uses Tab for its own
+      // panes (the file browser's listing/preview, the git and PR popovers' left/
+      // right split), so Tab has to reach the surface untouched. ⌃N/⌃P move
+      // between tabs and ⌃T adds one, matching the browser-tab chords.
+      if (key.ctrl && key.name === 'n') {
+        setAdding(false)
+        onCycleSurface(1)
+        return
+      }
+      if (key.ctrl && key.name === 'p') {
+        setAdding(false)
+        onCycleSurface(-1)
+        return
+      }
+      if (key.ctrl && key.name === 't' && state.surfaces.length > 0) {
+        setAdding((current) => !current)
+        return
+      }
+
+      if (showLauncher) {
+        const lower = key.sequence?.toLowerCase() ?? ''
+        const picked = availableKinds.find((kind) => surfaceKindShortcut(kind).toLowerCase() === lower)
+        if (picked) {
+          setAdding(false)
+          onOpenSurface(picked)
+          return
+        }
+        if (key.name === 'down' || key.name === 'right') {
+          setHighlight((index) => (index + 1) % Math.max(1, availableKinds.length))
+          return
+        }
+        if (key.name === 'up' || key.name === 'left') {
+          setHighlight((index) => (index - 1 + Math.max(1, availableKinds.length)) % Math.max(1, availableKinds.length))
+          return
+        }
+        if (key.name === 'return' || key.name === 'enter') {
+          const kind = availableKinds[highlight]
+          if (kind) {
+            setAdding(false)
+            onOpenSurface(kind)
+          }
+          return
+        }
+        return
+      }
+
+      surfaceKeyHandler(key)
+    },
+    [active, adding, availableKinds, highlight, onBlur, onCloseSurface, onCycleSurface, onOpenSurface, showLauncher, state.surfaces.length, surfaceKeyHandler],
   )
 
-  const handleKey = useCallback((key: SurfacePanelKey) => {
-    // Panel-level chords first: they must work whichever surface is mounted, so
-    // a surface can never trap the user inside the panel.
-    if (key.name === 'escape') {
-      // Escape backs out of the add-a-tab launcher before it leaves the panel,
-      // so an accidental ⌃T does not also throw away the focus.
-      if (adding && state.surfaces.length > 0) { setAdding(false); return }
-      onBlur()
-      return
-    }
-    if (key.ctrl && key.name === 'w' && active) { setAdding(false); onCloseSurface(active.id); return }
-    // Cycling deliberately avoids Tab: every docked surface uses Tab for its own
-    // panes (the file browser's listing/preview, the git and PR popovers' left/
-    // right split), so Tab has to reach the surface untouched. ⌃N/⌃P move
-    // between tabs and ⌃T adds one, matching the browser-tab chords.
-    if (key.ctrl && key.name === 'n') { setAdding(false); onCycleSurface(1); return }
-    if (key.ctrl && key.name === 'p') { setAdding(false); onCycleSurface(-1); return }
-    if (key.ctrl && key.name === 't' && state.surfaces.length > 0) {
-      setAdding((current) => !current)
-      return
-    }
-
-    if (showLauncher) {
-      const lower = key.sequence?.toLowerCase() ?? ''
-      const picked = availableKinds.find((kind) => surfaceKindShortcut(kind).toLowerCase() === lower)
-      if (picked) { setAdding(false); onOpenSurface(picked); return }
-      if (key.name === 'down' || key.name === 'right') {
-        setHighlight((index) => (index + 1) % Math.max(1, availableKinds.length))
-        return
-      }
-      if (key.name === 'up' || key.name === 'left') {
-        setHighlight((index) => (index - 1 + Math.max(1, availableKinds.length)) % Math.max(1, availableKinds.length))
-        return
-      }
-      if (key.name === 'return' || key.name === 'enter') {
-        const kind = availableKinds[highlight]
-        if (kind) { setAdding(false); onOpenSurface(kind) }
-        return
-      }
-      return
-    }
-
-    surfaceKeyHandler(key)
-  }, [active, adding, availableKinds, highlight, onBlur, onCloseSurface, onCycleSurface, onOpenSurface, showLauncher, state.surfaces.length, surfaceKeyHandler])
-
-  useEffect(() => { onKeyHandlerReady(handleKey) }, [handleKey, onKeyHandlerReady])
+  useEffect(() => {
+    onKeyHandlerReady(handleKey)
+  }, [handleKey, onKeyHandlerReady])
 
   const innerWidth = Math.max(10, width - 2)
   const bordersVisible = useBordersVisible()
@@ -182,9 +200,8 @@ export function SurfacePanel({
     event.stopPropagation?.()
     onResizeStart(placement === 'bottom' ? event.y : event.x)
   }
-  const button = (label: string, run: (() => void) | undefined, key: string, tone?: 'danger') => run ? (
-    <WindowButton key={key} label={label} theme={theme} onPress={run} tone={tone} />
-  ) : null
+  const button = (label: string, run: (() => void) | undefined, key: string, tone?: 'danger') =>
+    run ? <WindowButton key={key} label={label} theme={theme} onPress={run} tone={tone} /> : null
   // Border (2) + tab strip (1) is the chrome the surface does not get.
   const surfaceHeight = Math.max(3, height - 3)
 
@@ -212,7 +229,17 @@ export function SurfacePanel({
       titleColor={focused ? theme.cyan : theme.dim}
       titleAlignment="left"
     >
-      {sharedResize ? <PaneResizeHandle id="surface-panel-resize-handle" color={focused ? theme.cyan : theme.border} kind={placement === 'bottom' ? 'surface-rows' : 'surface-width'} extent={placement === 'bottom' ? height : width} edge={placement === 'bottom' ? 'top' : 'left'} inset={-1} leading={placement === 'bottom' ? handleLeft : 0} /> : onResizeStart ? (
+      {sharedResize ? (
+        <PaneResizeHandle
+          id="surface-panel-resize-handle"
+          color={focused ? theme.cyan : theme.border}
+          kind={placement === 'bottom' ? 'surface-rows' : 'surface-width'}
+          extent={placement === 'bottom' ? height : width}
+          edge={placement === 'bottom' ? 'top' : 'left'}
+          inset={-1}
+          leading={placement === 'bottom' ? handleLeft : 0}
+        />
+      ) : onResizeStart ? (
         // Laid over the inner border, so dragging it resizes the panel.
         <box
           id="surface-panel-resize-handle"
@@ -232,13 +259,15 @@ export function SurfacePanel({
           <text fg={!bordersVisible ? theme.bg : focused ? theme.cyan : theme.border} wrapMode="none" selectable={false}>
             {placement === 'bottom'
               ? (bordersVisible ? '─' : ' ').repeat(Math.max(1, width - 2 - handleLeft))
-              : Array.from({ length: Math.max(1, height - 2) }, () => bordersVisible ? '│' : ' ').join('\n')}
+              : Array.from({ length: Math.max(1, height - 2) }, () => (bordersVisible ? '│' : ' ')).join('\n')}
           </text>
         </box>
       ) : null}
       <box height={1} flexDirection="row" paddingX={1} overflow="hidden">
         {state.surfaces.length === 0 ? (
-          <text fg={theme.dim} wrapMode="none">{fitTerminalText('no surface open', innerWidth - 2)}</text>
+          <text fg={theme.dim} wrapMode="none">
+            {fitTerminalText('no surface open', innerWidth - 2)}
+          </text>
         ) : (
           state.surfaces.map((surface) => {
             const selected = surface.id === active?.id
@@ -264,7 +293,9 @@ export function SurfacePanel({
                     onCloseSurface(surface.id)
                   }}
                 >
-                  <text fg={theme.dim} wrapMode="none">{'× '}</text>
+                  <text fg={theme.dim} wrapMode="none">
+                    {'× '}
+                  </text>
                 </box>
               </box>
             )
@@ -278,13 +309,13 @@ export function SurfacePanel({
               setAdding((current) => !current)
             }}
           >
-            <text fg={adding ? theme.cyan : theme.dim} wrapMode="none">{'  ⌃T +'}</text>
+            <text fg={adding ? theme.cyan : theme.dim} wrapMode="none">
+              {'  ⌃T +'}
+            </text>
           </box>
         ) : null}
         <box flexGrow={1} />
-        {active && onMoveToWindow
-          ? button(' ⧉ window ', () => onMoveToWindow(active.kind), 'to-window')
-          : null}
+        {active && onMoveToWindow ? button(' ⧉ window ', () => onMoveToWindow(active.kind), 'to-window') : null}
         {button(placement === 'bottom' ? ' ⇥ beside ' : ' ⤓ under ', onTogglePlacement, 'placement')}
         {button(expanded ? ' ▭ restore ' : ' ▣ expand ', onToggleExpand, 'expand')}
         {button(' × ', onClosePanel, 'close', 'danger')}
@@ -292,7 +323,11 @@ export function SurfacePanel({
 
       {showLauncher ? (
         <Launcher
-          onPick={(kind) => { onFocus(); setAdding(false); onOpenSurface(kind) }}
+          onPick={(kind) => {
+            onFocus()
+            setAdding(false)
+            onOpenSurface(kind)
+          }}
           theme={theme}
           width={innerWidth}
           height={surfaceHeight}
@@ -343,14 +378,20 @@ function Launcher({
   const compact = height < 4 + RIGHT_PANEL_SURFACE_KINDS.length * 3
   return (
     <box height={height} flexDirection="column" paddingX={1} paddingTop={compact ? 0 : 1} overflow="hidden">
-      <text fg={theme.text} wrapMode="none">{fitTerminalText(compact ? 'Open a surface · choose what to show in this panel' : 'Open a surface', rowWidth)}</text>
-      {compact ? null : <text fg={theme.dim} wrapMode="none">{fitTerminalText('Choose what to show in this panel.', rowWidth)}</text>}
+      <text fg={theme.text} wrapMode="none">
+        {fitTerminalText(compact ? 'Open a surface · choose what to show in this panel' : 'Open a surface', rowWidth)}
+      </text>
+      {compact ? null : (
+        <text fg={theme.dim} wrapMode="none">
+          {fitTerminalText('Choose what to show in this panel.', rowWidth)}
+        </text>
+      )}
       {compact ? null : <box height={1} />}
       {RIGHT_PANEL_SURFACE_KINDS.map((kind) => {
         const available = availability[kind]
         const selected = available && availableKinds[highlight] === kind
         const badge = kind === 'agents' && liveAgentCount > 0 ? ` ●${liveAgentCount}` : ''
-        const detail = available ? surfaceKindDescription(kind) : unavailableHints[kind] ?? 'Not available right now.'
+        const detail = available ? surfaceKindDescription(kind) : (unavailableHints[kind] ?? 'Not available right now.')
         return (
           <box
             key={kind}
@@ -370,7 +411,11 @@ function Launcher({
                 {fitTerminalText(`${SURFACE_GLYPH[kind] ?? '◇'} ${surfaceKindLabel(kind)}${badge}${compact ? ` — ${detail}` : ''}`, rowWidth - 4)}
               </text>
             </box>
-            {compact ? null : <text fg={theme.dim} wrapMode="none">{fitTerminalText(`    ${detail}`, rowWidth)}</text>}
+            {compact ? null : (
+              <text fg={theme.dim} wrapMode="none">
+                {fitTerminalText(`    ${detail}`, rowWidth)}
+              </text>
+            )}
           </box>
         )
       })}

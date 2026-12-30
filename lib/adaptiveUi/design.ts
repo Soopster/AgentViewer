@@ -35,13 +35,34 @@ export function extractRuleJson(reply: string): unknown {
   const start = fenced.indexOf('{')
   if (start < 0) throw new Error('the reply has no JSON object')
   for (let end = fenced.lastIndexOf('}'); end > start; end = fenced.lastIndexOf('}', end - 1)) {
-    try { return JSON.parse(fenced.slice(start, end + 1)) } catch { /* try a shorter span */ }
+    try {
+      return JSON.parse(fenced.slice(start, end + 1))
+    } catch {
+      /* try a shorter span */
+    }
   }
   throw new Error('the reply is not valid JSON')
 }
 
-export async function designCardWithModel(shape: ShapeRecord, ask: ModelAsk, options: { dir?: string; signal?: AbortSignal; now?: () => Date; preference?: string | null; /** What past transcripts say about this tool: told to the model, and the rule is checked against it. */ history?: ToolCorpus | null; profile?: string | null } = {}): Promise<CardRule> {
-  const samples = shape.samples.map((sample, index) => `Sample ${index + 1}\ninput: ${JSON.stringify(sample.input)}${sample.result ? `\nresult${sample.result.isError ? ' (error)' : ''}: ${sample.result.text}` : ''}`).join('\n\n') || '(no samples were kept)'
+export async function designCardWithModel(
+  shape: ShapeRecord,
+  ask: ModelAsk,
+  options: {
+    dir?: string
+    signal?: AbortSignal
+    now?: () => Date
+    preference?: string | null
+    /** What past transcripts say about this tool: told to the model, and the rule is checked against it. */ history?: ToolCorpus | null
+    profile?: string | null
+  } = {},
+): Promise<CardRule> {
+  const samples =
+    shape.samples
+      .map(
+        (sample, index) =>
+          `Sample ${index + 1}\ninput: ${JSON.stringify(sample.input)}${sample.result ? `\nresult${sample.result.isError ? ' (error)' : ''}: ${sample.result.text}` : ''}`,
+      )
+      .join('\n\n') || '(no samples were kept)'
   const base = `${options.preference ? `${options.preference}\n\n` : ''}${options.profile ? `${options.profile}\n\n` : ''}Design a card for the tool "${shape.tool}"${shape.mcpServer ? ` (MCP server "${shape.mcpServer}")` : ''}. Input keys: ${shape.inputKeys.join(', ') || 'none'}.\n\n${samples}`
   let feedback = ''
   let last = 'no attempt was made'
@@ -51,14 +72,38 @@ export async function designCardWithModel(shape: ShapeRecord, ask: ModelAsk, opt
     try {
       const raw = extractRuleJson(reply) as Record<string, unknown>
       // Whatever the reply says, the rule is this tool's, a draft, and carries its own provenance and samples.
-      const candidate = { ...raw, id: typeof raw.id === 'string' && /^[a-z0-9][a-z0-9._-]{0,63}$/.test(raw.id) ? raw.id : ruleIdFor(shape.tool), status: 'draft', tone: raw.tone === 'default' || raw.tone === 'neutral' || raw.tone === 'muted' ? 'info' : raw.tone, match: { tool: shape.tool, ...(shape.mcpServer ? { mcpServer: shape.mcpServer } : {}) }, overridesNative: undefined, samples: shape.samples, provenance: { by: 'model', at: (options.now?.() ?? new Date()).toISOString() } }
+      const candidate = {
+        ...raw,
+        id: typeof raw.id === 'string' && /^[a-z0-9][a-z0-9._-]{0,63}$/.test(raw.id) ? raw.id : ruleIdFor(shape.tool),
+        status: 'draft',
+        tone: raw.tone === 'default' || raw.tone === 'neutral' || raw.tone === 'muted' ? 'info' : raw.tone,
+        match: { tool: shape.tool, ...(shape.mcpServer ? { mcpServer: shape.mcpServer } : {}) },
+        overridesNative: undefined,
+        samples: shape.samples,
+        provenance: { by: 'model', at: (options.now?.() ?? new Date()).toISOString() },
+      }
       const parsed = parseCardRule(candidate)
-      if (!parsed.rule) { last = parsed.problems.join('; '); feedback = `\n\nYour previous reply was refused: ${last}. Reply again with a corrected JSON object.`; continue }
+      if (!parsed.rule) {
+        last = parsed.problems.join('; ')
+        feedback = `\n\nYour previous reply was refused: ${last}. Reply again with a corrected JSON object.`
+        continue
+      }
       // Checked against real history, not just the reply's own syntax: a binding no past result had is always empty.
       const against = profileCoverage(parsed.rule, options.history ?? undefined)
-      if (against.never.length) { last = against.never.join('; '); feedback = `\n\nYour previous reply was refused: ${last}. Use only fields listed in the profile of past results, and reply again.`; continue }
-      return writeCardRule(parsed.rule, options.dir, { actor: 'model', action: 'design', summary: `designed ${parsed.rule.id} from ${shape.samples.length} samples` })
-    } catch (error) { last = error instanceof Error ? error.message : String(error); feedback = `\n\nYour previous reply could not be used: ${last}. Reply with ONE JSON object only.` }
+      if (against.never.length) {
+        last = against.never.join('; ')
+        feedback = `\n\nYour previous reply was refused: ${last}. Use only fields listed in the profile of past results, and reply again.`
+        continue
+      }
+      return writeCardRule(parsed.rule, options.dir, {
+        actor: 'model',
+        action: 'design',
+        summary: `designed ${parsed.rule.id} from ${shape.samples.length} samples`,
+      })
+    } catch (error) {
+      last = error instanceof Error ? error.message : String(error)
+      feedback = `\n\nYour previous reply could not be used: ${last}. Reply with ONE JSON object only.`
+    }
   }
   throw new Error(`the model did not produce a valid card after ${DESIGN_MAX_ATTEMPTS} tries (${last})`)
 }
@@ -68,24 +113,44 @@ export async function designCardWithModel(shape: ShapeRecord, ask: ModelAsk, opt
  * against the revision read at the start (so an edit made meanwhile is a conflict, not an overwrite), and
  * the result is a draft. Up to DESIGN_MAX_ATTEMPTS tries, each told why the last was refused.
  */
-export async function refineCardWithModel(rule: CardRule, instruction: string, ask: ModelAsk, options: { dir?: string; signal?: AbortSignal } = {}): Promise<CardRule> {
+export async function refineCardWithModel(
+  rule: CardRule,
+  instruction: string,
+  ask: ModelAsk,
+  options: { dir?: string; signal?: AbortSignal } = {},
+): Promise<CardRule> {
   const text = instruction.trim()
   if (!text || text.length > 500) throw new Error('say what to change in at most 500 characters')
   const baseRevision = currentRevision(rule)
-  const shown = { id: rule.id, status: rule.status, revision: baseRevision, match: rule.match, title: rule.title, tone: rule.tone, blocks: rule.blocks, rationale: rule.rationale }
+  const shown = {
+    id: rule.id,
+    status: rule.status,
+    revision: baseRevision,
+    match: rule.match,
+    title: rule.title,
+    tone: rule.tone,
+    blocks: rule.blocks,
+    rationale: rule.rationale,
+  }
   const base = `Current card:\n${JSON.stringify(shown, null, 2)}\n\nChange requested: ${text}`
-  let feedback = '', last = 'no attempt was made'
+  let feedback = '',
+    last = 'no attempt was made'
   for (let attempt = 0; attempt < DESIGN_MAX_ATTEMPTS; attempt++) {
     options.signal?.throwIfAborted()
     const reply = await ask({ system: PATCH_SYSTEM, prompt: base + feedback, ...(options.signal ? { signal: options.signal } : {}) })
     try {
       const raw = extractRuleJson(reply) as { operations?: unknown }
       const parsed = parseCardPatch({ baseRevision, operations: raw.operations })
-      if (!parsed.patch) { last = parsed.problems.join('; '); feedback = `\n\nYour previous reply was refused: ${last}. Reply again.`; continue }
+      if (!parsed.patch) {
+        last = parsed.problems.join('; ')
+        feedback = `\n\nYour previous reply was refused: ${last}. Reply again.`
+        continue
+      }
       return patchCardRule(rule.id, parsed.patch, 'model', options.dir)
     } catch (error) {
       if (error instanceof Error && error.name === 'PatchConflictError') throw error
-      last = error instanceof Error ? error.message : String(error); feedback = `\n\nYour previous reply could not be used: ${last}. Reply with ONE JSON object only.`
+      last = error instanceof Error ? error.message : String(error)
+      feedback = `\n\nYour previous reply could not be used: ${last}. Reply with ONE JSON object only.`
     }
   }
   throw new Error(`the model did not produce a usable change after ${DESIGN_MAX_ATTEMPTS} tries (${last})`)

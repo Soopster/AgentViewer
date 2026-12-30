@@ -49,7 +49,7 @@ export const DETAIL_OPEN_CACHED_DELAY_MS = 0
 export const SYNC_FORMAT_CARD_LIMIT = 400
 // Stable empty set for browse-mode preview rendering (all cards collapsed).
 export const EMPTY_EXPANDED_KEYS: ReadonlySet<string> = new Set<string>()
-export const NOOP_SELECT_AGENT_TOOL = (_groupKey: string, _toolKey: string) => { }
+export const NOOP_SELECT_AGENT_TOOL = (_groupKey: string, _toolKey: string) => {}
 // Composer affordances (slash commands / agent options) cache. Refreshing
 // these for a Claude session spawns a CLI subprocess, so cache generously —
 // command lists change rarely (new files in .claude/commands etc.).
@@ -111,11 +111,15 @@ export const LIVE_TEXT_FLUSH_MS = TUI_RENDER_POLICY.liveTextFlushMs
 const STREAM_REFRESH_MS = { fast: 16, smooth: 50, relaxed: 120, slow: 300 } as const
 let streamRefresh: keyof typeof STREAM_REFRESH_MS | 'auto' = 'auto'
 /** How often streamed text is drawn: the terminal's own policy, or the view's choice. Read when a turn starts and at each flush. */
-export function setStreamRefresh(mode: keyof typeof STREAM_REFRESH_MS | 'auto'): void { streamRefresh = mode }
+export function setStreamRefresh(mode: keyof typeof STREAM_REFRESH_MS | 'auto'): void {
+  streamRefresh = mode
+}
 let streamReveal: StreamReveal = 'live'
-export function setStreamReveal(mode: StreamReveal): void { streamReveal = mode }
+export function setStreamReveal(mode: StreamReveal): void {
+  streamReveal = mode
+}
 /** How much of a streaming reply is on screen between flushes. */
 export const revealedText = (text: string): string => revealText(text, streamReveal)
-export const liveTextFlushMs = (): number => streamRefresh === 'auto' ? LIVE_TEXT_FLUSH_MS : STREAM_REFRESH_MS[streamRefresh]
+export const liveTextFlushMs = (): number => (streamRefresh === 'auto' ? LIVE_TEXT_FLUSH_MS : STREAM_REFRESH_MS[streamRefresh])
 export const MAX_CODE_BLOCK_RENDER_LINES = 240
 export const MAX_MARKDOWN_SYNTAX_CHARS = 80000

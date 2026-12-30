@@ -9,13 +9,7 @@ const nowhere = () => {}
 
 function BrowserView({ services }: WebPluginViewProps) {
   const location = services['browser-location']
-  return (
-    <BrowserSurface
-      url={location?.url ?? null}
-      onUrlChange={location?.navigate ?? nowhere}
-      onAttachContext={services.composer?.attachContext}
-    />
-  )
+  return <BrowserSurface url={location?.url ?? null} onUrlChange={location?.navigate ?? nowhere} onAttachContext={services.composer?.attachContext} />
 }
 
 export const module: PluginViewModule<WebPluginView> = {

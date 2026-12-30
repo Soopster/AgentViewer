@@ -16,7 +16,15 @@ const FIRST_READ_DELAY_MS = 700
 
 export type SessionPrState = { detail: GithubPrDetail | null; error: string }
 
-type Feed = { generation: number; state: SessionPrState; fingerprint: string; listeners: Set<() => void>; timer: ReturnType<typeof setTimeout> | null; cwd: string; pr: LinkedPullRequest }
+type Feed = {
+  generation: number
+  state: SessionPrState
+  fingerprint: string
+  listeners: Set<() => void>
+  timer: ReturnType<typeof setTimeout> | null
+  cwd: string
+  pr: LinkedPullRequest
+}
 
 const EMPTY: SessionPrState = { detail: null, error: '' }
 const MAX_FEEDS = 32
@@ -32,8 +40,13 @@ export function setSessionPrReader(next: typeof readTuiGithubPr | null): void {
 const keyOf = (cwd: string, pr: LinkedPullRequest) => `${cwd}\u0000${pr.url || `${pr.repo}#${pr.number}`}`
 
 function publish(feed: Feed, state: SessionPrState) {
-  const fingerprint = state.detail ? `${state.detail.title}|${state.detail.state}|${JSON.stringify(summarizePrStatus(state.detail))}|${state.detail.mergeable}|${state.error}` : state.error
-  if (fingerprint === feed.fingerprint) { feed.state.detail = state.detail ?? feed.state.detail; return }
+  const fingerprint = state.detail
+    ? `${state.detail.title}|${state.detail.state}|${JSON.stringify(summarizePrStatus(state.detail))}|${state.detail.mergeable}|${state.error}`
+    : state.error
+  if (fingerprint === feed.fingerprint) {
+    feed.state.detail = state.detail ?? feed.state.detail
+    return
+  }
   feed.fingerprint = fingerprint
   feed.state = state
   for (const listener of feed.listeners) listener()
@@ -55,8 +68,11 @@ function schedule(feed: Feed, delay: number): void {
     // A resubscribe or refresh during the read started its own chain; two would double every `gh` spawn.
     if (!feed.listeners.size || generation !== feed.generation) return
     const detail = feed.state.detail
-    if (detail && detail.state !== 'OPEN') { feed.timer = null; return }
-    schedule(feed, detail?.checkRuns.some(check => check.state === 'pending') ? PENDING_POLL_MS : IDLE_POLL_MS)
+    if (detail && detail.state !== 'OPEN') {
+      feed.timer = null
+      return
+    }
+    schedule(feed, detail?.checkRuns.some((check) => check.state === 'pending') ? PENDING_POLL_MS : IDLE_POLL_MS)
   }, delay)
 }
 
@@ -75,12 +91,15 @@ export function subscribeSessionPr(cwd: string, pr: LinkedPullRequest, listener:
   if (!feed.timer) schedule(feed, FIRST_READ_DELAY_MS)
   return () => {
     feed.listeners.delete(listener)
-    if (!feed.listeners.size && feed.timer) { clearTimeout(feed.timer); feed.timer = null }
+    if (!feed.listeners.size && feed.timer) {
+      clearTimeout(feed.timer)
+      feed.timer = null
+    }
   }
 }
 
 export function peekSessionPr(cwd: string, pr: LinkedPullRequest | undefined): SessionPrState {
-  return pr ? feeds.get(keyOf(cwd, pr))?.state ?? EMPTY : EMPTY
+  return pr ? (feeds.get(keyOf(cwd, pr))?.state ?? EMPTY) : EMPTY
 }
 
 /** Read again now, after an action changed the pull request. */
@@ -95,6 +114,6 @@ export function useSessionPr(cwd: string, pr: LinkedPullRequest | undefined): Se
   const url = pr?.url
   const number = pr?.number
   // eslint-disable-next-line react-hooks/exhaustive-deps -- a listing hands out a new object for the same pull request
-  const subscribe = useCallback((listener: () => void) => pr && cwd ? subscribeSessionPr(cwd, pr, listener) : () => {}, [cwd, url, number])
+  const subscribe = useCallback((listener: () => void) => (pr && cwd ? subscribeSessionPr(cwd, pr, listener) : () => {}), [cwd, url, number])
   return useSyncExternalStore(subscribe, () => peekSessionPr(cwd, pr))
 }

@@ -16,10 +16,13 @@ export function encodeTerminalPrompt(text: string, bracketedPaste: boolean, ente
 export async function listComposerTerminals(): Promise<ComposerTerminal[]> {
   const shells = await import('./shellStore')
   const { readShellAgentState } = await import('./shellAgentState')
-  return shells.getShells().filter(shell => shell.status === 'running').map(shell => {
-    const agent = readShellAgentState(shell)
-    return { id: shell.id, name: shell.name, cwd: shell.cwd, agent: agent?.agent ?? null, agentState: agent?.state ?? null }
-  })
+  return shells
+    .getShells()
+    .filter((shell) => shell.status === 'running')
+    .map((shell) => {
+      const agent = readShellAgentState(shell)
+      return { id: shell.id, name: shell.name, cwd: shell.cwd, agent: agent?.agent ?? null, agentState: agent?.state ?? null }
+    })
 }
 
 export type TerminalPromptResult = { ok: true; agentState: string | null } | { ok: false; error: string }
@@ -28,7 +31,7 @@ export type TerminalPromptResult = { ok: true; agentState: string | null } | { o
 export async function sendTerminalPrompt(id: string, text: string): Promise<TerminalPromptResult> {
   const shells = await import('./shellStore')
   const { readShellAgentState } = await import('./shellAgentState')
-  const shell = shells.getShells().find(entry => entry.id === id)
+  const shell = shells.getShells().find((entry) => entry.id === id)
   if (!shell) return { ok: false, error: `${id} is no longer open` }
   if (shell.status !== 'running') return { ok: false, error: `${shell.name} is ${shell.status}` }
   const term = shells.shellTerminal(id)
@@ -39,8 +42,8 @@ export async function sendTerminalPrompt(id: string, text: string): Promise<Term
 export async function readTerminalAgentState(id: string): Promise<string | null> {
   const shells = await import('./shellStore')
   const { readShellAgentState } = await import('./shellAgentState')
-  const shell = shells.getShells().find(entry => entry.id === id)
-  return shell ? readShellAgentState(shell)?.state ?? null : null
+  const shell = shells.getShells().find((entry) => entry.id === id)
+  return shell ? (readShellAgentState(shell)?.state ?? null) : null
 }
 
 /** What a blocked agent is waiting for is a keypress, not a prompt: a menu choice or yes/no is one key, and an empty submit accepts the default. */
@@ -51,7 +54,7 @@ export function terminalAnswerBytes(text: string): string | null {
 
 export async function sendTerminalAnswer(id: string, bytes: string): Promise<TerminalPromptResult> {
   const shells = await import('./shellStore')
-  const shell = shells.getShells().find(entry => entry.id === id)
+  const shell = shells.getShells().find((entry) => entry.id === id)
   if (!shell || shell.status !== 'running') return { ok: false, error: `${id} is not running` }
   shells.writeShell(id, bytes)
   return { ok: true, agentState: null }
@@ -64,7 +67,12 @@ const QUEUE_POLL_MS = 700
 export function queueTerminalPrompt(id: string, text: string, done: (result: TerminalPromptResult, text: string) => void): number {
   const line = queued.get(id) ?? []
   queued.set(id, line)
-  const entry = { text, timer: setInterval(() => { void tick() }, QUEUE_POLL_MS) }
+  const entry = {
+    text,
+    timer: setInterval(() => {
+      void tick()
+    }, QUEUE_POLL_MS),
+  }
   let busy = false
   const tick = async () => {
     if (busy || line[0] !== entry) return
@@ -78,7 +86,9 @@ export function queueTerminalPrompt(id: string, text: string, done: (result: Ter
       line.shift()
       if (line.length === 0) queued.delete(id)
       done(result, text)
-    } finally { busy = false }
+    } finally {
+      busy = false
+    }
   }
   line.push(entry)
   return line.length
@@ -88,13 +98,18 @@ export function cancelQueuedTerminalPrompts(id?: string): number {
   let count = 0
   for (const [key, line] of queued) {
     if (id && key !== id) continue
-    for (const entry of line) { clearInterval(entry.timer); count += 1 }
+    for (const entry of line) {
+      clearInterval(entry.timer)
+      count += 1
+    }
     queued.delete(key)
   }
   return count
 }
 
-export function queuedTerminalPromptCount(id: string): number { return queued.get(id)?.length ?? 0 }
+export function queuedTerminalPromptCount(id: string): number {
+  return queued.get(id)?.length ?? 0
+}
 
 /** Sends what is queued for `id` now, in order, without waiting for idle. */
 export async function releaseQueuedTerminalPrompts(id: string): Promise<number> {
@@ -107,7 +122,13 @@ export async function releaseQueuedTerminalPrompts(id: string): Promise<number> 
 
 /** A terminal's handle in a prompt: its name lowercased with runs of non-word characters as `-`, so `Claude terminal` is `@claude-terminal`. */
 export function terminalHandle(name: string): string {
-  return name.trim().toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-+|-+$/g, '') || 'terminal'
+  return (
+    name
+      .trim()
+      .toLowerCase()
+      .replace(/[^\p{L}\p{N}]+/gu, '-')
+      .replace(/^-+|-+$/g, '') || 'terminal'
+  )
 }
 
 export type TerminalAddressing = { targets: { id: string; name: string }[]; text: string }
@@ -127,10 +148,10 @@ export function parseTerminalAddressing(text: string, terminals: readonly Compos
     if (!match) break
     const word = match[1]!.toLowerCase()
     let found: readonly ComposerTerminal[]
-    if (word === 'all') found = terminals.filter(terminal => terminal.agent)
+    if (word === 'all') found = terminals.filter((terminal) => terminal.agent)
     else {
-      const exact = terminals.filter(terminal => terminalHandle(terminal.name) === word || terminal.id.toLowerCase() === word)
-      const prefixed = exact.length > 0 ? exact : terminals.filter(terminal => terminalHandle(terminal.name).startsWith(word))
+      const exact = terminals.filter((terminal) => terminalHandle(terminal.name) === word || terminal.id.toLowerCase() === word)
+      const prefixed = exact.length > 0 ? exact : terminals.filter((terminal) => terminalHandle(terminal.name).startsWith(word))
       found = prefixed.length === 1 || exact.length > 0 ? prefixed : []
     }
     if (found.length === 0) break

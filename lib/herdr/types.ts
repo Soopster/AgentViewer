@@ -41,7 +41,11 @@ export const herdrStates: readonly HerdrState[] = ['blocked', 'done', 'working',
 
 export function filterHerdrAgents(agents: HerdrAgent[], query: string, state: HerdrState | '') {
   const search = query.trim().toLowerCase()
-  return agents.filter(agent => (!state || agent.state === state) && (
-    !search || [agent.title, agent.workspace, agent.kind, agent.cwd].some(value => value?.toLowerCase().includes(search))
-  )).sort((a, b) => herdrStates.indexOf(a.state) - herdrStates.indexOf(b.state) || a.title.localeCompare(b.title))
+  return agents
+    .filter(
+      (agent) =>
+        (!state || agent.state === state) &&
+        (!search || [agent.title, agent.workspace, agent.kind, agent.cwd].some((value) => value?.toLowerCase().includes(search))),
+    )
+    .sort((a, b) => herdrStates.indexOf(a.state) - herdrStates.indexOf(b.state) || a.title.localeCompare(b.title))
 }

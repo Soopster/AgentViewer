@@ -3,8 +3,21 @@
 export type CodeGraphLanguage = 'typescript' | 'tsx' | 'javascript' | 'csharp' | 'python' | 'go' | 'rust'
 
 export type NodeKind =
-  | 'file' | 'namespace' | 'class' | 'struct' | 'record' | 'interface' | 'enum' | 'enum_member' | 'type_alias'
-  | 'function' | 'method' | 'constructor' | 'property' | 'field' | 'constant'
+  | 'file'
+  | 'namespace'
+  | 'class'
+  | 'struct'
+  | 'record'
+  | 'interface'
+  | 'enum'
+  | 'enum_member'
+  | 'type_alias'
+  | 'function'
+  | 'method'
+  | 'constructor'
+  | 'property'
+  | 'field'
+  | 'constant'
 
 export type EdgeKind = 'contains' | 'imports' | 'calls' | 'extends' | 'implements'
 

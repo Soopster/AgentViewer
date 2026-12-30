@@ -8,7 +8,14 @@ import { resolvePluginServices, createPluginViewRegistry, pluginStateVersions } 
 import { createPluginStateStore, decodePluginStateSnapshot } from '../lib/plugins/scopedState'
 import { dispatchPluginCommand, subscribePluginCommands } from '../lib/plugins/commandBus'
 import { PLUGIN_API_VERSION, type PluginManifest, type PluginViewModule } from '../lib/plugins/types'
-import { applyPluginSettings, decodePluginSettings, isPluginEnabled, subscribePluginEnablement, withPluginEnabled, DEFAULT_PLUGIN_SETTINGS } from '../lib/plugins/enablement'
+import {
+  applyPluginSettings,
+  decodePluginSettings,
+  isPluginEnabled,
+  subscribePluginEnablement,
+  withPluginEnabled,
+  DEFAULT_PLUGIN_SETTINGS,
+} from '../lib/plugins/enablement'
 import { readPluginSettingsFile, writePluginSettingsFile } from '../lib/plugins/settingsFile'
 import { RIGHT_PANEL_SURFACE_KINDS } from '../lib/rightPanel'
 import { isPluginPanelSurfaceId } from '../lib/plugins/catalog'
@@ -16,7 +23,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 
-const tick = () => new Promise(resolve => setTimeout(resolve, 5))
+const tick = () => new Promise((resolve) => setTimeout(resolve, 5))
 
 // Catalog: every command opens a declared surface; ids are unique and resolvable.
 assert.ok(PLUGIN_MANIFESTS.length >= 1)
@@ -27,26 +34,69 @@ for (const manifest of PLUGIN_MANIFESTS) {
 }
 assert.equal(isPluginSurfaceId('__proto__'), false)
 assert.equal(isPluginSurfaceId('attention'), false, 'built-in kinds are not plugin surfaces')
-assert.deepEqual(listPluginCommands('tui').map(command => command.id).includes('analytics'), true)
-assert.deepEqual(listPluginSurfaces('web').map(surface => surface.id).includes('analytics'), true)
+assert.deepEqual(
+  listPluginCommands('tui')
+    .map((command) => command.id)
+    .includes('analytics'),
+  true,
+)
+assert.deepEqual(
+  listPluginSurfaces('web')
+    .map((surface) => surface.id)
+    .includes('analytics'),
+  true,
+)
 
 // Manifests are browser-safe: bundling the catalog reaches no dependency, view,
 // worker or server module.
 const graph: string[] = []
 type BunBuildPlugin = { name: string; setup(build: { onLoad(options: { filter: RegExp }, load: (args: { path: string }) => undefined): void }): void }
-const { Bun } = globalThis as unknown as { Bun: { build(options: { entrypoints: string[]; target: string; minify: boolean; plugins: BunBuildPlugin[] }): Promise<{ success: boolean; logs: unknown[] }> } }
+const { Bun } = globalThis as unknown as {
+  Bun: { build(options: { entrypoints: string[]; target: string; minify: boolean; plugins: BunBuildPlugin[] }): Promise<{ success: boolean; logs: unknown[] }> }
+}
 const bundle = await Bun.build({
-  entrypoints: ['./lib/plugins/catalog.ts'], target: 'browser', minify: true,
-  plugins: [{ name: 'plugin-metadata-boundary', setup(build) { build.onLoad({ filter: /.*/ }, args => { graph.push(args.path); return undefined }) } }],
+  entrypoints: ['./lib/plugins/catalog.ts'],
+  target: 'browser',
+  minify: true,
+  plugins: [
+    {
+      name: 'plugin-metadata-boundary',
+      setup(build) {
+        build.onLoad({ filter: /.*/ }, (args) => {
+          graph.push(args.path)
+          return undefined
+        })
+      },
+    },
+  ],
 })
 assert.equal(bundle.success, true, String(bundle.logs))
-assert.equal(graph.some(name => /\/node_modules\/|\/plugins\/[^/]+\/(tui|web|server)\/|\/tui\/opentui\/|\/components\//.test(name)), false,
-  `plugin metadata escaped its browser-safe boundary: ${graph.join(', ')}`)
+assert.equal(
+  graph.some((name) => /\/node_modules\/|\/plugins\/[^/]+\/(tui|web|server)\/|\/tui\/opentui\/|\/components\//.test(name)),
+  false,
+  `plugin metadata escaped its browser-safe boundary: ${graph.join(', ')}`,
+)
 
 // Activation: lazy, deduplicated, retryable, validated.
 const fixture: PluginManifest = {
-  apiVersion: PLUGIN_API_VERSION, id: 'fixture', title: 'Fixture', description: 'A fixture.', renderers: ['tui'], stateVersion: 1,
-  surfaces: [{ id: 'fixture-view', title: '◇ Fixture', pin: null, single: true, keys: 'window', placements: ['overlay'], windowLabel: 'Fixture', services: ['session-transcript'] }],
+  apiVersion: PLUGIN_API_VERSION,
+  id: 'fixture',
+  title: 'Fixture',
+  description: 'A fixture.',
+  renderers: ['tui'],
+  stateVersion: 1,
+  surfaces: [
+    {
+      id: 'fixture-view',
+      title: '◇ Fixture',
+      pin: null,
+      single: true,
+      keys: 'window',
+      placements: ['overlay'],
+      windowLabel: 'Fixture',
+      services: ['session-transcript'],
+    },
+  ],
   commands: [],
 }
 const view = () => null
@@ -59,9 +109,18 @@ const moduleFor = (): PluginViewModule<typeof view> => {
   if (shape === 'no-view') return { apiVersion: PLUGIN_API_VERSION, pluginId: 'fixture', views: {} }
   return { apiVersion: PLUGIN_API_VERSION, pluginId: 'fixture', views: { 'fixture-view': view } }
 }
-const registry = createPluginViewRegistry<typeof view>('tui', {
-  fixture: async () => { loads++; if (++flaky === 1) throw new Error('chunk offline'); return moduleFor() },
-} as never, ['session-transcript'], [fixture])
+const registry = createPluginViewRegistry<typeof view>(
+  'tui',
+  {
+    fixture: async () => {
+      loads++
+      if (++flaky === 1) throw new Error('chunk offline')
+      return moduleFor()
+    },
+  } as never,
+  ['session-transcript'],
+  [fixture],
+)
 assert.equal(loads, 0, 'registration activates nothing')
 assert.equal(registry.isLoaded('fixture'), false)
 await assert.rejects(registry.load('fixture'), /chunk offline/)
@@ -75,7 +134,7 @@ shape = 'good'
 const before = loads
 const loaded = await Promise.all(Array.from({ length: 10 }, () => registry.load('fixture')))
 assert.equal(loads, before + 1, 'concurrent opens share one load')
-assert.ok(loaded.every(entry => entry === loaded[0]))
+assert.ok(loaded.every((entry) => entry === loaded[0]))
 assert.equal(registry.peek('fixture')?.views['fixture-view'], view)
 await assert.rejects(registry.load('missing'), /Unknown extension/)
 // A host lacking a declared service refuses activation.
@@ -90,7 +149,9 @@ const store = createPluginStateStore()
 let cleanups = 0
 let release = store.hold('fixture', 'a')
 store.set('fixture', 'a', 'pane', 3)
-store.onDispose('fixture', 'a', () => { cleanups++ })
+store.onDispose('fixture', 'a', () => {
+  cleanups++
+})
 release()
 release = store.hold('fixture', 'a')
 await tick()
@@ -108,7 +169,9 @@ store.set('fixture', 'y', 'pane', 2)
 assert.equal(store.get('fixture', 'x', 'pane', 0), 1)
 assert.equal(store.get('fixture', 'y', 'pane', 0), 2)
 let notified = 0
-const unsubscribe = store.subscribe('fixture', 'x', () => { notified++ })
+const unsubscribe = store.subscribe('fixture', 'x', () => {
+  notified++
+})
 store.set('fixture', 'x', 'pane', 1)
 store.set('fixture', 'y', 'pane', 5)
 assert.equal(notified, 0, 'an unchanged value or another instance does not notify')
@@ -140,17 +203,25 @@ for (const junk of [null, 'x', [], { version: 2 }, { version: 1, plugins: [] }, 
 
 // Command bus: the first host that claims a command handles it.
 const seen: string[] = []
-const offA = subscribePluginCommands(id => { seen.push(`a:${id}`); return false })
-const offB = subscribePluginCommands(id => { seen.push(`b:${id}`); return id === 'analytics' })
+const offA = subscribePluginCommands((id) => {
+  seen.push(`a:${id}`)
+  return false
+})
+const offB = subscribePluginCommands((id) => {
+  seen.push(`b:${id}`)
+  return id === 'analytics'
+})
 assert.equal(dispatchPluginCommand('analytics'), true)
 assert.equal(dispatchPluginCommand('nothing'), false)
-offA(); offB()
+offA()
+offB()
 assert.equal(dispatchPluginCommand('analytics'), false)
 assert.deepEqual(seen, ['a:analytics', 'b:analytics', 'a:nothing', 'b:nothing'])
 
 // Panel surfaces are side-panel kinds the hosts and saved layouts already know.
 for (const surface of listPluginSurfaces('tui')) {
-  if (surface.placements.includes('panel')) assert.ok((RIGHT_PANEL_SURFACE_KINDS as readonly string[]).includes(surface.id), `${surface.id} is a panel surface but no side-panel kind`)
+  if (surface.placements.includes('panel'))
+    assert.ok((RIGHT_PANEL_SURFACE_KINDS as readonly string[]).includes(surface.id), `${surface.id} is a panel surface but no side-panel kind`)
 }
 assert.equal(isPluginPanelSurfaceId('diff'), true)
 assert.equal(isPluginPanelSurfaceId('analytics'), false)
@@ -165,9 +236,14 @@ for (const junk of [null, 'x', [], { version: 2, disabled: ['git'] }, { version:
   assert.deepEqual(decodePluginSettings(junk), DEFAULT_PLUGIN_SETTINGS)
 }
 // Plugins that ship off (enabledByDefault: false) stay in the list unless opted into.
-assert.deepEqual(decodePluginSettings({ version: 1, disabled: ['git', 'git', 7, '', 'retired'] }).disabled, [...new Set(['git', 'retired', ...DEFAULT_PLUGIN_SETTINGS.disabled])].sort())
+assert.deepEqual(
+  decodePluginSettings({ version: 1, disabled: ['git', 'git', 7, '', 'retired'] }).disabled,
+  [...new Set(['git', 'retired', ...DEFAULT_PLUGIN_SETTINGS.disabled])].sort(),
+)
 let changes = 0
-const offEnablement = subscribePluginEnablement(() => { changes++ })
+const offEnablement = subscribePluginEnablement(() => {
+  changes++
+})
 const off = withPluginEnabled(DEFAULT_PLUGIN_SETTINGS, 'git', false)
 applyPluginSettings(off)
 applyPluginSettings(off)
@@ -180,7 +256,11 @@ offEnablement()
 const settingsFile = path.join(mkdtempSync(path.join(tmpdir(), 'plugin-settings-')), 'nested', 'plugins.json')
 assert.deepEqual(readPluginSettingsFile(settingsFile), DEFAULT_PLUGIN_SETTINGS, 'a missing file is every plugin on')
 writePluginSettingsFile(withPluginEnabled(decodePluginSettings({ version: 1, disabled: ['retired'] }), 'analytics', false), settingsFile)
-assert.deepEqual(readPluginSettingsFile(settingsFile).disabled, [...new Set(['analytics', 'retired', ...DEFAULT_PLUGIN_SETTINGS.disabled])].sort(), 'a plugin this build lacks keeps its choice')
+assert.deepEqual(
+  readPluginSettingsFile(settingsFile).disabled,
+  [...new Set(['analytics', 'retired', ...DEFAULT_PLUGIN_SETTINGS.disabled])].sort(),
+  'a plugin this build lacks keeps its choice',
+)
 writeFileSync(settingsFile, '{"version":1,"disabled":[')
 assert.deepEqual(readPluginSettingsFile(settingsFile), DEFAULT_PLUGIN_SETTINGS)
 
@@ -193,8 +273,10 @@ oldRelease()
 generations.disposeNow('fixture', 'generation')
 const newRelease = generations.hold('fixture', 'generation')
 let replacementCleanups = 0
-generations.onDispose('fixture', 'generation', () => { replacementCleanups++ })
-await new Promise(resolve => setTimeout(resolve, 30))
+generations.onDispose('fixture', 'generation', () => {
+  replacementCleanups++
+})
+await new Promise((resolve) => setTimeout(resolve, 30))
 assert.equal(generations.has('fixture', 'generation'), true, 'an old timer disposed a mounted replacement')
 assert.equal(replacementCleanups, 0)
 const staleRelease = generations.hold('fixture', 'generation')
@@ -202,10 +284,10 @@ generations.disposeNow('fixture', 'generation')
 const finalRelease = generations.hold('fixture', 'generation')
 staleRelease()
 newRelease()
-await new Promise(resolve => setTimeout(resolve, 30))
+await new Promise((resolve) => setTimeout(resolve, 30))
 assert.equal(generations.has('fixture', 'generation'), true, 'a stale release decremented a replacement hold')
 finalRelease()
-await new Promise(resolve => setTimeout(resolve, 30))
+await new Promise((resolve) => setTimeout(resolve, 30))
 assert.equal(generations.has('fixture', 'generation'), false)
 
 // Service declarations are enforced against each view, not just renderer metadata.
@@ -226,7 +308,34 @@ assert.equal(store.get('fixture', 'window-b:target', 'selection', 0), 9)
 assert.equal(store.get('fixture', 'window-c:target', 'selection', 0), 7)
 console.log('Plugin generation safety, per-view service validation and explicit ownership transfer passed')
 
-assert.deepEqual(RIGHT_PANEL_SURFACE_KINDS, ['browser', 'terminal', 'files', 'diff', 'proof', 'tasks', 'pull-request', 'time-machine', 'schedules', 'did-you-know', 'plan-review', 'skills-manager', 'projects', 'spec-kit', 'compound-engineering', 'instructions-manager', 'beads', 'project-memory', 'corrections', 'workflow-packs', 'adaptive-ui', 'agents'], 'manifest registration includes tasks and preserves relative panel order')
+assert.deepEqual(
+  RIGHT_PANEL_SURFACE_KINDS,
+  [
+    'browser',
+    'terminal',
+    'files',
+    'diff',
+    'proof',
+    'tasks',
+    'pull-request',
+    'time-machine',
+    'schedules',
+    'did-you-know',
+    'plan-review',
+    'skills-manager',
+    'projects',
+    'spec-kit',
+    'compound-engineering',
+    'instructions-manager',
+    'beads',
+    'project-memory',
+    'corrections',
+    'workflow-packs',
+    'adaptive-ui',
+    'agents',
+  ],
+  'manifest registration includes tasks and preserves relative panel order',
+)
 store.set('other-plugin', 'window-a:target', 'private', 1)
 store.copyOwner('window-a', 'window-d', 'fixture')
 assert.equal(store.get('fixture', 'window-d:target', 'selection', 0), 7)

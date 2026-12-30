@@ -42,7 +42,9 @@ function hydrated(row: PageRow) {
   return deferTranscriptCardSearchText({ ...row.card }, row.blocks)
 }
 
-function hasError(row: PageRow) { return row.card.lines.some(line => line.tone === 'result_error') }
+function hasError(row: PageRow) {
+  return row.card.lines.some((line) => line.tone === 'result_error')
+}
 
 function activity(cardCount: number, last?: PageRow, error?: PageRow) {
   const errorVersion = error ? compactStableFingerprint([error.card.key, hydrated(error).searchText]) : null
@@ -68,9 +70,12 @@ function rowStarts(rows: PageRow[]) {
     const start = positions[i]
     let end = i + 1
     if (rows[start].card.subagents) while (end < positions.length && rows[positions[end]].card.subagents) end++
-    const card = end > i + 1
-      ? mergeSubagentRun(positions.slice(i, end).map(index => hydrated(rows[index])))
-      : rows[start].blocks ? hydrated(rows[start]) : rows[start].card
+    const card =
+      end > i + 1
+        ? mergeSubagentRun(positions.slice(i, end).map((index) => hydrated(rows[index])))
+        : rows[start].blocks
+          ? hydrated(rows[start])
+          : rows[start].card
     if (card.category === 'technical') {
       if (!runLength) {
         technical = start
@@ -116,7 +121,7 @@ async function packColdBodies(rows: PageRow[], signal?: AbortSignal) {
   const { serialize } = await import('bun:jsc')
   for (let i = 0; i < rows.length - 80; i++) {
     if (i && i % 256 === 0) {
-      await new Promise<void>(resolve => setImmediate(resolve))
+      await new Promise<void>((resolve) => setImmediate(resolve))
       signal?.throwIfAborted()
     }
     const row = rows[i]
@@ -148,7 +153,10 @@ export class TranscriptPages {
   private epoch = 0
   private building?: string
   private queue = Promise.resolve()
-  constructor(private limit = 32 * 1024 * 1024, private pageLimit = 1024 * 1024) {}
+  constructor(
+    private limit = 32 * 1024 * 1024,
+    private pageLimit = 1024 * 1024,
+  ) {}
 
   invalidate(owner: string) {
     if (this.building === owner) this.epoch++
@@ -171,7 +179,9 @@ export class TranscriptPages {
   read(key: string, query: PageQuery, build: Build, signal?: AbortSignal) {
     // Serialize cold reads so opening a workspace can't build N SDK graphs at once.
     const job = this.queue.then(() => this.range(key, query, build, signal))
-    const done = () => { this.building = undefined }
+    const done = () => {
+      this.building = undefined
+    }
     this.queue = job.then(done, done)
     return job
   }
@@ -222,18 +232,25 @@ export class TranscriptPages {
           this.bytes += sheet.bytes
         } catch {
           // Still serve this range if the temporary volume is unavailable.
-          try { this.store?.release(sheet.id) } catch { /* Best effort after I/O failure. */ }
+          try {
+            this.store?.release(sheet.id)
+          } catch {
+            /* Best effort after I/O failure. */
+          }
           transient = source.parts
         }
       } else {
         if (this.epoch !== epoch) throw new Error('Transcript changed during page construction')
         const id = ++this.nextId
-        try { this.store ??= TranscriptPageStore.open() } catch { /* Direct delivery still works. */ }
+        try {
+          this.store ??= TranscriptPageStore.open()
+        } catch {
+          /* Direct delivery still works. */
+        }
         const store = this.store
         let committed = false
         try {
-          const result = await this.encodePages(source, query, serialize,
-            store && ((part, bytes) => store.write(id, part, bytes)), epoch, signal)
+          const result = await this.encodePages(source, query, serialize, store && ((part, bytes) => store.write(id, part, bytes)), epoch, signal)
           sheet = { ...result.sheet, id, owner: this.building }
           const { start, end } = bounds(sheet.summary.total, query.count)
           direct = { ...sheet.summary, directory: result.directory, start, rows: result.range(start, end) }
@@ -242,7 +259,11 @@ export class TranscriptPages {
           committed = true
         } finally {
           if (!committed && store && store === this.store) {
-            try { store.release(id) } catch { /* Best effort after I/O failure. */ }
+            try {
+              store.release(id)
+            } catch {
+              /* Best effort after I/O failure. */
+            }
           }
         }
       }
@@ -263,12 +284,13 @@ export class TranscriptPages {
       const id = sheet.summary.directoryId
       return { ...sheet.summary, start, rows: [], directory: id ? { id, entries: scrollbackEntries(0), task: null } : undefined }
     }
-    const read = (part: number) => transient ? transient.get(part)! : this.store!.read(sheet.id, part)
+    const read = (part: number) => (transient ? transient.get(part)! : this.store!.read(sheet.id, part))
     // A pane moving within this exact snapshot only needs the new page.
-    const directory = query.scrollback && query.knownDirectory !== sheet.summary.directoryId
-      ? deserialize(codec.zstdDecompressSync(read(-1))) as ScrollbackIndex : undefined
+    const directory =
+      query.scrollback && query.knownDirectory !== sheet.summary.directoryId ? (deserialize(codec.zstdDecompressSync(read(-1))) as ScrollbackIndex) : undefined
     const rows: PageRow[] = []
-    let lo = 0, hi = sheet.pages.length
+    let lo = 0,
+      hi = sheet.pages.length
     while (lo < hi) {
       const mid = (lo + hi) >>> 1
       if (sheet.pages[mid]!.end <= start) lo = mid + 1
@@ -290,17 +312,32 @@ export class TranscriptPages {
     // @ts-ignore Bun-only private IPC
     const { serialize } = await import('bun:jsc')
     const parts = new Map<number, Uint8Array>()
-    const { sheet, stored } = await this.encodePages(source, query, serialize,
-      (part, bytes) => { parts.set(part, bytes) }, this.epoch, undefined, false)
+    const { sheet, stored } = await this.encodePages(
+      source,
+      query,
+      serialize,
+      (part, bytes) => {
+        parts.set(part, bytes)
+      },
+      this.epoch,
+      undefined,
+      false,
+    )
     return stored ? { sheet, parts } : undefined
   }
 
   // One pass for both the compiler and the worker. Keep a batch, the
   // requested window and scalar activity state. Failed admission must
   // still deliver that window without another provider read.
-  private async encodePages(source: DisplayRows, query: PageQuery,
-    serialize: (value: unknown) => ArrayBuffer, write: Write | undefined,
-    epoch: number, signal?: AbortSignal, direct = true) {
+  private async encodePages(
+    source: DisplayRows,
+    query: PageQuery,
+    serialize: (value: unknown) => ArrayBuffer,
+    write: Write | undefined,
+    epoch: number,
+    signal?: AbortSignal,
+    direct = true,
+  ) {
     const check = () => {
       signal?.throwIfAborted()
       if (this.epoch !== epoch) throw new Error('Transcript changed during page construction')
@@ -312,8 +349,11 @@ export class TranscriptPages {
       const bytes = codec.zstdCompressSync(raw, { level: 1 })
       bytesWritten += bytes.byteLength + (part < 0 ? 0 : 128)
       if (!write || bytesWritten > this.limit) return false
-      try { write(part, bytes) }
-      catch { return false } // The caller drops every partial write.
+      try {
+        write(part, bytes)
+      } catch {
+        return false
+      } // The caller drops every partial write.
       return true
     }
     const encode = (first: number, groups: PageRow[][]): boolean => {
@@ -368,7 +408,7 @@ export class TranscriptPages {
         }
       }
       if (total % (width * 8) === 0) {
-        await new Promise<void>(resolve => setImmediate(resolve))
+        await new Promise<void>((resolve) => setImmediate(resolve))
         check()
       }
     }
@@ -376,8 +416,13 @@ export class TranscriptPages {
     if (stored && batch.length) stored = encode(total - batch.length, batch)
     const directory = index?.finish()
     if (stored && directory) stored = store(-1, serialize(directory))
-    const sheet: Sheet = { id: 0, owner: '', pages, bytes: bytesWritten,
-      summary: { total, directoryId: directory?.id, earlierHidden: source.earlierHidden, ...activity(source.length, last, error) } }
+    const sheet: Sheet = {
+      id: 0,
+      owner: '',
+      pages,
+      bytes: bytesWritten,
+      summary: { total, directoryId: directory?.id, earlierHidden: source.earlierHidden, ...activity(source.length, last, error) },
+    }
     function range(start: number, end: number) {
       const rows: PageRow[] = []
       for (let i = start; i < end; i++) for (const row of window[i % capacity]!) rows.push(row)

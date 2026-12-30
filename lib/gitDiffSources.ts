@@ -62,10 +62,7 @@ async function resolveTurnSuccessor(cwd: string, sha: string): Promise<string | 
  *  another session entirely. Falling back to every turn in the repo keeps the
  *  menu usable; `scoped` lets the UI say which list it is showing, so the
  *  numbering is never read as this session's when it isn't. */
-export async function listGitTurnsForMenu(
-  cwd: string,
-  sessionId?: string | null,
-): Promise<{ turns: GitTurnRef[]; scoped: boolean }> {
+export async function listGitTurnsForMenu(cwd: string, sessionId?: string | null): Promise<{ turns: GitTurnRef[]; scoped: boolean }> {
   const scoped = await listGitTurns(cwd, sessionId)
   if (!sessionId || scoped.length > 0) return { turns: scoped, scoped: !!sessionId }
   return { turns: await listGitTurns(cwd, null), scoped: false }
@@ -105,16 +102,14 @@ function sortEntries(entries: GitStatusEntry[]): GitStatusEntry[] {
 }
 
 /** The files a source considers changed. */
-export async function fetchSourceStatus(
-  cwd: string,
-  runGit: GitCommandRunner,
-  source: GitDiffSource,
-): Promise<GitStatusEntry[]> {
+export async function fetchSourceStatus(cwd: string, runGit: GitCommandRunner, source: GitDiffSource): Promise<GitStatusEntry[]> {
   if (source.kind === 'commit-range') {
     const raw = await runGit(cwd, ['diff', '--no-renames', '--name-status', '-z', source.base, source.head])
-    const fields = raw.split('\0'), entries: GitStatusEntry[] = []
+    const fields = raw.split('\0'),
+      entries: GitStatusEntry[] = []
     for (let index = 0; index + 1 < fields.length; index += 2) {
-      const code = fields[index]![0], path = fields[index + 1]!
+      const code = fields[index]![0],
+        path = fields[index + 1]!
       if (code && path) entries.push({ x: ' ', y: code, path })
     }
     return sortEntries(entries)
@@ -125,9 +120,7 @@ export async function fetchSourceStatus(
       // Both sides are checkpoint commits, so `git diff` sees the whole tree —
       // the untracked-file blind spot that forces the working-tree comparison
       // through checkpoints.ts does not apply here.
-      return sortEntries(parseNameStatus(
-        await runGit(cwd, ['diff', '--no-renames', '--name-status', source.sha, successor]),
-      ))
+      return sortEntries(parseNameStatus(await runGit(cwd, ['diff', '--no-renames', '--name-status', source.sha, successor])))
     }
     const changes = await changesSinceCheckpoint(cwd, source.sha).catch(() => [])
     return sortEntries(changes.map((change) => ({ x: ' ', y: change.status, path: change.path })))
@@ -148,12 +141,7 @@ export async function fetchSourceStatus(
 }
 
 /** A source's diff — the whole change set, or one file of it. */
-export async function fetchSourceDiff(
-  cwd: string,
-  runGit: GitCommandRunner,
-  source: GitDiffSource,
-  filePath?: string | null,
-): Promise<string> {
+export async function fetchSourceDiff(cwd: string, runGit: GitCommandRunner, source: GitDiffSource, filePath?: string | null): Promise<string> {
   if (source.kind === 'commit-range') {
     const args = ['diff', '--no-renames', source.base, source.head]
     if (filePath) args.push('--', filePath)
@@ -175,5 +163,5 @@ export async function fetchSourceDiff(
   const patch = await runGit(cwd, args)
   if (patch || !filePath) return patch
   // An untracked file has no base blob to diff against; show it as an addition.
-  return await runGit(cwd, ['diff', '--no-index', '/dev/null', filePath]) || ''
+  return (await runGit(cwd, ['diff', '--no-index', '/dev/null', filePath])) || ''
 }

@@ -1,12 +1,6 @@
 import { inlineImageBlock } from './imageContent'
 import { assistantMessageContent, toolResultBlocks, toolResultContent } from './copilotContent'
-import type {
-  GetAuthStatusResponse,
-  GetStatusResponse,
-  Model,
-  SessionEvent,
-  SessionMetadata,
-} from '@microsoft/copilot-sdk'
+import type { GetAuthStatusResponse, GetStatusResponse, Model, SessionEvent, SessionMetadata } from '@microsoft/copilot-sdk'
 import type {
   ApiMessage,
   ContentBlock,
@@ -75,7 +69,7 @@ function userMessageContent(event: Extract<SessionEvent, { type: 'user.message' 
 }
 
 function userMessageBlocks(event: Extract<SessionEvent, { type: 'user.message' }>, assets: Map<string, unknown>): ApiMessage['content'] {
-  const images = (event.data.attachments ?? []).flatMap(attachment => {
+  const images = (event.data.attachments ?? []).flatMap((attachment) => {
     const image = inlineImageBlock(attachment) ?? inlineImageBlock('assetId' in attachment && attachment.assetId ? assets.get(attachment.assetId) : null)
     return image ? [image] : []
   })
@@ -91,10 +85,7 @@ function usageFromCopilotEvent(event: Extract<SessionEvent, { type: 'assistant.u
   }
 }
 
-function mergeUsage(
-  left: ApiMessage['usage'] | undefined,
-  right: ApiMessage['usage'] | undefined,
-): ApiMessage['usage'] | undefined {
+function mergeUsage(left: ApiMessage['usage'] | undefined, right: ApiMessage['usage'] | undefined): ApiMessage['usage'] | undefined {
   if (!left) return right
   if (!right) return left
   return {
@@ -133,32 +124,19 @@ function summarizeCopilotUiCompletion(
     case 'user_input.completed': {
       const answer = typeof event.data.answer === 'string' ? event.data.answer.trim() : ''
       if (!answer) return 'User input request completed.'
-      return event.data.wasFreeform
-        ? `User input submitted (freeform): ${answer}`
-        : `User input selected: ${answer}`
+      return event.data.wasFreeform ? `User input submitted (freeform): ${answer}` : `User input selected: ${answer}`
     }
     case 'elicitation.completed': {
       const action = typeof event.data.action === 'string' ? event.data.action : 'completed'
-      const content = event.data.content && typeof event.data.content === 'object'
-        ? formatKeyValueSummary(event.data.content as Record<string, unknown>)
-        : ''
-      return [
-        `Elicitation ${action}.`,
-        content,
-      ].filter(Boolean).join('\n')
+      const content = event.data.content && typeof event.data.content === 'object' ? formatKeyValueSummary(event.data.content as Record<string, unknown>) : ''
+      return [`Elicitation ${action}.`, content].filter(Boolean).join('\n')
     }
     case 'exit_plan_mode.completed': {
       const lines = [
-        typeof event.data.approved === 'boolean'
-          ? `Plan mode ${event.data.approved ? 'approved' : 'not approved'}.`
-          : 'Plan mode exit completed.',
+        typeof event.data.approved === 'boolean' ? `Plan mode ${event.data.approved ? 'approved' : 'not approved'}.` : 'Plan mode exit completed.',
         typeof event.data.selectedAction === 'string' ? `Action: ${event.data.selectedAction}` : '',
-        typeof event.data.autoApproveEdits === 'boolean'
-          ? `Auto-approve edits: ${event.data.autoApproveEdits ? 'on' : 'off'}`
-          : '',
-        typeof event.data.feedback === 'string' && event.data.feedback.trim()
-          ? `Feedback: ${event.data.feedback.trim()}`
-          : '',
+        typeof event.data.autoApproveEdits === 'boolean' ? `Auto-approve edits: ${event.data.autoApproveEdits ? 'on' : 'off'}` : '',
+        typeof event.data.feedback === 'string' && event.data.feedback.trim() ? `Feedback: ${event.data.feedback.trim()}` : '',
       ].filter(Boolean)
       return lines.join('\n')
     }
@@ -242,10 +220,7 @@ export function deriveCopilotState(events: SessionEvent[], metadata?: SessionMet
   return derived
 }
 
-export function mapCopilotSessionToSession(
-  metadata: SessionMetadata,
-  stored: CopilotStoredMetadata,
-): Session {
+export function mapCopilotSessionToSession(metadata: SessionMetadata, stored: CopilotStoredMetadata): Session {
   return {
     sessionId: metadata.sessionId,
     summary: metadata.summary ?? metadata.sessionId,
@@ -418,13 +393,15 @@ export function mapCopilotEventsToSessionMessages(sessionId: string, events: Ses
           timestamp: event.timestamp,
           message: {
             role: 'user',
-            content: [{
-              type: 'tool_result',
-              tool_use_id: event.data.toolCallId,
-              content: toolResultBlocks(event, assets),
-              ...(typeof exitCode === 'number' ? { shellExitCode: exitCode } : {}),
-              is_error: event.data.success ? undefined : true,
-            }],
+            content: [
+              {
+                type: 'tool_result',
+                tool_use_id: event.data.toolCallId,
+                content: toolResultBlocks(event, assets),
+                ...(typeof exitCode === 'number' ? { shellExitCode: exitCode } : {}),
+                is_error: event.data.success ? undefined : true,
+              },
+            ],
           },
         })
         break
@@ -474,12 +451,13 @@ export function mapCopilotModelsToSessionModels(models: Model[]): SessionModelIn
     const limits = model.capabilities?.limits
     const contextWindowTokens = limits?.max_context_window_tokens
     const longContextMax = longCopilotContextWindow(model)
-    const supportsLongContext = model.supportedContextTiers?.includes('long_context')
-      || !!model.billing?.tokenPrices?.longContext
+    const supportsLongContext = model.supportedContextTiers?.includes('long_context') || !!model.billing?.tokenPrices?.longContext
     const contextDescription = [
       contextWindowTokens && `Context ${contextWindowTokens.toLocaleString()} tokens`,
       longContextMax ? `Long ${longContextMax.toLocaleString()} tokens` : supportsLongContext && 'Long context available',
-    ].filter(Boolean).join(' · ')
+    ]
+      .filter(Boolean)
+      .join(' · ')
     return {
       value: model.id,
       displayName: model.name,
@@ -488,8 +466,8 @@ export function mapCopilotModelsToSessionModels(models: Model[]): SessionModelIn
       maxInputTokens: limits?.max_prompt_tokens,
       maxOutputTokens: limits?.max_output_tokens,
       supportsEffort: model.capabilities?.supports?.reasoningEffort,
-      supportedEffortLevels: model.supportedReasoningEfforts?.filter(
-        (level): level is ReasoningEffortLevel => REASONING_EFFORT_LEVELS.some(known => known === level),
+      supportedEffortLevels: model.supportedReasoningEfforts?.filter((level): level is ReasoningEffortLevel =>
+        REASONING_EFFORT_LEVELS.some((known) => known === level),
       ),
       supportsLongContext,
     }
@@ -512,8 +490,7 @@ export function mapCopilotUsageToContextUsage(
   // Anthropic reports cached input separately; OpenAI/Gemini include cached
   // tokens in input and expose cache counts as subsets. Copilot normalizes the
   // field names but retains the originating API's accounting semantics.
-  const cacheIsAdditionalInput = event.data.apiEndpoint === '/v1/messages'
-    || event.data.model.toLowerCase().includes('claude')
+  const cacheIsAdditionalInput = event.data.apiEndpoint === '/v1/messages' || event.data.model.toLowerCase().includes('claude')
   const totalTokens = inputTokens + outputTokens + (cacheIsAdditionalInput ? cacheReadTokens + cacheWriteTokens : 0)
   const model = models.get(event.data.model)
   const defaultContextWindow = model?.capabilities?.limits?.max_context_window_tokens
@@ -592,24 +569,22 @@ export function mapCopilotDiagnosticsToSections(params: {
     {
       id: 'tools',
       title: 'AVAILABLE TOOLS',
-      items: params.tools.length > 0
-        ? params.tools.slice(0, 20).map((tool) => tool.description ? `${tool.name} · ${tool.description}` : tool.name)
-        : ['None'],
+      items:
+        params.tools.length > 0 ? params.tools.slice(0, 20).map((tool) => (tool.description ? `${tool.name} · ${tool.description}` : tool.name)) : ['None'],
     },
     {
       id: 'current-tools',
       title: 'INITIALIZED TOOLS',
-      items: params.currentTools && params.currentTools.length > 0
-        ? params.currentTools.slice(0, 30).map((tool) => {
-            const name = tool.displayName ?? tool.name ?? 'unnamed'
-            const source = tool.mcpServerName
-              ? ` · MCP ${tool.mcpServerName}${tool.mcpToolName ? `/${tool.mcpToolName}` : ''}`
-              : ''
-            const deferred = tool.deferLoading ? ' · deferred' : ''
-            const description = tool.description ? ` · ${tool.description}` : ''
-            return `${name}${source}${deferred}${description}`
-          })
-        : ['Unavailable'],
+      items:
+        params.currentTools && params.currentTools.length > 0
+          ? params.currentTools.slice(0, 30).map((tool) => {
+              const name = tool.displayName ?? tool.name ?? 'unnamed'
+              const source = tool.mcpServerName ? ` · MCP ${tool.mcpServerName}${tool.mcpToolName ? `/${tool.mcpToolName}` : ''}` : ''
+              const deferred = tool.deferLoading ? ' · deferred' : ''
+              const description = tool.description ? ` · ${tool.description}` : ''
+              return `${name}${source}${deferred}${description}`
+            })
+          : ['Unavailable'],
     },
     {
       id: 'quota',

@@ -18,12 +18,18 @@ export async function withFileLock<T>(target: string, work: () => Promise<T>): P
       break
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error
-      const age = await stat(lock).then(info => Date.now() - info.mtimeMs).catch(() => 0)
+      const age = await stat(lock)
+        .then((info) => Date.now() - info.mtimeMs)
+        .catch(() => 0)
       if (age > FILE_LOCK_STALE_MS || attempt > 200) await unlink(lock).catch(() => {})
-      else await new Promise(resolve => setTimeout(resolve, 15))
+      else await new Promise((resolve) => setTimeout(resolve, 15))
     }
   }
-  try { return await work() } finally { await unlink(lock).catch(() => {}) }
+  try {
+    return await work()
+  } finally {
+    await unlink(lock).catch(() => {})
+  }
 }
 
 /**
@@ -36,14 +42,39 @@ export function withFileLockSync<T>(target: string, work: () => T, maxWaitMs = 2
   const started = Date.now()
   let held = false
   for (;;) {
-    try { closeSync(openSync(lock, 'wx', 0o600)); held = true; break } catch (error) {
+    try {
+      closeSync(openSync(lock, 'wx', 0o600))
+      held = true
+      break
+    } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error
       let age = 0
-      try { age = Date.now() - statSync(lock).mtimeMs } catch { continue }
-      if (age > FILE_LOCK_STALE_MS) { try { unlinkSync(lock) } catch { /* raced */ } continue }
+      try {
+        age = Date.now() - statSync(lock).mtimeMs
+      } catch {
+        continue
+      }
+      if (age > FILE_LOCK_STALE_MS) {
+        try {
+          unlinkSync(lock)
+        } catch {
+          /* raced */
+        }
+        continue
+      }
       if (Date.now() - started > maxWaitMs) break
       Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 5)
     }
   }
-  try { return work() } finally { if (held) { try { unlinkSync(lock) } catch { /* gone */ } } }
+  try {
+    return work()
+  } finally {
+    if (held) {
+      try {
+        unlinkSync(lock)
+      } catch {
+        /* gone */
+      }
+    }
+  }
 }

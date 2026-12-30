@@ -6,8 +6,12 @@ import { TranscriptPages, type PageQuery } from './transcriptPages'
 import { buildInputPerfMessages } from './inputPerfFixture'
 
 const query: PageQuery = {
-  session: { sessionId: 'bench', provider: 'claude' }, revision: 1, generation: 0,
-  density: 'balanced', showToolCalls: true, count: 48,
+  session: { sessionId: 'bench', provider: 'claude' },
+  revision: 1,
+  generation: 0,
+  density: 'balanced',
+  showToolCalls: true,
+  count: 48,
   scrollback: { showThinking: true, showSubagents: true },
 }
 const pages = new TranscriptPages()

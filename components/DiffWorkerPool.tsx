@@ -14,11 +14,19 @@ let idle: ReturnType<typeof setTimeout> | undefined
 
 function endWhenIdle() {
   clearTimeout(idle)
-  idle = setTimeout(() => { if (holders === 0) terminateWorkerPoolSingleton() }, KEEP_IDLE_MS)
+  idle = setTimeout(() => {
+    if (holders === 0) terminateWorkerPoolSingleton()
+  }, KEEP_IDLE_MS)
 }
 
 /** Every diff on the page shares one pool: never use the library's `WorkerPoolContextProvider` beside this. */
-export function DiffWorkerPool({ children, highlighterOptions = DIFF_HIGHLIGHTER_OPTIONS }: { children: ReactNode; highlighterOptions?: typeof DIFF_HIGHLIGHTER_OPTIONS }) {
+export function DiffWorkerPool({
+  children,
+  highlighterOptions = DIFF_HIGHLIGHTER_OPTIONS,
+}: {
+  children: ReactNode
+  highlighterOptions?: typeof DIFF_HIGHLIGHTER_OPTIONS
+}) {
   const [pool] = useState(() => {
     if (typeof window === 'undefined') return undefined
     // A render that is thrown away never holds the pool, so it is given a time to end from here.

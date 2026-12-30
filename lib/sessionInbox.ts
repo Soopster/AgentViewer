@@ -56,18 +56,22 @@ export async function readAutoSettleMergedPrs(): Promise<boolean> {
 }
 
 export async function setAutoSettleMergedPrs(enabled: boolean): Promise<boolean> {
-  await mutateInbox((file) => { file.autoSettleMergedPrs = enabled })
+  await mutateInbox((file) => {
+    file.autoSettleMergedPrs = enabled
+  })
   return enabled
 }
 
 /** Every session that has a pull request linked, for the background sweep. */
-export async function listLinkedPullRequestSessions(): Promise<Array<{
-  key: string
-  provider: AgentProvider
-  sessionId: string
-  providerInstanceId?: ProviderInstanceId
-  linkedPr: LinkedPullRequest
-}>> {
+export async function listLinkedPullRequestSessions(): Promise<
+  Array<{
+    key: string
+    provider: AgentProvider
+    sessionId: string
+    providerInstanceId?: ProviderInstanceId
+    linkedPr: LinkedPullRequest
+  }>
+> {
   const file = await currentInboxFile()
   const rows: Array<{ key: string; provider: AgentProvider; sessionId: string; providerInstanceId?: ProviderInstanceId; linkedPr: LinkedPullRequest }> = []
   for (const [key, state] of Object.entries(file.states)) {
@@ -189,16 +193,29 @@ export async function updateSessionInboxState(args: {
   })
 }
 
-function applyInboxAction(previous: SessionInboxState, args: { action: SessionInboxAction; snoozedUntil?: number; linkedPr?: LinkedPullRequest }): SessionInboxState {
+function applyInboxAction(
+  previous: SessionInboxState,
+  args: { action: SessionInboxAction; snoozedUntil?: number; linkedPr?: LinkedPullRequest },
+): SessionInboxState {
   const now = Date.now()
   let next: SessionInboxState = { ...previous }
   if (args.action === 'pin') next = { ...next, pinnedAt: previous.pinnedAt ?? now, pinOrder: previous.pinOrder ?? now }
-  if (args.action === 'unpin') { delete next.pinnedAt; delete next.pinOrder }
-  if (args.action === 'settle') { next = { ...next, settledAt: now }; delete next.snoozedUntil }
-  if (args.action === 'reopen') { delete next.settledAt; delete next.snoozedUntil }
+  if (args.action === 'unpin') {
+    delete next.pinnedAt
+    delete next.pinOrder
+  }
+  if (args.action === 'settle') {
+    next = { ...next, settledAt: now }
+    delete next.snoozedUntil
+  }
+  if (args.action === 'reopen') {
+    delete next.settledAt
+    delete next.snoozedUntil
+  }
   if (args.action === 'snooze') {
     const until = Number.isFinite(args.snoozedUntil) ? Math.max(now + 1000, args.snoozedUntil as number) : now + 60 * 60 * 1000
-    next = { ...next, snoozedUntil: until }; delete next.settledAt
+    next = { ...next, snoozedUntil: until }
+    delete next.settledAt
   }
   if (args.action === 'unsnooze') delete next.snoozedUntil
   // Never moves backwards: a slow client's late write must not un-see what another already saw.
@@ -206,13 +223,14 @@ function applyInboxAction(previous: SessionInboxState, args: { action: SessionIn
   if (args.action === 'link-pr' && args.linkedPr) {
     next = { ...next, linkedPr: args.linkedPr }
     // Linking by hand takes back an earlier unlink.
-    if (next.declinedPrUrls) next.declinedPrUrls = next.declinedPrUrls.filter(url => url !== args.linkedPr!.url)
+    if (next.declinedPrUrls) next.declinedPrUrls = next.declinedPrUrls.filter((url) => url !== args.linkedPr!.url)
   }
   // The transcript offering a pull request it saw opened: taken only by a session
   // with none, and never one a person already removed.
-  if (args.action === 'auto-link-pr' && args.linkedPr && !next.linkedPr && !next.declinedPrUrls?.includes(args.linkedPr.url)) next = { ...next, linkedPr: args.linkedPr }
+  if (args.action === 'auto-link-pr' && args.linkedPr && !next.linkedPr && !next.declinedPrUrls?.includes(args.linkedPr.url))
+    next = { ...next, linkedPr: args.linkedPr }
   if (args.action === 'unlink-pr' && next.linkedPr) {
-    if (next.linkedPr.url) next.declinedPrUrls = [...(next.declinedPrUrls ?? []).filter(url => url !== next.linkedPr!.url), next.linkedPr.url].slice(-20)
+    if (next.linkedPr.url) next.declinedPrUrls = [...(next.declinedPrUrls ?? []).filter((url) => url !== next.linkedPr!.url), next.linkedPr.url].slice(-20)
     delete next.linkedPr
   }
   if (next.declinedPrUrls && !next.declinedPrUrls.length) delete next.declinedPrUrls
@@ -222,5 +240,8 @@ function applyInboxAction(previous: SessionInboxState, args: { action: SessionIn
 /** Forgets a deleted session's pin, snooze and linked pull request. */
 export async function removeSessionInboxState(provider: AgentProvider, sessionId: string, providerInstanceId?: ProviderInstanceId): Promise<void> {
   const key = sessionInboxKey(provider, sessionId, providerInstanceId)
-  if (key in (await currentInboxFile()).states) await mutateInbox((file) => { delete file.states[key] })
+  if (key in (await currentInboxFile()).states)
+    await mutateInbox((file) => {
+      delete file.states[key]
+    })
 }

@@ -1,17 +1,7 @@
 import type { AgentMessage } from '@earendil-works/pi-agent-core'
 import type { Model } from '@earendil-works/pi-ai'
-import type {
-  SessionEntry,
-} from '@earendil-works/pi-coding-agent'
-import type {
-  ContentBlock,
-  Session,
-  SessionDiagnosticSection,
-  SessionInfo,
-  SessionMessage,
-  SessionModelInfo,
-  ReasoningEffortLevel,
-} from './types'
+import type { SessionEntry } from '@earendil-works/pi-coding-agent'
+import type { ContentBlock, Session, SessionDiagnosticSection, SessionInfo, SessionMessage, SessionModelInfo, ReasoningEffortLevel } from './types'
 import { assistantContentToBlocks, piLiveMessageUuid, piSavedMessageUuid, toolResultContentToBlocks } from './piContent'
 import { PI_CAPABILITIES } from './provider'
 import type { PiSessionListEntry } from './piClient'
@@ -36,9 +26,7 @@ export function decodePiModelValue(value: string | null | undefined): PiModelRef
   if (!value) return null
   try {
     const parsed = JSON.parse(value) as Partial<PiModelRef>
-    return typeof parsed.providerID === 'string' && typeof parsed.modelID === 'string'
-      ? { providerID: parsed.providerID, modelID: parsed.modelID }
-      : null
+    return typeof parsed.providerID === 'string' && typeof parsed.modelID === 'string' ? { providerID: parsed.providerID, modelID: parsed.modelID } : null
   } catch {
     return null
   }
@@ -108,33 +96,31 @@ function escapeBashTag(text: string): string {
   return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 }
 
-function mapSingleMessage(
-  sessionId: string,
-  msg: AgentMessage,
-  index: number,
-  providerMessageId?: string,
-): SessionMessage[] {
+function mapSingleMessage(sessionId: string, msg: AgentMessage, index: number, providerMessageId?: string): SessionMessage[] {
   const role = (msg as { role: string }).role
   const ts = messageTimestamp(msg)
-  const uuid = providerMessageId ? piSavedMessageUuid(sessionId, providerMessageId)
+  const uuid = providerMessageId
+    ? piSavedMessageUuid(sessionId, providerMessageId)
     : piLiveMessageUuid(sessionId, (msg as { timestamp?: number }).timestamp, index)
 
   switch (role) {
     case 'user': {
       const um = msg as { content: string | AnyContent[]; timestamp: number }
-      return [{
-        type: 'user',
-        uuid,
-        session_id: sessionId,
-        parent_tool_use_id: null,
-        provider: 'pi',
-        timestamp: ts,
-        providerMessageId,
-        message: {
-          role: 'user',
-          content: userContentToBlocks(um.content),
+      return [
+        {
+          type: 'user',
+          uuid,
+          session_id: sessionId,
+          parent_tool_use_id: null,
+          provider: 'pi',
+          timestamp: ts,
+          providerMessageId,
+          message: {
+            role: 'user',
+            content: userContentToBlocks(um.content),
+          },
         },
-      }]
+      ]
     }
     case 'assistant': {
       const am = msg as {
@@ -144,30 +130,30 @@ function mapSingleMessage(
         errorMessage?: string
       }
       const content = assistantContentToBlocks(am.content)
-      return [{
-        type: 'assistant',
-        uuid,
-        session_id: sessionId,
-        parent_tool_use_id: null,
-        provider: 'pi',
-        timestamp: ts,
-        providerMessageId,
-        message: {
-          role: 'assistant',
-          content: content.length > 0
-            ? content
-            : am.errorMessage
-            ? `Error: ${am.errorMessage}`
-            : '',
-          ...(am.model ? { model: am.model } : {}),
-          usage: am.usage ? {
-            input_tokens: am.usage.input,
-            output_tokens: am.usage.output,
-            cache_read_input_tokens: am.usage.cacheRead,
-            cache_creation_input_tokens: am.usage.cacheWrite,
-          } : undefined,
+      return [
+        {
+          type: 'assistant',
+          uuid,
+          session_id: sessionId,
+          parent_tool_use_id: null,
+          provider: 'pi',
+          timestamp: ts,
+          providerMessageId,
+          message: {
+            role: 'assistant',
+            content: content.length > 0 ? content : am.errorMessage ? `Error: ${am.errorMessage}` : '',
+            ...(am.model ? { model: am.model } : {}),
+            usage: am.usage
+              ? {
+                  input_tokens: am.usage.input,
+                  output_tokens: am.usage.output,
+                  cache_read_input_tokens: am.usage.cacheRead,
+                  cache_creation_input_tokens: am.usage.cacheWrite,
+                }
+              : undefined,
+          },
         },
-      }]
+      ]
     }
     case 'toolResult': {
       const tr = msg as {
@@ -178,38 +164,55 @@ function mapSingleMessage(
         structuredContent?: unknown
         details?: unknown
       }
-      return [{
-        type: 'user',
-        uuid: `${uuid}-tool-result`,
-        session_id: sessionId,
-        parent_tool_use_id: null,
-        provider: 'pi',
-        timestamp: ts,
-        providerMessageId,
-        message: {
-          role: 'user',
-          content: [{
-            type: 'tool_result',
-            tool_use_id: tr.toolCallId,
-            content: toolResultContentToBlocks(tr.content),
-            is_error: tr.isError || undefined,
-            ...((tr.toolName === 'web_search' || tr.toolName === 'fetch_content') && (tr.structuredContent ?? tr.details) != null
-              ? { structuredContent: thinJson(tr.structuredContent ?? tr.details) } : {}),
-          }],
+      return [
+        {
+          type: 'user',
+          uuid: `${uuid}-tool-result`,
+          session_id: sessionId,
+          parent_tool_use_id: null,
+          provider: 'pi',
+          timestamp: ts,
+          providerMessageId,
+          message: {
+            role: 'user',
+            content: [
+              {
+                type: 'tool_result',
+                tool_use_id: tr.toolCallId,
+                content: toolResultContentToBlocks(tr.content),
+                is_error: tr.isError || undefined,
+                ...((tr.toolName === 'web_search' || tr.toolName === 'fetch_content') && (tr.structuredContent ?? tr.details) != null
+                  ? { structuredContent: thinJson(tr.structuredContent ?? tr.details) }
+                  : {}),
+              },
+            ],
+          },
         },
-      }]
+      ]
     }
     case 'bashExecution': {
       // A user `!`/`!!` command (the agent's own bash is a tool call). It is
       // the user's shell, so it renders as Claude Code's bash mode does — the
       // command, then its output, both shown — rather than as a folded agent
       // tool card. Status that is not output goes in the stderr slot.
-      const be = msg as { role: 'bashExecution'; command: string; output: string; exitCode: number | undefined; cancelled: boolean; truncated: boolean; fullOutputPath?: string; timestamp: number; excludeFromContext?: boolean }
+      const be = msg as {
+        role: 'bashExecution'
+        command: string
+        output: string
+        exitCode: number | undefined
+        cancelled: boolean
+        truncated: boolean
+        fullOutputPath?: string
+        timestamp: number
+        excludeFromContext?: boolean
+      }
       const notes = [
         be.truncated ? `[output truncated${be.fullOutputPath ? ` — full output: ${be.fullOutputPath}` : ''}]` : '',
         be.cancelled ? 'Cancelled' : be.exitCode != null && be.exitCode !== 0 ? `Exit code ${be.exitCode}` : '',
         be.excludeFromContext ? '[excluded from context]' : '',
-      ].filter(Boolean).join('\n')
+      ]
+        .filter(Boolean)
+        .join('\n')
       const row = (suffix: string, content: string): SessionMessage => ({
         type: 'user',
         uuid: `${uuid}${suffix}`,
@@ -227,53 +230,59 @@ function mapSingleMessage(
     }
     case 'branchSummary': {
       const bs = msg as { role: 'branchSummary'; summary: string; fromId: string; timestamp: number }
-      return [{
-        type: 'assistant',
-        uuid: `${uuid}-branch`,
-        session_id: sessionId,
-        parent_tool_use_id: null,
-        provider: 'pi',
-        timestamp: ts,
-        providerMessageId,
-        message: {
-          role: 'assistant',
-          content: `[Branch summary] ${bs.summary}`,
+      return [
+        {
+          type: 'assistant',
+          uuid: `${uuid}-branch`,
+          session_id: sessionId,
+          parent_tool_use_id: null,
+          provider: 'pi',
+          timestamp: ts,
+          providerMessageId,
+          message: {
+            role: 'assistant',
+            content: `[Branch summary] ${bs.summary}`,
+          },
         },
-      }]
+      ]
     }
     case 'compactionSummary': {
       const cs = msg as { role: 'compactionSummary'; summary: string; tokensBefore: number; timestamp: number }
-      return [{
-        type: 'assistant',
-        uuid: `${uuid}-compaction`,
-        session_id: sessionId,
-        parent_tool_use_id: null,
-        provider: 'pi',
-        timestamp: ts,
-        providerMessageId,
-        message: {
-          role: 'assistant',
-          content: `[Compaction summary — ${cs.tokensBefore.toLocaleString()} tokens before] ${cs.summary}`,
+      return [
+        {
+          type: 'assistant',
+          uuid: `${uuid}-compaction`,
+          session_id: sessionId,
+          parent_tool_use_id: null,
+          provider: 'pi',
+          timestamp: ts,
+          providerMessageId,
+          message: {
+            role: 'assistant',
+            content: `[Compaction summary — ${cs.tokensBefore.toLocaleString()} tokens before] ${cs.summary}`,
+          },
         },
-      }]
+      ]
     }
     case 'custom': {
       const cm = msg as { role: 'custom'; customType: string; content: string | AnyContent[]; display: boolean; timestamp: number }
       if (!cm.display) return []
       const content = userContentToBlocks(cm.content)
-      return [{
-        type: 'assistant',
-        uuid: `${uuid}-custom`,
-        session_id: sessionId,
-        parent_tool_use_id: null,
-        provider: 'pi',
-        timestamp: ts,
-        providerMessageId,
-        message: {
-          role: 'assistant',
-          content: typeof content === 'string' && !content ? `[${cm.customType}]` : content,
+      return [
+        {
+          type: 'assistant',
+          uuid: `${uuid}-custom`,
+          session_id: sessionId,
+          parent_tool_use_id: null,
+          provider: 'pi',
+          timestamp: ts,
+          providerMessageId,
+          message: {
+            role: 'assistant',
+            content: typeof content === 'string' && !content ? `[${cm.customType}]` : content,
+          },
         },
-      }]
+      ]
     }
     default:
       return []
@@ -303,10 +312,7 @@ export function mapPiEntriesToSessionMessages(sessionId: string, entries: readon
   return result
 }
 
-export function mapPiSessionToSession(
-  info: PiSessionListEntry,
-  stored: PiStoredMetadata,
-): Session {
+export function mapPiSessionToSession(info: PiSessionListEntry, stored: PiStoredMetadata): Session {
   return {
     sessionId: info.id,
     summary: info.name ?? info.firstMessage ?? info.id,
@@ -321,19 +327,12 @@ export function mapPiSessionToSession(
   }
 }
 
-export function mapPiSessionToInfo(
-  info: PiSessionListEntry,
-  stored: PiStoredMetadata,
-  messages: AgentMessage[],
-  currentModel?: string,
-): SessionInfo {
+export function mapPiSessionToInfo(info: PiSessionListEntry, stored: PiStoredMetadata, messages: AgentMessage[], currentModel?: string): SessionInfo {
   let firstPrompt: string | undefined
   for (const msg of messages) {
     if ((msg as { role: string }).role === 'user') {
       const content = (msg as { content: string | unknown[] }).content
-      firstPrompt = typeof content === 'string'
-        ? content.replace(/\s+/g, ' ').trim()
-        : undefined
+      firstPrompt = typeof content === 'string' ? content.replace(/\s+/g, ' ').trim() : undefined
       break
     }
   }
@@ -368,7 +367,7 @@ function supportedPiEffortLevels(model: Model<any>): ReasoningEffortLevel[] | un
     const mapped = model.thinkingLevelMap?.[level]
     if (mapped === null) return false
     // Pi only exposes xhigh/max when the model catalog explicitly maps them.
-    return level !== 'xhigh' && level !== 'max' || mapped !== undefined
+    return (level !== 'xhigh' && level !== 'max') || mapped !== undefined
   })
 }
 
@@ -383,11 +382,13 @@ export function mapPiModelsToSessionModels(models: readonly Model<any>[], curren
 
   if (mapped.length > 0) return mapped
   if (!currentModel) return []
-  return [{
-    value: currentModel,
-    displayName: currentModel,
-    description: 'Current model',
-  }]
+  return [
+    {
+      value: currentModel,
+      displayName: currentModel,
+      description: 'Current model',
+    },
+  ]
 }
 
 export function mapPiDiagnosticsToSections(params: {
@@ -439,9 +440,7 @@ export function mapPiDiagnosticsToSections(params: {
     {
       id: 'tools',
       title: 'TOOLS',
-      items: params.toolNames.length > 0
-        ? params.toolNames.slice(0, 20)
-        : ['None'],
+      items: params.toolNames.length > 0 ? params.toolNames.slice(0, 20) : ['None'],
     },
   ]
 

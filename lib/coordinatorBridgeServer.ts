@@ -78,9 +78,7 @@ async function startBridgeServer(): Promise<{ url: string; secret: string; serve
         }
         const sessionId = typeof body.sessionId === 'string' ? body.sessionId : ''
         const toolName = typeof body.tool === 'string' ? body.tool : ''
-        const args = body.args && typeof body.args === 'object' && !Array.isArray(body.args)
-          ? body.args as Record<string, unknown>
-          : {}
+        const args = body.args && typeof body.args === 'object' && !Array.isArray(body.args) ? (body.args as Record<string, unknown>) : {}
         if (participantRequest) {
           const { resolveCoordinatorToolCall } = await import('./coordinatorProviderBindings')
           const invocation = resolveCoordinatorToolCall(toolName, args)
@@ -90,11 +88,18 @@ async function startBridgeServer(): Promise<{ url: string; secret: string; serve
           }
           const { executeExternalCoordinatorAction } = await import('./agentCoordinationExternal')
           try {
-            const result = await executeExternalCoordinatorAction({ ...invocation.args, action: invocation.action,
-              runId: body.runId, agentId: body.agentId, token: presented })
+            const result = await executeExternalCoordinatorAction({
+              ...invocation.args,
+              action: invocation.action,
+              runId: body.runId,
+              agentId: body.agentId,
+              token: presented,
+            })
             res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ text: JSON.stringify(result) }))
           } catch (error) {
-            res.writeHead(400, { 'Content-Type': 'application/json' }).end(JSON.stringify({ error: error instanceof Error ? error.message : 'Coordinator request failed' }))
+            res
+              .writeHead(400, { 'Content-Type': 'application/json' })
+              .end(JSON.stringify({ error: error instanceof Error ? error.message : 'Coordinator request failed' }))
           }
           return
         }

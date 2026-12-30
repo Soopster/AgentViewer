@@ -31,10 +31,12 @@ const server = http.createServer((request, response) => {
       'Cache-Control': 'no-cache',
       Connection: 'keep-alive',
     })
-    response.write(`data: ${JSON.stringify({
-      type: 'session.status',
-      properties: { sessionID: `session-${suffix}`, status: { type: 'busy' } },
-    })}\n\n`)
+    response.write(
+      `data: ${JSON.stringify({
+        type: 'session.status',
+        properties: { sessionID: `session-${suffix}`, status: { type: 'busy' } },
+      })}\n\n`,
+    )
     return
   }
 
@@ -64,10 +66,7 @@ async function nextProviderEvent(subscription: typeof first) {
   throw new Error('Timed out waiting for fallback OpenCode event')
 }
 
-const [eventA, eventB] = await Promise.all([
-  nextProviderEvent(first),
-  nextProviderEvent(second),
-])
+const [eventA, eventB] = await Promise.all([nextProviderEvent(first), nextProviderEvent(second)])
 
 assert.equal(globalAttempts, 1, 'unsupported global endpoint should be probed once')
 assert.equal(directoryConnections, 2, 'legacy fallback should open one stream per active directory')

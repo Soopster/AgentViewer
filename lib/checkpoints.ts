@@ -16,7 +16,9 @@ import path from 'path'
 import { unquoteGitPath } from './gitWorkspaceStatus'
 // Checkpoint paths belong to the actual checkout, including linked worktrees.
 async function findRepoRoot(cwd: string) {
-  return git(cwd, ['rev-parse', '--show-toplevel']).then(root => fs.realpath(root)).catch(() => null)
+  return git(cwd, ['rev-parse', '--show-toplevel'])
+    .then((root) => fs.realpath(root))
+    .catch(() => null)
 }
 
 export const CHECKPOINT_REF_PREFIX = 'refs/brumby-checkpoints/'
@@ -87,18 +89,13 @@ function gitEnv(extra?: Record<string, string>): NodeJS.ProcessEnv {
 
 function git(cwd: string, args: string[], opts?: { env?: Record<string, string>; input?: string }): Promise<string> {
   return new Promise((resolve, reject) => {
-    const child = execFile(
-      'git',
-      args,
-      { cwd, encoding: 'utf-8', maxBuffer: 32 * 1024 * 1024, env: gitEnv(opts?.env) },
-      (err, stdout, stderr) => {
-        if (err) {
-          reject(new Error(`git ${args.join(' ')} failed${stderr ? `: ${String(stderr).trim()}` : ''}`))
-          return
-        }
-        resolve(String(stdout ?? '').trimEnd())
-      },
-    )
+    const child = execFile('git', args, { cwd, encoding: 'utf-8', maxBuffer: 32 * 1024 * 1024, env: gitEnv(opts?.env) }, (err, stdout, stderr) => {
+      if (err) {
+        reject(new Error(`git ${args.join(' ')} failed${stderr ? `: ${String(stderr).trim()}` : ''}`))
+        return
+      }
+      resolve(String(stdout ?? '').trimEnd())
+    })
     if (opts?.input !== undefined && child.stdin) {
       child.stdin.write(opts.input)
       child.stdin.end()
@@ -137,7 +134,15 @@ export async function createTurnCheckpoint(
       await git(cwd, ['add', '-A', ...SNAPSHOT_PATHSPEC], { env })
       const tree = await git(cwd, ['write-tree'], { env })
       const label = sanitizeLabel(meta.message ?? '')
-      const details = { sessionId: meta.sessionId, provider: meta.provider, providerInstanceId: meta.providerInstanceId, turnRequestId: meta.turnRequestId, branch, worktree: repoRoot, checkoutVerified: true }
+      const details = {
+        sessionId: meta.sessionId,
+        provider: meta.provider,
+        providerInstanceId: meta.providerInstanceId,
+        turnRequestId: meta.turnRequestId,
+        branch,
+        worktree: repoRoot,
+        checkoutVerified: true,
+      }
       const body = JSON.stringify(details)
       const commitArgs = ['commit-tree', tree, '-m', `${label}\n\n${body}`]
       if (head) commitArgs.push('-p', head)
@@ -170,15 +175,19 @@ export async function createTurnCheckpoint(
  * rebuilds the commit around the same tree and parent and moves the ref. The
  * ref name is left alone: it carries the creation time the list sorts on.
  */
-export async function retagCheckpointSession(
-  cwd: string,
-  checkpoint: TurnCheckpoint,
-  sessionId: string,
-): Promise<TurnCheckpoint> {
+export async function retagCheckpointSession(cwd: string, checkpoint: TurnCheckpoint, sessionId: string): Promise<TurnCheckpoint> {
   if (!sessionId || sessionId === checkpoint.sessionId) return checkpoint
   const tree = await git(cwd, ['rev-parse', `${checkpoint.sha}^{tree}`])
   const parent = await git(cwd, ['rev-parse', '--verify', `${checkpoint.sha}^`]).catch(() => null)
-  const body = JSON.stringify({ sessionId, provider: checkpoint.provider, providerInstanceId: checkpoint.providerInstanceId, turnRequestId: checkpoint.turnRequestId, branch: checkpoint.branch, checkoutVerified: checkpoint.checkoutVerified, worktree: checkpoint.worktree })
+  const body = JSON.stringify({
+    sessionId,
+    provider: checkpoint.provider,
+    providerInstanceId: checkpoint.providerInstanceId,
+    turnRequestId: checkpoint.turnRequestId,
+    branch: checkpoint.branch,
+    checkoutVerified: checkpoint.checkoutVerified,
+    worktree: checkpoint.worktree,
+  })
   const args = ['commit-tree', tree, '-m', `${checkpoint.label}\n\n${body}`]
   if (parent) args.push('-p', parent)
   const sha = await git(cwd, args)
@@ -272,7 +281,7 @@ export async function changesSinceCheckpoint(cwd: string, sha: string): Promise<
  * checkpoint when `untilSha` is given — the next turn's snapshot bounds one turn.
  */
 export async function diffSinceCheckpoint(cwd: string, sha: string, filePath?: string, untilSha?: string): Promise<string> {
-  const endTree = untilSha ?? await snapshotWorktreeTree(cwd)
+  const endTree = untilSha ?? (await snapshotWorktreeTree(cwd))
   const args = ['diff', '--no-renames', sha, endTree]
   if (filePath) args.push('--', filePath)
   else args.push(...SNAPSHOT_PATHSPEC)
@@ -446,7 +455,10 @@ export async function readFileCheckpointHistory(cwd: string, filePath: string): 
 
   const nowTree = await snapshotWorktreeTree(repoRoot)
   const points = [...checkpoints.map((checkpoint) => checkpoint.sha), nowTree]
-  const blobs = await readBlobIds(repoRoot, points.map((point) => `${point}:${relPath}`))
+  const blobs = await readBlobIds(
+    repoRoot,
+    points.map((point) => `${point}:${relPath}`),
+  )
 
   const intervals: Array<{ index: number; status: FileHistoryStep['status'] }> = []
   for (let index = 0; index < checkpoints.length; index += 1) {

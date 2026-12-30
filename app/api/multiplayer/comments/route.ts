@@ -11,7 +11,7 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  const body = await request.json().catch(() => null) as Record<string, unknown> | null
+  const body = (await request.json().catch(() => null)) as Record<string, unknown> | null
   try {
     const comment = await addComment({
       sessionKey: typeof body?.sessionKey === 'string' ? body.sessionKey : '',

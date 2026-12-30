@@ -26,7 +26,9 @@ function recallSessions(snapshot: PluginActivitySnapshot) {
   for (const session of snapshot.sessions) {
     const previous = known.get(session.key)
     const next = session.title || !previous?.title ? session : { ...session, title: previous.title }
-    known.delete(session.key); known.set(session.key, next); result.set(session.key, next)
+    known.delete(session.key)
+    known.set(session.key, next)
+    result.set(session.key, next)
   }
   for (const key of snapshot.activity.keys()) {
     const previous = known.get(key)
@@ -55,9 +57,14 @@ export function createSessionIndex() {
   }
   let previous: ReturnType<typeof build> | undefined
   return (snapshot: PluginActivitySnapshot) => {
-    if (previous && previous.source === snapshot.sessions && Object.isFrozen(snapshot.sessions)
-      && previous.activeKeys.size === snapshot.activity.size
-      && Array.from(previous.activeKeys).every(key => snapshot.activity.has(key))) return previous
+    if (
+      previous &&
+      previous.source === snapshot.sessions &&
+      Object.isFrozen(snapshot.sessions) &&
+      previous.activeKeys.size === snapshot.activity.size &&
+      Array.from(previous.activeKeys).every((key) => snapshot.activity.has(key))
+    )
+      return previous
     previous = build(snapshot)
     return previous
   }
@@ -67,34 +74,54 @@ export function noteActiveSessions(keys: Iterable<string>, waitingTasks: Readonl
   const next = new Set(keys)
   const described = JSON.stringify([[...next].sort(), [...waitingTasks].map(([key, ids]) => [key, [...ids].sort()]).sort()])
   if (described === signature) return
-  signature = described; active = next; held = waitingTasks
+  signature = described
+  active = next
+  held = waitingTasks
   for (const listener of listeners) listener()
 }
 
 export function subscribeActiveSessions(listener: () => void) {
   listeners.add(listener)
-  return () => { listeners.delete(listener) }
+  return () => {
+    listeners.delete(listener)
+  }
 }
 
 /**
  * `rows` describe the observed sessions; one no longer observed keeps its rows while it is still active.
  * A transcript can claim a task is running long after it died, so only an active session has running work.
  */
-export function retainTaskActivities(observed: ReadonlyArray<{ readonly target: Parameters<typeof sessionIdentityKey>[0] }>, rows: readonly ActivityInput[], now = Date.now()): ActivityInput[] {
-  const seen = new Set(observed.map(entry => sessionIdentityKey(entry.target)))
-  for (const key of seen) tasks.set(key, rows.filter(row => row.target && sessionIdentityKey(row.target) === key))
+export function retainTaskActivities(
+  observed: ReadonlyArray<{ readonly target: Parameters<typeof sessionIdentityKey>[0] }>,
+  rows: readonly ActivityInput[],
+  now = Date.now(),
+): ActivityInput[] {
+  const seen = new Set(observed.map((entry) => sessionIdentityKey(entry.target)))
+  for (const key of seen)
+    tasks.set(
+      key,
+      rows.filter((row) => row.target && sessionIdentityKey(row.target) === key),
+    )
   const result: ActivityInput[] = []
   for (const [key, kept] of tasks) {
     const running = !active || active.has(key)
-    if (!kept.length || (!seen.has(key) && !running)) { tasks.delete(key); continue }
+    if (!kept.length || (!seen.has(key) && !running)) {
+      tasks.delete(key)
+      continue
+    }
     for (const row of kept) {
-      if (row.status === 'error') { result.push(row); continue }
+      if (row.status === 'error') {
+        result.push(row)
+        continue
+      }
       const since = idleSince.get(row.id)
       if (since !== undefined && now - since >= IDLE_GRACE_MS) ended.add(row.id)
       const ids = held.get(key)
       const dropped = ids !== undefined && row.context?.taskId !== undefined && !ids.has(row.context.taskId)
-      if (running) { idleSince.delete(row.id); if (!ended.has(row.id) && !dropped) result.push(row) }
-      else if (since === undefined) idleSince.set(row.id, now)
+      if (running) {
+        idleSince.delete(row.id)
+        if (!ended.has(row.id) && !dropped) result.push(row)
+      } else if (since === undefined) idleSince.set(row.id, now)
     }
   }
   return result

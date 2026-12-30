@@ -197,7 +197,7 @@ export function filterSlashCommands(entries: SlashCommandSuggestion[], rawQuery:
 export function markSkillCommands(live: readonly SlashCommandSuggestion[], baseline: readonly SlashCommandSuggestion[]): SlashCommandSuggestion[] {
   if (!live.some((entry) => entry.builtin)) return [...live]
   const known = new Set(baseline.map((entry) => entry.command))
-  return live.map((entry) => !entry.builtin && !known.has(entry.command) ? { ...entry, section: 'skills' as const } : entry)
+  return live.map((entry) => (!entry.builtin && !known.has(entry.command) ? { ...entry, section: 'skills' as const } : entry))
 }
 
 /** With nothing typed the menu is browsed, so skills gather under their heading; a query keeps its ranking. */
@@ -211,21 +211,17 @@ export function normalizeSlashCommandSuggestions(value: unknown): SlashCommandSu
   return value.flatMap((entry): SlashCommandSuggestion[] => {
     if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return []
     const record = entry as Record<string, unknown>
-    const rawName = typeof record.command === 'string'
-      ? record.command
-      : typeof record.name === 'string'
-      ? record.name
-      : ''
+    const rawName = typeof record.command === 'string' ? record.command : typeof record.name === 'string' ? record.name : ''
     const command = rawName.trim()
     if (!command) return []
-    const argumentHint = typeof record.argumentHint === 'string' && record.argumentHint.trim()
-      ? record.argumentHint.trim()
-      : undefined
-    return [{
-      command: command.startsWith('/') ? command : `/${command}`,
-      description: typeof record.description === 'string' ? record.description : '',
-      argumentHint,
-      ...(record.builtin === true ? { builtin: true } : {}),
-    }]
+    const argumentHint = typeof record.argumentHint === 'string' && record.argumentHint.trim() ? record.argumentHint.trim() : undefined
+    return [
+      {
+        command: command.startsWith('/') ? command : `/${command}`,
+        description: typeof record.description === 'string' ? record.description : '',
+        argumentHint,
+        ...(record.builtin === true ? { builtin: true } : {}),
+      },
+    ]
   })
 }

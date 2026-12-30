@@ -4,29 +4,13 @@ import { PROVIDER_CHOICES } from '@/lib/extensions/providers/catalog'
 
 import Link from 'next/link'
 import { Fragment, useCallback, useEffect, useMemo, useState } from 'react'
-import {
-  Area,
-  AreaChart,
-  Bar,
-  BarChart,
-  CartesianGrid,
-  ComposedChart,
-  Line,
-  LabelList,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from 'recharts'
+import { Area, AreaChart, Bar, BarChart, CartesianGrid, ComposedChart, Line, LabelList, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { fmtCost, fmtNum } from '@/lib/analytics'
 import { isProviderSelection } from '@/lib/provider'
 import type { CrossSessionAnalytics } from '@/lib/sessionPersistence'
 import type { ProviderSelection } from '@/lib/types'
 
-const PROVIDER_OPTIONS: Array<{ value: ProviderSelection; label: string }> = [
-  { value: 'all', label: 'All providers' },
-  ...PROVIDER_CHOICES,
-]
+const PROVIDER_OPTIONS: Array<{ value: ProviderSelection; label: string }> = [{ value: 'all', label: 'All providers' }, ...PROVIDER_CHOICES]
 
 type Preset = '7d' | '30d' | '90d' | 'all' | 'custom'
 
@@ -114,9 +98,7 @@ function ChartTooltip({
         fontFamily: FONT_MONO,
       }}
     >
-      {label != null && String(label) !== '' && (
-        <div style={{ color: 'var(--text-3)', marginBottom: 2, fontSize: 9 }}>{String(label)}</div>
-      )}
+      {label != null && String(label) !== '' && <div style={{ color: 'var(--text-3)', marginBottom: 2, fontSize: 9 }}>{String(label)}</div>}
       {payload.map((p, i) => (
         <div key={i} style={{ color: p.color ?? p.fill ?? 'var(--text)' }}>
           {payload.length > 1 && <span style={{ color: 'var(--text-3)' }}>{p.name}: </span>}
@@ -143,9 +125,7 @@ function Kpi({ label, value, sub, accent }: { label: string; value: string; sub?
     >
       <span aria-hidden="true" style={{ width: 4, borderRadius: 999, background: accent, flexShrink: 0 }} />
       <div style={{ display: 'flex', flexDirection: 'column', gap: 3, minWidth: 0, flex: 1 }}>
-        <span style={{ fontSize: 10, color: accent }}>
-          {label}
-        </span>
+        <span style={{ fontSize: 10, color: accent }}>{label}</span>
         <span style={{ fontSize: 22, color: 'var(--text)', fontWeight: 500, lineHeight: 1.1 }}>{value}</span>
         {sub && (
           <span
@@ -180,12 +160,7 @@ function RankedBars({
   return (
     <ResponsiveContainer width="100%" height={height}>
       <BarChart data={data} layout="vertical" margin={{ top: 0, right: 64, left: 0, bottom: 0 }}>
-        <XAxis
-          type="number"
-          tick={{ fontSize: 9, fill: 'var(--text-3)', fontFamily: FONT_MONO }}
-          axisLine={false}
-          tickLine={false}
-        />
+        <XAxis type="number" tick={{ fontSize: 9, fill: 'var(--text-3)', fontFamily: FONT_MONO }} axisLine={false} tickLine={false} />
         <YAxis
           type="category"
           dataKey="label"
@@ -538,9 +513,7 @@ function InsightsPanel({ data }: { data: CrossSessionAnalytics }) {
     return (
       <div style={{ ...SECTION_BOX }}>
         <div style={LABEL_STYLE}>Insights</div>
-        <div style={{ color: 'var(--text-3)', fontSize: 11 }}>
-          (not enough data in range to surface anything noteworthy)
-        </div>
+        <div style={{ color: 'var(--text-3)', fontSize: 11 }}>(not enough data in range to surface anything noteworthy)</div>
       </div>
     )
   }
@@ -570,9 +543,7 @@ function InsightsPanel({ data }: { data: CrossSessionAnalytics }) {
               </span>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0, flex: 1 }}>
                 <span style={{ fontSize: 12, color: 'var(--text)', lineHeight: 1.35 }}>{ins.label}</span>
-                {ins.detail && (
-                  <span style={{ fontSize: 10, color: 'var(--text-3)', lineHeight: 1.3 }}>{ins.detail}</span>
-                )}
+                {ins.detail && <span style={{ fontSize: 10, color: 'var(--text-3)', lineHeight: 1.3 }}>{ins.detail}</span>}
               </div>
             </div>
           )
@@ -608,13 +579,7 @@ function RoleMixBar({ mix }: { mix: CrossSessionAnalytics['roleMix'] }) {
         {ROLE_MIX_SEGMENTS.map((s) => {
           const pct = (mix[s.key] / total) * 100
           if (pct <= 0) return null
-          return (
-            <div
-              key={s.key}
-              title={`${s.label}: ${fmtNum(mix[s.key])} (${pct.toFixed(1)}%)`}
-              style={{ width: `${pct}%`, background: s.color }}
-            />
-          )
+          return <div key={s.key} title={`${s.label}: ${fmtNum(mix[s.key])} (${pct.toFixed(1)}%)`} style={{ width: `${pct}%`, background: s.color }} />
         })}
       </div>
       <div style={{ display: 'flex', gap: 12, fontSize: 10, color: 'var(--text-3)', flexWrap: 'wrap' }}>
@@ -629,13 +594,7 @@ function RoleMixBar({ mix }: { mix: CrossSessionAnalytics['roleMix'] }) {
   )
 }
 
-function ContributionCalendar({
-  daily,
-  range,
-}: {
-  daily: CrossSessionAnalytics['daily']
-  range: { from: number | null; to: number | null }
-}) {
+function ContributionCalendar({ daily, range }: { daily: CrossSessionAnalytics['daily']; range: { from: number | null; to: number | null } }) {
   const counts = new Map(daily.map((d) => [d.day, d.messages]))
   const max = daily.reduce((acc, d) => Math.max(acc, d.messages), 0)
   if (max === 0) return <div style={{ color: 'var(--text-3)', fontSize: 11 }}>(no data)</div>
@@ -796,10 +755,7 @@ export default function AnalyticsPage() {
 
   const projectOptions = useMemo(() => {
     const list = data?.projects ?? []
-    return [
-      { value: 'all', label: 'All projects' },
-      ...list.map((p) => ({ value: p.cwd, label: `${p.name} (${fmtNum(p.messages)})` })),
-    ]
+    return [{ value: 'all', label: 'All projects' }, ...list.map((p) => ({ value: p.cwd, label: `${p.name} (${fmtNum(p.messages)})` }))]
   }, [data?.projects])
 
   return (
@@ -818,12 +774,8 @@ export default function AnalyticsPage() {
       <div style={{ maxWidth: 1280, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 16 }}>
         <header style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-            <h1 style={{ fontSize: 22, fontWeight: 500, margin: 0 }}>
-              Cross-session analytics
-            </h1>
-            <span style={{ color: 'var(--text-3)', fontSize: 12 }}>
-              Aggregated across the persistent session index.
-            </span>
+            <h1 style={{ fontSize: 22, fontWeight: 500, margin: 0 }}>Cross-session analytics</h1>
+            <span style={{ color: 'var(--text-3)', fontSize: 12 }}>Aggregated across the persistent session index.</span>
           </div>
           <Link
             href="/"
@@ -855,7 +807,9 @@ export default function AnalyticsPage() {
               style={selectStyle}
             >
               {PROVIDER_OPTIONS.map((o) => (
-                <option key={o.value} value={o.value}>{o.label}</option>
+                <option key={o.value} value={o.value}>
+                  {o.label}
+                </option>
               ))}
             </select>
           </label>
@@ -863,55 +817,32 @@ export default function AnalyticsPage() {
             Project
             <select value={dir} onChange={(e) => setDir(e.target.value)} style={{ ...selectStyle, maxWidth: 280 }}>
               {projectOptions.map((o) => (
-                <option key={o.value} value={o.value}>{o.label}</option>
+                <option key={o.value} value={o.value}>
+                  {o.label}
+                </option>
               ))}
             </select>
           </label>
           <div style={{ display: 'flex', gap: 4, alignItems: 'center', marginLeft: 'auto' }}>
             {PRESETS.map((p) => (
-              <button
-                key={p.id}
-                type="button"
-                className="brumby-hover-control"
-                onClick={() => setPreset(p.id)}
-                style={presetButtonStyle(preset === p.id)}
-              >
+              <button key={p.id} type="button" className="brumby-hover-control" onClick={() => setPreset(p.id)} style={presetButtonStyle(preset === p.id)}>
                 {p.label}
               </button>
             ))}
-            <button
-              type="button"
-              className="brumby-hover-control"
-              onClick={() => setPreset('custom')}
-              style={presetButtonStyle(preset === 'custom')}
-            >
+            <button type="button" className="brumby-hover-control" onClick={() => setPreset('custom')} style={presetButtonStyle(preset === 'custom')}>
               Custom
             </button>
             {preset === 'custom' && (
               <>
-                <input
-                  type="date"
-                  value={customFrom || isoDateInput(range.from)}
-                  onChange={(e) => setCustomFrom(e.target.value)}
-                  style={dateInputStyle}
-                />
+                <input type="date" value={customFrom || isoDateInput(range.from)} onChange={(e) => setCustomFrom(e.target.value)} style={dateInputStyle} />
                 <span style={{ color: 'var(--text-3)', fontSize: 11 }}>→</span>
-                <input
-                  type="date"
-                  value={customTo || isoDateInput(range.to)}
-                  onChange={(e) => setCustomTo(e.target.value)}
-                  style={dateInputStyle}
-                />
+                <input type="date" value={customTo || isoDateInput(range.to)} onChange={(e) => setCustomTo(e.target.value)} style={dateInputStyle} />
               </>
             )}
           </div>
         </div>
 
-        {error && (
-          <div style={{ ...SECTION_BOX, color: 'var(--red, #f87171)', borderColor: 'var(--red, #f87171)' }}>
-            {error}
-          </div>
-        )}
+        {error && <div style={{ ...SECTION_BOX, color: 'var(--red, #f87171)', borderColor: 'var(--red, #f87171)' }}>{error}</div>}
 
         {backfillState === 'running' && (
           <div style={{ ...SECTION_BOX, fontSize: 11, color: 'var(--text-3)' }}>
@@ -931,12 +862,7 @@ export default function AnalyticsPage() {
                 sub={`${fmtNum(data.totals.inputTokens)} in / ${fmtNum(data.totals.outputTokens)} out`}
                 accent="var(--green, #4ade80)"
               />
-              <Kpi
-                label="Est. cost"
-                value={fmtCost(data.totals.estCost)}
-                sub="model-based estimate"
-                accent="var(--orange, #fb923c)"
-              />
+              <Kpi label="Est. cost" value={fmtCost(data.totals.estCost)} sub="model-based estimate" accent="var(--orange, #fb923c)" />
               <Kpi
                 label="Cache hit"
                 value={`${(data.totals.cacheHitRate * 100).toFixed(1)}%`}
@@ -946,27 +872,10 @@ export default function AnalyticsPage() {
               <Kpi label="Active days" value={fmtNum(data.totals.activeDays)} accent="var(--pink, #f472b6)" />
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 8 }}>
-              <Kpi
-                label="Cache savings"
-                value={fmtCost(data.totals.cacheSavings)}
-                sub="vs. paying full input price"
-                accent="var(--green, #4ade80)"
-              />
-              <Kpi
-                label="Avg msgs / session"
-                value={data.totals.avgMessagesPerSession.toFixed(1)}
-                accent="var(--cyan, #5eead4)"
-              />
-              <Kpi
-                label="Avg tokens / session"
-                value={fmtNum(Math.round(data.totals.avgTokensPerSession))}
-                accent="var(--violet, #a78bfa)"
-              />
-              <Kpi
-                label="Avg cost / session"
-                value={fmtCost(data.totals.avgCostPerSession)}
-                accent="var(--orange, #fb923c)"
-              />
+              <Kpi label="Cache savings" value={fmtCost(data.totals.cacheSavings)} sub="vs. paying full input price" accent="var(--green, #4ade80)" />
+              <Kpi label="Avg msgs / session" value={data.totals.avgMessagesPerSession.toFixed(1)} accent="var(--cyan, #5eead4)" />
+              <Kpi label="Avg tokens / session" value={fmtNum(Math.round(data.totals.avgTokensPerSession))} accent="var(--violet, #a78bfa)" />
+              <Kpi label="Avg cost / session" value={fmtCost(data.totals.avgCostPerSession)} accent="var(--orange, #fb923c)" />
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 8 }}>
               <Kpi
@@ -1010,12 +919,7 @@ export default function AnalyticsPage() {
               <ResponsiveContainer width="100%" height={220}>
                 <ComposedChart data={data.daily} margin={{ top: 8, right: 16, left: -12, bottom: 0 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
-                  <XAxis
-                    dataKey="day"
-                    tick={{ fontSize: 9, fill: 'var(--text-3)', fontFamily: FONT_MONO }}
-                    axisLine={false}
-                    tickLine={false}
-                  />
+                  <XAxis dataKey="day" tick={{ fontSize: 9, fill: 'var(--text-3)', fontFamily: FONT_MONO }} axisLine={false} tickLine={false} />
                   <YAxis
                     yAxisId="left"
                     tick={{ fontSize: 9, fill: 'var(--text-3)', fontFamily: FONT_MONO }}
@@ -1033,15 +937,7 @@ export default function AnalyticsPage() {
                   />
                   <Tooltip content={(props) => <ChartTooltip {...(props as unknown as Parameters<typeof ChartTooltip>[0])} />} />
                   <Bar yAxisId="left" dataKey="messages" fill="var(--cyan, #5eead4)" radius={[2, 2, 0, 0]} name="messages" />
-                  <Line
-                    yAxisId="right"
-                    type="monotone"
-                    dataKey="tokens"
-                    stroke="var(--violet, #a78bfa)"
-                    strokeWidth={2}
-                    dot={false}
-                    name="tokens"
-                  />
+                  <Line yAxisId="right" type="monotone" dataKey="tokens" stroke="var(--violet, #a78bfa)" strokeWidth={2} dot={false} name="tokens" />
                 </ComposedChart>
               </ResponsiveContainer>
             )}
@@ -1128,10 +1024,7 @@ export default function AnalyticsPage() {
           {data && (
             <div style={SECTION_BOX}>
               <div style={LABEL_STYLE}>Top tools</div>
-              <RankedBars
-                color="var(--green, #4ade80)"
-                entries={data.tools.slice(0, 20).map((t) => ({ label: t.name, value: t.count }))}
-              />
+              <RankedBars color="var(--green, #4ade80)" entries={data.tools.slice(0, 20).map((t) => ({ label: t.name, value: t.count }))} />
             </div>
           )}
           {data && (
@@ -1157,9 +1050,7 @@ export default function AnalyticsPage() {
                           <td style={modelTd}>{m.model}</td>
                           <td style={{ ...modelTd, textAlign: 'right' }}>{fmtNum(m.messages)}</td>
                           <td style={{ ...modelTd, textAlign: 'right' }}>{fmtNum(total)}</td>
-                          <td style={{ ...modelTd, textAlign: 'right', color: 'var(--orange, #fb923c)' }}>
-                            {fmtCost(m.cost)}
-                          </td>
+                          <td style={{ ...modelTd, textAlign: 'right', color: 'var(--orange, #fb923c)' }}>{fmtCost(m.cost)}</td>
                         </tr>
                       )
                     })}
@@ -1198,9 +1089,7 @@ export default function AnalyticsPage() {
                     <td style={{ ...modelTd, textAlign: 'right' }}>{fmtNum(s.messages)}</td>
                     <td style={{ ...modelTd, textAlign: 'right' }}>{fmtNum(s.tokens)}</td>
                     <td style={{ ...modelTd, textAlign: 'right', color: 'var(--orange, #fb923c)' }}>{fmtCost(s.cost)}</td>
-                    <td style={{ ...modelTd, color: 'var(--text-3)' }}>
-                      {s.lastMessageAt ? new Date(s.lastMessageAt).toLocaleString() : '—'}
-                    </td>
+                    <td style={{ ...modelTd, color: 'var(--text-3)' }}>{s.lastMessageAt ? new Date(s.lastMessageAt).toLocaleString() : '—'}</td>
                   </tr>
                 ))}
               </tbody>
@@ -1250,7 +1139,11 @@ export default function AnalyticsPage() {
                       domain={[0, 1]}
                       tickFormatter={(v: number) => `${Math.round(v * 100)}%`}
                     />
-                    <Tooltip content={(props) => <ChartTooltip {...(props as unknown as Parameters<typeof ChartTooltip>[0])} formatter={(v) => `${(v * 100).toFixed(1)}%`} />} />
+                    <Tooltip
+                      content={(props) => (
+                        <ChartTooltip {...(props as unknown as Parameters<typeof ChartTooltip>[0])} formatter={(v) => `${(v * 100).toFixed(1)}%`} />
+                      )}
+                    />
                     <Line type="monotone" dataKey="cacheHitRate" stroke="var(--yellow, #facc15)" strokeWidth={2} dot={false} name="cache hit" />
                   </ComposedChart>
                 </ResponsiveContainer>
@@ -1319,10 +1212,7 @@ export default function AnalyticsPage() {
               {data.origins.length === 0 ? (
                 <div style={{ color: 'var(--text-3)', fontSize: 11 }}>(no origin data)</div>
               ) : (
-                <RankedBars
-                  color="var(--cyan, #5eead4)"
-                  entries={data.origins.slice(0, 12).map((o) => ({ label: o.kind, value: o.count }))}
-                />
+                <RankedBars color="var(--cyan, #5eead4)" entries={data.origins.slice(0, 12).map((o) => ({ label: o.kind, value: o.count }))} />
               )}
             </div>
           </div>
@@ -1428,9 +1318,7 @@ export default function AnalyticsPage() {
           </div>
         )}
 
-        {loading && !data && (
-          <div style={{ ...SECTION_BOX, color: 'var(--text-3)', fontSize: 12 }}>Loading analytics…</div>
-        )}
+        {loading && !data && <div style={{ ...SECTION_BOX, color: 'var(--text-3)', fontSize: 12 }}>Loading analytics…</div>}
       </div>
     </div>
   )
@@ -1469,5 +1357,5 @@ function presetButtonStyle(active: boolean): React.CSSProperties {
   }
 }
 
-const modelTh: React.CSSProperties = { padding: '4px 8px', fontWeight: 400, fontSize: 10, }
+const modelTh: React.CSSProperties = { padding: '4px 8px', fontWeight: 400, fontSize: 10 }
 const modelTd: React.CSSProperties = { padding: '6px 8px', color: 'var(--text-2)', fontFamily: FONT_MONO }

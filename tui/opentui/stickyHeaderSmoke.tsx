@@ -14,7 +14,7 @@ import type { TuiTranscriptCard } from '../format'
 process.chdir(mkdtempSync(path.join(tmpdir(), 'brumby-sticky-header-smoke-')))
 
 const bunTestSpecifier = 'bun:test'
-const { mock } = await import(bunTestSpecifier) as {
+const { mock } = (await import(bunTestSpecifier)) as {
   mock: { module(specifier: string, factory: () => unknown): void }
 }
 
@@ -40,11 +40,14 @@ const card = (key: string, role: 'user' | 'assistant', lines: string[]): TuiTran
   searchText: lines.join('\n'),
   searchHaystackLower: lines.join('\n').toLowerCase(),
 })
-const replies = (prefix: string, count: number) => Array.from({ length: count }, (_, reply) => card(
-  `${prefix}-${reply}`,
-  'assistant',
-  Array.from({ length: 6 }, (_, row) => `${prefix} ${reply} row ${row}`),
-))
+const replies = (prefix: string, count: number) =>
+  Array.from({ length: count }, (_, reply) =>
+    card(
+      `${prefix}-${reply}`,
+      'assistant',
+      Array.from({ length: 6 }, (_, row) => `${prefix} ${reply} row ${row}`),
+    ),
+  )
 
 const DETAIL = {
   info: null,
@@ -54,10 +57,7 @@ const DETAIL = {
     card('first-prompt', 'user', ['Do', '5. Summarise the groups']),
     ...replies('long', engineering ? 160 : 16),
     card('second-prompt', 'user', ['Roll that back']),
-    ...(engineering ? [
-      card('short-reply', 'assistant', ['Done.']),
-      card('third-prompt', 'user', ['Roll that back']),
-    ] : []),
+    ...(engineering ? [card('short-reply', 'assistant', ['Done.']), card('third-prompt', 'user', ['Roll that back'])] : []),
     card('tail', 'assistant', ['Rolled back.']),
   ],
   transcriptCardsDensity: 'balanced' as const,
@@ -79,7 +79,7 @@ mock.module('./metadataWorkerClient', () => ({
 const service = await import('../../lib/tui/service')
 mock.module('../../lib/tui/service', () => ({
   ...service,
-  readTuiTranscriptView: async () => engineering ? 'engineering' : 'scrollback',
+  readTuiTranscriptView: async () => (engineering ? 'engineering' : 'scrollback'),
   readTuiLightweightWindows: async () => process.env.NAV_LIGHT === '1',
   readTuiCustomViews: async () => ({ views: [], activeId: null, builtins: process.env.NAV_SCROLLBACK === '1' ? { engineering: { cursor: 'none' } } : {} }),
   readTuiStickyHeaders: async () => !engineering,
@@ -103,13 +103,19 @@ const settle = async (ms = 200) => {
 const fail = (message: string): never => {
   throw new Error(`${message}\n${setup.captureCharFrame()}`)
 }
-const headerRow = () => setup.captureCharFrame().split('\n').find((row) => row.includes(engineering ? 'Turn ' : '▌ PROMPT')) ?? null
+const headerRow = () =>
+  setup
+    .captureCharFrame()
+    .split('\n')
+    .find((row) => row.includes(engineering ? 'Turn ' : '▌ PROMPT')) ?? null
 type Scroll = { scrollTop: number; scrollHeight: number; viewport: { height: number } }
 const scroll = () => setup.renderer.root.findDescendantById('transcript-scroll') as unknown as Scroll
 
 try {
   await settle(2500)
-  act(() => { setup.mockInput.pressEnter() })
+  act(() => {
+    setup.mockInput.pressEnter()
+  })
   await settle(800)
   if (process.env.DUMP_FRAME) console.log(setup.captureCharFrame())
 
@@ -121,7 +127,9 @@ try {
     const click = async (id: string) => {
       const node = setup.renderer.root.findDescendantById(id)
       if (!node) fail(`Missing navigation control ${id}`)
-      await act(async () => { await setup.mockMouse.click(node!.x + 1, node!.y) })
+      await act(async () => {
+        await setup.mockMouse.click(node!.x + 1, node!.y)
+      })
       await settle(700)
     }
     if (!headerRow()?.includes('Turn 3/3')) fail('Expected the latest turn at startup')
@@ -141,15 +149,21 @@ try {
     if (Math.abs(sb.scrollTop - Math.max(sb.scrollHeight - sb.viewport.height, 0)) > 1) fail('Latest did not align with the transcript bottom')
     if (!headerRow()?.includes('Turn 3/3')) fail('Latest lost current turn')
   } else {
-  // Scroll the newer prompt out of view; the older turn owns the top again.
-  act(() => { scroll().scrollTop = Math.max(scroll().scrollHeight - scroll().viewport.height - 40, 10) })
-  await settle(600)
-  const midway = headerRow()
-  if (!midway?.includes('Do 5. Summarise the groups')) fail('The sticky header did not read a multi-line prompt as one line, or lost it mid-transcript')
-  if (midway!.includes('Roll that back')) fail('The header named a newer prompt that is not on screen')
+    // Scroll the newer prompt out of view; the older turn owns the top again.
+    act(() => {
+      scroll().scrollTop = Math.max(scroll().scrollHeight - scroll().viewport.height - 40, 10)
+    })
+    await settle(600)
+    const midway = headerRow()
+    if (!midway?.includes('Do 5. Summarise the groups')) fail('The sticky header did not read a multi-line prompt as one line, or lost it mid-transcript')
+    if (midway!.includes('Roll that back')) fail('The header named a newer prompt that is not on screen')
   }
 } finally {
   setup.renderer.destroy()
 }
-console.log(engineering ? 'Engineering navigation smoke passed (sticky current turn, unmounted previous prompt, next prompt, latest alignment)' : 'Sticky header smoke passed (newer prompt in view takes over, multi-line prompt, handed back off screen)')
+console.log(
+  engineering
+    ? 'Engineering navigation smoke passed (sticky current turn, unmounted previous prompt, next prompt, latest alignment)'
+    : 'Sticky header smoke passed (newer prompt in view takes over, multi-line prompt, handed back off screen)',
+)
 process.exit(0)

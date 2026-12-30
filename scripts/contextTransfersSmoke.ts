@@ -11,7 +11,14 @@ recordContextTransfer({ type: 'failover', source: { sessionId: 'b' }, target: { 
 recordContextTransfer({ type: 'handoff', source: { sessionId: 'x' }, target: { sessionId: '' }, strategy: 'context_handoff' })
 
 assert.equal(listContextTransfers('b').length, 2, 'a session sees transfers into and out of it')
-assert.deepEqual(sessionLineage('c').map((t) => [t.source.sessionId, t.target.sessionId, t.type]), [['b', 'c', 'failover'], ['a', 'b', 'fork']], 'lineage walks back to the origin')
+assert.deepEqual(
+  sessionLineage('c').map((t) => [t.source.sessionId, t.target.sessionId, t.type]),
+  [
+    ['b', 'c', 'failover'],
+    ['a', 'b', 'fork'],
+  ],
+  'lineage walks back to the origin',
+)
 assert.deepEqual(sessionLineage('a'), [], 'an origin has no ancestors')
 assert.equal(listContextTransfers('x').length, 0, 'an edge with no session id is not recorded')
 

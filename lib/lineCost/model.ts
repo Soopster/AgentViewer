@@ -96,7 +96,11 @@ export function turnsForSession(rows: UsageRow[]): { turns: Turn[]; turnOfUuid: 
     if (!current) return
     current.cost = usage && !unpriced ? current.cost : null
     let best = -1
-    for (const [model, output] of outputByModel) if (output > best) { best = output; current.model = model }
+    for (const [model, output] of outputByModel)
+      if (output > best) {
+        best = output
+        current.model = model
+      }
     turns.push(current)
   }
   for (const row of rows) {
@@ -207,7 +211,11 @@ export function fileCost(path: string, fileLines: string[] | null, records: Pers
   const top = <K>(entries: Iterable<[K, number]>): K | null => {
     let best: K | null = null
     let bestValue = -1
-    for (const [key, value] of entries) if (value > bestValue) { best = key; bestValue = value }
+    for (const [key, value] of entries)
+      if (value > bestValue) {
+        best = key
+        bestValue = value
+      }
     return best
   }
   return {
@@ -220,7 +228,7 @@ export function fileCost(path: string, fileLines: string[] | null, records: Pers
     discarded: Math.max(0, spent - surviving),
     rewrites,
     lines: fileLines?.length ?? 0,
-    attributedLines: owners.filter(owner => owner >= 0).length,
+    attributedLines: owners.filter((owner) => owner >= 0).length,
     sessions: sessions.size,
     topModel: top(Object.entries(byModel).map(([model, value]) => [model, value.spent] as [string, number])),
     topProvider: top(byProvider),

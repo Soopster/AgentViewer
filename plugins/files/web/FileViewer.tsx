@@ -101,18 +101,42 @@ const NAME_ICONS: Readonly<Record<string, IconSpec>> = {
   'tsconfig.json': { icon: FileCog, tone: 'config' },
 }
 const EXTENSION_ICONS: Readonly<Record<string, IconSpec>> = {
-  c: { icon: FileCode2, tone: 'code' }, cpp: { icon: FileCode2, tone: 'code' }, css: { icon: FileCode2, tone: 'code' },
-  csv: { icon: FileText, tone: 'document' }, gif: { icon: Image, tone: 'media' }, go: { icon: FileCode2, tone: 'code' },
-  h: { icon: FileCode2, tone: 'code' }, html: { icon: FileCode2, tone: 'code' }, jpeg: { icon: Image, tone: 'media' },
-  jpg: { icon: Image, tone: 'media' }, js: { icon: FileCode2, tone: 'code' }, json: { icon: FileJson, tone: 'config' },
-  jsx: { icon: FileCode2, tone: 'code' }, lock: { icon: FileLock2, tone: 'lock' }, lua: { icon: FileCode2, tone: 'code' },
-  md: { icon: FileText, tone: 'document' }, mjs: { icon: FileCode2, tone: 'code' }, mp3: { icon: Music, tone: 'media' },
-  mp4: { icon: Video, tone: 'media' }, pdf: { icon: FileText, tone: 'document' }, png: { icon: Image, tone: 'media' },
-  py: { icon: FileCode2, tone: 'code' }, rb: { icon: FileCode2, tone: 'code' }, rs: { icon: FileCode2, tone: 'code' },
-  sh: { icon: FileCode2, tone: 'code' }, sql: { icon: FileCode2, tone: 'code' }, svg: { icon: Image, tone: 'media' },
-  tar: { icon: Archive, tone: 'archive' }, toml: { icon: FileCog, tone: 'config' }, ts: { icon: FileCode2, tone: 'code' },
-  tsx: { icon: FileCode2, tone: 'code' }, txt: { icon: FileText, tone: 'document' }, vue: { icon: FileCode2, tone: 'code' },
-  yaml: { icon: FileCog, tone: 'config' }, yml: { icon: FileCog, tone: 'config' }, zip: { icon: Archive, tone: 'archive' },
+  c: { icon: FileCode2, tone: 'code' },
+  cpp: { icon: FileCode2, tone: 'code' },
+  css: { icon: FileCode2, tone: 'code' },
+  csv: { icon: FileText, tone: 'document' },
+  gif: { icon: Image, tone: 'media' },
+  go: { icon: FileCode2, tone: 'code' },
+  h: { icon: FileCode2, tone: 'code' },
+  html: { icon: FileCode2, tone: 'code' },
+  jpeg: { icon: Image, tone: 'media' },
+  jpg: { icon: Image, tone: 'media' },
+  js: { icon: FileCode2, tone: 'code' },
+  json: { icon: FileJson, tone: 'config' },
+  jsx: { icon: FileCode2, tone: 'code' },
+  lock: { icon: FileLock2, tone: 'lock' },
+  lua: { icon: FileCode2, tone: 'code' },
+  md: { icon: FileText, tone: 'document' },
+  mjs: { icon: FileCode2, tone: 'code' },
+  mp3: { icon: Music, tone: 'media' },
+  mp4: { icon: Video, tone: 'media' },
+  pdf: { icon: FileText, tone: 'document' },
+  png: { icon: Image, tone: 'media' },
+  py: { icon: FileCode2, tone: 'code' },
+  rb: { icon: FileCode2, tone: 'code' },
+  rs: { icon: FileCode2, tone: 'code' },
+  sh: { icon: FileCode2, tone: 'code' },
+  sql: { icon: FileCode2, tone: 'code' },
+  svg: { icon: Image, tone: 'media' },
+  tar: { icon: Archive, tone: 'archive' },
+  toml: { icon: FileCog, tone: 'config' },
+  ts: { icon: FileCode2, tone: 'code' },
+  tsx: { icon: FileCode2, tone: 'code' },
+  txt: { icon: FileText, tone: 'document' },
+  vue: { icon: FileCode2, tone: 'code' },
+  yaml: { icon: FileCog, tone: 'config' },
+  yml: { icon: FileCog, tone: 'config' },
+  zip: { icon: Archive, tone: 'archive' },
   zsh: { icon: FileCode2, tone: 'code' },
 }
 
@@ -128,14 +152,22 @@ function iconSpec(entry: FileEntry): IconSpec {
 
 function toneClass(tone: IconTone): string {
   switch (tone) {
-    case 'folder': return 'text-[var(--cyan)]'
-    case 'code': return 'text-[var(--violet)]'
-    case 'config': return 'text-[var(--amber)]'
-    case 'document': return 'text-[var(--text-2)]'
-    case 'media': return 'text-[var(--pink,var(--violet))]'
-    case 'archive': return 'text-[var(--red)]'
-    case 'lock': return 'text-[var(--amber)]'
-    default: return 'text-[var(--text-3)]'
+    case 'folder':
+      return 'text-[var(--cyan)]'
+    case 'code':
+      return 'text-[var(--violet)]'
+    case 'config':
+      return 'text-[var(--amber)]'
+    case 'document':
+      return 'text-[var(--text-2)]'
+    case 'media':
+      return 'text-[var(--pink,var(--violet))]'
+    case 'archive':
+      return 'text-[var(--red)]'
+    case 'lock':
+      return 'text-[var(--amber)]'
+    default:
+      return 'text-[var(--text-3)]'
   }
 }
 
@@ -175,17 +207,12 @@ async function fetchPath(path: string, showHidden: boolean, sessionId?: string, 
   if (sessionId) params.set('sessionId', sessionId)
   if (provider) params.set('provider', provider)
   const response = await fetch(`/api/files?${params.toString()}`, { signal })
-  const body = await response.json() as PreviewResponse | { error?: string }
+  const body = (await response.json()) as PreviewResponse | { error?: string }
   if (!response.ok || 'error' in body) throw new Error('error' in body ? body.error || 'Unable to read path' : `HTTP ${response.status}`)
   return body as PreviewResponse
 }
 
-function FileRow({ entry, selected, onClick, onDoubleClick }: {
-  entry: FileEntry
-  selected?: boolean
-  onClick?: () => void
-  onDoubleClick?: () => void
-}) {
+function FileRow({ entry, selected, onClick, onDoubleClick }: { entry: FileEntry; selected?: boolean; onClick?: () => void; onDoubleClick?: () => void }) {
   const spec = iconSpec(entry)
   const Icon = spec.icon
   return (
@@ -271,8 +298,11 @@ export default function FileViewer({ open, cwd, canInsert, sessionId, provider, 
   useEffect(() => {
     if (!pendingInitialPath.current || !directoryData) return
     const requested = pendingInitialPath.current.replace(/\\/g, '/')
-    const index = entries.findIndex(entry => entry.path.replace(/\\/g, '/') === requested)
-    if (index >= 0) { pendingInitialPath.current = null; setCursor(index) }
+    const index = entries.findIndex((entry) => entry.path.replace(/\\/g, '/') === requested)
+    if (index >= 0) {
+      pendingInitialPath.current = null
+      setCursor(index)
+    }
   }, [entries, directoryData, initialTarget])
   const parentEntries = useMemo(() => sortEntries(directoryData?.parentEntries ?? [], sortMode), [directoryData?.parentEntries, sortMode])
   const selectedEntry = entries[Math.min(cursor, Math.max(0, entries.length - 1))] ?? null
@@ -311,10 +341,7 @@ export default function FileViewer({ open, cwd, canInsert, sessionId, provider, 
     listRef.current?.querySelector<HTMLElement>(`[data-file-index="${cursor}"]`)?.scrollIntoView({ block: 'nearest' })
   }, [cursor])
 
-  const previewEntries = useMemo(
-    () => preview?.kind === 'directory' ? sortEntries(preview.entries, sortMode) : [],
-    [preview, sortMode],
-  )
+  const previewEntries = useMemo(() => (preview?.kind === 'directory' ? sortEntries(preview.entries, sortMode) : []), [preview, sortMode])
   const selectedPreviewEntry = previewEntries[Math.min(previewCursor, Math.max(0, previewEntries.length - 1))] ?? null
 
   useEffect(() => {
@@ -325,19 +352,22 @@ export default function FileViewer({ open, cwd, canInsert, sessionId, provider, 
     previewListRef.current?.querySelector<HTMLElement>(`[data-preview-index="${previewCursor}"]`)?.scrollIntoView({ block: 'nearest' })
   }, [previewCursor])
 
-  const activateEntry = useCallback((entry: FileEntry | null) => {
-    if (!entry) return
-    if (entry.kind === 'directory') {
-      setDirectory(entry.path)
-      setFilter('')
-      setFocusedPane('current')
-      return
-    }
-    if (canInsert && onInsertPath) {
-      onInsertPath(entry.path)
-      onOpenChange(false)
-    }
-  }, [canInsert, onInsertPath, onOpenChange])
+  const activateEntry = useCallback(
+    (entry: FileEntry | null) => {
+      if (!entry) return
+      if (entry.kind === 'directory') {
+        setDirectory(entry.path)
+        setFilter('')
+        setFocusedPane('current')
+        return
+      }
+      if (canInsert && onInsertPath) {
+        onInsertPath(entry.path)
+        onOpenChange(false)
+      }
+    },
+    [canInsert, onInsertPath, onOpenChange],
+  )
 
   const goParent = useCallback(() => {
     if (!directoryData || directoryData.parent === directoryData.path) return
@@ -371,7 +401,7 @@ export default function FileViewer({ open, cwd, canInsert, sessionId, provider, 
       if (typing) return
       if (event.key === 'Tab') {
         event.preventDefault()
-        if (preview?.kind === 'directory') setFocusedPane((pane) => pane === 'current' ? 'preview' : 'current')
+        if (preview?.kind === 'directory') setFocusedPane((pane) => (pane === 'current' ? 'preview' : 'current'))
         return
       }
       if (event.key === '/') {
@@ -386,7 +416,7 @@ export default function FileViewer({ open, cwd, canInsert, sessionId, provider, 
       }
       if (event.key === 's') {
         event.preventDefault()
-        setSortMode((value) => value === 'name' ? 'modified' : value === 'modified' ? 'size' : 'name')
+        setSortMode((value) => (value === 'name' ? 'modified' : value === 'modified' ? 'size' : 'name'))
         return
       }
       if (event.key === 'r') {
@@ -439,7 +469,21 @@ export default function FileViewer({ open, cwd, canInsert, sessionId, provider, 
     }
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [activateEntry, entries.length, filter, focusedPane, goParent, onOpenChange, open, preview, previewEntries.length, previewExpanded, selectedEntry, selectedPreviewEntry, variant])
+  }, [
+    activateEntry,
+    entries.length,
+    filter,
+    focusedPane,
+    goParent,
+    onOpenChange,
+    open,
+    preview,
+    previewEntries.length,
+    previewExpanded,
+    selectedEntry,
+    selectedPreviewEntry,
+    variant,
+  ])
 
   useEffect(() => {
     const shell = dockedShellRef.current
@@ -461,10 +505,7 @@ export default function FileViewer({ open, cwd, canInsert, sessionId, provider, 
 
   const body = (
     <>
-      <div
-        className="flex h-16 shrink-0 items-center border-b border-[var(--border)]"
-        style={{ gap: 12, padding: '0 16px', background: 'var(--surface-2)' }}
-      >
+      <div className="flex h-16 shrink-0 items-center border-b border-[var(--border)]" style={{ gap: 12, padding: '0 16px', background: 'var(--surface-2)' }}>
         <div
           className="grid shrink-0 place-items-center"
           style={{
@@ -520,15 +561,14 @@ export default function FileViewer({ open, cwd, canInsert, sessionId, provider, 
         style={{ gap: 10, minHeight: 54, padding: '8px 16px', background: 'var(--surface)', flexWrap: dockedNarrow ? 'wrap' : undefined }}
       >
         <div className="relative shrink-0" style={{ width: docked ? 'min(100%, 320px)' : 'clamp(260px, 26vw, 380px)' }}>
-          <Search
-            className="pointer-events-none absolute top-1/2 size-4 -translate-y-1/2 text-[var(--text-3)]"
-            style={{ left: 14 }}
-            aria-hidden
-          />
+          <Search className="pointer-events-none absolute top-1/2 size-4 -translate-y-1/2 text-[var(--text-3)]" style={{ left: 14 }} aria-hidden />
           <Input
             ref={filterRef}
             value={filter}
-            onChange={(event) => { setFilter(event.target.value); setCursor(0) }}
+            onChange={(event) => {
+              setFilter(event.target.value)
+              setCursor(0)
+            }}
             placeholder="Filter files…"
             aria-label="Filter files"
             className="h-10 rounded-lg bg-[var(--surface-2)] font-mono text-[13px]"
@@ -565,7 +605,7 @@ export default function FileViewer({ open, cwd, canInsert, sessionId, provider, 
           type="button"
           variant="outline"
           size="sm"
-          onClick={() => setSortMode((value) => value === 'name' ? 'modified' : value === 'modified' ? 'size' : 'name')}
+          onClick={() => setSortMode((value) => (value === 'name' ? 'modified' : value === 'modified' ? 'size' : 'name'))}
           style={{
             height: 34,
             padding: '0 12px',
@@ -590,55 +630,83 @@ export default function FileViewer({ open, cwd, canInsert, sessionId, provider, 
         style={{
           gridTemplateColumns: previewExpanded
             ? 'minmax(0, 1fr)'
-            // Docked in the right panel there is no room for three columns
-            // (their minimums alone come to 850px). The parent listing is the
-            // one that goes — `h` still walks up — leaving listing and preview.
-            : dockedNarrow
-            ? 'minmax(0, 40%) minmax(0, 1fr)'
-            : docked
-            ? 'minmax(0, 22%) minmax(0, 32%) minmax(0, 1fr)'
-            : 'minmax(190px, 24%) minmax(300px, 34%) minmax(360px, 1fr)',
+            : // Docked in the right panel there is no room for three columns
+              // (their minimums alone come to 850px). The parent listing is the
+              // one that goes — `h` still walks up — leaving listing and preview.
+              dockedNarrow
+              ? 'minmax(0, 40%) minmax(0, 1fr)'
+              : docked
+                ? 'minmax(0, 22%) minmax(0, 32%) minmax(0, 1fr)'
+                : 'minmax(190px, 24%) minmax(300px, 34%) minmax(360px, 1fr)',
         }}
       >
-        {!previewExpanded && !dockedNarrow ? <section className="flex min-h-0 flex-col border-r border-[var(--border)]" aria-label="Parent directory">
-          <div className="flex h-11 shrink-0 items-center text-xs font-bold text-[var(--text)]" style={{ padding: '0 14px', background: 'var(--surface-2)' }}>Parent</div>
-          <Separator />
-          <div className="min-h-0 flex-1 overflow-y-auto" style={{ padding: '12px 14px' }}>
-            {parentEntries.map((entry) => (
-              <FileRow key={entry.path} entry={entry} selected={entry.path === directoryData?.path} onDoubleClick={() => activateEntry(entry)} />
-            ))}
-          </div>
-        </section> : null}
+        {!previewExpanded && !dockedNarrow ? (
+          <section className="flex min-h-0 flex-col border-r border-[var(--border)]" aria-label="Parent directory">
+            <div className="flex h-11 shrink-0 items-center text-xs font-bold text-[var(--text)]" style={{ padding: '0 14px', background: 'var(--surface-2)' }}>
+              Parent
+            </div>
+            <Separator />
+            <div className="min-h-0 flex-1 overflow-y-auto" style={{ padding: '12px 14px' }}>
+              {parentEntries.map((entry) => (
+                <FileRow key={entry.path} entry={entry} selected={entry.path === directoryData?.path} onDoubleClick={() => activateEntry(entry)} />
+              ))}
+            </div>
+          </section>
+        ) : null}
 
-        {!previewExpanded ? <section className={cn('flex min-h-0 flex-col border-r border-[var(--border)]', focusedPane === 'current' && 'shadow-[inset_0_0_0_1px_var(--cyan)]')} aria-label="Current directory">
-          <div className="flex h-11 shrink-0 items-center justify-between text-xs font-bold text-[var(--text)]" style={{ padding: '0 14px', background: 'var(--surface-2)' }}>
-            <span className="truncate">{currentName}</span>
-            <span className="font-mono text-[10px] font-normal text-[var(--text-3)]">{entries.length} items</span>
-          </div>
-          <Separator />
-          <div ref={listRef} className="min-h-0 flex-1 overflow-y-auto" style={{ padding: '12px 14px' }}>
-            {loading ? <div className="p-3 font-mono text-xs text-[var(--text-3)]">Loading…</div> : null}
-            {!loading && entries.length === 0 ? <div className="p-3 font-mono text-xs text-[var(--text-3)]">No files found</div> : null}
-            {entries.map((entry, index) => (
-              <div key={entry.path} data-file-index={index}>
-                <FileRow entry={entry} selected={index === cursor} onClick={() => { setCursor(index); setFocusedPane('current') }} onDoubleClick={() => activateEntry(entry)} />
-              </div>
-            ))}
-            {directoryData?.truncated ? <div className="px-2 py-1 font-mono text-[10px] text-[var(--amber)]">Directory listing truncated</div> : null}
-          </div>
-        </section> : null}
+        {!previewExpanded ? (
+          <section
+            className={cn('flex min-h-0 flex-col border-r border-[var(--border)]', focusedPane === 'current' && 'shadow-[inset_0_0_0_1px_var(--cyan)]')}
+            aria-label="Current directory"
+          >
+            <div
+              className="flex h-11 shrink-0 items-center justify-between text-xs font-bold text-[var(--text)]"
+              style={{ padding: '0 14px', background: 'var(--surface-2)' }}
+            >
+              <span className="truncate">{currentName}</span>
+              <span className="font-mono text-[10px] font-normal text-[var(--text-3)]">{entries.length} items</span>
+            </div>
+            <Separator />
+            <div ref={listRef} className="min-h-0 flex-1 overflow-y-auto" style={{ padding: '12px 14px' }}>
+              {loading ? <div className="p-3 font-mono text-xs text-[var(--text-3)]">Loading…</div> : null}
+              {!loading && entries.length === 0 ? <div className="p-3 font-mono text-xs text-[var(--text-3)]">No files found</div> : null}
+              {entries.map((entry, index) => (
+                <div key={entry.path} data-file-index={index}>
+                  <FileRow
+                    entry={entry}
+                    selected={index === cursor}
+                    onClick={() => {
+                      setCursor(index)
+                      setFocusedPane('current')
+                    }}
+                    onDoubleClick={() => activateEntry(entry)}
+                  />
+                </div>
+              ))}
+              {directoryData?.truncated ? <div className="px-2 py-1 font-mono text-[10px] text-[var(--amber)]">Directory listing truncated</div> : null}
+            </div>
+          </section>
+        ) : null}
 
         <section className={cn('flex min-h-0 flex-col', focusedPane === 'preview' && 'shadow-[inset_0_0_0_1px_var(--cyan)]')} aria-label="File preview">
-          <div className="flex h-11 shrink-0 items-center justify-between gap-3 text-xs font-bold text-[var(--text)]" style={{ padding: '0 14px', background: 'var(--surface-2)' }}>
+          <div
+            className="flex h-11 shrink-0 items-center justify-between gap-3 text-xs font-bold text-[var(--text)]"
+            style={{ padding: '0 14px', background: 'var(--surface-2)' }}
+          >
             <span className="truncate">{selectedEntry?.name ?? 'Preview'}</span>
             <div className="flex shrink-0 items-center gap-2">
-              {selectedEntry?.kind === 'file' ? <span className="font-mono text-[10px] font-normal text-[var(--text-3)]">{formatSize(selectedEntry.size)}</span> : null}
+              {selectedEntry?.kind === 'file' ? (
+                <span className="font-mono text-[10px] font-normal text-[var(--text-3)]">{formatSize(selectedEntry.size)}</span>
+              ) : null}
               {preview && preview.kind !== 'directory' ? (
                 <Button
                   type="button"
                   variant="ghost"
                   size="icon"
-                  onClick={() => { setPreviewExpanded((value) => !value); setFocusedPane('preview') }}
+                  onClick={() => {
+                    setPreviewExpanded((value) => !value)
+                    setFocusedPane('preview')
+                  }}
                   aria-label={previewExpanded ? 'Restore file browser panes' : 'Expand file preview'}
                   title={previewExpanded ? 'Restore panes (E)' : 'Expand preview (E)'}
                   className="size-8 text-[var(--text-2)] hover:bg-[var(--surface-3)] hover:text-[var(--cyan)]"
@@ -658,7 +726,10 @@ export default function FileViewer({ open, cwd, canInsert, sessionId, provider, 
                     <FileRow
                       entry={entry}
                       selected={focusedPane === 'preview' && index === previewCursor}
-                      onClick={() => { setPreviewCursor(index); setFocusedPane('preview') }}
+                      onClick={() => {
+                        setPreviewCursor(index)
+                        setFocusedPane('preview')
+                      }}
                       onDoubleClick={() => activateEntry(entry)}
                     />
                   </div>
@@ -668,14 +739,18 @@ export default function FileViewer({ open, cwd, canInsert, sessionId, provider, 
             {!previewLoading && preview?.kind === 'text' ? (
               <div style={{ boxSizing: 'border-box', minWidth: '100%', padding: 12, width: 'max-content' }}>
                 <CodeViewer code={preview.content} filePath={preview.path} showLineNumbers expandToContentWidth />
-                {preview.truncated ? <div className="border-t border-[var(--border)] p-2 font-mono text-[10px] text-[var(--amber)]">Preview truncated at 512 KB</div> : null}
+                {preview.truncated ? (
+                  <div className="border-t border-[var(--border)] p-2 font-mono text-[10px] text-[var(--amber)]">Preview truncated at 512 KB</div>
+                ) : null}
               </div>
             ) : null}
             {!previewLoading && preview?.kind === 'binary' ? (
               <div className="flex h-full flex-col items-center justify-center gap-2 text-center">
                 <File className="size-10 text-[var(--violet)]" aria-hidden />
                 <div className="font-mono text-xs text-[var(--text-2)]">Binary preview</div>
-                <div className="font-mono text-[10px] text-[var(--text-3)]">{preview.extension} · {formatSize(preview.size)}</div>
+                <div className="font-mono text-[10px] text-[var(--text-3)]">
+                  {preview.extension} · {formatSize(preview.size)}
+                </div>
               </div>
             ) : null}
             {!previewLoading && !preview ? <div className="p-4 font-mono text-xs text-[var(--text-3)]">Select a file to preview</div> : null}
@@ -687,16 +762,36 @@ export default function FileViewer({ open, cwd, canInsert, sessionId, provider, 
         className="flex h-12 shrink-0 items-center border-t border-[var(--border)] font-mono text-[11px] text-[var(--text-3)]"
         style={{ gap: 18, padding: '0 16px', background: 'var(--surface-2)' }}
       >
-        <span><kbd className="text-[var(--cyan)]">j/k</kbd> move</span>
-        <span><kbd className="text-[var(--cyan)]">h/l</kbd> open</span>
-        <span><kbd className="text-[var(--cyan)]">/</kbd> filter</span>
-        <span><kbd className="text-[var(--cyan)]">tab</kbd> pane</span>
-        <span><kbd className="text-[var(--cyan)]">.</kbd> hidden</span>
-        <span><kbd className="text-[var(--cyan)]">s</kbd> sort</span>
-        {preview?.kind !== 'directory' && preview != null ? <span><kbd className="text-[var(--cyan)]">e</kbd> {previewExpanded ? 'restore' : 'expand'}</span> : null}
-        <span className="ml-auto">{sortMode} · hidden {showHidden ? 'on' : 'off'}</span>
+        <span>
+          <kbd className="text-[var(--cyan)]">j/k</kbd> move
+        </span>
+        <span>
+          <kbd className="text-[var(--cyan)]">h/l</kbd> open
+        </span>
+        <span>
+          <kbd className="text-[var(--cyan)]">/</kbd> filter
+        </span>
+        <span>
+          <kbd className="text-[var(--cyan)]">tab</kbd> pane
+        </span>
+        <span>
+          <kbd className="text-[var(--cyan)]">.</kbd> hidden
+        </span>
+        <span>
+          <kbd className="text-[var(--cyan)]">s</kbd> sort
+        </span>
+        {preview?.kind !== 'directory' && preview != null ? (
+          <span>
+            <kbd className="text-[var(--cyan)]">e</kbd> {previewExpanded ? 'restore' : 'expand'}
+          </span>
+        ) : null}
+        <span className="ml-auto">
+          {sortMode} · hidden {showHidden ? 'on' : 'off'}
+        </span>
         {error ? <span className="text-[var(--red)]">{error}</span> : null}
-        <span className={canInsert ? 'text-[var(--text-2)]' : 'text-[var(--text-3)]'}>{canInsert ? 'Enter file · add to composer' : 'Select a session to insert files'}</span>
+        <span className={canInsert ? 'text-[var(--text-2)]' : 'text-[var(--text-3)]'}>
+          {canInsert ? 'Enter file · add to composer' : 'Select a session to insert files'}
+        </span>
       </div>
     </>
   )

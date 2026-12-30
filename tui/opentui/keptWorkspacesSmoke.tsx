@@ -7,8 +7,13 @@ import { act, testRender } from './testRender'
 import { KeptWorkspaces } from './KeptWorkspaces'
 import { WorkspaceVisitContext, useWorkspaceContext, type WorkspaceContextValue } from './workspaceContext'
 
-const fail = (message: string): never => { console.error(message); process.exit(1) }
-const check = (condition: unknown, message: string) => { if (!condition) fail(message) }
+const fail = (message: string): never => {
+  console.error(message)
+  process.exit(1)
+}
+const check = (condition: unknown, message: string) => {
+  if (!condition) fail(message)
+}
 
 const value = (id: string) => ({ runtime: { workspace: { id }, disposed: false, passing: () => false } }) as unknown as WorkspaceContextValue
 const values = { a: value('a'), b: value('b'), c: value('c') }
@@ -19,9 +24,20 @@ const visits = new Map<string, number>()
 function Body() {
   const id = useWorkspaceContext()!.runtime.workspace.id
   const visit = useContext(WorkspaceVisitContext)
-  useEffect(() => { running.add(id); return () => { running.delete(id) } }, [id])
+  useEffect(() => {
+    running.add(id)
+    return () => {
+      running.delete(id)
+    }
+  }, [id])
   visits.set(id, visit)
-  return <box id="body" flexDirection="column"><text>{`workspace ${id}`}</text><input id="field" focused={false} width={20} /><input id={`field-${id}`} width={20} /></box>
+  return (
+    <box id="body" flexDirection="column">
+      <text>{`workspace ${id}`}</text>
+      <input id="field" focused={false} width={20} />
+      <input id={`field-${id}`} width={20} />
+    </box>
+  )
 }
 const view = <Body />
 let show: (id: Id) => void = () => {}
@@ -31,20 +47,36 @@ function Host() {
   const [id, setId] = useState<Id>('a')
   const [, setCount] = useState(0)
   show = setId
-  again = () => setCount(count => count + 1)
-  return <KeptWorkspaces id={id} value={values[id]} keepMs={KEEP_MS}>{view}</KeptWorkspaces>
+  again = () => setCount((count) => count + 1)
+  return (
+    <KeptWorkspaces id={id} value={values[id]} keepMs={KEEP_MS}>
+      {view}
+    </KeptWorkspaces>
+  )
 }
 
 const setup = await testRender(<Host />, { width: 60, height: 12 })
-const settle = async (ms = 30) => { await act(async () => { await setup.flush(); await new Promise(resolve => setTimeout(resolve, ms)) }) }
-const go = async (id: Id) => { await act(async () => { show(id) }); await settle() }
+const settle = async (ms = 30) => {
+  await act(async () => {
+    await setup.flush()
+    await new Promise((resolve) => setTimeout(resolve, ms))
+  })
+}
+const go = async (id: Id) => {
+  await act(async () => {
+    show(id)
+  })
+  await settle()
+}
 const find = (id: string) => setup.renderer.root.findDescendantById(id) as Renderable | undefined
 const shown = () => /workspace (\w)/.exec(setup.captureCharFrame())?.[1]
 await settle()
 
 const first = find('body')!
 const field = find('field')!
-await act(async () => { field.focus() })
+await act(async () => {
+  field.focus()
+})
 await go('b')
 check(shown() === 'b', 'the second workspace is not on screen')
 check(!first.isDestroyed, 'the workspace just left was thrown away')
@@ -54,8 +86,12 @@ check(setup.renderer.currentFocusedRenderable !== field, 'the hidden workspace k
 
 // Something finishing in the hidden workspace hands its field the focus.
 const second = find('field')!
-await act(async () => { second.focus() })
-await act(async () => { field.focus() })
+await act(async () => {
+  second.focus()
+})
+await act(async () => {
+  field.focus()
+})
 check(setup.renderer.currentFocusedRenderable === second, 'the hidden workspace took the keyboard')
 
 await go('a')
@@ -65,27 +101,36 @@ check(setup.renderer.currentFocusedRenderable === field, 'going back did not giv
 check(visits.get('a') === 1, `the return was counted as visit ${visits.get('a')}`)
 
 // Only one is kept.
-const bodyOf = async (id: Id) => { await go(id); return find('body')! }
+const bodyOf = async (id: Id) => {
+  await go(id)
+  return find('body')!
+}
 const b = await bodyOf('b')
 await go('c')
 check(first.isDestroyed && !b.isDestroyed, 'more than the last workspace was kept')
 
 // Left with something passing on screen, it is built again.
 values.b.runtime.passing = () => true
-check(await bodyOf('b') !== b, 'a workspace left with a menu open came back as it was')
+check((await bodyOf('b')) !== b, 'a workspace left with a menu open came back as it was')
 values.b.runtime.passing = () => false
 
 // Closed while hidden.
 const c = await bodyOf('c')
 await go('a')
 values.c.runtime.disposed = true
-await act(async () => { again() }); await settle()
+await act(async () => {
+  again()
+})
+await settle()
 check(c.isDestroyed, 'a closed workspace stayed mounted')
 
 // A resize is not told to a hidden tree, so it goes; so does one not wanted for a while.
 const a = await bodyOf('a')
 await go('b')
-await act(async () => { setup.resize(70, 14) }); await settle()
+await act(async () => {
+  setup.resize(70, 14)
+})
+await settle()
 check(a.isDestroyed, 'a hidden workspace outlived a resize')
 const stale = find('body')!
 await go('a')

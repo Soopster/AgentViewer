@@ -11,9 +11,11 @@ const QUIET_CPU_MS = 60
 const WORTH_BYTES = 12 * 1024 * 1024
 
 export function createIdleCollect(collect: () => void, held: () => number, cpuMs: () => number) {
-  let settled = 0, cpu = cpuMs()
+  let settled = 0,
+    cpu = cpuMs()
   return () => {
-    const now = cpuMs(), quiet = now - cpu < QUIET_CPU_MS
+    const now = cpuMs(),
+      quiet = now - cpu < QUIET_CPU_MS
     cpu = now
     if (!quiet || held() - settled < WORTH_BYTES) return false
     collect()
@@ -28,8 +30,16 @@ export function startIdleCollect(): void {
   const run = runInNewContext('gc') as (options?: object) => void
   // An ordinary collection keeps the emptied pages; this one gives them back.
   const gc = () => run({ type: 'major', execution: 'sync', flavor: 'last-resort' })
-  const look = createIdleCollect(gc,
-    () => { const { heapUsed, external } = process.memoryUsage(); return heapUsed + external },
-    () => { const { user, system } = process.cpuUsage(); return (user + system) / 1000 })
+  const look = createIdleCollect(
+    gc,
+    () => {
+      const { heapUsed, external } = process.memoryUsage()
+      return heapUsed + external
+    },
+    () => {
+      const { user, system } = process.cpuUsage()
+      return (user + system) / 1000
+    },
+  )
   setInterval(look, LOOK_EVERY_MS).unref()
 }

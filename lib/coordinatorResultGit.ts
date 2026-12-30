@@ -5,10 +5,12 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 
 export function resultGit(cwd: string, args: string[], env?: NodeJS.ProcessEnv): Promise<string> {
-  return new Promise((resolve, reject) => execFile('git', args, { cwd, env, encoding: 'utf8', timeout: 15_000, maxBuffer: 16 * 1024 * 1024 }, (error, stdout, stderr) => {
-    if (error) reject(new Error(stderr.trim() || error.message))
-    else resolve(stdout)
-  }))
+  return new Promise((resolve, reject) =>
+    execFile('git', args, { cwd, env, encoding: 'utf8', timeout: 15_000, maxBuffer: 16 * 1024 * 1024 }, (error, stdout, stderr) => {
+      if (error) reject(new Error(stderr.trim() || error.message))
+      else resolve(stdout)
+    }),
+  )
 }
 
 /** Capture reviewed working files without changing their index or HEAD. */
@@ -38,7 +40,10 @@ export function coordinatorDependencyRef(runId: string): string {
 
 export async function readDependencyTip(target: string, ref: string): Promise<string | undefined> {
   const refs = await resultGit(target, ['for-each-ref', '--format=%(objectname) %(refname)', ref])
-  return refs.split('\n').find(line => line.endsWith(` ${ref}`))?.split(' ')[0]
+  return refs
+    .split('\n')
+    .find((line) => line.endsWith(` ${ref}`))
+    ?.split(' ')[0]
 }
 
 /** Find the reviewed ancestor inherited by a downstream checkout. */
@@ -58,19 +63,32 @@ export function committedDependencySync(proof: StagedDependency): string | undef
   }
   try {
     const entries = execFileSync('git', ['--no-optional-locks', 'log', '--ancestry-path', '--format=%H %T', `${proof.base}..HEAD`], {
-      cwd: proof.target, encoding: 'utf8', timeout: 1500, maxBuffer: 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'],
+      cwd: proof.target,
+      encoding: 'utf8',
+      timeout: 1500,
+      maxBuffer: 1024 * 1024,
+      stdio: ['ignore', 'pipe', 'ignore'],
     })
-    return entries.split('\n').find(line => line.endsWith(` ${proof.tree}`))?.split(' ')[0]
-  } catch { return undefined }
+    return entries
+      .split('\n')
+      .find((line) => line.endsWith(` ${proof.tree}`))
+      ?.split(' ')[0]
+  } catch {
+    return undefined
+  }
 }
 
 export function checkoutContainsDependencySync(cwd: string, commit: string, revision = 'HEAD'): boolean {
   try {
     execFileSync('git', ['--no-optional-locks', 'merge-base', '--is-ancestor', commit, revision], {
-      cwd, timeout: 1500, stdio: 'ignore',
+      cwd,
+      timeout: 1500,
+      stdio: 'ignore',
     })
     return true
-  } catch { return false }
+  } catch {
+    return false
+  }
 }
 
 /** Read-only identity of HEAD, index, tracked edits and untracked file contents. */
@@ -106,18 +124,21 @@ export async function coordinatorCheckoutRevision(cwd: string): Promise<string> 
  * engineer into an integration that fails, which is the thing it exists to avoid.
  */
 export function previewMergeConflicts(target: string, branch: string, base = 'HEAD'): Promise<{ conflicts: string[] } | null> {
-  return new Promise((resolve) => execFile(
-    'git', ['merge-tree', '--write-tree', '--name-only', '--no-messages', base, branch],
-    { cwd: target, encoding: 'utf8', timeout: 15_000, maxBuffer: 16 * 1024 * 1024 },
-    (error, stdout) => {
-      const code = error ? (error as { code?: unknown }).code : 0
-      // A refused merge (unknown ref, unrelated history) also exits 1, but only
-      // a real result starts with the tree id — that, not the exit code, says
-      // git actually merged.
-      if ((code !== 0 && code !== 1) || !/^[0-9a-f]{40,64}$/.test(stdout.split('\n')[0] ?? '')) return resolve(null)
-      resolve({ conflicts: code === 0 ? [] : parseMergeTreeConflicts(stdout) })
-    },
-  ))
+  return new Promise((resolve) =>
+    execFile(
+      'git',
+      ['merge-tree', '--write-tree', '--name-only', '--no-messages', base, branch],
+      { cwd: target, encoding: 'utf8', timeout: 15_000, maxBuffer: 16 * 1024 * 1024 },
+      (error, stdout) => {
+        const code = error ? (error as { code?: unknown }).code : 0
+        // A refused merge (unknown ref, unrelated history) also exits 1, but only
+        // a real result starts with the tree id — that, not the exit code, says
+        // git actually merged.
+        if ((code !== 0 && code !== 1) || !/^[0-9a-f]{40,64}$/.test(stdout.split('\n')[0] ?? '')) return resolve(null)
+        resolve({ conflicts: code === 0 ? [] : parseMergeTreeConflicts(stdout) })
+      },
+    ),
+  )
 }
 
 /** `merge-tree --name-only` prints the result tree id, then the conflicted paths one per line. */

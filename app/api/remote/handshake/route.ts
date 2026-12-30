@@ -19,15 +19,10 @@ export async function POST(request: NextRequest) {
   }
   const authorization = request.headers.get('authorization') ?? ''
   const token = /^Bearer /i.test(authorization) ? authorization.slice(7) : ''
-  const paired = token
-    ? await consumePairing(token, { userAgent: request.headers.get('user-agent') })
-    : null
+  const paired = token ? await consumePairing(token, { userAgent: request.headers.get('user-agent') }) : null
 
   if (!paired) {
-    return NextResponse.json(
-      { error: 'Pairing token is invalid, expired, or already used' },
-      { status: 401, headers: { 'WWW-Authenticate': 'Bearer' } },
-    )
+    return NextResponse.json({ error: 'Pairing token is invalid, expired, or already used' }, { status: 401, headers: { 'WWW-Authenticate': 'Bearer' } })
   }
 
   const response = NextResponse.json({ ok: true, scope: paired.session.scope, device: paired.session })

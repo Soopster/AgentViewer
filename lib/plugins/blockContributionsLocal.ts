@@ -5,7 +5,7 @@ import { subscribePluginEnablement } from './enablement'
 import { syncBlocksFrom } from './blockContributions'
 
 let installed = false
-const sync = () => syncBlocksFrom(localPluginDiscovery().plugins.map(plugin => plugin.manifest))
+const sync = () => syncBlocksFrom(localPluginDiscovery().plugins.map((plugin) => plugin.manifest))
 
 export function installLocalPluginBlocks(): void {
   if (installed) return

@@ -24,7 +24,11 @@ const nova = (await coord.joinExternalProtocolRun({ runId: lead.runId, provider:
 const orion = (await coord.joinExternalProtocolRun({ runId: lead.runId, provider: 'codex', cwd: root, participantName: 'orion' })).participant
 const task = await coord.createExternalProtocolTask(lead, { title: 'Work', detail: 'Do the work', assignTo: nova.agentId })
 const start = (await coord.waitForExternalProtocolChange(lead, { timeoutMs: 0 })).cursor ?? undefined
-const elapsed = async <T>(work: Promise<T>) => { const t0 = Date.now(); const value = await work; return { value, ms: Date.now() - t0 } }
+const elapsed = async <T>(work: Promise<T>) => {
+  const t0 = Date.now()
+  const value = await work
+  return { value, ms: Date.now() - t0 }
+}
 
 // Already in the named state: returns at once rather than sitting out the timeout.
 {
@@ -41,7 +45,7 @@ const elapsed = async <T>(work: Promise<T>) => { const t0 = Date.now(); const va
   // Noise the unfiltered wait would have woken on: another teammate's
   // heartbeats and nova's own progress while it is still working.
   for (let index = 0; index < 3; index += 1) {
-    await new Promise(resolve => setTimeout(resolve, 300))
+    await new Promise((resolve) => setTimeout(resolve, 300))
     await coord.reportExternalProtocolProgress(orion, { status: 'heartbeat', summary: `orion tick ${index}` })
     await coord.reportExternalProtocolProgress(nova, { status: 'heartbeat', taskId: task.task!.id, summary: `nova tick ${index}` })
   }
@@ -49,14 +53,14 @@ const elapsed = async <T>(work: Promise<T>) => { const t0 = Date.now(); const va
   const outcome = await waiting
   assert.equal(outcome.value.changed, true, 'the named state wakes the wait')
   assert.ok(outcome.ms >= 900, `heartbeats and progress must not wake a targeted wait: returned after ${outcome.ms}ms`)
-  assert.equal(outcome.value.snapshot.agents.find(agent => agent.id === nova.agentId)?.status, 'blocked')
+  assert.equal(outcome.value.snapshot.agents.find((agent) => agent.id === nova.agentId)?.status, 'blocked')
 }
 
 // Mail that needs the waiter's reply is never swallowed by the filter.
 {
   const cursor = (await coord.waitForExternalProtocolChange(lead, { timeoutMs: 0 })).cursor ?? undefined
   const waiting = elapsed(coord.waitForExternalProtocolChange(lead, { cursor, timeoutMs: 8_000, agent: 'orion', until: ['done'] }))
-  await new Promise(resolve => setTimeout(resolve, 300))
+  await new Promise((resolve) => setTimeout(resolve, 300))
   await coord.sendExternalProtocolMessage(orion, { to: 'lead', body: 'Which parser?', replyRequired: true })
   const outcome = await waiting
   assert.equal(outcome.value.changed, true, 'a reply-required message wakes a targeted wait')
@@ -68,7 +72,7 @@ const elapsed = async <T>(work: Promise<T>) => { const t0 = Date.now(); const va
 {
   const cursor = (await coord.waitForExternalProtocolChange(lead, { timeoutMs: 0 })).cursor ?? undefined
   const waiting = elapsed(coord.waitForExternalProtocolChange(lead, { cursor, timeoutMs: 1_500, agent: 'nova', until: ['done'] }))
-  await new Promise(resolve => setTimeout(resolve, 200))
+  await new Promise((resolve) => setTimeout(resolve, 200))
   // A real event (heartbeats are not changes at all): mail between two teammates.
   await coord.sendExternalProtocolMessage(orion, { to: 'nova', body: 'noise while an old question is open' })
   const outcome = await waiting
@@ -84,11 +88,13 @@ await assert.rejects(coord.waitForExternalProtocolChange(lead, { agent: 'lead', 
 {
   const cursor = (await coord.waitForExternalProtocolChange(lead, { timeoutMs: 0 })).cursor ?? undefined
   const waiting = elapsed(coord.waitForExternalProtocolChange(lead, { cursor, timeoutMs: 8_000 }))
-  await new Promise(resolve => setTimeout(resolve, 200))
+  await new Promise((resolve) => setTimeout(resolve, 200))
   await coord.reportExternalProtocolProgress(orion, { status: 'heartbeat', summary: 'plain change' })
   const outcome = await waiting
   assert.ok(outcome.ms < 4_000, `an unfiltered wait still wakes on any change: ${outcome.ms}ms`)
 }
 
-console.log('Targeted coord_wait: current state returns at once, noise ignored, named state wakes, reply mail wakes, bad targets refused, unfiltered wait unchanged')
+console.log(
+  'Targeted coord_wait: current state returns at once, noise ignored, named state wakes, reply mail wakes, bad targets refused, unfiltered wait unchanged',
+)
 process.exit(0)

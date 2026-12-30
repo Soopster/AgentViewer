@@ -44,11 +44,13 @@ function normalizeDraftAttachments(value: unknown): SendAttachment[] {
     if (!attachment || typeof attachment !== 'object') return []
     const record = attachment as Partial<SendAttachment>
     if (!record.type || typeof record.type !== 'string' || !SEND_ATTACHMENT_TYPES.has(record.type as SendAttachment['type'])) return []
-    return [{
-      ...record,
-      id: typeof record.id === 'string' ? record.id : `${Date.now()}-${Math.random().toString(36).slice(2)}`,
-      type: record.type as SendAttachment['type'],
-    } as SendAttachment]
+    return [
+      {
+        ...record,
+        id: typeof record.id === 'string' ? record.id : `${Date.now()}-${Math.random().toString(36).slice(2)}`,
+        type: record.type as SendAttachment['type'],
+      } as SendAttachment,
+    ]
   })
 }
 export function readComposerDraft(storageKey: string | null): ComposerDraft {
@@ -83,12 +85,13 @@ function isQueuedWebSend(value: unknown): value is QueuedWebSend {
   if (typeof entry.id !== 'string' || !entry.id) return false
   if (typeof entry.targetKey !== 'string' || !entry.targetKey) return false
   if (typeof entry.text !== 'string' || !Array.isArray(entry.attachments)) return false
-  return entry.attachments.every((attachment) => (
-    Boolean(attachment)
-    && typeof attachment === 'object'
-    && typeof attachment.type === 'string'
-    && SEND_ATTACHMENT_TYPES.has(attachment.type as SendAttachment['type'])
-  ))
+  return entry.attachments.every(
+    (attachment) =>
+      Boolean(attachment) &&
+      typeof attachment === 'object' &&
+      typeof attachment.type === 'string' &&
+      SEND_ATTACHMENT_TYPES.has(attachment.type as SendAttachment['type']),
+  )
 }
 function shouldInlineComposerQueue(queue: QueuedWebSend[]): boolean {
   let inlineChars = 0
@@ -99,11 +102,12 @@ function shouldInlineComposerQueue(queue: QueuedWebSend[]): boolean {
       // IndexedDB's asynchronous path instead of serializing them on the input
       // event that queues the follow-up.
       if (attachment.payload) return false
-      inlineChars += (attachment.data?.length ?? 0)
-        + (attachment.text?.length ?? 0)
-        + (attachment.path?.length ?? 0)
-        + (attachment.filePath?.length ?? 0)
-        + (attachment.displayName?.length ?? 0)
+      inlineChars +=
+        (attachment.data?.length ?? 0) +
+        (attachment.text?.length ?? 0) +
+        (attachment.path?.length ?? 0) +
+        (attachment.filePath?.length ?? 0) +
+        (attachment.displayName?.length ?? 0)
       if (inlineChars > COMPOSER_QUEUE_LOCAL_INLINE_LIMIT) return false
     }
   }
@@ -111,10 +115,6 @@ function shouldInlineComposerQueue(queue: QueuedWebSend[]): boolean {
 }
 let webComposerQueueStore: ReturnType<typeof createDefaultWebComposerQueueStore<QueuedWebSend>> | null = null
 export function getWebComposerQueueStore() {
-  webComposerQueueStore ??= createDefaultWebComposerQueueStore(
-    isQueuedWebSend,
-    shouldInlineComposerQueue,
-    (entry) => entry.id
-  )
+  webComposerQueueStore ??= createDefaultWebComposerQueueStore(isQueuedWebSend, shouldInlineComposerQueue, (entry) => entry.id)
   return webComposerQueueStore
 }

@@ -1,9 +1,7 @@
 import { computeAnalytics, type Analytics, type AnalyticsInput } from '../../../lib/analytics'
 
 type AnalyticsRequest = { id: number; detail: AnalyticsInput | null }
-type AnalyticsResponse =
-  | { id: number; ok: true; analytics: Analytics }
-  | { id: number; ok: false; error: string }
+type AnalyticsResponse = { id: number; ok: true; analytics: Analytics } | { id: number; ok: false; error: string }
 
 declare const self: {
   onmessage: ((event: MessageEvent<AnalyticsRequest>) => void) | null

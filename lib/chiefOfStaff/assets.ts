@@ -27,20 +27,36 @@ export const COS_ROLE = {
   description: 'Triages requests into workstreams and delegates each to the best-suited teammate. Never edits files.',
 }
 
-export interface InstalledAssets { skill: boolean; role: boolean }
+export interface InstalledAssets {
+  skill: boolean
+  role: boolean
+}
 
 export async function installChiefOfStaffAssets(repoRoot: string): Promise<InstalledAssets> {
   const done: InstalledAssets = { skill: false, role: false }
   const skillFile = path.join(repoRoot, '.agents', 'skills', 'chief-of-staff', 'SKILL.md')
   if (!existsSync(skillFile)) {
     await mkdir(path.dirname(skillFile), { recursive: true })
-    await writeFile(skillFile, COS_SKILL_TEXT, { encoding: 'utf-8', flag: 'wx' }).then(() => { done.skill = true }, () => {})
+    await writeFile(skillFile, COS_SKILL_TEXT, { encoding: 'utf-8', flag: 'wx' }).then(
+      () => {
+        done.skill = true
+      },
+      () => {},
+    )
   }
   const roleFile = path.join(repoRoot, '.brumby', 'roles', 'chief-of-staff.json')
   if (!existsSync(roleFile)) {
     await mkdir(path.dirname(roleFile), { recursive: true })
     const now = new Date().toISOString()
-    await writeFile(roleFile, JSON.stringify({ ...COS_ROLE, createdBy: 'chief-of-staff', createdAt: now, updatedAt: now }, null, 2), { encoding: 'utf-8', flag: 'wx' }).then(() => { done.role = true }, () => {})
+    await writeFile(roleFile, JSON.stringify({ ...COS_ROLE, createdBy: 'chief-of-staff', createdAt: now, updatedAt: now }, null, 2), {
+      encoding: 'utf-8',
+      flag: 'wx',
+    }).then(
+      () => {
+        done.role = true
+      },
+      () => {},
+    )
   }
   return done
 }

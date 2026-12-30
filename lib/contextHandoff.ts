@@ -12,8 +12,11 @@ function textOf(content: unknown, only: 'text'): string {
   if (typeof content === 'string') return content.trim()
   if (!Array.isArray(content)) return ''
   return content
-    .flatMap((block) => (block && typeof block === 'object' && (block as { type?: unknown }).type === only
-      && typeof (block as { text?: unknown }).text === 'string' ? [(block as { text: string }).text] : []))
+    .flatMap((block) =>
+      block && typeof block === 'object' && (block as { type?: unknown }).type === only && typeof (block as { text?: unknown }).text === 'string'
+        ? [(block as { text: string }).text]
+        : [],
+    )
     .join('\n\n')
     .trim()
 }
@@ -56,16 +59,14 @@ export function conversationTail(raw: readonly SessionMessage[]): string {
  * work is (the brief), then what was just said. A handoff is an explicit
  * artifact the user can read and edit before sending — not a hidden prompt.
  */
-export function buildContextHandoffPrompt(input: {
-  fromProvider: string
-  brief: string
-  raw: readonly SessionMessage[]
-}): string {
+export function buildContextHandoffPrompt(input: { fromProvider: string; brief: string; raw: readonly SessionMessage[] }): string {
   const tail = conversationTail(input.raw)
   return [
     `You are continuing work that was started in a ${input.fromProvider} session. You have no memory of it; this is everything carried over.`,
     input.brief.trim(),
     tail ? `## Recent conversation\n\n${tail}` : '',
     'Pick up from here. Check the current state of the files before changing anything.',
-  ].filter(Boolean).join('\n\n')
+  ]
+    .filter(Boolean)
+    .join('\n\n')
 }

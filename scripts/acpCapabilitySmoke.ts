@@ -24,13 +24,17 @@ type Caps = Parameters<typeof readAcpAgentSupport>[0]
 // adapter calls methods the agent has never heard of.
 for (const empty of [undefined, null, {} as Caps]) {
   const support = readAcpAgentSupport(empty)
-  assert.deepEqual(support, {
-    loadSession: false,
-    listSessions: false,
-    resumeSession: false,
-    deleteSession: false,
-    forkSession: false,
-  }, `an agent advertising ${JSON.stringify(empty)} must support nothing`)
+  assert.deepEqual(
+    support,
+    {
+      loadSession: false,
+      listSessions: false,
+      resumeSession: false,
+      deleteSession: false,
+      forkSession: false,
+    },
+    `an agent advertising ${JSON.stringify(empty)} must support nothing`,
+  )
 }
 
 // --- `{}` means yes --------------------------------------------------------
@@ -41,13 +45,17 @@ const claudeLike = readAcpAgentSupport({
   loadSession: true,
   sessionCapabilities: { list: {}, delete: {}, fork: {}, resume: {}, close: {} },
 } as Caps)
-assert.deepEqual(claudeLike, {
-  loadSession: true,
-  listSessions: true,
-  resumeSession: true,
-  deleteSession: true,
-  forkSession: true,
-}, 'claude-agent-acp 0.70.0 advertises all five')
+assert.deepEqual(
+  claudeLike,
+  {
+    loadSession: true,
+    listSessions: true,
+    resumeSession: true,
+    deleteSession: true,
+    forkSession: true,
+  },
+  'claude-agent-acp 0.70.0 advertises all five',
+)
 
 // --- `null` and absent both mean no ---------------------------------------
 // Both spellings appear in the schema, and treating either as support would

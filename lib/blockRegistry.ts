@@ -45,11 +45,15 @@ export function registerBlockParser(parser: BlockRegionParser): () => void {
 }
 
 /** Changes whenever parsers change, so a cache of threaded transcripts can tell it is stale. */
-export function blockParsersVersion(): number { return version }
+export function blockParsersVersion(): number {
+  return version
+}
 
 export function subscribeBlockParsers(listener: () => void): () => void {
   listeners.add(listener)
-  return () => { listeners.delete(listener) }
+  return () => {
+    listeners.delete(listener)
+  }
 }
 
 /** Every plugin region in `text`, a parser that throws or answers badly contributing none. */
@@ -59,10 +63,22 @@ export function findPluginBlockRegions(text: string): PluginBlockRegion[] {
   for (const parser of parsers.values()) {
     try {
       for (const region of parser.find(text)) {
-        if (Number.isInteger(region.start) && Number.isInteger(region.end) && region.start >= 0 && region.end > region.start && region.end <= text.length
-          && typeof region.kind === 'string' && region.card && typeof region.card.title === 'string' && Array.isArray(region.card.lines)) regions.push(region)
+        if (
+          Number.isInteger(region.start) &&
+          Number.isInteger(region.end) &&
+          region.start >= 0 &&
+          region.end > region.start &&
+          region.end <= text.length &&
+          typeof region.kind === 'string' &&
+          region.card &&
+          typeof region.card.title === 'string' &&
+          Array.isArray(region.card.lines)
+        )
+          regions.push(region)
       }
-    } catch { /* a faulty parser must not blank a transcript */ }
+    } catch {
+      /* a faulty parser must not blank a transcript */
+    }
   }
   return regions
 }
@@ -78,14 +94,22 @@ export function blockPatternProblem(spec: { pattern: string; flags?: string }): 
   if (spec.flags !== undefined && !SAFE_FLAGS.test(spec.flags)) return 'flags may only be i, m, s or u'
   // A quantified group that is itself quantified is the classic runaway shape.
   if (/\([^)]*[+*][^)]*\)[+*{]/.test(spec.pattern)) return 'nested quantifiers are not allowed'
-  try { new RegExp(spec.pattern, `g${spec.flags ?? ''}`) } catch (error) { return error instanceof Error ? error.message : 'invalid pattern' }
+  try {
+    new RegExp(spec.pattern, `g${spec.flags ?? ''}`)
+  } catch (error) {
+    return error instanceof Error ? error.message : 'invalid pattern'
+  }
   return null
 }
 
 const fill = (template: string, match: RegExpMatchArray) => template.replace(/\{(\d{1,2})\}/g, (_all, index) => match[Number(index)] ?? '')
 
 /** A parser for a declarative pattern spec: the card is the spec's title and lines with the match filled in. */
-export function patternBlockParser(id: string, spec: { kind: string; pattern: string; flags?: string; title: string; lines?: readonly string[]; tone?: PluginToolCard['tone'] }, pluginId: string): BlockRegionParser | null {
+export function patternBlockParser(
+  id: string,
+  spec: { kind: string; pattern: string; flags?: string; title: string; lines?: readonly string[]; tone?: PluginToolCard['tone'] },
+  pluginId: string,
+): BlockRegionParser | null {
   if (blockPatternProblem(spec)) return null
   const regex = new RegExp(spec.pattern, `g${spec.flags ?? ''}`)
   return {
@@ -95,7 +119,17 @@ export function patternBlockParser(id: string, spec: { kind: string; pattern: st
       const regions: PluginBlockRegion[] = []
       for (const match of text.matchAll(regex)) {
         if (!match[0] || match.index === undefined) continue
-        regions.push({ start: match.index, end: match.index + match[0].length, kind: id, card: { pluginId, title: fill(spec.title, match).slice(0, 120), lines: (spec.lines ?? []).map(template => fill(template, match).slice(0, 500)), tone: spec.tone ?? 'info' } })
+        regions.push({
+          start: match.index,
+          end: match.index + match[0].length,
+          kind: id,
+          card: {
+            pluginId,
+            title: fill(spec.title, match).slice(0, 120),
+            lines: (spec.lines ?? []).map((template) => fill(template, match).slice(0, 500)),
+            tone: spec.tone ?? 'info',
+          },
+        })
         if (regions.length >= MAX_MATCHES) break
       }
       return regions

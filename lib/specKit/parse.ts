@@ -1,12 +1,23 @@
 // Tolerant readers for Spec Kit artifacts. A model writes these files, so every marker is optional. Pure.
-import type { ChecklistItem, ConstitutionDocument, PlanDocument, SpecClarification, SpecDocument, SpecItem, SpecStory, SpecTask, SpecTaskPhase, TasksDocument } from './types'
+import type {
+  ChecklistItem,
+  ConstitutionDocument,
+  PlanDocument,
+  SpecClarification,
+  SpecDocument,
+  SpecItem,
+  SpecStory,
+  SpecTask,
+  SpecTaskPhase,
+  TasksDocument,
+} from './types'
 
 const CLARIFICATION = /\[NEEDS CLARIFICATION(?::\s*([^\]]*))?\]/g
 const BOX = /^(\s*[-*]\s+\[)([ xX])(\]\s+)(.*)$/
 
 /** Lines with HTML comments blanked (line numbers kept): template guidance must not read as content. */
 export function visibleLines(content: string): string[] {
-  return content.replace(/<!--[\s\S]*?(?:-->|$)/g, comment => comment.replace(/[^\n]/g, ' ')).split(/\r?\n/)
+  return content.replace(/<!--[\s\S]*?(?:-->|$)/g, (comment) => comment.replace(/[^\n]/g, ' ')).split(/\r?\n/)
 }
 
 export function findClarifications(content: string): SpecClarification[] {
@@ -19,32 +30,47 @@ export function findClarifications(content: string): SpecClarification[] {
 
 export function parseSpec(content: string): SpecDocument {
   const lines = visibleLines(content)
-  const stories: SpecStory[] = [], requirements: SpecItem[] = [], criteria: SpecItem[] = []
-  let title = '', status = '', story: SpecStory | null = null
+  const stories: SpecStory[] = [],
+    requirements: SpecItem[] = [],
+    criteria: SpecItem[] = []
+  let title = '',
+    status = '',
+    story: SpecStory | null = null
   lines.forEach((line, index) => {
     const heading = line.match(/^#\s+(?:Feature Specification:\s*)?(.+)$/)
     if (heading && !title) title = heading[1]!.trim()
     const state = line.match(/^\*\*Status\*\*:\s*(.+)$/)
     if (state) status = state[1]!.trim()
     const next = line.match(/^###\s+User Story\s+(\d+)\s*[-–—:]\s*(.*?)(?:\s*\(Priority:\s*(P\d+)\))?[^)]*$/i)
-    if (next) { story = { id: `US${next[1]}`, title: next[2]!.trim(), priority: next[3] ?? '', line: index + 1, scenarios: 0 }; stories.push(story) }
-    else if (/^##\s/.test(line)) story = null
+    if (next) {
+      story = { id: `US${next[1]}`, title: next[2]!.trim(), priority: next[3] ?? '', line: index + 1, scenarios: 0 }
+      stories.push(story)
+    } else if (/^##\s/.test(line)) story = null
     if (story && /^\s*\d+\.\s+\*\*Given\*\*/.test(line)) story.scenarios++
     const item = line.match(/^\s*[-*]\s+\*\*((?:FR|SC)-\d+[a-z]?)\*\*:?\s*(.*)$/)
     if (item) (item[1]!.startsWith('FR') ? requirements : criteria).push({ id: item[1]!, text: item[2]!.trim(), line: index + 1 })
   })
-  const template = /\[FEATURE NAME\]/.test(title) || (!!requirements.length && requirements.every(item => /\[specific capability/.test(item.text)))
+  const template = /\[FEATURE NAME\]/.test(title) || (!!requirements.length && requirements.every((item) => /\[specific capability/.test(item.text)))
   return { title, status, template, stories, requirements, criteria, clarifications: findClarifications(content) }
 }
 
 export function parsePlan(content: string): PlanDocument {
   const lines = visibleLines(content)
-  const title = lines.find(line => /^#\s/.test(line))?.replace(/^#\s+(?:Implementation Plan:\s*)?/, '').trim() ?? ''
-  const context: PlanDocument['context'] = [], sections: string[] = []
+  const title =
+    lines
+      .find((line) => /^#\s/.test(line))
+      ?.replace(/^#\s+(?:Implementation Plan:\s*)?/, '')
+      .trim() ?? ''
+  const context: PlanDocument['context'] = [],
+    sections: string[] = []
   let inContext = false
   for (const line of lines) {
     const section = line.match(/^##\s+(.+)$/)
-    if (section) { sections.push(section[1]!.trim()); inContext = /^Technical Context/i.test(section[1]!); continue }
+    if (section) {
+      sections.push(section[1]!.trim())
+      inContext = /^Technical Context/i.test(section[1]!)
+      continue
+    }
     const field = inContext && line.match(/^\*\*([^*]+)\*\*:\s*(.*)$/)
     if (field) context.push({ key: field[1]!.trim(), value: field[2]!.trim() })
   }
@@ -55,7 +81,9 @@ export function parsePlan(content: string): PlanDocument {
 /** File paths a task names: a slash or a known extension, never a bare word. */
 export function taskPaths(text: string): string[] {
   const found = new Set<string>()
-  for (const match of text.matchAll(/(?<![\w/.:-])((?:[\w.@-]+\/)+[\w.@\[\]-]*|[\w@-]+\.(?:[cm]?[jt]sx?|py|go|rs|rb|java|kt|swift|cs|php|sql|md|json|ya?ml|toml|css|html|sh))(?![\w/])/g)) {
+  for (const match of text.matchAll(
+    /(?<![\w/.:-])((?:[\w.@-]+\/)+[\w.@\[\]-]*|[\w@-]+\.(?:[cm]?[jt]sx?|py|go|rs|rb|java|kt|swift|cs|php|sql|md|json|ya?ml|toml|css|html|sh))(?![\w/])/g,
+  )) {
     const value = match[1]!.replace(/\.$/, '')
     if (!/^(?:and|or|n|w|i)\/(?:or|a|o|e)$/i.test(value) && !value.includes('[')) found.add(value)
   }
@@ -66,7 +94,9 @@ export function taskPaths(text: string): string[] {
 export function citedRequirements(text: string): string[] {
   const found = new Set<string>()
   for (const match of text.matchAll(/\bFR-(\d+)([a-z]?)(?:\s*(?:to|through|[-–—]|\.\.\.?)\s*FR-(\d+))?/g)) {
-    const width = match[1]!.length, from = Number(match[1]), to = match[3] ? Number(match[3]) : from
+    const width = match[1]!.length,
+      from = Number(match[1]),
+      to = match[3] ? Number(match[3]) : from
     found.add(`FR-${match[1]}${match[2]}`)
     for (let n = from + 1; n <= to && n - from <= 200; n++) found.add(`FR-${String(n).padStart(width, '0')}`)
   }
@@ -84,32 +114,52 @@ export function parseTasks(content: string): TasksDocument {
       phases.push(current)
       return
     }
-    if (/^##\s/.test(line)) { current = null; return }
+    if (/^##\s/.test(line)) {
+      current = null
+      return
+    }
     const box = line.match(BOX)
     const task = box && box[4]!.match(/^(T\d{3,})\b\s*(.*)$/)
     if (!box || !task) return
-    if (!current) { current = { title: 'Tasks', line: index + 1, story: null, tasks: [] }; phases.push(current) }
-    let text = task[2]!.trim(), parallel = false, story: string | null = null
+    if (!current) {
+      current = { title: 'Tasks', line: index + 1, story: null, tasks: [] }
+      phases.push(current)
+    }
+    let text = task[2]!.trim(),
+      parallel = false,
+      story: string | null = null
     for (let tag = text.match(/^\[(P|US\d+)\]\s*/); tag; tag = text.match(/^\[(P|US\d+)\]\s*/)) {
-      if (tag[1] === 'P') parallel = true; else story = tag[1]!
+      if (tag[1] === 'P') parallel = true
+      else story = tag[1]!
       text = text.slice(tag[0].length)
     }
     current.tasks.push({ id: task[1]!, done: box[2] !== ' ', parallel, story, text, line: index + 1, phase: phases.indexOf(current), paths: taskPaths(text) })
   })
-  const kept = phases.filter(phase => phase.tasks.length)
-  kept.forEach((phase, index) => { for (const task of phase.tasks) task.phase = index })
-  const all = kept.flatMap(phase => phase.tasks)
-  return { template: all.some(task => /\[(?:Entity1?|language|framework)\]/.test(task.text)), phases: kept, cites: citedRequirements(visibleLines(content).join('\n')), total: all.length, done: all.filter(task => task.done).length }
+  const kept = phases.filter((phase) => phase.tasks.length)
+  kept.forEach((phase, index) => {
+    for (const task of phase.tasks) task.phase = index
+  })
+  const all = kept.flatMap((phase) => phase.tasks)
+  return {
+    template: all.some((task) => /\[(?:Entity1?|language|framework)\]/.test(task.text)),
+    phases: kept,
+    cites: citedRequirements(visibleLines(content).join('\n')),
+    total: all.length,
+    done: all.filter((task) => task.done).length,
+  }
 }
 
-export const allTasks = (document: TasksDocument | null): SpecTask[] => document?.phases.flatMap(phase => phase.tasks) ?? []
+export const allTasks = (document: TasksDocument | null): SpecTask[] => document?.phases.flatMap((phase) => phase.tasks) ?? []
 
 export function parseChecklist(content: string): ChecklistItem[] {
   const items: ChecklistItem[] = []
   let section = ''
   visibleLines(content).forEach((line, index) => {
     const heading = line.match(/^##+\s+(.+)$/)
-    if (heading) { section = heading[1]!.trim(); return }
+    if (heading) {
+      section = heading[1]!.trim()
+      return
+    }
     const box = line.match(BOX)
     if (!box) return
     const id = box[4]!.match(/^(CHK\d+)\s*[-–—]?\s*(.*)$/)
@@ -123,11 +173,16 @@ export function parseConstitution(path: string, content: string | null): Constit
   const lines = visibleLines(content)
   const text = lines.join('\n')
   return {
-    path, exists: true,
-    title: lines.find(line => /^#\s/.test(line))?.slice(2).trim() ?? 'Constitution',
+    path,
+    exists: true,
+    title:
+      lines
+        .find((line) => /^#\s/.test(line))
+        ?.slice(2)
+        .trim() ?? 'Constitution',
     version: text.match(/\*\*Version\*\*:\s*([0-9][\w.-]*)/)?.[1] ?? null,
     placeholders: [...new Set(text.match(/\[[A-Z][A-Z0-9_]{2,}\]/g) ?? [])],
-    principles: lines.filter(line => /^###\s+(?!\[)/.test(line)).map(line => line.slice(4).trim()),
+    principles: lines.filter((line) => /^###\s+(?!\[)/.test(line)).map((line) => line.slice(4).trim()),
   }
 }
 
@@ -144,7 +199,7 @@ export function setCheckbox(content: string, line: number, done: boolean): strin
 
 /** Replaces the n-th visible clarification marker with the answer. */
 export function answerClarification(content: string, index: number, answer: string): string {
-  const masked = content.replace(/<!--[\s\S]*?(?:-->|$)/g, comment => comment.replace(/[^\n]/g, ' '))
+  const masked = content.replace(/<!--[\s\S]*?(?:-->|$)/g, (comment) => comment.replace(/[^\n]/g, ' '))
   const match = [...masked.matchAll(CLARIFICATION)][index]
   const text = answer.replace(/\s+/g, ' ').trim()
   if (!match) throw new Error('That clarification is no longer in the file')

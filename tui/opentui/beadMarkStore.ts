@@ -14,7 +14,9 @@ const listeners = new Set<() => void>()
 export const getBeadMarks = () => marks
 export function subscribeBeadMarks(listener: () => void): () => void {
   listeners.add(listener)
-  return () => { listeners.delete(listener) }
+  return () => {
+    listeners.delete(listener)
+  }
 }
 
 export async function refreshBeadMarks(): Promise<void> {
@@ -25,15 +27,21 @@ export async function refreshBeadMarks(): Promise<void> {
   }
   const found = await read().catch(() => null)
   if (!found) return
-  const next = new Map(found.map(mark => [sessionIdentityKey(mark as never), beadMarkText(mark.ids)]))
-  const nextSignature = [...next].map(entry => entry.join('=')).sort().join('|')
+  const next = new Map(found.map((mark) => [sessionIdentityKey(mark as never), beadMarkText(mark.ids)]))
+  const nextSignature = [...next]
+    .map((entry) => entry.join('='))
+    .sort()
+    .join('|')
   if (nextSignature === signature) return
-  signature = nextSignature; marks = next
+  signature = nextSignature
+  marks = next
   for (const listener of listeners) listener()
 }
 
 export function startBeadMarkFeed(): () => void {
   void refreshBeadMarks()
-  const timer = setInterval(() => { void refreshBeadMarks() }, POLL_MS)
+  const timer = setInterval(() => {
+    void refreshBeadMarks()
+  }, POLL_MS)
   return () => clearInterval(timer)
 }

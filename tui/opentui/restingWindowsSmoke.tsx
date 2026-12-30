@@ -8,7 +8,9 @@ import { RetainedWindow } from './windowActivity'
 
 const built: string[] = []
 function Body({ name }: { name: string }) {
-  useState(() => { built.push(name) })
+  useState(() => {
+    built.push(name)
+  })
   return <text>{`body of ${name}`}</text>
 }
 const names = ['skills', 'notes', 'editor']
@@ -16,16 +18,25 @@ let show: (name: string) => void = () => {}
 function App() {
   const [shown, setShown] = useState('notes')
   show = setShown
-  return <box flexDirection="column">{names.map(name => (
-    <box key={name} visible={shown === name}>
-      <RetainedWindow visible={shown === name}>
-        <RestingWindow surface={name} visible={shown === name}><Body name={name} /></RestingWindow>
-      </RetainedWindow>
+  return (
+    <box flexDirection="column">
+      {names.map((name) => (
+        <box key={name} visible={shown === name}>
+          <RetainedWindow visible={shown === name}>
+            <RestingWindow surface={name} visible={shown === name}>
+              <Body name={name} />
+            </RestingWindow>
+          </RetainedWindow>
+        </box>
+      ))}
     </box>
-  ))}</box>
+  )
 }
 const { captureCharFrame, renderOnce, renderer } = await testRender(<App />, { width: 40, height: 6 })
-const turn = async (work: () => void) => { await act(async () => work()); await renderOnce() }
+const turn = async (work: () => void) => {
+  await act(async () => work())
+  await renderOnce()
+}
 await renderOnce()
 assert.deepEqual(built, ['notes', 'editor'], 'a window nobody has seen was built, or an editor was not')
 

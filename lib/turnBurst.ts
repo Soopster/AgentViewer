@@ -15,7 +15,9 @@ export function createTurnBurst(intervalMs: () => number) {
     last = performance.now()
     if (open) return
     open = true
-    queueMicrotask(() => { open = false })
+    queueMicrotask(() => {
+      open = false
+    })
   }
   const deliver = () => {
     timer = undefined
@@ -28,7 +30,11 @@ export function createTurnBurst(intervalMs: () => number) {
     /** Run `job` now or with the rest of the burst. Asking again before it has run asks once. */
     request(job: () => void) {
       const due = last + intervalMs() - performance.now()
-      if (timer === undefined && (open || due <= 1)) { pass(); job(); return }
+      if (timer === undefined && (open || due <= 1)) {
+        pass()
+        job()
+        return
+      }
       waiting.add(job)
       timer ??= setTimeout(deliver, Math.max(0, due))
     },

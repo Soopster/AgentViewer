@@ -1,10 +1,19 @@
-
-
 import { formatActivityCounts, shellActivityKind, type CompactActivityKind } from '@/lib/compactActivity'
 import { streamDiffWindow } from '@/lib/streamDiffPreview'
 import type { ThreadedBlock, ToolThread } from '@/lib/threading'
 
-import { canonicalToolName, toolInputRecord, toolStringParam, agentsFileChanges, summarizeAgentsFileChangeKind, agentsDiffStats, agentsEditStats, summarizeAgentsTool, lineCount, normalizeToolThreadForNativeCard } from './toolModel'
+import {
+  canonicalToolName,
+  toolInputRecord,
+  toolStringParam,
+  agentsFileChanges,
+  summarizeAgentsFileChangeKind,
+  agentsDiffStats,
+  agentsEditStats,
+  summarizeAgentsTool,
+  lineCount,
+  normalizeToolThreadForNativeCard,
+} from './toolModel'
 
 export function streamToolStatus(thread: ToolThread): { marker: '•' | '✓' | '×' | '▲'; color: string; rank: number } {
   if (thread.result?.is_error) return { marker: '×', color: 'var(--red)', rank: 3 }
@@ -19,9 +28,13 @@ export function isSuccessfulActivity(block: ThreadedBlock): block is ToolThread 
 }
 
 export function isCountableActivity(block: ThreadedBlock): block is ToolThread {
-  return block.type === 'tool_thread' && !block.toolUse.pluginCard && !isStreamFileUpdateThread(block)
-    && ['✓', '×'].includes(streamToolStatus(block).marker)
-    && (isStreamActivityThread(block) || canonicalToolName(block.toolUse.name) === 'LS')
+  return (
+    block.type === 'tool_thread' &&
+    !block.toolUse.pluginCard &&
+    !isStreamFileUpdateThread(block) &&
+    ['✓', '×'].includes(streamToolStatus(block).marker) &&
+    (isStreamActivityThread(block) || canonicalToolName(block.toolUse.name) === 'LS')
+  )
 }
 
 /** Any finished step a person need not see by itself. A sub-agent, a question, a plan and a to-do list are worth a row. */
@@ -31,8 +44,11 @@ export function isFoldableStep(block: ThreadedBlock): block is ToolThread {
 
 /** The same step whether or not it has finished; one still running is a line of its own. */
 export function isPlainStep(block: ThreadedBlock): block is ToolThread {
-  return block.type === 'tool_thread' && !block.toolUse.pluginCard
-    && !['Agent', 'TodoWrite', 'AskUserQuestion', 'ExitPlanMode', 'task_status'].includes(canonicalToolName(block.toolUse.name))
+  return (
+    block.type === 'tool_thread' &&
+    !block.toolUse.pluginCard &&
+    !['Agent', 'TodoWrite', 'AskUserQuestion', 'ExitPlanMode', 'task_status'].includes(canonicalToolName(block.toolUse.name))
+  )
 }
 
 export function isStreamActivityThread(thread: ToolThread): boolean {
@@ -67,14 +83,22 @@ export function compactStreamSummary(threads: ToolThread[]): string {
     const name = canonicalToolName(thread.toolUse.name)
     if (isStreamFileUpdateThread(thread)) {
       // One file edited three times is one file.
-      const paths = agentsFileChanges(toolInputRecord(thread)).flatMap(change => change.path ?? [])
+      const paths = agentsFileChanges(toolInputRecord(thread)).flatMap((change) => change.path ?? [])
       const path = paths.length ? paths : [toolStringParam(toolInputRecord(thread), ['file_path', 'path']) ?? thread.toolUse.id]
       for (const one of path) edited.add(one)
       counts.set('edit', edited.size)
       continue
     }
-    const kind = name === 'Bash' ? shellActivityKind(toolStringParam(toolInputRecord(thread), ['command', 'cmd']) ?? '')
-      : name === 'Read' ? 'read' : name === 'LS' ? 'directory' : name === 'Grep' || name === 'Glob' ? 'search' : 'tool'
+    const kind =
+      name === 'Bash'
+        ? shellActivityKind(toolStringParam(toolInputRecord(thread), ['command', 'cmd']) ?? '')
+        : name === 'Read'
+          ? 'read'
+          : name === 'LS'
+            ? 'directory'
+            : name === 'Grep' || name === 'Glob'
+              ? 'search'
+              : 'tool'
     counts.set(kind, (counts.get(kind) ?? 0) + 1)
   }
   return formatActivityCounts(counts)
@@ -183,16 +207,20 @@ export function streamFileUpdateData(thread: ToolThread, detailed = false): Stre
     if (changes.length === 0) return null
     const first = changes[0]
     const patch = first.diff ?? ''
-    const stats = changes.reduce((total, change) => {
-      const next = agentsDiffStats(change.diff)
-      return { additions: total.additions + next.additions, deletions: total.deletions + next.deletions }
-    }, { additions: 0, deletions: 0 })
+    const stats = changes.reduce(
+      (total, change) => {
+        const next = agentsDiffStats(change.diff)
+        return { additions: total.additions + next.additions, deletions: total.deletions + next.deletions }
+      },
+      { additions: 0, deletions: 0 },
+    )
     const kind = summarizeAgentsFileChangeKind(first.kind).toLowerCase()
-    const operation = patch.includes('--- /dev/null') || /create|add/.test(kind)
-      ? 'Create'
-      : patch.includes('+++ /dev/null') || /delete|remove/.test(kind)
-        ? 'Delete'
-        : 'Update'
+    const operation =
+      patch.includes('--- /dev/null') || /create|add/.test(kind)
+        ? 'Create'
+        : patch.includes('+++ /dev/null') || /delete|remove/.test(kind)
+          ? 'Delete'
+          : 'Update'
     const preview = streamPatchPreview(patch, detailed)
     const firstPath = first.path ?? 'file'
     return {

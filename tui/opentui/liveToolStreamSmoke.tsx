@@ -14,7 +14,7 @@ process.chdir(mkdtempSync(path.join(tmpdir(), 'brumby-live-tool-smoke-')))
 // `bun:test` isn't in @types/node (no bun-types dependency here), so the module
 // mocker is resolved at runtime and typed locally.
 const bunTestSpecifier = 'bun:test'
-const { mock } = await import(bunTestSpecifier) as {
+const { mock } = (await import(bunTestSpecifier)) as {
   mock: { module(specifier: string, factory: () => unknown): void }
 }
 
@@ -49,8 +49,7 @@ let streamClosed = false
 const streamBody = new ReadableStream<Uint8Array>({
   start(controller) {
     pushFrame = (payload) => controller.enqueue(encoder.encode(`data: ${JSON.stringify(payload)}\n\n`))
-    pushEvent = (event, payload) =>
-      controller.enqueue(encoder.encode(`event: ${event}\ndata: ${JSON.stringify(payload)}\n\n`))
+    pushEvent = (event, payload) => controller.enqueue(encoder.encode(`event: ${event}\ndata: ${JSON.stringify(payload)}\n\n`))
     closeStream = () => controller.close()
   },
 })
@@ -82,12 +81,12 @@ mock.module('../../lib/tui/service', () => ({
   prewarmTuiSession: async () => {},
   readTuiSlashCommands: async () => [],
   readTuiComposerOptions: async () => ({ agents: [], models: [] }),
-  streamTuiSessionTurn: async () => new Response(streamBody, {
-    headers: { 'Content-Type': 'text/event-stream' },
-  }),
-  runTuiSessionAction: async (target: Parameters<typeof service.runTuiSessionAction>[0], body: Parameters<typeof service.runTuiSessionAction>[1]) => body.action === 'steer'
-    ? { delivered: true, messageUuid: 'claude-steered-prompt' }
-    : service.runTuiSessionAction(target, body),
+  streamTuiSessionTurn: async () =>
+    new Response(streamBody, {
+      headers: { 'Content-Type': 'text/event-stream' },
+    }),
+  runTuiSessionAction: async (target: Parameters<typeof service.runTuiSessionAction>[0], body: Parameters<typeof service.runTuiSessionAction>[1]) =>
+    body.action === 'steer' ? { delivered: true, messageUuid: 'claude-steered-prompt' } : service.runTuiSessionAction(target, body),
 }))
 
 const { extractClaudeStreamToolResults } = await import('../../lib/claudeMapper')
@@ -103,9 +102,7 @@ const sidecarResults = extractClaudeStreamToolResults({
   },
   tool_result_meta: { denied: true },
 })
-if (sidecarResults.length !== 1
-  || sidecarResults[0].is_error !== true
-  || sidecarResults[0].tool_result_meta?.denied !== true) {
+if (sidecarResults.length !== 1 || sidecarResults[0].is_error !== true || sidecarResults[0].tool_result_meta?.denied !== true) {
   throw new Error('Claude structured tool-result sidecar was not normalized')
 }
 
@@ -136,18 +133,28 @@ const emitEvent = async (event: string, payload: unknown, ms = 200) => {
 try {
   await settle(2500)
 
-  act(() => { setup.mockInput.pressKey('c') })
+  act(() => {
+    setup.mockInput.pressKey('c')
+  })
   await settle(200)
-  await act(async () => { await setup.mockInput.typeText('run git status') })
-  act(() => { setup.mockInput.pressEnter() })
+  await act(async () => {
+    await setup.mockInput.typeText('run git status')
+  })
+  act(() => {
+    setup.mockInput.pressEnter()
+  })
   await settle(400)
 
   await emitEvent('turn-accepted', { sessionId: SESSION_ID, provider: 'claude', messageUuid: 'claude-first-prompt' })
   if (!setup.renderer.root.findDescendantById('card:claude-first-prompt')) {
     throw new Error(`Claude send echo did not adopt the provider message ID:\n${setup.captureCharFrame()}`)
   }
-  await act(async () => { await setup.mockInput.typeText('Check the second file too') })
-  act(() => { setup.mockInput.pressEnter() })
+  await act(async () => {
+    await setup.mockInput.typeText('Check the second file too')
+  })
+  act(() => {
+    setup.mockInput.pressEnter()
+  })
   await settle(300)
   if (!setup.renderer.root.findDescendantById('card:claude-steered-prompt')) {
     throw new Error(`Claude steer echo did not use its receipt ID:\n${setup.captureCharFrame()}`)
@@ -165,34 +172,43 @@ try {
 
   // The model emits the tool call: name, then its input, then the end of the
   // call — the tool has not run yet at this point.
-  await emitFrame({
-    type: 'stream_event',
-    event: {
-      type: 'content_block_delta',
-      index: 0,
-      delta: { type: 'text_delta', text: INTRO },
+  await emitFrame(
+    {
+      type: 'stream_event',
+      event: {
+        type: 'content_block_delta',
+        index: 0,
+        delta: { type: 'text_delta', text: INTRO },
+      },
     },
-  }, 0)
-  await emitFrame({
-    type: 'stream_event',
-    event: {
-      type: 'content_block_start',
-      index: 1,
-      content_block: { type: 'tool_use', id: 'toolu_smoke_1', name: 'Bash', input: {} },
+    0,
+  )
+  await emitFrame(
+    {
+      type: 'stream_event',
+      event: {
+        type: 'content_block_start',
+        index: 1,
+        content_block: { type: 'tool_use', id: 'toolu_smoke_1', name: 'Bash', input: {} },
+      },
     },
-  }, 0)
-  await emitFrame({
-    type: 'stream_event',
-    event: {
-      type: 'content_block_delta',
-      index: 1,
-      delta: { type: 'input_json_delta', partial_json: JSON.stringify({ command: COMMAND }) },
+    0,
+  )
+  await emitFrame(
+    {
+      type: 'stream_event',
+      event: {
+        type: 'content_block_delta',
+        index: 1,
+        delta: { type: 'input_json_delta', partial_json: JSON.stringify({ command: COMMAND }) },
+      },
     },
-  }, 0)
+    0,
+  )
   await emitFrame({ type: 'stream_event', event: { type: 'content_block_stop', index: 1 } })
 
   const runningFrame = setup.captureCharFrame()
-  if (compactClaude && !runningFrame.split('\n').some(row => /Running · \d+s/.test(row) && row.includes(COMMAND))) {
+  if (compactClaude && !runningFrame.split('\n').some((row) => /Running · \d+s/.test(row) && row.includes(COMMAND))) {
     throw new Error(`Claude compact view did not show the tool's elapsed time and command:\n${runningFrame}`)
   }
   if (compactClaude && runningFrame.includes(' · done ')) {
@@ -242,30 +258,41 @@ try {
     if (setup.captureCharFrame().includes('Running PostToolUse hook')) {
       throw new Error('Claude status retained a finished hook')
     }
-    await emitFrame({ type: 'user', message: {
-      role: 'user', content: [{ type: 'tool_result', tool_use_id: 'toolu_smoke_1', content: OUTPUT }],
-    } })
+    await emitFrame({
+      type: 'user',
+      message: {
+        role: 'user',
+        content: [{ type: 'tool_result', tool_use_id: 'toolu_smoke_1', content: OUTPUT }],
+      },
+    })
     if (!setup.captureCharFrame().includes('Ran 1 shell command')) {
       throw new Error(`The running command did not settle into a count:\n${setup.captureCharFrame()}`)
     }
     await emitFrame({
       type: 'stream_event',
       event: {
-        type: 'content_block_start', index: 2,
+        type: 'content_block_start',
+        index: 2,
         content_block: { type: 'tool_use', id: 'toolu_smoke_error', name: 'Bash', input: { command: 'fixture-fail' } },
       },
     })
-    await emitFrame({ type: 'user', message: {
-      role: 'user', content: [{ type: 'tool_result', tool_use_id: 'toolu_smoke_error', content: 'fixture failed', is_error: true }],
-    } })
+    await emitFrame({
+      type: 'user',
+      message: {
+        role: 'user',
+        content: [{ type: 'tool_result', tool_use_id: 'toolu_smoke_error', content: 'fixture failed', is_error: true }],
+      },
+    })
     const settled = setup.captureCharFrame()
-    if (!settled.includes('Ran 1 shell command') || !settled.split('\n').some(row => row.includes('ERROR') && row.includes('fixture-fail'))) {
+    if (!settled.includes('Ran 1 shell command') || !settled.split('\n').some((row) => row.includes('ERROR') && row.includes('fixture-fail'))) {
       throw new Error(`Claude folded away a failed command or miscounted successful commands:\n${settled}`)
     }
     console.log('OpenTUI live Claude compact tool stream smoke passed')
     closeStream()
     streamClosed = true
-    act(() => { setup.renderer.destroy() })
+    act(() => {
+      setup.renderer.destroy()
+    })
     process.exit(0)
   }
 
@@ -286,21 +313,20 @@ try {
   const clickRail = async (needle: string) => {
     const at = railRow(needle)
     if (!at) throw new Error(`The rail has no row "${needle}":\n${setup.captureCharFrame()}`)
-    await act(async () => { await setup.mockMouse.click(at.x + 1, at.y) })
+    await act(async () => {
+      await setup.mockMouse.click(at.x + 1, at.y)
+    })
     await settle(300)
   }
-  act(() => { setup.mockInput.pressEscape() })
+  act(() => {
+    setup.mockInput.pressEscape()
+  })
   await settle(100)
   if (!railRow('Unrelated idle tab')) await clickRail('▸ BRUMBY-LIVE')
   await clickRail('Unrelated idle tab')
 
   const unrelatedFrame = setup.captureCharFrame()
-  if (
-    unrelatedFrame.includes(INTRO)
-    || unrelatedFrame.includes(COMMAND)
-    || unrelatedFrame.includes('tools  ')
-    || /⌃C cancel/.test(unrelatedFrame)
-  ) {
+  if (unrelatedFrame.includes(INTRO) || unrelatedFrame.includes(COMMAND) || unrelatedFrame.includes('tools  ') || /⌃C cancel/.test(unrelatedFrame)) {
     throw new Error(`Live composer state bled into the unrelated tab:\n${unrelatedFrame}`)
   }
 
@@ -315,72 +341,95 @@ try {
   // Chat keeps the live-turn status as one fixed footer row immediately above
   // its composer. It must not sit inside the full-height transcript scrollbox,
   // where a short turn makes the remaining viewport look like a giant footer.
-  act(() => { setup.mockInput.pressKey('v') })
+  act(() => {
+    setup.mockInput.pressKey('v')
+  })
   await settle(100)
   for (let index = 0; index < 5; index += 1) {
-    act(() => { setup.mockInput.pressArrow('down') })
+    act(() => {
+      setup.mockInput.pressArrow('down')
+    })
   }
-  act(() => { setup.mockInput.pressEnter() })
+  act(() => {
+    setup.mockInput.pressEnter()
+  })
   await settle(200)
 
   type FrameGeometry = { y: number; height: number }
   const chatStatus = setup.renderer.root.findDescendantById('chat-turn-status') as unknown as FrameGeometry | null
   const chatComposer = setup.renderer.root.findDescendantById('composer-dock') as unknown as FrameGeometry | null
-  if (
-    !chatStatus
-    || !chatComposer
-    || chatStatus.height !== 1
-    || chatStatus.y + chatStatus.height !== chatComposer.y
-  ) {
+  if (!chatStatus || !chatComposer || chatStatus.height !== 1 || chatStatus.y + chatStatus.height !== chatComposer.y) {
     throw new Error(
-      `Chat turn status did not occupy one row directly above the composer `
-      + `(status=${chatStatus ? `${chatStatus.y}/${chatStatus.height}` : 'missing'}, `
-      + `composer=${chatComposer ? `${chatComposer.y}/${chatComposer.height}` : 'missing'}):\n`
-      + setup.captureCharFrame(),
+      `Chat turn status did not occupy one row directly above the composer ` +
+        `(status=${chatStatus ? `${chatStatus.y}/${chatStatus.height}` : 'missing'}, ` +
+        `composer=${chatComposer ? `${chatComposer.y}/${chatComposer.height}` : 'missing'}):\n` +
+        setup.captureCharFrame(),
     )
   }
   // Agents uses the same pinned status and dock without duplicating activity.
-  act(() => { setup.mockInput.pressKey('v') })
+  act(() => {
+    setup.mockInput.pressKey('v')
+  })
   await settle(100)
-  act(() => { setup.mockInput.pressArrow('up') })
-  act(() => { setup.mockInput.pressEnter() })
+  act(() => {
+    setup.mockInput.pressArrow('up')
+  })
+  act(() => {
+    setup.mockInput.pressEnter()
+  })
   await settle(200)
   const agentsStatus = setup.renderer.root.findDescendantById('chat-turn-status') as unknown as FrameGeometry | null
   const agentsComposer = setup.renderer.root.findDescendantById('composer-dock') as unknown as FrameGeometry | null
-  if (!agentsStatus || !agentsComposer || agentsStatus.height !== 1
-    || agentsStatus.y + agentsStatus.height !== agentsComposer.y
-    || setup.captureCharFrame().includes('COMPOSER')) {
+  if (
+    !agentsStatus ||
+    !agentsComposer ||
+    agentsStatus.height !== 1 ||
+    agentsStatus.y + agentsStatus.height !== agentsComposer.y ||
+    setup.captureCharFrame().includes('COMPOSER')
+  ) {
     throw new Error(`Agents live status did not stay beside its compact composer:\n${setup.captureCharFrame()}`)
   }
-  act(() => { setup.mockInput.pressKey('v') })
+  act(() => {
+    setup.mockInput.pressKey('v')
+  })
   await settle(100)
-  act(() => { setup.mockInput.pressArrow('down') })
-  act(() => { setup.mockInput.pressEnter() })
+  act(() => {
+    setup.mockInput.pressArrow('down')
+  })
+  act(() => {
+    setup.mockInput.pressEnter()
+  })
   await settle(200)
   const idleChatComposerFrame = setup.captureCharFrame()
-  if (!idleChatComposerFrame.includes('› ')
-    || idleChatComposerFrame.includes('COMPOSER')
-    || idleChatComposerFrame.includes('FOCUSED')) {
+  if (!idleChatComposerFrame.includes('› ') || idleChatComposerFrame.includes('COMPOSER') || idleChatComposerFrame.includes('FOCUSED')) {
     throw new Error(`Unfocused Chat composer did not expose its input rail:\n${idleChatComposerFrame}`)
   }
-  act(() => { setup.mockInput.pressKey('c') })
+  act(() => {
+    setup.mockInput.pressKey('c')
+  })
   await settle(150)
   const focusedChatComposerFrame = setup.captureCharFrame()
-  if (!focusedChatComposerFrame.includes('❯ ')
-    || focusedChatComposerFrame.includes('COMPOSER')
-    || focusedChatComposerFrame.includes('FOCUSED')) {
+  if (!focusedChatComposerFrame.includes('❯ ') || focusedChatComposerFrame.includes('COMPOSER') || focusedChatComposerFrame.includes('FOCUSED')) {
     throw new Error(`Focused Chat composer did not expose its active input rail:\n${focusedChatComposerFrame}`)
   }
-  act(() => { setup.mockInput.pressEscape() })
+  act(() => {
+    setup.mockInput.pressEscape()
+  })
   await settle(100)
   // Return to Conversation so the existing detailed tool-result assertions
   // continue covering the expanded card presentation too.
-  act(() => { setup.mockInput.pressKey('v') })
+  act(() => {
+    setup.mockInput.pressKey('v')
+  })
   await settle(100)
   for (let index = 0; index < 5; index += 1) {
-    act(() => { setup.mockInput.pressArrow('up') })
+    act(() => {
+      setup.mockInput.pressArrow('up')
+    })
   }
-  act(() => { setup.mockInput.pressEnter() })
+  act(() => {
+    setup.mockInput.pressEnter()
+  })
   await settle(200)
 
   // The tool's real result arrives while the turn is still streaming.
@@ -425,7 +474,14 @@ try {
   if (!resultFrame.includes('✓ OK')) {
     throw new Error(`Live card did not adopt the real tool result:\n${resultFrame}`)
   }
-  if (/running/i.test(resultFrame.split('\n').filter((l) => l.includes('OK')).join('\n'))) {
+  if (
+    /running/i.test(
+      resultFrame
+        .split('\n')
+        .filter((l) => l.includes('OK'))
+        .join('\n'),
+    )
+  ) {
     throw new Error(`Live card still reads as running after its result:\n${resultFrame}`)
   }
   if (!/⌃C cancel/.test(resultFrame)) {
@@ -451,10 +507,10 @@ try {
   })
   const completedElsewhereFrame = setup.captureCharFrame()
   if (
-    completedElsewhereFrame.includes(INTRO)
-    || completedElsewhereFrame.includes(OUTRO)
-    || completedElsewhereFrame.includes('Syncing transcript')
-    || /⌃C cancel/.test(completedElsewhereFrame)
+    completedElsewhereFrame.includes(INTRO) ||
+    completedElsewhereFrame.includes(OUTRO) ||
+    completedElsewhereFrame.includes('Syncing transcript') ||
+    /⌃C cancel/.test(completedElsewhereFrame)
   ) {
     throw new Error(`Background completion changed or contaminated the unrelated tab:\n${completedElsewhereFrame}`)
   }

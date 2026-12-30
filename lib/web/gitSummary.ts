@@ -13,8 +13,12 @@ const polls = new Map<string, ReturnType<typeof createSharedPoll<GitSummary | nu
 export function subscribeGitSummary(cwd: string, listener: (summary: GitSummary | null) => void): () => void {
   let poll = polls.get(cwd)
   if (!poll) {
-    poll = createSharedPoll(() => readGitSummary(cwd), 5000, { maxMs: 30_000 },
-      (current, previous) => JSON.stringify(current) !== JSON.stringify(previous))
+    poll = createSharedPoll(
+      () => readGitSummary(cwd),
+      5000,
+      { maxMs: 30_000 },
+      (current, previous) => JSON.stringify(current) !== JSON.stringify(previous),
+    )
     polls.set(cwd, poll)
   }
   const unsubscribe = poll.subscribe(listener)

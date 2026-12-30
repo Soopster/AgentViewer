@@ -46,7 +46,11 @@ function remember(state: SeenState, repo: string, file: string, hashes: string[]
   let set = files.get(file)
   if (!set) files.set(file, (set = new Set()))
   const added: string[] = []
-  for (const hash of hashes) if (!set.has(hash)) { set.add(hash); added.push(hash) }
+  for (const hash of hashes)
+    if (!set.has(hash)) {
+      set.add(hash)
+      added.push(hash)
+    }
   if (added.length) state.records.set(repo, (state.records.get(repo) ?? 0) + added.length)
   return added
 }
@@ -57,7 +61,11 @@ async function catchUp(state: SeenState): Promise<void> {
   try {
     handle = await fs.open(state.file, 'r')
     const { size } = await handle.stat()
-    if (size < state.offset) { state.offset = 0; state.repos.clear(); state.records.clear() }
+    if (size < state.offset) {
+      state.offset = 0
+      state.repos.clear()
+      state.records.clear()
+    }
     if (size === state.offset) return
     const buffer = Buffer.alloc(size - state.offset)
     await handle.read(buffer, 0, buffer.length, state.offset)
@@ -70,7 +78,12 @@ async function catchUp(state: SeenState): Promise<void> {
       try {
         const entry = JSON.parse(line) as { r?: unknown; f?: unknown; h?: unknown }
         if (typeof entry.r === 'string' && typeof entry.f === 'string' && Array.isArray(entry.h)) {
-          remember(state, entry.r, entry.f, entry.h.filter((hash): hash is string => typeof hash === 'string'))
+          remember(
+            state,
+            entry.r,
+            entry.f,
+            entry.h.filter((hash): hash is string => typeof hash === 'string'),
+          )
         }
       } catch {
         // A torn line costs that note, not the store.
@@ -131,12 +144,12 @@ export async function readComprehensionReport(cwd: string): Promise<Comprehensio
   const seen = state.repos.get(report.repoRoot) ?? new Map<string, Set<string>>()
   const empty = new Set<string>()
   const result = files
-    .filter(file => file.lines !== null)
-    .map(file => {
+    .filter((file) => file.lines !== null)
+    .map((file) => {
       const owners = attributeFileLines(file.lines!, file.records)
-      return fileComprehension(file.path, file.lines!, owners, index => file.records[index], seen.get(file.path) ?? empty)
+      return fileComprehension(file.path, file.lines!, owners, (index) => file.records[index], seen.get(file.path) ?? empty)
     })
-    .filter(file => file.agentLines > 0)
+    .filter((file) => file.agentLines > 0)
     .sort((a, b) => b.unseenLines - a.unseenLines || (b.newestAgentEditAt ?? 0) - (a.newestAgentEditAt ?? 0) || a.path.localeCompare(b.path))
   const agentLines = result.reduce((sum, file) => sum + file.agentLines, 0)
   const unseenLines = result.reduce((sum, file) => sum + file.unseenLines, 0)
@@ -144,7 +157,7 @@ export async function readComprehensionReport(cwd: string): Promise<Comprehensio
     repoRoot: report.repoRoot,
     generatedAt: Date.now(),
     files: result,
-    totals: { agentLines, unseenLines, files: result.length, filesFullyUnseen: result.filter(file => file.unseenLines === file.agentLines).length },
+    totals: { agentLines, unseenLines, files: result.length, filesFullyUnseen: result.filter((file) => file.unseenLines === file.agentLines).length },
     seenRecords: records,
   }
   reports.set(report, { state, records, result: built })

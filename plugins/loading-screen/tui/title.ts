@@ -18,7 +18,8 @@ export type TitleSize = { lines: readonly string[]; scale: number; columns: numb
 
 export function titleSize(width: number, height: number): TitleSize {
   const sized = (lines: readonly string[], scale: number): TitleSize => ({
-    lines, scale,
+    lines,
+    scale,
     columns: Math.max(...lines.map(pixelWidth)) * scale,
     rows: lines.length * 3 * scale + lines.length - 1,
   })
@@ -26,8 +27,14 @@ export function titleSize(width: number, height: number): TitleSize {
     { size: sized([NAME], 2), minHeight: 30 },
     { size: sized([NAME], 1), minHeight: 18 },
   ]
-  return candidates.find(({ size, minHeight }) => width >= size.columns + 4 && height >= minHeight)?.size
-    ?? { lines: [NAME], scale: 0, columns: NAME.length, rows: 1 }
+  return (
+    candidates.find(({ size, minHeight }) => width >= size.columns + 4 && height >= minHeight)?.size ?? {
+      lines: [NAME],
+      scale: 0,
+      columns: NAME.length,
+      rows: 1,
+    }
+  )
 }
 
 const noise = (x: number, y: number) => {
@@ -75,7 +82,7 @@ export function drawTitle(buffer: OptimizedBuffer, field: StartupField, size: Ti
           if (reveal > arrives - 0.18) field.text(buffer, left + x, lineTop + row, noise(row, x) > 0.5 ? '░' : '▒', field.faint, TextAttributes.NONE)
           continue
         }
-        const slant = along + row / (3 * scale) * 0.12
+        const slant = along + (row / (3 * scale)) * 0.12
         // A glint sweeps the finished letters; each one also flashes as it lands.
         const flash = reveal < 1 ? 1 - (reveal - arrives) * 8 : 0
         const shine = Math.max(0, 1 - Math.abs(slant - shineAt) * 7, flash)

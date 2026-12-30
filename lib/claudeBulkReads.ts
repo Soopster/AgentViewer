@@ -18,22 +18,24 @@ export type AgentCall = { id?: string; prompt: string; type: string; description
 
 const contentOf = (row: Entry | Row): Block[] => {
   const content = (row.message as { content?: unknown } | undefined)?.content
-  return Array.isArray(content) ? content as Block[] : []
+  return Array.isArray(content) ? (content as Block[]) : []
 }
 
 /** What a shell command's report needs to be matched to its call: not the output beside it. */
 export function shellReport(entry: Entry): Entry | null {
   const report = entry.toolUseResult as { bashEditDiff?: unknown } | undefined
   if (!report || typeof report !== 'object' || !report.bashEditDiff) return null
-  const content = contentOf(entry).filter(block => block?.type === 'tool_result').map(({ type, tool_use_id }) => ({ type, tool_use_id }))
+  const content = contentOf(entry)
+    .filter((block) => block?.type === 'tool_result')
+    .map(({ type, tool_use_id }) => ({ type, tool_use_id }))
   return { toolUseResult: { bashEditDiff: report.bashEditDiff }, message: { content } }
 }
 
 // The SDK cuts the chain on the subtype, so restoring the parent is not enough.
 export function joinCompactions<T extends Entry>(entries: T[]): T[] {
-  return entries.map(entry => entry.subtype === 'compact_boundary' && entry.logicalParentUuid
-    ? { ...entry, subtype: 'earlier_compaction', parentUuid: entry.logicalParentUuid }
-    : entry)
+  return entries.map((entry) =>
+    entry.subtype === 'compact_boundary' && entry.logicalParentUuid ? { ...entry, subtype: 'earlier_compaction', parentUuid: entry.logicalParentUuid } : entry,
+  )
 }
 
 const SHOWN_ROWS = new Set(['user', 'assistant', 'system', 'attachment', 'progress'])
@@ -52,25 +54,33 @@ function shownPart(entry: Entry): Entry | null {
  * `reports` are the shell edits of the stretch, which would otherwise take a second pass over the file.
  */
 export function stretchBefore(cursor: string) {
-  let previous: Entry[] = [], current: Entry[] = [], found = false
-  let reports: Entry[] = [], next: Entry[] = []
+  let previous: Entry[] = [],
+    current: Entry[] = [],
+    found = false
+  let reports: Entry[] = [],
+    next: Entry[] = []
   return {
     add(whole: Entry) {
       if (found) return
       const entry = shownPart(whole)
       if (!entry) return
-      if (isBoundary(entry)) { previous = current; current = []; reports = next; next = [] }
+      if (isBoundary(entry)) {
+        previous = current
+        current = []
+        reports = next
+        next = []
+      }
       current.push(entry)
       const report = shellReport(whole)
       if (report) next.push(report)
       found = entry.uuid === cursor
     },
     found: () => found,
-    reports: () => found ? reports : [],
-    rows: () => found ? joinCompactions([...previous, ...current]) : [],
-    outside: () => new Set(current.map(entry => entry.uuid)),
+    reports: () => (found ? reports : []),
+    rows: () => (found ? joinCompactions([...previous, ...current]) : []),
+    outside: () => new Set(current.map((entry) => entry.uuid)),
     /** The stretch began at a compaction, so there is another before it. */
-    before: () => found && previous[0] && isBoundary(previous[0]) ? String(previous[0].uuid) : undefined,
+    before: () => (found && previous[0] && isBoundary(previous[0]) ? String(previous[0].uuid) : undefined),
   }
 }
 const isBoundary = (entry: Entry) => entry.type === 'system' && entry.subtype === 'compact_boundary' && !entry.isSidechain
@@ -88,7 +98,7 @@ export function sinceCompaction() {
         const { preservedMessages, preservedSegment } = (entry.compactMetadata ?? {}) as Compaction
         if (Array.isArray(preservedMessages?.uuids)) {
           const carried = new Set(preservedMessages.uuids)
-          rows = rows.filter(row => carried.has(row.uuid))
+          rows = rows.filter((row) => carried.has(row.uuid))
         } else if (!preservedSegment) rows = []
       }
       rows.push(entry)
@@ -97,41 +107,57 @@ export function sinceCompaction() {
   }
 }
 
-const at = ({ dir }: Target) => dir ? { dir } : {}
+const at = ({ dir }: Target) => (dir ? { dir } : {})
 
 /** What getSessionMessages gives, one row at a time: more CPU, and a tenth of the memory for a session of 270MB. */
 async function streamMessages(target: Target, options: { includeSystemMessages?: boolean }) {
   const kept = sinceCompaction()
-  await importSessionToStore(target.sessionId, {
-    append: async (key, batch) => { if (!key.subpath) for (const entry of batch) kept.add(entry as unknown as Entry) },
-    load: async () => null,
-  }, { includeSubagents: false, ...at(target) })
-  return getSessionMessages(target.sessionId, { ...options, sessionStore: { append: async () => {}, load: async key => key.subpath ? null : kept.rows() as never } })
+  await importSessionToStore(
+    target.sessionId,
+    {
+      append: async (key, batch) => {
+        if (!key.subpath) for (const entry of batch) kept.add(entry as unknown as Entry)
+      },
+      load: async () => null,
+    },
+    { includeSubagents: false, ...at(target) },
+  )
+  return getSessionMessages(target.sessionId, {
+    ...options,
+    sessionStore: { append: async () => {}, load: async (key) => (key.subpath ? null : (kept.rows() as never)) },
+  })
 }
 let watch: (() => () => void) | undefined
 let streamAll = false
 /** For a process that can end instead of holding a whole file: `start` runs before such a read and returns what ends the watch. */
-export function watchWholeFileReads(start: () => () => void): void { watch = start }
-export function streamEveryRead(on: boolean): void { streamAll = on }
+export function watchWholeFileReads(start: () => () => void): void {
+  watch = start
+}
+export function streamEveryRead(on: boolean): void {
+  streamAll = on
+}
 
 /** The SDK holds the whole file for this at every read until ~1MB follows a compaction: 400MB for one of 270MB. */
 async function sessionMessages(target: Target, options: { includeSystemMessages?: boolean } = {}) {
   if (target.streamed || streamAll) return streamMessages(target, options)
   const done = watch?.()
-  try { return await getSessionMessages(target.sessionId, { ...options, ...at(target) }) }
-  finally { done?.() }
+  try {
+    return await getSessionMessages(target.sessionId, { ...options, ...at(target) })
+  } finally {
+    done?.()
+  }
 }
 
 /** `fill`: hands the rows to `kept` where they have not gone by yet, once the SDK names the transcript. */
 export async function earlierStretch(sessionId: string, kept: ReturnType<typeof stretchBefore>, fill?: (key: SessionKey) => Promise<void>) {
-  const load: SessionStore['load'] = async key => {
+  const load: SessionStore['load'] = async (key) => {
     if (key.subpath) return null
     await fill?.(key)
     return kept.rows() as never
   }
   const read = await getSessionMessages(sessionId, { sessionStore: { append: async () => {}, load } })
   const outside = kept.outside()
-  const messages = read.filter(message => !outside.has(message.uuid))
+  const messages = read.filter((message) => !outside.has(message.uuid))
   return { messages, before: kept.before(), reports: kept.reports() }
 }
 
@@ -147,42 +173,63 @@ export const CLAUDE_BULK_READS = {
 
   /** Null for one that could not be read. */
   subagents: ({ ids, ...target }: Target & { ids: string[] }) =>
-    Promise.all(ids.map(id => getSubagentMessages(target.sessionId, id, at(target)).catch(() => null))),
+    Promise.all(ids.map((id) => getSubagentMessages(target.sessionId, id, at(target)).catch(() => null))),
 
   async shellReports({ includeSubagents, ...target }: Target & { includeSubagents: boolean }) {
     const reports: Entry[] = []
-    await importSessionToStore(target.sessionId, {
-      append: async (_key, batch) => {
-        for (const entry of batch) { const report = shellReport(entry as unknown as Entry); if (report) reports.push(report) }
+    await importSessionToStore(
+      target.sessionId,
+      {
+        append: async (_key, batch) => {
+          for (const entry of batch) {
+            const report = shellReport(entry as unknown as Entry)
+            if (report) reports.push(report)
+          }
+        },
+        load: async () => null,
       },
-      load: async () => null,
-    }, { includeSubagents, ...at(target) })
+      { includeSubagents, ...at(target) },
+    )
     return reports
   },
 
   async earlier({ before, ...target }: Target & { before: string }) {
     const kept = stretchBefore(before)
-    await importSessionToStore(target.sessionId, {
-      append: async (key, batch) => {
-        if (!key.subpath) for (const entry of batch) kept.add(entry as unknown as Entry)
-        // The only way to end the SDK's pass, and what is left can be nearly all of the file.
-        if (kept.found()) throw new Error('found')
+    await importSessionToStore(
+      target.sessionId,
+      {
+        append: async (key, batch) => {
+          if (!key.subpath) for (const entry of batch) kept.add(entry as unknown as Entry)
+          // The only way to end the SDK's pass, and what is left can be nearly all of the file.
+          if (kept.found()) throw new Error('found')
+        },
+        load: async () => null,
       },
-      load: async () => null,
-    }, { includeSubagents: false, ...at(target) }).catch(error => { if (!kept.found()) throw error })
+      { includeSubagents: false, ...at(target) },
+    ).catch((error) => {
+      if (!kept.found()) throw error
+    })
     return earlierStretch(target.sessionId, kept)
   },
 
-  async agentCalls(target: Target) { return agentCallsOf(await sessionMessages(target) as Row[]) },
+  async agentCalls(target: Target) {
+    return agentCallsOf((await sessionMessages(target)) as Row[])
+  },
 }
 
 /** The calls that launched an agent, each with the id its answer names. */
 export function agentCallsOf(rows: Row[]): AgentCall[] {
-  const calls: AgentCall[] = [], byId = new Map<string, AgentCall>()
+  const calls: AgentCall[] = [],
+    byId = new Map<string, AgentCall>()
   const blocks = rows.flatMap(contentOf)
   for (const { type, name, id, input } of blocks) {
     if (type !== 'tool_use' || (name !== 'Agent' && name !== 'Task')) continue
-    const call = { id, prompt: typeof input?.prompt === 'string' ? input.prompt : '', type: String(input?.subagent_type ?? 'general-purpose'), description: String(input?.description ?? '') }
+    const call = {
+      id,
+      prompt: typeof input?.prompt === 'string' ? input.prompt : '',
+      type: String(input?.subagent_type ?? 'general-purpose'),
+      description: String(input?.description ?? ''),
+    }
     calls.push(call)
     if (id) byId.set(id, call)
   }

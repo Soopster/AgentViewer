@@ -6,7 +6,11 @@ import { createStore, useStore } from './store'
 const KEY = 'settings.v1'
 
 function load(): Settings {
-  try { return readSettings(platform.getSecureItem(KEY)) } catch { return readSettings(undefined) }
+  try {
+    return readSettings(platform.getSecureItem(KEY))
+  } catch {
+    return readSettings(undefined)
+  }
 }
 
 export const settings = createStore<Settings>(load())

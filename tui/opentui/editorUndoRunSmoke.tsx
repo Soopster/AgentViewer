@@ -36,7 +36,9 @@ function scriptedEditor(positions: Array<{ row: number; col: number }>): Undoabl
   let index = 0
   return {
     undos: 0,
-    get logicalCursor() { return positions[Math.min(index, positions.length - 1)]! },
+    get logicalCursor() {
+      return positions[Math.min(index, positions.length - 1)]!
+    },
     undo() {
       this.undos += 1
       index = Math.min(index + 1, positions.length - 1)
@@ -47,20 +49,27 @@ function scriptedEditor(positions: Array<{ row: number; col: number }>): Undoabl
 // Eleven characters typed on one line unwind in one press.
 const run = scriptedEditor(Array.from({ length: 12 }, (_, step) => ({ row: 4, col: 11 - step })))
 const runResult = undoTypingRun(run)
-assert(runResult.steps === 11 && runResult.coalesced,
-  `A typing run must unwind together: ${JSON.stringify(runResult)}`)
+assert(runResult.steps === 11 && runResult.coalesced, `A typing run must unwind together: ${JSON.stringify(runResult)}`)
 
 // A newline in the middle stops it: the run before the newline is a separate
 // press, which is what makes undo predictable rather than greedy.
 const acrossLines = scriptedEditor([
-  { row: 5, col: 3 }, { row: 5, col: 2 }, { row: 5, col: 1 }, { row: 4, col: 20 }, { row: 4, col: 19 },
+  { row: 5, col: 3 },
+  { row: 5, col: 2 },
+  { row: 5, col: 1 },
+  { row: 4, col: 20 },
+  { row: 4, col: 19 },
 ])
 const acrossResult = undoTypingRun(acrossLines)
 assert(acrossResult.steps === 3, `A run must stop at a line boundary: ${JSON.stringify(acrossResult)}`)
 
 // A single non-typing edit — a paste, a formatting rewrite, a multi-cursor
 // change — is one step on its own.
-const paste = scriptedEditor([{ row: 2, col: 40 }, { row: 2, col: 0 }, { row: 2, col: 0 }])
+const paste = scriptedEditor([
+  { row: 2, col: 40 },
+  { row: 2, col: 0 },
+  { row: 2, col: 0 },
+])
 assert(undoTypingRun(paste).steps === 1, 'A multi-character edit must undo as one step')
 
 // An exhausted history stops rather than spinning.
@@ -84,19 +93,44 @@ let syntaxStyle!: SyntaxStyle
 try {
   await writeFile(filePath, 'start\n', 'utf8')
 
-  const setup = await testRenderWithSyntaxStyle(syntaxStyleDefinitions, (style) => { syntaxStyle = style; return (<EditorPopover cwd={cwd} initialPath={filePath} theme={DARK_THEME} width={100} height={26}
-      syntaxStyle={syntaxStyle} onClose={() => {}} onKeyHandlerReady={(handler) => { keyHandler = handler }}
-      onNotice={() => {}} onClipboardRead={async () => ''} onClipboardWrite={async () => {}} />) },
+  const setup = await testRenderWithSyntaxStyle(
+    syntaxStyleDefinitions,
+    (style) => {
+      syntaxStyle = style
+      return (
+        <EditorPopover
+          cwd={cwd}
+          initialPath={filePath}
+          theme={DARK_THEME}
+          width={100}
+          height={26}
+          syntaxStyle={syntaxStyle}
+          onClose={() => {}}
+          onKeyHandlerReady={(handler) => {
+            keyHandler = handler
+          }}
+          onNotice={() => {}}
+          onClipboardRead={async () => ''}
+          onClipboardWrite={async () => {}}
+        />
+      )
+    },
     { width: 100, height: 26 },
   )
   const settle = async (ms = 300) => {
-    await act(async () => { await new Promise((resolve) => setTimeout(resolve, ms)) })
-    await act(async () => { await setup.flush() })
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, ms))
+    })
+    await act(async () => {
+      await setup.flush()
+    })
   }
   const press = async (key: EditorKeyEvent) => {
     const handler = keyHandler as ((key: EditorKeyEvent) => boolean) | null
     assert(handler, 'The editor never published a key handler')
-    await act(async () => { handler(key) })
+    await act(async () => {
+      handler(key)
+    })
     await settle(200)
   }
 
@@ -104,17 +138,20 @@ try {
     await settle(1_200)
     await settle(1_200)
     const editor = setup.renderer.root.findDescendantById('project-editor-textarea') as TextareaRenderable
-    await act(async () => { editor.gotoLine(0) })
+    await act(async () => {
+      editor.gotoLine(0)
+    })
     await settle(200)
 
-    await act(async () => { setup.mockInput.typeText('hello world') })
+    await act(async () => {
+      setup.mockInput.typeText('hello world')
+    })
     await settle(400)
     assert(editor.plainText.startsWith('hello world'), `Typing did not land: ${JSON.stringify(editor.plainText)}`)
 
     // One press, not eleven.
     await press({ name: 'z', ctrl: true, sequence: '' } as EditorKeyEvent)
-    assert(editor.plainText === 'start\n',
-      `One undo must take back the whole typed run: ${JSON.stringify(editor.plainText)}`)
+    assert(editor.plainText === 'start\n', `One undo must take back the whole typed run: ${JSON.stringify(editor.plainText)}`)
 
     // Redo still works, and puts the run back.
     await press({ name: 'z', ctrl: true, shift: true, sequence: '' } as EditorKeyEvent)
@@ -124,24 +161,30 @@ try {
     // one-column test read as a paste and undid one character per press.
     await press({ name: 'z', ctrl: true, sequence: '' } as EditorKeyEvent)
     assert(editor.plainText === 'start\n', `Undo did not reset: ${JSON.stringify(editor.plainText)}`)
-    await act(async () => { editor.gotoLine(0) })
+    await act(async () => {
+      editor.gotoLine(0)
+    })
     await settle(200)
-    await act(async () => { setup.mockInput.typeText('a中文é日b') })
+    await act(async () => {
+      setup.mockInput.typeText('a中文é日b')
+    })
     await settle(400)
     const text = (): string => editor.plainText
     assert(text().startsWith('a中文é日b'), `Wide typing did not land: ${JSON.stringify(editor.plainText)}`)
     await press({ name: 'z', ctrl: true, sequence: '' } as EditorKeyEvent)
-    assert(editor.plainText === 'start\n',
-      `One undo must take back a run of wide characters: ${JSON.stringify(editor.plainText)}`)
+    assert(editor.plainText === 'start\n', `One undo must take back a run of wide characters: ${JSON.stringify(editor.plainText)}`)
 
     // A paste right after typing is still its own step.
-    await act(async () => { setup.mockInput.typeText('ab') })
+    await act(async () => {
+      setup.mockInput.typeText('ab')
+    })
     await settle(300)
-    await act(async () => { editor.insertText('中文') })
+    await act(async () => {
+      editor.insertText('中文')
+    })
     await settle(300)
     await press({ name: 'z', ctrl: true, sequence: '' } as EditorKeyEvent)
-    assert(text().startsWith('ab') && !text().startsWith('ab中'),
-      `Undo after a paste must take back the paste alone: ${JSON.stringify(editor.plainText)}`)
+    assert(text().startsWith('ab') && !text().startsWith('ab中'), `Undo after a paste must take back the paste alone: ${JSON.stringify(editor.plainText)}`)
 
     console.log('Editor undo-run smoke passed (a typed run undoes in one press, wide characters included)')
     await settle(300)

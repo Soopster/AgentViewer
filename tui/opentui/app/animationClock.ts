@@ -14,7 +14,7 @@ function schedule(): void {
   if (timer !== undefined) clearTimeout(timer)
   timer = undefined
   if (!beats.size) return
-  const due = Math.min(...[...beats.values()].map(beat => beat.due))
+  const due = Math.min(...[...beats.values()].map((beat) => beat.due))
   timer = setTimeout(tick, Math.max(0, due - performance.now()))
 }
 
@@ -36,7 +36,7 @@ const nextDue = (period: number, after: number): number => (Math.floor(after / p
 
 export function subscribeAnimationBeat(period: number, listener: () => void): () => void {
   let beat = beats.get(period)
-  if (!beat) beats.set(period, beat = { period, count: 0, due: nextDue(period, performance.now()), listeners: new Set() })
+  if (!beat) beats.set(period, (beat = { period, count: 0, due: nextDue(period, performance.now()), listeners: new Set() }))
   beat.listeners.add(listener)
   schedule()
   return () => {

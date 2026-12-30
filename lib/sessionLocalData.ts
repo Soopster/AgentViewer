@@ -16,7 +16,13 @@ export async function removeSessionLocalData(provider: AgentProvider, sessionId:
     recap: async () => (await import('./sessionRecapStore')).removeSessionRecap(target),
     'inbox state': async () => (await import('./sessionInbox')).removeSessionInboxState(provider, sessionId, providerInstanceId),
   }
-  await Promise.all(Object.entries(removals).map(async ([name, remove]) => {
-    try { await remove() } catch (error) { console.error(`[session-delete] Failed to remove ${name}:`, error) }
-  }))
+  await Promise.all(
+    Object.entries(removals).map(async ([name, remove]) => {
+      try {
+        await remove()
+      } catch (error) {
+        console.error(`[session-delete] Failed to remove ${name}:`, error)
+      }
+    }),
+  )
 }

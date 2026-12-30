@@ -18,7 +18,7 @@ export function workflowPreviewLines(preview: InteractiveWorkflowPreview): strin
     `Verification gate: ${recipe.gateCommand ?? 'none'}`,
     `Acceptance: ${recipe.acceptanceContract ? JSON.stringify(recipe.acceptanceContract) : 'run objective'}`,
     `Budget: ${recipe.budget ? JSON.stringify(recipe.budget) : 'no recipe limit'}`,
-    ...preview.tasks.flatMap(task => [
+    ...preview.tasks.flatMap((task) => [
       `${task.id} · ${task.phase} · ${task.title}`,
       `  ${task.targetRole} / ${task.seat} · ${task.requestedProvider ?? 'chat provider'}${task.requestedModel ? ` / ${task.requestedModel}` : ''}${task.requestedEffort ? ` / ${task.requestedEffort}` : ''}`,
       `  Write paths: ${task.paths.join(', ') || 'none specified'}`,

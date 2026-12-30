@@ -5,7 +5,8 @@ export const MATT_CONTEXT_TAG = 'matt_skills_context'
 /** Upstream's router: it names the skill or flow that fits. */
 export const MATT_DEFAULT_SKILL = 'ask-matt'
 export const MATT_SETUP_SKILL = 'setup-matt-pocock-skills'
-export const MATT_USAGE = 'Usage: /matt <what you are doing> to be pointed at a skill, or /matt /<skill> <task> (for example /matt /grill-with-docs a new export feature). The Matt Pocock skills panel lists them.'
+export const MATT_USAGE =
+  'Usage: /matt <what you are doing> to be pointed at a skill, or /matt /<skill> <task> (for example /matt /grill-with-docs a new export feature). The Matt Pocock skills panel lists them.'
 
 /** null when the message is not a /matt command. */
 export const parseMattCommand = (message: string, skills: readonly string[]) =>

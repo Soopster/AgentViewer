@@ -13,14 +13,37 @@ import { type RemoteCoordinatorTarget } from '../../../../lib/tui/remoteCoordina
 
 /** Returns true when one of these branches handled the key. */
 export function handleModalDialogKeys({
-  exitConfirmOpen, key, handled, confirmExit, cancelExit, worktreeConfirm, worktreeModalOpen, worktreeKeyHandlerRef,
+  exitConfirmOpen,
+  key,
+  handled,
+  confirmExit,
+  cancelExit,
+  worktreeConfirm,
+  worktreeModalOpen,
+  worktreeKeyHandlerRef,
   remoteCoordinatorTarget,
-  remoteCoordinatorKeyHandlerRef, teammatesModalOpen, teammatesKeyHandlerRef, searchMode,
-  setSearchMode, sessionSearchMode, setSessionSearchMode, setSessionSearchQuery, fileHistoryPath,
-  fileHistoryKeyHandlerRef, contextMenu,
-  contextMenuKeyHandlerRef, windowSwitcherOpen, windowSwitcherKeyRef, windowBroadcastOpen,
-  windowBroadcastKeyRef, windowPickerOpen, windowPickerKeyHandlerRef, pluginOverlay,
-  pluginOverlayKeyHandlerRef, folderPickerForNewSession, folderPickerKeyHandlerRef,
+  remoteCoordinatorKeyHandlerRef,
+  teammatesModalOpen,
+  teammatesKeyHandlerRef,
+  searchMode,
+  setSearchMode,
+  sessionSearchMode,
+  setSessionSearchMode,
+  setSessionSearchQuery,
+  fileHistoryPath,
+  fileHistoryKeyHandlerRef,
+  contextMenu,
+  contextMenuKeyHandlerRef,
+  windowSwitcherOpen,
+  windowSwitcherKeyRef,
+  windowBroadcastOpen,
+  windowBroadcastKeyRef,
+  windowPickerOpen,
+  windowPickerKeyHandlerRef,
+  pluginOverlay,
+  pluginOverlayKeyHandlerRef,
+  folderPickerForNewSession,
+  folderPickerKeyHandlerRef,
 }: {
   exitConfirmOpen: boolean
   key: KeyEvent
@@ -31,119 +54,127 @@ export function handleModalDialogKeys({
   worktreeModalOpen: boolean
   worktreeKeyHandlerRef: React.RefObject<((key: { name: string; ctrl: boolean; shift: boolean; sequence: string }) => boolean | void) | null>
   remoteCoordinatorTarget: RemoteCoordinatorTarget | null
-  remoteCoordinatorKeyHandlerRef: React.RefObject<((key: { name: string; ctrl: boolean; shift: boolean; sequence: string; }) => void) | null>
+  remoteCoordinatorKeyHandlerRef: React.RefObject<((key: { name: string; ctrl: boolean; shift: boolean; sequence: string }) => void) | null>
   teammatesModalOpen: boolean
-  teammatesKeyHandlerRef: React.RefObject<((key: { name: string; ctrl: boolean; shift: boolean; sequence: string; }) => void) | null>
+  teammatesKeyHandlerRef: React.RefObject<((key: { name: string; ctrl: boolean; shift: boolean; sequence: string }) => void) | null>
   searchMode: boolean
   setSearchMode: React.Dispatch<React.SetStateAction<boolean>>
   sessionSearchMode: boolean
   setSessionSearchMode: React.Dispatch<React.SetStateAction<boolean>>
   setSessionSearchQuery: React.Dispatch<React.SetStateAction<string>>
   fileHistoryPath: string | null
-  fileHistoryKeyHandlerRef: React.RefObject<((key: { name: string; ctrl: boolean; shift: boolean; sequence: string; }) => boolean | void) | null>
-  contextMenu: { x: number; y: number; title: string; items: ContextMenuItem[]; } | null
-  contextMenuKeyHandlerRef: React.RefObject<((key: { name: string; ctrl: boolean; shift: boolean; sequence: string; }) => void) | null>
+  fileHistoryKeyHandlerRef: React.RefObject<((key: { name: string; ctrl: boolean; shift: boolean; sequence: string }) => boolean | void) | null>
+  contextMenu: { x: number; y: number; title: string; items: ContextMenuItem[] } | null
+  contextMenuKeyHandlerRef: React.RefObject<((key: { name: string; ctrl: boolean; shift: boolean; sequence: string }) => void) | null>
   windowSwitcherOpen: boolean
-  windowSwitcherKeyRef: React.RefObject<((key: { name: string; ctrl: boolean; shift: boolean; sequence: string; }) => boolean) | null>
+  windowSwitcherKeyRef: React.RefObject<((key: { name: string; ctrl: boolean; shift: boolean; sequence: string }) => boolean) | null>
   windowBroadcastOpen: boolean
-  windowBroadcastKeyRef: React.RefObject<((key: { name: string; ctrl: boolean; shift: boolean; sequence: string; }) => boolean) | null>
+  windowBroadcastKeyRef: React.RefObject<((key: { name: string; ctrl: boolean; shift: boolean; sequence: string }) => boolean) | null>
   windowPickerOpen: boolean
-  windowPickerKeyHandlerRef: React.RefObject<((key: { name: string; ctrl: boolean; shift: boolean; sequence: string; }) => boolean) | null>
+  windowPickerKeyHandlerRef: React.RefObject<((key: { name: string; ctrl: boolean; shift: boolean; sequence: string }) => boolean) | null>
   pluginOverlay: PluginSurfaceId | null
-  pluginOverlayKeyHandlerRef: React.RefObject<((key: { name: string; ctrl: boolean; shift: boolean; sequence: string; }) => boolean | void) | null>
+  pluginOverlayKeyHandlerRef: React.RefObject<((key: { name: string; ctrl: boolean; shift: boolean; sequence: string }) => boolean | void) | null>
   folderPickerForNewSession: boolean
-  folderPickerKeyHandlerRef: React.RefObject<((key: { name: string; ctrl: boolean; shift: boolean; sequence: string; }) => boolean | void) | null>
+  folderPickerKeyHandlerRef: React.RefObject<((key: { name: string; ctrl: boolean; shift: boolean; sequence: string }) => boolean | void) | null>
 }): boolean {
-    if (exitConfirmOpen) {
-      if (key.name === 'return' || key.name === 'y') {
-        handled(confirmExit)
-        return true
-      }
-      if (key.name === 'escape' || key.name === 'n') {
-        handled(cancelExit)
-        return true
-      }
-      handled(() => {})
+  if (exitConfirmOpen) {
+    if (key.name === 'return' || key.name === 'y') {
+      handled(confirmExit)
       return true
     }
+    if (key.name === 'escape' || key.name === 'n') {
+      handled(cancelExit)
+      return true
+    }
+    handled(() => {})
+    return true
+  }
 
-    // The worktree dialogs are the worktree-tasks plugin's; a confirmation swallows every key, the name prompt only its own.
-    if (worktreeConfirm) {
-      worktreeKeyHandlerRef.current?.(key)
-      handled(() => {})
-      return true
-    }
+  // The worktree dialogs are the worktree-tasks plugin's; a confirmation swallows every key, the name prompt only its own.
+  if (worktreeConfirm) {
+    worktreeKeyHandlerRef.current?.(key)
+    handled(() => {})
+    return true
+  }
 
-    if (worktreeModalOpen) {
-      if (worktreeKeyHandlerRef.current?.(key) === true) handled(() => {})
-      // Other keys fall through to the focused name input.
-      return true
-    }
+  if (worktreeModalOpen) {
+    if (worktreeKeyHandlerRef.current?.(key) === true) handled(() => {})
+    // Other keys fall through to the focused name input.
+    return true
+  }
 
-    if (remoteCoordinatorTarget) {
-      handled(() => { remoteCoordinatorKeyHandlerRef.current?.(key) })
-      return true
-    }
+  if (remoteCoordinatorTarget) {
+    handled(() => {
+      remoteCoordinatorKeyHandlerRef.current?.(key)
+    })
+    return true
+  }
 
-    if (teammatesModalOpen) {
-      handled(() => { teammatesKeyHandlerRef.current?.(key) })
-      return true
-    }
+  if (teammatesModalOpen) {
+    handled(() => {
+      teammatesKeyHandlerRef.current?.(key)
+    })
+    return true
+  }
 
-    if (searchMode) {
-      if (key.name === 'escape') {
-        handled(() => {
-          setSearchMode(false)
-        })
-      }
-      return true
+  if (searchMode) {
+    if (key.name === 'escape') {
+      handled(() => {
+        setSearchMode(false)
+      })
     }
+    return true
+  }
 
-    if (sessionSearchMode) {
-      if (key.name === 'escape') {
-        handled(() => {
-          setSessionSearchMode(false)
-          setSessionSearchQuery('')
-          // The Coordinator tab's search shares the mode and the keys, and Esc clears it the same way.
-          setCoordinatorQuery('')
-        })
-      }
-      return true
+  if (sessionSearchMode) {
+    if (key.name === 'escape') {
+      handled(() => {
+        setSessionSearchMode(false)
+        setSessionSearchQuery('')
+        // The Coordinator tab's search shares the mode and the keys, and Esc clears it the same way.
+        setCoordinatorQuery('')
+      })
     }
+    return true
+  }
 
-    if (fileHistoryPath) {
-      handled(() => { fileHistoryKeyHandlerRef.current?.(key) })
-      return true
-    }
+  if (fileHistoryPath) {
+    handled(() => {
+      fileHistoryKeyHandlerRef.current?.(key)
+    })
+    return true
+  }
 
-    if (contextMenu) {
-      handled(() => { contextMenuKeyHandlerRef.current?.(key) })
-      return true
-    }
+  if (contextMenu) {
+    handled(() => {
+      contextMenuKeyHandlerRef.current?.(key)
+    })
+    return true
+  }
 
-    if (windowSwitcherOpen) {
-      if (windowSwitcherKeyRef.current?.(key) !== false) handled(() => {})
-      return true
-    }
-    if (windowBroadcastOpen) {
-      if (windowBroadcastKeyRef.current?.(key) !== false) handled(() => {})
-      return true
-    }
-    if (windowPickerOpen) {
-      if (windowPickerKeyHandlerRef.current?.(key) !== false) handled(() => {})
-      return true
-    }
+  if (windowSwitcherOpen) {
+    if (windowSwitcherKeyRef.current?.(key) !== false) handled(() => {})
+    return true
+  }
+  if (windowBroadcastOpen) {
+    if (windowBroadcastKeyRef.current?.(key) !== false) handled(() => {})
+    return true
+  }
+  if (windowPickerOpen) {
+    if (windowPickerKeyHandlerRef.current?.(key) !== false) handled(() => {})
+    return true
+  }
 
-    // A plugin overlay (Git, Analytics) owns the keys while it is up; a key its
-    // view declines (returns false) is left unhandled.
-    if (pluginOverlay) {
-      if (pluginOverlayKeyHandlerRef.current?.(key) !== false) handled(() => {})
-      return true
-    }
+  // A plugin overlay (Git, Analytics) owns the keys while it is up; a key its
+  // view declines (returns false) is left unhandled.
+  if (pluginOverlay) {
+    if (pluginOverlayKeyHandlerRef.current?.(key) !== false) handled(() => {})
+    return true
+  }
 
-    if (folderPickerForNewSession) {
-      if (folderPickerKeyHandlerRef.current?.(key) !== false) handled(() => {})
-      return true
-    }
+  if (folderPickerForNewSession) {
+    if (folderPickerKeyHandlerRef.current?.(key) !== false) handled(() => {})
+    return true
+  }
   return false
 }

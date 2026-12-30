@@ -17,25 +17,44 @@ export function usePinnedSessionDetail(session: Session | null, density: TuiDens
   const owner = JSON.stringify([key, density, showToolCalls])
   type State = { owner: string; detail: TuiSessionDetail | null; status: 'loading' | 'ready' | 'error' | 'gone' }
   const initial = (): State => {
-    const detail = visible && session ? loader.peek(session, density, showToolCalls)?.detail ?? null : null
+    const detail = visible && session ? (loader.peek(session, density, showToolCalls)?.detail ?? null) : null
     return { owner, detail, status: !session ? 'gone' : detail ? 'ready' : 'loading' }
   }
   const [state, setState] = useState<State>(initial)
   const latest = useStableEvent(() => session)
   useEffect(() => {
-    if (!session || !key) { setState({ owner, detail: null, status: 'gone' }); return }
+    if (!session || !key) {
+      setState({ owner, detail: null, status: 'gone' })
+      return
+    }
     setState(initial())
     if (!visible) return
     let cancelled = false
     const release = loader.observe({
-      session, density, tools: showToolCalls,
-      revision: () => { const current = latest(); return current ? sessionTranscriptUpdatedAt(current) : undefined },
-      active: () => false, priority: () => 1, shouldYield,
-      onDetail: detail => { if (!cancelled) setState(previous => previous.owner === owner && previous.detail === detail && previous.status === 'ready' ? previous : { owner, detail, status: 'ready' }) },
-      onError: () => { if (!cancelled) setState(previous => ({ ...previous, owner, status: 'error' })) },
+      session,
+      density,
+      tools: showToolCalls,
+      revision: () => {
+        const current = latest()
+        return current ? sessionTranscriptUpdatedAt(current) : undefined
+      },
+      active: () => false,
+      priority: () => 1,
+      shouldYield,
+      onDetail: (detail) => {
+        if (!cancelled)
+          setState((previous) =>
+            previous.owner === owner && previous.detail === detail && previous.status === 'ready' ? previous : { owner, detail, status: 'ready' },
+          )
+      },
+      onError: () => {
+        if (!cancelled) setState((previous) => ({ ...previous, owner, status: 'error' }))
+      },
     })
-    return () => { cancelled = true; release() }
+    return () => {
+      cancelled = true
+      release()
+    }
   }, [owner, density, showToolCalls, loader, visible, shouldYield, latest])
   return state.owner === owner ? state : initial()
 }
-

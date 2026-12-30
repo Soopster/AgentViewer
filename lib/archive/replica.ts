@@ -10,26 +10,49 @@ import type { ArchiveRecord } from './types'
 
 const TABLE = 'brumby_sessions'
 const COLUMNS: [name: string, pg: string, clickhouse: string, of: (row: SessionRow) => string | number | null][] = [
-  ['provider', 'text', 'String', (r) => r.provider], ['session_id', 'text', 'String', (r) => r.sessionId], ['project', 'text', 'Nullable(String)', (r) => r.project],
-  ['started_at', 'timestamptz', 'Nullable(String)', (r) => r.startedAt], ['ended_at', 'timestamptz', 'Nullable(String)', (r) => r.endedAt],
-  ['prompts', 'integer', 'UInt32', (r) => r.prompts], ['replies', 'integer', 'UInt32', (r) => r.replies], ['tool_calls', 'integer', 'UInt32', (r) => r.toolCalls], ['tool_failures', 'integer', 'UInt32', (r) => r.toolFailures],
-  ['outcome', 'text', 'String', (r) => r.outcome], ['health_grade', 'text', 'Nullable(String)', (r) => r.healthGrade], ['models', 'text', 'String', (r) => r.models.join(',')],
-  ['input_tokens', 'bigint', 'UInt64', (r) => r.inputTokens], ['output_tokens', 'bigint', 'UInt64', (r) => r.outputTokens], ['cache_read_tokens', 'bigint', 'UInt64', (r) => r.cacheReadTokens], ['cache_write_tokens', 'bigint', 'UInt64', (r) => r.cacheWriteTokens],
-  ['cost_usd', 'double precision', 'Float64', (r) => r.costUsd], ['secret_findings', 'integer', 'UInt32', (r) => r.secretFindings],
+  ['provider', 'text', 'String', (r) => r.provider],
+  ['session_id', 'text', 'String', (r) => r.sessionId],
+  ['project', 'text', 'Nullable(String)', (r) => r.project],
+  ['started_at', 'timestamptz', 'Nullable(String)', (r) => r.startedAt],
+  ['ended_at', 'timestamptz', 'Nullable(String)', (r) => r.endedAt],
+  ['prompts', 'integer', 'UInt32', (r) => r.prompts],
+  ['replies', 'integer', 'UInt32', (r) => r.replies],
+  ['tool_calls', 'integer', 'UInt32', (r) => r.toolCalls],
+  ['tool_failures', 'integer', 'UInt32', (r) => r.toolFailures],
+  ['outcome', 'text', 'String', (r) => r.outcome],
+  ['health_grade', 'text', 'Nullable(String)', (r) => r.healthGrade],
+  ['models', 'text', 'String', (r) => r.models.join(',')],
+  ['input_tokens', 'bigint', 'UInt64', (r) => r.inputTokens],
+  ['output_tokens', 'bigint', 'UInt64', (r) => r.outputTokens],
+  ['cache_read_tokens', 'bigint', 'UInt64', (r) => r.cacheReadTokens],
+  ['cache_write_tokens', 'bigint', 'UInt64', (r) => r.cacheWriteTokens],
+  ['cost_usd', 'double precision', 'Float64', (r) => r.costUsd],
+  ['secret_findings', 'integer', 'UInt32', (r) => r.secretFindings],
 ]
 const names = ['machine', ...COLUMNS.map(([name]) => name)]
-const values = (record: ArchiveRecord, machine: string) => { const row = sessionRow(record); return [machine, ...COLUMNS.map(([, , , of]) => of(row))] }
+const values = (record: ArchiveRecord, machine: string) => {
+  const row = sessionRow(record)
+  return [machine, ...COLUMNS.map(([, , , of]) => of(row))]
+}
 
-const literal = (value: string | number | null) => value === null ? 'NULL' : typeof value === 'number' ? String(Number.isFinite(value) ? value : 0) : `'${value.replaceAll('\u0000', '').replaceAll("'", "''")}'`
+const literal = (value: string | number | null) =>
+  value === null ? 'NULL' : typeof value === 'number' ? String(Number.isFinite(value) ? value : 0) : `'${value.replaceAll('\u0000', '').replaceAll("'", "''")}'`
 
 export function postgresSql(records: ArchiveRecord[], machine = hostname()): string {
-  const update = names.filter((name) => !['machine', 'provider', 'session_id'].includes(name)).map((name) => `${name} = excluded.${name}`).join(', ')
+  const update = names
+    .filter((name) => !['machine', 'provider', 'session_id'].includes(name))
+    .map((name) => `${name} = excluded.${name}`)
+    .join(', ')
   return [
     'SET standard_conforming_strings = on;',
     'BEGIN;',
     `CREATE TABLE IF NOT EXISTS ${TABLE} (machine text, ${COLUMNS.map(([name, type]) => `${name} ${type}`).join(', ')}, PRIMARY KEY (machine, provider, session_id));`,
-    ...records.map((record) => `INSERT INTO ${TABLE} (${names.join(', ')}) VALUES (${values(record, machine).map(literal).join(', ')}) ON CONFLICT (machine, provider, session_id) DO UPDATE SET ${update};`),
-    'COMMIT;', '',
+    ...records.map(
+      (record) =>
+        `INSERT INTO ${TABLE} (${names.join(', ')}) VALUES (${values(record, machine).map(literal).join(', ')}) ON CONFLICT (machine, provider, session_id) DO UPDATE SET ${update};`,
+    ),
+    'COMMIT;',
+    '',
   ].join('\n')
 }
 
@@ -46,8 +69,12 @@ export function postgresRecordsSql(records: ArchiveRecord[], machine = hostname(
     'SET standard_conforming_strings = on;',
     'BEGIN;',
     `CREATE TABLE IF NOT EXISTS ${RECORDS} (machine text, key text, record jsonb, PRIMARY KEY (machine, key));`,
-    ...records.map((record) => `INSERT INTO ${RECORDS} VALUES (${literal(machine)}, ${literal(record.key)}, ${literal(JSON.stringify(record).replaceAll('\\u0000', ''))}) ON CONFLICT (machine, key) DO UPDATE SET record = excluded.record;`),
-    'COMMIT;', '',
+    ...records.map(
+      (record) =>
+        `INSERT INTO ${RECORDS} VALUES (${literal(machine)}, ${literal(record.key)}, ${literal(JSON.stringify(record).replaceAll('\\u0000', ''))}) ON CONFLICT (machine, key) DO UPDATE SET record = excluded.record;`,
+    ),
+    'COMMIT;',
+    '',
   ].join('\n')
 }
 
@@ -58,10 +85,14 @@ function psql(url: string, args: string[], input = ''): Promise<string> {
     let output = ''
     let errors = ''
     child.stdout.setEncoding('utf8')
-    child.stdout.on('data', (chunk) => { output += chunk })
-    child.stderr.on('data', (chunk) => { errors += chunk })
+    child.stdout.on('data', (chunk) => {
+      output += chunk
+    })
+    child.stderr.on('data', (chunk) => {
+      errors += chunk
+    })
     child.on('error', () => reject(new Error('PostgreSQL needs psql on PATH.')))
-    child.on('close', (code) => code === 0 ? resolve(output) : reject(new Error(errors.trim() || `psql exited ${code}`)))
+    child.on('close', (code) => (code === 0 ? resolve(output) : reject(new Error(errors.trim() || `psql exited ${code}`))))
     child.stdin.on('error', () => {})
     child.stdin.end(input)
   })
@@ -73,7 +104,10 @@ export async function pushPostgresRecords(url: string, records: ArchiveRecord[])
 
 export async function readPostgresRecords(url: string): Promise<ArchiveRecord[]> {
   const output = await psql(url, ['-At', '-c', `SELECT record FROM ${RECORDS}`])
-  return output.split('\n').filter(Boolean).map((line) => JSON.parse(line) as ArchiveRecord)
+  return output
+    .split('\n')
+    .filter(Boolean)
+    .map((line) => JSON.parse(line) as ArchiveRecord)
 }
 
 const TRANSCRIPTS = 'brumby_transcripts'
@@ -83,11 +117,21 @@ export type SharedChat = { id: string; source: string; title: string; updatedAt:
 export function sharedChat(record: ArchiveRecord, messages: SessionMessage[]): SharedChat {
   return {
     id: createHash('sha1').update(`${hostname()}:${record.key}`).digest('hex').slice(0, 20),
-    source: record.provider, title: redactText(record.title).text, updatedAt: record.modified,
+    source: record.provider,
+    title: redactText(record.title).text,
+    updatedAt: record.modified,
     messages: messages.flatMap((message) => {
       if (message.type !== 'user' && message.type !== 'assistant') return []
       const content = (message.message as { content?: unknown })?.content
-      const text = typeof content === 'string' ? content : Array.isArray(content) ? content.filter((block) => block?.type === 'text').map((block) => block.text).join('\n') : ''
+      const text =
+        typeof content === 'string'
+          ? content
+          : Array.isArray(content)
+            ? content
+                .filter((block) => block?.type === 'text')
+                .map((block) => block.text)
+                .join('\n')
+            : ''
       return text.trim() ? [{ role: message.type, text: redactText(text).text.slice(0, 20_000), at: Date.parse(message.timestamp ?? '') || 0 }] : []
     }),
   }
@@ -98,8 +142,12 @@ export function postgresTranscriptSql(chats: SharedChat[], machine = hostname())
     'SET standard_conforming_strings = on;',
     'BEGIN;',
     `CREATE TABLE IF NOT EXISTS ${TRANSCRIPTS} (machine text, id text, updated bigint, chat jsonb, PRIMARY KEY (machine, id));`,
-    ...chats.map((chat) => `INSERT INTO ${TRANSCRIPTS} VALUES (${literal(machine)}, ${literal(chat.id)}, ${Math.round(chat.updatedAt) || 0}, ${literal(JSON.stringify(chat).replaceAll('\\u0000', ''))}) ON CONFLICT (machine, id) DO UPDATE SET updated = excluded.updated, chat = excluded.chat;`),
-    'COMMIT;', '',
+    ...chats.map(
+      (chat) =>
+        `INSERT INTO ${TRANSCRIPTS} VALUES (${literal(machine)}, ${literal(chat.id)}, ${Math.round(chat.updatedAt) || 0}, ${literal(JSON.stringify(chat).replaceAll('\\u0000', ''))}) ON CONFLICT (machine, id) DO UPDATE SET updated = excluded.updated, chat = excluded.chat;`,
+    ),
+    'COMMIT;',
+    '',
   ].join('\n')
 }
 
@@ -113,7 +161,10 @@ export async function readPostgresTranscripts(url: string, limit = 1000): Promis
     if (/does not exist/.test(error.message)) return ''
     throw error
   })
-  return output.split('\n').filter(Boolean).map((line) => JSON.parse(line) as SharedChat)
+  return output
+    .split('\n')
+    .filter(Boolean)
+    .map((line) => JSON.parse(line) as SharedChat)
 }
 
 export async function pushClickHouse(url: string, records: ArchiveRecord[]): Promise<void> {
@@ -130,7 +181,12 @@ export async function pushClickHouse(url: string, records: ArchiveRecord[]): Pro
     const response = await fetch(target, { method: 'POST', headers, body: body ?? '', signal: AbortSignal.timeout(120_000) })
     if (!response.ok) throw new Error(`ClickHouse answered ${response.status}: ${(await response.text()).slice(0, 200)}`)
   }
-  await query(`CREATE TABLE IF NOT EXISTS ${TABLE} (machine String, ${COLUMNS.map(([name, , type]) => `${name} ${type}`).join(', ')}) ENGINE = ReplacingMergeTree ORDER BY (machine, provider, session_id)`)
+  await query(
+    `CREATE TABLE IF NOT EXISTS ${TABLE} (machine String, ${COLUMNS.map(([name, , type]) => `${name} ${type}`).join(', ')}) ENGINE = ReplacingMergeTree ORDER BY (machine, provider, session_id)`,
+  )
   const machine = hostname()
-  await query(`INSERT INTO ${TABLE} FORMAT JSONEachRow`, records.map((record) => JSON.stringify(Object.fromEntries(values(record, machine).map((value, at) => [names[at], value])))).join('\n'))
+  await query(
+    `INSERT INTO ${TABLE} FORMAT JSONEachRow`,
+    records.map((record) => JSON.stringify(Object.fromEntries(values(record, machine).map((value, at) => [names[at], value])))).join('\n'),
+  )
 }

@@ -16,7 +16,14 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  const body = await request.json().catch(() => ({})) as { operation?: unknown; input?: unknown; app?: unknown; pluginId?: unknown; commandId?: unknown; target?: { session?: unknown; cwd?: unknown } }
+  const body = (await request.json().catch(() => ({}))) as {
+    operation?: unknown
+    input?: unknown
+    app?: unknown
+    pluginId?: unknown
+    commandId?: unknown
+    target?: { session?: unknown; cwd?: unknown }
+  }
   if (body.operation === 'widgets') {
     applyPluginSettings(readPluginSettingsFile())
     const { readLocalPluginWidgets } = await import('@/lib/plugins/localPluginRuntime')
@@ -26,14 +33,30 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'pluginId and commandId are required' }, { status: 400 })
   }
   const rawSession = body.target?.session as { sessionId?: unknown; provider?: unknown; providerInstanceId?: unknown } | null | undefined
-  const session = rawSession && typeof rawSession.sessionId === 'string' && isAgentProvider(rawSession.provider)
-    ? { sessionId: rawSession.sessionId, provider: rawSession.provider, ...(typeof rawSession.providerInstanceId === 'string' ? { providerInstanceId: rawSession.providerInstanceId } : {}) }
-    : null
+  const session =
+    rawSession && typeof rawSession.sessionId === 'string' && isAgentProvider(rawSession.provider)
+      ? {
+          sessionId: rawSession.sessionId,
+          provider: rawSession.provider,
+          ...(typeof rawSession.providerInstanceId === 'string' ? { providerInstanceId: rawSession.providerInstanceId } : {}),
+        }
+      : null
   const cwd = typeof body.target?.cwd === 'string' ? body.target.cwd : null
   applyPluginSettings(readPluginSettingsFile())
   try {
     const { runLocalPluginCommand } = await import('@/lib/plugins/localPluginRuntime')
-    return NextResponse.json(await runLocalPluginCommand({ pluginId: body.pluginId, commandId: body.commandId, target: { session, cwd }, input: decodePluginCommandInput(body.input), app: decodeModAppSnapshot(body.app) }, request.signal))
+    return NextResponse.json(
+      await runLocalPluginCommand(
+        {
+          pluginId: body.pluginId,
+          commandId: body.commandId,
+          target: { session, cwd },
+          input: decodePluginCommandInput(body.input),
+          app: decodeModAppSnapshot(body.app),
+        },
+        request.signal,
+      ),
+    )
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error ? error.message : 'Plugin command failed' }, { status: 400 })
   }

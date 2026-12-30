@@ -104,15 +104,12 @@ function runClipboardCommand(command: string, args: readonly string[] = [], time
 export async function readClipboardText(): Promise<string> {
   const platform = process.platform
   const windowsClipboard = platform === 'win32' || isWslRuntime()
-  const candidates = platform === 'darwin'
-    ? [['pbpaste', []] as const]
-    : windowsClipboard
-      ? [['powershell.exe', ['-NonInteractive', '-NoProfile', '-Command', 'Get-Clipboard -Raw']] as const]
-      : [
-        ['wl-paste', ['--no-newline']] as const,
-        ['xclip', ['-selection', 'clipboard', '-o']] as const,
-        ['xsel', ['--clipboard', '--output']] as const,
-      ]
+  const candidates =
+    platform === 'darwin'
+      ? [['pbpaste', []] as const]
+      : windowsClipboard
+        ? [['powershell.exe', ['-NonInteractive', '-NoProfile', '-Command', 'Get-Clipboard -Raw']] as const]
+        : [['wl-paste', ['--no-newline']] as const, ['xclip', ['-selection', 'clipboard', '-o']] as const, ['xsel', ['--clipboard', '--output']] as const]
 
   let lastError: Error | null = null
   for (const [command, args] of candidates) {
@@ -128,18 +125,24 @@ export async function readClipboardText(): Promise<string> {
 /** A picture file copied in Finder, which puts its address on the clipboard and not the picture. */
 async function readMacClipboardFile(): Promise<ClipboardImage | null> {
   try {
-    const output = await runClipboardCommand('osascript', [
-      '-l',
-      'JavaScript',
-      '-e',
-      "ObjC.import('AppKit'); const pb=$.NSPasteboard.generalPasteboard; const urls=pb.readObjectsForClassesOptions($[$.NSURL.class], null); if (!urls || urls.count === 0) $.exit(2); for (let i=0; i<urls.count; i++) console.log(ObjC.unwrap(urls.objectAtIndex(i).absoluteString));",
-    ], 3500)
+    const output = await runClipboardCommand(
+      'osascript',
+      [
+        '-l',
+        'JavaScript',
+        '-e',
+        "ObjC.import('AppKit'); const pb=$.NSPasteboard.generalPasteboard; const urls=pb.readObjectsForClassesOptions($[$.NSURL.class], null); if (!urls || urls.count === 0) $.exit(2); for (let i=0; i<urls.count; i++) console.log(ObjC.unwrap(urls.objectAtIndex(i).absoluteString));",
+      ],
+      3500,
+    )
     for (const path of parseFileUrlList(output.toString('utf8'))) {
       const mimeType = clipboardImageMimeTypeForPath(path)
       if (!mimeType) continue
       return { data: await readFile(path, 'base64'), mimeType, displayName: path.split('/').pop() || pastedImageDisplayName(mimeType) }
     }
-  } catch { /* No files on the clipboard. */ }
+  } catch {
+    /* No files on the clipboard. */
+  }
   return null
 }
 
@@ -148,31 +151,32 @@ export async function readClipboardImage(): Promise<ClipboardImage | null> {
   const pasted = await readPastedPicture()
   if (pasted) return { data: Buffer.from(pasted.bytes).toString('base64'), mimeType: pasted.mimeType, displayName: pastedImageDisplayName(pasted.mimeType) }
   if (process.platform === 'darwin') return readMacClipboardFile()
-  const candidates: Array<{ command: string; args: string[]; mimeType: string; base64Output?: boolean }> = process.platform === 'win32' || isWslRuntime()
-      ? [{
-        command: 'powershell.exe',
-        args: [
-          '-NonInteractive',
-          '-NoProfile',
-          '-command',
-          "Add-Type -AssemblyName System.Windows.Forms; Add-Type -AssemblyName System.Drawing; $img=[Windows.Forms.Clipboard]::GetImage(); if ($null -eq $img) { exit 2 }; $ms=New-Object IO.MemoryStream; $img.Save($ms,[Drawing.Imaging.ImageFormat]::Png); [Console]::Out.Write([Convert]::ToBase64String($ms.ToArray()))",
-        ],
-        mimeType: 'image/png',
-        base64Output: true,
-      }]
+  const candidates: Array<{ command: string; args: string[]; mimeType: string; base64Output?: boolean }> =
+    process.platform === 'win32' || isWslRuntime()
+      ? [
+          {
+            command: 'powershell.exe',
+            args: [
+              '-NonInteractive',
+              '-NoProfile',
+              '-command',
+              'Add-Type -AssemblyName System.Windows.Forms; Add-Type -AssemblyName System.Drawing; $img=[Windows.Forms.Clipboard]::GetImage(); if ($null -eq $img) { exit 2 }; $ms=New-Object IO.MemoryStream; $img.Save($ms,[Drawing.Imaging.ImageFormat]::Png); [Console]::Out.Write([Convert]::ToBase64String($ms.ToArray()))',
+            ],
+            mimeType: 'image/png',
+            base64Output: true,
+          },
+        ]
       : [
-        { command: 'wl-paste', args: ['-t', 'image/png'], mimeType: 'image/png' },
-        { command: 'wl-paste', args: ['-t', 'image/jpeg'], mimeType: 'image/jpeg' },
-        { command: 'xclip', args: ['-selection', 'clipboard', '-t', 'image/png', '-o'], mimeType: 'image/png' },
-        { command: 'xclip', args: ['-selection', 'clipboard', '-t', 'image/jpeg', '-o'], mimeType: 'image/jpeg' },
-      ]
+          { command: 'wl-paste', args: ['-t', 'image/png'], mimeType: 'image/png' },
+          { command: 'wl-paste', args: ['-t', 'image/jpeg'], mimeType: 'image/jpeg' },
+          { command: 'xclip', args: ['-selection', 'clipboard', '-t', 'image/png', '-o'], mimeType: 'image/png' },
+          { command: 'xclip', args: ['-selection', 'clipboard', '-t', 'image/jpeg', '-o'], mimeType: 'image/jpeg' },
+        ]
 
   for (const candidate of candidates) {
     try {
       const output = await runClipboardCommand(candidate.command, candidate.args, 3500)
-      const data = candidate.base64Output
-        ? output.toString('utf8').trim()
-        : output.toString('base64')
+      const data = candidate.base64Output ? output.toString('utf8').trim() : output.toString('base64')
       if (!data) continue
       return {
         data,
@@ -197,7 +201,7 @@ export async function readClipboardImage(): Promise<ClipboardImage | null> {
 // so a renderer passed in before that probe lands just means we skip the
 // fallback and surface the original shell-command error, same as today.
 export async function writeClipboard(text: string, renderer?: CliRenderer): Promise<void> {
-  const tryCommand = (command: string, args: readonly string[] = []): Promise<void> => (
+  const tryCommand = (command: string, args: readonly string[] = []): Promise<void> =>
     new Promise((resolve, reject) => {
       const child = spawn(command, [...args], {
         stdio: ['pipe', 'ignore', 'pipe'],
@@ -217,30 +221,26 @@ export async function writeClipboard(text: string, renderer?: CliRenderer): Prom
       })
       child.stdin.end(text)
     })
-  )
 
   const platform = process.platform
   const windowsClipboard = platform === 'win32' || isWslRuntime()
-  const candidates = platform === 'darwin'
-    ? [['pbcopy', []] as const]
-    : windowsClipboard
-      ? [
-        [
-          'powershell.exe',
-          [
-            '-NonInteractive',
-            '-NoProfile',
-            '-Command',
-            '[Console]::InputEncoding = [Text.UTF8Encoding]::new($false); Set-Clipboard -Value ([Console]::In.ReadToEnd())',
-          ],
-        ] as const,
-        [platform === 'win32' ? 'clip' : 'clip.exe', []] as const,
-      ]
-      : [
-        ['wl-copy', []] as const,
-        ['xclip', ['-selection', 'clipboard']] as const,
-        ['xsel', ['--clipboard', '--input']] as const,
-      ]
+  const candidates =
+    platform === 'darwin'
+      ? [['pbcopy', []] as const]
+      : windowsClipboard
+        ? [
+            [
+              'powershell.exe',
+              [
+                '-NonInteractive',
+                '-NoProfile',
+                '-Command',
+                '[Console]::InputEncoding = [Text.UTF8Encoding]::new($false); Set-Clipboard -Value ([Console]::In.ReadToEnd())',
+              ],
+            ] as const,
+            [platform === 'win32' ? 'clip' : 'clip.exe', []] as const,
+          ]
+        : [['wl-copy', []] as const, ['xclip', ['-selection', 'clipboard']] as const, ['xsel', ['--clipboard', '--input']] as const]
 
   let lastError: Error | null = null
   for (const [command, args] of candidates) {
@@ -258,8 +258,12 @@ export async function writeClipboard(text: string, renderer?: CliRenderer): Prom
 }
 export function cardClipboardText(card: TuiTranscriptCard): string {
   const sections: string[] = []
-  const mainBody = card.markdownContent
-    ?? card.expandedLines.map((line) => line.text).join('\n').trim()
+  const mainBody =
+    card.markdownContent ??
+    card.expandedLines
+      .map((line) => line.text)
+      .join('\n')
+      .trim()
 
   if (mainBody) sections.push(mainBody)
 

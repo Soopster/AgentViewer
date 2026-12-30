@@ -7,12 +7,13 @@ import { getClaudeBackgroundTasks } from '../lib/claudeSdkFeatures'
 import type { ThreadedMessage } from '../lib/threading'
 
 let n = 0
-const event = (payload: Record<string, unknown>): ThreadedMessage => ({
-  role: 'system',
-  uuid: `u${++n}`,
-  provider: 'claude',
-  blocks: [{ type: 'claude_system', payload: { type: 'system', ...payload } }],
-} as unknown as ThreadedMessage)
+const event = (payload: Record<string, unknown>): ThreadedMessage =>
+  ({
+    role: 'system',
+    uuid: `u${++n}`,
+    provider: 'claude',
+    blocks: [{ type: 'claude_system', payload: { type: 'system', ...payload } }],
+  }) as unknown as ThreadedMessage
 
 const registry = buildTaskRegistry([
   event({ subtype: 'task_started', task_id: 'parent', run_id: 'r1', description: 'lead agent', subagent_type: 'general', spawn_depth: 1 }),

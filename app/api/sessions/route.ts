@@ -24,7 +24,9 @@ export async function GET(request: Request) {
   // settle simply appears on a later poll.
   maybeSweepLinkedPullRequests()
   // Re-arm the recap observer after a restart; the switch is in the file.
-  void readSessionRecapsEnabled().then((enabled) => { if (enabled) ensureSessionRecapEngine() })
+  void readSessionRecapsEnabled().then((enabled) => {
+    if (enabled) ensureSessionRecapEngine()
+  })
 
   try {
     const sessions = await listViewSessions({ limit, offset, dir, includeWorktrees, provider, providerInstanceId })

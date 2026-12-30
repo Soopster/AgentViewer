@@ -1,7 +1,12 @@
 import type { SessionIdentity } from '../sessionIdentity'
 import type { PLUGIN_API_VERSION } from './types'
 
-export type ComposerAccessoryPresentation = { readonly rows: number; readonly modal?: boolean; readonly backgroundKeys?: boolean; readonly summary?: string | null }
+export type ComposerAccessoryPresentation = {
+  readonly rows: number
+  readonly modal?: boolean
+  readonly backgroundKeys?: boolean
+  readonly summary?: string | null
+}
 export type ComposerAccessoryKey = { name: string; ctrl: boolean; shift: boolean; meta?: boolean; sequence: string }
 export type ComposerAccessoryKeyResult = boolean | 'input'
 /** Passive context only; this grants no session control capabilities. */

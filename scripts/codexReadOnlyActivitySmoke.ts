@@ -5,15 +5,22 @@ import path from 'node:path'
 
 process.chdir(mkdtempSync(path.join(tmpdir(), 'codex-read-only-activity-')))
 const bunTestSpecifier = 'bun:test'
-const { mock } = await import(bunTestSpecifier) as {
+const { mock } = (await import(bunTestSpecifier)) as {
   mock: { module(specifier: string, factory: () => unknown): void }
 }
 const thread = {
-  id: 'read-only-activity', name: 'Activity smoke', preview: 'Activity smoke',
-  cwd: process.cwd(), createdAt: 1_700_000_000, updatedAt: 1_700_000_600,
-  recencyAt: 1_700_000_100, status: { type: 'notLoaded' },
+  id: 'read-only-activity',
+  name: 'Activity smoke',
+  preview: 'Activity smoke',
+  cwd: process.cwd(),
+  createdAt: 1_700_000_000,
+  updatedAt: 1_700_000_600,
+  recencyAt: 1_700_000_100,
+  status: { type: 'notLoaded' },
   model: null as string | null,
-  source: 'cli', path: '/tmp/activity-smoke.jsonl', turns: [],
+  source: 'cli',
+  path: '/tmp/activity-smoke.jsonl',
+  turns: [],
 }
 const calls: string[] = []
 const client = {
@@ -47,11 +54,10 @@ assert.equal((await codexAdapter.readSessionInfo!(thread.id))?.currentModel, 'gp
 assert.equal((await codexAdapter.readModels!(thread.id))?.currentModel, 'gpt-native-persisted')
 assert.equal(calls.includes('thread/resume'), false, 'native persisted model metadata must remain read-only')
 await codexAdapter.readProviderModels!(thread.cwd)
-assert.equal(calls.filter(method => method === 'model/list').length, 1, 'the same connection reuses model discovery')
+assert.equal(calls.filter((method) => method === 'model/list').length, 1, 'the same connection reuses model discovery')
 activeClient = { ...client }
 await codexAdapter.readProviderModels!(thread.cwd)
-assert.equal(calls.filter(method => method === 'model/list').length, 2, 'a different connection gets its own model list')
-
+assert.equal(calls.filter((method) => method === 'model/list').length, 2, 'a different connection gets its own model list')
 
 markCodexThreadResumed(thread.id, 'gpt-test')
 assert.deepEqual(await readCodexThreadModel(thread.id, thread.recencyAt), { model: 'gpt-test' }, 'real turns still supply the current model')

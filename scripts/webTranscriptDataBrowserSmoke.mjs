@@ -12,37 +12,59 @@ let browser
 let server
 try {
   const bundle = path.join(directory, 'fixture.js')
-  await build({ entryPoints: ['scripts/webTranscriptDataBrowserFixture.tsx'], bundle: true,
-    platform: 'browser', jsx: 'automatic', outfile: bundle, logLevel: 'silent' })
+  await build({
+    entryPoints: ['scripts/webTranscriptDataBrowserFixture.tsx'],
+    bundle: true,
+    platform: 'browser',
+    jsx: 'automatic',
+    outfile: bundle,
+    logLevel: 'silent',
+  })
   const script = await readFile(bundle)
   server = createServer((request, response) => {
     response.setHeader('Content-Type', request.url === '/fixture.js' ? 'text/javascript' : 'text/html')
     response.end(request.url === '/fixture.js' ? script : '<!doctype html><div id="root"></div><script src="/fixture.js"></script>')
   })
-  await new Promise((resolve, reject) => { server.once('error', reject); server.listen(0, '127.0.0.1', resolve) })
+  await new Promise((resolve, reject) => {
+    server.once('error', reject)
+    server.listen(0, '127.0.0.1', resolve)
+  })
   const chrome = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
-  browser = await chromium.launch({ headless: true,
-    executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE ?? (existsSync(chrome) ? chrome : undefined) })
+  browser = await chromium.launch({ headless: true, executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE ?? (existsSync(chrome) ? chrome : undefined) })
   const page = await browser.newPage()
   const errors = []
-  page.on('pageerror', error => errors.push(error.message))
+  page.on('pageerror', (error) => errors.push(error.message))
   await page.clock.install()
   await page.goto(`http://127.0.0.1:${server.address().port}`)
   await page.getByRole('button', { name: 'Session A', exact: true }).waitFor()
   const read = async () => JSON.parse(await page.locator('output').textContent())
-  const click = async name => page.getByRole('button', { name, exact: true }).click()
+  const click = async (name) => page.getByRole('button', { name, exact: true }).click()
   const requests = async () => page.evaluate(() => window.__requests.map(({ url, init }) => ({ url, aborted: init?.signal?.aborted, body: init?.body })))
-  const waitRequests = async count => page.waitForFunction(count => window.__requests.length === count, count)
+  const waitRequests = async (count) => page.waitForFunction((count) => window.__requests.length === count, count)
   const answer = async (index, body) => page.evaluate(({ index, body }) => window.__requests[index].resolve(body), { index, body })
-  const message = (uuid, sessionId) => ({ uuid, session_id: sessionId, type: 'assistant', provider: 'codex', providerInstanceId: 'work',
-    parent_tool_use_id: null, message: { role: 'assistant', content: [{ type: 'text', text: uuid }] } })
-  const feed = (dir, uuid) => ({ sessions: [{ sessionId: dir, summary: uuid, provider: 'codex' }],
-    sessionsKey: uuid, cursors: { [`work:${dir}`]: { count: 101, modified: 5 } }, messages: [message(uuid, dir)] })
+  const message = (uuid, sessionId) => ({
+    uuid,
+    session_id: sessionId,
+    type: 'assistant',
+    provider: 'codex',
+    providerInstanceId: 'work',
+    parent_tool_use_id: null,
+    message: { role: 'assistant', content: [{ type: 'text', text: uuid }] },
+  })
+  const feed = (dir, uuid) => ({
+    sessions: [{ sessionId: dir, summary: uuid, provider: 'codex' }],
+    sessionsKey: uuid,
+    cursors: { [`work:${dir}`]: { count: 101, modified: 5 } },
+    messages: [message(uuid, dir)],
+  })
 
   // Opening a session reads its history from the stream alone.
-  const opened = async id => page.waitForFunction(id => window.__streams.at(-1)?.url.includes(`/${id}/messages/events?tail=1`), id)
-  const seed = async (index, payload) => page.evaluate(({ index, payload }) => window.__streams.at(index).emit('messages', payload), {
-    index, payload: { replace: true, initialTail: true, ...payload } })
+  const opened = async (id) => page.waitForFunction((id) => window.__streams.at(-1)?.url.includes(`/${id}/messages/events?tail=1`), id)
+  const seed = async (index, payload) =>
+    page.evaluate(({ index, payload }) => window.__streams.at(index).emit('messages', payload), {
+      index,
+      payload: { replace: true, initialTail: true, ...payload },
+    })
 
   await click('Session A')
   await opened('a')
@@ -50,14 +72,19 @@ try {
   const streamA = await page.evaluate(() => window.__streams.length - 1)
   await click('Session B')
   await opened('b')
-  assert.equal(await page.evaluate(index => window.__streams[index].closed, streamA), true)
+  assert.equal(await page.evaluate((index) => window.__streams[index].closed, streamA), true)
   await seed(-1, { offset: 900, messages: [message('b-current', 'b')], externalWriter: true })
   await page.waitForFunction(() => document.querySelector('output').textContent.includes('b-current'))
   await seed(streamA, { messages: [message('a-stale', 'a')] })
   assert.deepEqual((await read()).messages, ['b-current'])
   assert.equal((await read()).externalWriter, true)
   assert.equal((await requests()).length, 0, 'the history was asked for twice')
-  await page.evaluate(() => window.__streams.filter(source => !source.closed).at(-1).onerror())
+  await page.evaluate(() =>
+    window.__streams
+      .filter((source) => !source.closed)
+      .at(-1)
+      .onerror(),
+  )
   await waitRequests(1)
   assert.ok((await requests())[0].url.includes('offset=881'), 'fallback uses the absolute tail offset')
   await click('Project alpha')
@@ -131,8 +158,10 @@ try {
   await page.waitForFunction(() => document.querySelector('output').textContent.includes('restored-history'))
   assert.equal((await read()).loading, false)
   assert.equal((await requests()).length, 8, 'restoration reuses the stream for its history')
-  await page.evaluate(payload => window.__streams.at(-1).emit('messages', payload), {
-    offset: 901, total: 902, messages: [message('delta', 'restored')],
+  await page.evaluate((payload) => window.__streams.at(-1).emit('messages', payload), {
+    offset: 901,
+    total: 902,
+    messages: [message('delta', 'restored')],
   })
   await page.waitForFunction(() => document.querySelector('output').textContent.includes('delta'))
   assert.deepEqual((await read()).messages, ['restored-history', 'delta'])
@@ -150,11 +179,11 @@ try {
   await answer(8, { messages: [message('restored-fallback-history', 'restored')] })
   await page.waitForFunction(() => document.querySelector('output').textContent.includes('restored-fallback-history'))
   await page.evaluate(() => window.__unmount())
-  assert.equal(await page.evaluate(() => window.__streams.filter(source => !source.closed).length), 0)
+  assert.equal(await page.evaluate(() => window.__streams.filter((source) => !source.closed).length), 0)
   assert.deepEqual(errors, [])
   console.log('Web transcript data browser: SSE tail, fallback, unreadable sessions, session/project races, deep links, pending sessions, and cleanup passed')
 } finally {
   await browser?.close()
-  if (server) await new Promise(resolve => server.close(resolve))
+  if (server) await new Promise((resolve) => server.close(resolve))
   await rm(directory, { recursive: true, force: true })
 }

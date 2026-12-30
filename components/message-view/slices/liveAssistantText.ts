@@ -8,7 +8,7 @@ import { type LiveToolActivity } from '../types'
 import { TIMELINE_SCROLL_COMMIT_PX, readPersistedSentHistory } from '../constants'
 
 const hasContent = (text: string) => text.trim().length > 0
-const writesText = (reply: ThreadedMessage | null) => Boolean(reply?.blocks.some(block => block.type === 'text'))
+const writesText = (reply: ThreadedMessage | null) => Boolean(reply?.blocks.some((block) => block.type === 'text'))
 
 export type UseLiveAssistantTextGroupContext = {
   composerSessions: ComposerSessions
@@ -16,11 +16,15 @@ export type UseLiveAssistantTextGroupContext = {
 }
 
 export function useLiveAssistantTextGroup(ctx: UseLiveAssistantTextGroupContext) {
-  const {
-    composerSessions, composerOwnerKey,
-  } = ctx
+  const { composerSessions, composerOwnerKey } = ctx
 
-  const [hasLiveText, setLiveReply] = useComposerSessionSelect<ThreadedMessage | null, boolean>(composerSessions, composerOwnerKey, 'liveReply', null, writesText)
+  const [hasLiveText, setLiveReply] = useComposerSessionSelect<ThreadedMessage | null, boolean>(
+    composerSessions,
+    composerOwnerKey,
+    'liveReply',
+    null,
+    writesText,
+  )
   // Reasoning/thinking streams on its own channel so it renders as a distinct
   // dim block above the answer (like the native CLIs) instead of being folded
   // into the reply text.
@@ -29,8 +33,20 @@ export function useLiveAssistantTextGroup(ctx: UseLiveAssistantTextGroupContext)
   // Live estimate of thinking tokens for the current turn, streamed by the SDK
   // as `thinking_tokens` system messages. Surfaced on the THINKING preview only.
   const setLiveThinkingTokens = useComposerSessionSetter(composerSessions, composerOwnerKey, 'liveThinkingTokens', 0)
-  const [liveToolActivities, setLiveToolActivities] = useComposerSessionState<LiveToolActivity[]>(composerSessions, composerOwnerKey, 'liveToolActivities', [], liveToolPace)
-  const [liveThreadedMessages, setLiveThreadedMessages] = useComposerSessionState<ThreadedMessage[]>(composerSessions, composerOwnerKey, 'liveThreadedMessages', [], liveToolPace)
+  const [liveToolActivities, setLiveToolActivities] = useComposerSessionState<LiveToolActivity[]>(
+    composerSessions,
+    composerOwnerKey,
+    'liveToolActivities',
+    [],
+    liveToolPace,
+  )
+  const [liveThreadedMessages, setLiveThreadedMessages] = useComposerSessionState<ThreadedMessage[]>(
+    composerSessions,
+    composerOwnerKey,
+    'liveThreadedMessages',
+    [],
+    liveToolPace,
+  )
   const [pendingPermissions, setPendingPermissions] = useState<PendingPermission[]>([])
   const [awaitingPersistedTurn, setAwaitingPersistedTurn] = useComposerSessionState(composerSessions, composerOwnerKey, 'awaitingPersistedTurn', false)
   const [autoFollow, setAutoFollow] = useState(false)
@@ -48,7 +64,9 @@ export function useLiveAssistantTextGroup(ctx: UseLiveAssistantTextGroupContext)
       getSnapshot: () => top,
       subscribe(notify: () => void) {
         listeners.add(notify)
-        return () => { listeners.delete(notify) }
+        return () => {
+          listeners.delete(notify)
+        }
       },
       commit,
       commitIfDrifted(value: number) {
@@ -69,15 +87,37 @@ export function useLiveAssistantTextGroup(ctx: UseLiveAssistantTextGroupContext)
   const sentHistoryRef = useRef(sentHistory)
 
   return {
-    setLiveReply, liveReasoningText, setLiveReasoningText,
-    hasLiveText, hasLiveReasoning, setLiveThinkingTokens, liveToolActivities, setLiveToolActivities,
-    liveThreadedMessages, setLiveThreadedMessages, pendingPermissions, setPendingPermissions,
-    awaitingPersistedTurn, setAwaitingPersistedTurn, autoFollow, setAutoFollow, scrollPosition,
-    commitTimelineScrollTop, commitTimelineScrollTopIfDrifted,
+    setLiveReply,
+    liveReasoningText,
+    setLiveReasoningText,
+    hasLiveText,
+    hasLiveReasoning,
+    setLiveThinkingTokens,
+    liveToolActivities,
+    setLiveToolActivities,
+    liveThreadedMessages,
+    setLiveThreadedMessages,
+    pendingPermissions,
+    setPendingPermissions,
+    awaitingPersistedTurn,
+    setAwaitingPersistedTurn,
+    autoFollow,
+    setAutoFollow,
+    scrollPosition,
+    commitTimelineScrollTop,
+    commitTimelineScrollTopIfDrifted,
     timelineViewportHeight,
-    setTimelineViewportHeight, timelineHeightOverride, setTimelineHeightOverride,
-    rowMeasurementVersion, setRowMeasurementVersion, persistedMeasurementVersion,
-    setPersistedMeasurementVersion, highlightedMessageId, setHighlightedMessageId, sentHistory,
-    setSentHistory, sentHistoryRef,
+    setTimelineViewportHeight,
+    timelineHeightOverride,
+    setTimelineHeightOverride,
+    rowMeasurementVersion,
+    setRowMeasurementVersion,
+    persistedMeasurementVersion,
+    setPersistedMeasurementVersion,
+    highlightedMessageId,
+    setHighlightedMessageId,
+    sentHistory,
+    setSentHistory,
+    sentHistoryRef,
   }
 }

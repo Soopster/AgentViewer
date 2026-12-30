@@ -42,21 +42,34 @@ export async function readClaudeTranscript(sessionId: string, whole: boolean, by
   const configured = claudeSessionOptions(sessionId)
   const entries: SessionStoreEntry[] = []
   if (whole && !configured.sessionStore) {
-    await importSessionToStore(sessionId, {
-      append: async (key, batch) => { if (!key.subpath) for (const entry of batch) entries.push(entry) },
-      load: async () => null,
-    }, { includeSubagents: false, dir: configured.dir }).catch(() => { entries.length = 0 })
+    await importSessionToStore(
+      sessionId,
+      {
+        append: async (key, batch) => {
+          if (!key.subpath) for (const entry of batch) entries.push(entry)
+        },
+        load: async () => null,
+      },
+      { includeSubagents: false, dir: configured.dir },
+    ).catch(() => {
+      entries.length = 0
+    })
   }
   if (!entries.length && !configured.sessionStore) {
-    return { messages: bytes && bytes >= LONG_BYTES && !claudeBulkReadsHandedOver(bytes) ? await readLongTranscript(sessionId, bytes) : await claudeBulkRead('messages', { sessionId }, bytes) }
+    return {
+      messages:
+        bytes && bytes >= LONG_BYTES && !claudeBulkReadsHandedOver(bytes)
+          ? await readLongTranscript(sessionId, bytes)
+          : await claudeBulkRead('messages', { sessionId }, bytes),
+    }
   }
   if (!entries.length) return { messages: await getSessionMessages(sessionId, { includeSystemMessages: true, ...configured }) }
 
   const messages = await getSessionMessages(sessionId, {
     includeSystemMessages: true,
-    sessionStore: { append: async () => {}, load: async key => key.subpath ? null : entries },
+    sessionStore: { append: async () => {}, load: async (key) => (key.subpath ? null : entries) },
   })
-  const reports = entries.filter(entry => (entry.toolUseResult as { bashEditDiff?: unknown } | undefined)?.bashEditDiff)
+  const reports = entries.filter((entry) => (entry.toolUseResult as { bashEditDiff?: unknown } | undefined)?.bashEditDiff)
   return {
     messages,
     readReports: async (id, includeSubagents, visit) => {

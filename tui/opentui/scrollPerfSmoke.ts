@@ -228,8 +228,11 @@ for (let tick = 0; tick < WHEEL_FLOOD_TICKS; tick += 1) {
     const beforeRecenter = { start: state.start, end: state.end }
     const recentered = maybeRecenter(state, totalCards, false)
     assert.equal(recentered, false, `recenter fired on a stationary cursor at tick ${tick} — slide/recenter livelock`)
-    assert.deepEqual(state, { ...beforeRecenter, cursorIndex: state.cursorIndex, followTail: state.followTail },
-      'stationary-cursor recenter mutated window state')
+    assert.deepEqual(
+      state,
+      { ...beforeRecenter, cursorIndex: state.cursorIndex, followTail: state.followTail },
+      'stationary-cursor recenter mutated window state',
+    )
   }
   if (state.start === 0) break // reached the top of history
 }
@@ -242,8 +245,7 @@ jumpState.followTail = false
 jumpState.cursorIndex = 5 // jump to near the top (e.g. search/bookmark jump, 'g')
 const jumpedRecenter = maybeRecenter(jumpState, totalCards, true)
 assert.ok(jumpedRecenter, 'cursor jump near the top edge did not trigger a recenter')
-assert.ok(jumpState.cursorIndex >= jumpState.start && jumpState.cursorIndex < jumpState.end,
-  'recentered window does not contain the jumped-to cursor')
+assert.ok(jumpState.cursorIndex >= jumpState.start && jumpState.cursorIndex < jumpState.end, 'recentered window does not contain the jumped-to cursor')
 timeSlide(jumpState)
 // Re-running recenter with the same (unmoved) cursor must be a no-op.
 const secondRecenter = maybeRecenter(jumpState, totalCards, false)
@@ -290,7 +292,7 @@ const report = {
 process.stdout.write(`${JSON.stringify(report)}\n`)
 console.log(
   `Scroll benchmark: ${frameStats.commits} slides, ` +
-  `${frameStats.overBudget} over the ${TUI_TARGET_FPS}fps budget (${(overBudgetRate * 100).toFixed(1)}%), ` +
-  `avg ${report.frameBudget.avgMs}ms, max ${report.frameBudget.maxMs}ms — correctness checks passed`,
+    `${frameStats.overBudget} over the ${TUI_TARGET_FPS}fps budget (${(overBudgetRate * 100).toFixed(1)}%), ` +
+    `avg ${report.frameBudget.avgMs}ms, max ${report.frameBudget.maxMs}ms — correctness checks passed`,
 )
 if (frameStats.overBudget > 0) process.exitCode = 1

@@ -22,7 +22,7 @@ export type TuiPierreDiffRow = {
   key: string
   tone: TuiPierreDiffRowTone
   text: string
-  spans?: TuiRenderSpan[]  // syntax-highlighted spans; populated after highlight load
+  spans?: TuiRenderSpan[] // syntax-highlighted spans; populated after highlight load
   oldLine?: number
   newLine?: number
   indicator?: string
@@ -111,11 +111,7 @@ function mergeSpan(target: TuiRenderSpan[], span: TuiRenderSpan) {
 // Cache flattened spans per HAST node so revisiting the same file is cheap.
 const flattenedLineCache = new WeakMap<HastNode, Map<string, TuiRenderSpan[]>>()
 
-export function flattenHastLine(
-  node: HastNode | undefined,
-  appearance: 'dark' | 'light',
-  emphasisBg?: string,
-): TuiRenderSpan[] {
+export function flattenHastLine(node: HastNode | undefined, appearance: 'dark' | 'light', emphasisBg?: string): TuiRenderSpan[] {
   if (!node) return []
 
   const cacheKey = `${appearance}:${emphasisBg ?? ''}`
@@ -135,8 +131,7 @@ export function flattenHastLine(
     const properties = current.properties ?? {}
     const styles = parseStyleValue(properties.style)
     const fg = styles.get(colorVar) ?? styles.get('color') ?? inherited.fg
-    const bg =
-      Object.hasOwn(properties, 'data-diff-span') && emphasisBg ? emphasisBg : inherited.bg
+    const bg = Object.hasOwn(properties, 'data-diff-span') && emphasisBg ? emphasisBg : inherited.bg
     for (const child of (current.children ?? []) as HastNode[]) {
       visit(child, { fg, bg })
     }
@@ -176,9 +171,13 @@ export async function highlightDiffFile(file: FileDiffMetadata, appearance: 'dar
   const options = RENDER_OPTIONS[appearance]
   // The highlighter is the whole package (Shiki and its grammars); building a
   // card never needs it, so it loads the first time a highlight is asked for.
-  const { canUseWASM, getFiletypeFromFileName, getHighlighterOptions, getSharedHighlighter, renderDiffWithHighlighter, LineDiffRangeCache, markRow } = await import('@pierre/diffs')
+  const { canUseWASM, getFiletypeFromFileName, getHighlighterOptions, getSharedHighlighter, renderDiffWithHighlighter, LineDiffRangeCache, markRow } =
+    await import('@pierre/diffs')
   const lang = file.lang ?? getFiletypeFromFileName(diffDisplayPath(file)) ?? 'text'
-  const highlighter = await getSharedHighlighter({ ...getHighlighterOptions(lang, { theme: options.theme }), preferredHighlighter: canUseWASM() ? 'highlights' : 'shiki-js' })
+  const highlighter = await getSharedHighlighter({
+    ...getHighlighterOptions(lang, { theme: options.theme }),
+    preferredHighlighter: canUseWASM() ? 'highlights' : 'shiki-js',
+  })
   const highlighted = renderDiffWithHighlighter(file, highlighter, options)
   const deletionLines = [...highlighted.code.deletionLines] as Array<HastNode | undefined>
   const additionLines = [...highlighted.code.additionLines] as Array<HastNode | undefined>
@@ -188,7 +187,11 @@ export async function highlightDiffFile(file: FileDiffMetadata, appearance: 'dar
   const ranges = new LineDiffRangeCache(options.lineDiffType, options.maxLineDiffLength)
   const mark = (row: HastNode | undefined, marks: ReadonlyArray<readonly [number, number]>): HastNode | undefined => {
     if (!row || marks.length === 0) return row
-    try { return markRow(row as never, marks as never) as unknown as HastNode } catch { return row }
+    try {
+      return markRow(row as never, marks as never) as unknown as HastNode
+    } catch {
+      return row
+    }
   }
   for (const hunk of file.hunks) {
     for (const block of hunk.hunkContent) {
@@ -221,12 +224,8 @@ export async function highlightDiffFileSpans(file: FileDiffMetadata, appearance:
   return result
 }
 
-export async function loadDiffHighlights(
-  diffText: string,
-  cacheKey: string,
-  appearance: 'dark' | 'light',
-): Promise<Map<string, TuiFileHighlights>> {
-  const fullKey = `${appearance}:${cacheKey}:${createHash("sha256").update(diffText).digest("hex")}`
+export async function loadDiffHighlights(diffText: string, cacheKey: string, appearance: 'dark' | 'light'): Promise<Map<string, TuiFileHighlights>> {
+  const fullKey = `${appearance}:${cacheKey}:${createHash('sha256').update(diffText).digest('hex')}`
   const hit = highlightCache.get(fullKey)
   if (hit) return hit
 
@@ -298,8 +297,7 @@ function buildFileSplitRows(
     for (const [ci, content] of hunk.hunkContent.entries()) {
       if (content.type === 'context') {
         for (let li = 0; li < content.lines; li++) {
-          const rawText =
-            file.additionLines[addIdx + li] ?? file.deletionLines[delIdx + li] ?? ''
+          const rawText = file.additionLines[addIdx + li] ?? file.deletionLines[delIdx + li] ?? ''
           const hastNode = fileHighlights?.additionLines[addIdx + li]
           const spans = hastNode ? flattenHastLine(hastNode, appearance) : undefined
           const side: Omit<TuiSplitRowSide, 'lineNum'> = {
@@ -405,12 +403,8 @@ function buildFileStackRows(
     for (const [contentIndex, content] of hunk.hunkContent.entries()) {
       if (content.type === 'context') {
         for (let lineIndex = 0; lineIndex < content.lines; lineIndex++) {
-          const rawText =
-            file.additionLines[content.additionLineIndex + lineIndex] ??
-            file.deletionLines[content.deletionLineIndex + lineIndex] ??
-            ''
-          const hastNode =
-            fileHighlights?.additionLines[content.additionLineIndex + lineIndex]
+          const rawText = file.additionLines[content.additionLineIndex + lineIndex] ?? file.deletionLines[content.deletionLineIndex + lineIndex] ?? ''
+          const hastNode = fileHighlights?.additionLines[content.additionLineIndex + lineIndex]
           const spans = hastNode ? flattenHastLine(hastNode, appearance) : undefined
           rows.push({
             key: `${keys}:file:${fileIndex}:hunk:${hunkIndex}:ctx:${contentIndex}:${lineIndex}`,
@@ -425,8 +419,7 @@ function buildFileStackRows(
       } else {
         for (let lineIndex = 0; lineIndex < content.deletions; lineIndex++) {
           const rawText = file.deletionLines[content.deletionLineIndex + lineIndex] ?? ''
-          const hastNode =
-            fileHighlights?.deletionLines[content.deletionLineIndex + lineIndex]
+          const hastNode = fileHighlights?.deletionLines[content.deletionLineIndex + lineIndex]
           const spans = hastNode ? flattenHastLine(hastNode, appearance, appearance === 'dark' ? '#71343b' : '#ffc1c0') : undefined
           rows.push({
             key: `${keys}:file:${fileIndex}:hunk:${hunkIndex}:del:${contentIndex}:${lineIndex}`,
@@ -439,8 +432,7 @@ function buildFileStackRows(
         }
         for (let lineIndex = 0; lineIndex < content.additions; lineIndex++) {
           const rawText = file.additionLines[content.additionLineIndex + lineIndex] ?? ''
-          const hastNode =
-            fileHighlights?.additionLines[content.additionLineIndex + lineIndex]
+          const hastNode = fileHighlights?.additionLines[content.additionLineIndex + lineIndex]
           const spans = hastNode ? flattenHastLine(hastNode, appearance, appearance === 'dark' ? '#275d3b' : '#a9edbd') : undefined
           rows.push({
             key: `${keys}:file:${fileIndex}:hunk:${hunkIndex}:add:${contentIndex}:${lineIndex}`,
@@ -477,25 +469,50 @@ export function buildPierreDiffView(
     if (files.length === 0) return buildFallbackDiffView(diffText, keys)
 
     const patches = new Map<string, string>()
-    const sections = diffText.split(/(?=^diff --git )/m).filter(section => section.startsWith('diff --git '))
+    const sections = diffText.split(/(?=^diff --git )/m).filter((section) => section.startsWith('diff --git '))
     if (sections.length === files.length) files.forEach((file, index) => patches.set(diffDisplayPath(file), sections[index]!))
     const orderedFiles = orderDiffFiles(files)
-    const layout = <Row extends TuiPierreDiffRow | TuiPierreSplitRow>(fileRows: (file: FileDiffMetadata, highlights: TuiFileHighlights | undefined, fileIndex: number) => Row[]) =>
-      layoutFiles(orderedFiles, keys, includeTree, expandableContext, (file, fileIndex) => fileRows(file, highlights?.get(diffDisplayPath(file)), fileIndex))
+    const layout = <Row extends TuiPierreDiffRow | TuiPierreSplitRow>(
+      fileRows: (file: FileDiffMetadata, highlights: TuiFileHighlights | undefined, fileIndex: number) => Row[],
+    ) => layoutFiles(orderedFiles, keys, includeTree, expandableContext, (file, fileIndex) => fileRows(file, highlights?.get(diffDisplayPath(file)), fileIndex))
     // A patch that parses but cannot be laid out still shows as plain text.
-    const orPlain = <T,>(build: () => T, plain: (view: TuiPierreDiffView | null) => T) => () => { try { return build() } catch { return plain(buildFallbackDiffView(diffText, keys)) } }
-    return diffViewOf({ files: orderedFiles, patches },
-      orPlain(() => layout((file, fileHighlights, fileIndex) => buildFileStackRows(file, fileHighlights, appearance, keys, fileIndex, expandableContext)), view => view?.rows ?? []),
-      orPlain(() => layout((file, fileHighlights, fileIndex) => buildFileSplitRows(file, fileHighlights, appearance, keys, fileIndex, expandableContext)), view => view?.splitRows ?? []))
+    const orPlain =
+      <T>(build: () => T, plain: (view: TuiPierreDiffView | null) => T) =>
+      () => {
+        try {
+          return build()
+        } catch {
+          return plain(buildFallbackDiffView(diffText, keys))
+        }
+      }
+    return diffViewOf(
+      { files: orderedFiles, patches },
+      orPlain(
+        () => layout((file, fileHighlights, fileIndex) => buildFileStackRows(file, fileHighlights, appearance, keys, fileIndex, expandableContext)),
+        (view) => view?.rows ?? [],
+      ),
+      orPlain(
+        () => layout((file, fileHighlights, fileIndex) => buildFileSplitRows(file, fileHighlights, appearance, keys, fileIndex, expandableContext)),
+        (view) => view?.splitRows ?? [],
+      ),
+    )
   } catch {
     return buildFallbackDiffView(diffText, keys)
   }
 }
 
 /** The parts both layouts share: the file list, each file's header, the gap after its last hunk, and a blank row between files. */
-function layoutFiles<Row extends TuiPierreDiffRow | TuiPierreSplitRow>(files: FileDiffMetadata[], keys: string, includeTree: boolean, expandableContext: boolean, fileRows: (file: FileDiffMetadata, fileIndex: number) => Row[]): Row[] {
+function layoutFiles<Row extends TuiPierreDiffRow | TuiPierreSplitRow>(
+  files: FileDiffMetadata[],
+  keys: string,
+  includeTree: boolean,
+  expandableContext: boolean,
+  fileRows: (file: FileDiffMetadata, fileIndex: number) => Row[],
+): Row[] {
   const rows: Row[] = []
-  const add = (row: TuiPierreDiffRow) => { rows.push(row as Row) }
+  const add = (row: TuiPierreDiffRow) => {
+    rows.push(row as Row)
+  }
   if (includeTree && files.length > 1) {
     add({ key: `${keys}:tree:summary`, tone: 'meta', text: `${files.length} files changed` })
     for (const [index, path] of diffTreePaths(files).entries()) {
@@ -676,7 +693,6 @@ function diffFileLabel(file: FileDiffMetadata): string {
   if (prevName && prevName !== name) return `${change} ${prevName} -> ${name}`
   return `${change} ${name}`
 }
-
 
 function treePathLabel(path: string, index: number, total: number): string {
   return `${index === total - 1 ? '└─' : '├─'} ${path}`

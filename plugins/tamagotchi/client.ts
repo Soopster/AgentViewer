@@ -16,7 +16,7 @@ type State = {
   actionError: string | null
 }
 const initial: State = { pet: undefined, now: 0, pending: false, readError: null, actionError: null }
-const errorMessage = (error: unknown) => error instanceof Error ? error.message : String(error)
+const errorMessage = (error: unknown) => (error instanceof Error ? error.message : String(error))
 
 export function createPetClient(service: PetService) {
   let state = initial
@@ -37,7 +37,8 @@ export function createPetClient(service: PetService) {
     try {
       const pet = await service.read(request.signal)
       // An unchanged pet only needs repainting often enough for its clock to move.
-      if (!request.signal.aborted && (state.readError || Date.now() - state.now >= 30_000 || JSON.stringify(pet) !== JSON.stringify(state.pet))) publish({ pet, readError: null })
+      if (!request.signal.aborted && (state.readError || Date.now() - state.now >= 30_000 || JSON.stringify(pet) !== JSON.stringify(state.pet)))
+        publish({ pet, readError: null })
     } catch (error) {
       if (!request.signal.aborted) publish({ readError: errorMessage(error) })
     } finally {
@@ -88,7 +89,7 @@ export function createPetClient(service: PetService) {
 
 function getSelected() {
   const { sessions, selectedKey } = modAppStore.getSnapshot()
-  return sessions.find(session => session.key === selectedKey)
+  return sessions.find((session) => session.key === selectedKey)
 }
 const selectedTitle = () => sessionDisplayTitle(getSelected()?.title)
 const selectedRunning = () => getSelected()?.activity === 'running'

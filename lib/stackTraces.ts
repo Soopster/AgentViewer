@@ -49,7 +49,8 @@ const FRAME_PATTERNS: RegExp[] = [
 // A generic "path:line[:col]" on a line that also reads as an error (esbuild,
 // vite, eslint, gcc, pytest's short form, …).
 const GENERIC_LOCATION = /((?:\.{1,2}\/|\/|[A-Za-z]:[\\/])?(?:[\w@.-]+[\\/])*[\w@.-]+\.[A-Za-z]{1,6}):(\d+)(?::(\d+))?/
-const ERRORISH = /\b(?:error|exception|traceback|panic(?:ked)?|fatal|failed|failure|unhandled|uncaught|segmentation fault|assertion)\b|^\s*\w*(?:Error|Exception)\b|^E\s{2,}/i
+const ERRORISH =
+  /\b(?:error|exception|traceback|panic(?:ked)?|fatal|failed|failure|unhandled|uncaught|segmentation fault|assertion)\b|^\s*\w*(?:Error|Exception)\b|^E\s{2,}/i
 const EXTERNAL = /(?:^|[\\/])(?:node_modules|site-packages|dist-packages|\.cargo|go[\\/]pkg[\\/]mod|vendor)[\\/]|^node:|^internal[\\/]|^<anonymous>|^\/rustc\//
 
 const BARE_LOCATION = /^(?:file:\/\/)?(?:[A-Za-z]:)?[^\s:]+\.[A-Za-z]{1,6}:\d+(?::\d+)?$/
@@ -94,14 +95,17 @@ export function findLatestStackTrace(lines: readonly string[]): StackTrace | nul
   let anchor = -1
   for (let index = lines.length - 1; index >= 0; index -= 1) {
     const line = lines[index]!
-    if (parseStackFrame(line) || isErrorish(line)) { anchor = index; break }
+    if (parseStackFrame(line) || isErrorish(line)) {
+      anchor = index
+      break
+    }
   }
   if (anchor < 0) return null
 
   // Frames, error lines, indented context, a caret under the failing column, and
   // a line that is only a location (Node prints the throwing line's above its excerpt).
-  const belongs = (line: string) => Boolean(parseStackFrame(line)) || isErrorish(line) || /^\s+\S/.test(line)
-    || /^\s*\^+\s*$/.test(line) || BARE_LOCATION.test(line)
+  const belongs = (line: string) =>
+    Boolean(parseStackFrame(line)) || isErrorish(line) || /^\s+\S/.test(line) || /^\s*\^+\s*$/.test(line) || BARE_LOCATION.test(line)
   let start = anchor
   let end = anchor
   // Grow upwards across frames, messages and indented context, bridging one
@@ -145,10 +149,7 @@ export function findLatestStackTrace(lines: readonly string[]): StackTrace | nul
   // The message is the error line at the margin; an indented one is source
   // context ("    throw new Error(…)") that merely mentions an error.
   const message = (line: string) => isErrorish(line) && !parseStackFrame(line)
-  const headline = block.find((line) => message(line) && !/^\s/.test(line))
-    ?? block.find(message)
-    ?? block.find((line) => !isBlank(line))
-    ?? ''
+  const headline = block.find((line) => message(line) && !/^\s/.test(line)) ?? block.find(message) ?? block.find((line) => !isBlank(line)) ?? ''
   return { startIndex: start, endIndex: end, lines: block, frames, headline: headline.trim() }
 }
 

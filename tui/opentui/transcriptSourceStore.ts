@@ -28,12 +28,19 @@ export class SourcePagePool {
         this.store!.close()
         this.store = undefined
       }
-    } catch { this.disabled = true }
+    } catch {
+      this.disabled = true
+    }
   })
 
-  constructor(private memoryLimit = 512 * 1024, private diskLimit = 128 * 1024 ** 2) {}
+  constructor(
+    private memoryLimit = 512 * 1024,
+    private diskLimit = 128 * 1024 ** 2,
+  ) {}
 
-  usage() { return { resident: this.resident, spilled: this.spilled } }
+  usage() {
+    return { resident: this.resident, spilled: this.spilled }
+  }
 
   /** Takes `bytes`, which may be empty after. `inMemory` false files them at once, whatever room is left. */
   install<T extends string>(field: T, bytes: Uint8Array, inMemory = true) {
@@ -48,7 +55,9 @@ export class SourcePagePool {
         const page = { field, data: id, pool: this }
         this.allocations.register(page, { id, size })
         return page
-      } catch { this.disabled = true }
+      } catch {
+        this.disabled = true
+      }
     }
     // The source is authoritative. Never evict it on a failed spill.
     this.resident += size
@@ -58,7 +67,7 @@ export class SourcePagePool {
   }
 
   read(data: PartBytes | number): Uint8Array {
-    return typeof data === 'number' ? this.store!.read(data, 0) : data as Uint8Array
+    return typeof data === 'number' ? this.store!.read(data, 0) : (data as Uint8Array)
   }
 }
 

@@ -10,14 +10,19 @@ const POLL_MS = 30_000
 function NextRunWidget({ services, theme, width }: TuiPluginWidgetProps) {
   const service = services?.schedules
   // The drawn line is the answer, so a read that changes nothing renders nothing.
-  const { value: line } = useBackgroundRead(async signal => {
-    const next = nextScheduledRun(await service!.list(signal))
-    return next ? nextRunLine(next, Date.now()) : ''
-  }, { plugin: 'schedules', place: 'every repository', every: () => POLL_MS, enabled: Boolean(service) })
+  const { value: line } = useBackgroundRead(
+    async (signal) => {
+      const next = nextScheduledRun(await service!.list(signal))
+      return next ? nextRunLine(next, Date.now()) : ''
+    },
+    { plugin: 'schedules', place: 'every repository', every: () => POLL_MS, enabled: Boolean(service) },
+  )
   if (!line) return null
   return (
     <box width={width} height={3} border borderStyle="single" borderColor={theme.dim} backgroundColor={theme.surface} paddingX={1}>
-      <text fg={theme.text} wrapMode="none" selectable={false}>{fitText(`⏱ ${line}`, width - 4)}</text>
+      <text fg={theme.text} wrapMode="none" selectable={false}>
+        {fitText(`⏱ ${line}`, width - 4)}
+      </text>
     </box>
   )
 }

@@ -3,7 +3,17 @@ import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { git } from '../../lib/git/command'
-import { ENGINEERING_DEFAULTS, engineeringGeometry, engineeringFocusMode, engineeringSessionTitle, engineeringSelectedFile, engineeringFileEvidence, engineeringHandoff, engineeringSessionFiles, engineeringSessionInRepo } from './engineering/model'
+import {
+  ENGINEERING_DEFAULTS,
+  engineeringGeometry,
+  engineeringFocusMode,
+  engineeringSessionTitle,
+  engineeringSelectedFile,
+  engineeringFileEvidence,
+  engineeringHandoff,
+  engineeringSessionFiles,
+  engineeringSessionInRepo,
+} from './engineering/model'
 import { createEngineeringRepositoryClient } from './engineeringRepositoryWorkerClient'
 import { readEngineeringRepository } from './engineering/repository'
 import type { TuiTranscriptCard } from '../format'
@@ -14,7 +24,11 @@ assert.equal(engineeringGeometry(200, 40, { ...ENGINEERING_DEFAULTS, focusMode: 
 assert.equal(engineeringGeometry(80, 24, { ...ENGINEERING_DEFAULTS, drawerOpen: true }).drawerRows, 0)
 assert.equal(engineeringFocusMode(ENGINEERING_DEFAULTS), false)
 for (const preset of ['build', 'review', 'multi-agent'] as const) {
-  assert.deepEqual(engineeringGeometry(200, 40, { ...ENGINEERING_DEFAULTS, preset }), engineeringGeometry(200, 40, ENGINEERING_DEFAULTS), 'Old workspace modes share one layout')
+  assert.deepEqual(
+    engineeringGeometry(200, 40, { ...ENGINEERING_DEFAULTS, preset }),
+    engineeringGeometry(200, 40, ENGINEERING_DEFAULTS),
+    'Old workspace modes share one layout',
+  )
 }
 assert.equal(engineeringFocusMode({ ...ENGINEERING_DEFAULTS, focusMode: undefined, preset: 'focus' }), true, 'Old Focus preference remains readable')
 {
@@ -29,10 +43,33 @@ assert.equal(engineeringSelectedFile(changedFiles, 'b.ts')?.path, 'b.ts', 'Keep 
 assert.equal(engineeringSelectedFile(changedFiles.slice(0, 1), 'b.ts')?.path, 'a.ts', 'Fall back when the selected change disappears')
 assert.equal(engineeringSelectedFile([], 'a.ts'), null, 'A clean repository has no preview selection')
 assert.equal(engineeringSessionTitle({ sessionId: 'a', summary: '/goal', firstPrompt: 'Fix reconnect', lastModified: 0 }), 'Fix reconnect')
-const edit: TuiTranscriptCard = { key: 'edit-source', role: 'assistant', label: 'Edit', category: 'diff', autoFold: true, compactSummary: 'Edited a.ts', lines: [], expandedLines: [], searchText: '', searchHaystackLower: '', fileEdits: [{ path: '/repo/a.ts', added: 1, removed: 0 }] }
-assert.deepEqual(engineeringFileEvidence([edit], 'a.ts', '/repo').map(card => card.key), ['edit-source'])
+const edit: TuiTranscriptCard = {
+  key: 'edit-source',
+  role: 'assistant',
+  label: 'Edit',
+  category: 'diff',
+  autoFold: true,
+  compactSummary: 'Edited a.ts',
+  lines: [],
+  expandedLines: [],
+  searchText: '',
+  searchHaystackLower: '',
+  fileEdits: [{ path: '/repo/a.ts', added: 1, removed: 0 }],
+}
+assert.deepEqual(
+  engineeringFileEvidence([edit], 'a.ts', '/repo').map((card) => card.key),
+  ['edit-source'],
+)
 assert.deepEqual(engineeringFileEvidence([{ ...edit, category: 'technical' }], 'a.ts', '/repo'), [], 'Shell summaries must not establish edit provenance')
-const handoff = engineeringHandoff({ title: 'Fix reconnect', identity: 'codex:instance-b:session-a', cwd: '/repo', cards: [], files: [], checks: [], attention: [] })
+const handoff = engineeringHandoff({
+  title: 'Fix reconnect',
+  identity: 'codex:instance-b:session-a',
+  cwd: '/repo',
+  cards: [],
+  files: [],
+  checks: [],
+  attention: [],
+})
 assert.match(handoff, /codex:instance-b:session-a/)
 assert.match(handoff, /No application-recorded checks/)
 
@@ -55,11 +92,14 @@ try {
   const unusual = 'new directory/file\twith\nseparators.ts'
   await writeFile(join(cwd, unusual), 'untracked\n')
   const untracked = await readEngineeringRepository(cwd)
-  assert.ok(untracked.files.some(file => file.path === unusual), 'NUL porcelain preserves unusual paths')
+  assert.ok(
+    untracked.files.some((file) => file.path === unusual),
+    'NUL porcelain preserves unusual paths',
+  )
   await writeFile(join(cwd, unusual), 'updated untracked\n')
   assert.notEqual(untracked.fingerprint, (await readEngineeringRepository(cwd)).fingerprint, 'Untracked contents invalidate checks')
   await git(cwd, ['mv', '--', 'a.ts', 'renamed file.ts'])
-  assert.ok((await readEngineeringRepository(cwd)).files.some(file => file.path === 'renamed file.ts'))
+  assert.ok((await readEngineeringRepository(cwd)).files.some((file) => file.path === 'renamed file.ts'))
   const client = createEngineeringRepositoryClient()
   try {
     const fromWorker = await client.read(cwd)
@@ -67,7 +107,11 @@ try {
     const pending = client.read(cwd)
     client.dispose()
     await assert.rejects(pending, /observer closed/, 'Leaving the view cancels its pending observer')
-  } finally { client.dispose() }
+  } finally {
+    client.dispose()
+  }
   await assert.rejects(readEngineeringRepository(tmpdir()), /git repository/)
-} finally { await rm(cwd, { recursive: true, force: true }) }
+} finally {
+  await rm(cwd, { recursive: true, force: true })
+}
 console.log('Engineering geometry, evidence, handoff, working-state and unusual-path smoke passed')

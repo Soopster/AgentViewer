@@ -18,8 +18,22 @@ function AnalyticsSurface(props: WebPluginViewProps & { session: boolean }) {
   const header = (
     <nav aria-label="Analytics section" style={{ display: 'flex', flexWrap: 'wrap', gap: 2, padding: '8px 14px 0', background: 'var(--surface-2)' }}>
       {sections.map((entry) => (
-        <button key={entry.id} type="button" aria-current={entry.id === section ? 'page' : undefined} onClick={() => setSection(entry.id)}
-          style={{ fontSize: 12, padding: '5px 12px', cursor: 'pointer', border: 'none', borderBottom: `2px solid ${entry.id === section ? 'var(--accent)' : 'transparent'}`, background: 'transparent', color: entry.id === section ? 'var(--text)' : 'var(--text-2)', fontWeight: entry.id === section ? 600 : 400 }}>
+        <button
+          key={entry.id}
+          type="button"
+          aria-current={entry.id === section ? 'page' : undefined}
+          onClick={() => setSection(entry.id)}
+          style={{
+            fontSize: 12,
+            padding: '5px 12px',
+            cursor: 'pointer',
+            border: 'none',
+            borderBottom: `2px solid ${entry.id === section ? 'var(--accent)' : 'transparent'}`,
+            background: 'transparent',
+            color: entry.id === section ? 'var(--text)' : 'var(--text-2)',
+            fontWeight: entry.id === section ? 600 : 400,
+          }}
+        >
           {entry.label}
         </button>
       ))}

@@ -56,7 +56,13 @@ export function streamDiffPreviewData(card: TuiTranscriptCard, detailed = false)
   return value
 }
 export function StreamDiffPreview({
-  card, theme, syntaxStyle, width, selectionColors, diffMarkers, detailed,
+  card,
+  theme,
+  syntaxStyle,
+  width,
+  selectionColors,
+  diffMarkers,
+  detailed,
 }: {
   card: TuiTranscriptCard
   theme: TuiThemePalette
@@ -72,12 +78,8 @@ export function StreamDiffPreview({
   const codeWidth = Math.max(width - gutterWidth - 2, 1)
   const codeContent = preview.rows.map((row) => row.text).join('\n')
   const changeParts = [
-    preview.additions > 0
-      ? `Added ${preview.additions} ${preview.additions === 1 ? 'line' : 'lines'}`
-      : '',
-    preview.deletions > 0
-      ? `${preview.additions > 0 ? 'removed' : 'Removed'} ${preview.deletions} ${preview.deletions === 1 ? 'line' : 'lines'}`
-      : '',
+    preview.additions > 0 ? `Added ${preview.additions} ${preview.additions === 1 ? 'line' : 'lines'}` : '',
+    preview.deletions > 0 ? `${preview.additions > 0 ? 'removed' : 'Removed'} ${preview.deletions} ${preview.deletions === 1 ? 'line' : 'lines'}` : '',
   ].filter(Boolean)
   return (
     <box flexDirection="column" paddingLeft={2} marginTop={0}>
@@ -111,7 +113,8 @@ export function StreamDiffPreview({
             selectable
             {...selectionColors}
             style={{ height: preview.rows.length }}
-            width={codeWidth} />
+            width={codeWidth}
+          />
         ) : (
           <box width={codeWidth} flexDirection="column">
             <SpanText fg={theme.text} wrapMode="none" selectable {...selectionColors}>

@@ -49,13 +49,20 @@ try {
   await setup.flush()
   assertFrameIncludes(setup.captureCharFrame(), 'Loading Claude…')
   const firstFrame = setup.captureCharFrame()
-  await act(async () => { await new Promise(resolve => setTimeout(resolve, 180)) })
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 180))
+  })
   await setup.flush()
   if (setup.captureCharFrame() === firstFrame) throw new Error('Loading spinner did not animate')
-  await act(async () => { finishFirst(); finishFirst() })
+  await act(async () => {
+    finishFirst()
+    finishFirst()
+  })
   await setup.flush()
   assertFrameIncludes(setup.captureCharFrame(), 'Loading Claude…')
-  await act(async () => { finishSecond() })
+  await act(async () => {
+    finishSecond()
+  })
   await setup.flush()
   if (getLoadingProviders().length || setup.captureCharFrame().includes('Loading Claude')) {
     throw new Error('Loading toast remained after initialization')

@@ -26,8 +26,21 @@ import { isResumeDropsTurnRefusal, TransientAwareSendError, type UsageLimitKind 
 import { sessionIdentityKey } from '@/lib/sessionIdentity'
 import { commandResultExpectsTranscript, isNativeComposerCommandText } from '@/lib/composerCommands'
 import { deliverComposerSteer } from '@/lib/composerSteering'
-import { clearComposerQueueTarget, createComposerQueueItemId, mergeComposerAttachments, restoreComposerDraftPayload, selectComposerQueueTarget } from '@/lib/composerAttachments'
-import { type QueuedWebSend, type PendingMessageBaseline, type CopilotContextTier, type FailedSend, type SteeredSendEntry, type LiveToolActivity } from '../types'
+import {
+  clearComposerQueueTarget,
+  createComposerQueueItemId,
+  mergeComposerAttachments,
+  restoreComposerDraftPayload,
+  selectComposerQueueTarget,
+} from '@/lib/composerAttachments'
+import {
+  type QueuedWebSend,
+  type PendingMessageBaseline,
+  type CopilotContextTier,
+  type FailedSend,
+  type SteeredSendEntry,
+  type LiveToolActivity,
+} from '../types'
 import { SENT_HISTORY_MAX, writePersistedSentHistory } from '../constants'
 import { fetchRunningTurn, readTurnFrames, type JoinedTurn } from '../turnFrames'
 import { holdLiveTurnSlot, takeLiveTurnSlot } from '@/lib/web/liveTurnSlot'
@@ -71,7 +84,7 @@ export type SendMessageContext = {
   sentHistoryRef: RefObject<string[]>
   setSentHistory: Dispatch<SetStateAction<string[]>>
   setHistoryIndex: Dispatch<SetStateAction<number>>
-  draftBeforeHistoryRef: RefObject<{ text: string; cursorPos: number; }>
+  draftBeforeHistoryRef: RefObject<{ text: string; cursorPos: number }>
   setSendState: Dispatch<SetStateAction<SendState>>
   setFailedSend: Dispatch<SetStateAction<FailedSend | null>>
   setInterrupting: Dispatch<SetStateAction<boolean>>
@@ -117,7 +130,7 @@ export type SendMessageContext = {
   queueLiveReasoningText: (deltaText: string) => void
   setLiveThinkingTokens: Dispatch<SetStateAction<number>>
   flushLiveAssistantTextNow: () => void
-  refreshSessionModels: ({ preserveSelection }: { preserveSelection: boolean; }) => void
+  refreshSessionModels: ({ preserveSelection }: { preserveSelection: boolean }) => void
   setResumeFromMessageId: Dispatch<SetStateAction<string | null>>
   transientRetryTimerRef: MutableRefObject<NodeJS.Timeout | null>
   activeWebComposerOwnerRef: RefObject<string>
@@ -125,21 +138,73 @@ export type SendMessageContext = {
   setQueuedSends: Dispatch<SetStateAction<QueuedWebSend[]>>
 }
 
-export async function runSendMessage(ctx: SendMessageContext, retryOverride?: { text: string; attachments: SendAttachment[]; turnRequestId?: string; } | undefined) {
+export async function runSendMessage(
+  ctx: SendMessageContext,
+  retryOverride?: { text: string; attachments: SendAttachment[]; turnRequestId?: string } | undefined,
+) {
   const {
-    session, setSendError, modelsLoading, selectedModel, pendingSendOnModelsReadyRef, textareaRef,
-    inputTextRef, attachments, attachmentReadsRef, channelBridgeRef, canUseChannelBridge, setInputText,
-    setAttachments, ideBridgeRef, canUseIdeBridge, sendInFlightRef, awaitingPersistedTurnRef,
-    reattachedRunningRef, activeTurnRequestIdRef, setSteeredNotice, steeredUserTextsRef,
-    setSteeredUserTexts, commitQueuedSends, queuedSendsRef, transientRetryCountRef,
-    turnProducedOutputRef, setReattachedRunning, pushedCopilotAttachmentsRef, selectedEffort,
-    sentHistoryRef, setSentHistory, setHistoryIndex, draftBeforeHistoryRef, setSendState, setFailedSend,
-    setInterrupting, setOptimisticUserText, setOptimisticContextText, clearLiveAssistantText,
-    setLiveToolActivities, setLiveThreadedMessages, setLivePromptSuggestion, setLiveStatus,
-    clearLiveSubagentText, setAwaitingPersistedTurn, setAutoFollow, pendingMessageBaselineRef, messages,
-    abortControllerRef, resumeFromMessageId, selectedAgent, selectedCopilotMode,
-    selectedCopilotContextTier, selectedPermissionMode, taskBudgetTokens, enableWorkflow, fastMode,
-    setFastMode, fastAvailable, selectedCodexApproval, composerSessions, composerOwnerKey,
+    session,
+    setSendError,
+    modelsLoading,
+    selectedModel,
+    pendingSendOnModelsReadyRef,
+    textareaRef,
+    inputTextRef,
+    attachments,
+    attachmentReadsRef,
+    channelBridgeRef,
+    canUseChannelBridge,
+    setInputText,
+    setAttachments,
+    ideBridgeRef,
+    canUseIdeBridge,
+    sendInFlightRef,
+    awaitingPersistedTurnRef,
+    reattachedRunningRef,
+    activeTurnRequestIdRef,
+    setSteeredNotice,
+    steeredUserTextsRef,
+    setSteeredUserTexts,
+    commitQueuedSends,
+    queuedSendsRef,
+    transientRetryCountRef,
+    turnProducedOutputRef,
+    setReattachedRunning,
+    pushedCopilotAttachmentsRef,
+    selectedEffort,
+    sentHistoryRef,
+    setSentHistory,
+    setHistoryIndex,
+    draftBeforeHistoryRef,
+    setSendState,
+    setFailedSend,
+    setInterrupting,
+    setOptimisticUserText,
+    setOptimisticContextText,
+    clearLiveAssistantText,
+    setLiveToolActivities,
+    setLiveThreadedMessages,
+    setLivePromptSuggestion,
+    setLiveStatus,
+    clearLiveSubagentText,
+    setAwaitingPersistedTurn,
+    setAutoFollow,
+    pendingMessageBaselineRef,
+    messages,
+    abortControllerRef,
+    resumeFromMessageId,
+    selectedAgent,
+    selectedCopilotMode,
+    selectedCopilotContextTier,
+    selectedPermissionMode,
+    taskBudgetTokens,
+    enableWorkflow,
+    fastMode,
+    setFastMode,
+    fastAvailable,
+    selectedCodexApproval,
+    composerSessions,
+    composerOwnerKey,
     setSessionActionNotice,
   } = ctx
   if (!session) return
@@ -148,7 +213,8 @@ export async function runSendMessage(ctx: SendMessageContext, retryOverride?: { 
     const draft = textareaRef.current?.value ?? inputTextRef.current
     const localCommand = matchPluginComposerSlashCommand(draft, 'web', session.provider ?? 'claude')
     if (localCommand) {
-      if (!dispatchPluginCommand(localCommand.id, pluginComposerSlashInput(localCommand, draft), session)) setSendError(`The composer command /${localCommand.composerSlash!.name} is unavailable.`)
+      if (!dispatchPluginCommand(localCommand.id, pluginComposerSlashInput(localCommand, draft), session))
+        setSendError(`The composer command /${localCommand.composerSlash!.name} is unavailable.`)
       return
     }
     const fast = providerHasFastMode(session.provider) ? /^\/fast(?:\s+(on|off))?$/i.exec(draft.trim()) : null
@@ -206,7 +272,7 @@ export async function runSendMessage(ctx: SendMessageContext, retryOverride?: { 
   if (!retryOverride && canUseChannelBridge && bridge.routeComposer) {
     const text = (textareaRef.current?.value ?? inputTextRef.current).trim()
     if (!text) return
-    if (referencedComposerAttachments(text, attachments).some(a => a.contextKind === 'image' && a.data && !a.path)) {
+    if (referencedComposerAttachments(text, attachments).some((a) => a.contextKind === 'image' && a.data && !a.path)) {
       setSendError('Use direct chat to send image data, or attach the image by its local path for the bridge.')
       return
     }
@@ -229,7 +295,7 @@ export async function runSendMessage(ctx: SendMessageContext, retryOverride?: { 
   if (!retryOverride && canUseIdeBridge && ide.routeComposer) {
     const text = (textareaRef.current?.value ?? inputTextRef.current).trim()
     if (!text) return
-    if (referencedComposerAttachments(text, attachments).some(a => a.contextKind === 'image' && a.data && !a.path)) {
+    if (referencedComposerAttachments(text, attachments).some((a) => a.contextKind === 'image' && a.data && !a.path)) {
       setSendError('Use direct chat to send image data, or attach the image by its local path for the bridge.')
       return
     }
@@ -269,21 +335,24 @@ export async function runSendMessage(ctx: SendMessageContext, retryOverride?: { 
     // flushes into the send path, which does exactly that.
     if ((sendInFlightRef.current || reattachedRunningRef.current) && queueAttachments.length === 0 && !isNativeComposerCommandText(queueText)) {
       try {
-        const result = await deliverComposerSteer(async (payload) => {
-          const res = await fetch(`/api/sessions/${encodeURIComponent(session.sessionId)}/actions`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ ...payload, providerInstanceId: session.providerInstanceId }),
-          })
-          if (!res.ok) throw new Error(`Steer failed with HTTP ${res.status}`)
-          const json = await res.json() as { result?: { delivered?: unknown; messageUuid?: unknown } }
-          if (!json.result) throw new Error('Steer response did not include a result')
-          return json.result
-        }, {
-          message: queueText,
-          provider: session.provider,
-          turnRequestId: activeTurnRequestIdRef.current ?? undefined,
-        })
+        const result = await deliverComposerSteer(
+          async (payload) => {
+            const res = await fetch(`/api/sessions/${encodeURIComponent(session.sessionId)}/actions`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ ...payload, providerInstanceId: session.providerInstanceId }),
+            })
+            if (!res.ok) throw new Error(`Steer failed with HTTP ${res.status}`)
+            const json = (await res.json()) as { result?: { delivered?: unknown; messageUuid?: unknown } }
+            if (!json.result) throw new Error('Steer response did not include a result')
+            return json.result
+          },
+          {
+            message: queueText,
+            provider: session.provider,
+            turnRequestId: activeTurnRequestIdRef.current ?? undefined,
+          },
+        )
         if (result.delivered === true) {
           setSteeredNotice(queueText)
           // Echo it into the live overlay immediately — it's part of the
@@ -291,12 +360,16 @@ export async function runSendMessage(ctx: SendMessageContext, retryOverride?: { 
           const messageUuid = typeof result.messageUuid === 'string' ? result.messageUuid : undefined
           // A joined turn's own stream may have shown it already.
           if (hasSteered(steeredUserTextsRef.current, queueText, messageUuid)) return
-          const nextSteeredEntries = [...steeredUserTextsRef.current, {
-            text: queueText,
-            messageUuid,
-            // Claude says when it reaches the message. Elsewhere it belongs where the turn stands now.
-            afterRows: session.provider === 'claude' ? undefined : composerSessions.get<ThreadedMessage[]>(composerOwnerKey, 'liveThreadedMessages', []).length,
-          }]
+          const nextSteeredEntries = [
+            ...steeredUserTextsRef.current,
+            {
+              text: queueText,
+              messageUuid,
+              // Claude says when it reaches the message. Elsewhere it belongs where the turn stands now.
+              afterRows:
+                session.provider === 'claude' ? undefined : composerSessions.get<ThreadedMessage[]>(composerOwnerKey, 'liveThreadedMessages', []).length,
+            },
+          ]
           steeredUserTextsRef.current = nextSteeredEntries
           setSteeredUserTexts(nextSteeredEntries)
           return
@@ -306,12 +379,15 @@ export async function runSendMessage(ctx: SendMessageContext, retryOverride?: { 
       }
     }
     const targetKey = sessionIdentityKey(session)
-    commitQueuedSends([...queuedSendsRef.current, {
-      id: createComposerQueueItemId(targetKey),
-      targetKey,
-      text: queueText,
-      attachments: queueAttachments,
-    }])
+    commitQueuedSends([
+      ...queuedSendsRef.current,
+      {
+        id: createComposerQueueItemId(targetKey),
+        targetKey,
+        text: queueText,
+        attachments: queueAttachments,
+      },
+    ])
     return
   }
 
@@ -367,53 +443,55 @@ export async function runSendMessage(ctx: SendMessageContext, retryOverride?: { 
   setAutoFollow(true)
   pendingMessageBaselineRef.current = buildPendingMessageBaseline(messages, session.sessionId)
 
-
   const controller = new AbortController()
   // Keep the request id stable across an automatic transport retry. Codex's
   // persistent queue uses it as clientUserMessageId, so a response lost after
   // queue/add cannot manufacture a duplicate queued prompt on retry.
-  const turnRequestId = retryOverride?.turnRequestId
-    ?? globalThis.crypto?.randomUUID?.()
-    ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`
+  const turnRequestId = retryOverride?.turnRequestId ?? globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`
   abortControllerRef.current = controller
   activeTurnRequestIdRef.current = turnRequestId
 
   await followTurn(ctx, {
     controller,
     sent: { text, attachments: sendAttachments, turnRequestId },
-    open: () => fetch(`/api/sessions/${session.sessionId}/messages`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        ...prepareComposerTurnRequest(session, { message: text, attachments: sendAttachments }, {
-          turnRequestId,
-          model: selectedModel,
-          effort,
-          agent: selectedAgent,
-          mode: selectedCopilotMode,
-          contextTier: selectedCopilotContextTier ?? undefined,
-          permissionMode: session.provider === 'claude' ? selectedPermissionMode : undefined,
-          approvalPolicy: selectedCodexApproval,
-          taskBudgetTokens,
-          enableWorkflow,
-          fastMode,
+    open: () =>
+      fetch(`/api/sessions/${session.sessionId}/messages`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          ...prepareComposerTurnRequest(
+            session,
+            { message: text, attachments: sendAttachments },
+            {
+              turnRequestId,
+              model: selectedModel,
+              effort,
+              agent: selectedAgent,
+              mode: selectedCopilotMode,
+              contextTier: selectedCopilotContextTier ?? undefined,
+              permissionMode: session.provider === 'claude' ? selectedPermissionMode : undefined,
+              approvalPolicy: selectedCodexApproval,
+              taskBudgetTokens,
+              enableWorkflow,
+              fastMode,
+            },
+          ),
+          resumeSessionAt: resumeFromMessageId ?? undefined,
+          // Same message: it's both the fork point and the prompt UUID of the
+          // turn being discarded from the UI's perspective (see resumeDropsTurn
+          // usage doc). The CLI refuses the fork if that turn's own tool_result
+          // or structured_output would be left in the discarded range.
+          resumeDropsTurn: resumeFromMessageId ?? undefined,
+          forkSession: Boolean(resumeFromMessageId),
+          providerInstanceId: session.providerInstanceId,
         }),
-        resumeSessionAt: resumeFromMessageId ?? undefined,
-        // Same message: it's both the fork point and the prompt UUID of the
-        // turn being discarded from the UI's perspective (see resumeDropsTurn
-        // usage doc). The CLI refuses the fork if that turn's own tool_result
-        // or structured_output would be left in the discarded range.
-        resumeDropsTurn: resumeFromMessageId ?? undefined,
-        forkSession: Boolean(resumeFromMessageId),
-        providerInstanceId: session.providerInstanceId,
+        signal: controller.signal,
       }),
-      signal: controller.signal,
-    }),
   })
 }
 
 const hasSteered = (entries: SteeredSendEntry[], text: string, messageUuid?: string) =>
-  entries.some((entry) => messageUuid ? entry.messageUuid === messageUuid : entry.text === text)
+  entries.some((entry) => (messageUuid ? entry.messageUuid === messageUuid : entry.text === text))
 
 /** Why a watcher's stream was aborted, as opposed to the turn being interrupted. */
 const LEFT_JOINED_TURN = 'left-joined-turn'
@@ -421,31 +499,79 @@ const LEFT_JOINED_TURN = 'left-joined-turn'
 type FollowedTurn = {
   controller: AbortController
   open: () => Promise<Response>
-} & ({
-  sent: { text: string; attachments: SendAttachment[]; turnRequestId: string }
-} | {
-  /** Someone else's turn, or this window's from before it was reloaded. */
-  sent: null
-  messages: () => SessionMessage[]
-})
+} & (
+  | {
+      sent: { text: string; attachments: SendAttachment[]; turnRequestId: string }
+    }
+  | {
+      /** Someone else's turn, or this window's from before it was reloaded. */
+      sent: null
+      messages: () => SessionMessage[]
+    }
+)
 
 /** Draws a running turn from its frames, then hands over to the saved transcript. */
 async function followTurn(ctx: SendMessageContext, turn: FollowedTurn) {
   const {
-    session, setSendError, textareaRef, inputTextRef, attachments, setInputText, setAttachments,
-    sendInFlightRef, awaitingPersistedTurnRef, reattachedRunningRef, activeTurnRequestIdRef,
-    steeredUserTextsRef, setSteeredUserTexts, commitQueuedSends, queuedSendsRef, transientRetryCountRef,
-    turnProducedOutputRef, setReattachedRunning, pushedCopilotAttachmentsRef, setSendState,
-    setFailedSend, setOptimisticUserText, clearLiveAssistantText, setLiveToolActivities,
-    setLiveThreadedMessages, setLivePromptSuggestion, setLiveStatus, clearLiveSubagentText,
-    setAwaitingPersistedTurn, pendingMessageBaselineRef, messages, abortControllerRef,
-    resumeFromMessageId, selectedPermissionMode, setSelectedPermissionMode, fastMode, setContextUsage,
-    liveTurnSessionHandoffRef, composerSessions, composerOwnerKey, onFork, setSessionActionNotice,
-    setSelectedCopilotMode, setLiveSlashCommands, setSessionInfo, queueLiveSubagentDelta,
-    removeLiveSubagentEntry, setPendingPermissions, composerQueueTargetKey, queueLiveReply,
-    queueLiveReasoningText, setLiveThinkingTokens, flushLiveAssistantTextNow, refreshSessionModels,
-    setResumeFromMessageId, transientRetryTimerRef, activeWebComposerOwnerRef,
-    composerQueueClaimInFlightRef, setQueuedSends,
+    session,
+    setSendError,
+    textareaRef,
+    inputTextRef,
+    attachments,
+    setInputText,
+    setAttachments,
+    sendInFlightRef,
+    awaitingPersistedTurnRef,
+    reattachedRunningRef,
+    activeTurnRequestIdRef,
+    steeredUserTextsRef,
+    setSteeredUserTexts,
+    commitQueuedSends,
+    queuedSendsRef,
+    transientRetryCountRef,
+    turnProducedOutputRef,
+    setReattachedRunning,
+    pushedCopilotAttachmentsRef,
+    setSendState,
+    setFailedSend,
+    setOptimisticUserText,
+    clearLiveAssistantText,
+    setLiveToolActivities,
+    setLiveThreadedMessages,
+    setLivePromptSuggestion,
+    setLiveStatus,
+    clearLiveSubagentText,
+    setAwaitingPersistedTurn,
+    pendingMessageBaselineRef,
+    messages,
+    abortControllerRef,
+    resumeFromMessageId,
+    selectedPermissionMode,
+    setSelectedPermissionMode,
+    fastMode,
+    setContextUsage,
+    liveTurnSessionHandoffRef,
+    composerSessions,
+    composerOwnerKey,
+    onFork,
+    setSessionActionNotice,
+    setSelectedCopilotMode,
+    setLiveSlashCommands,
+    setSessionInfo,
+    queueLiveSubagentDelta,
+    removeLiveSubagentEntry,
+    setPendingPermissions,
+    composerQueueTargetKey,
+    queueLiveReply,
+    queueLiveReasoningText,
+    setLiveThinkingTokens,
+    flushLiveAssistantTextNow,
+    refreshSessionModels,
+    setResumeFromMessageId,
+    transientRetryTimerRef,
+    activeWebComposerOwnerRef,
+    composerQueueClaimInFlightRef,
+    setQueuedSends,
   } = ctx
   if (!session) return
   const { controller, sent } = turn
@@ -468,10 +594,7 @@ async function followTurn(ctx: SendMessageContext, turn: FollowedTurn) {
   try {
     const res = await turn.open()
     if (sent) {
-      recordClientPerf(
-        `composer.${session.provider ?? 'claude'}.send-to-ack`,
-        performance.now() - sendPerfStartedAt,
-      )
+      recordClientPerf(`composer.${session.provider ?? 'claude'}.send-to-ack`, performance.now() - sendPerfStartedAt)
     }
 
     if (!res.ok) {
@@ -493,10 +616,7 @@ async function followTurn(ctx: SendMessageContext, turn: FollowedTurn) {
     const noteFirstOutput = () => {
       if (firstOutputRecorded) return
       firstOutputRecorded = true
-      recordClientPerf(
-        `composer.${session.provider ?? 'claude'}.first-output`,
-        performance.now() - sendPerfStartedAt,
-      )
+      recordClientPerf(`composer.${session.provider ?? 'claude'}.first-output`, performance.now() - sendPerfStartedAt)
     }
     const stream = readTurnFrames(res, {
       expectsHeartbeat: session.provider === 'claude',
@@ -512,7 +632,10 @@ async function followTurn(ctx: SendMessageContext, turn: FollowedTurn) {
         turnProducedOutputRef.current = true
         throw error
       })
-      if (next.done) { ended = next.value; break }
+      if (next.done) {
+        ended = next.value
+        break
+      }
       const { frames, replay } = next.value
       if (replay) {
         // The turn from its start, after joining it or losing the connection to it. Approvals and
@@ -541,7 +664,11 @@ async function followTurn(ctx: SendMessageContext, turn: FollowedTurn) {
         }
 
         if (frame.event === 'context-usage') {
-          try { setContextUsage(JSON.parse(frame.data)) } catch { /* ignore */ }
+          try {
+            setContextUsage(JSON.parse(frame.data))
+          } catch {
+            /* ignore */
+          }
           continue
         }
 
@@ -571,7 +698,9 @@ async function followTurn(ctx: SendMessageContext, turn: FollowedTurn) {
               }
               onFork?.(parsed.sessionId, session)
             }
-          } catch { /* ignore */ }
+          } catch {
+            /* ignore */
+          }
           continue
         }
 
@@ -579,7 +708,9 @@ async function followTurn(ctx: SendMessageContext, turn: FollowedTurn) {
           try {
             const parsed = JSON.parse(frame.data)
             throw new TransientAwareSendError(parsed.error ?? 'Unknown agent error', parsed.apiErrorStatus, parsed.usageLimit as UsageLimitKind | undefined)
-          } catch (e) { throw e }
+          } catch (e) {
+            throw e
+          }
         }
 
         // OpenCode session.status frames mirror opencode-web's busy
@@ -590,7 +721,9 @@ async function followTurn(ctx: SendMessageContext, turn: FollowedTurn) {
             if (parsed.type === 'busy') setLiveStatus('requesting')
             else if (parsed.type === 'retry') setLiveStatus('retrying')
             else if (parsed.type === 'idle') setLiveStatus(null)
-          } catch { /* ignore */ }
+          } catch {
+            /* ignore */
+          }
           continue
         }
 
@@ -614,7 +747,9 @@ async function followTurn(ctx: SendMessageContext, turn: FollowedTurn) {
             turnProducedOutputRef.current = true
             feed.showBash(parsed.command ?? '', parsed.stdout ?? '', parsed.stderr ?? '')
             showLiveRows()
-          } catch { /* ignore malformed output */ }
+          } catch {
+            /* ignore malformed output */
+          }
           continue
         }
 
@@ -628,7 +763,9 @@ async function followTurn(ctx: SendMessageContext, turn: FollowedTurn) {
               noteFirstOutput()
               if (!replay) setSessionActionNotice(parsed.message.trim())
             }
-          } catch { /* ignore malformed notice */ }
+          } catch {
+            /* ignore malformed notice */
+          }
           continue
         }
 
@@ -651,7 +788,9 @@ async function followTurn(ctx: SendMessageContext, turn: FollowedTurn) {
               setLiveThreadedMessages([])
               clearLiveSubagentText()
             }
-          } catch { /* ignore malformed command result */ }
+          } catch {
+            /* ignore malformed command result */
+          }
           continue
         }
 
@@ -668,7 +807,7 @@ async function followTurn(ctx: SendMessageContext, turn: FollowedTurn) {
           if (effectivePermissionMode) {
             const previous = lastReportedPermissionMode
             lastReportedPermissionMode = effectivePermissionMode
-            setSelectedPermissionMode(current => current === previous ? effectivePermissionMode : current)
+            setSelectedPermissionMode((current) => (current === previous ? effectivePermissionMode : current))
           }
           if (parsed?.type === 'system' && parsed.subtype === 'status') {
             const next = parsed.status === 'requesting' || parsed.status === 'compacting' ? parsed.status : null
@@ -692,7 +831,7 @@ async function followTurn(ctx: SendMessageContext, turn: FollowedTurn) {
             else if (parsed.status === 'compaction_start' || parsed.status === 'summarization_retry_start') setLiveStatus('compacting')
             else if (parsed.status === 'retry_end' || parsed.status === 'compaction_end' || parsed.status === 'summarization_retry_end') setLiveStatus(null)
             else if (parsed.status === 'title_changed' && typeof parsed.name === 'string') {
-              setSessionInfo((prev) => prev ? { ...prev, customTitle: parsed.name } : prev)
+              setSessionInfo((prev) => (prev ? { ...prev, customTitle: parsed.name } : prev))
             }
           }
           // command_lifecycle frames: the CLI's authoritative per-message
@@ -704,11 +843,14 @@ async function followTurn(ctx: SendMessageContext, turn: FollowedTurn) {
             const { commandUuid, state: lifecycleState } = commandLifecycle
             const currentSteeredEntries = steeredUserTextsRef.current
             if (currentSteeredEntries.some((entry) => entry.messageUuid === commandUuid)) {
-              const nextSteeredEntries = lifecycleState === 'cancelled' || lifecycleState === 'discarded'
-                ? currentSteeredEntries.filter((entry) => entry.messageUuid !== commandUuid)
-                : currentSteeredEntries.map((entry) => entry.messageUuid === commandUuid
-                  ? { ...entry, state: lifecycleState, afterRows: entry.afterRows ?? (lifecycleState === 'queued' ? undefined : feed.rows.length) }
-                  : entry)
+              const nextSteeredEntries =
+                lifecycleState === 'cancelled' || lifecycleState === 'discarded'
+                  ? currentSteeredEntries.filter((entry) => entry.messageUuid !== commandUuid)
+                  : currentSteeredEntries.map((entry) =>
+                      entry.messageUuid === commandUuid
+                        ? { ...entry, state: lifecycleState, afterRows: entry.afterRows ?? (lifecycleState === 'queued' ? undefined : feed.rows.length) }
+                        : entry,
+                    )
               steeredUserTextsRef.current = nextSteeredEntries
               setSteeredUserTexts(nextSteeredEntries)
             }
@@ -729,10 +871,7 @@ async function followTurn(ctx: SendMessageContext, turn: FollowedTurn) {
           const pendingPermission = replay ? null : extractPendingPermission(parsed)
           if (pendingPermission) {
             noteFirstOutput()
-            setPendingPermissions((prev) => [
-              ...prev.filter((permission) => permission.id !== pendingPermission.id),
-              pendingPermission,
-            ])
+            setPendingPermissions((prev) => [...prev.filter((permission) => permission.id !== pendingPermission.id), pendingPermission])
           }
           const repliedPermissionId = extractPermissionReply(parsed)
           if (repliedPermissionId) {
@@ -752,9 +891,9 @@ async function followTurn(ctx: SendMessageContext, turn: FollowedTurn) {
                 }
               }
               if (newestTargetIndex < 0) return current
-              return current.map((queued, index) => index === newestTargetIndex
-                ? { ...queued, attachments: mergeComposerAttachments(queued.attachments, pushedAttachments) }
-                : queued)
+              return current.map((queued, index) =>
+                index === newestTargetIndex ? { ...queued, attachments: mergeComposerAttachments(queued.attachments, pushedAttachments) } : queued,
+              )
             })()
             if (nextQueuedSends !== queuedSendsRef.current) commitQueuedSends(nextQueuedSends)
           }
@@ -770,7 +909,7 @@ async function followTurn(ctx: SendMessageContext, turn: FollowedTurn) {
           const completedToolKey = extractCompletedToolKey(parsed)
           if (completedToolKey) doneTools.add(completedToolKey)
           if (doneTools.size > 0) {
-            setLiveToolActivities((prev) => prev.map((activity) => doneTools.has(activity.key) ? { ...activity, status: 'done' } : activity))
+            setLiveToolActivities((prev) => prev.map((activity) => (doneTools.has(activity.key) ? { ...activity, status: 'done' } : activity)))
           }
 
           const change = feed.apply(parsed)
@@ -866,7 +1005,10 @@ async function followTurn(ctx: SendMessageContext, turn: FollowedTurn) {
   } catch (err) {
     if (controller.signal.aborted || (err instanceof Error && err.name === 'AbortError')) {
       // The user cancelled, and cancelSend() has reset everything; or a watcher left.
-      if (controller.signal.reason === LEFT_JOINED_TURN) { clearTurn(); setSendState('idle') }
+      if (controller.signal.reason === LEFT_JOINED_TURN) {
+        clearTurn()
+        setSendState('idle')
+      }
       return
     }
     const errorMessage = err instanceof Error ? err.message : 'Failed to send message'
@@ -904,7 +1046,10 @@ async function followTurn(ctx: SendMessageContext, turn: FollowedTurn) {
     setSendState('error')
     setSendError(errorMessage)
     setLiveStatus(null)
-    if (!sent) { clearTurn(); return }
+    if (!sent) {
+      clearTurn()
+      return
+    }
     const { text, attachments: sendAttachments } = sent
     setFailedSend({ text, attachments: sendAttachments })
     // Restore the failed draft, queued follow-ups, and anything the user was
@@ -912,19 +1057,13 @@ async function followTurn(ctx: SendMessageContext, turn: FollowedTurn) {
     // A failed turn must be fully reversible, never merely text-recoverable.
     const failedQueue = selectComposerQueueTarget(queuedSendsRef.current, composerQueueTargetKey)
     commitQueuedSends(clearComposerQueueTarget(queuedSendsRef.current, composerQueueTargetKey))
-    const restored = restoreComposerDraftPayload(
-      { text: inputTextRef.current, attachments: [] },
-      failedQueue,
-      { text, attachments: sendAttachments },
-    ).text
+    const restored = restoreComposerDraftPayload({ text: inputTextRef.current, attachments: [] }, failedQueue, { text, attachments: sendAttachments }).text
     inputTextRef.current = restored
     if (textareaRef.current) textareaRef.current.value = restored
     setInputText(restored)
-    setAttachments((current) => restoreComposerDraftPayload(
-      { text: '', attachments: current },
-      failedQueue,
-      { text: '', attachments: sendAttachments },
-    ).attachments)
+    setAttachments(
+      (current) => restoreComposerDraftPayload({ text: '', attachments: current }, failedQueue, { text: '', attachments: sendAttachments }).attachments,
+    )
     clearTurn()
     textareaRef.current?.focus()
   } finally {
@@ -933,20 +1072,33 @@ async function followTurn(ctx: SendMessageContext, turn: FollowedTurn) {
     activeTurnRequestIdRef.current = null
     sendInFlightRef.current = false
     // The inactive session's queue must advance without borrowing the active composer.
-    if (composerQueueTargetKey && !composerSessions.same(activeWebComposerOwnerRef.current, composerOwnerKey)
-      && !controller.signal.aborted && transientRetryTimerRef.current == null
-      && composerSessions.get<SendState>(composerOwnerKey, 'sendState', 'idle') === 'idle'
-      && !reattachedRunningRef.current) {
-      const next = queuedSendsRef.current.find(entry => entry.targetKey === composerQueueTargetKey)
+    if (
+      composerQueueTargetKey &&
+      !composerSessions.same(activeWebComposerOwnerRef.current, composerOwnerKey) &&
+      !controller.signal.aborted &&
+      transientRetryTimerRef.current == null &&
+      composerSessions.get<SendState>(composerOwnerKey, 'sendState', 'idle') === 'idle' &&
+      !reattachedRunningRef.current
+    ) {
+      const next = queuedSendsRef.current.find((entry) => entry.targetKey === composerQueueTargetKey)
       if (next && !composerQueueClaimInFlightRef.current.has(next.id)) {
         composerQueueClaimInFlightRef.current.add(next.id)
-        void getWebComposerQueueStore().claim(composerQueueTargetKey, next.id).then(claim => {
-          queuedSendsRef.current = claim.entries
-          setQueuedSends(claim.entries)
-          if (!claim.claimed) return
-          if (sendInFlightRef.current) { commitQueuedSends([next, ...claim.entries]); return }
-          void runSendMessage(ctx, { text: next.text, attachments: next.attachments })
-        }).catch(error => { setSendError(error instanceof Error ? error.message : 'Could not claim the queued prompt') }).finally(() => composerQueueClaimInFlightRef.current.delete(next.id))
+        void getWebComposerQueueStore()
+          .claim(composerQueueTargetKey, next.id)
+          .then((claim) => {
+            queuedSendsRef.current = claim.entries
+            setQueuedSends(claim.entries)
+            if (!claim.claimed) return
+            if (sendInFlightRef.current) {
+              commitQueuedSends([next, ...claim.entries])
+              return
+            }
+            void runSendMessage(ctx, { text: next.text, attachments: next.attachments })
+          })
+          .catch((error) => {
+            setSendError(error instanceof Error ? error.message : 'Could not claim the queued prompt')
+          })
+          .finally(() => composerQueueClaimInFlightRef.current.delete(next.id))
       }
     }
   }
@@ -989,7 +1141,11 @@ export async function runJoinTurn(ctx: SendMessageContext, controller: AbortCont
     abortControllerRef.current = controller
     await followTurn(ctx, { controller, sent: null, open: async () => response, messages })
     return true
-  } finally { releaseSlot() }
+  } finally {
+    releaseSlot()
+  }
 }
 
-export function leaveJoinedTurn(controller: AbortController): void { controller.abort(LEFT_JOINED_TURN) }
+export function leaveJoinedTurn(controller: AbortController): void {
+  controller.abort(LEFT_JOINED_TURN)
+}

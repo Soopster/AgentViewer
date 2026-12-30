@@ -14,10 +14,14 @@ export type SkillInsertPlan =
  */
 export function nativeSkillText(provider: string, name: string): string {
   switch (provider) {
-    case 'codex': return `$${name} `
-    case 'pi': return `/skill:${name} `
-    case 'opencode': return `Use the "${name}" skill. `
-    default: return `/${name} `
+    case 'codex':
+      return `$${name} `
+    case 'pi':
+      return `/skill:${name} `
+    case 'opencode':
+      return `Use the "${name}" skill. `
+    default:
+      return `/${name} `
   }
 }
 

@@ -21,10 +21,8 @@ export type UsePluginOverlayGroupContext = {
 }
 
 export function usePluginOverlayGroup(ctx: UsePluginOverlayGroupContext) {
-  const {
-    session, hideCoordinator, onOpenSession, onInspectTeammate, returnToChat, updateTeamAttention, updateHasTeam,
-    composerSessions, composerOwnerKey,
-  } = ctx
+  const { session, hideCoordinator, onOpenSession, onInspectTeammate, returnToChat, updateTeamAttention, updateHasTeam, composerSessions, composerOwnerKey } =
+    ctx
 
   // The plugin surface open as an overlay, if any (lib/plugins/catalog.ts).
   const [pluginOverlay, setPluginOverlay] = useState<PluginSurfaceId | null>(null)
@@ -32,17 +30,20 @@ export function usePluginOverlayGroup(ctx: UsePluginOverlayGroupContext) {
   // The conversation's Teammates tab is the Coordination plugin's view; with it
   // off the tab is gone and the team keeps running server-side.
   const teammatesTab = Boolean(session && !hideCoordinator && !disabledPlugins.has(getPluginSurface('teammates').pluginId))
-  const teammatesServices = useMemo<WebPluginServices>(() => ({
-    coordination: {
-      provider: session?.provider ?? 'claude',
-      selectedSession: session ?? null,
-      openSession: onOpenSession ?? (() => {}),
-      ...(onInspectTeammate ? { inspectTeammate: onInspectTeammate } : {}),
-      returnToChat,
-      attentionChanged: updateTeamAttention,
-      teamChanged: updateHasTeam,
-    },
-  }), [session, onOpenSession, onInspectTeammate, returnToChat, updateTeamAttention, updateHasTeam])
+  const teammatesServices = useMemo<WebPluginServices>(
+    () => ({
+      coordination: {
+        provider: session?.provider ?? 'claude',
+        selectedSession: session ?? null,
+        openSession: onOpenSession ?? (() => {}),
+        ...(onInspectTeammate ? { inspectTeammate: onInspectTeammate } : {}),
+        returnToChat,
+        attentionChanged: updateTeamAttention,
+        teamChanged: updateHasTeam,
+      },
+    }),
+    [session, onOpenSession, onInspectTeammate, returnToChat, updateTeamAttention, updateHasTeam],
+  )
   const [exporting, setExporting] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [cliPopoverOpen, setCliPopoverOpen] = useState(false)
@@ -54,7 +55,12 @@ export function usePluginOverlayGroup(ctx: UsePluginOverlayGroupContext) {
   const [sessionActionLoading, setSessionActionLoading] = useState<string | null>(null)
   const [sessionActionError, setSessionActionError] = useState<string | null>(null)
   const [sessionActionNotice, setSessionActionNotice] = useState<string | null>(null)
-  const [optimisticContextText, setOptimisticContextText] = useComposerSessionState<string | null>(composerSessions, composerOwnerKey, 'optimisticContextText', null)
+  const [optimisticContextText, setOptimisticContextText] = useComposerSessionState<string | null>(
+    composerSessions,
+    composerOwnerKey,
+    'optimisticContextText',
+    null,
+  )
   const [optimisticUserText, setOptimisticUserText] = useComposerSessionState<string | null>(composerSessions, composerOwnerKey, 'optimisticUserText', null)
   // Messages steered INTO the running turn — echoed in the live overlay until
   // the persisted transcript reconciles (same lifecycle as optimisticUserText).
@@ -65,12 +71,36 @@ export function usePluginOverlayGroup(ctx: UsePluginOverlayGroupContext) {
   const steeredUserTextsRef = composerSessions.ref<SteeredSendEntry[]>(composerOwnerKey, 'steeredUserTextsRef', [])
 
   return {
-    pluginOverlay, setPluginOverlay, disabledPlugins, teammatesTab, teammatesServices,
-    exporting, setExporting, deleting, setDeleting, cliPopoverOpen, setCliPopoverOpen,
-    cliPopoverRef, viewDropdownOpen, setViewDropdownOpen, viewDropdownRef, actionsDropdownOpen,
-    setActionsDropdownOpen, actionsDropdownRef, sessionActionLoading, setSessionActionLoading,
-    sessionActionError, setSessionActionError, sessionActionNotice, setSessionActionNotice,
-    optimisticContextText, setOptimisticContextText, optimisticUserText, setOptimisticUserText,
-    steeredUserTexts, setSteeredUserTexts, steeredUserTextsRef,
+    pluginOverlay,
+    setPluginOverlay,
+    disabledPlugins,
+    teammatesTab,
+    teammatesServices,
+    exporting,
+    setExporting,
+    deleting,
+    setDeleting,
+    cliPopoverOpen,
+    setCliPopoverOpen,
+    cliPopoverRef,
+    viewDropdownOpen,
+    setViewDropdownOpen,
+    viewDropdownRef,
+    actionsDropdownOpen,
+    setActionsDropdownOpen,
+    actionsDropdownRef,
+    sessionActionLoading,
+    setSessionActionLoading,
+    sessionActionError,
+    setSessionActionError,
+    sessionActionNotice,
+    setSessionActionNotice,
+    optimisticContextText,
+    setOptimisticContextText,
+    optimisticUserText,
+    setOptimisticUserText,
+    steeredUserTexts,
+    setSteeredUserTexts,
+    steeredUserTextsRef,
   }
 }

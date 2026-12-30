@@ -145,9 +145,11 @@ process.stdin.on('data', (chunk) => {
 
 try {
   const typescriptServer = getEditorLspServerSpecs('typescript')[0]
-  if (!/(^|[/\\])tsc(?:\.exe)?$/.test(typescriptServer?.command ?? '')
-    || typescriptServer.args.join(' ') !== '--lsp --stdio'
-    || typescriptServer.name !== 'TypeScript 7') {
+  if (
+    !/(^|[/\\])tsc(?:\.exe)?$/.test(typescriptServer?.command ?? '') ||
+    typescriptServer.args.join(' ') !== '--lsp --stdio' ||
+    typescriptServer.name !== 'TypeScript 7'
+  ) {
     throw new Error(`TypeScript files are not configured for the native TypeScript 7 LSP server: ${JSON.stringify(typescriptServer)}`)
   }
   await writeFile(serverPath, fakeServer, 'utf8')
@@ -155,11 +157,13 @@ try {
   await writeFile(sourcePath, 'const value = ans\n', 'utf8')
   let status: EditorLspStatus | null = null
   let diagnostics: EditorDiagnostic[] = []
-  const client = new EditorLspClient(cwd, 'typescript', sourcePath, [
-    { command: process.execPath, args: [serverPath], name: 'fake-lsp' },
-  ])
-  client.onStatus((next) => { status = next })
-  client.onDiagnostics((next) => { diagnostics = next })
+  const client = new EditorLspClient(cwd, 'typescript', sourcePath, [{ command: process.execPath, args: [serverPath], name: 'fake-lsp' }])
+  client.onStatus((next) => {
+    status = next
+  })
+  client.onDiagnostics((next) => {
+    diagnostics = next
+  })
   let appliedCommandEdit = false
   client.onWorkspaceEdit(async (edit) => {
     appliedCommandEdit = edit.changes[0]?.edits[0]?.newText === '// command edit\n'
@@ -178,13 +182,21 @@ try {
     }
     const completions = await client.completion({ line: 0, character: 17 }, '.')
     const completion = completions[0]
-    if (completion?.label !== 'answer' || completion.source !== 'lsp' || completion.preselect !== true
-      || completion.textEdit?.range.start.character !== 14 || completion.rawItem?.data == null) {
+    if (
+      completion?.label !== 'answer' ||
+      completion.source !== 'lsp' ||
+      completion.preselect !== true ||
+      completion.textEdit?.range.start.character !== 14 ||
+      completion.rawItem?.data == null
+    ) {
       throw new Error(`Fake LSP completion was not delivered: ${JSON.stringify(completions)}`)
     }
     const resolvedCompletion = await client.resolveCompletion(completion)
-    if (resolvedCompletion.documentation !== '**The answer.**' || resolvedCompletion.detail !== 'number'
-      || resolvedCompletion.additionalTextEdits?.[0]?.newText !== 'import answer\n') {
+    if (
+      resolvedCompletion.documentation !== '**The answer.**' ||
+      resolvedCompletion.detail !== 'number' ||
+      resolvedCompletion.additionalTextEdits?.[0]?.newText !== 'import answer\n'
+    ) {
       throw new Error(`Fake LSP completion resolve was not delivered: ${JSON.stringify(resolvedCompletion)}`)
     }
     const partialResolvedCompletion = await client.resolveCompletion({
@@ -224,8 +236,12 @@ try {
       throw new Error(`Fake LSP signature help was not delivered: ${JSON.stringify(signature)}`)
     }
     const definitions = await client.definition({ line: 0, character: 8 })
-    if (definitions.length !== 1 || !definitions[0]?.uri.endsWith('/definition.ts')
-      || definitions[0].range.start.line !== 2 || definitions[0].range.start.character !== 6) {
+    if (
+      definitions.length !== 1 ||
+      !definitions[0]?.uri.endsWith('/definition.ts') ||
+      definitions[0].range.start.line !== 2 ||
+      definitions[0].range.start.character !== 6
+    ) {
       throw new Error(`Fake LSP definition location was not delivered: ${JSON.stringify(definitions)}`)
     }
     const references = await client.references({ line: 0, character: 8 })
@@ -233,8 +249,7 @@ try {
       throw new Error(`Fake LSP reference location was not delivered: ${JSON.stringify(references)}`)
     }
     const implementations = await client.implementation({ line: 0, character: 8 })
-    if (implementations.length !== 1 || !implementations[0]?.uri.endsWith('/implementation.ts')
-      || implementations[0].range.start.line !== 4) {
+    if (implementations.length !== 1 || !implementations[0]?.uri.endsWith('/implementation.ts') || implementations[0].range.start.line !== 4) {
       throw new Error(`Fake LSP implementation location was not delivered: ${JSON.stringify(implementations)}`)
     }
     const preparedRename = await client.prepareRename({ line: 0, character: 8 })
@@ -249,12 +264,14 @@ try {
     if (formatting?.changes[0]?.edits[0]?.newText !== 'const') {
       throw new Error(`Fake LSP formatting edits were not delivered: ${JSON.stringify(formatting)}`)
     }
-    const actions = await client.codeActions({
-      start: { line: 0, character: 6 },
-      end: { line: 0, character: 11 },
-    }, diagnostics)
-    if (actions[0]?.title !== 'Preferred fix' || actions[0].edit?.changes[0]?.edits[0]?.newText !== 'fixed'
-      || actions[1]?.command?.command !== 'fake.fix') {
+    const actions = await client.codeActions(
+      {
+        start: { line: 0, character: 6 },
+        end: { line: 0, character: 11 },
+      },
+      diagnostics,
+    )
+    if (actions[0]?.title !== 'Preferred fix' || actions[0].edit?.changes[0]?.edits[0]?.newText !== 'fixed' || actions[1]?.command?.command !== 'fake.fix') {
       throw new Error(`Fake LSP code actions were not normalized and preferred-first: ${JSON.stringify(actions)}`)
     }
     await client.executeCommand({ command: 'fake.fix', arguments: [sourcePath.startsWith('/') ? `file://${sourcePath}` : sourcePath] })
@@ -270,10 +287,10 @@ try {
     const siblingPath = join(cwd, 'sibling.ts')
     await writeFile(siblingPath, 'const other = 1\n', 'utf8')
     let siblingDiagnostics: EditorDiagnostic[] = []
-    const sibling = new EditorLspClient(cwd, 'typescript', siblingPath, [
-      { command: process.execPath, args: [serverPath], name: 'fake-lsp' },
-    ])
-    sibling.onDiagnostics((next) => { siblingDiagnostics = next })
+    const sibling = new EditorLspClient(cwd, 'typescript', siblingPath, [{ command: process.execPath, args: [serverPath], name: 'fake-lsp' }])
+    sibling.onDiagnostics((next) => {
+      siblingDiagnostics = next
+    })
     const siblingStarted = await sibling.start('const other = 1\n')
     await new Promise((resolve) => setTimeout(resolve, 50))
     if (!siblingStarted || pooledLspSessionCount() !== sessionsBefore) {
@@ -301,15 +318,15 @@ try {
   }
 
   let slowStatus: EditorLspStatus | null = null
-  const slowClient = new EditorLspClient(cwd, 'typescript', sourcePath, [
-    { command: process.execPath, args: [slowServerPath], name: 'slow-lsp' },
-  ])
-  slowClient.onStatus((next) => { slowStatus = next })
+  const slowClient = new EditorLspClient(cwd, 'typescript', sourcePath, [{ command: process.execPath, args: [slowServerPath], name: 'slow-lsp' }])
+  slowClient.onStatus((next) => {
+    slowStatus = next
+  })
   const slowStart = slowClient.start('const value = 1\n')
   await new Promise((resolve) => setTimeout(resolve, 25))
   slowClient.stop()
   disposeAllLspSessions()
-  if (await slowStart || (slowStatus as EditorLspStatus | null)?.state === 'error') {
+  if ((await slowStart) || (slowStatus as EditorLspStatus | null)?.state === 'error') {
     throw new Error(`Stopping an initializing LSP leaked a stale error: ${JSON.stringify(slowStatus)}`)
   }
 
@@ -318,18 +335,27 @@ try {
   let nativeStatus: EditorLspStatus | null = null
   let nativeDiagnostics: EditorDiagnostic[] = []
   const nativeClient = new EditorLspClient(cwd, 'typescript', sourcePath)
-  nativeClient.onStatus((next) => { nativeStatus = next })
-  nativeClient.onDiagnostics((next) => { nativeDiagnostics = next })
+  nativeClient.onStatus((next) => {
+    nativeStatus = next
+  })
+  nativeClient.onDiagnostics((next) => {
+    nativeDiagnostics = next
+  })
   try {
     const started = await nativeClient.start(nativeSource)
     await new Promise((resolve) => setTimeout(resolve, 300))
     const completions = await nativeClient.completion({ line: 1, character: 5 }, '.')
     const hover = await nativeClient.hover({ line: 1, character: 1 })
-    if (!started || (nativeStatus as EditorLspStatus | null)?.state !== 'ready'
-      || !completions.some((item) => item.label === 'abs')
-      || !hover?.contents.includes('Math')
-      || !nativeDiagnostics.some((diagnostic) => diagnostic.message.includes("not assignable to type 'string'"))) {
-      throw new Error(`Native TypeScript 7 LSP did not provide real language features: ${JSON.stringify({ nativeStatus, nativeDiagnostics, completionCount: completions.length, hover })}`)
+    if (
+      !started ||
+      (nativeStatus as EditorLspStatus | null)?.state !== 'ready' ||
+      !completions.some((item) => item.label === 'abs') ||
+      !hover?.contents.includes('Math') ||
+      !nativeDiagnostics.some((diagnostic) => diagnostic.message.includes("not assignable to type 'string'"))
+    ) {
+      throw new Error(
+        `Native TypeScript 7 LSP did not provide real language features: ${JSON.stringify({ nativeStatus, nativeDiagnostics, completionCount: completions.length, hover })}`,
+      )
     }
   } finally {
     nativeClient.stop()

@@ -15,7 +15,7 @@ import { keepEmpty } from '../collections'
 import { runToggleVoice } from '../actions/interaction'
 
 export type UseToggleVoiceGroupContext = {
-  voiceJob: React.RefObject<{ controller: AbortController; stop?: () => void; } | null>
+  voiceJob: React.RefObject<{ controller: AbortController; stop?: () => void } | null>
   setVoiceStatus: React.Dispatch<React.SetStateAction<string>>
   setComposerActive: React.Dispatch<React.SetStateAction<boolean>>
   insertComposerTextAtCursor: (textToInsert: string) => void
@@ -27,7 +27,7 @@ export type UseToggleVoiceGroupContext = {
   setComposerDraft: (action: React.SetStateAction<string>) => void
   setComposerMentionAttachments: React.Dispatch<React.SetStateAction<SendAttachment[]>>
   setComposerPromptParts: React.Dispatch<React.SetStateAction<ComposerPromptPart[]>>
-  setComposerMention: React.Dispatch<React.SetStateAction<{ start: number; query: string; } | null>>
+  setComposerMention: React.Dispatch<React.SetStateAction<{ start: number; query: string } | null>>
   setComposerMentionResults: React.Dispatch<React.SetStateAction<TuiMentionResult[]>>
   setComposerMentionDismissedStart: React.Dispatch<React.SetStateAction<number | null>>
   setComposerSlashIndex: React.Dispatch<React.SetStateAction<number>>
@@ -47,19 +47,44 @@ export type UseToggleVoiceGroupContext = {
 
 export function useToggleVoiceGroup(ctx: UseToggleVoiceGroupContext) {
   const {
-    voiceJob, setVoiceStatus, setComposerActive, insertComposerTextAtCursor,
-    pasteFilePathToComposer, insertCompactPastedText, attachComposerImage, showNotice,
-    composerTextareaRef, setComposerDraft, setComposerMentionAttachments, setComposerPromptParts,
-    setComposerMention, setComposerMentionResults, setComposerMentionDismissedStart,
-    setComposerSlashIndex, setComposerSlashDismissed, setComposerHistoryOpen,
-    setComposerHistoryIndex, setComposerStashOpen, setComposerStashIndex,
-    composerDraftStorageKeyRef, writeWorkspaceDraft, setComposerStash, makeComposerSnapshot,
-    composerStashCell, applyComposerSnapshot, composerStashIndex,
+    voiceJob,
+    setVoiceStatus,
+    setComposerActive,
+    insertComposerTextAtCursor,
+    pasteFilePathToComposer,
+    insertCompactPastedText,
+    attachComposerImage,
+    showNotice,
+    composerTextareaRef,
+    setComposerDraft,
+    setComposerMentionAttachments,
+    setComposerPromptParts,
+    setComposerMention,
+    setComposerMentionResults,
+    setComposerMentionDismissedStart,
+    setComposerSlashIndex,
+    setComposerSlashDismissed,
+    setComposerHistoryOpen,
+    setComposerHistoryIndex,
+    setComposerStashOpen,
+    setComposerStashIndex,
+    composerDraftStorageKeyRef,
+    writeWorkspaceDraft,
+    setComposerStash,
+    makeComposerSnapshot,
+    composerStashCell,
+    applyComposerSnapshot,
+    composerStashIndex,
   } = ctx
 
-  const toggleVoice = useStableEvent(() => runToggleVoice({
-    voiceJob, setVoiceStatus, setComposerActive, insertComposerTextAtCursor,
-  }))
+  const toggleVoice = useStableEvent(() =>
+    runToggleVoice({
+      voiceJob,
+      setVoiceStatus,
+      setComposerActive,
+      insertComposerTextAtCursor,
+    }),
+  )
 
   const pasteTextToComposer = useStableEvent(async (textToInsert: string) => {
     const normalizedText = textToInsert.replace(/\r\n/g, '\n').replace(/\r/g, '\n')
@@ -177,7 +202,13 @@ export function useToggleVoiceGroup(ctx: UseToggleVoiceGroupContext) {
   })
 
   return {
-    toggleVoice, pasteTextToComposer, pasteSystemClipboardToComposer, stashComposerPrompt,
-    popComposerStash, openComposerStashList, selectComposerStashEntry, commitComposerStashEntry,
+    toggleVoice,
+    pasteTextToComposer,
+    pasteSystemClipboardToComposer,
+    stashComposerPrompt,
+    popComposerStash,
+    openComposerStashList,
+    selectComposerStashEntry,
+    commitComposerStashEntry,
   }
 }

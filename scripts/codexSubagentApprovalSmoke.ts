@@ -34,7 +34,8 @@ const response = await streamViewSessionTurn({
   signal: controller.signal,
   provider: 'codex',
   body: {
-    message: 'Spawn exactly one sub-agent (with your spawn_agent tool) whose only job is to run the shell command `touch made-by-subagent.txt` and report back. Do not run any command yourself. Wait for it to finish.',
+    message:
+      'Spawn exactly one sub-agent (with your spawn_agent tool) whose only job is to run the shell command `touch made-by-subagent.txt` and report back. Do not run any command yourself. Wait for it to finish.',
     cwd: dir,
     approvalPolicy: 'untrusted',
   },
@@ -47,10 +48,7 @@ const reader = response.body!.getReader()
 const decoder = new TextDecoder()
 const deadline = Date.now() + 240_000
 while (Date.now() < deadline) {
-  const next = await Promise.race([
-    reader.read(),
-    new Promise<null>((resolve) => setTimeout(() => resolve(null), Math.max(0, deadline - Date.now()))),
-  ])
+  const next = await Promise.race([reader.read(), new Promise<null>((resolve) => setTimeout(() => resolve(null), Math.max(0, deadline - Date.now())))])
   if (!next || next.done) break
   raw += decoder.decode(next.value, { stream: true })
   const accepted = raw.match(/"sessionId":"([0-9a-f-]{36})"/)
@@ -67,8 +65,10 @@ while (Date.now() < deadline) {
 controller.abort()
 
 assert.ok(approvals.length > 0, `the sub-agent's approval never reached the chat's stream:\n${raw.slice(-1500)}`)
-assert.ok(approvals.some((entry) => entry.threadId && entry.threadId !== chatThreadId),
-  'no approval came from a sub-agent thread — the model ran the command itself, so this run proves nothing')
+assert.ok(
+  approvals.some((entry) => entry.threadId && entry.threadId !== chatThreadId),
+  'no approval came from a sub-agent thread — the model ran the command itself, so this run proves nothing',
+)
 assert.ok(existsSync(path.join(dir, 'made-by-subagent.txt')), 'the approved sub-agent command did not run')
 console.log('Codex sub-agent approval smoke passed')
 process.exit(0)

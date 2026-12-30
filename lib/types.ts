@@ -33,13 +33,25 @@ export type McpInvocation = {
   app?: { resourceUri: string; preferredModelDisplayMode: 'inline' | 'fullscreen' }
 }
 export type ToolUseBlock = {
-  type: 'tool_use'; id: string; name: string; input: Record<string, unknown>; mcp?: McpInvocation
+  type: 'tool_use'
+  id: string
+  name: string
+  input: Record<string, unknown>
+  mcp?: McpInvocation
   /** A plugin's presentation of this call (lib/plugins/toolCards.ts), drawn instead of the generic card. */
   pluginCard?: PluginToolCard
   /** A draft card for this call, shown beside the built-in one, labelled, for its owner to keep or discard. */
   pluginCardDraft?: PluginToolCard
 }
-export type PluginToolCard = { pluginId: string; title: string; lines: string[]; tone: 'info' | 'success' | 'warning' | 'error'; /** Set on a draft preview (ToolUseBlock.pluginCardDraft). */ draft?: true; /** What a draft preview refers to (a rule id), so a button can act on it. */ ref?: string; /** Rich content (lib/plugins/cardBlocks.ts); `lines` stays the collapsed form and the fallback. */ blocks?: CardBlock[] }
+export type PluginToolCard = {
+  pluginId: string
+  title: string
+  lines: string[]
+  tone: 'info' | 'success' | 'warning' | 'error'
+  /** Set on a draft preview (ToolUseBlock.pluginCardDraft). */ draft?: true
+  /** What a draft preview refers to (a rule id), so a button can act on it. */ ref?: string
+  /** Rich content (lib/plugins/cardBlocks.ts); `lines` stays the collapsed form and the fallback. */ blocks?: CardBlock[]
+}
 export type ToolResultBlock = {
   type: 'tool_result'
   tool_use_id: string
@@ -59,7 +71,9 @@ export type ToolResultBlock = {
   fileChanges?: import('./shellFileChanges').ShellFileChanges
 }
 export type ThinkingBlock = {
-  type: 'thinking'; thinking: string; signature?: string
+  type: 'thinking'
+  thinking: string
+  signature?: string
   /** Additional reasoning text returned by the provider, separate from its summary. */
   reasoningText?: string
   /** Provider-reported/observed reasoning activity; absent for older transcripts. */
@@ -77,13 +91,7 @@ export type ImageBlock = {
     dimensions?: { originalWidth?: number; originalHeight?: number; displayWidth?: number; displayHeight?: number }
   }
 }
-export type ContentBlock =
-  | TextBlock
-  | ToolUseBlock
-  | ToolResultBlock
-  | ThinkingBlock
-  | ImageBlock
-  | { type: string; [key: string]: unknown }
+export type ContentBlock = TextBlock | ToolUseBlock | ToolResultBlock | ThinkingBlock | ImageBlock | { type: string; [key: string]: unknown }
 
 // The inner API message (MessageParam / BetaMessage) stored by Claude Code
 export type ApiMessage = {

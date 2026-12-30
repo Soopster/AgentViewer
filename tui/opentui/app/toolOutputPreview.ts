@@ -6,11 +6,16 @@ export const TOOL_OUTPUT_PREVIEW_LINES = 6
 export function toolOutputPreview(card: TuiTranscriptCard, bodyLines: TuiTranscriptCardLine[]) {
   if (card.category === 'diff') {
     let output = 0
-    const lines = bodyLines.filter(line => !line.belowDiff || ++output <= TOOL_OUTPUT_PREVIEW_LINES)
+    const lines = bodyLines.filter((line) => !line.belowDiff || ++output <= TOOL_OUTPUT_PREVIEW_LINES)
     return output > TOOL_OUTPUT_PREVIEW_LINES ? { lines, hidden: output - TOOL_OUTPUT_PREVIEW_LINES } : null
   }
-  if (card.category !== 'technical' || card.thinkingTranscript || card.asyncQuestions?.length
-    || (card as TuiTranscriptCard & { agentToolCards?: unknown[] }).agentToolCards?.length) return null
+  if (
+    card.category !== 'technical' ||
+    card.thinkingTranscript ||
+    card.asyncQuestions?.length ||
+    (card as TuiTranscriptCard & { agentToolCards?: unknown[] }).agentToolCards?.length
+  )
+    return null
   const limit = TOOL_OUTPUT_PREVIEW_LINES + (bodyLines[0]?.tone === 'tool' ? 1 : 0)
   // Count every physical line for the toggle, but materialize only visible
   // fragments and the first hidden failure. A trailing newline counts too.

@@ -14,16 +14,16 @@ export const TERMINAL_PALETTE_MODE: TuiThemeMode = 'terminal-palette'
 export const THEMES: TuiThemeMode[] = [TERMINAL_PALETTE_MODE, ...LIGHT_MODES, ...DARK_MODES, ...OMZ_MODES]
 /** `light`, `dark`, `omz`, or `<pack>:light` and `<pack>:dark` for a pack with a category of its own. */
 export type ThemeMenuGroup = string
-export const THEME_GROUPS: Array<{ key: ThemeMenuGroup; label: string; pack?: { name: string; side: 'light' | 'dark' }; themes: TuiThemeMode[]} > = [
+export const THEME_GROUPS: Array<{ key: ThemeMenuGroup; label: string; pack?: { name: string; side: 'light' | 'dark' }; themes: TuiThemeMode[] }> = [
   { key: 'light', label: 'LIGHT', themes: LIGHT_MODES },
   { key: 'dark', label: 'DARK', themes: DARK_MODES },
   { key: 'omz', label: 'OMZ', themes: OMZ_MODES },
 ]
-const modeLists = () => THEME_GROUPS.map(group => group.themes)
+const modeLists = () => THEME_GROUPS.map((group) => group.themes)
 const HOST_GROUPS = THEME_GROUPS.length
 function packModes(name: string, side: 'light' | 'dark'): TuiThemeMode[] {
   const key = `${name}:${side}`
-  const held = THEME_GROUPS.find(group => group.key === key)
+  const held = THEME_GROUPS.find((group) => group.key === key)
   if (held) return held.themes
   const themes: TuiThemeMode[] = []
   THEME_GROUPS.push({ key, label: name.toUpperCase(), pack: { name, side }, themes })
@@ -32,9 +32,12 @@ function packModes(name: string, side: 'light' | 'dark'): TuiThemeMode[] {
   THEME_GROUPS.push(...packs)
   return themes
 }
-export const themeGroupOf = (mode: TuiThemeMode): ThemeMenuGroup => THEME_GROUPS.find(group => group.themes.includes(mode))?.key ?? (isLightThemeMode(mode) ? 'light' : 'dark')
+export const themeGroupOf = (mode: TuiThemeMode): ThemeMenuGroup =>
+  THEME_GROUPS.find((group) => group.themes.includes(mode))?.key ?? (isLightThemeMode(mode) ? 'light' : 'dark')
 export function isLightThemeMode(mode: TuiThemeMode): boolean {
-  return mode === TERMINAL_PALETTE_MODE ? isTerminalPaletteLight() : LIGHT_MODES.includes(mode) || THEME_GROUPS.some(group => group.pack?.side === 'light' && group.themes.includes(mode))
+  return mode === TERMINAL_PALETTE_MODE
+    ? isTerminalPaletteLight()
+    : LIGHT_MODES.includes(mode) || THEME_GROUPS.some((group) => group.pack?.side === 'light' && group.themes.includes(mode))
 }
 export function themeGroupModes(group: ThemeMenuGroup): TuiThemeMode[] {
   const themes = THEME_GROUPS.find((g) => g.key === group)?.themes ?? DARK_MODES
@@ -71,24 +74,41 @@ const PALETTE_KEYS = 19
 const PLUGIN_THEME_ID = /^[a-z0-9][a-z0-9_+-]{0,99}$/
 const HEX_COLOR = /^#[0-9a-fA-F]{6}$/
 const pluginThemeListeners = new Set<() => void>()
-export function isPluginThemeId(value: unknown): value is string { return typeof value === 'string' && PLUGIN_THEME_ID.test(value) && !BUILTIN_THEME_IDS.has(value) }
-export function subscribePluginThemes(listener: () => void): () => void { pluginThemeListeners.add(listener); return () => { pluginThemeListeners.delete(listener) } }
-export function isRegisteredPluginTheme(id: string): boolean { return THEMES.includes(id) && !BUILTIN_THEME_IDS.has(id) }
+export function isPluginThemeId(value: unknown): value is string {
+  return typeof value === 'string' && PLUGIN_THEME_ID.test(value) && !BUILTIN_THEME_IDS.has(value)
+}
+export function subscribePluginThemes(listener: () => void): () => void {
+  pluginThemeListeners.add(listener)
+  return () => {
+    pluginThemeListeners.delete(listener)
+  }
+}
+export function isRegisteredPluginTheme(id: string): boolean {
+  return THEMES.includes(id) && !BUILTIN_THEME_IDS.has(id)
+}
 
 let batching = false
 let changed = false
 /** Sorts the menus and tells listeners once for all the themes `run` registers or removes, not once for each. */
 export function batchTuiThemes(run: () => void): void {
-  if (batching) { run(); return }
+  if (batching) {
+    run()
+    return
+  }
   batching = true
-  try { run() } finally {
+  try {
+    run()
+  } finally {
     batching = false
     if (changed) themesChanged()
   }
 }
 
 function themesChanged(): void {
-  if (batching) { changed = true; return }
+  if (batching) {
+    changed = true
+    return
+  }
   changed = false
   sortThemeMenus()
   for (const listener of pluginThemeListeners) listener()
@@ -116,12 +136,13 @@ export function registerTuiPluginTheme(spec: TuiPluginThemeSpec): () => void {
   let palette: () => TuiThemePalette
   if (spec.palette) {
     const colors = Object.values(spec.palette)
-    if (colors.length !== PALETTE_KEYS || !colors.every(color => HEX_COLOR.test(color))) throw new Error(`Theme "${spec.id}" palette must give ${PALETTE_KEYS} #rrggbb colours`)
+    if (colors.length !== PALETTE_KEYS || !colors.every((color) => HEX_COLOR.test(color)))
+      throw new Error(`Theme "${spec.id}" palette must give ${PALETTE_KEYS} #rrggbb colours`)
     const given = spec.palette
     palette = () => given
   } else if (spec.swatch) {
     const { bg, text, muted, accent, warm } = spec.swatch
-    if (![bg, text, muted, accent, warm].every(color => HEX_COLOR.test(color))) throw new Error(`Theme "${spec.id}" swatches must be #rrggbb`)
+    if (![bg, text, muted, accent, warm].every((color) => HEX_COLOR.test(color))) throw new Error(`Theme "${spec.id}" swatches must be #rrggbb`)
     palette = () => paletteFromSwatches(bg, text, muted, accent, warm, spec.category === 'light')
   } else throw new Error(`Theme "${spec.id}" needs a palette or swatches`)
   setPluginPalette(spec.id, () => readableTuiPalette(palette(), spec.category))
@@ -129,7 +150,10 @@ export function registerTuiPluginTheme(spec: TuiPluginThemeSpec): () => void {
   THEME_DESCRIPTIONS[spec.id] = spec.description ?? `Plugin theme · ${spec.label}`
   const known = THEMES.includes(spec.id)
   const modes = spec.pack ? packModes(spec.pack, spec.category) : spec.menu === 'omz' ? OMZ_MODES : spec.category === 'light' ? LIGHT_MODES : DARK_MODES
-  if (!known) { modes.push(spec.id); THEMES.push(spec.id) }
+  if (!known) {
+    modes.push(spec.id)
+    THEMES.push(spec.id)
+  }
   themesChanged()
   return () => unregisterTuiPluginTheme(spec.id)
 }
@@ -139,8 +163,11 @@ export function unregisterTuiPluginTheme(id: string): void {
   setPluginPalette(id, null)
   delete THEME_LABELS[id]
   delete THEME_DESCRIPTIONS[id]
-  for (const list of modeLists()) { const at = list.indexOf(id); if (at >= 0) list.splice(at, 1) }
-  const empty = THEME_GROUPS.findIndex(group => group.pack && !group.themes.length)
+  for (const list of modeLists()) {
+    const at = list.indexOf(id)
+    if (at >= 0) list.splice(at, 1)
+  }
+  const empty = THEME_GROUPS.findIndex((group) => group.pack && !group.themes.length)
   if (empty >= 0) THEME_GROUPS.splice(empty, 1)
   THEMES.splice(THEMES.indexOf(id), 1)
   themesChanged()

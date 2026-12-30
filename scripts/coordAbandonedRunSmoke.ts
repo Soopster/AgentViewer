@@ -21,7 +21,10 @@ const pastCooldown = () => db.exec("UPDATE protocol_messages SET created_at = '2
 
 await coord.runProtocolMaintenanceSweep()
 assert.equal(reminders(), 1, 'the lead is told once')
-for (let i = 0; i < 3; i++) { pastCooldown(); await coord.runProtocolMaintenanceSweep() }
+for (let i = 0; i < 3; i++) {
+  pastCooldown()
+  await coord.runProtocolMaintenanceSweep()
+}
 assert.equal(reminders(), 1, 'an unread reminder is not repeated')
 await coord.readExternalProtocolInbox(lead)
 pastCooldown()

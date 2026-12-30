@@ -11,7 +11,11 @@ export function timedTurns(cards: readonly TuiTranscriptCard[]): TimedTurn[] {
   turns.push(current)
   for (const card of cards) {
     if (card.role === 'user') {
-      const title = (card.lines.map((line) => line.text).find((text) => text.trim()) ?? 'prompt').replace(/^(prompt|you|user)\s*[:·-]?\s*/i, '').replace(/\s+/g, ' ').trim() || 'prompt'
+      const title =
+        (card.lines.map((line) => line.text).find((text) => text.trim()) ?? 'prompt')
+          .replace(/^(prompt|you|user)\s*[:·-]?\s*/i, '')
+          .replace(/\s+/g, ' ')
+          .trim() || 'prompt'
       current = { key: card.key, title, calls: [] }
       turns.push(current)
       continue

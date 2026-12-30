@@ -74,9 +74,7 @@ function rank(endpoint: AdvertisedEndpoint, preferred: EndpointKind | null): num
 /** Enumerates every reachable endpoint, newest preference applied.
  *  `extra` is how add-on providers (Tailscale Serve) contribute addresses
  *  without this module knowing anything about them. */
-export async function listAdvertisedEndpoints(
-  extra: AdvertisedEndpoint[] = [],
-): Promise<EndpointListing> {
+export async function listAdvertisedEndpoints(extra: AdvertisedEndpoint[] = []): Promise<EndpointListing> {
   const { defaultKind } = await readPreferences()
   const seen = new Set<string>()
   const configured = process.env.BRUMBY_REMOTE_ORIGIN?.trim()

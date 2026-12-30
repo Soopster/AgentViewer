@@ -37,7 +37,9 @@ async function settle(setup: Awaited<ReturnType<typeof testRender>>, durationMs:
 }
 
 try {
-  await writeFile(serverPath, String.raw`#!/usr/bin/env node
+  await writeFile(
+    serverPath,
+    String.raw`#!/usr/bin/env node
 let input = Buffer.alloc(0)
 let documentText = ''
 function send(message) {
@@ -78,21 +80,32 @@ process.stdin.on('data', (chunk) => {
     }
   }
 })
-`, 'utf8')
+`,
+    'utf8',
+  )
   await chmod(serverPath, 0o755)
   await writeFile(sourcePath, 'const seed = 0\n', 'utf8')
   process.env.BRUMBY_TYPESCRIPT_LSP_BIN = serverPath
 
-  const setup = await testRenderWithSyntaxStyle(syntaxStyleDefinitions, (style) => { syntaxStyle = style; return (<EditorPopover
-      cwd={workspace}
-      initialPath={sourcePath}
-      theme={DARK_THEME}
-      width={100}
-      height={30}
-      syntaxStyle={syntaxStyle}
-      onClose={() => {}}
-      onKeyHandlerReady={(handler) => { handleKey = handler }}
-    />) },
+  const setup = await testRenderWithSyntaxStyle(
+    syntaxStyleDefinitions,
+    (style) => {
+      syntaxStyle = style
+      return (
+        <EditorPopover
+          cwd={workspace}
+          initialPath={sourcePath}
+          theme={DARK_THEME}
+          width={100}
+          height={30}
+          syntaxStyle={syntaxStyle}
+          onClose={() => {}}
+          onKeyHandlerReady={(handler) => {
+            handleKey = handler
+          }}
+        />
+      )
+    },
     { width: 100, height: 30 },
   )
 
@@ -101,29 +114,34 @@ process.stdin.on('data', (chunk) => {
     const editor = setup.renderer.root.findDescendantById('project-editor-textarea') as TextareaRenderable | null
     if (!editor || !handleKey) throw new Error('Editor completion benchmark did not mount the real editor')
 
-    act(() => { editor.gotoBufferEnd() })
-    await act(async () => { await setup.mockInput.typeText('short') })
+    act(() => {
+      editor.gotoBufferEnd()
+    })
+    await act(async () => {
+      await setup.mockInput.typeText('short')
+    })
     const layoutDeadline = performance.now() + 700
     while (performance.now() < layoutDeadline && !setup.captureCharFrame().includes('completions 1/3')) {
       await settle(setup, 8)
     }
-    act(() => { handleKey?.({ name: 'down', ctrl: false, shift: false, sequence: '\u001b[B' }) })
+    act(() => {
+      handleKey?.({ name: 'down', ctrl: false, shift: false, sequence: '\u001b[B' })
+    })
     await settle(setup, 40)
     const layoutFrame = setup.captureCharFrame()
     const layoutLines = setup.captureSpans().lines
     const cyan = RGBA.fromHex(DARK_THEME.cyan).toString()
     const amber = RGBA.fromHex(DARK_THEME.amber).toString()
-    const detailLabelRow = layoutLines.findIndex((line) => line.spans.some((span) => (
-      span.text.includes('shortTwo') && span.fg.toString() === cyan
-    )))
-    const detailSignatureRow = layoutLines.findIndex((line) => line.spans.some((span) => (
-      span.text.includes('DETAIL_SHORT_TWO') && span.fg.toString() === amber
-    )))
-    if (!layoutFrame.includes('completions 2/3')
-      || detailLabelRow < 0 || detailSignatureRow < 0 || detailLabelRow === detailSignatureRow) {
+    const detailLabelRow = layoutLines.findIndex((line) => line.spans.some((span) => span.text.includes('shortTwo') && span.fg.toString() === cyan))
+    const detailSignatureRow = layoutLines.findIndex((line) =>
+      line.spans.some((span) => span.text.includes('DETAIL_SHORT_TWO') && span.fg.toString() === amber),
+    )
+    if (!layoutFrame.includes('completions 2/3') || detailLabelRow < 0 || detailSignatureRow < 0 || detailLabelRow === detailSignatureRow) {
       throw new Error(`Completion detail pane overlapped its label and signature:\n${layoutFrame}`)
     }
-    act(() => { handleKey?.({ name: 'escape', ctrl: false, shift: false, sequence: '\u001b' }) })
+    act(() => {
+      handleKey?.({ name: 'escape', ctrl: false, shift: false, sequence: '\u001b' })
+    })
     await setup.flush()
 
     const latencies: number[] = []
@@ -134,7 +152,9 @@ process.stdin.on('data', (chunk) => {
       })
       await settle(setup, 40)
       const startedAt = performance.now()
-      await act(async () => { await setup.mockInput.typeText('smp') })
+      await act(async () => {
+        await setup.mockInput.typeText('smp')
+      })
       const deadline = startedAt + P95_BUDGET_MS + 300
       while (performance.now() < deadline && !setup.captureCharFrame().includes('sampleCompletion')) {
         await settle(setup, 8)
@@ -145,17 +165,23 @@ process.stdin.on('data', (chunk) => {
       latencies.push(performance.now() - startedAt)
 
       if (sample === 0) {
-        act(() => { handleKey?.({ name: 'tab', ctrl: false, shift: false, sequence: '\t' }) })
+        act(() => {
+          handleKey?.({ name: 'tab', ctrl: false, shift: false, sequence: '\t' })
+        })
         const acceptanceDeadline = performance.now() + 500
-        while (performance.now() < acceptanceDeadline
-          && (!editor.plainText.includes('// resolved completion') || !editor.plainText.includes('sampleCompletion'))) {
+        while (
+          performance.now() < acceptanceDeadline &&
+          (!editor.plainText.includes('// resolved completion') || !editor.plainText.includes('sampleCompletion'))
+        ) {
           await settle(setup, 8)
         }
         if (!editor.plainText.includes('// resolved completion') || !editor.plainText.includes('sampleCompletion')) {
           throw new Error('Immediate completion acceptance lost resolve-time additional edits')
         }
       } else {
-        act(() => { handleKey?.({ name: 'escape', ctrl: false, shift: false, sequence: '\u001b' }) })
+        act(() => {
+          handleKey?.({ name: 'escape', ctrl: false, shift: false, sequence: '\u001b' })
+        })
         await setup.flush()
       }
     }

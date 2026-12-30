@@ -64,7 +64,17 @@ try {
     linked.moments.filter((m) => m.turn).map((m) => m.id),
     [other.ref],
   )
-  assert.deepEqual(await api(task.path, 'changes', interval(linked, linked.moments.find((m) => m.turn)!)!), [])
+  assert.deepEqual(
+    await api(
+      task.path,
+      'changes',
+      interval(
+        linked,
+        linked.moments.find((m) => m.turn)!,
+      )!,
+    ),
+    [],
+  )
   const clean = await api(cwd, 'branch', { id: 'commit:' + head })
   assert.equal(git(clean.path, 'status', '--porcelain'), '')
   assert.equal((await api(cwd, 'changes', { a: head, b: first.sha })).length, 0)
@@ -80,12 +90,7 @@ try {
   const tree = git(cwd, 'rev-parse', 'HEAD^{tree}')
   const chain = Array.from(
     { length: 105 },
-    (_, i) =>
-      'commit refs/heads/long\ncommitter T <t@test.com> ' +
-      (1700000000 + i) +
-      ' +0000\ndata 4\npage\n' +
-      (i === 0 ? 'from ' + head + '\n' : '') +
-      '\n',
+    (_, i) => 'commit refs/heads/long\ncommitter T <t@test.com> ' + (1700000000 + i) + ' +0000\ndata 4\npage\n' + (i === 0 ? 'from ' + head + '\n' : '') + '\n',
   ).join('')
   execFileSync('git', ['fast-import', '--quiet'], { cwd, input: chain })
   const page = await api(cwd, 'older', { head: git(cwd, 'rev-parse', 'long'), skip: 100 })

@@ -10,5 +10,6 @@ async function read<T>(url: string, signal?: AbortSignal): Promise<T> {
 
 export const webLineCost: PluginLineCostService = {
   report: (cwd, signal) => read<LineCostReport>(`/api/line-cost${cwd ? `?cwd=${encodeURIComponent(cwd)}` : ''}`, signal),
-  file: async (file, cwd, signal) => (await read<{ file: FileCost | null }>(`/api/line-cost?file=${encodeURIComponent(file)}${cwd ? `&cwd=${encodeURIComponent(cwd)}` : ''}`, signal)).file,
+  file: async (file, cwd, signal) =>
+    (await read<{ file: FileCost | null }>(`/api/line-cost?file=${encodeURIComponent(file)}${cwd ? `&cwd=${encodeURIComponent(cwd)}` : ''}`, signal)).file,
 }

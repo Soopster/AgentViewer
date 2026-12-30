@@ -18,7 +18,9 @@ export function dispatchPluginCommand(commandId: string, input?: PluginCommandIn
 
 export function subscribePluginCommands(listener: Listener): () => void {
   listeners.add(listener)
-  return () => { listeners.delete(listener) }
+  return () => {
+    listeners.delete(listener)
+  }
 }
 
 /**
@@ -26,7 +28,13 @@ export function subscribePluginCommands(listener: Listener): () => void {
  * menu selects the session, then asks for the command): retried briefly until the
  * view that owns the target has mounted and handles it. Returns a cancel function.
  */
-export function dispatchPluginCommandWhenShown(commandId: string, target: SessionIdentity, input?: PluginCommandInput, attempts = 40, intervalMs = 50): () => void {
+export function dispatchPluginCommandWhenShown(
+  commandId: string,
+  target: SessionIdentity,
+  input?: PluginCommandInput,
+  attempts = 40,
+  intervalMs = 50,
+): () => void {
   let timer: ReturnType<typeof setTimeout> | null = null
   let left = attempts
   const attempt = () => {
@@ -35,5 +43,8 @@ export function dispatchPluginCommandWhenShown(commandId: string, target: Sessio
     timer = setTimeout(attempt, intervalMs)
   }
   attempt()
-  return () => { if (timer) clearTimeout(timer); left = 0 }
+  return () => {
+    if (timer) clearTimeout(timer)
+    left = 0
+  }
 }

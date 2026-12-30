@@ -24,8 +24,9 @@ const EMBEDDED: Record<string, Record<string, string>> = {
 }
 
 /** What the word after a Markdown code fence means. */
-const INFO_STRINGS = Object.fromEntries(Object.entries(CODE_LANGUAGES).flatMap(([filetype, words]) =>
-  [filetype, ...words.split(' ').filter(Boolean)].map(word => [word, filetype])))
+const INFO_STRINGS = Object.fromEntries(
+  Object.entries(CODE_LANGUAGES).flatMap(([filetype, words]) => [filetype, ...words.split(' ').filter(Boolean)].map((word) => [word, filetype])),
+)
 
 function assetPath(dir: string, filename: string): string {
   // The desktop app's compiled program has no files beside it. It runs in the web server's folder,

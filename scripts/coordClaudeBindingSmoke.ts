@@ -87,11 +87,7 @@ assert.equal(
   'finding detail must reach the Coordinator action unchanged',
 )
 
-assert.deepEqual(
-  coordinatorClaudeMcpOptions(sessionId),
-  {},
-  'ordinary Claude sessions must continue loading their configured MCP servers',
-)
+assert.deepEqual(coordinatorClaudeMcpOptions(sessionId), {}, 'ordinary Claude sessions must continue loading their configured MCP servers')
 
 registerCoordinatorMcpServer(sessionId, {
   runId: 'run-1',
@@ -105,8 +101,11 @@ try {
   assert.deepEqual(Object.keys(options.mcpServers ?? {}), ['brumby'])
 
   // A warm subprocess spawned before the session became a lead has no binding.
-  assert.equal(claudeCoordinatorBindingCurrent(undefined, sessionId), false,
-    'a session warmed before coordination must respawn to load the bound coord_* tools')
+  assert.equal(
+    claudeCoordinatorBindingCurrent(undefined, sessionId),
+    false,
+    'a session warmed before coordination must respawn to load the bound coord_* tools',
+  )
   const bound = getCoordinatorMcpServers(sessionId)
   assert.equal(claudeCoordinatorBindingCurrent(bound, sessionId), true)
   // Every delivery re-registers the lead; the same identity must not respawn per turn.

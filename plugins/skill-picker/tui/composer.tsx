@@ -14,7 +14,7 @@ function SkillChips(props: TuiComposerAccessoryProps) {
   const all = useSyncExternalStore(subscribeSkillChips, () => skillChipsFor(sessionId))
   const chips = visibleSkillChips(all, props.draft)
   const { report } = props
-  const summary = chips.length ? chips.map(chip => chip.name).join(', ') : null
+  const summary = chips.length ? chips.map((chip) => chip.name).join(', ') : null
   useEffect(() => report({ rows: summary ? 1 : 0, summary }), [report, summary])
   if (!chips.length || !props.visible) return null
   const remove = (id: string, text: string) => {
@@ -24,10 +24,21 @@ function SkillChips(props: TuiComposerAccessoryProps) {
   const room = Math.max(props.width - 4, 8)
   const label = (name: string) => ` ✦ ${fitText(name, Math.max(Math.floor(room / chips.length) - 6, 6))} `
   return (
-    <box height={1} flexShrink={0} marginLeft={props.marginLeft} width={props.width} backgroundColor={props.theme.surface2} paddingX={1} flexDirection="row" overflow="hidden">
-      {chips.map(chip => (
+    <box
+      height={1}
+      flexShrink={0}
+      marginLeft={props.marginLeft}
+      width={props.width}
+      backgroundColor={props.theme.surface2}
+      paddingX={1}
+      flexDirection="row"
+      overflow="hidden"
+    >
+      {chips.map((chip) => (
         <box key={chip.id} flexDirection="row" marginRight={1} onMouseDown={() => remove(chip.id, chip.text)}>
-          <text fg={props.theme.amber} wrapMode="none">{label(chip.name)}</text>
+          <text fg={props.theme.amber} wrapMode="none">
+            {label(chip.name)}
+          </text>
           <text fg={props.theme.dim} wrapMode="none">{`${icons.g('×')} `}</text>
         </box>
       ))}

@@ -16,13 +16,13 @@ declare global {
   // eslint-disable-next-line no-var
   var __brumbySubagentHosts: Map<string, number> | undefined
 }
-const sessions = globalThis.__brumbyLiveSubagents ??= new Map()
+const sessions = (globalThis.__brumbyLiveSubagents ??= new Map())
 /** Sessions run here: 0 while their process lives, then when it ended. */
-const hosts = globalThis.__brumbySubagentHosts ??= new Map()
+const hosts = (globalThis.__brumbySubagentHosts ??= new Map())
 const MAX_HOSTS = 500
 
 const keyOf = (sessionId: string, instance: string) => `${instance}:${sessionId}`
-const text = (value: unknown) => typeof value === 'string' ? value.replace(/[\s\u0000-\u001f\u007f-\u009f]+/g, ' ').trim() : ''
+const text = (value: unknown) => (typeof value === 'string' ? value.replace(/[\s\u0000-\u001f\u007f-\u009f]+/g, ' ').trim() : '')
 
 export function noteClaudeSubagentMessage(sessionId: string, instance: string, message: unknown): void {
   const frame = message as Record<string, unknown>
@@ -32,9 +32,13 @@ export function noteClaudeSubagentMessage(sessionId: string, instance: string, m
   const agents = sessions.get(key)?.agents ?? new Map<string, Entry>()
   const id = text(frame.task_id)
   const isAgent = (task: Record<string, unknown>) => task.task_type === 'local_agent' && task.ambient !== true && task.subagent_type !== 'main-session'
-  const add = (taskId: string, task: Record<string, unknown>, background: boolean) => agents.set(taskId, {
-    id: taskId, type: text(task.subagent_type) || 'agent', activity: text(task.description), background,
-  })
+  const add = (taskId: string, task: Record<string, unknown>, background: boolean) =>
+    agents.set(taskId, {
+      id: taskId,
+      type: text(task.subagent_type) || 'agent',
+      activity: text(task.description),
+      background,
+    })
 
   switch (frame.subtype) {
     case 'task_started':
@@ -62,7 +66,7 @@ export function noteClaudeSubagentMessage(sessionId: string, instance: string, m
     case 'background_tasks_changed': {
       // The whole background set: it corrects a start or an end that was missed.
       if (!Array.isArray(frame.tasks)) return
-      const live = new Map((frame.tasks as Record<string, unknown>[]).filter(isAgent).map(task => [text(task.task_id), task]))
+      const live = new Map((frame.tasks as Record<string, unknown>[]).filter(isAgent).map((task) => [text(task.task_id), task]))
       for (const agent of [...agents.values()]) if (agent.background && !live.has(agent.id)) agents.delete(agent.id)
       for (const [taskId, task] of live) {
         const known = agents.get(taskId)
@@ -84,7 +88,12 @@ export function clearClaudeSubagents(sessionId: string, instance: string): void 
   sessions.delete(key)
   hosts.delete(key)
   hosts.set(key, Date.now())
-  if (hosts.size > MAX_HOSTS) for (const [old, endedAt] of hosts) if (endedAt) { hosts.delete(old); break }
+  if (hosts.size > MAX_HOSTS)
+    for (const [old, endedAt] of hosts)
+      if (endedAt) {
+        hosts.delete(old)
+        break
+      }
 }
 
 /**
@@ -97,12 +106,14 @@ export async function subagentsOfExternalSession(sessionId: string, instance: st
   const agents = await read()
   const endedAt = hosts.get(key)
   if (endedAt === 0) return []
-  return agents.filter(agent => !endedAt || agent.lastAt > endedAt).map(({ lastAt: _lastAt, ...agent }) => agent)
+  return agents.filter((agent) => !endedAt || agent.lastAt > endedAt).map(({ lastAt: _lastAt, ...agent }) => agent)
 }
 
 export function listLiveSubagents(): LiveSubagentSession[] {
   return [...sessions.values()].map(({ sessionId, instance, agents }) => ({
-    sessionId, provider: 'claude', ...(instance !== 'claude' ? { providerInstanceId: instance } : {}),
+    sessionId,
+    provider: 'claude',
+    ...(instance !== 'claude' ? { providerInstanceId: instance } : {}),
     agents: [...agents.values()].map(({ background: _background, ...agent }) => agent),
   }))
 }

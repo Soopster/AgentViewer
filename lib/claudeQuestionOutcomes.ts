@@ -17,7 +17,13 @@ export function claudeQuestionOutcomeCapability(message: unknown): boolean | und
 }
 
 /** Never forward unadvertised or future enum values to strict older CLIs. */
-export function claudeQuestionAnnotations(input: Record<string, unknown> | undefined, answers: Record<string, string>, annotations: unknown, options: QuestionResponseOptions, supported: boolean): Record<string, QuestionAnnotation> | undefined {
+export function claudeQuestionAnnotations(
+  input: Record<string, unknown> | undefined,
+  answers: Record<string, string>,
+  annotations: unknown,
+  options: QuestionResponseOptions,
+  supported: boolean,
+): Record<string, QuestionAnnotation> | undefined {
   const result: Record<string, QuestionAnnotation> = Object.create(null)
   const answered = (question: string) => Object.hasOwn(answers, question) && typeof answers[question] === 'string' && answers[question]!.trim()
   if (annotations && typeof annotations === 'object' && !Array.isArray(annotations)) {

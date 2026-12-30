@@ -9,15 +9,24 @@ applyPluginSettings(DEFAULT_PLUGIN_SETTINGS)
 const specs = listComposerAccessories('web', [manifest])
 assert.equal(specs[0].id, 'session-goal')
 assert.throws(() => listComposerAccessories('web', [manifest, manifest]), /Invalid composer accessory/)
-for (const maxRows of [0, 5, 1.5]) assert.throws(() => listComposerAccessories('web', [{ ...manifest, composer: [{ ...manifest.composer[0], maxRows }] }]), /Invalid/)
+for (const maxRows of [0, 5, 1.5])
+  assert.throws(() => listComposerAccessories('web', [{ ...manifest, composer: [{ ...manifest.composer[0], maxRows }] }]), /Invalid/)
 const later: PluginManifest = { ...manifest, id: 'later', composer: [{ ...manifest.composer[0], id: 'later', order: -1 }] }
-assert.deepEqual(listComposerAccessories('tui', [manifest, later]).map(spec => spec.id), ['later', 'session-goal'])
+assert.deepEqual(
+  listComposerAccessories('tui', [manifest, later]).map((spec) => spec.id),
+  ['later', 'session-goal'],
+)
 assert.throws(() => createPluginComposerRegistry('web', [manifest], {}), /no web composer loader/)
 
 const view = () => null
 const module: PluginComposerModule<typeof view> = { apiVersion: PLUGIN_API_VERSION, pluginId: 'goals', accessories: { 'session-goal': view } }
 let loads = 0
-const registry = createPluginComposerRegistry('web', [manifest], { goals: async () => { loads++; return module } })
+const registry = createPluginComposerRegistry('web', [manifest], {
+  goals: async () => {
+    loads++
+    return module
+  },
+})
 assert.equal(loads, 0)
 await Promise.all([registry.load('goals'), registry.load('goals')])
 assert.equal(loads, 1)
@@ -30,15 +39,28 @@ await registry.load('goals')
 assert.equal(loads, 2)
 registry.dispose()
 await assert.rejects(registry.load('goals'), { name: 'AbortError' })
-for (const invalid of [{ ...module, apiVersion: 0 }, { ...module, pluginId: 'other' }, { ...module, accessories: {} }]) {
+for (const invalid of [
+  { ...module, apiVersion: 0 },
+  { ...module, pluginId: 'other' },
+  { ...module, accessories: {} },
+]) {
   const bad = createPluginComposerRegistry('tui', [manifest], { goals: async () => invalid as typeof module })
   await assert.rejects(bad.load('goals'), /mismatch|accessory/)
   bad.dispose()
 }
 let release!: (value: typeof module) => void
 let began!: () => void
-const started = new Promise<void>(resolve => { began = resolve })
-const pendingRegistry = createPluginComposerRegistry('web', [manifest], { goals: () => { began(); return new Promise<typeof module>(resolve => { release = resolve }) } })
+const started = new Promise<void>((resolve) => {
+  began = resolve
+})
+const pendingRegistry = createPluginComposerRegistry('web', [manifest], {
+  goals: () => {
+    began()
+    return new Promise<typeof module>((resolve) => {
+      release = resolve
+    })
+  },
+})
 const pending = pendingRegistry.load('goals')
 await started
 applyPluginSettings({ version: 1, disabled: ['goals'] })
@@ -49,7 +71,8 @@ pendingRegistry.dispose()
 applyPluginSettings(DEFAULT_PLUGIN_SETTINGS)
 
 const controller = createComposerAccessoryController(specs)
-const token = Symbol(), stale = Symbol()
+const token = Symbol(),
+  stale = Symbol()
 const empty = controller.getSnapshot()
 controller.prune()
 controller.report('session-goal', token, { rows: 0 })

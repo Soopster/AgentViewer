@@ -4,11 +4,13 @@ import type { PendingPermission, PendingQuestion, PendingQuestionAnswers } from 
  * Blocking questionnaires from Codex and Pi have one tab per question and a Submit tab.
  */
 export function isTabbedQuestionnaire(permission: PendingPermission | null | undefined): boolean {
-  return !!permission
-    && ((permission.provider === 'codex' && permission.toolName === 'item/tool/requestUserInput')
-      || (permission.provider === 'pi' && permission.toolName === 'brumby_interview'))
-    && permission.asyncQuestion !== true
-    && (permission.questions?.length ?? 0) > 0
+  return (
+    !!permission &&
+    ((permission.provider === 'codex' && permission.toolName === 'item/tool/requestUserInput') ||
+      (permission.provider === 'pi' && permission.toolName === 'brumby_interview')) &&
+    permission.asyncQuestion !== true &&
+    (permission.questions?.length ?? 0) > 0
+  )
 }
 
 /** Highest valid picker focus index: the Submit tab is one past the questions. */
@@ -24,22 +26,14 @@ export function clampQuestionTab(permission: PendingPermission | null | undefine
 }
 
 /** The answer values a question contributes, matching the web and TUI pickers. */
-export function questionAnswerValues(
-  question: PendingQuestion,
-  selected: string[] | undefined,
-  freeform: string | undefined,
-): string[] {
+export function questionAnswerValues(question: PendingQuestion, selected: string[] | undefined, freeform: string | undefined): string[] {
   const trimmed = freeform?.trim()
   if (question.multiSelect) return trimmed ? [...(selected ?? []), trimmed] : [...(selected ?? [])]
   if (trimmed) return [trimmed]
   return [...(selected ?? [])]
 }
 
-export function questionIsAnswered(
-  question: PendingQuestion,
-  selected: string[] | undefined,
-  freeform: string | undefined,
-): boolean {
+export function questionIsAnswered(question: PendingQuestion, selected: string[] | undefined, freeform: string | undefined): boolean {
   return questionAnswerValues(question, selected, freeform).length > 0
 }
 

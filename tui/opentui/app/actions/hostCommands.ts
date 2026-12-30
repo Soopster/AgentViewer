@@ -21,8 +21,9 @@ export function registerHostCommand(ids: readonly string[], handler: HostCommand
   for (const id of ids) handlers.set(id, [...(handlers.get(id) ?? []), { id: entryId, handler }])
   return () => {
     for (const id of ids) {
-      const rest = (handlers.get(id) ?? []).filter(entry => entry.id !== entryId)
-      if (rest.length) handlers.set(id, rest); else handlers.delete(id)
+      const rest = (handlers.get(id) ?? []).filter((entry) => entry.id !== entryId)
+      if (rest.length) handlers.set(id, rest)
+      else handlers.delete(id)
     }
   }
 }
@@ -33,4 +34,6 @@ export function resolveHostCommand(id: string): HostCommandHandler | null {
 }
 
 /** Every id with a host handler (for tests: each palette command must resolve to something). */
-export function hostCommandIds(): string[] { return [...handlers.keys()] }
+export function hostCommandIds(): string[] {
+  return [...handlers.keys()]
+}

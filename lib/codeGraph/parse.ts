@@ -14,8 +14,12 @@ export type TsNode = import('web-tree-sitter').Node
 const ASSETS_RELATIVE = ['..', '..', 'tui', 'tree-sitter-assets']
 const assetsDirectory = () => {
   const candidates = [path.join(/* turbopackIgnore: true */ process.cwd(), 'tui/tree-sitter-assets')]
-  try { candidates.unshift(path.resolve(path.dirname(fileURLToPath(import.meta.url)), ...ASSETS_RELATIVE)) } catch { /* a bundled module URL has no file path */ }
-  return candidates.find(candidate => existsSync(path.join(candidate, 'csharp'))) ?? candidates[0]!
+  try {
+    candidates.unshift(path.resolve(path.dirname(fileURLToPath(import.meta.url)), ...ASSETS_RELATIVE))
+  } catch {
+    /* a bundled module URL has no file path */
+  }
+  return candidates.find((candidate) => existsSync(path.join(candidate, 'csharp'))) ?? candidates[0]!
 }
 const GRAMMARS: Record<CodeGraphLanguage, string> = {
   typescript: 'typescript/tree-sitter-typescript.wasm',
@@ -28,11 +32,17 @@ const GRAMMARS: Record<CodeGraphLanguage, string> = {
 }
 
 const EXTENSIONS: Record<string, CodeGraphLanguage> = {
-  '.ts': 'typescript', '.mts': 'typescript', '.cts': 'typescript',
+  '.ts': 'typescript',
+  '.mts': 'typescript',
+  '.cts': 'typescript',
   '.tsx': 'tsx',
-  '.js': 'javascript', '.mjs': 'javascript', '.cjs': 'javascript', '.jsx': 'javascript',
+  '.js': 'javascript',
+  '.mjs': 'javascript',
+  '.cjs': 'javascript',
+  '.jsx': 'javascript',
   '.cs': 'csharp',
-  '.py': 'python', '.pyi': 'python',
+  '.py': 'python',
+  '.pyi': 'python',
   '.go': 'go',
   '.rs': 'rust',
 }
@@ -44,7 +54,11 @@ export function languageForPath(file: string): CodeGraphLanguage | null {
 let initialised: Promise<typeof import('web-tree-sitter')> | null = null
 const parsers = new Map<CodeGraphLanguage, Promise<TsParser>>()
 
-const loadModule = () => (initialised ??= import('web-tree-sitter').then(async module => { await module.Parser.init(); return module }))
+const loadModule = () =>
+  (initialised ??= import('web-tree-sitter').then(async (module) => {
+    await module.Parser.init()
+    return module
+  }))
 
 async function parserFor(language: CodeGraphLanguage): Promise<TsParser> {
   let pending = parsers.get(language)
@@ -65,5 +79,9 @@ export async function withParsedTree<T>(language: CodeGraphLanguage, source: str
   const parser = await parserFor(language)
   const tree = parser.parse(source)
   if (!tree) throw new Error(`The ${language} grammar produced no tree`)
-  try { return use(tree.rootNode) } finally { tree.delete() }
+  try {
+    return use(tree.rootNode)
+  } finally {
+    tree.delete()
+  }
 }

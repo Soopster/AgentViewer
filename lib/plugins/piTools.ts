@@ -36,5 +36,5 @@ function adaptTool<Schema extends TSchema>(id: PiToolPluginId, contribution: PiT
 }
 
 export function loadPiPluginTools(ids: PiToolPluginId[]): Promise<ToolDefinition[]> {
-  return Promise.all(ids.map(async id => adaptTool(id, await bundledPiToolLoaders[id]())))
+  return Promise.all(ids.map(async (id) => adaptTool(id, await bundledPiToolLoaders[id]())))
 }

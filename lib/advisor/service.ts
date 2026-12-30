@@ -31,9 +31,12 @@ const RULES_TOTAL_MAX = 16 * 1024
 const LEDGER_MAX_BYTES = 1024 * 1024
 const GIT_TIMEOUT_MS = 5_000
 
-const git = (cwd: string, args: string[]) => new Promise<string>(resolve => {
-  execFile('git', args, { cwd, timeout: GIT_TIMEOUT_MS, maxBuffer: 8 * 1024 * 1024, encoding: 'utf8' }, (error, stdout) => resolve(error && !stdout ? '' : stdout))
-})
+const git = (cwd: string, args: string[]) =>
+  new Promise<string>((resolve) => {
+    execFile('git', args, { cwd, timeout: GIT_TIMEOUT_MS, maxBuffer: 8 * 1024 * 1024, encoding: 'utf8' }, (error, stdout) =>
+      resolve(error && !stdout ? '' : stdout),
+    )
+  })
 
 async function gitContext(cwd: string, level: 'summary' | 'patch', maxChars: number): Promise<string> {
   if (!(await git(cwd, ['rev-parse', '--is-inside-work-tree'])).trim()) return '(not a git repository)'
@@ -60,7 +63,19 @@ async function projectRules(cwd: string): Promise<{ origin: string; text: string
 }
 
 export type AdvisorLedgerEntry =
-  | { type: 'consultation'; at: number; adviceId: string; session: string; cwd: string; trigger: AdvisorTrigger; advisor: string; asking?: string; followUp?: boolean; ms: number; verdictSound: boolean }
+  | {
+      type: 'consultation'
+      at: number
+      adviceId: string
+      session: string
+      cwd: string
+      trigger: AdvisorTrigger
+      advisor: string
+      asking?: string
+      followUp?: boolean
+      ms: number
+      verdictSound: boolean
+    }
   | { type: 'outcome'; at: number; adviceId: string; adopted: boolean; validationPassed?: boolean }
 
 async function appendLedger(directory: string, entry: AdvisorLedgerEntry): Promise<void> {
@@ -76,7 +91,16 @@ async function appendLedger(directory: string, entry: AdvisorLedgerEntry): Promi
 
 export async function readAdvisorLedger(directory = defaultAdvisorDirectory()): Promise<AdvisorLedgerEntry[]> {
   const text = await readFile(path.join(directory, 'ledger.jsonl'), 'utf8').catch(() => '')
-  return text.split('\n').filter(Boolean).flatMap(line => { try { return [JSON.parse(line) as AdvisorLedgerEntry] } catch { return [] } })
+  return text
+    .split('\n')
+    .filter(Boolean)
+    .flatMap((line) => {
+      try {
+        return [JSON.parse(line) as AdvisorLedgerEntry]
+      } catch {
+        return []
+      }
+    })
 }
 
 const productionDeps = (): AdvisorDeps => ({
@@ -121,7 +145,11 @@ export function createAdvisorService(overrides: Partial<AdvisorDeps> = {}) {
     const skip = advisorSkipReason(config, asking, advisor)
     if (skip) return { text: `Advisor skipped: ${skip}`, skipped: true }
     const limit = config.simpleMode ? null : config.maxCallsPerSession
-    if (!budget.reserve(sessionKey, limit)) return { text: `Advisor skipped: this session has used its ${limit} advisor calls. Carry on without, or raise the limit in the Advisor settings.`, skipped: true }
+    if (!budget.reserve(sessionKey, limit))
+      return {
+        text: `Advisor skipped: this session has used its ${limit} advisor calls. Carry on without, or raise the limit in the Advisor settings.`,
+        skipped: true,
+      }
 
     // Asking is the way out of a loop: the count starts again whatever the answer.
     loops.reset(sessionKey)
@@ -133,7 +161,12 @@ export function createAdvisorService(overrides: Partial<AdvisorDeps> = {}) {
         const question = neutralize(config.redactSecrets ? redactSecrets(args.question!.trim()) : args.question!.trim())
         prompt = `${prior.entry.prompt}\n\n<previous_advice>\n${neutralize(prior.entry.advice)}\n</previous_advice>\n\n<question>\n${question}\n</question>`
       } else {
-        const level = config.gitContext === 'none' ? null : (args.gitContext === 'none' || args.gitContext === 'summary' || args.gitContext === 'patch' ? args.gitContext : config.gitContext)
+        const level =
+          config.gitContext === 'none'
+            ? null
+            : args.gitContext === 'none' || args.gitContext === 'summary' || args.gitContext === 'patch'
+              ? args.gitContext
+              : config.gitContext
         // The agent may ask for less than the person allows, never more.
         const order = { none: 0, summary: 1, patch: 2 } as const
         const effective = level && order[level] > order[config.gitContext] ? config.gitContext : level
@@ -149,12 +182,23 @@ export function createAdvisorService(overrides: Partial<AdvisorDeps> = {}) {
       const adviceId = randomUUID().slice(0, 12)
       followUps.put({ adviceId, sessionKey, cwd, prompt, advice: answer.text, chain: prior && 'entry' in prior ? prior.entry.chain + 1 : 0 })
       await appendLedger(deps.directory(), {
-        type: 'consultation', at: Date.now(), adviceId, session: sessionKey, cwd, trigger, advisor: modelRefKey(answer),
+        type: 'consultation',
+        at: Date.now(),
+        adviceId,
+        session: sessionKey,
+        cwd,
+        trigger,
+        advisor: modelRefKey(answer),
         ...(asking?.model ? { asking: modelRefKey({ provider: asking.provider, model: asking.model }) } : {}),
-        ...(prior ? { followUp: true } : {}), ms: Date.now() - started, verdictSound: sound(answer.text),
+        ...(prior ? { followUp: true } : {}),
+        ms: Date.now() - started,
+        verdictSound: sound(answer.text),
       }).catch(() => {})
       const left = budget.remaining(sessionKey, limit)
-      return { adviceId, text: `${answer.text}\n\n— advice ${adviceId} from ${modelRefKey(answer)}${left === null ? '' : ` · ${left} advisor call${left === 1 ? '' : 's'} left this session`}` }
+      return {
+        adviceId,
+        text: `${answer.text}\n\n— advice ${adviceId} from ${modelRefKey(answer)}${left === null ? '' : ` · ${left} advisor call${left === 1 ? '' : 's'} left this session`}`,
+      }
     } catch (error) {
       budget.release(sessionKey)
       throw error
@@ -167,7 +211,10 @@ export function createAdvisorService(overrides: Partial<AdvisorDeps> = {}) {
     followUps,
     loops,
     /** The person sent a new turn in this session. */
-    noteUserTurn(sessionKey: string) { followUps.clearSession(sessionKey); loops.reset(sessionKey) },
+    noteUserTurn(sessionKey: string) {
+      followUps.clearSession(sessionKey)
+      loops.reset(sessionKey)
+    },
     /**
      * The loop gate: a hold message for a tool call repeated `loopThreshold` times in a row, or null. Advising holds the
      * call once per streak (the retry goes through); blocking holds every repeat until something else is done.
@@ -192,9 +239,15 @@ export function createAdvisorService(overrides: Partial<AdvisorDeps> = {}) {
     },
     async recordOutcome(adviceId: string, adopted: boolean, validationPassed?: boolean): Promise<string> {
       if (!(await deps.readConfig()).outcomeLogging) return 'Outcome logging is off, so nothing was recorded.'
-      const known = (await readAdvisorLedger(deps.directory())).some(entry => entry.type === 'consultation' && entry.adviceId === adviceId)
+      const known = (await readAdvisorLedger(deps.directory())).some((entry) => entry.type === 'consultation' && entry.adviceId === adviceId)
       if (!known) throw new Error('No advice with that id.')
-      await appendLedger(deps.directory(), { type: 'outcome', at: Date.now(), adviceId, adopted, ...(validationPassed === undefined ? {} : { validationPassed }) })
+      await appendLedger(deps.directory(), {
+        type: 'outcome',
+        at: Date.now(),
+        adviceId,
+        adopted,
+        ...(validationPassed === undefined ? {} : { validationPassed }),
+      })
       return 'Recorded.'
     },
   }
@@ -202,9 +255,13 @@ export function createAdvisorService(overrides: Partial<AdvisorDeps> = {}) {
 
 /** The primary advisor, then the fallback once for a provider failure. A cancel or an unsupported advisor is not retried. */
 async function callWithFallback(primary: AdvisorModelRef, fallback: AdvisorModelRef | null, prompt: string, signal: AbortSignal, call: AdvisorCaller) {
-  try { return await call(primary, prompt, signal) } catch (error) {
+  try {
+    return await call(primary, prompt, signal)
+  } catch (error) {
     if (signal.aborted || !fallback || modelRefKey(fallback) === modelRefKey(primary)) throw error
-    try { return await call(fallback, prompt, signal) } catch (second) {
+    try {
+      return await call(fallback, prompt, signal)
+    } catch (second) {
       throw new Error(`${(error as Error).message} Fallback ${modelRefKey(fallback)} also failed: ${(second as Error).message}`)
     }
   }

@@ -50,7 +50,10 @@ function executableByDefault(candidate: string): boolean {
 function pathExtensions(platform: NodeJS.Platform, env: NodeJS.ProcessEnv): string[] {
   if (platform !== 'win32') return ['']
   const raw = env.PATHEXT ?? DEFAULT_WINDOWS_PATHEXT
-  const extensions = raw.split(';').map((entry) => entry.trim()).filter(Boolean)
+  const extensions = raw
+    .split(';')
+    .map((entry) => entry.trim())
+    .filter(Boolean)
   // An explicit extension still has to be tried on its own, or `foo.exe` only
   // ever resolves as `foo.exe.EXE`.
   return ['', ...extensions]
@@ -88,8 +91,11 @@ export function findLspExecutable(command: string, lookup: LspCommandLookup = {}
   const isExecutable = lookup.isExecutable ?? executableByDefault
   const { isAbsolute, join } = pathApi(platform)
   const extensions = pathExtensions(platform, env)
-  const explicit = isAbsolute(command) || command.startsWith('./') || command.startsWith('../')
-    || (platform === 'win32' && (command.startsWith('.\\') || command.startsWith('..\\')))
+  const explicit =
+    isAbsolute(command) ||
+    command.startsWith('./') ||
+    command.startsWith('../') ||
+    (platform === 'win32' && (command.startsWith('.\\') || command.startsWith('..\\')))
   if (explicit) {
     for (const extension of extensions) {
       const candidate = `${command}${extension}`
@@ -119,11 +125,7 @@ function quoteForCmd(value: string): string {
  * is not installed, so a caller can move to the next candidate without paying
  * for a failed spawn.
  */
-export function resolveLspCommand(
-  command: string,
-  args: readonly string[],
-  lookup: LspCommandLookup = {},
-): ResolvedLspCommand | null {
+export function resolveLspCommand(command: string, args: readonly string[], lookup: LspCommandLookup = {}): ResolvedLspCommand | null {
   const platform = lookup.platform ?? process.platform
   const env = lookup.env ?? process.env
   const executable = findLspExecutable(command, { ...lookup, platform, env })

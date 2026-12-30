@@ -6,10 +6,11 @@ import { createClaudeDeltaCoalescer } from '../lib/extensions/providers/claude/h
 
 const frames: string[] = []
 const coalescer = createClaudeDeltaCoalescer((chunk) => frames.push(chunk))
-const delta = (text: string) => ({
-  type: 'stream_event',
-  event: { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text } },
-}) as never
+const delta = (text: string) =>
+  ({
+    type: 'stream_event',
+    event: { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text } },
+  }) as never
 
 // Models send a piece every 50-130ms. Each goes straight through: a wait before it only makes it late.
 for (const piece of ['a', 'b', 'c']) {

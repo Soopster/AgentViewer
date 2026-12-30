@@ -8,7 +8,7 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  const body = await request.json().catch(() => ({})) as Record<string, unknown>
+  const body = (await request.json().catch(() => ({}))) as Record<string, unknown>
   if (typeof body.source !== 'string' || !body.source.trim()) return NextResponse.json({ error: 'source is required' }, { status: 400 })
   if (!isReportedState(body.state)) return NextResponse.json({ error: 'state must be working, blocked or idle' }, { status: 400 })
   const report = recordSessionReport({
@@ -23,7 +23,7 @@ export async function POST(request: Request) {
 }
 
 export async function DELETE(request: Request) {
-  const body = await request.json().catch(() => ({})) as { source?: unknown }
+  const body = (await request.json().catch(() => ({}))) as { source?: unknown }
   if (typeof body.source !== 'string' || !body.source) return NextResponse.json({ error: 'source is required' }, { status: 400 })
   return NextResponse.json({ cleared: clearSessionReport(body.source) })
 }

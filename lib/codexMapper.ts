@@ -40,9 +40,7 @@ function getCodexSpawnParentThreadId(thread: CodexThread): string | undefined {
 }
 
 function asObject(value: unknown): Record<string, unknown> {
-  return value && typeof value === 'object' && !Array.isArray(value)
-    ? value as Record<string, unknown>
-    : {}
+  return value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : {}
 }
 
 function stringify(value: unknown): string {
@@ -66,7 +64,7 @@ function escapeBashTag(text: string): string {
  */
 export function unwrapCodexShellCommand(command: string): string {
   const match = /^(?:\S*\/)?(?:zsh|bash|sh) -l?c ([\s\S]+)$/.exec(command)
-  return match ? unquoteShellWord(match[1]!) ?? command : command
+  return match ? (unquoteShellWord(match[1]!) ?? command) : command
 }
 
 /** The value of one POSIX shell word, however its quoted pieces are joined; null if it is not one word. */
@@ -198,39 +196,64 @@ function mapItemToMessages(
         const text = codexUserInputToText([entry])
         return text ? [{ type: 'text', text }] : []
       })
-      return content.length
-        ? [{ ...makeMessage(threadId, baseId, 'user', content, turnId, timestamp), requestId: item.clientId ?? undefined }]
-        : []
+      return content.length ? [{ ...makeMessage(threadId, baseId, 'user', content, turnId, timestamp), requestId: item.clientId ?? undefined }] : []
     }
     case 'agentMessage': {
       const content: import('./types').ContentBlock[] = []
       if (item.text) content.push({ type: 'text', text: item.text })
-      if (item.questions?.length) content.push({
-        type: 'tool_use', id: `${baseId}:questions`, name: 'AskUserQuestion',
-        input: { asyncUserInput: true, sourceItemId: item.id, questions: item.questions.map((question, index) => ({
-          id: `${item.id}:${index}`, question: question.title,
-          allowFreeform: true, options: (question.options ?? []).map(label => ({ label })),
-        })) },
-      })
+      if (item.questions?.length)
+        content.push({
+          type: 'tool_use',
+          id: `${baseId}:questions`,
+          name: 'AskUserQuestion',
+          input: {
+            asyncUserInput: true,
+            sourceItemId: item.id,
+            questions: item.questions.map((question, index) => ({
+              id: `${item.id}:${index}`,
+              question: question.title,
+              allowFreeform: true,
+              options: (question.options ?? []).map((label) => ({ label })),
+            })),
+          },
+        })
       return content.length ? [makeMessage(threadId, baseId, 'assistant', content, turnId, timestamp)] : []
     }
     case 'functionCallOutput': {
       const toolUseId = `${baseId}:tool`
-      const output = typeof item.output === 'string' ? item.output : item.output.map((part) => {
-        switch (part.type) {
-          case 'input_text': return part.text
-          case 'input_image': return `[image] ${'image_url' in part ? part.image_url : `file:${part.file_id}`}`
-          case 'input_audio': return `[audio] ${'audio_url' in part ? part.audio_url : `file:${part.file_id}`}`
-          case 'encrypted_content': return '[encrypted tool output]'
-        }
-      }).join('\n')
-      const assistant = makeMessage(threadId, baseId, 'assistant', [{
-        type: 'tool_use', id: toolUseId, name: item.name,
-        input: { namespace: item.namespace },
-      }], turnId, timestamp)
-      const result = makeMessage(threadId, `${baseId}:result`, 'user', [
-        makeToolResult(toolUseId, output || 'No output recorded.'),
-      ], turnId, timestamp)
+      const output =
+        typeof item.output === 'string'
+          ? item.output
+          : item.output
+              .map((part) => {
+                switch (part.type) {
+                  case 'input_text':
+                    return part.text
+                  case 'input_image':
+                    return `[image] ${'image_url' in part ? part.image_url : `file:${part.file_id}`}`
+                  case 'input_audio':
+                    return `[audio] ${'audio_url' in part ? part.audio_url : `file:${part.file_id}`}`
+                  case 'encrypted_content':
+                    return '[encrypted tool output]'
+                }
+              })
+              .join('\n')
+      const assistant = makeMessage(
+        threadId,
+        baseId,
+        'assistant',
+        [
+          {
+            type: 'tool_use',
+            id: toolUseId,
+            name: item.name,
+            input: { namespace: item.namespace },
+          },
+        ],
+        turnId,
+        timestamp,
+      )
+      const result = makeMessage(threadId, `${baseId}:result`, 'user', [makeToolResult(toolUseId, output || 'No output recorded.')], turnId, timestamp)
       return includeToolResults ? [assistant, result] : [assistant]
     }
     case 'plan':
@@ -239,7 +262,16 @@ function mapItemToMessages(
       const thinking = (item.summary.some(Boolean) ? item.summary : item.content).filter(Boolean).join('\n\n').trim()
       const reasoningText = item.summary.some(Boolean) ? item.content.filter(Boolean).join('\n\n').trim() || undefined : undefined
       return thinking || (options.reasoning?.tokens ?? 0) > 0
-        ? [makeMessage(threadId, baseId, 'assistant', [{ type: 'thinking', thinking, reasoningText, reasoning: options.reasoning ?? { completed: true } }], turnId, timestamp)]
+        ? [
+            makeMessage(
+              threadId,
+              baseId,
+              'assistant',
+              [{ type: 'thinking', thinking, reasoningText, reasoning: options.reasoning ?? { completed: true } }],
+              turnId,
+              timestamp,
+            ),
+          ]
         : []
     }
     case 'commandExecution': {
@@ -247,142 +279,263 @@ function mapItemToMessages(
       // render it as Claude Code's bash mode does (the command, then its
       // output, both visible) rather than as a folded tool card.
       if (item.source === 'userShell') {
-        const input = makeMessage(threadId, baseId, 'user',
-          `<bash-input>${escapeBashTag(unwrapCodexShellCommand(item.command))}</bash-input>`, turnId, timestamp)
+        const input = makeMessage(
+          threadId,
+          baseId,
+          'user',
+          `<bash-input>${escapeBashTag(unwrapCodexShellCommand(item.command))}</bash-input>`,
+          turnId,
+          timestamp,
+        )
         if (!includeToolResults) return [input]
         const failed = item.status === 'failed' || (item.exitCode != null && item.exitCode !== 0)
         const stderr = failed && item.exitCode != null ? `Exit code ${item.exitCode}` : ''
-        const output = makeMessage(threadId, `${baseId}:result`, 'user',
+        const output = makeMessage(
+          threadId,
+          `${baseId}:result`,
+          'user',
           `<bash-stdout>${escapeBashTag((item.aggregatedOutput ?? '').trimEnd())}</bash-stdout><bash-stderr>${escapeBashTag(stderr)}</bash-stderr>`,
-          turnId, timestamp)
+          turnId,
+          timestamp,
+        )
         return [input, output]
       }
       const toolUseId = `${baseId}:tool`
-      const assistant = makeMessage(threadId, baseId, 'assistant', [{
-        type: 'tool_use',
-        id: toolUseId,
-        name: 'Bash',
-        input: {
-          command: unwrapCodexShellCommand(item.command),
-          commandActions: item.commandActions,
-          cwd: item.cwd,
-          status: item.status,
-          source: item.source,
-          processId: item.processId,
-          pluginId: item.pluginId,
-          scriptPath: item.scriptPath,
-        },
-      }], turnId, timestamp)
+      const assistant = makeMessage(
+        threadId,
+        baseId,
+        'assistant',
+        [
+          {
+            type: 'tool_use',
+            id: toolUseId,
+            name: 'Bash',
+            input: {
+              command: unwrapCodexShellCommand(item.command),
+              commandActions: item.commandActions,
+              cwd: item.cwd,
+              status: item.status,
+              source: item.source,
+              processId: item.processId,
+              pluginId: item.pluginId,
+              scriptPath: item.scriptPath,
+            },
+          },
+        ],
+        turnId,
+        timestamp,
+      )
       const resultText = [
         item.aggregatedOutput ?? '',
         item.exitCode != null ? `exit_code: ${item.exitCode}` : '',
         item.durationMs != null ? `duration_ms: ${item.durationMs}` : '',
-      ].filter(Boolean).join('\n')
-      const result = makeMessage(threadId, `${baseId}:result`, 'user', [
-        {
-          ...makeToolResult(toolUseId, resultText || 'No output recorded.', item.status === 'failed'),
-          ...(item.exitCode != null && (item.status === 'completed' || (item.status === 'failed' && item.exitCode !== 0)) ? { shellExitCode: item.exitCode } : {}),
-        },
-      ], turnId, timestamp)
+      ]
+        .filter(Boolean)
+        .join('\n')
+      const result = makeMessage(
+        threadId,
+        `${baseId}:result`,
+        'user',
+        [
+          {
+            ...makeToolResult(toolUseId, resultText || 'No output recorded.', item.status === 'failed'),
+            ...(item.exitCode != null && (item.status === 'completed' || (item.status === 'failed' && item.exitCode !== 0))
+              ? { shellExitCode: item.exitCode }
+              : {}),
+          },
+        ],
+        turnId,
+        timestamp,
+      )
       return includeToolResults ? [assistant, result] : [assistant]
     }
     case 'fileChange': {
       const toolUseId = `${baseId}:tool`
-      const assistant = makeMessage(threadId, baseId, 'assistant', [{
-        type: 'tool_use',
-        id: toolUseId,
-        name: 'FileChange',
-        input: {
-          status: item.status,
-          changes: item.changes.map((change) => ({ path: change.path, kind: change.kind, diff: change.diff })),
-        },
-      }], turnId, timestamp)
-      const result = makeMessage(threadId, `${baseId}:result`, 'user', [
-        makeToolResult(toolUseId, summarizeFileChanges(item.status, item.changes), item.status === 'failed'),
-      ], turnId, timestamp)
+      const assistant = makeMessage(
+        threadId,
+        baseId,
+        'assistant',
+        [
+          {
+            type: 'tool_use',
+            id: toolUseId,
+            name: 'FileChange',
+            input: {
+              status: item.status,
+              changes: item.changes.map((change) => ({ path: change.path, kind: change.kind, diff: change.diff })),
+            },
+          },
+        ],
+        turnId,
+        timestamp,
+      )
+      const result = makeMessage(
+        threadId,
+        `${baseId}:result`,
+        'user',
+        [makeToolResult(toolUseId, summarizeFileChanges(item.status, item.changes), item.status === 'failed')],
+        turnId,
+        timestamp,
+      )
       return includeToolResults ? [assistant, result] : [assistant]
     }
     case 'mcpToolCall': {
       const toolUseId = `${baseId}:tool`
-      const assistant = makeMessage(threadId, baseId, 'assistant', [{
-        type: 'tool_use',
-        id: toolUseId,
-        name: `mcp__${item.server}__${item.tool || 'MCP'}`,
-        input: toolInput(item.arguments),
-        mcp: { server: item.server, tool: item.tool, originCallId: item.id,
-          status: item.status, pluginId: item.pluginId, readOnlyHint: item.readOnlyHint, appContext: item.appContext,
-          ...(item.mcpAppUi ? { app: item.mcpAppUi } : item.mcpAppResourceUri ? { app: {
-            resourceUri: item.mcpAppResourceUri, preferredModelDisplayMode: 'inline',
-          } } : {}),
-        },
-      }], turnId, timestamp)
+      const assistant = makeMessage(
+        threadId,
+        baseId,
+        'assistant',
+        [
+          {
+            type: 'tool_use',
+            id: toolUseId,
+            name: `mcp__${item.server}__${item.tool || 'MCP'}`,
+            input: toolInput(item.arguments),
+            mcp: {
+              server: item.server,
+              tool: item.tool,
+              originCallId: item.id,
+              status: item.status,
+              pluginId: item.pluginId,
+              readOnlyHint: item.readOnlyHint,
+              appContext: item.appContext,
+              ...(item.mcpAppUi
+                ? { app: item.mcpAppUi }
+                : item.mcpAppResourceUri
+                  ? {
+                      app: {
+                        resourceUri: item.mcpAppResourceUri,
+                        preferredModelDisplayMode: 'inline',
+                      },
+                    }
+                  : {}),
+            },
+          },
+        ],
+        turnId,
+        timestamp,
+      )
       const resultText = item.error
         ? stringify(item.error)
         : item.result
-        ? stringify(item.result)
-        : `${item.server}/${item.tool} completed with no structured result`
-      const result = makeMessage(threadId, `${baseId}:result`, 'user', [
-        { ...makeToolResult(toolUseId, resultText, item.status === 'failed' || Boolean(item.error)),
-          ...(item.result ? { content: item.result.content as import('./types').ContentBlock[],
-            structuredContent: item.result.structuredContent,
-            mcpMeta: asObject(item.result._meta), resourceLinks: mcpResourceLinks(item.result.content),
-          } : {}),
-        },
-      ], turnId, timestamp)
+          ? stringify(item.result)
+          : `${item.server}/${item.tool} completed with no structured result`
+      const result = makeMessage(
+        threadId,
+        `${baseId}:result`,
+        'user',
+        [
+          {
+            ...makeToolResult(toolUseId, resultText, item.status === 'failed' || Boolean(item.error)),
+            ...(item.result
+              ? {
+                  content: item.result.content as import('./types').ContentBlock[],
+                  structuredContent: item.result.structuredContent,
+                  mcpMeta: asObject(item.result._meta),
+                  resourceLinks: mcpResourceLinks(item.result.content),
+                }
+              : {}),
+          },
+        ],
+        turnId,
+        timestamp,
+      )
       return includeToolResults ? [assistant, result] : [assistant]
     }
     case 'dynamicToolCall': {
       const toolUseId = `${baseId}:tool`
-      const assistant = makeMessage(threadId, baseId, 'assistant', [{
-        type: 'tool_use',
-        id: toolUseId,
-        name: item.tool || 'DynamicTool',
-        input: toolInput(item.arguments),
-      }], turnId, timestamp)
-      const result = makeMessage(threadId, `${baseId}:result`, 'user', [
-        makeToolResult(toolUseId, stringify(item.contentItems ?? { success: item.success, status: item.status }), item.success === false),
-      ], turnId, timestamp)
+      const assistant = makeMessage(
+        threadId,
+        baseId,
+        'assistant',
+        [
+          {
+            type: 'tool_use',
+            id: toolUseId,
+            name: item.tool || 'DynamicTool',
+            input: toolInput(item.arguments),
+          },
+        ],
+        turnId,
+        timestamp,
+      )
+      const result = makeMessage(
+        threadId,
+        `${baseId}:result`,
+        'user',
+        [makeToolResult(toolUseId, stringify(item.contentItems ?? { success: item.success, status: item.status }), item.success === false)],
+        turnId,
+        timestamp,
+      )
       return includeToolResults ? [assistant, result] : [assistant]
     }
     case 'collabAgentToolCall': {
       const toolUseId = `${baseId}:tool`
-      const assistant = makeMessage(threadId, baseId, 'assistant', [{
-        type: 'tool_use',
-        id: toolUseId,
-        name: 'Agent',
-        input: {
-          tool: item.tool,
-          status: item.status,
-          senderThreadId: item.senderThreadId,
-          receiverThreadIds: item.receiverThreadIds,
-          prompt: item.prompt,
-          model: item.model,
-          reasoningEffort: item.reasoningEffort,
-        },
-      }], turnId, timestamp)
-      const result = makeMessage(threadId, `${baseId}:result`, 'user', [
-        makeToolResult(toolUseId, stringify(item.agentsStates)),
-      ], turnId, timestamp)
+      const assistant = makeMessage(
+        threadId,
+        baseId,
+        'assistant',
+        [
+          {
+            type: 'tool_use',
+            id: toolUseId,
+            name: 'Agent',
+            input: {
+              tool: item.tool,
+              status: item.status,
+              senderThreadId: item.senderThreadId,
+              receiverThreadIds: item.receiverThreadIds,
+              prompt: item.prompt,
+              model: item.model,
+              reasoningEffort: item.reasoningEffort,
+            },
+          },
+        ],
+        turnId,
+        timestamp,
+      )
+      const result = makeMessage(threadId, `${baseId}:result`, 'user', [makeToolResult(toolUseId, stringify(item.agentsStates))], turnId, timestamp)
       return includeToolResults ? [assistant, result] : [assistant]
     }
     case 'subAgentActivity':
-      return [makeMessage(threadId, baseId, 'assistant', [
-        subagentActivityBlock({ path: item.agentPath, threadId: item.agentThreadId, kind: item.kind }),
-      ], turnId, timestamp)]
+      return [
+        makeMessage(
+          threadId,
+          baseId,
+          'assistant',
+          [subagentActivityBlock({ path: item.agentPath, threadId: item.agentThreadId, kind: item.kind })],
+          turnId,
+          timestamp,
+        ),
+      ]
     case 'webSearch': {
       const toolUseId = `${baseId}:tool`
-      const assistant = makeMessage(threadId, baseId, 'assistant', [{
-        type: 'tool_use',
-        id: toolUseId,
-        name: 'WebSearch',
-        input: {
-          query: item.query,
-          action: item.action,
-        },
-      }], turnId, timestamp)
-      const result = makeMessage(threadId, `${baseId}:result`, 'user', [
-        makeToolResult(toolUseId, stringify(item.action ?? { query: item.query })),
-      ], turnId, timestamp)
+      const assistant = makeMessage(
+        threadId,
+        baseId,
+        'assistant',
+        [
+          {
+            type: 'tool_use',
+            id: toolUseId,
+            name: 'WebSearch',
+            input: {
+              query: item.query,
+              action: item.action,
+            },
+          },
+        ],
+        turnId,
+        timestamp,
+      )
+      const result = makeMessage(
+        threadId,
+        `${baseId}:result`,
+        'user',
+        [makeToolResult(toolUseId, stringify(item.action ?? { query: item.query }))],
+        turnId,
+        timestamp,
+      )
       return includeToolResults ? [assistant, result] : [assistant]
     }
     case 'imageView':
@@ -401,7 +554,7 @@ function mapItemToMessages(
     case 'contextCompaction':
       return [makeMessage(threadId, baseId, 'assistant', 'Context compaction completed.', turnId, timestamp)]
     case 'hookPrompt':
-      return [makeMessage(threadId, baseId, 'assistant', `Hook prompt\n\n${item.fragments.map(fragment => fragment.text).join('\n\n')}`, turnId, timestamp)]
+      return [makeMessage(threadId, baseId, 'assistant', `Hook prompt\n\n${item.fragments.map((fragment) => fragment.text).join('\n\n')}`, turnId, timestamp)]
     default:
       return item satisfies never
   }
@@ -420,25 +573,27 @@ export function normalizeCodexStreamThreadedMessage(payload: unknown, fallbackSe
   const item = asObject(record.item)
   const itemId = typeof item.id === 'string' ? item.id : null
   const itemType = typeof item.type === 'string' ? item.type : null
-  const turnId = typeof record.turnId === 'string'
-    ? record.turnId
-    : typeof asObject(record.turn).id === 'string'
-    ? asObject(record.turn).id as string
-    : null
-  const threadId = typeof record.threadId === 'string' ? record.threadId : fallbackSessionId ?? null
+  const turnId = typeof record.turnId === 'string' ? record.turnId : typeof asObject(record.turn).id === 'string' ? (asObject(record.turn).id as string) : null
+  const threadId = typeof record.threadId === 'string' ? record.threadId : (fallbackSessionId ?? null)
 
   if (!itemId || !itemType || !turnId || !threadId) return null
 
   // ItemStarted/CompletedNotification carry an exact millisecond timestamp;
   // prefer it, then use the item metadata or a v7 UUID for older payloads.
-  const timestampMs = record.type === 'codex_item_completed'
-    ? (typeof record.completedAtMs === 'number' ? record.completedAtMs : undefined)
-    : (typeof record.startedAtMs === 'number' ? record.startedAtMs : undefined)
+  const timestampMs =
+    record.type === 'codex_item_completed'
+      ? typeof record.completedAtMs === 'number'
+        ? record.completedAtMs
+        : undefined
+      : typeof record.startedAtMs === 'number'
+        ? record.startedAtMs
+        : undefined
   const threadItem = item as CodexThreadItem
-  const timestamp = msToIsoTimestamp(timestampMs)
-    ?? msToIsoTimestamp(record.type === 'codex_item_completed' ? threadItem.completedAtMs : threadItem.startedAtMs)
-    ?? uuidV7ToIsoTimestamp(itemId)
-    ?? uuidV7ToIsoTimestamp(turnId)
+  const timestamp =
+    msToIsoTimestamp(timestampMs) ??
+    msToIsoTimestamp(record.type === 'codex_item_completed' ? threadItem.completedAtMs : threadItem.startedAtMs) ??
+    uuidV7ToIsoTimestamp(itemId) ??
+    uuidV7ToIsoTimestamp(turnId)
   const messages = mapItemToMessages(threadId, turnId, threadItem, timestamp, {
     includeToolResults: record.type === 'codex_item_completed',
   })
@@ -453,7 +608,7 @@ export function normalizeCodexStreamArtifactMessage(payload: unknown, fallbackSe
   if (!message) return null
   const itemType = asObject(asObject(payload).item).type
   if (itemType !== 'agentMessage' && itemType !== 'plan') return message
-  const blocks = message.blocks.filter(block => block.type !== 'text')
+  const blocks = message.blocks.filter((block) => block.type !== 'text')
   return blocks.length ? { ...message, blocks } : null
 }
 
@@ -503,7 +658,11 @@ export function mapCodexThreadToSessionInfo(thread: CodexThread, tag: string | n
  * (`lib/codexTurnUsageStore.ts`); each lands on its turn's last assistant
  * message, with the model, since Codex's own history carries neither.
  */
-export function mapCodexThreadToMessages(thread: CodexThread, reasoningMetadata: CodexReasoningMetadata = {}, turnUsage: CodexTurnUsageMap = {}): SessionMessage[] {
+export function mapCodexThreadToMessages(
+  thread: CodexThread,
+  reasoningMetadata: CodexReasoningMetadata = {},
+  turnUsage: CodexTurnUsageMap = {},
+): SessionMessage[] {
   const messages: SessionMessage[] = []
   const turns = [...thread.turns]
 
@@ -512,19 +671,18 @@ export function mapCodexThreadToMessages(thread: CodexThread, reasoningMetadata:
     // extraction for rollouts from older codex versions that didn't
     // persist the field.
     // A value already in milliseconds is taken as-is rather than scaled again.
-    const turnTimestamp = msToIsoTimestamp(turn.startedAt != null ? (turn.startedAt > 1e12 ? turn.startedAt : turn.startedAt * 1000) : undefined)
-      ?? uuidV7ToIsoTimestamp(turn.id)
+    const turnTimestamp =
+      msToIsoTimestamp(turn.startedAt != null ? (turn.startedAt > 1e12 ? turn.startedAt : turn.startedAt * 1000) : undefined) ?? uuidV7ToIsoTimestamp(turn.id)
     const items = [...turn.items]
     for (const item of items) {
-      const itemTimestamp = msToIsoTimestamp(item.startedAtMs)
-        ?? msToIsoTimestamp(item.completedAtMs)
-        ?? uuidV7ToIsoTimestamp(item.id)
-        ?? turnTimestamp
+      const itemTimestamp = msToIsoTimestamp(item.startedAtMs) ?? msToIsoTimestamp(item.completedAtMs) ?? uuidV7ToIsoTimestamp(item.id) ?? turnTimestamp
       const itemMessages = mapItemToMessages(thread.id, turn.id, item, itemTimestamp, { reasoning: reasoningMetadata[`${turn.id}:${item.id}`] })
       for (const message of itemMessages) {
         const info = reasoningMetadata[message.uuid]
         if (info && Array.isArray(message.message.content)) {
-          message.message.content = message.message.content.map(block => block.type === 'thinking' ? { ...block, reasoning: { ...info, completed: turn.status !== 'inProgress' || info.completedAt !== undefined } } : block)
+          message.message.content = message.message.content.map((block) =>
+            block.type === 'thinking' ? { ...block, reasoning: { ...info, completed: turn.status !== 'inProgress' || info.completedAt !== undefined } } : block,
+          )
         }
       }
       recordRawFrames(itemMessages, {
@@ -537,10 +695,15 @@ export function mapCodexThreadToMessages(thread: CodexThread, reasoningMetadata:
 
     const usage = turnUsage[turn.id]
     if (usage) {
-      const carrier = messages.findLast(message => message.turnId === turn.id && message.type === 'assistant')
+      const carrier = messages.findLast((message) => message.turnId === turn.id && message.type === 'assistant')
       if (carrier) {
         const payload = carrier.message as ApiMessage
-        payload.usage = { input_tokens: usage.inputTokens, output_tokens: usage.outputTokens, cache_read_input_tokens: usage.cacheReadTokens, cache_creation_input_tokens: usage.cacheWriteTokens ?? 0 }
+        payload.usage = {
+          input_tokens: usage.inputTokens,
+          output_tokens: usage.outputTokens,
+          cache_read_input_tokens: usage.cacheReadTokens,
+          cache_creation_input_tokens: usage.cacheWriteTokens ?? 0,
+        }
         if (usage.model) payload.model = usage.model
       }
     }
@@ -584,10 +747,7 @@ export type CodexTurnOutputUsageState = {
   outputTokens: number
 }
 
-export function advanceCodexTurnOutputUsage(
-  state: CodexTurnOutputUsageState,
-  tokenUsage: CodexThreadTokenUsage,
-): CodexTurnOutputUsageState {
+export function advanceCodexTurnOutputUsage(state: CodexTurnOutputUsageState, tokenUsage: CodexThreadTokenUsage): CodexTurnOutputUsageState {
   const totalOutputTokens = tokenUsage.total?.outputTokens
   const lastOutputTokens = tokenUsage.last?.outputTokens ?? 0
 
@@ -608,26 +768,25 @@ export function advanceCodexTurnOutputUsage(
   const delta = totalOutputTokens - state.lastTotalOutputTokens
   return {
     lastTotalOutputTokens: totalOutputTokens,
-    outputTokens: state.outputTokens + (
-      delta >= 0
-        ? delta
-        : Math.max(0, lastOutputTokens)
-    ),
+    outputTokens: state.outputTokens + (delta >= 0 ? delta : Math.max(0, lastOutputTokens)),
   }
 }
 
-export function mapCodexModelsToSessionModels(models: Array<{
-  model: string
-  displayName: string
-  description: string
-  supportedReasoningEfforts?: Array<string | { reasoningEffort?: string | null }> | null
-  serviceTiers?: Array<{ id: string }> | null
-}>): SessionModelInfo[] {
+export function mapCodexModelsToSessionModels(
+  models: Array<{
+    model: string
+    displayName: string
+    description: string
+    supportedReasoningEfforts?: Array<string | { reasoningEffort?: string | null }> | null
+    serviceTiers?: Array<{ id: string }> | null
+  }>,
+): SessionModelInfo[] {
   const reasoningEfforts = (value: Array<string | { reasoningEffort?: string | null }> | null | undefined) =>
     (value ?? [])
-      .map((entry) => typeof entry === 'string' ? entry : entry.reasoningEffort)
-      .filter((entry): entry is 'low' | 'medium' | 'high' | 'max' | 'xhigh' =>
-        entry === 'low' || entry === 'medium' || entry === 'high' || entry === 'max' || entry === 'xhigh'
+      .map((entry) => (typeof entry === 'string' ? entry : entry.reasoningEffort))
+      .filter(
+        (entry): entry is 'low' | 'medium' | 'high' | 'max' | 'xhigh' =>
+          entry === 'low' || entry === 'medium' || entry === 'high' || entry === 'max' || entry === 'xhigh',
       )
 
   return models.map((model) => ({
@@ -636,14 +795,11 @@ export function mapCodexModelsToSessionModels(models: Array<{
     description: model.description || '',
     supportsEffort: reasoningEfforts(model.supportedReasoningEfforts).length > 0,
     supportedEffortLevels: reasoningEfforts(model.supportedReasoningEfforts),
-    supportsFastMode: model.serviceTiers?.some(tier => tier.id === CODEX_FAST_TIER) === true,
+    supportsFastMode: model.serviceTiers?.some((tier) => tier.id === CODEX_FAST_TIER) === true,
   }))
 }
 
-export function currentCodexModelValue(
-  models: Array<{ model: string; isDefault?: boolean }>,
-  resumedModel: string | null | undefined,
-): string | null {
+export function currentCodexModelValue(models: Array<{ model: string; isDefault?: boolean }>, resumedModel: string | null | undefined): string | null {
   return resumedModel ?? models.find((model) => model.isDefault)?.model ?? null
 }
 
@@ -658,9 +814,7 @@ export function mapCodexDiagnosticsToSections(params: {
   // Thread.status is a discriminated union ({type:'idle'|'active'|...});
   // interpolating it directly used to print "[object Object]".
   const status = params.thread.status
-  const statusLabel = status.type === 'active' && status.activeFlags.length > 0
-    ? `active(${status.activeFlags.join(',')})`
-    : status.type
+  const statusLabel = status.type === 'active' && status.activeFlags.length > 0 ? `active(${status.activeFlags.join(',')})` : status.type
 
   const sections: SessionDiagnosticSection[] = [
     {
@@ -677,30 +831,25 @@ export function mapCodexDiagnosticsToSections(params: {
     {
       id: 'mcp',
       title: 'MCP',
-      items: params.mcpServers.length > 0
-        ? params.mcpServers.map((server) => `${server.name} · ${server.authStatus ?? 'unknown'}`)
-        : ['No MCP servers'],
+      items: params.mcpServers.length > 0 ? params.mcpServers.map((server) => `${server.name} · ${server.authStatus ?? 'unknown'}`) : ['No MCP servers'],
     },
     {
       id: 'features',
       title: 'FEATURES',
-      items: params.features.length > 0
-        ? params.features.map((feature) => `${feature.displayName ?? feature.name} · ${feature.enabled ? 'enabled' : 'disabled'}`)
-        : ['No experimental features'],
+      items:
+        params.features.length > 0
+          ? params.features.map((feature) => `${feature.displayName ?? feature.name} · ${feature.enabled ? 'enabled' : 'disabled'}`)
+          : ['No experimental features'],
     },
     {
       id: 'skills',
       title: 'SKILLS',
-      items: params.skills.flatMap((entry) =>
-        entry.skills.map((skill) => skill.name || skill.description || 'Unnamed skill')
-      ).slice(0, 20),
+      items: params.skills.flatMap((entry) => entry.skills.map((skill) => skill.name || skill.description || 'Unnamed skill')).slice(0, 20),
     },
     {
       id: 'apps',
       title: 'APPS',
-      items: params.apps.length > 0
-        ? params.apps.map((app) => app.name)
-        : ['No apps'],
+      items: params.apps.length > 0 ? params.apps.map((app) => app.name) : ['No apps'],
     },
   ]
 

@@ -19,7 +19,17 @@ import type { InlineTextSegment } from './inlineText'
 import { formatTimeGap } from './liveStream'
 import { readerRowCard } from './readerRows'
 import { MAX_CODE_BLOCK_RENDER_LINES, MAX_MARKDOWN_SYNTAX_CHARS } from './timing'
-import { EMPTY_LANDMARKS, transcriptToolColor, streamToolCardMarker, streamStatusColor, toolNameFromTranscriptLine, transcriptColor, streamToolGroupMarker, transcriptAccent, transcriptTurnLandmark } from './transcriptStyle'
+import {
+  EMPTY_LANDMARKS,
+  transcriptToolColor,
+  streamToolCardMarker,
+  streamStatusColor,
+  toolNameFromTranscriptLine,
+  transcriptColor,
+  streamToolGroupMarker,
+  transcriptAccent,
+  transcriptTurnLandmark,
+} from './transcriptStyle'
 import { turnDigest, turnDigestText } from './turnDigest'
 import { mergeSubagentCards } from './subagentCards'
 import type { CardLandmark, AgentToolGroupCard, CardDisplayData } from './types'
@@ -53,7 +63,8 @@ export function computeAllLandmarks(
   quietTurns = false,
   timeMarkers = true,
   unreadLabel?: string,
-  turnSummaries?: ReadonlyMap<string, CardLandmark>): CardLandmark[][] {
+  turnSummaries?: ReadonlyMap<string, CardLandmark>,
+): CardLandmark[][] {
   const result: CardLandmark[][] = new Array(cards.length)
   for (let i = 0; i < cards.length; i++) {
     const card = cards[i]
@@ -63,16 +74,14 @@ export function computeAllLandmarks(
     if (streamMode && turnSummaries) {
       const summary = turnSummaries.get(card.key)
       if (summary) landmarks = [summary]
-    } else if (streamMode
-      && prev
-      && (
-        card.role === 'user'
-        || (
-          card.role === 'assistant'
-          && (card.category === 'conversation' || card.category === 'insight')
-          && (prev.category === 'technical' || prev.category === 'diff')
-        )
-      )) {
+    } else if (
+      streamMode &&
+      prev &&
+      (card.role === 'user' ||
+        (card.role === 'assistant' &&
+          (card.category === 'conversation' || card.category === 'insight') &&
+          (prev.category === 'technical' || prev.category === 'diff')))
+    ) {
       landmarks = landmarks ?? []
       let text = ''
       let promptKey: string | undefined
@@ -81,9 +90,10 @@ export function computeAllLandmarks(
         for (let turnIndex = i - 1; turnIndex >= 0; turnIndex -= 1) {
           const turnCard = cards[turnIndex]
           if (turnCard.role !== 'user') continue
-          const elapsedMs = prev.timestampMs != null && turnCard.timestampMs != null && prev.timestampMs >= turnCard.timestampMs
-            ? prev.timestampMs - turnCard.timestampMs
-            : null
+          const elapsedMs =
+            prev.timestampMs != null && turnCard.timestampMs != null && prev.timestampMs >= turnCard.timestampMs
+              ? prev.timestampMs - turnCard.timestampMs
+              : null
           const digest = turnDigest(cards, turnIndex, i, elapsedMs)
           text = turnDigestText(digest) ?? ''
           if (text) {
@@ -137,7 +147,7 @@ function transcriptLandmarks(
   index: number,
   resumeMarkerIndex: number,
   unreadBoundaryIndex: number,
-  pendingNewCount: number
+  pendingNewCount: number,
 ): CardLandmark[] {
   const card = cards[index]
   if (!card) return []
@@ -183,7 +193,8 @@ export function renderedBodyLines(
   previewLimit: number,
   thinkingFull: boolean = false,
   agentsMode: boolean = false,
-  fullText: boolean = false): TuiTranscriptCardLine[] {
+  fullText: boolean = false,
+): TuiTranscriptCardLine[] {
   if (agentsMode && (card.key.startsWith('agents-tools:') || isAgentsToolOnlyCard(card))) {
     return agentsToolCollapsedLines(card)
   }
@@ -233,11 +244,12 @@ function agentsToolCollapsedLines(card: TuiTranscriptCard): TuiTranscriptCardLin
   return lines
 }
 export function agentsToolSummaryLine(card: TuiTranscriptCard): TuiTranscriptCardLine {
-  const toolLine = card.lines.find((line) => line.tone === 'tool')
-    ?? deferredToolSummary(card)?.header
-    ?? card.expandedLines.find((line) => line.tone === 'tool')
-    ?? card.expandedLines[0]
-    ?? card.lines[0]
+  const toolLine =
+    card.lines.find((line) => line.tone === 'tool') ??
+    deferredToolSummary(card)?.header ??
+    card.expandedLines.find((line) => line.tone === 'tool') ??
+    card.expandedLines[0] ??
+    card.lines[0]
   const fallback = toolLine ?? { text: 'tool call', tone: 'tool' as const }
   return enrichAgentsFileChangeSummary(card, fallback)
 }
@@ -248,9 +260,7 @@ function enrichAgentsFileChangeSummary(card: TuiTranscriptCard, line: TuiTranscr
 
   const label = line.text.replace(/^tool\s+FileChange:\s*/i, '').trim()
   const genericLabel = /^\d+\s+file\s+changes?$/i.test(label) || label.toLowerCase() === 'file change'
-  const detail = genericLabel
-    ? metadata
-    : mergeFileChangeSummaryLabel(label, metadata)
+  const detail = genericLabel ? metadata : mergeFileChangeSummaryLabel(label, metadata)
   return { ...line, text: `tool FileChange: ${detail}` }
 }
 function mergeFileChangeSummaryLabel(label: string, metadata: string): string {
@@ -317,16 +327,13 @@ function groupMetadata(card: TuiTranscriptCard) {
 function groupSearch(card: AgentToolGroupCard, lower: boolean) {
   const members = card.agentToolCards!
   const text = members.map(transcriptSearchText).join('\n')
-  return lower ? `${members.map(member => member.label).join('\n')}\n${text}`.toLowerCase() : text
+  return lower ? `${members.map((member) => member.label).join('\n')}\n${text}`.toLowerCase() : text
 }
 
 // A live tail produces a new array, but completed tool runs usually keep
 // every member. Check the middle too, since a result can arrive out of order.
 const toolGroups = new WeakMap<TuiTranscriptCard, AgentToolGroupCard>()
-function groupToolCards(
-  cards: TuiTranscriptCard[],
-  shouldGroup: (card: TuiTranscriptCard) => boolean
-): TuiTranscriptCard[] {
+function groupToolCards(cards: TuiTranscriptCard[], shouldGroup: (card: TuiTranscriptCard) => boolean): TuiTranscriptCard[] {
   const grouped: TuiTranscriptCard[] = []
   let pending: TuiTranscriptCard[] = []
 
@@ -359,8 +366,12 @@ function groupToolCards(
       compactSummary: lines.map((line) => line.text).join(' · '),
       lines,
       expandedLines: lines,
-      get searchText() { return groupSearch(this, false) },
-      get searchHaystackLower() { return groupSearch(this, true) },
+      get searchText() {
+        return groupSearch(this, false)
+      },
+      get searchHaystackLower() {
+        return groupSearch(this, true)
+      },
       codeBlocks: undefined,
       editDiff: undefined,
       markdownContent: undefined,
@@ -405,7 +416,7 @@ export function visibleCardsForTranscriptView(cards: TuiTranscriptCard[], view: 
   const spec = specOf(view)
   const cached = lastProjection.get(cards)
   if (cached?.spec === spec) return cached.rows
-  const rows = projectLiveSuffix(cards, spec, part => projectTranscriptCards(part, spec))
+  const rows = projectLiveSuffix(cards, spec, (part) => projectTranscriptCards(part, spec))
   lastProjection.set(cards, { spec, rows })
   return rows
 }
@@ -415,60 +426,83 @@ export function visibleCardsForTranscriptView(cards: TuiTranscriptCard[], view: 
 const lightweightVariants = new WeakMap<ViewSpec, object>()
 export function lightweightTranscriptRows(cards: TuiTranscriptCard[], spec = BUILTIN_VIEW_SPECS.scrollback) {
   let variant = lightweightVariants.get(spec)
-  if (!variant) lightweightVariants.set(spec, variant = {})
-  return projectLiveSuffix(cards, variant, part => {
-    const shown = part.filter(card => card.category !== 'system' && visibleTranscriptContent(card, spec))
-    return groupStreamToolCards(mergeSubagentCards(shown)).filter(card => !isStreamGhostCard(card))
+  if (!variant) lightweightVariants.set(spec, (variant = {}))
+  return projectLiveSuffix(cards, variant, (part) => {
+    const shown = part.filter((card) => card.category !== 'system' && visibleTranscriptContent(card, spec))
+    return groupStreamToolCards(mergeSubagentCards(shown)).filter((card) => !isStreamGhostCard(card))
   })
 }
 
 function projectTranscriptCards(cards: TuiTranscriptCard[], spec: ViewSpec): TuiTranscriptCard[] {
-  const filtered = spec.cardFilter === 'prose' ? cards.filter(card => !card.autoFold)
-    : spec.cardFilter === 'no-system' ? cards.filter(card => card.category !== 'system'
-      || (['activity-log', 'compact-counts'].includes(spec.toolRows) && card.lines.some(line => line.tone === 'result_error')))
-    : spec.cardFilter === 'prompts' ? cards.filter(card => card.role === 'user' && card.category === 'conversation')
-    : cards
-  const shown = spec.showThinking && spec.showSubagents && spec.showClaudeSummaries && spec.showBackgroundNotifications
-    ? filtered : filtered.filter(card => visibleTranscriptContent(card, spec))
-  const imported = spec.groupImportedTools ? groupImportedTools(shown,
-    card => card.key.startsWith('history:') && card.role === 'assistant' && card.expandedLines.length === 1 ? card.expandedLines[0].text : undefined,
-    (card, text) => {
-      const lines = [{ text, tone: 'muted' as const }]
-      return { ...card, lines, expandedLines: lines, compactSummary: text, markdownContent: undefined }
-    }) : shown
+  const filtered =
+    spec.cardFilter === 'prose'
+      ? cards.filter((card) => !card.autoFold)
+      : spec.cardFilter === 'no-system'
+        ? cards.filter(
+            (card) =>
+              card.category !== 'system' ||
+              (['activity-log', 'compact-counts'].includes(spec.toolRows) && card.lines.some((line) => line.tone === 'result_error')),
+          )
+        : spec.cardFilter === 'prompts'
+          ? cards.filter((card) => card.role === 'user' && card.category === 'conversation')
+          : cards
+  const shown =
+    spec.showThinking && spec.showSubagents && spec.showClaudeSummaries && spec.showBackgroundNotifications
+      ? filtered
+      : filtered.filter((card) => visibleTranscriptContent(card, spec))
+  const imported = spec.groupImportedTools
+    ? groupImportedTools(
+        shown,
+        (card) => (card.key.startsWith('history:') && card.role === 'assistant' && card.expandedLines.length === 1 ? card.expandedLines[0].text : undefined),
+        (card, text) => {
+          const lines = [{ text, tone: 'muted' as const }]
+          return { ...card, lines, expandedLines: lines, compactSummary: text, markdownContent: undefined }
+        },
+      )
+    : shown
   const merged = mergeSubagentCards(imported)
   // The empty assistant shells a tool-only message leaves behind (a header and a "No visible content" row each), and
   // Claude's thoughts without text, a quarter of a long transcript's cards. They go before grouping, so the tool calls
   // either side of one merge into a single group.
-  const visible = merged.filter(card => !isStreamGhostCard(card))
+  const visible = merged.filter((card) => !isStreamGhostCard(card))
   if (spec.flow === 'stream' && spec.commandDigest) {
-    return groupToolCards(visible, card => compactActivityKind(card) !== null)
+    return groupToolCards(visible, (card) => compactActivityKind(card) !== null)
   }
   if (spec.flow === 'stream' && spec.toolRows === 'command-previews') {
-    return groupToolCards(visible, card => commandExplorations(card).length > 0)
+    return groupToolCards(visible, (card) => commandExplorations(card).length > 0)
   }
   if (spec.groupActivity || (spec.flow === 'stream' && spec.toolRows === 'compact-counts')) {
     if (!spec.groupActivity) return visible
-    return groupToolCards(visible, card => compactActivityKind(card, spec.toolRows === 'compact-counts', spec.foldSteps) !== null)
+    return groupToolCards(visible, (card) => compactActivityKind(card, spec.toolRows === 'compact-counts', spec.foldSteps) !== null)
   }
   if (spec.flow === 'stream' && spec.toolRows === 'tree-previews') {
-    return groupToolCards(visible, card => card.category === 'technical' && !isThinkingOnlyCard(card))
+    return groupToolCards(visible, (card) => card.category === 'technical' && !isThinkingOnlyCard(card))
   }
   if (spec.toolGrouping === 'agents') return groupAgentsToolCards(visible)
   if (spec.toolGrouping === 'stream') {
-    return spec.toolRows === 'activity-log'
-      ? groupToolCards(visible, canSummarizeActivity)
-      : groupStreamToolCards(visible)
+    return spec.toolRows === 'activity-log' ? groupToolCards(visible, canSummarizeActivity) : groupStreamToolCards(visible)
   }
   // Cards also show what a stream row has no room for.
-  return merged.filter(card => !isStreamGhostCard(card) || hasCardImages(card) || card.pending || card.asyncQuestions?.length
-    || (spec.thinking === 'duration' && isThinkingOnlyCard(card)))
+  return merged.filter(
+    (card) =>
+      !isStreamGhostCard(card) ||
+      hasCardImages(card) ||
+      card.pending ||
+      card.asyncQuestions?.length ||
+      (spec.thinking === 'duration' && isThinkingOnlyCard(card)),
+  )
 }
 
 function hasActivityLogHeader(card: TuiTranscriptCard): boolean {
-  if (card.category !== 'technical' || card.thinkingTranscript
-    || hasCardImages(card) || card.asyncQuestions?.length || card.subagentDepth
-    || streamToolSummaryName(card) === 'ask user') return false
+  if (
+    card.category !== 'technical' ||
+    card.thinkingTranscript ||
+    hasCardImages(card) ||
+    card.asyncQuestions?.length ||
+    card.subagentDepth ||
+    streamToolSummaryName(card) === 'ask user'
+  )
+    return false
   const summary = deferredToolSummary(card)
   if (summary) return summary.singleHeader
   return card.expandedLines[0]?.tone === 'tool' && !card.expandedLines.some((line, index) => index > 0 && (line.tone === 'tool' || line.tone === 'thinking'))
@@ -493,13 +527,17 @@ function compactActivityKind(card: TuiTranscriptCard, includeFailures = false, e
       const command = summary.slice(summary.indexOf(':') + 1).trim()
       return shellActivityKind(command)
     }
-    case 'Read': return 'read'
+    case 'Read':
+      return 'read'
     case 'Grep':
-    case 'Glob': return 'search'
+    case 'Glob':
+      return 'search'
     case 'Agent':
     case 'TodoWrite':
-    case 'ExitPlanMode': return null
-    default: return everyStep ? 'tool' : null
+    case 'ExitPlanMode':
+      return null
+    default:
+      return everyStep ? 'tool' : null
   }
 }
 
@@ -510,7 +548,7 @@ export function compactActivitySummary(cards: TuiTranscriptCard[], everyStep = f
     const kind = compactActivityKind(card, true, everyStep)
     if (!kind) return null
     // One file edited three times is one file.
-    for (const edit of kind === 'edit' ? card.fileEdits ?? [] : []) edited.add(edit.path)
+    for (const edit of kind === 'edit' ? (card.fileEdits ?? []) : []) edited.add(edit.path)
     counts.set(kind, kind === 'edit' && edited.size ? edited.size : (counts.get(kind) ?? 0) + 1)
   }
   return formatActivityCounts(counts) || null
@@ -521,13 +559,17 @@ type CommandExploration = { verb: string; detail: string }
 function commandExplorations(card: TuiTranscriptCard): CommandExploration[] {
   if (!canSummarizeActivity(card) || card.fileEdits?.length || hasCardPatch(card)) return []
   if (card.commandActions) {
-    if (card.commandActions.some(action => action.type !== 'read' && action.type !== 'listFiles' && action.type !== 'search')) return []
-    return card.commandActions.map(action => {
+    if (card.commandActions.some((action) => action.type !== 'read' && action.type !== 'listFiles' && action.type !== 'search')) return []
+    return card.commandActions.map((action) => {
       switch (action.type) {
-        case 'read': return { verb: 'Read', detail: action.name ?? action.path ?? '' }
-        case 'listFiles': return { verb: 'List', detail: action.path ?? '' }
-        case 'search': return { verb: 'Search', detail: action.query ?? action.path ?? '' }
-        default: return { verb: 'Command', detail: action.command }
+        case 'read':
+          return { verb: 'Read', detail: action.name ?? action.path ?? '' }
+        case 'listFiles':
+          return { verb: 'List', detail: action.path ?? '' }
+        case 'search':
+          return { verb: 'Search', detail: action.query ?? action.path ?? '' }
+        default:
+          return { verb: 'Command', detail: action.command }
       }
     })
   }
@@ -546,21 +588,19 @@ function commandExplorations(card: TuiTranscriptCard): CommandExploration[] {
 
 export function treeActivityPreview(cards: TuiTranscriptCard[]) {
   if (!cards.length) return null
-  const pending = cards.some(card => card.pending)
-  const failed = cards.some(card => streamToolCardMarker(card) === '×')
-  const status = pending ? 'running' as const : failed ? 'failed' as const : 'complete' as const
-  const kinds = cards.map(card => compactActivityKind(card) ?? (streamToolSummaryName(card) === 'bash' ? 'shell' : null))
-  const allShell = kinds.every(kind => kind === 'shell')
-  const allRead = kinds.every(kind => kind === 'read')
-  const allSearch = kinds.every(kind => kind === 'search')
-  const allDir = kinds.every(kind => kind === 'directory')
-  const allEdit = cards.every(card => Boolean(card.fileEdits?.length || hasCardPatch(card)))
+  const pending = cards.some((card) => card.pending)
+  const failed = cards.some((card) => streamToolCardMarker(card) === '×')
+  const status = pending ? ('running' as const) : failed ? ('failed' as const) : ('complete' as const)
+  const kinds = cards.map((card) => compactActivityKind(card) ?? (streamToolSummaryName(card) === 'bash' ? 'shell' : null))
+  const allShell = kinds.every((kind) => kind === 'shell')
+  const allRead = kinds.every((kind) => kind === 'read')
+  const allSearch = kinds.every((kind) => kind === 'search')
+  const allDir = kinds.every((kind) => kind === 'directory')
+  const allEdit = cards.every((card) => Boolean(card.fileEdits?.length || hasCardPatch(card)))
   const count = cards.length
-  const noun = (singular: string, plural: string) => count === 1 ? singular : plural
-  const rows = cards.map(card => {
-    const raw = card.commandText
-      || agentsToolSummaryLine(card).text.replace(/^tool\s+[^:]+:\s*(?:\$\s*)?/i, '')
-      || card.label
+  const noun = (singular: string, plural: string) => (count === 1 ? singular : plural)
+  const rows = cards.map((card) => {
+    const raw = card.commandText || agentsToolSummaryLine(card).text.replace(/^tool\s+[^:]+:\s*(?:\$\s*)?/i, '') || card.label
     return {
       text: raw.replace(/\s+/g, ' ').trim(),
       pending: Boolean(card.pending),
@@ -570,17 +610,35 @@ export function treeActivityPreview(cards: TuiTranscriptCard[]) {
   if (count === 1) {
     const detail = rows[0]?.text ?? ''
     const verb = allShell
-      ? (pending ? 'Running' : failed ? 'Failed' : 'Ran')
+      ? pending
+        ? 'Running'
+        : failed
+          ? 'Failed'
+          : 'Ran'
       : allRead || allSearch || allDir
-        ? (pending ? 'Exploring' : 'Explored')
+        ? pending
+          ? 'Exploring'
+          : 'Explored'
         : allEdit
-          ? (pending ? 'Editing' : 'Edited')
-          : (pending ? 'Running' : failed ? 'Failed' : 'Ran')
-    const target = allRead ? `1 file${detail ? ` (${detail})` : ''}`
-      : allEdit ? `1 file${detail ? ` (${detail})` : ''}`
-      : allSearch ? `1 search${detail ? ` (${detail})` : ''}`
-      : allDir ? `1 directory${detail ? ` (${detail})` : ''}`
-      : detail ? `(${detail})` : '1 tool'
+          ? pending
+            ? 'Editing'
+            : 'Edited'
+          : pending
+            ? 'Running'
+            : failed
+              ? 'Failed'
+              : 'Ran'
+    const target = allRead
+      ? `1 file${detail ? ` (${detail})` : ''}`
+      : allEdit
+        ? `1 file${detail ? ` (${detail})` : ''}`
+        : allSearch
+          ? `1 search${detail ? ` (${detail})` : ''}`
+          : allDir
+            ? `1 directory${detail ? ` (${detail})` : ''}`
+            : detail
+              ? `(${detail})`
+              : '1 tool'
     return {
       singleLine: true,
       heading: verb,
@@ -611,7 +669,7 @@ export function treeActivityPreview(cards: TuiTranscriptCard[]) {
 
 export function commandDigestText(cards: TuiTranscriptCard[]) {
   const last = cards.at(-1)
-  if (!last || !cards.every(card => compactActivityKind(card) !== null)) return null
+  if (!last || !cards.every((card) => compactActivityKind(card) !== null)) return null
   if (streamToolSummaryName(last) !== 'bash') return compactActivitySummary(cards)
   return foldedCommandSummary(cards.length, last.commandText || agentsToolSummaryLine(last).text.replace(/^tool Bash:\s*/i, ''))
 }
@@ -620,7 +678,7 @@ export function commandActivityPreview(cards: TuiTranscriptCard[], theme: TuiThe
   const first = cards[0]
   if (!first) return null
   const explorations = cards.map(commandExplorations)
-  if (explorations.every(entries => entries.length > 0)) {
+  if (explorations.every((entries) => entries.length > 0)) {
     const entries = explorations.flat()
     return {
       heading: [{ text: 'Explored', fg: theme.text, attributes: TextAttributes.BOLD }],
@@ -632,29 +690,33 @@ export function commandActivityPreview(cards: TuiTranscriptCard[], theme: TuiThe
   if (cards.length !== 1 || !hasActivityLogHeader(first) || streamToolSummaryName(first) !== 'bash') return null
   const command = first.commandText || agentsToolSummaryLine(first).text.replace(/^tool Bash:\s*(?:\$\s*)?/i, '')
   const marker = streamToolCardMarker(first)
-  const failure = first.expandedLines.find(line => line.tone === 'result_error')
+  const failure = first.expandedLines.find((line) => line.tone === 'result_error')
   const code = failure?.text.match(/^✗ exit (-?\d+)/)?.[1]
-  const output = first.expandedLines.filter(line => line.tone !== 'tool' && line.tone !== 'result_error'
-    && !isPlainOkLine(line) && line.text.trim() !== '… running')
+  const output = first.expandedLines.filter(
+    (line) => line.tone !== 'tool' && line.tone !== 'result_error' && !isPlainOkLine(line) && line.text.trim() !== '… running',
+  )
   const preview = failure && !code ? [failure, ...output] : output
   const label = first.pending ? 'Running' : code ? `Exited (status ${code})` : marker === '×' ? 'Failed' : 'Ran'
   return {
     heading: [{ text: `${label} `, fg: theme.text, attributes: TextAttributes.BOLD }, ...bashCommandSegments(command, theme)],
-    output: first.pending ? preview.slice(-3) : preview.length > 0 ? preview.slice(0, 3)
-      : [{ text: '(no output)', tone: 'muted' as const }],
+    output: first.pending ? preview.slice(-3) : preview.length > 0 ? preview.slice(0, 3) : [{ text: '(no output)', tone: 'muted' as const }],
     hidden: Math.max(0, preview.length - 3),
-    status: first.pending ? 'running' as const : marker === '×' ? 'failed' as const : 'complete' as const,
+    status: first.pending ? ('running' as const) : marker === '×' ? ('failed' as const) : ('complete' as const),
   }
 }
 
 export function isFinalReply(card?: TuiTranscriptCard) {
-  return card?.role === 'assistant' && !card.pending && !card.contentKind
-    && (card.category === 'conversation' || card.category === 'insight')
+  return card?.role === 'assistant' && !card.pending && !card.contentKind && (card.category === 'conversation' || card.category === 'insight')
 }
 
 export function historicalTurnSummaries(
-  cards: readonly TuiTranscriptCard[], clockOnly: boolean | 'varied' = false, timeFormat: ViewTimeFormat = 'auto',
-  start = 0, end = cards.length, beforeReply = false, includeLatest = false,
+  cards: readonly TuiTranscriptCard[],
+  clockOnly: boolean | 'varied' = false,
+  timeFormat: ViewTimeFormat = 'auto',
+  start = 0,
+  end = cards.length,
+  beforeReply = false,
+  includeLatest = false,
 ): ReadonlyMap<string, CardLandmark> {
   const summaries = new Map<string, CardLandmark>()
   let promptIndex = -1
@@ -674,8 +736,9 @@ export function historicalTurnSummaries(
     promptIndex = index
   }
   if (beforeReply && includeLatest && end === cards.length && isFinalReply(cards.at(-1))) {
-    const prompt = cards.findLastIndex(card => card.role === 'user')
-    const summary = prompt < 0 ? null : transcriptTurnLandmark(cards, prompt, cards.length, clockOnly === 'varied' ? 'varied' : clockOnly ? 'clock' : true, timeFormat)
+    const prompt = cards.findLastIndex((card) => card.role === 'user')
+    const summary =
+      prompt < 0 ? null : transcriptTurnLandmark(cards, prompt, cards.length, clockOnly === 'varied' ? 'varied' : clockOnly ? 'clock' : true, timeFormat)
     if (summary) summaries.set(cards.at(-1)!.key, summary)
   }
   return summaries
@@ -693,22 +756,19 @@ function isStreamOperationalCard(card: TuiTranscriptCard): boolean {
 // prevents a single tool from receiving grouped lines but a native wrapper (or
 // vice versa).
 
-export function usesAgentCardPresentation(
-  card: TuiTranscriptCard,
-  view: TranscriptViewLike,
-): boolean {
+export function usesAgentCardPresentation(card: TuiTranscriptCard, view: TranscriptViewLike): boolean {
   const { agentCards, flow, toolRows } = specOf(view)
-  if (flow === 'stream' && (toolRows === 'activity-log' || toolRows === 'command-previews' || toolRows === 'tree-previews') && isThinkingOnlyCard(card)) return false
-  return agentCards === 'all' || ((agentCards === 'operational' || flow === 'stream' && ['compact-counts', 'command-previews', 'tree-previews'].includes(toolRows)) && isStreamOperationalCard(card))
+  if (flow === 'stream' && (toolRows === 'activity-log' || toolRows === 'command-previews' || toolRows === 'tree-previews') && isThinkingOnlyCard(card))
+    return false
+  return (
+    agentCards === 'all' ||
+    ((agentCards === 'operational' || (flow === 'stream' && ['compact-counts', 'command-previews', 'tree-previews'].includes(toolRows))) &&
+      isStreamOperationalCard(card))
+  )
 }
 
-export function shouldCenterTranscriptCard(
-  card: TuiTranscriptCard,
-  transcriptWidth: TuiTranscriptWidth,
-  agentsMode: boolean
-): boolean {
-  return transcriptWidth === 'centered'
-    && (card.category !== 'diff' || agentsMode)
+export function shouldCenterTranscriptCard(card: TuiTranscriptCard, transcriptWidth: TuiTranscriptWidth, agentsMode: boolean): boolean {
+  return transcriptWidth === 'centered' && (card.category !== 'diff' || agentsMode)
 }
 export function agentToolCardsFor(card: TuiTranscriptCard): TuiTranscriptCard[] {
   const grouped = (card as AgentToolGroupCard).agentToolCards
@@ -716,23 +776,41 @@ export function agentToolCardsFor(card: TuiTranscriptCard): TuiTranscriptCard[] 
   return isAgentsToolOnlyCard(card) ? [card] : []
 }
 // Activity stays expanded until the user folds it; explicit fold-all remains available.
-export function cardFoldsByDefault(card: TuiTranscriptCard, _transcriptView: TuiTranscriptView, _chatLike: boolean, foldAll = false, compactToolFailures = false): boolean {
+export function cardFoldsByDefault(
+  card: TuiTranscriptCard,
+  _transcriptView: TuiTranscriptView,
+  _chatLike: boolean,
+  foldAll = false,
+  compactToolFailures = false,
+): boolean {
   if (foldAll) return true
   // Activity Log summarizes the failure inline, so opening the output is optional.
   if (compactToolFailures && hasActivityLogHeader(card)) return true
   // Tool, diff and thinking cards start folded to their heading; a pending
   // question or a failure stays open because the reader has to act on or see it.
   if (card.category !== 'technical' && card.category !== 'diff' && !card.thinkingTranscript) return false
-  return !card.asyncQuestions?.length && !card.lines.some(line => line.tone === 'result_error')
+  return !card.asyncQuestions?.length && !card.lines.some((line) => line.tone === 'result_error')
 }
 // Most tab visits have no explicit folds. Share only the default set for
 // the latest policy on an immutable projection. Overrides stay pane-local.
-const defaultExpansions = new WeakMap<TuiTranscriptCard[], {
-  view: TuiTranscriptView; chatLike: boolean; compactToolFailures: boolean; keys: Set<string>
-}>()
+const defaultExpansions = new WeakMap<
+  TuiTranscriptCard[],
+  {
+    view: TuiTranscriptView
+    chatLike: boolean
+    compactToolFailures: boolean
+    keys: Set<string>
+  }
+>()
 export function resolveExpandedCardKeys(
-  cards: TuiTranscriptCard[], transcriptView: TuiTranscriptView, chatLike: boolean,
-  expanded: ReadonlySet<string>, collapsed: ReadonlySet<string>, foldAll = false, compactToolFailures = false): Set<string> {
+  cards: TuiTranscriptCard[],
+  transcriptView: TuiTranscriptView,
+  chatLike: boolean,
+  expanded: ReadonlySet<string>,
+  collapsed: ReadonlySet<string>,
+  foldAll = false,
+  compactToolFailures = false,
+): Set<string> {
   if (foldAll && !expanded.size) return new Set()
   const defaults = !foldAll && !expanded.size && !collapsed.size
   const cached = defaults ? defaultExpansions.get(cards) : undefined
@@ -764,10 +842,7 @@ export function scrollbackParkedCursorKey(sb: ScrollBoxRenderable, scrollTop: nu
   }
   return topKey
 }
-export function agentToolCardIsExpanded(
-  card: TuiTranscriptCard,
-  expandedKeys: ReadonlySet<string>,
-  collapsedKeys: ReadonlySet<string>): boolean {
+export function agentToolCardIsExpanded(card: TuiTranscriptCard, expandedKeys: ReadonlySet<string>, collapsedKeys: ReadonlySet<string>): boolean {
   return !collapsedKeys.has(card.key)
 }
 // A Coordinator call's header is `coordinator verb[ → who][ · qualifier…]  said`
@@ -778,18 +853,18 @@ const COORDINATOR_BAD = /\b(fail(?:ed)?|reject(?:ed)?|denied|not accepted|interr
 const COORDINATOR_OWED = /\b(owed|reply required|urgent|unread|to review|blocked|overlaps?|unresolved|needs reply|claimable)\b/i
 const COORDINATOR_GOOD = /\b(accepted|sent|done|granted|claimed|created|completed|approve|complete|finalize|all tasks finished|queued)\b/i
 function coordinatorPartColor(part: string, theme: TuiThemePalette, fallback: string): string {
-  return COORDINATOR_BAD.test(part) ? theme.red
-    : COORDINATOR_OWED.test(part) ? theme.amber
-      : COORDINATOR_GOOD.test(part) ? theme.green
-        : fallback
+  return COORDINATOR_BAD.test(part) ? theme.red : COORDINATOR_OWED.test(part) ? theme.amber : COORDINATOR_GOOD.test(part) ? theme.green : fallback
 }
 function coordinatorWordSegments(text: string, theme: TuiThemePalette, fg: string, bold = false): InlineTextSegment[] {
   // Names after an arrow and task ids are what a row is about.
-  return text.split(/(→ \S+|\btask-[\w-]+)/).filter(Boolean).map((piece) => (
-    /^→ |^task-/.test(piece)
-      ? { text: piece, fg: theme.cyan, attributes: TextAttributes.BOLD }
-      : { text: piece, fg, attributes: bold ? TextAttributes.BOLD : undefined }
-  ))
+  return text
+    .split(/(→ \S+|\btask-[\w-]+)/)
+    .filter(Boolean)
+    .map((piece) =>
+      /^→ |^task-/.test(piece)
+        ? { text: piece, fg: theme.cyan, attributes: TextAttributes.BOLD }
+        : { text: piece, fg, attributes: bold ? TextAttributes.BOLD : undefined },
+    )
 }
 function coordinatorHeaderSegments(cleaned: string, theme: TuiThemePalette, emphasizeName: boolean): InlineTextSegment[] {
   const rest = cleaned.slice('coordinator '.length)
@@ -799,10 +874,7 @@ function coordinatorHeaderSegments(cleaned: string, theme: TuiThemePalette, emph
   return [
     { text: '⇄ ', fg: theme.violet },
     ...coordinatorWordSegments(verb, theme, coordinatorPartColor(verb, theme, theme.text), emphasizeName),
-    ...qualifiers.flatMap((part) => [
-      { text: ' · ', fg: theme.dim },
-      ...coordinatorWordSegments(part, theme, coordinatorPartColor(part, theme, theme.muted)),
-    ]),
+    ...qualifiers.flatMap((part) => [{ text: ' · ', fg: theme.dim }, ...coordinatorWordSegments(part, theme, coordinatorPartColor(part, theme, theme.muted))]),
     ...(said ? [{ text: `  ${said}`, fg: theme.muted }] : []),
   ]
 }
@@ -827,16 +899,13 @@ export function transcriptToolLineSegments(
   theme: TuiThemePalette,
   marker = 'tool ',
   markerColor = theme.dim,
-  emphasizeName = false): InlineTextSegment[] {
+  emphasizeName = false,
+): InlineTextSegment[] {
   const cleaned = text.replace(/^tool\s+/i, '').trim()
   if (cleaned.startsWith('coordinator ')) return [{ text: marker, fg: markerColor }, ...coordinatorHeaderSegments(cleaned, theme, emphasizeName)]
   const colon = cleaned.indexOf(':')
-  const name = colon >= 0
-    ? cleaned.slice(0, colon).trim()
-    : cleaned.split(/\s+/, 1)[0] || cleaned
-  const detail = colon >= 0
-    ? cleaned.slice(colon + 1).trim()
-    : cleaned.slice(name.length).trim()
+  const name = colon >= 0 ? cleaned.slice(0, colon).trim() : cleaned.split(/\s+/, 1)[0] || cleaned
+  const detail = colon >= 0 ? cleaned.slice(colon + 1).trim() : cleaned.slice(name.length).trim()
   if (name.toLowerCase() === 'bash' && detail) {
     // A lookup reads as what it did in every view; anything that writes keeps its command.
     const human = summarizeShellCommand(detail)
@@ -867,15 +936,19 @@ function streamDiffOperation(card: TuiTranscriptCard) {
   const files = cardDiffView(card, false)?.files ?? []
   const path = files[0]?.name || filePathFromDiffText(diffText, diffMetaFilePath(card) ?? card.label)
   if (!path) return null
-  const every = (type: string, marker: string) => files.length > 0
-    ? files.every(file => file.type === type) : diffText?.includes(marker) === true
+  const every = (type: string, marker: string) => (files.length > 0 ? files.every((file) => file.type === type) : diffText?.includes(marker) === true)
   let operation = 'Update'
   if (every('new', '--- /dev/null') || streamToolSummaryName(card) === 'write') operation = 'Create'
   else if (every('deleted', '+++ /dev/null')) operation = 'Delete'
   const more = files.length - 1
   return { operation, path, suffix: more > 0 ? ` +${more} ${more === 1 ? 'file' : 'files'}` : '' }
 }
-export function streamToolSummarySegments(card: TuiTranscriptCard, theme: TuiThemePalette, detailed = false, stats?: { additions: number; deletions: number }): InlineTextSegment[] {
+export function streamToolSummarySegments(
+  card: TuiTranscriptCard,
+  theme: TuiThemePalette,
+  detailed = false,
+  stats?: { additions: number; deletions: number },
+): InlineTextSegment[] {
   const summary = agentsToolSummaryLine(card)
   const marker = streamToolCardMarker(card)
   const markerColor = streamStatusColor(marker, theme)
@@ -925,7 +998,10 @@ export function streamToolSummarySegments(card: TuiTranscriptCard, theme: TuiThe
   ]
 }
 export function stickyPromptText(card: TuiTranscriptCard): string {
-  const text = card.lines.map((line) => line.text.trim()).filter(Boolean).join(' ')
+  const text = card.lines
+    .map((line) => line.text.trim())
+    .filter(Boolean)
+    .join(' ')
   return (text || card.compactSummary).replace(/\s+/g, ' ').trim()
 }
 export function streamToolSummaryName(card: TuiTranscriptCard): string {
@@ -962,10 +1038,15 @@ export function activityLogRows(cards: TuiTranscriptCard[], theme: TuiThemePalet
     if (!hasActivityLogHeader(card)) return null
     const marker = streamToolCardMarker(card)
     const segments = activityLogToolHeader(card, agentsToolSummaryLine(card), theme)
-    const failure = card.lines.find(line => line.tone === 'result_error')
-      ?? card.expandedLines.find(line => line.tone === 'result_error')
-    const status = failure ? failure.text.trim().replace(/^[✗×]\s*/, '').replace(/\s+/g, ' ')
-      : card.pending ? 'Running' : streamToolDetailLine(card)?.text.trim()
+    const failure = card.lines.find((line) => line.tone === 'result_error') ?? card.expandedLines.find((line) => line.tone === 'result_error')
+    const status = failure
+      ? failure.text
+          .trim()
+          .replace(/^[✗×]\s*/, '')
+          .replace(/\s+/g, ' ')
+      : card.pending
+        ? 'Running'
+        : streamToolDetailLine(card)?.text.trim()
     if (status) segments.splice(2, 0, { text: ` · ${status}`, fg: streamStatusColor(marker, theme) })
     return [segments]
   }
@@ -977,24 +1058,33 @@ export function activityLogRows(cards: TuiTranscriptCard[], theme: TuiThemePalet
     else batches.push({ kind, cards: [card] })
   }
 
-  const summarize = ({ kind, cards: entries }: typeof batches[number]): InlineTextSegment[] => {
+  const summarize = ({ kind, cards: entries }: (typeof batches)[number]): InlineTextSegment[] => {
     const first = entries[0]
     if (!kind) return activityLogToolHeader(first, agentsToolSummaryLine(first), theme)
     const [verb, noun] = ACTIVITY_VERBS[kind]
     const limit = kind === 'explore' ? 3 : 2
-    const details = entries.slice(0, limit).map(entry => {
-      const summary = agentsToolSummaryLine(entry).text
-      const separator = summary.indexOf(':')
-      const detail = separator < 0 ? '' : summary.slice(separator + 1).trim().replace(/^\$\s+/, '')
-      return kind === 'explore' ? detail.split(/[\\/]/).at(-1) : detail
-    }).filter(Boolean)
+    const details = entries
+      .slice(0, limit)
+      .map((entry) => {
+        const summary = agentsToolSummaryLine(entry).text
+        const separator = summary.indexOf(':')
+        const detail =
+          separator < 0
+            ? ''
+            : summary
+                .slice(separator + 1)
+                .trim()
+                .replace(/^\$\s+/, '')
+        return kind === 'explore' ? detail.split(/[\\/]/).at(-1) : detail
+      })
+      .filter(Boolean)
     if (entries.length > limit) details.push('+' + (entries.length - limit))
     return [
       { text: '● ', fg: theme.green },
       { text: verb, fg: theme.amber, attributes: TextAttributes.BOLD },
-      ...(kind === 'bash' && entries.length === 1 && details.length ? [] : [
-        { text: ` ${entries.length} ${noun}${entries.length === 1 ? '' : 's'}`, fg: theme.muted },
-      ]),
+      ...(kind === 'bash' && entries.length === 1 && details.length
+        ? []
+        : [{ text: ` ${entries.length} ${noun}${entries.length === 1 ? '' : 's'}`, fg: theme.muted }]),
       ...(details.length ? [{ text: ` (${details.join(', ')})`, fg: theme.muted }] : []),
       ...(hints && entries.at(-1) === cards.at(-1) ? [{ text: ' (ctrl+o to expand)', fg: theme.dim }] : []),
     ]
@@ -1019,8 +1109,8 @@ export function activityLogRows(cards: TuiTranscriptCard[], theme: TuiThemePalet
 
 export function activityLogDiffSummary(card: TuiTranscriptCard, theme: TuiThemePalette): InlineTextSegment[] {
   const diff = cardDiffView(card, false)
-  const paths = (diff?.files?.map(file => file.name || file.prevName).filter(Boolean) ?? [])
-  const files = paths.length ? paths : card.fileEdits?.map(edit => edit.path) ?? []
+  const paths = diff?.files?.map((file) => file.name || file.prevName).filter(Boolean) ?? []
+  const files = paths.length ? paths : (card.fileEdits?.map((edit) => edit.path) ?? [])
   const count = Math.max(files.length, 1)
   const fileName = compactPathTail(files[0] ?? filePathFromDiffText(cardDiffText(card, false), diffMetaFilePath(card) ?? card.label), 1)
   const marker = streamToolCardMarker(card)
@@ -1076,12 +1166,8 @@ export function streamToolDetailLine(card: TuiTranscriptCard): TuiTranscriptCard
   const summaryText = agentsToolSummaryLine(card).text.trim()
   const seen = new Set<string>()
   const lines = [...card.lines, ...card.expandedLines]
-  const orderedLines = streamToolSummaryName(card) === 'bash'
-    ? [
-      ...lines.filter((line) => line.tone === 'muted'),
-      ...lines.filter((line) => line.tone !== 'muted'),
-    ]
-    : lines
+  const orderedLines =
+    streamToolSummaryName(card) === 'bash' ? [...lines.filter((line) => line.tone === 'muted'), ...lines.filter((line) => line.tone !== 'muted')] : lines
   for (const line of orderedLines) {
     const text = line.text.trim()
     if (!text || text === summaryText || text === 'No visible content' || seen.has(text)) continue
@@ -1121,7 +1207,8 @@ export function nestedAgentToolDisplay(
   isExpanded: boolean,
   bodyLineLimit: number,
   syntaxEnabled: boolean,
-  thinkingMode: boolean): CardDisplayData {
+  thinkingMode: boolean,
+): CardDisplayData {
   const providerKey = card.provider ?? provider
   const isThinkingCard = card.lines.some((line) => line.tone === 'thinking')
   const isInsight = card.category === 'insight'
@@ -1132,17 +1219,13 @@ export function nestedAgentToolDisplay(
     landmarks: EMPTY_LANDMARKS,
     bodyLines: renderedBodyLines(card, isExpanded, bodyLineLimit, thinkingMode && isThinkingCard, false),
     diffView: cardDiffView(card, isExpanded),
-    codeBlockLineCounts: isExpanded && card.codeBlocks
-      ? card.codeBlocks.map((cb) => countCodeBlockLines(cb.content))
-      : [],
+    codeBlockLineCounts: isExpanded && card.codeBlocks ? card.codeBlocks.map((cb) => countCodeBlockLines(cb.content)) : [],
     headerMeta: joinMeta([card.timestamp ?? null, resumeReasonMeta(card.resumeReason)]),
     accent: transcriptAccent(card.role, providerKey),
     isThinkingCard,
     categoryEmoji: isInsight ? '✦ ' : isTechnical ? '⚒ ' : isDiff ? '✎ ' : isSystem ? '⚙ ' : '',
     isInsight,
-    markdownFallbackLines: isExpanded && card.markdownContent && !card.hasMermaidDiagrams && !syntaxEnabled
-      ? card.markdownContent.split('\n')
-      : null,
+    markdownFallbackLines: isExpanded && card.markdownContent && !card.hasMermaidDiagrams && !syntaxEnabled ? card.markdownContent.split('\n') : null,
   }
 }
 export function cardDiffText(card: TuiTranscriptCard, isExpanded: boolean): string | null {
@@ -1217,8 +1300,7 @@ export function sliceCodeBlockLines(content: string, maxLines: number): string {
 export function canRenderMarkdownWithSyntax(content: string): boolean {
   // Structured blocks are partitioned off-thread, including documents beyond
   // the old whole-native-buffer guard. Keep the guard for unstructured prose.
-  return content.length <= MAX_MARKDOWN_SYNTAX_CHARS
-    || /(?:^|\n)[ \t]*(?:`{3,}|~{3,}|[-*+]\s|\d+[.)]\s|\|)|\|[^\n]*\|/.test(content)
+  return content.length <= MAX_MARKDOWN_SYNTAX_CHARS || /(?:^|\n)[ \t]*(?:`{3,}|~{3,}|[-*+]\s|\d+[.)]\s|\|)|\|[^\n]*\|/.test(content)
 }
 export function codeBlockLabel(block: TuiTranscriptCodeBlock): string {
   if (block.filePath) return `${block.lang} · ${block.filePath}`
@@ -1237,11 +1319,7 @@ export function isCompactSystemCard(card: TuiTranscriptCard, isExpanded: boolean
 // key stays fixed while the highlighted child moves, and that child still needs
 // to be brought into view even when the group is the latest transcript card.
 
-export function transcriptCursorScrollTargetKey(
-  transcriptCursorKey: string | null,
-  agentToolCursorKey: string | null,
-  followTail: boolean
-): string | null {
+export function transcriptCursorScrollTargetKey(transcriptCursorKey: string | null, agentToolCursorKey: string | null, followTail: boolean): string | null {
   if (agentToolCursorKey) return agentToolCursorKey
   return followTail ? null : transcriptCursorKey
 }
@@ -1254,7 +1332,7 @@ function cardHeight(
   resumeMarkerIndex: number,
   unreadBoundaryIndex: number,
   pendingNewCount: number,
-  thinkingFullKeys: Set<string>
+  thinkingFullKeys: Set<string>,
 ): number {
   const card = cards[index]
   const isExpanded = expandedKeys.has(card.key)

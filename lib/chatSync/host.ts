@@ -9,9 +9,7 @@ const MAX_MESSAGE = 64 * 1024 * 1024
 /** The two sites stamp a listing and its conversation a moment apart. */
 const SAME_MS = 2_000
 
-export type SyncMessage =
-  | { type: 'wanted'; source: Source; items: { id: string; updatedAt: number }[] }
-  | { type: 'chat'; source: Source; chat: unknown }
+export type SyncMessage = { type: 'wanted'; source: Source; items: { id: string; updatedAt: number }[] } | { type: 'chat'; source: Source; chat: unknown }
 
 export async function handleSyncMessage(message: unknown): Promise<Record<string, unknown>> {
   const request = message as Partial<SyncMessage> | null

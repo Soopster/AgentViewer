@@ -43,17 +43,9 @@ import {
   coordinatorSnapshotForChannel,
   runIdFromCoordinatorSessionUri,
 } from './ahpCoordinator'
-import type {
-  ExternalProtocolIdentity,
-  ProtocolRun,
-  ProtocolRunSnapshot,
-} from './agentProtocol'
+import type { ExternalProtocolIdentity, ProtocolRun, ProtocolRunSnapshot } from './agentProtocol'
 import { isAgentProvider } from './provider'
-import {
-  AhpResourceAccess,
-  AhpResourceError,
-  isAhpResourceCommand,
-} from './ahpResources'
+import { AhpResourceAccess, AhpResourceError, isAhpResourceCommand } from './ahpResources'
 import { AhpTerminalError, AhpTerminalManager } from './ahpTerminals'
 
 // Keep negotiation pinned to versions the installed reference SDK actually
@@ -109,9 +101,7 @@ function text(value: unknown): string {
 }
 
 function stringArray(value: unknown): string[] {
-  return Array.isArray(value)
-    ? value.filter((item): item is string => typeof item === 'string')
-    : []
+  return Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : []
 }
 
 function usesWorkingDirectoryArrays(protocolVersion: string): boolean {
@@ -140,9 +130,7 @@ function adaptWorkingDirectoriesForVersion<T>(value: T, protocolVersion: string)
 function activeClientTools(value: unknown): string[] {
   return Array.isArray(value)
     ? value.flatMap((tool) => {
-        const item = tool && typeof tool === 'object' && !Array.isArray(tool)
-          ? tool as Record<string, unknown>
-          : {}
+        const item = tool && typeof tool === 'object' && !Array.isArray(tool) ? (tool as Record<string, unknown>) : {}
         return text(item.name) ? [text(item.name)] : []
       })
     : []
@@ -189,7 +177,7 @@ async function loadHostState(): Promise<HostState> {
   const entries = await Promise.all(runs.map(async (run) => [run.id, await readProtocolRun(run.id)] as const))
   return {
     runs,
-    snapshots: new Map(entries.flatMap(([runId, snapshot]) => snapshot ? [[runId, snapshot]] : [])),
+    snapshots: new Map(entries.flatMap(([runId, snapshot]) => (snapshot ? [[runId, snapshot]] : []))),
   }
 }
 
@@ -208,10 +196,14 @@ export class CoordinatorAhpHost {
   private closing = false
   private readonly terminals = new AhpTerminalManager(
     (channel, action) => this.emitAction(channel, stateAction(action)),
-    (terminals) => this.emitAction(AHP_ROOT_CHANNEL, stateAction({
-      type: 'root/terminalsChanged',
-      terminals,
-    })),
+    (terminals) =>
+      this.emitAction(
+        AHP_ROOT_CHANNEL,
+        stateAction({
+          type: 'root/terminalsChanged',
+          terminals,
+        }),
+      ),
   )
 
   createConnection(send: Send): CoordinatorAhpConnection {
@@ -233,9 +225,7 @@ export class CoordinatorAhpHost {
   }
 
   clientIdInUse(clientId: string, except: CoordinatorAhpConnection): boolean {
-    return [...this.connections].some((connection) => (
-      connection !== except && connection.usesClientId(clientId)
-    ))
+    return [...this.connections].some((connection) => connection !== except && connection.usesClientId(clientId))
   }
 
   hasConnectedClient(clientId: string): boolean {
@@ -249,12 +239,7 @@ export class CoordinatorAhpHost {
   }
 
   connectionClosed(clientId: string, identities: Map<string, ExternalProtocolIdentity>): void {
-    if (
-      this.closing
-      || !clientId
-      || identities.size === 0
-      || this.hasConnectedClient(clientId)
-    ) return
+    if (this.closing || !clientId || identities.size === 0 || this.hasConnectedClient(clientId)) return
     this.cancelDisconnect(clientId)
     const timer = setTimeout(() => {
       this.disconnectTimers.delete(clientId)
@@ -284,12 +269,7 @@ export class CoordinatorAhpHost {
   }
 
   snapshotForChannel(channel: string): Snapshot | null {
-    const snapshot = coordinatorSnapshotForChannel(
-      channel,
-      this.state.runs,
-      this.state.snapshots,
-      this.serverSeq,
-    )
+    const snapshot = coordinatorSnapshotForChannel(channel, this.state.runs, this.state.snapshots, this.serverSeq)
     if (snapshot?.resource === AHP_ROOT_CHANNEL) {
       return {
         ...snapshot,
@@ -310,11 +290,7 @@ export class CoordinatorAhpHost {
     return this.terminals.dispose(channel)
   }
 
-  dispatchTerminal(
-    channel: string,
-    action: Record<string, unknown>,
-    clientId: string,
-  ): string | undefined {
+  dispatchTerminal(channel: string, action: Record<string, unknown>, clientId: string): string | undefined {
     return this.terminals.dispatch(channel, action, clientId)
   }
 
@@ -389,10 +365,13 @@ export class CoordinatorAhpHost {
     const previousActive = previous.runs.length
     const nextActive = next.runs.length
     if (previousActive !== nextActive) {
-      this.emitAction(AHP_ROOT_CHANNEL, stateAction({
-        type: 'root/activeSessionsChanged',
-        activeSessions: nextActive,
-      }))
+      this.emitAction(
+        AHP_ROOT_CHANNEL,
+        stateAction({
+          type: 'root/activeSessionsChanged',
+          activeSessions: nextActive,
+        }),
+      )
     }
 
     for (const run of next.runs) {
@@ -404,10 +383,13 @@ export class CoordinatorAhpHost {
       const channel = coordinatorSessionUri(run.id)
       const beforeState = coordinatorSessionState(beforeSnapshot)
       const afterState = coordinatorSessionState(afterSnapshot)
-      this.emitAction(channel, stateAction({
-        type: 'session/metaChanged',
-        _meta: afterState._meta,
-      }))
+      this.emitAction(
+        channel,
+        stateAction({
+          type: 'session/metaChanged',
+          _meta: afterState._meta,
+        }),
+      )
 
       if (beforeState.title !== afterState.title) {
         this.emitAction(channel, stateAction({ type: 'session/titleChanged', title: afterState.title }))
@@ -440,19 +422,25 @@ export class CoordinatorAhpHost {
         for (const agentId of new Set([message.fromAgentId, message.toAgentId])) {
           if (!afterSnapshot.agents.some((agent) => agent.id === agentId)) continue
           const chatChannel = coordinatorChatUri(run.id, agentId)
-          this.emitAction(chatChannel, stateAction({
-            type: 'chat/turnStarted',
-            turnId: turn.id,
-            startedAt: turn.startedAt ?? message.createdAt,
-            message: turn.message,
-            _meta: turn.message._meta,
-          }))
-          this.emitAction(chatChannel, stateAction({
-            type: 'chat/turnComplete',
-            turnId: turn.id,
-            duration: turn.duration ?? 0,
-            _meta: turn.message._meta,
-          }))
+          this.emitAction(
+            chatChannel,
+            stateAction({
+              type: 'chat/turnStarted',
+              turnId: turn.id,
+              startedAt: turn.startedAt ?? message.createdAt,
+              message: turn.message,
+              _meta: turn.message._meta,
+            }),
+          )
+          this.emitAction(
+            chatChannel,
+            stateAction({
+              type: 'chat/turnComplete',
+              turnId: turn.id,
+              duration: turn.duration ?? 0,
+              _meta: turn.message._meta,
+            }),
+          )
         }
       }
 
@@ -498,9 +486,7 @@ export class CoordinatorAhpHost {
     // snapshots instead of claiming a successful empty replay.
     if (first === undefined && lastSeenServerSeq !== this.serverSeq) return null
     if (first !== undefined && lastSeenServerSeq < first - 1) return null
-    return this.replay.filter((action) => (
-      action.serverSeq > lastSeenServerSeq && subscriptions.has(action.channel)
-    ))
+    return this.replay.filter((action) => action.serverSeq > lastSeenServerSeq && subscriptions.has(action.channel))
   }
 
   broadcastProtocolNotification(method: string, params: Record<string, unknown>): void {
@@ -532,9 +518,7 @@ export class CoordinatorAhpHost {
                 const runId = text(candidate.runId)
                 const agentId = text(candidate.agentId)
                 const token = text(candidate.token)
-                return runId && agentId && token
-                  ? [[runId, { runId, agentId, token } as ExternalProtocolIdentity] as const]
-                  : []
+                return runId && agentId && token ? [[runId, { runId, agentId, token } as ExternalProtocolIdentity] as const] : []
               })
             : [],
         ),
@@ -577,8 +561,7 @@ export class CoordinatorAhpConnection {
         return [
           process.cwd(),
           ...state.runs.map((run) => run.baseCwd),
-          ...[...state.snapshots.values()].flatMap((snapshot) =>
-            snapshot.agents.map((agent) => agent.worktreePath)),
+          ...[...state.snapshots.values()].flatMap((snapshot) => snapshot.agents.map((agent) => agent.worktreePath)),
         ]
       },
       (channel, action) => {
@@ -612,10 +595,7 @@ export class CoordinatorAhpConnection {
   deliverProtocolNotification(method: string, params: Record<string, unknown>): void {
     const channel = text(params.channel)
     if (!channel || !this.subscriptions.has(channel)) return
-    if (!isNotificationKnownToVersion(
-      method as Parameters<typeof isNotificationKnownToVersion>[0],
-      this.protocolVersion,
-    )) return
+    if (!isNotificationKnownToVersion(method as Parameters<typeof isNotificationKnownToVersion>[0], this.protocolVersion)) return
     this.send({
       jsonrpc: '2.0',
       method,
@@ -636,9 +616,7 @@ export class CoordinatorAhpConnection {
     try {
       const result = await this.handleRequest(message.method, message.params)
       if (!this.closed) {
-        const wireResult = message.method === AHP_COORDINATOR_REQUEST_METHOD
-          ? result
-          : adaptWorkingDirectoriesForVersion(result, this.protocolVersion)
+        const wireResult = message.method === AHP_COORDINATOR_REQUEST_METHOD ? result : adaptWorkingDirectoriesForVersion(result, this.protocolVersion)
         this.send({ jsonrpc: '2.0', id: message.id, result: wireResult })
       }
     } catch (error) {
@@ -646,11 +624,7 @@ export class CoordinatorAhpConnection {
       if (error instanceof AhpRpcError || error instanceof AhpResourceError || error instanceof AhpTerminalError) {
         this.sendError(message.id, error.code, error.message, error.data)
       } else {
-        this.sendError(
-          message.id,
-          JsonRpcErrorCodes.InternalError,
-          error instanceof Error ? error.message : 'AHP host error',
-        )
+        this.sendError(message.id, JsonRpcErrorCodes.InternalError, error instanceof Error ? error.message : 'AHP host error')
       }
     }
   }
@@ -744,20 +718,16 @@ export class CoordinatorAhpConnection {
     const offered = stringArray(params.protocolVersions)
     const selected = offered.find((version) => (AHP_PROTOCOL_VERSIONS as readonly string[]).includes(version))
     if (!selected) {
-      throw new AhpRpcError(
-        AhpErrorCodes.UnsupportedProtocolVersion,
-        'No mutually supported AHP protocol version',
-        { supportedVersions: [...AHP_PROTOCOL_VERSIONS] },
-      )
+      throw new AhpRpcError(AhpErrorCodes.UnsupportedProtocolVersion, 'No mutually supported AHP protocol version', {
+        supportedVersions: [...AHP_PROTOCOL_VERSIONS],
+      })
     }
     const clientId = text(params.clientId)
     if (!clientId) throw new AhpRpcError(JsonRpcErrorCodes.InvalidParams, 'clientId is required')
     if (this.host.clientIdInUse(clientId, this)) {
       throw new AhpRpcError(JsonRpcErrorCodes.InvalidRequest, `clientId is already connected: ${clientId}`)
     }
-    const clientInfo = params.clientInfo && typeof params.clientInfo === 'object'
-      ? params.clientInfo as Record<string, unknown>
-      : {}
+    const clientInfo = params.clientInfo && typeof params.clientInfo === 'object' ? (params.clientInfo as Record<string, unknown>) : {}
     this.clientId = clientId
     this.clientName = text(clientInfo.title) || text(clientInfo.name) || clientId
     this.protocolVersion = selected
@@ -801,15 +771,12 @@ export class CoordinatorAhpConnection {
   private async coordinatorRequest(params: Record<string, unknown>): Promise<unknown> {
     requireRootChannel(params)
     const action = text(params.action)
-    const payload = params.payload && typeof params.payload === 'object' && !Array.isArray(params.payload)
-      ? params.payload as Record<string, unknown>
-      : {}
-    const client = payload.client && typeof payload.client === 'object' && !Array.isArray(payload.client)
-      ? payload.client as Record<string, unknown>
-      : {}
-    const capabilities = payload.capabilities && typeof payload.capabilities === 'object' && !Array.isArray(payload.capabilities)
-      ? payload.capabilities as Record<string, unknown>
-      : {}
+    const payload = params.payload && typeof params.payload === 'object' && !Array.isArray(params.payload) ? (params.payload as Record<string, unknown>) : {}
+    const client = payload.client && typeof payload.client === 'object' && !Array.isArray(payload.client) ? (payload.client as Record<string, unknown>) : {}
+    const capabilities =
+      payload.capabilities && typeof payload.capabilities === 'object' && !Array.isArray(payload.capabilities)
+        ? (payload.capabilities as Record<string, unknown>)
+        : {}
     const result = await executeExternalCoordinatorAction({
       ...payload,
       action,
@@ -825,9 +792,7 @@ export class CoordinatorAhpConnection {
       },
     })
     if (['create_run', 'join_run', 'resume'].includes(action)) {
-      const participant = result && typeof result === 'object' && !Array.isArray(result)
-        ? (result as Record<string, unknown>).participant
-        : null
+      const participant = result && typeof result === 'object' && !Array.isArray(result) ? (result as Record<string, unknown>).participant : null
       if (participant && typeof participant === 'object' && !Array.isArray(participant)) {
         const candidate = participant as Record<string, unknown>
         const runId = text(candidate.runId)
@@ -859,10 +824,7 @@ export class CoordinatorAhpConnection {
     this.host.cancelDisconnect(clientId)
     const previous = this.host.previousConnection(clientId)
     if (!previous) {
-      throw new AhpRpcError(
-        JsonRpcErrorCodes.InvalidRequest,
-        `No reconnectable AHP client state exists for: ${clientId}`,
-      )
+      throw new AhpRpcError(JsonRpcErrorCodes.InvalidRequest, `No reconnectable AHP client state exists for: ${clientId}`)
     }
     this.initialized = true
     this.clientId = clientId
@@ -891,9 +853,7 @@ export class CoordinatorAhpConnection {
     if (replay) {
       return {
         type: 'replay',
-        actions: replay.filter((envelope) => (
-          isActionKnownToVersion(envelope.action, this.protocolVersion)
-        )),
+        actions: replay.filter((envelope) => isActionKnownToVersion(envelope.action, this.protocolVersion)),
         missing,
       }
     }
@@ -915,9 +875,7 @@ export class CoordinatorAhpConnection {
     }
     const snapshot = this.host.snapshotForChannel(channel)
     if (!snapshot) {
-      const code = channel.startsWith('ahp-session:') || channel.startsWith('ahp-chat:')
-        ? AhpErrorCodes.SessionNotFound
-        : AhpErrorCodes.NotFound
+      const code = channel.startsWith('ahp-session:') || channel.startsWith('ahp-chat:') ? AhpErrorCodes.SessionNotFound : AhpErrorCodes.NotFound
       throw new AhpRpcError(code, `Channel not found: ${channel}`)
     }
     this.subscriptions.add(channel)
@@ -940,15 +898,11 @@ export class CoordinatorAhpConnection {
       }
     }
     const { runs, snapshots } = this.host.currentState()
-    const items = runs
-      .slice(offset, offset + limit)
-      .map((run) => coordinatorSessionSummary(run, snapshots.get(run.id)?.agents))
+    const items = runs.slice(offset, offset + limit).map((run) => coordinatorSessionSummary(run, snapshots.get(run.id)?.agents))
     const nextOffset = offset + items.length
     return {
       items,
-      ...(nextOffset < this.host.currentState().runs.length
-        ? { nextCursor: Buffer.from(JSON.stringify({ offset: nextOffset })).toString('base64url') }
-        : {}),
+      ...(nextOffset < this.host.currentState().runs.length ? { nextCursor: Buffer.from(JSON.stringify({ offset: nextOffset })).toString('base64url') } : {}),
     }
   }
 
@@ -988,9 +942,7 @@ export class CoordinatorAhpConnection {
   private async createTerminal(params: Record<string, unknown>): Promise<null> {
     const cwdUri = text(params.cwd) || pathToFileURL(process.cwd()).href
     const cwd = await this.resources.authorize(cwdUri, 'read')
-    const claim = params.claim && typeof params.claim === 'object' && !Array.isArray(params.claim)
-      ? params.claim as Record<string, unknown>
-      : {}
+    const claim = params.claim && typeof params.claim === 'object' && !Array.isArray(params.claim) ? (params.claim as Record<string, unknown>) : {}
     if (claim.kind === 'session') {
       const runId = runIdFromCoordinatorSessionUri(text(claim.session))
       if (!runId || !this.host.currentState().snapshots.has(runId)) {
@@ -1013,18 +965,15 @@ export class CoordinatorAhpConnection {
     if (params.fork) {
       throw new AhpRpcError(JsonRpcErrorCodes.InvalidParams, 'Coordinator sessions do not advertise session forking')
     }
-    const config = params.config && typeof params.config === 'object' && !Array.isArray(params.config)
-      ? params.config as Record<string, unknown>
-      : {}
-    const activeClient = params.activeClient && typeof params.activeClient === 'object' && !Array.isArray(params.activeClient)
-      ? params.activeClient as Record<string, unknown>
-      : undefined
+    const config = params.config && typeof params.config === 'object' && !Array.isArray(params.config) ? (params.config as Record<string, unknown>) : {}
+    const activeClient =
+      params.activeClient && typeof params.activeClient === 'object' && !Array.isArray(params.activeClient)
+        ? (params.activeClient as Record<string, unknown>)
+        : undefined
     if (activeClient && text(activeClient.clientId) !== this.clientId) {
       throw new AhpRpcError(JsonRpcErrorCodes.InvalidParams, 'activeClient.clientId must match initialize.clientId')
     }
-    const workingDirectory = usesWorkingDirectoryArrays(this.protocolVersion)
-      ? stringArray(params.workingDirectories)[0]
-      : text(params.workingDirectory)
+    const workingDirectory = usesWorkingDirectoryArrays(this.protocolVersion) ? stringArray(params.workingDirectories)[0] : text(params.workingDirectory)
     const cwd = filePathFromUri(workingDirectory) || process.cwd()
     const maxAgentsValue = Number(config.maxAgents)
     const result = await createExternalProtocolRun({
@@ -1085,28 +1034,19 @@ export class CoordinatorAhpConnection {
     const params = record(message.params ?? {})
     const channel = text(params.channel)
     const clientSeq = Number(params.clientSeq)
-    const action = params.action && typeof params.action === 'object' && !Array.isArray(params.action)
-      ? params.action as Record<string, unknown>
-      : null
+    const action = params.action && typeof params.action === 'object' && !Array.isArray(params.action) ? (params.action as Record<string, unknown>) : null
     if (!channel || !Number.isSafeInteger(clientSeq) || !action || !text(action.type)) return
 
     if (this.host.hasTerminal(channel)) {
       const rejectionReason = this.host.dispatchTerminal(channel, action, this.clientId)
-      this.host.emitAction(
-        channel,
-        stateAction(action),
-        { clientId: this.clientId, clientSeq },
-        rejectionReason,
-      )
+      this.host.emitAction(channel, stateAction(action), { clientId: this.clientId, clientSeq }, rejectionReason)
       return
     }
 
     if (action.type === 'session/activeClientSet') {
       const runId = runIdFromCoordinatorSessionUri(channel)
       const snapshot = runId ? this.host.currentState().snapshots.get(runId) : undefined
-      const activeClient = action.activeClient && typeof action.activeClient === 'object'
-        ? action.activeClient as Record<string, unknown>
-        : {}
+      const activeClient = action.activeClient && typeof action.activeClient === 'object' ? (action.activeClient as Record<string, unknown>) : {}
       if (!runId || !snapshot || text(activeClient.clientId) !== this.clientId) {
         this.host.emitAction(channel, stateAction(action), { clientId: this.clientId, clientSeq }, 'Invalid active client or session')
         return
@@ -1190,10 +1130,10 @@ export class CoordinatorAhpConnection {
     }
 
     if (
-      action.type === 'session/workingDirectorySet'
-      || action.type === 'session/workingDirectoryRemoved'
-      || action.type === 'chat/workingDirectorySet'
-      || action.type === 'chat/workingDirectoryRemoved'
+      action.type === 'session/workingDirectorySet' ||
+      action.type === 'session/workingDirectoryRemoved' ||
+      action.type === 'chat/workingDirectorySet' ||
+      action.type === 'chat/workingDirectoryRemoved'
     ) {
       // A session's/chat's working directories mirror run.baseCwd and each
       // agent's assigned git worktree (see sessionWorkingDirectories /

@@ -1,11 +1,4 @@
-import type {
-  ApiMessage,
-  ContentBlock,
-  SessionMessage,
-  SystemMessagePayload,
-  ToolResultBlock,
-  ToolUseBlock,
-} from './types'
+import type { ApiMessage, ContentBlock, SessionMessage, SystemMessagePayload, ToolResultBlock, ToolUseBlock } from './types'
 import type { ThreadedMessage } from './threading'
 import { attachShellFileChanges } from './shellFileChanges'
 import { attachMcpResultSidecar, mcpResourceLinks } from './mcpArtifacts'
@@ -16,9 +9,7 @@ import { isStoppedTurnResult } from './stoppedTurn'
 import { lostWritesText } from './claudeSystemNotices'
 
 function asObject(value: unknown): Record<string, unknown> {
-  return value && typeof value === 'object' && !Array.isArray(value)
-    ? value as Record<string, unknown>
-    : {}
+  return value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : {}
 }
 
 function stringify(value: unknown): string {
@@ -45,16 +36,16 @@ function messageUsage(value: unknown): ApiMessage['usage'] | undefined {
     output_tokens: record.output_tokens,
     cache_read_input_tokens: typeof record.cache_read_input_tokens === 'number' ? record.cache_read_input_tokens : null,
     cache_creation_input_tokens: typeof record.cache_creation_input_tokens === 'number' ? record.cache_creation_input_tokens : null,
-    ...(typeof asObject(record.cache_creation).ephemeral_1h_input_tokens === 'number' ? { cache_creation_1h_input_tokens: asObject(record.cache_creation).ephemeral_1h_input_tokens as number } : {}),
+    ...(typeof asObject(record.cache_creation).ephemeral_1h_input_tokens === 'number'
+      ? { cache_creation_1h_input_tokens: asObject(record.cache_creation).ephemeral_1h_input_tokens as number }
+      : {}),
   }
 }
 
 function readToolResultMeta(record: Record<string, unknown>, toolResultMeta: unknown): Record<string, unknown> | undefined {
   const meta = {
     ...asObject(record.tool_result_meta),
-    ...asObject(Array.isArray(toolResultMeta)
-      ? toolResultMeta.find((entry) => asObject(entry).id === record.tool_use_id)
-      : toolResultMeta),
+    ...asObject(Array.isArray(toolResultMeta) ? toolResultMeta.find((entry) => asObject(entry).id === record.tool_use_id) : toolResultMeta),
     ...(record.background === true ? { background: true } : {}),
   }
   return Object.keys(meta).length > 0 ? meta : undefined
@@ -68,9 +59,7 @@ function toolResultBlock(value: unknown, toolResultMeta?: unknown): ToolResultBl
   return {
     type: 'tool_result',
     tool_use_id: record.tool_use_id,
-    content: typeof content === 'string' || Array.isArray(content)
-      ? content as string | ContentBlock[]
-      : stringify(content),
+    content: typeof content === 'string' || Array.isArray(content) ? (content as string | ContentBlock[]) : stringify(content),
     is_error: record.is_error === true || record.isError === true || undefined,
     resourceLinks: mcpResourceLinks(record.resourceLinks, Array.isArray(content) ? content : []),
     ...(Object.hasOwn(record, 'structuredContent') ? { structuredContent: record.structuredContent } : {}),
@@ -81,9 +70,7 @@ function toolResultBlock(value: unknown, toolResultMeta?: unknown): ToolResultBl
 
 function toolResultBlocks(value: unknown, toolResultMeta?: unknown): ToolResultBlock[] {
   if (Array.isArray(value)) {
-    return value
-      .map((block) => toolResultBlock(block, toolResultMeta))
-      .filter((block): block is ToolResultBlock => Boolean(block))
+    return value.map((block) => toolResultBlock(block, toolResultMeta)).filter((block): block is ToolResultBlock => Boolean(block))
   }
 
   const single = toolResultBlock(value, toolResultMeta)
@@ -118,14 +105,13 @@ function normalizeApiMessage(
   const record = asObject(value)
   const rawContent = appendToolResults(messageContent(record.content), toolResultBlocks(toolUseResult, toolResultMeta))
   const results = Array.isArray(rawContent)
-    ? rawContent.filter((block): block is ToolResultBlock => block.type === 'tool_result')
-      .map(block => ({ ...block, tool_result_meta: readToolResultMeta(asObject(block), toolResultMeta) }))
+    ? rawContent
+        .filter((block): block is ToolResultBlock => block.type === 'tool_result')
+        .map((block) => ({ ...block, tool_result_meta: readToolResultMeta(asObject(block), toolResultMeta) }))
     : []
   const enriched = attachResultSidecars(results, toolUseResult)
   let resultIndex = 0
-  const content = Array.isArray(rawContent)
-    ? rawContent.map(block => block.type === 'tool_result' ? enriched[resultIndex++] : block)
-    : rawContent
+  const content = Array.isArray(rawContent) ? rawContent.map((block) => (block.type === 'tool_result' ? enriched[resultIndex++] : block)) : rawContent
   const message: ApiMessage = {
     role: type,
     content,
@@ -160,8 +146,7 @@ function normalizeSystemMessage(value: unknown, fallbackSubtype: string): System
     const model = typeof record.original_model === 'string' ? record.original_model : 'the model'
     const category = typeof record.api_refusal_category === 'string' ? record.api_refusal_category : ''
     const explanation = typeof record.api_refusal_explanation === 'string' ? record.api_refusal_explanation.trim() : ''
-    payload.content = explanation
-      || `${model} refused this request${category ? ` (${category})` : ''} and no fallback model is configured.`
+    payload.content = explanation || `${model} refused this request${category ? ` (${category})` : ''} and no fallback model is configured.`
     payload.level = 'warning'
   }
 
@@ -191,15 +176,11 @@ function withStartupFailureHint(content: string, record: Record<string, unknown>
 }
 
 function normalizeClaudeEventAsSystem(record: Record<string, unknown>): SystemMessagePayload | null {
-  if (record.type === 'result' && (
-    record.subtype !== 'success'
-    || record.api_error_status != null
-    || record.is_error === true
-    || record.terminal_reason === 'api_error'
-  )) {
-    const errors = Array.isArray(record.errors)
-      ? record.errors.filter((entry): entry is string => typeof entry === 'string').join('\n')
-      : ''
+  if (
+    record.type === 'result' &&
+    (record.subtype !== 'success' || record.api_error_status != null || record.is_error === true || record.terminal_reason === 'api_error')
+  ) {
+    const errors = Array.isArray(record.errors) ? record.errors.filter((entry): entry is string => typeof entry === 'string').join('\n') : ''
     return {
       type: 'system',
       ...record,
@@ -216,9 +197,7 @@ function normalizeClaudeEventAsSystem(record: Record<string, unknown>): SystemMe
   if (record.type === 'rate_limit_event') {
     const info = asObject(record.rate_limit_info)
     const status = typeof info.status === 'string' ? info.status : 'unknown'
-    const utilization = typeof info.utilization === 'number'
-      ? ` · ${Math.round(info.utilization * 100)}%`
-      : ''
+    const utilization = typeof info.utilization === 'number' ? ` · ${Math.round(info.utilization * 100)}%` : ''
     return {
       type: 'system',
       subtype: 'rate_limit_event',
@@ -235,11 +214,16 @@ function normalizeClaudeEventAsSystem(record: Record<string, unknown>): SystemMe
   if (record.type === 'conversation_reset') {
     const next = typeof record.new_conversation_id === 'string' ? record.new_conversation_id : ''
     const trigger = typeof record.trigger === 'string' ? record.trigger : ''
-    const reason = trigger === 'clear' ? 'after /clear'
-      : trigger === 'plan_mode_exit' ? 'after leaving plan mode'
-      : trigger === 'fresh_session' ? 'for a fresh session'
-      : trigger === 'onboarding' ? 'during onboarding'
-      : ''
+    const reason =
+      trigger === 'clear'
+        ? 'after /clear'
+        : trigger === 'plan_mode_exit'
+          ? 'after leaving plan mode'
+          : trigger === 'fresh_session'
+            ? 'for a fresh session'
+            : trigger === 'onboarding'
+              ? 'during onboarding'
+              : ''
     return {
       type: 'system',
       subtype: 'conversation_reset',
@@ -259,9 +243,7 @@ function normalizeClaudeEventAsSystem(record: Record<string, unknown>): SystemMe
   }
 
   if (record.type === 'auth_status') {
-    const output = Array.isArray(record.output)
-      ? record.output.filter((entry): entry is string => typeof entry === 'string').join('\n')
-      : ''
+    const output = Array.isArray(record.output) ? record.output.filter((entry): entry is string => typeof entry === 'string').join('\n') : ''
     return {
       type: 'system',
       subtype: 'auth_status',
@@ -332,9 +314,10 @@ function normalizeClaudeHistoryMessage(value: unknown): SessionMessage | null {
     taskDescription,
     requestId,
     resumeReason,
-    message: type === 'system'
-      ? normalizeSystemMessage(record.message, typeof payload.subtype === 'string' ? payload.subtype : 'system')
-      : normalizeApiMessage(type, record.message, record.tool_use_result, record.tool_result_meta, record),
+    message:
+      type === 'system'
+        ? normalizeSystemMessage(record.message, typeof payload.subtype === 'string' ? payload.subtype : 'system')
+        : normalizeApiMessage(type, record.message, record.tool_use_result, record.tool_result_meta, record),
   }
 }
 
@@ -346,9 +329,7 @@ export function normalizeClaudeHistoryMessages(messages: unknown[]): SessionMess
       if (message) {
         recordRawFrame(message.session_id, message.uuid, {
           source: 'claude.sdk.message',
-          messageType: typeof (raw as { type?: unknown })?.type === 'string'
-            ? (raw as { type: string }).type
-            : undefined,
+          messageType: typeof (raw as { type?: unknown })?.type === 'string' ? (raw as { type: string }).type : undefined,
           payload: raw,
         })
       }
@@ -420,12 +401,10 @@ function normalizeClaudeStreamMessage(value: unknown): SessionMessage | null {
     }
   }
 
-  if (record.type === 'result' && (
-    record.subtype !== 'success'
-    || record.api_error_status != null
-    || record.is_error === true
-    || record.terminal_reason === 'api_error'
-  )) {
+  if (
+    record.type === 'result' &&
+    (record.subtype !== 'success' || record.api_error_status != null || record.is_error === true || record.terminal_reason === 'api_error')
+  ) {
     return {
       type: 'system',
       uuid: record.uuid,
@@ -438,10 +417,7 @@ function normalizeClaudeStreamMessage(value: unknown): SessionMessage | null {
         ...record,
         subtype: 'result',
         result_subtype: record.subtype,
-        content: withStartupFailureHint(
-          Array.isArray(record.errors) ? record.errors.join('\n') : 'Claude run ended with an error',
-          record,
-        ),
+        content: withStartupFailureHint(Array.isArray(record.errors) ? record.errors.join('\n') : 'Claude run ended with an error', record),
         level: 'warning',
       },
     }
@@ -463,11 +439,13 @@ export function normalizeClaudeStreamThreadedMessage(value: unknown): ThreadedMe
     timestamp: normalized.timestamp,
     origin: normalized.origin,
     provider: normalized.provider,
-    blocks: [{
-      type: 'claude_system',
-      subtype: payload.subtype,
-      payload,
-    }],
+    blocks: [
+      {
+        type: 'claude_system',
+        subtype: payload.subtype,
+        payload,
+      },
+    ],
   }
 }
 
@@ -483,9 +461,7 @@ export function extractClaudeStreamToolUse(value: unknown): ToolUseBlock | null 
 
   return {
     type: 'tool_use',
-    id: typeof contentBlock.id === 'string'
-      ? contentBlock.id
-      : `${blockType}-${typeof event.index === 'number' ? event.index : 0}`,
+    id: typeof contentBlock.id === 'string' ? contentBlock.id : `${blockType}-${typeof event.index === 'number' ? event.index : 0}`,
     name: typeof contentBlock.name === 'string' ? contentBlock.name : 'tool',
     input: asObject(contentBlock.input),
   }
@@ -505,9 +481,7 @@ export function extractClaudeStreamToolResults(value: unknown): ToolResultBlock[
 
   const content = asObject(record.message).content
   const contentResults = Array.isArray(content)
-    ? content
-        .map((entry) => toolResultBlock(entry, record.tool_result_meta))
-        .filter((result): result is ToolResultBlock => Boolean(result))
+    ? content.map((entry) => toolResultBlock(entry, record.tool_result_meta)).filter((result): result is ToolResultBlock => Boolean(result))
     : []
   if (contentResults.length > 0) return attachResultSidecars(contentResults, record.tool_use_result)
 
@@ -585,9 +559,7 @@ function closePartialJson(raw: string): string | null {
 function parseObject(value: string): Record<string, unknown> | null {
   try {
     const parsed: unknown = JSON.parse(value)
-    return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
-      ? parsed as Record<string, unknown>
-      : null
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? (parsed as Record<string, unknown>) : null
   } catch {
     return null
   }
@@ -625,11 +597,11 @@ export function parseClaudeStreamToolInput(raw: string): Record<string, unknown>
 /** Fill live cards without changing the identity of unrelated transcript rows. */
 export function applyClaudeLiveToolResults(messages: ThreadedMessage[], results: ToolResultBlock[]): ThreadedMessage[] {
   if (!results.length) return messages
-  const byId = new Map(results.map(result => [result.tool_use_id, result]))
+  const byId = new Map(results.map((result) => [result.tool_use_id, result]))
   let changed = false
-  const updated = messages.map(message => {
+  const updated = messages.map((message) => {
     let rowChanged = false
-    const blocks = message.blocks.map(block => {
+    const blocks = message.blocks.map((block) => {
       if (block.type !== 'tool_thread') return block
       const result = byId.get(block.toolUse.id)
       if (!result || result === block.result) return block

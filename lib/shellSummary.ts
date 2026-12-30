@@ -1,7 +1,11 @@
 /** One-line, human reading of a shell command made only of read-only lookups. */
 import { shellWrittenFiles } from './turnEditStats'
 
-export interface ShellSummary { verb: 'Read' | 'Searched' | 'Listed' | 'Edited'; detail: string; /** The file a Read or Edited summary names, in full. */ path?: string }
+export interface ShellSummary {
+  verb: 'Read' | 'Searched' | 'Listed' | 'Edited'
+  detail: string
+  /** The file a Read or Edited summary names, in full. */ path?: string
+}
 
 type Step = { verb: ShellSummary['verb']; detail: string; path?: string }
 
@@ -16,9 +20,14 @@ function tokenize(statement: string): string[] | null {
     if (quote) {
       if (ch === quote) quote = null
       else current += ch
-    } else if (ch === '"' || ch === "'") { quote = ch; started = true }
-    else if (/\s/.test(ch)) { if (started || current) tokens.push(current); current = ''; started = false }
-    else if (ch === '>' || ch === '<' || ch === '`' || (ch === '$' && statement[i + 1] === '(')) return null
+    } else if (ch === '"' || ch === "'") {
+      quote = ch
+      started = true
+    } else if (/\s/.test(ch)) {
+      if (started || current) tokens.push(current)
+      current = ''
+      started = false
+    } else if (ch === '>' || ch === '<' || ch === '`' || (ch === '$' && statement[i + 1] === '(')) return null
     else current += ch
   }
   if (quote) return null
@@ -33,16 +42,33 @@ function splitStatements(command: string): string[] | null {
   let quote: '"' | "'" | null = null
   for (let i = 0; i < command.length; i++) {
     const ch = command[i]!
-    if (quote) { current += ch; if (ch === quote) quote = null; continue }
-    if (ch === '"' || ch === "'") { quote = ch; current += ch; continue }
+    if (quote) {
+      current += ch
+      if (ch === quote) quote = null
+      continue
+    }
+    if (ch === '"' || ch === "'") {
+      quote = ch
+      current += ch
+      continue
+    }
     const two = command.slice(i, i + 2)
-    if (two === '&&' || two === '||') { statements.push(current); current = ''; i++; continue }
-    if (ch === ';' || ch === '\n') { statements.push(current); current = ''; continue }
+    if (two === '&&' || two === '||') {
+      statements.push(current)
+      current = ''
+      i++
+      continue
+    }
+    if (ch === ';' || ch === '\n') {
+      statements.push(current)
+      current = ''
+      continue
+    }
     if (ch === '&') return null
     current += ch
   }
   statements.push(current)
-  return statements.map(s => s.trim()).filter(Boolean)
+  return statements.map((s) => s.trim()).filter(Boolean)
 }
 
 const baseName = (path: string) => path.replace(/\/+$/, '').split('/').pop() || path
@@ -54,7 +80,7 @@ function stepFor(statement: string): Step | null {
   const tokens = tokenize(head)
   if (!tokens || tokens.length === 0) return null
   const [cmd, ...args] = tokens
-  const operands = args.filter(t => !isFlag(t))
+  const operands = args.filter((t) => !isFlag(t))
   switch (cmd) {
     case 'sed': {
       if (!args.includes('-n')) return null
@@ -63,17 +89,28 @@ function stepFor(statement: string): Step | null {
       if (!range || !file) return null
       return { verb: 'Read', detail: `${baseName(file)}:${range[1]}${range[2] ? `–${range[2]}` : ''}`, path: file }
     }
-    case 'cat': case 'head': case 'tail': case 'bat': case 'less': case 'nl': {
-      const file = [...operands].reverse().find(t => !/^[+-]?\d+$/.test(t))
+    case 'cat':
+    case 'head':
+    case 'tail':
+    case 'bat':
+    case 'less':
+    case 'nl': {
+      const file = [...operands].reverse().find((t) => !/^[+-]?\d+$/.test(t))
       return file ? { verb: 'Read', detail: baseName(file), path: file } : null
     }
-    case 'grep': case 'rg': case 'ag': {
+    case 'grep':
+    case 'rg':
+    case 'ag': {
       const pattern = operands[0]
       return pattern ? { verb: 'Searched', detail: `"${pattern.length > 32 ? `${pattern.slice(0, 31)}…` : pattern}"` } : null
     }
-    case 'ls': case 'tree': return { verb: 'Listed', detail: operands[0] ? baseName(operands[0]) : '.' }
-    case 'find': return { verb: 'Listed', detail: operands[0] && !operands[0].startsWith('-') ? baseName(operands[0]) : '.' }
-    default: return null
+    case 'ls':
+    case 'tree':
+      return { verb: 'Listed', detail: operands[0] ? baseName(operands[0]) : '.' }
+    case 'find':
+      return { verb: 'Listed', detail: operands[0] && !operands[0].startsWith('-') ? baseName(operands[0]) : '.' }
+    default:
+      return null
   }
 }
 
@@ -83,9 +120,21 @@ function splitPipeline(statement: string): string[] {
   let quote: '"' | "'" | null = null
   for (let i = 0; i < statement.length; i++) {
     const ch = statement[i]!
-    if (quote) { current += ch; if (ch === quote) quote = null; continue }
-    if (ch === '"' || ch === "'") { quote = ch; current += ch; continue }
-    if (ch === '|') { parts.push(current); current = ''; continue }
+    if (quote) {
+      current += ch
+      if (ch === quote) quote = null
+      continue
+    }
+    if (ch === '"' || ch === "'") {
+      quote = ch
+      current += ch
+      continue
+    }
+    if (ch === '|') {
+      parts.push(current)
+      current = ''
+      continue
+    }
     current += ch
   }
   parts.push(current)

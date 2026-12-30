@@ -29,17 +29,21 @@ export function fetchGithubReleases(cwd: string): Promise<GithubRelease[]> {
 
 export function fetchGithubRelease(cwd: string, tag: string): Promise<GithubReleaseDetail> {
   let safe: string
-  try { safe = flagValue(tag, 'tag') } catch (error) { return Promise.reject(error) }
+  try {
+    safe = flagValue(tag, 'tag')
+  } catch (error) {
+    return Promise.reject(error)
+  }
   return cachedGithubRead(githubCacheKey(cwd, 'releases', 'view', safe), RELEASES_TTL_MS, async () => {
     const result = await runGh(cwd, ['release', 'view', safe, '--json', VIEW_FIELDS])
     if (result.code !== 0) throw ghFailure(result, `Unable to read release ${safe}.`)
     const raw = parseJson<Record<string, unknown>>(result.stdout, {})
-    const assets = Array.isArray(raw.assets) ? raw.assets as Array<Record<string, unknown>> : []
+    const assets = Array.isArray(raw.assets) ? (raw.assets as Array<Record<string, unknown>>) : []
     return {
       ...toRelease(raw),
       body: scrubGithubText(raw.body),
       author: scrubGithubText((raw.author as { login?: unknown } | null)?.login),
-      assets: assets.map(asset => ({ name: scrubGithubText(asset.name), size: Number(asset.size ?? 0), downloads: Number(asset.downloadCount ?? 0) })),
+      assets: assets.map((asset) => ({ name: scrubGithubText(asset.name), size: Number(asset.size ?? 0), downloads: Number(asset.downloadCount ?? 0) })),
     }
   })
 }
@@ -59,5 +63,5 @@ export async function createGithubRelease(cwd: string, request: GithubReleaseCre
   if (result.code !== 0) throw ghFailure(result, 'Release creation failed.')
   invalidateGithubCache(cwd, 'releases')
   invalidateGithubCache(cwd, 'repo')
-  return result.stdout.split('\n').find(line => line.startsWith('https://')) ?? ''
+  return result.stdout.split('\n').find((line) => line.startsWith('https://')) ?? ''
 }

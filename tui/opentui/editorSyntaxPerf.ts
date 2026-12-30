@@ -19,7 +19,9 @@ import { advanceLineStarts, editorLineStarts, editorSyntaxEdit } from '../../plu
 import { classifyEditorOffset, matchingBracketAt } from '../../plugins/editor/tui/editorSyntaxContext'
 
 const SIZES = (process.env.EDITOR_SYNTAX_PERF_SIZES ?? '200,2000,6000,20000')
-  .split(',').map((value) => Number.parseInt(value.trim(), 10)).filter((value) => value > 0)
+  .split(',')
+  .map((value) => Number.parseInt(value.trim(), 10))
+  .filter((value) => value > 0)
 const REPS = Number.parseInt(process.env.EDITOR_SYNTAX_PERF_REPS ?? '', 10) || 400
 
 // The same corpus editorTypingPerf.tsx types into, so the two harnesses are
@@ -45,7 +47,7 @@ type Caret = 'end' | 'middle' | 'start'
 function timeEdit(source: string, caret: Caret, reps: number): number {
   let content = source
   let starts: readonly number[] = editorLineStarts(content)
-  const caretAt = () => caret === 'end' ? content.length : caret === 'start' ? 0 : content.length >> 1
+  const caretAt = () => (caret === 'end' ? content.length : caret === 'start' ? 0 : content.length >> 1)
   // The splice is the harness's own cost, not the editor's, so it is done for
   // the warm-up too and the two runs differ only in what is being measured.
   const step = () => {
@@ -73,7 +75,7 @@ function timeEdit(source: string, caret: Caret, reps: number): number {
 function timeSplice(source: string, caret: Caret, reps: number): number {
   let content = source
   let sink = 0
-  const caretAt = () => caret === 'end' ? content.length : caret === 'start' ? 0 : content.length >> 1
+  const caretAt = () => (caret === 'end' ? content.length : caret === 'start' ? 0 : content.length >> 1)
   const step = () => {
     const offset = caretAt()
     content = `${content.slice(0, offset)}x${content.slice(offset)}`
@@ -109,8 +111,8 @@ const ms = (value: number) => `${value.toFixed(4)}ms`
 console.log('Editor syntax pipeline cost per edit, by file size')
 console.log(`  ${REPS} repetitions per cell; cost must not grow with the file`)
 console.log(
-  `  ${'lines'.padStart(6)} ${'chars'.padStart(9)} ${'edit@end'.padStart(11)} ${'edit@mid'.padStart(11)}`
-  + ` ${'edit@start'.padStart(11)} ${'splice'.padStart(11)} ${'classify'.padStart(11)} ${'bracket'.padStart(11)}`,
+  `  ${'lines'.padStart(6)} ${'chars'.padStart(9)} ${'edit@end'.padStart(11)} ${'edit@mid'.padStart(11)}` +
+    ` ${'edit@start'.padStart(11)} ${'splice'.padStart(11)} ${'classify'.padStart(11)} ${'bracket'.padStart(11)}`,
 )
 
 const rows: Array<{ lines: number; edit: number; classify: number }> = []
@@ -124,9 +126,9 @@ for (const lines of SIZES) {
   const bracket = timeBracket(source, REPS)
   rows.push({ lines, edit: Math.max(0, editEnd - splice), classify })
   console.log(
-    `  ${String(lines).padStart(6)} ${String(source.length).padStart(9)} ${ms(editEnd).padStart(11)}`
-    + ` ${ms(editMiddle).padStart(11)} ${ms(editStart).padStart(11)} ${ms(splice).padStart(11)}`
-    + ` ${ms(classify).padStart(11)} ${ms(bracket).padStart(11)}`,
+    `  ${String(lines).padStart(6)} ${String(source.length).padStart(9)} ${ms(editEnd).padStart(11)}` +
+      ` ${ms(editMiddle).padStart(11)} ${ms(editStart).padStart(11)} ${ms(splice).padStart(11)}` +
+      ` ${ms(classify).padStart(11)} ${ms(bracket).padStart(11)}`,
   )
 }
 
@@ -135,9 +137,9 @@ const largest = rows.at(-1)
 if (smallest && largest && largest !== smallest) {
   const ratio = largest.lines / smallest.lines
   console.log(
-    `  growth at ${largest.lines} lines vs ${smallest.lines} (${ratio.toFixed(0)}x the file):`
-    + ` edit ${(largest.edit / Math.max(1e-4, smallest.edit)).toFixed(1)}x (net of splice),`
-    + ` classify ${(largest.classify / Math.max(1e-4, smallest.classify)).toFixed(1)}x`,
+    `  growth at ${largest.lines} lines vs ${smallest.lines} (${ratio.toFixed(0)}x the file):` +
+      ` edit ${(largest.edit / Math.max(1e-4, smallest.edit)).toFixed(1)}x (net of splice),` +
+      ` classify ${(largest.classify / Math.max(1e-4, smallest.classify)).toFixed(1)}x`,
   )
 }
 

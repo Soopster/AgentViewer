@@ -25,7 +25,11 @@ export type ConPtyHandle = {
   kill(signal?: string): void
 }
 export type ConPtyModule = {
-  spawn(file: string, args: string[], options: { name: string; cols: number; rows: number; cwd?: string; env: Record<string, string | undefined>; useConpty?: boolean }): ConPtyHandle
+  spawn(
+    file: string,
+    args: string[],
+    options: { name: string; cols: number; rows: number; cwd?: string; env: Record<string, string | undefined>; useConpty?: boolean },
+  ): ConPtyHandle
 }
 
 let conPtyLoader: () => ConPtyModule = () => {
@@ -42,7 +46,12 @@ export function setConPtyLoaderForTest(loader: () => ConPtyModule): () => ConPty
 }
 
 function conPtyInstalled(): boolean {
-  try { createRequire(import.meta.url).resolve('@lydell/node-pty'); return true } catch { return false }
+  try {
+    createRequire(import.meta.url).resolve('@lydell/node-pty')
+    return true
+  } catch {
+    return false
+  }
 }
 
 /** POSIX always has the shim; Windows has a PTY exactly when the ConPTY package installed. */
@@ -201,10 +210,17 @@ export class ConPtyProcess extends EventEmitter {
     this.pid = handle.pid
     this.stdin = new Writable({
       write: (chunk: Buffer | string, _encoding, done) => {
-        try { handle.write(typeof chunk === 'string' ? chunk : chunk.toString('utf8')); done() } catch (error) { done(error as Error) }
+        try {
+          handle.write(typeof chunk === 'string' ? chunk : chunk.toString('utf8'))
+          done()
+        } catch (error) {
+          done(error as Error)
+        }
       },
     })
-    handle.onData((data) => { this.stdout.write(Buffer.from(data, 'utf8')) })
+    handle.onData((data) => {
+      this.stdout.write(Buffer.from(data, 'utf8'))
+    })
     handle.onExit(({ exitCode, signal }) => {
       if (this.ended) return
       this.ended = true
@@ -219,14 +235,23 @@ export class ConPtyProcess extends EventEmitter {
     if (this.ended) return false
     this.killed = true
     // Windows has no signals; node-pty rejects one it does not know.
-    try { this.handle.kill() } catch { return false }
+    try {
+      this.handle.kill()
+    } catch {
+      return false
+    }
     void signal
     return true
   }
 
   resizePty(cols: number, rows: number): boolean {
     if (this.ended) return false
-    try { this.handle.resize(clampPtySize(cols, 80), clampPtySize(rows, 24)); return true } catch { return false }
+    try {
+      this.handle.resize(clampPtySize(cols, 80), clampPtySize(rows, 24))
+      return true
+    } catch {
+      return false
+    }
   }
 }
 

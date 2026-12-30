@@ -41,7 +41,10 @@ function referenceClassify(content: string, offset: number, syntax: Syntax): Edi
       let scan = index + 1
       while (scan < content.length) {
         const inner = content[scan]!
-        if (inner === '\\') { scan += 2; continue }
+        if (inner === '\\') {
+          scan += 2
+          continue
+        }
         if (inner === character) break
         if (inner === '\n' && !multiline) break
         scan += 1
@@ -68,15 +71,40 @@ const PATHS = ['a.ts', 'a.py', 'a.rb', 'a.json', 'a.sql', 'a.lua', 'a.css', 'a.y
 // quote characters, escapes at the very end, and comment opens with no close —
 // the shapes where a scan that skips too much diverges.
 const FRAGMENTS = [
-  'const value = 1', '// note', '/*', '*/', '"text"', "'it\\'s'", '`tpl ${x}`',
-  '# hash', '"""doc', "'''doc", '-- sql', '--[[ lua', ']]', '\\', '"', "'", '`',
-  '\n', '\n  ', 'name: value', '{ "k": "v" }', '😀', 'x'.repeat(37), '/* unclosed',
-  '"unterminated\n', 'a/*b*/c', '#{interp}',
+  'const value = 1',
+  '// note',
+  '/*',
+  '*/',
+  '"text"',
+  "'it\\'s'",
+  '`tpl ${x}`',
+  '# hash',
+  '"""doc',
+  "'''doc",
+  '-- sql',
+  '--[[ lua',
+  ']]',
+  '\\',
+  '"',
+  "'",
+  '`',
+  '\n',
+  '\n  ',
+  'name: value',
+  '{ "k": "v" }',
+  '😀',
+  'x'.repeat(37),
+  '/* unclosed',
+  '"unterminated\n',
+  'a/*b*/c',
+  '#{interp}',
 ]
 
 let seed = 0x51f3c9d
 const random = () => {
-  seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5
+  seed ^= seed << 13
+  seed ^= seed >>> 17
+  seed ^= seed << 5
   return ((seed >>> 0) % 1_000_000) / 1_000_000
 }
 
@@ -94,10 +122,7 @@ for (let document = 0; document < 400; document += 1) {
       const expected = referenceClassify(content, offset, syntax)
       checks += 1
       if (actual !== expected) {
-        throw new Error(
-          `classifyEditorOffset(${path}) said ${actual}, expected ${expected}, at offset ${offset}`
-          + ` of ${JSON.stringify(content)}`,
-        )
+        throw new Error(`classifyEditorOffset(${path}) said ${actual}, expected ${expected}, at offset ${offset}` + ` of ${JSON.stringify(content)}`)
       }
     }
   }

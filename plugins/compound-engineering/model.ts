@@ -3,7 +3,14 @@ import { CE_STAGES, STAGE_INFO, type CePipeline, type CeSolution, type CeState }
 
 export const TABS = ['overview', 'plans', 'ideas', 'learnings', 'strategy', 'skills'] as const
 export type CeTab = (typeof TABS)[number]
-export const TAB_LABELS: Record<CeTab, string> = { overview: 'Overview', plans: 'Plans', ideas: 'Ideas', learnings: 'Learnings', strategy: 'Strategy', skills: 'Skills' }
+export const TAB_LABELS: Record<CeTab, string> = {
+  overview: 'Overview',
+  plans: 'Plans',
+  ideas: 'Ideas',
+  learnings: 'Learnings',
+  strategy: 'Strategy',
+  skills: 'Skills',
+}
 
 export const skillCommand = (skill: string, args = '') => `/ce /${skill.replace(/^ce-/, '')} ${args}`
 
@@ -11,9 +18,9 @@ export const skillCommand = (skill: string, args = '') => `/ce /${skill.replace(
 export function filterSolutions(solutions: readonly CeSolution[], query: string): CeSolution[] {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean)
   if (!words.length) return [...solutions]
-  return solutions.filter(item => {
+  return solutions.filter((item) => {
     const text = [item.title, item.problemType, item.component, item.module, item.severity, item.path, ...item.tags].join(' ').toLowerCase()
-    return words.every(word => text.includes(word))
+    return words.every((word) => text.includes(word))
   })
 }
 
@@ -25,15 +32,22 @@ export function pipelineLine(pipeline: CePipeline): string {
   return `Pipeline ${pipeline.status}: ${pipeline.reason}`
 }
 
-export const pipelineAction = (pipeline: CePipeline | null) => pipeline?.status === 'gate' ? { label: 'Approve', command: '/ce /next' }
-  : pipeline?.status === 'paused' ? { label: 'Retry', command: '/ce /continue' } : null
+export const pipelineAction = (pipeline: CePipeline | null) =>
+  pipeline?.status === 'gate' ? { label: 'Approve', command: '/ce /next' } : pipeline?.status === 'paused' ? { label: 'Retry', command: '/ce /continue' } : null
 
 export function rail(state: CeState) {
   const pipeline = state.pipeline
   const at = pipeline ? CE_STAGES.indexOf(pipeline.stage) : -1
   return CE_STAGES.map((stage, index) => ({
-    stage, ...STAGE_INFO[stage],
-    state: !pipeline ? 'idle' as const : pipeline.status === 'done' || index < at ? 'done' as const : index === at ? 'current' as const : 'todo' as const,
+    stage,
+    ...STAGE_INFO[stage],
+    state: !pipeline
+      ? ('idle' as const)
+      : pipeline.status === 'done' || index < at
+        ? ('done' as const)
+        : index === at
+          ? ('current' as const)
+          : ('todo' as const),
   }))
 }
 export const STAGE_MARK = { done: '✓', current: '●', todo: '○', idle: '·' } as const
@@ -42,9 +56,11 @@ export const count = (n: number, one: string, many = `${one}s`) => `${n} ${n ===
 
 export function healthLines(state: CeState): { warn: boolean; text: string }[] {
   const lines = [{ warn: false, text: `${count(state.plans.length, 'plan')} · ${count(state.solutions.length, 'learning')} under ${state.docs}/` }]
-  const broken = state.solutions.filter(item => item.issues.length).length
+  const broken = state.solutions.filter((item) => item.issues.length).length
   if (broken) lines.push({ warn: true, text: `${count(broken, 'learning')} with frontmatter problems` })
-  for (const kind of ['strategy', 'standards'] as const) if (!state.documents.some(item => item.kind === kind)) lines.push({ warn: true, text: kind === 'strategy' ? 'No STRATEGY.md yet' : 'No CODING_STANDARDS.md' })
+  for (const kind of ['strategy', 'standards'] as const)
+    if (!state.documents.some((item) => item.kind === kind))
+      lines.push({ warn: true, text: kind === 'strategy' ? 'No STRATEGY.md yet' : 'No CODING_STANDARDS.md' })
   return lines
 }
 
@@ -54,6 +70,13 @@ export function draftSuggestions(draft: string, state: CeState): string[] {
   if (!match) return []
   const typed = (match[1] ?? '').replace(/^ce-/, '')
   const order = ['brainstorm', 'plan', 'work', 'code-review', 'compound', 'debug', 'ideate', 'commit-push-pr']
-  const rank = (name: string) => { const index = order.indexOf(name); return index < 0 ? order.length : index }
-  return state.skills.map(item => item.name.replace(/^ce-/, '')).filter(name => name.startsWith(typed)).sort((a, b) => rank(a) - rank(b)).slice(0, 6)
+  const rank = (name: string) => {
+    const index = order.indexOf(name)
+    return index < 0 ? order.length : index
+  }
+  return state.skills
+    .map((item) => item.name.replace(/^ce-/, ''))
+    .filter((name) => name.startsWith(typed))
+    .sort((a, b) => rank(a) - rank(b))
+    .slice(0, 6)
 }

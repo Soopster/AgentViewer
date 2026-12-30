@@ -8,7 +8,21 @@ import { readFileSync } from 'node:fs'
 import { orderStripGroups, shapeStripSegments, stripContextBar, stripFolderLabel, stripSeparatorText } from '../lib/composerStrip'
 import { WEB_STYLE_FIELDS, webViewStyleOf } from '../components/message-view/webViewStyle'
 import { visibleTranscriptMessages } from '../lib/transcriptVisibility'
-import { cycleViewSpecValue, nestedViewCardStyle, viewCardStyle, viewSpecDisabledReason, VIEW_SPEC_BASES, viewSpecDiff, webSettingsFromSpec, customViewSpec, normalizeViewSpecOverrides, PRESENTATION_KEYS, BUILTIN_VIEW_SPECS, VIEW_SPEC_FIELDS, WEB_VIEW_FIELDS } from '../tui/viewSpec'
+import {
+  cycleViewSpecValue,
+  nestedViewCardStyle,
+  viewCardStyle,
+  viewSpecDisabledReason,
+  VIEW_SPEC_BASES,
+  viewSpecDiff,
+  webSettingsFromSpec,
+  customViewSpec,
+  normalizeViewSpecOverrides,
+  PRESENTATION_KEYS,
+  BUILTIN_VIEW_SPECS,
+  VIEW_SPEC_FIELDS,
+  WEB_VIEW_FIELDS,
+} from '../tui/viewSpec'
 
 const fields = new Map(VIEW_SPEC_FIELDS.map((field) => [field.key as string, field]))
 for (const key of WEB_STYLE_FIELDS) {
@@ -56,9 +70,15 @@ assert.equal(viewSpecDisabledReason({ ...full, sessionRail: null, railStyle: 'st
 assert.equal(viewSpecDisabledReason({ ...full, agentCards: 'operational' }, 'agentToolMarker'), null)
 const nested = nestedViewCardStyle(viewCardStyle({ ...full, diffMarkers: 'bars', diffPreview: false, mutedTools: true, terminalText: true }))
 assert.deepEqual([nested.diffMarkers, nested.diffPreview, nested.mutedTools, nested.terminalText], ['bars', false, true, true])
-const mixed = { uuid: 'a', role: 'assistant', sessionId: 's', blocks: [
-  { type: 'thinking', thinking: 'hidden' }, { type: 'text', text: 'reply' },
-] } satisfies Parameters<typeof visibleTranscriptMessages>[0][number]
+const mixed = {
+  uuid: 'a',
+  role: 'assistant',
+  sessionId: 's',
+  blocks: [
+    { type: 'thinking', thinking: 'hidden' },
+    { type: 'text', text: 'reply' },
+  ],
+} satisfies Parameters<typeof visibleTranscriptMessages>[0][number]
 const system = { ...mixed, role: 'system' as const }
 const shown = visibleTranscriptMessages([system, mixed], { cardFilter: 'no-system', showThinking: false })
 assert.deepEqual(shown, [{ ...mixed, blocks: [mixed.blocks[1]] }])
@@ -93,13 +113,16 @@ for (const key of PRESENTATION_KEYS) {
 }
 
 const published = new Set<string>(WEB_STYLE_FIELDS)
-const css = ['view-style', 'view-presentation'].map(name =>
-  readFileSync(new URL('../app/' + name + '.css', import.meta.url), 'utf8')).join('\n')
+const css = ['view-style', 'view-presentation'].map((name) => readFileSync(new URL('../app/' + name + '.css', import.meta.url), 'utf8')).join('\n')
 let rules = 0
 for (const [, name, value] of css.matchAll(/\[data-view-([a-z-]+)(?:=['"]([^'"]*)['"])?\]/g)) {
   const key = name!.replace(/-([a-z])/g, (_, c: string) => c.toUpperCase())
   assert.ok(published.has(key), `view-style.css styles data-view-${name}, which is never set`)
-  if (value !== undefined) assert.ok(fields.get(key)!.options.some((option) => String(option.value) === value), `${key} has no value '${value}'`)
+  if (value !== undefined)
+    assert.ok(
+      fields.get(key)!.options.some((option) => String(option.value) === value),
+      `${key} has no value '${value}'`,
+    )
   rules += 1
 }
 assert.ok(rules > 50, 'the selector scan found the stylesheet')
@@ -108,31 +131,60 @@ const base = BUILTIN_VIEW_SPECS.stream
 assert.deepEqual(webViewStyleOf(base, base), {}, 'a view as it ships changes nothing on the web')
 assert.deepEqual(webViewStyleOf({ ...base, workingAnimation: 'flash' }, base), { workingAnimation: 'flash' })
 assert.deepEqual(webViewStyleOf({ ...base, stripCost: false }, base), { stripCost: false })
-assert.deepEqual(webViewStyleOf({ ...base, railStyle: 'explorer', railSections: 'bottom', railFill: 'raised' }, base),
-  { railStyle: 'explorer', railSections: 'bottom', railFill: 'raised' }, 'Web View Studio publishes the shared rail settings')
-assert.deepEqual(webViewStyleOf({ ...base, workspaceSwitcher: false }, base), { workspaceSwitcher: false },
-  'the workspace switcher defaults to shown and can be hidden by the active view')
+assert.deepEqual(
+  webViewStyleOf({ ...base, railStyle: 'explorer', railSections: 'bottom', railFill: 'raised' }, base),
+  { railStyle: 'explorer', railSections: 'bottom', railFill: 'raised' },
+  'Web View Studio publishes the shared rail settings',
+)
+assert.deepEqual(
+  webViewStyleOf({ ...base, workspaceSwitcher: false }, base),
+  { workspaceSwitcher: false },
+  'the workspace switcher defaults to shown and can be hidden by the active view',
+)
 
 const segments = [
-  { text: '▶▶ auto', fg: 'warn' }, { text: 'model:opus', fg: 'a', part: 'model' as const }, { text: 'ctx:70% 140k', fg: 'b', part: 'context' as const, urgent: true, percent: 70 },
-  { text: 'cost:~$1', fg: 'c', part: 'cost' as const }, { text: 'main', fg: 'd', part: 'branch' as const }, { text: '~1', fg: 'e', part: 'git-count' as const },
+  { text: '▶▶ auto', fg: 'warn' },
+  { text: 'model:opus', fg: 'a', part: 'model' as const },
+  { text: 'ctx:70% 140k', fg: 'b', part: 'context' as const, urgent: true, percent: 70 },
+  { text: 'cost:~$1', fg: 'c', part: 'cost' as const },
+  { text: 'main', fg: 'd', part: 'branch' as const },
+  { text: '~1', fg: 'e', part: 'git-count' as const },
 ]
 const palette = { muted: 'dim', accent: 'acc', bright: 'lit' }
-const shaped = shapeStripSegments(segments, { ...base, stripModel: false, stripContext: false, stripCost: false, stripGit: 'branch', stripColor: 'muted' }, palette)
-assert.deepEqual(shaped.map((segment) => segment.fg), ['warn', 'b', 'dim'], 'modes and urgent meters stay, in their own colour')
-assert.equal(shapeStripSegments(segments, base, palette).map((s) => s.text).join(), segments.map((s) => s.text).join(), 'the shipped strip changes nothing')
+const shaped = shapeStripSegments(
+  segments,
+  { ...base, stripModel: false, stripContext: false, stripCost: false, stripGit: 'branch', stripColor: 'muted' },
+  palette,
+)
+assert.deepEqual(
+  shaped.map((segment) => segment.fg),
+  ['warn', 'b', 'dim'],
+  'modes and urgent meters stay, in their own colour',
+)
+assert.equal(
+  shapeStripSegments(segments, base, palette)
+    .map((s) => s.text)
+    .join(),
+  segments.map((s) => s.text).join(),
+  'the shipped strip changes nothing',
+)
 assert.equal(stripSeparatorText('space'), '  ')
 
-const text = (overrides: Partial<typeof base>) => shapeStripSegments([
-  ...segments.slice(0, 4), { text: 'effort:auto', fg: 'f', part: 'effort' as const },
-], { ...base, ...overrides }, palette).map((segment) => segment.text)
+const text = (overrides: Partial<typeof base>) =>
+  shapeStripSegments([...segments.slice(0, 4), { text: 'effort:auto', fg: 'f', part: 'effort' as const }], { ...base, ...overrides }, palette).map(
+    (segment) => segment.text,
+  )
 assert.deepEqual(text({ stripLabels: 'short' }), ['▶▶ auto', 'm:opus', 'c:70% 140k', '$:~$1', 'e:auto'])
 assert.deepEqual(text({ stripLabels: 'none' }), ['▶▶ auto', 'opus', '70% 140k', '~$1', 'effort:auto'], 'a bare "auto" keeps its label')
 assert.equal(text({ stripContextStyle: 'bar' })[2], 'ctx:▰▰▰▰▱ 70%')
 assert.equal(text({ stripContextStyle: 'percent' })[2], 'ctx:70%')
 assert.equal(stripContextBar(1), '▰▱▱▱▱ 1%', 'any use shows')
 const ordered = orderStripGroups('location', segments.slice(0, 4), segments.slice(4))
-assert.deepEqual(ordered.flat().map((segment) => segment.fg), ['warn', 'd', 'e', 'a', 'b', 'c'], 'the warning still leads')
+assert.deepEqual(
+  ordered.flat().map((segment) => segment.fg),
+  ['warn', 'd', 'e', 'a', 'b', 'c'],
+  'the warning still leads',
+)
 assert.equal(stripFolderLabel('/code/app/web', 'parent', 'web'), 'app/web')
 assert.equal(stripFolderLabel('C:\\code\\web', 'parent', 'web'), 'code/web')
 
@@ -147,16 +199,52 @@ const stats = computeSessionStripStats([
   { type: 'user', timestamp: at(500), message: { content: 'again' } },
   { type: 'assistant', timestamp: at(503), message: { id: 'b', content: [] } },
 ])
-assert.deepEqual(stats, { lastTokens: { input: 1000, output: 20 }, cacheHitRatio: 0.8, lines: { added: 3, removed: 1 }, activeMs: 10_000 },
-  'repeated usage counts once, a failed edit does not count, idle time is not active time')
+assert.deepEqual(
+  stats,
+  { lastTokens: { input: 1000, output: 20 }, cacheHitRatio: 0.8, lines: { added: 3, removed: 1 }, activeMs: 10_000 },
+  'repeated usage counts once, a failed edit does not count, idle time is not active time',
+)
 assert.deepEqual(computeSessionStripStats([]), { lastTokens: null, cacheHitRatio: null, lines: null, activeMs: null }, 'no data is no reading')
-assert.deepEqual(stripStatEntries(stats).map((entry) => entry.text), ['tokens:↑1.0k ↓20', 'cache:80% hit', 'lines:~+3 -1', 'active:10s'])
-const limits = stripLimitEntries([{ label: '5h', utilization: 40, resetsAt: null }, { label: '7d', utilization: 80, resetsAt: null }, { label: 'old', utilization: 99, resetsAt: 1 }])
-const shownLimits = (stripLimits: 'tightest' | 'all' | 'off') => shapeStripSegments(limits.map((entry) => ({ ...entry, fg: '' })), { ...base, stripLimits }, palette).map((entry) => entry.text)
+assert.deepEqual(
+  stripStatEntries(stats).map((entry) => entry.text),
+  ['tokens:↑1.0k ↓20', 'cache:80% hit', 'lines:~+3 -1', 'active:10s'],
+)
+const limits = stripLimitEntries([
+  { label: '5h', utilization: 40, resetsAt: null },
+  { label: '7d', utilization: 80, resetsAt: null },
+  { label: 'old', utilization: 99, resetsAt: 1 },
+])
+const shownLimits = (stripLimits: 'tightest' | 'all' | 'off') =>
+  shapeStripSegments(
+    limits.map((entry) => ({ ...entry, fg: '' })),
+    { ...base, stripLimits },
+    palette,
+  ).map((entry) => entry.text)
 assert.deepEqual(shownLimits('all'), ['limit:5h 40%', 'limit:7d 80%'], 'a window that has reset is gone')
 assert.deepEqual(shownLimits('tightest'), ['limit:7d 80%'])
 assert.deepEqual(shownLimits('off'), ['limit:7d 80%'], 'a window near its limit always shows')
-const pr = { number: 12, url: '', title: '', state: 'OPEN', isDraft: false, mergeable: 'MERGEABLE', reviewDecision: 'APPROVED', checkRuns: [], threads: [], reviews: [], headRefName: 'a', baseRefName: 'main' }
+const pr = {
+  number: 12,
+  url: '',
+  title: '',
+  state: 'OPEN',
+  isDraft: false,
+  mergeable: 'MERGEABLE',
+  reviewDecision: 'APPROVED',
+  checkRuns: [],
+  threads: [],
+  reviews: [],
+  headRefName: 'a',
+  baseRefName: 'main',
+}
 assert.equal(stripPrEntry(pr as never).text, 'PR #12 Approved')
-assert.deepEqual(shapeStripSegments(stripStatEntries(stats).map((entry) => ({ ...entry, fg: '' })), base, palette), [], 'the new readings are off as shipped')
+assert.deepEqual(
+  shapeStripSegments(
+    stripStatEntries(stats).map((entry) => ({ ...entry, fg: '' })),
+    base,
+    palette,
+  ),
+  [],
+  'the new readings are off as shipped',
+)
 console.log('web view style smoke passed')

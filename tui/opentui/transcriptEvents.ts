@@ -11,14 +11,16 @@ const channels = new WeakMap<Source, Map<string, Channel>>()
 
 export function subscribeTranscriptEvent(source: Source, event: string, listener: Listener) {
   let events = channels.get(source)
-  if (!events) channels.set(source, events = new Map())
+  if (!events) channels.set(source, (events = new Map()))
   let channel = events.get(event)
   if (!channel) {
     const created: Channel = {
       listeners: [],
-      emit() { for (const read of created.listeners) read() },
+      emit() {
+        for (const read of created.listeners) read()
+      },
     }
-    events.set(event, channel = created)
+    events.set(event, (channel = created))
     source.on(event, created.emit)
   }
   channel.listeners = [...channel.listeners, listener]

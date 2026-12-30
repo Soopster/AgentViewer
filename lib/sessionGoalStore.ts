@@ -7,13 +7,7 @@
 
 import path from 'node:path'
 import { readJson, updateJson } from './panels/jsonFile'
-import {
-  DEFAULT_MAX_CONTINUATIONS,
-  parseSessionGoalKey,
-  sanitizeSessionGoal,
-  sessionGoalKey,
-  type SessionGoal,
-} from './sessionGoals'
+import { DEFAULT_MAX_CONTINUATIONS, parseSessionGoalKey, sanitizeSessionGoal, sessionGoalKey, type SessionGoal } from './sessionGoals'
 import type { AgentProvider } from './types'
 
 const DATA_DIR = path.join(/* turbopackIgnore: true */ process.cwd(), '.brumby-data')
@@ -69,7 +63,9 @@ export async function listSessionGoals(): Promise<SessionGoal[]> {
 }
 
 export async function upsertSessionGoal(goal: SessionGoal): Promise<SessionGoal> {
-  await updateStore((store) => { store[sessionGoalKey(goal.provider, goal.providerInstanceId, goal.sessionId)] = goal })
+  await updateStore((store) => {
+    store[sessionGoalKey(goal.provider, goal.providerInstanceId, goal.sessionId)] = goal
+  })
   return goal
 }
 
@@ -100,15 +96,16 @@ export async function createSessionGoal(input: {
   return upsertSessionGoal(goal)
 }
 
-export type SessionGoalPatch = Partial<Pick<
-  SessionGoal,
-  'objective' | 'status' | 'tokenBudget' | 'tokensUsed' | 'continuations' | 'maxContinuations' |
-  'lastNote' | 'lastDecision' | 'lastEvaluatedAt' | 'error'
->>
+export type SessionGoalPatch = Partial<
+  Pick<
+    SessionGoal,
+    'objective' | 'status' | 'tokenBudget' | 'tokensUsed' | 'continuations' | 'maxContinuations' | 'lastNote' | 'lastDecision' | 'lastEvaluatedAt' | 'error'
+  >
+>
 
 export async function patchSessionGoal(target: SessionGoalTarget, patch: SessionGoalPatch): Promise<SessionGoal | null> {
   const key = sessionGoalKey(target.provider, target.providerInstanceId, target.sessionId)
-  if (!(key in await loadStore())) return null
+  if (!(key in (await loadStore()))) return null
   let next: SessionGoal | null = null
   await updateStore((store) => {
     const existing = store[key]
@@ -121,8 +118,10 @@ export async function patchSessionGoal(target: SessionGoalTarget, patch: Session
 
 export async function removeSessionGoal(target: SessionGoalTarget): Promise<boolean> {
   const key = sessionGoalKey(target.provider, target.providerInstanceId, target.sessionId)
-  if (!(key in await loadStore())) return false
-  await updateStore((store) => { delete store[key] })
+  if (!(key in (await loadStore()))) return false
+  await updateStore((store) => {
+    delete store[key]
+  })
   return true
 }
 

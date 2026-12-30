@@ -15,20 +15,31 @@ const root = fileURLToPath(new URL('..', import.meta.url))
 // (or, for the pseudoconsole, because ending it ends its tree).
 const ALONE = new Set([
   'lib/processTree.mjs',
-  'lib/ptyBridge.ts', 'lib/terminalSession.ts', // ConPTY
+  'lib/ptyBridge.ts',
+  'lib/terminalSession.ts', // ConPTY
   'lib/acpClientPool.ts', // POSIX: descendants that left the group, by pid
   'bin/brumby-coord-admin.mjs', // POSIX: asks a worker, which stops its own child
-  'lib/git/command.ts', 'lib/git/workspaceService.ts', // git reads
+  'lib/git/command.ts',
+  'lib/git/workspaceService.ts', // git reads
   'tui/opentui/bulkReadClient.ts', // reads files and answers, and is only stopped when idle
-  'tui/opentui/transcriptCompilerClient.ts', 'tui/opentui/app/clipboard.ts', 'tui/opentui/voiceRecorder.ts', 'plugins/editor/tui/editorProjectSearch.ts',
+  'tui/opentui/transcriptCompilerClient.ts',
+  'tui/opentui/app/clipboard.ts',
+  'tui/opentui/voiceRecorder.ts',
+  'plugins/editor/tui/editorProjectSearch.ts',
 ])
 const used = new Set<string>()
 const walk = (dir: string) => {
   for (const entry of readdirSync(path.join(root, dir), { withFileTypes: true })) {
     const file = `${dir}/${entry.name}`
-    if (entry.isDirectory()) { if (!['node_modules', 'vendor'].includes(entry.name)) walk(file); continue }
+    if (entry.isDirectory()) {
+      if (!['node_modules', 'vendor'].includes(entry.name)) walk(file)
+      continue
+    }
     if (!/\.(ts|tsx|mjs)$/.test(entry.name) || /Smoke|Perf|\.d\./.test(entry.name)) continue
-    const code = readFileSync(path.join(root, file), 'utf8').split('\n').filter(line => !/^\s*(\/\/|\*|\/\*)/.test(line)).join('\n')
+    const code = readFileSync(path.join(root, file), 'utf8')
+      .split('\n')
+      .filter((line) => !/^\s*(\/\/|\*|\/\*)/.test(line))
+      .join('\n')
     // `kill(pid, 0)` only asks whether a process is alive.
     if (!/\.kill\((?![^()]*(?:\([^()]*\))?[^()]*, 0\))|['"]taskkill['"]/.test(code)) continue
     used.add(file)
@@ -41,9 +52,19 @@ console.log('every stop goes through killProcessTree')
 
 if (process.platform === 'win32') process.exit(0)
 const scratch = mkdtempSync(path.join(tmpdir(), 'brumby-process-tree-'))
-const alive = (pid: number) => { try { process.kill(pid, 0); return true } catch { return false } }
+const alive = (pid: number) => {
+  try {
+    process.kill(pid, 0)
+    return true
+  } catch {
+    return false
+  }
+}
 const until = async (check: () => boolean, what: string) => {
-  for (let i = 0; i < 100; i++) { if (check()) return; await new Promise(resolve => setTimeout(resolve, 50)) }
+  for (let i = 0; i < 100; i++) {
+    if (check()) return
+    await new Promise((resolve) => setTimeout(resolve, 50))
+  }
   assert.fail(what)
 }
 let count = 0
@@ -57,7 +78,8 @@ async function shim(detached: boolean): Promise<{ child: ChildProcess; inner: nu
 const started: number[] = []
 const originalPath = process.env.PATH
 try {
-  const posix = await shim(true); started.push(posix.inner, posix.child.pid!)
+  const posix = await shim(true)
+  started.push(posix.inner, posix.child.pid!)
   killProcessTree(posix.child, 'SIGTERM')
   await until(() => !alive(posix.inner) && posix.child.signalCode !== null, 'POSIX left the inner program running')
 
@@ -68,24 +90,32 @@ try {
   process.env.PATH = `${scratch}:${originalPath}`
 
   // Not detached: here only the tree walk can reach the inner program.
-  const windows = await shim(false); started.push(windows.inner, windows.child.pid!)
+  const windows = await shim(false)
+  started.push(windows.inner, windows.child.pid!)
   killProcessTree(windows.child, 'SIGTERM', 'win32')
   await until(() => !alive(windows.inner) && windows.child.signalCode !== null, 'Windows left the inner program running')
   assert.equal(readFileSync(log, 'utf8').trim(), `/PID ${windows.child.pid} /T /F`, 'a console program refuses to stop unless it is forced')
 
   // Its pid may be another program's by now.
   killProcessTree(windows.child, 'SIGKILL', 'win32')
-  await new Promise(resolve => setTimeout(resolve, 200))
+  await new Promise((resolve) => setTimeout(resolve, 200))
   assert.equal(readFileSync(log, 'utf8').trim().split('\n').length, 1, 'an exited child was killed again by pid')
 
   // No taskkill at all still stops the child itself.
   process.env.PATH = path.join(scratch, 'nothing')
-  const bare = spawn('/bin/sleep', ['60'], { stdio: 'ignore' }); started.push(bare.pid!)
+  const bare = spawn('/bin/sleep', ['60'], { stdio: 'ignore' })
+  started.push(bare.pid!)
   killProcessTree(bare, 'SIGTERM', 'win32')
   await until(() => bare.signalCode !== null, 'without taskkill the child was left running')
   console.log('process tree smoke passed')
 } finally {
   process.env.PATH = originalPath
-  for (const pid of started) if (alive(pid)) try { execFileSync('/bin/kill', ['-9', String(pid)]) } catch { /* gone */ }
+  for (const pid of started)
+    if (alive(pid))
+      try {
+        execFileSync('/bin/kill', ['-9', String(pid)])
+      } catch {
+        /* gone */
+      }
   rmSync(scratch, { recursive: true, force: true })
 }

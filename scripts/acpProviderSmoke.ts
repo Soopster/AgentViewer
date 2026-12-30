@@ -19,13 +19,17 @@ if (process.argv[2] !== 'child') {
   delete env.BRUMBY_ACP_COMMAND
   const child = spawnSync(process.execPath, [fileURLToPath(import.meta.url), 'child', dir], { stdio: 'inherit', env, timeout: 90_000 })
   assert.equal(child.status, 0, 'acp provider smoke child failed')
-  console.log('ACP provider smoke passed (an unconfigured agent lists nothing and says why; a configured one runs a turn on a chosen model; two instances are two agents, each session routed to its own; a staffed teammate reaches the Coordinator as itself, through its MCP server or the shell client; only an exact call of that client is approved without a person; a stuck teammate is not re-run forever)')
+  console.log(
+    'ACP provider smoke passed (an unconfigured agent lists nothing and says why; a configured one runs a turn on a chosen model; two instances are two agents, each session routed to its own; a staffed teammate reaches the Coordinator as itself, through its MCP server or the shell client; only an exact call of that client is approved without a person; a stuck teammate is not re-run forever)',
+  )
 } else {
   const dir = process.argv[3]!
   process.chdir(dir)
   const seenPath = path.join(dir, 'seen.jsonl')
   const agentPath = path.join(dir, 'fake agent.mjs')
-  writeFileSync(agentPath, `import { createInterface } from 'node:readline'
+  writeFileSync(
+    agentPath,
+    `import { createInterface } from 'node:readline'
 import { spawn } from 'node:child_process'
 import { appendFileSync } from 'node:fs'
 const label = process.argv[2] ?? 'default'
@@ -92,9 +96,17 @@ createInterface({ input: process.stdin }).on('line', async (line) => {
     out({ id: message.id, result: { stopReason: 'end_turn' } })
   } else out({ id: message.id, error: { code: -32601, message: 'unsupported' } })
 })
-`)
+`,
+  )
   const command = (label: string) => JSON.stringify([process.execPath, agentPath, label])
-  const seen = () => existsSync(seenPath) ? readFileSync(seenPath, 'utf8').trim().split('\n').filter(Boolean).map((line) => JSON.parse(line)) : []
+  const seen = () =>
+    existsSync(seenPath)
+      ? readFileSync(seenPath, 'utf8')
+          .trim()
+          .split('\n')
+          .filter(Boolean)
+          .map((line) => JSON.parse(line))
+      : []
   async function drain(response: Response): Promise<string> {
     assert.ok(response.body, 'the turn returned no stream')
     return await new Response(response.body).text()
@@ -115,29 +127,55 @@ createInterface({ input: process.stdin }).on('line', async (line) => {
 
   // --- Unconfigured: nothing to list, no spawn attempted, and a turn says what to do.
   assert.deepEqual(await instances.withProviderInstance('acp', 'acp', () => adapter.listSessions!({ limit: 10, offset: 0 } as never)), [])
-  const refused = await drain(await instances.withProviderInstance('acp', 'acp', () => backend.streamViewSessionTurn({
-    sessionId: 'unconfigured', provider: 'acp', signal: new AbortController().signal, body: { message: 'hi', cwd: dir },
-  })))
+  const refused = await drain(
+    await instances.withProviderInstance('acp', 'acp', () =>
+      backend.streamViewSessionTurn({
+        sessionId: 'unconfigured',
+        provider: 'acp',
+        signal: new AbortController().signal,
+        body: { message: 'hi', cwd: dir },
+      }),
+    ),
+  )
   assert.ok(refused.includes(CUSTOM_ACP_UNCONFIGURED.slice(0, 40)), `an unconfigured agent did not explain itself: ${refused}`)
 
   // --- Configured through the environment: a turn runs against the user's command.
   process.env.BRUMBY_ACP_COMMAND = command('env')
   const created = await backend.createNewViewSession({ provider: 'acp', cwd: dir })
   assert.equal(created.provider, 'acp')
-  const turn = await drain(await instances.withProviderInstance('acp', 'acp', () => backend.streamViewSessionTurn({
-    sessionId: created.sessionId, provider: 'acp', signal: new AbortController().signal, body: { message: 'hi', cwd: dir },
-  })))
+  const turn = await drain(
+    await instances.withProviderInstance('acp', 'acp', () =>
+      backend.streamViewSessionTurn({
+        sessionId: created.sessionId,
+        provider: 'acp',
+        signal: new AbortController().signal,
+        body: { message: 'hi', cwd: dir },
+      }),
+    ),
+  )
   assert.ok(turn.includes('hello from env'), `the configured agent did not answer: ${turn}`)
   assert.ok(turn.includes('"provider":"acp"'), 'the transcript rows are not attributed to the acp provider')
   assert.deepEqual(seen().at(-1), { label: 'env', servers: [] }, 'an ordinary chat must not be handed Coordinator tools')
 
   // --- Its models are the ones it advertised, and the composer's choice is applied.
   const offered = await instances.withProviderInstance('acp', 'acp', () => adapter.readModels!(created.sessionId))
-  assert.deepEqual(offered.models.map((entry) => entry.value), ['m-default', 'm-fast'], 'grouped model options were not flattened into the list')
+  assert.deepEqual(
+    offered.models.map((entry) => entry.value),
+    ['m-default', 'm-fast'],
+    'grouped model options were not flattened into the list',
+  )
   assert.equal(offered.currentModel, 'm-default')
-  const send = (sessionId: string, model: string) => instances.withProviderInstance('acp', 'acp', async () => drain(await backend.streamViewSessionTurn({
-    sessionId, provider: 'acp', signal: new AbortController().signal, body: { message: 'hi', cwd: dir, model },
-  })))
+  const send = (sessionId: string, model: string) =>
+    instances.withProviderInstance('acp', 'acp', async () =>
+      drain(
+        await backend.streamViewSessionTurn({
+          sessionId,
+          provider: 'acp',
+          signal: new AbortController().signal,
+          body: { message: 'hi', cwd: dir, model },
+        }),
+      ),
+    )
   assert.ok((await send(created.sessionId, 'm-fast')).includes('hello from env on m-fast'), 'the chosen model was not applied before the prompt')
   assert.equal((await instances.withProviderInstance('acp', 'acp', () => adapter.readModels!(created.sessionId))).currentModel, 'm-fast')
   const unknown = await send(created.sessionId, 'm-missing')
@@ -147,17 +185,34 @@ createInterface({ input: process.stdin }).on('line', async (line) => {
   assert.deepEqual([cold.models.length, cold.currentModel], [2, null])
 
   // --- Two instances are two agents, each with its own command.
-  await instances.writeProviderInstancesFile({ version: 1, instances: [
-    { id: 'gemini', provider: 'acp', displayName: 'Gemini', executable: command('gemini') },
-    { id: 'goose', provider: 'acp', displayName: 'Goose', executable: command('goose') },
-  ] })
+  await instances.writeProviderInstancesFile({
+    version: 1,
+    instances: [
+      { id: 'gemini', provider: 'acp', displayName: 'Gemini', executable: command('gemini') },
+      { id: 'goose', provider: 'acp', displayName: 'Goose', executable: command('goose') },
+    ],
+  })
   const listed = (await instances.listProviderInstanceSummaries()).filter((instance) => instance.provider === 'acp')
-  assert.deepEqual(listed.map((instance) => [instance.id, instance.displayName]), [['acp', 'ACP agent'], ['gemini', 'Gemini'], ['goose', 'Goose']])
+  assert.deepEqual(
+    listed.map((instance) => [instance.id, instance.displayName]),
+    [
+      ['acp', 'ACP agent'],
+      ['gemini', 'Gemini'],
+      ['goose', 'Goose'],
+    ],
+  )
   assert.ok(!JSON.stringify(listed).includes(agentPath), 'an instance summary leaked its command')
   for (const id of ['gemini', 'goose']) {
-    const reply = await drain(await instances.withProviderInstance(id, 'acp', () => backend.streamViewSessionTurn({
-      sessionId: `chat-${id}`, provider: 'acp', signal: new AbortController().signal, body: { message: 'hi', cwd: dir },
-    })))
+    const reply = await drain(
+      await instances.withProviderInstance(id, 'acp', () =>
+        backend.streamViewSessionTurn({
+          sessionId: `chat-${id}`,
+          provider: 'acp',
+          signal: new AbortController().signal,
+          body: { message: 'hi', cwd: dir },
+        }),
+      ),
+    )
     assert.ok(reply.includes(`hello from ${id}`), `instance ${id} did not run its own command: ${reply}`)
   }
 
@@ -165,12 +220,19 @@ createInterface({ input: process.stdin }).on('line', async (line) => {
   // served as the other's would open sessions that agent has never heard of.
   for (const id of ['gemini', 'goose']) {
     const sessions = await instances.withProviderInstance(id, 'acp', () => adapter.listSessions!({ limit: 10, offset: 0 } as never))
-    assert.deepEqual(sessions.map((session) => [session.sessionId, session.summary, session.provider]), [[`saved-${id}`, `${id} session`, 'acp']], `instance ${id} listed another agent's sessions`)
+    assert.deepEqual(
+      sessions.map((session) => [session.sessionId, session.summary, session.provider]),
+      [[`saved-${id}`, `${id} session`, 'acp']],
+      `instance ${id} listed another agent's sessions`,
+    )
     const history = await instances.withProviderInstance(id, 'acp', () => adapter.readAllMessages!(`saved-${id}`))
     assert.ok(JSON.stringify(history.messages).includes(`history of ${id}`), `instance ${id} did not replay its own history`)
   }
-  assert.deepEqual(await instances.withProviderInstance('acp', 'acp', () => adapter.listSessions!({ limit: 10, offset: 0 } as never)), [], 'the default agent advertises no listing and must list nothing')
-
+  assert.deepEqual(
+    await instances.withProviderInstance('acp', 'acp', () => adapter.listSessions!({ limit: 10, offset: 0 } as never)),
+    [],
+    'the default agent advertises no listing and must list nothing',
+  )
 
   // --- A caller that names no agent (the TUI) still reaches the right one.
   // Naming only `acp` lists every configured agent's sessions, each under its
@@ -178,27 +240,56 @@ createInterface({ input: process.stdin }).on('line', async (line) => {
   // that listed it.
   const reads = await import('../lib/sessionReads')
   const everyAgent = await reads.listViewSessions({ provider: 'acp', limit: 20, offset: 0 } as never)
-  assert.deepEqual(everyAgent.map((session) => [session.sessionId, session.providerInstanceId, session.providerDisplayName]).sort(),
-    [['saved-gemini', 'gemini', 'Gemini'], ['saved-goose', 'goose', 'Goose']], 'naming no agent did not list every agent\'s sessions')
+  assert.deepEqual(
+    everyAgent.map((session) => [session.sessionId, session.providerInstanceId, session.providerDisplayName]).sort(),
+    [
+      ['saved-gemini', 'gemini', 'Gemini'],
+      ['saved-goose', 'goose', 'Goose'],
+    ],
+    "naming no agent did not list every agent's sessions",
+  )
   const routed = await reads.listViewSessionMessageWindow('saved-goose', { limit: 10, offset: 0 } as never, 'acp')
   assert.ok(JSON.stringify(routed.messages).includes('history of goose'), 'a session was not read through the agent that listed it')
-  const routedTurn = await drain(await backend.streamViewSessionTurn({ sessionId: 'saved-gemini', provider: 'acp', signal: new AbortController().signal, body: { message: 'hi', cwd: dir } }))
+  const routedTurn = await drain(
+    await backend.streamViewSessionTurn({
+      sessionId: 'saved-gemini',
+      provider: 'acp',
+      signal: new AbortController().signal,
+      body: { message: 'hi', cwd: dir },
+    }),
+  )
   assert.ok(routedTurn.includes('hello from gemini'), `a session was not prompted through the agent that listed it: ${routedTurn}`)
   // An agent the caller did name is never overridden by what was remembered.
   // (Goose's saved session has no live turn, so this read can only come from an agent.)
-  const named = await instances.withProviderInstance('gemini', 'acp', () => reads.listViewSessionMessageWindow('saved-goose', { limit: 10, offset: 0 } as never, 'acp'))
+  const named = await instances.withProviderInstance('gemini', 'acp', () =>
+    reads.listViewSessionMessageWindow('saved-goose', { limit: 10, offset: 0 } as never, 'acp'),
+  )
   assert.ok(!JSON.stringify(named.messages).includes('history of goose'), 'a named agent was overridden by the remembered one')
   // A new chat started for an agent stays with it.
   const { createTuiSession } = await import('../lib/tui/service')
   const fresh = await createTuiSession({ provider: 'acp', cwd: dir, providerInstanceId: 'goose' })
   assert.equal(fresh.providerInstanceId, 'goose')
-  const freshTurn = await drain(await backend.streamViewSessionTurn({ sessionId: fresh.sessionId, provider: 'acp', signal: new AbortController().signal, body: { message: 'hi', cwd: dir } }))
+  const freshTurn = await drain(
+    await backend.streamViewSessionTurn({
+      sessionId: fresh.sessionId,
+      provider: 'acp',
+      signal: new AbortController().signal,
+      body: { message: 'hi', cwd: dir },
+    }),
+  )
   assert.ok(freshTurn.includes('hello from goose'), `a new chat did not go to the agent it was created for: ${freshTurn}`)
 
   // In the merged view a session the native adapter also lists is shown once, natively.
-  assert.deepEqual(reads.dropAcpDuplicates([
-    { sessionId: 'ses_1', provider: 'acp' }, { sessionId: 'ses_1', provider: 'opencode' }, { sessionId: 'only-acp', provider: 'acp' },
-  ]).map((session) => `${session.provider}:${session.sessionId}`), ['opencode:ses_1', 'acp:only-acp'])
+  assert.deepEqual(
+    reads
+      .dropAcpDuplicates([
+        { sessionId: 'ses_1', provider: 'acp' },
+        { sessionId: 'ses_1', provider: 'opencode' },
+        { sessionId: 'only-acp', provider: 'acp' },
+      ])
+      .map((session) => `${session.provider}:${session.sessionId}`),
+    ['opencode:ses_1', 'acp:only-acp'],
+  )
 
   // Choosing an ACP provider survives being saved and read back.
   const providerState = await import('../lib/providerState')
@@ -208,17 +299,28 @@ createInterface({ input: process.stdin }).on('line', async (line) => {
   // --- The TUI's instance picker: one row per further instance, the list
   // narrowed to the one picked, and the choice saved.
   const tui = await import('../lib/tui/service')
-  assert.deepEqual((await tui.readTuiProviderInstances()).choices.filter((choice) => choice.provider === 'acp'), [
-    { provider: 'acp', providerInstanceId: 'gemini', label: 'Gemini' }, { provider: 'acp', providerInstanceId: 'goose', label: 'Goose' },
-  ], 'the picker did not offer each configured agent')
-  assert.deepEqual((await tui.readTuiSessions('acp', 'goose')).map((session) => session.sessionId), ['saved-goose'], 'a picked agent did not narrow the list to its own sessions')
+  assert.deepEqual(
+    (await tui.readTuiProviderInstances()).choices.filter((choice) => choice.provider === 'acp'),
+    [
+      { provider: 'acp', providerInstanceId: 'gemini', label: 'Gemini' },
+      { provider: 'acp', providerInstanceId: 'goose', label: 'Goose' },
+    ],
+    'the picker did not offer each configured agent',
+  )
+  assert.deepEqual(
+    (await tui.readTuiSessions('acp', 'goose')).map((session) => session.sessionId),
+    ['saved-goose'],
+    'a picked agent did not narrow the list to its own sessions',
+  )
   await tui.writeTuiProvider('acp', 'goose')
   assert.equal((await tui.readTuiProviderInstances()).selected, 'goose', 'the picked agent was not saved')
   await tui.writeTuiProvider('acp')
   assert.equal((await tui.readTuiProviderInstances()).selected, null, 'the bare provider row did not clear the picked agent')
   // A row carries its instance, and a send honours it before any listing has
   // recorded the session (one just created, or whose pending id just changed).
-  const unlisted = await drain(await tui.streamTuiSessionTurn({ sessionId: 'never-listed', provider: 'acp', providerInstanceId: 'goose' } as never, { message: 'hi', cwd: dir }))
+  const unlisted = await drain(
+    await tui.streamTuiSessionTurn({ sessionId: 'never-listed', provider: 'acp', providerInstanceId: 'goose' } as never, { message: 'hi', cwd: dir }),
+  )
   assert.ok(unlisted.includes('hello from goose'), `a row's own instance was not used for its turn: ${unlisted}`)
   // The pairing is per provider: the same id under another provider is another session.
   const sessionInstances = await import('../lib/sessionInstances')
@@ -235,25 +337,42 @@ createInterface({ input: process.stdin }).on('line', async (line) => {
   const { readCoordinatorStaffing } = await import('../lib/coordinatorCapabilities')
   const { coordinatorInstanceLabel } = await import('../lib/coordinatorInteractiveState')
   const staffing = await readCoordinatorStaffing()
-  assert.deepEqual(staffing.filter((choice) => choice.provider === 'acp').map((choice) => choice.label), ['ACP agent', 'Gemini', 'Goose'])
+  assert.deepEqual(
+    staffing.filter((choice) => choice.provider === 'acp').map((choice) => choice.label),
+    ['ACP agent', 'Gemini', 'Goose'],
+  )
   const envCommand = process.env.BRUMBY_ACP_COMMAND
   delete process.env.BRUMBY_ACP_COMMAND
-  assert.deepEqual((await readCoordinatorStaffing()).filter((choice) => choice.provider === 'acp').map((choice) => choice.label), ['Gemini', 'Goose'], 'an agent with no command was offered for staffing')
+  assert.deepEqual(
+    (await readCoordinatorStaffing()).filter((choice) => choice.provider === 'acp').map((choice) => choice.label),
+    ['Gemini', 'Goose'],
+    'an agent with no command was offered for staffing',
+  )
   process.env.BRUMBY_ACP_COMMAND = envCommand
   assert.ok(!JSON.stringify(staffing).includes(agentPath), 'a staffing choice leaked its command')
 
   // Staffed by instance: the teammate is Goose, runs Goose's command, and is named as Goose.
-  const delegated = await coord.createExternalProtocolTask(lead, { assignTo: 'auto', requestedProvider: 'acp', requestedProviderInstanceId: 'goose', title: 'Inspect fixture', detail: 'Read-only review' })
+  const delegated = await coord.createExternalProtocolTask(lead, {
+    assignTo: 'auto',
+    requestedProvider: 'acp',
+    requestedProviderInstanceId: 'goose',
+    title: 'Inspect fixture',
+    detail: 'Read-only review',
+  })
   assert.equal(delegated.delegation?.provider, 'acp', 'the teammate was not staffed from the acp provider')
   const staffed = (await coord.readProtocolRun(lead.runId))!.agents.find((agent) => agent.id === delegated.delegation!.agentId)!
   assert.equal(staffed.providerInstanceId, 'goose')
-  assert.equal(coordinatorInstanceLabel(staffed, staffing), 'Goose', 'the roster cannot name the teammate\'s agent')
-  assert.equal(coordinatorInstanceLabel({ provider: 'acp', providerInstanceId: 'acp' }, staffing), null, 'a default instance already goes by its provider\'s name')
+  assert.equal(coordinatorInstanceLabel(staffed, staffing), 'Goose', "the roster cannot name the teammate's agent")
+  assert.equal(
+    coordinatorInstanceLabel({ provider: 'acp', providerInstanceId: 'acp' }, staffing),
+    null,
+    "a default instance already goes by its provider's name",
+  )
   const deadline = Date.now() + 30_000
   while (seen().length === before && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 50))
   const record = seen().at(-1)
   assert.ok(seen().length > before, 'the staffed teammate never ran a turn')
-  assert.equal(record.label, 'goose', 'the teammate ran another instance\'s command')
+  assert.equal(record.label, 'goose', "the teammate ran another instance's command")
   assert.deepEqual(record.servers, ['brumby'], 'the teammate was not handed the Coordinator MCP server')
   assert.ok(record.tools.includes('coord_complete_task') && record.tools.includes('coord_read_inbox'), 'the MCP server does not list the tool contract')
   assert.ok(!record.status.isError, `coord_status failed for the teammate: ${JSON.stringify(record.status)}`)
@@ -263,18 +382,31 @@ createInterface({ input: process.stdin }).on('line', async (line) => {
 
   // --- An agent that ignores its MCP server still gets in, through the shell
   // client, and is not asked about that client's own calls — only about those.
-  await instances.writeProviderInstancesFile({ version: 1, instances: [
-    { id: 'gemini', provider: 'acp', displayName: 'Gemini', executable: command('gemini') },
-    { id: 'goose', provider: 'acp', displayName: 'Goose', executable: command('goose') },
-    { id: 'asker', provider: 'acp', displayName: 'Asker', executable: command('asker') },
-  ] })
+  await instances.writeProviderInstancesFile({
+    version: 1,
+    instances: [
+      { id: 'gemini', provider: 'acp', displayName: 'Gemini', executable: command('gemini') },
+      { id: 'goose', provider: 'acp', displayName: 'Goose', executable: command('goose') },
+      { id: 'asker', provider: 'acp', displayName: 'Asker', executable: command('asker') },
+    ],
+  })
   const pool = await import('../lib/acpClientPool')
-  const askerTask = await coord.createExternalProtocolTask(lead, { assignTo: 'auto', requestedProvider: 'acp', requestedProviderInstanceId: 'asker', teammateName: 'asker', title: 'Ask first', detail: 'Read-only review' })
+  const askerTask = await coord.createExternalProtocolTask(lead, {
+    assignTo: 'auto',
+    requestedProvider: 'acp',
+    requestedProviderInstanceId: 'asker',
+    teammateName: 'asker',
+    title: 'Ask first',
+    detail: 'Read-only review',
+  })
   const askerId = askerTask.delegation!.agentId
   const askerSession = () => coord.readProtocolRun(lead.runId).then((snapshot) => snapshot!.agents.find((agent) => agent.id === askerId)!.sessionId)
   const askDeadline = Date.now() + 30_000
   let queued: ReturnType<typeof pool.acpPendingRequests> = []
-  while (queued.length === 0 && Date.now() < askDeadline) { await new Promise((resolve) => setTimeout(resolve, 50)); queued = pool.acpPendingRequests(await askerSession()) }
+  while (queued.length === 0 && Date.now() < askDeadline) {
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    queued = pool.acpPendingRequests(await askerSession())
+  }
   assert.equal(queued.length, 1, 'the chained command should be the one request waiting for a person')
   assert.ok(JSON.stringify(queued[0]!.params).includes('; echo extra'), 'the wrong request reached a person')
   pool.respondAcpPermissionDecision(await askerSession(), queued[0]!.id, 'reject')
@@ -282,7 +414,7 @@ createInterface({ input: process.stdin }).on('line', async (line) => {
   while (!askerRecord() && Date.now() < askDeadline) await new Promise((resolve) => setTimeout(resolve, 50))
   const asked = askerRecord()
   assert.ok(asked, 'the asking teammate never finished its turn')
-  assert.equal(asked.plain, 'yes', 'the session client\'s own call was not approved for the teammate')
+  assert.equal(asked.plain, 'yes', "the session client's own call was not approved for the teammate")
   assert.equal(asked.chained, 'no')
   assert.ok(String(asked.status).includes(askerId), `the shell client did not read the board as the teammate: ${asked.status}`)
   // It never reads its inbox or finishes its task. That is a turn, one nudge,
@@ -305,7 +437,12 @@ createInterface({ input: process.stdin }).on('line', async (line) => {
   const bindingFile = spawnSync('grep', ['-rl', token, bindings], { encoding: 'utf8' }).stdout.trim().split('\n').filter(Boolean)
   // One binding for the MCP server and one for the shell client, both private.
   // This failed once in many runs and not again; say what was on disk if it does.
-  if (bindingFile.length !== 2) console.error('binding files found:', spawnSync('find', [path.join(dir, '.brumby-data'), path.join(dir, 'coord-home'), '-type', 'f'], { encoding: 'utf8' }).stdout, token.slice(0, 6))
+  if (bindingFile.length !== 2)
+    console.error(
+      'binding files found:',
+      spawnSync('find', [path.join(dir, '.brumby-data'), path.join(dir, 'coord-home'), '-type', 'f'], { encoding: 'utf8' }).stdout,
+      token.slice(0, 6),
+    )
   assert.equal(bindingFile.length, 2, `the teammate credential should live in its two binding files only: ${bindingFile}`)
   for (const file of bindingFile) assert.equal(statSync(file).mode & 0o777, 0o600)
   assert.ok(!readFileSync(seenPath, 'utf8').includes(token), 'the credential reached the agent')

@@ -30,7 +30,10 @@ const liveStores = new Set<WeakRef<{ disposePlugin(id: string): void }>>()
 subscribePluginEnablement(() => {
   for (const reference of liveStores) {
     const store = reference.deref()
-    if (!store) { liveStores.delete(reference); continue }
+    if (!store) {
+      liveStores.delete(reference)
+      continue
+    }
     for (const id of readDisabledPlugins()) store.disposePlugin(id)
   }
 })
@@ -61,7 +64,11 @@ export function createPluginStateStore(options: { disposeDelayMs?: number } = {}
     if (instance.disposeTimer) clearTimeout(instance.disposeTimer)
     instances.delete(key)
     for (const cleanup of instance.cleanups) {
-      try { cleanup() } catch (error) { console.error('Plugin cleanup failed:', error) }
+      try {
+        cleanup()
+      } catch (error) {
+        console.error('Plugin cleanup failed:', error)
+      }
     }
     instance.cleanups.clear()
   }
@@ -71,7 +78,7 @@ export function createPluginStateStore(options: { disposeDelayMs?: number } = {}
       const instance = instances.get(keyOf(pluginId, instanceId))
       if (instance?.values.has(name)) return instance.values.get(name) as T
       const pending = restored.get(keyOf(pluginId, instanceId))
-      return pending?.has(name) ? pending.get(name) as T : initial
+      return pending?.has(name) ? (pending.get(name) as T) : initial
     },
     set(pluginId: string, instanceId: string, name: string, value: unknown): void {
       if (!isPluginEnabled(pluginId)) return
@@ -84,17 +91,25 @@ export function createPluginStateStore(options: { disposeDelayMs?: number } = {}
       if (!isPluginEnabled(pluginId)) return () => {}
       const instance = ensure(pluginId, instanceId)
       instance.listeners.add(listener)
-      return () => { instance.listeners.delete(listener) }
+      return () => {
+        instance.listeners.delete(listener)
+      }
     },
     /** Register work to undo when the instance is disposed. */
     onDispose(pluginId: string, instanceId: string, cleanup: () => void): () => void {
       if (!isPluginEnabled(pluginId)) {
-        try { cleanup() } catch (error) { console.error('Plugin cleanup failed:', error) }
+        try {
+          cleanup()
+        } catch (error) {
+          console.error('Plugin cleanup failed:', error)
+        }
         return () => {}
       }
       const instance = ensure(pluginId, instanceId)
       instance.cleanups.add(cleanup)
-      return () => { instance.cleanups.delete(cleanup) }
+      return () => {
+        instance.cleanups.delete(cleanup)
+      }
     },
     /** A mounted view holds its instance; the returned release lets it go. */
     hold(pluginId: string, instanceId: string): () => void {
@@ -102,7 +117,10 @@ export function createPluginStateStore(options: { disposeDelayMs?: number } = {}
       const key = keyOf(pluginId, instanceId)
       const instance = ensure(pluginId, instanceId)
       instance.holds += 1
-      if (instance.disposeTimer) { clearTimeout(instance.disposeTimer); instance.disposeTimer = null }
+      if (instance.disposeTimer) {
+        clearTimeout(instance.disposeTimer)
+        instance.disposeTimer = null
+      }
       let released = false
       return () => {
         if (released) return
@@ -131,7 +149,8 @@ export function createPluginStateStore(options: { disposeDelayMs?: number } = {}
     },
     /** Copy values only during an explicit layout relocation, never resource ownership. */
     copyOwner(from: string, to: string, onlyPluginId?: string): void {
-      const source = `${from}:`, destination = `${to}:`
+      const source = `${from}:`,
+        destination = `${to}:`
       const values = new Map<string, Map<string, unknown>>()
       for (const [key, instance] of instances) values.set(key, instance.values)
       for (const [key, pending] of restored) if (!values.has(key)) values.set(key, pending)
@@ -162,7 +181,10 @@ export function createPluginStateStore(options: { disposeDelayMs?: number } = {}
       restored.clear()
       const snapshot = decodePluginStateSnapshot(raw)
       for (const [pluginId, entry] of Object.entries(snapshot.plugins)) {
-        if (stateVersions[pluginId] !== entry.stateVersion) { retained[pluginId] = entry; continue }
+        if (stateVersions[pluginId] !== entry.stateVersion) {
+          retained[pluginId] = entry
+          continue
+        }
         for (const [instanceId, values] of Object.entries(entry.instances)) {
           restored.set(keyOf(pluginId, instanceId), new Map(Object.entries(values)))
         }
@@ -197,18 +219,27 @@ export function decodePluginStateSnapshot(raw: unknown): PluginStateSnapshot {
 export const pluginState = createPluginStateStore()
 
 /** React binding: `[value, setValue]` for one named value of one view instance. */
-export function useScopedPluginState<T>(store: PluginStateStore, pluginId: string, instanceId: string, name: string, initial: T): [T, (next: T | ((previous: T) => T)) => void] {
+export function useScopedPluginState<T>(
+  store: PluginStateStore,
+  pluginId: string,
+  instanceId: string,
+  name: string,
+  initial: T,
+): [T, (next: T | ((previous: T) => T)) => void] {
   const subscribe = useCallback((listener: () => void) => store.subscribe(pluginId, instanceId, listener), [store, pluginId, instanceId])
   // Defaults have React state semantics, including object and array literals.
   const defaultValue = useMemo(() => initial, [store, pluginId, instanceId, name])
   const read = () => store.get(pluginId, instanceId, name, defaultValue)
   const value = useSyncExternalStore(subscribe, read, read)
-  const set = useCallback((next: T | ((previous: T) => T)) => {
-    const previous = store.get(pluginId, instanceId, name, defaultValue)
-    store.set(pluginId, instanceId, name, typeof next === 'function' ? (next as (previous: T) => T)(previous) : next)
-    // `initial` is a default, not a dependency: a fresh literal per render must
-    // not rebuild the setter.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [store, pluginId, instanceId, name])
+  const set = useCallback(
+    (next: T | ((previous: T) => T)) => {
+      const previous = store.get(pluginId, instanceId, name, defaultValue)
+      store.set(pluginId, instanceId, name, typeof next === 'function' ? (next as (previous: T) => T)(previous) : next)
+      // `initial` is a default, not a dependency: a fresh literal per render must
+      // not rebuild the setter.
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    },
+    [store, pluginId, instanceId, name],
+  )
   return [value, set]
 }

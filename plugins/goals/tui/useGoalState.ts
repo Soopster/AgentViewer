@@ -1,13 +1,7 @@
 /** @jsxImportSource @opentui/react */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { type Session } from '../../../lib/types'
-import {
-  clearTuiSessionGoal,
-  patchTuiSessionGoal,
-  readTuiSessionGoal,
-  startTuiSessionGoal,
-  type TuiSessionGoal,
-} from '../../../tui/opentui/shell/sdkGoals'
+import { clearTuiSessionGoal, patchTuiSessionGoal, readTuiSessionGoal, startTuiSessionGoal, type TuiSessionGoal } from '../../../tui/opentui/shell/sdkGoals'
 import { sessionIdentityKey as sessionKey } from '../../../lib/sessionIdentity'
 
 /**
@@ -70,18 +64,23 @@ export function useSessionGoalState(session: Session | null, visible = true, sig
   // be followed.
   useEffect(() => {
     if (goal?.status !== 'active' || !key || (!visible && !dialogOpen) || signal?.aborted) return
-    const timer = setInterval(() => { void refresh() }, 4_000)
+    const timer = setInterval(() => {
+      void refresh()
+    }, 4_000)
     return () => clearInterval(timer)
   }, [goal?.status, key, refresh, visible, dialogOpen, signal])
 
-  const openDialog = useCallback((prefill?: string) => {
-    const draft = prefill?.trim() ?? ''
-    setObjective(draft || goal?.objective || '')
-    setBudget(goal?.tokenBudget ? String(goal.tokenBudget) : '')
-    setGoalFocus('objective')
-    setError(null)
-    setDialogOpen(true)
-  }, [goal])
+  const openDialog = useCallback(
+    (prefill?: string) => {
+      const draft = prefill?.trim() ?? ''
+      setObjective(draft || goal?.objective || '')
+      setBudget(goal?.tokenBudget ? String(goal.tokenBudget) : '')
+      setGoalFocus('objective')
+      setError(null)
+      setDialogOpen(true)
+    },
+    [goal],
+  )
 
   const closeDialog = useCallback(() => {
     if (busy) return
@@ -151,22 +150,25 @@ export function useSessionGoalState(session: Session | null, visible = true, sig
     }
   }, [budget, objective, signal])
 
-  const setStatus = useCallback(async (status: TuiSessionGoal['status']) => {
-    const current = sessionRef.current
-    if (!current) return
-    setBusy(true)
-    setError(null)
-    const requestedKey = keyRef.current
-    try {
-      const next = await patchTuiSessionGoal(current, { status })
-      if (signal?.aborted || keyRef.current !== requestedKey) return
-      if (next) setGoal(next)
-    } catch (err) {
-      if (!signal?.aborted && keyRef.current === requestedKey) setError(err instanceof Error ? err.message : 'Could not update the goal')
-    } finally {
-      if (!signal?.aborted && keyRef.current === requestedKey) setBusy(false)
-    }
-  }, [signal])
+  const setStatus = useCallback(
+    async (status: TuiSessionGoal['status']) => {
+      const current = sessionRef.current
+      if (!current) return
+      setBusy(true)
+      setError(null)
+      const requestedKey = keyRef.current
+      try {
+        const next = await patchTuiSessionGoal(current, { status })
+        if (signal?.aborted || keyRef.current !== requestedKey) return
+        if (next) setGoal(next)
+      } catch (err) {
+        if (!signal?.aborted && keyRef.current === requestedKey) setError(err instanceof Error ? err.message : 'Could not update the goal')
+      } finally {
+        if (!signal?.aborted && keyRef.current === requestedKey) setBusy(false)
+      }
+    },
+    [signal],
+  )
 
   const clear = useCallback(async () => {
     const current = sessionRef.current
@@ -187,10 +189,24 @@ export function useSessionGoalState(session: Session | null, visible = true, sig
   }, [signal])
 
   return {
-    goal, loading, error, setError,
-    dialogOpen, openDialog, closeDialog,
-    goalFocus, setGoalFocus,
-    objective, setObjective, budget, setBudget,
-    busy, start, save, setStatus, clear, refresh,
+    goal,
+    loading,
+    error,
+    setError,
+    dialogOpen,
+    openDialog,
+    closeDialog,
+    goalFocus,
+    setGoalFocus,
+    objective,
+    setObjective,
+    budget,
+    setBudget,
+    busy,
+    start,
+    save,
+    setStatus,
+    clear,
+    refresh,
   }
 }

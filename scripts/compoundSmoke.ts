@@ -26,9 +26,19 @@ const { manifest } = await import('../plugins/compound-engineering/manifest')
 // Vendored: 21 skills, regular files only, no scripts.
 const skills = compoundLibrary.list()
 assert.equal(skills.length, 21, String(skills))
-assert(compoundLibrary.skills().every(item => item.description.length > 10))
+assert(compoundLibrary.skills().every((item) => item.description.length > 10))
 assert.equal(compoundLibrary.version(), '3.40.0')
-const walk = (dir: string) => { for (const name of readdirSync(dir)) { const file = path.join(dir, name); const info = lstatSync(file); assert(!info.isSymbolicLink(), file); if (info.isDirectory()) { assert(name !== 'scripts', file); walk(file) } } }
+const walk = (dir: string) => {
+  for (const name of readdirSync(dir)) {
+    const file = path.join(dir, name)
+    const info = lstatSync(file)
+    assert(!info.isSymbolicLink(), file)
+    if (info.isDirectory()) {
+      assert(name !== 'scripts', file)
+      walk(file)
+    }
+  }
+}
 walk(compoundLibrary.libraryDir())
 assert.deepEqual({ ...manifest.blocks[0] }, { ...COMPOUND_BLOCK })
 assert.equal(COMPOUND_PACK.playbooks[0]!.name, 'ce-review')
@@ -42,12 +52,22 @@ assert('error' in parseCeCommand('/ce /lfg', skills)!)
 assert.equal(parseCeCommand('/cell', skills), null)
 
 // Documents.
-const plan = (units: string) => `---\ntitle: Albums - Plan\ntype: feat\ndate: 2026-12-06\nartifact_contract: ce-unified-plan/v1\nproduct_contract_source: ce-brainstorm\n---\n\n# Albums - Plan\n\n## Product Contract\n\n### Requirements\n\nR1. Albums exist.\nR2. Albums list.\n${units}`
+const plan = (units: string) =>
+  `---\ntitle: Albums - Plan\ntype: feat\ndate: 2026-12-06\nartifact_contract: ce-unified-plan/v1\nproduct_contract_source: ce-brainstorm\n---\n\n# Albums - Plan\n\n## Product Contract\n\n### Requirements\n\nR1. Albums exist.\nR2. Albums list.\n${units}`
 const unitText = `\n## Planning Contract\n\nKTD1. SQLite.\n\n## Implementation Units\n\n### U1. Store\n\n**Files:** \`src/store.ts\`\n\n### U2. List\n\n**Dependencies:** U1\n**Files:** \`src/list.ts\`\n\n\`\`\`\n### U9. not a unit\n\`\`\`\n\n## Verification Contract\n\nRun tests.\n`
 const parsed = parsePlan('docs/plans/a-plan.md', plan(unitText))
-assert.deepEqual(parsed.units.map(unit => [unit.id, unit.dependsOn, unit.files]), [['U1', [], ['src/store.ts']], ['U2', ['U1'], ['src/list.ts']]])
+assert.deepEqual(
+  parsed.units.map((unit) => [unit.id, unit.dependsOn, unit.files]),
+  [
+    ['U1', [], ['src/store.ts']],
+    ['U2', ['U1'], ['src/list.ts']],
+  ],
+)
 assert(parsed.requirements === 2 && parsed.decisions === 1 && parsed.ready && !parsePlan('a.md', plan('')).ready)
-const solution = parseSolution('docs/solutions/x/a.md', '---\ntitle: A\ndate: 2026-12-06\nmodule: m\nproblem_type: bug\ncomponent: c\nseverity: urgent\ntags: [one, two]\n---\n# A\n')
+const solution = parseSolution(
+  'docs/solutions/x/a.md',
+  '---\ntitle: A\ndate: 2026-12-06\nmodule: m\nproblem_type: bug\ncomponent: c\nseverity: urgent\ntags: [one, two]\n---\n# A\n',
+)
 assert.deepEqual(solution.tags, ['one', 'two'])
 assert(solution.issues.length === 1, String(solution.issues))
 assert.equal(frontmatterIssues('---\ntitle: a: b\n---\n').length, 1)
@@ -55,25 +75,39 @@ assert.equal(frontmatterIssues('---\ntitle: a: b\n---\n').length, 1)
 // A real repository.
 const repo = path.join(home, 'repo')
 mkdirSync(repo)
-const git = (...args: string[]) => { const result = spawnSync('git', ['-c', 'user.email=a@b', '-c', 'user.name=a', ...args], { cwd: repo, encoding: 'utf8' }); assert.equal(result.status, 0, result.stderr); return result.stdout.trim() }
-const write = (file: string, content: string) => { mkdirSync(path.dirname(path.join(repo, file)), { recursive: true }); writeFileSync(path.join(repo, file), content) }
+const git = (...args: string[]) => {
+  const result = spawnSync('git', ['-c', 'user.email=a@b', '-c', 'user.name=a', ...args], { cwd: repo, encoding: 'utf8' })
+  assert.equal(result.status, 0, result.stderr)
+  return result.stdout.trim()
+}
+const write = (file: string, content: string) => {
+  mkdirSync(path.dirname(path.join(repo, file)), { recursive: true })
+  writeFileSync(path.join(repo, file), content)
+}
 git('init', '-q', '-b', 'main')
 write('src/app.ts', 'export const a = 1\n')
-git('add', '-A'); git('commit', '-qm', 'one')
+git('add', '-A')
+git('commit', '-qm', 'one')
 
-const created = await actCompound(repo, { action: 'init' }) as { created: string[] }
+const created = (await actCompound(repo, { action: 'init' })) as { created: string[] }
 assert(created.created.includes(path.join('.compound-engineering', 'config.yaml')))
-assert.deepEqual((await actCompound(repo, { action: 'init' }) as { created: string[] }).created, [])
+assert.deepEqual(((await actCompound(repo, { action: 'init' })) as { created: string[] }).created, [])
 assert.equal(docsRoot(repo), 'docs')
 
 // docs_root is validated, never silently replaced.
 const config = '.compound-engineering/config.yaml'
-for (const bad of ['../out', '/tmp', '.', '.git/x']) { write(config, `docs_root: ${bad}\n`); assert.throws(() => docsRoot(repo), /must be a directory/, bad) }
+for (const bad of ['../out', '/tmp', '.', '.git/x']) {
+  write(config, `docs_root: ${bad}\n`)
+  assert.throws(() => docsRoot(repo), /must be a directory/, bad)
+}
 symlinkSync(home, path.join(repo, 'escape'))
-write(config, 'docs_root: escape/docs\n'); assert.throws(() => docsRoot(repo))
+write(config, 'docs_root: escape/docs\n')
+assert.throws(() => docsRoot(repo))
 rmSync(path.join(repo, 'escape'))
-write(config, 'docs_root: knowledge # here\n'); assert.equal(docsRoot(repo), 'knowledge')
-write(config, '# docs_root: nope\n'); assert.equal(docsRoot(repo), 'docs')
+write(config, 'docs_root: knowledge # here\n')
+assert.equal(docsRoot(repo), 'knowledge')
+write(config, '# docs_root: nope\n')
+assert.equal(docsRoot(repo), 'docs')
 
 // Artifact reads and writes stay in the artifact root and root documents.
 write('STRATEGY.md', '# Strategy\r\nbody\r\n')
@@ -89,7 +123,11 @@ await assert.rejects(actCompound(repo, { action: 'save', path: 'STRATEGY.md', co
 
 // The pipeline: every stage pauses without its evidence and passes with it.
 const session = 'claude:one'
-const send = async (message: string) => { const out = await expandCeCommand({ message, cwd: repo, session }); assert(out); return { out, id: contextPipelineId(out) } }
+const send = async (message: string) => {
+  const out = await expandCeCommand({ message, cwd: repo, session })
+  assert(out)
+  return { out, id: contextPipelineId(out) }
+}
 const first = await send('/ce /run photo albums')
 assert(first.out.startsWith('photo albums\n') && first.out.includes('ce-brainstorm/SKILL.md') && first.id)
 const id = first.id!
@@ -110,14 +148,16 @@ assert((await settle()).pipeline.status === 'paused')
 await send('/ce /continue')
 write(planPath, plan(unitText))
 assert((await settle()).pipeline.status === 'gate')
-assert.equal((await compoundTeamPlan(repo, planPath)).phases.map(phase => phase.tasks.map(task => task.key).join()).join('|'), 'u1|u2|verify')
+assert.equal((await compoundTeamPlan(repo, planPath)).phases.map((phase) => phase.tasks.map((task) => task.key).join()).join('|'), 'u1|u2|verify')
 
 // Work: no change pauses; a change goes straight to review.
 const working = await send('/ce /next')
 assert(working.out.includes(`mode:return-to-caller ${planPath}`))
 assert((await settle()).pipeline.status === 'paused')
 await send('/ce /continue')
-write('src/store.ts', 'export const store = 1\n'); git('add', '-A'); git('commit', '-qm', 'work')
+write('src/store.ts', 'export const store = 1\n')
+git('add', '-A')
+git('commit', '-qm', 'work')
 result = await settle()
 assert(result.follow && result.pipeline.stage === 'review', JSON.stringify(result.pipeline))
 
@@ -126,7 +166,15 @@ const reviewing = await send('/ce /continue')
 const reviewFile = reviewing.out.match(/JSON object to (\S+\.json)/)![1]!
 assert((await settle()).pipeline.status === 'paused')
 await send('/ce /continue')
-writeFileSync(reviewFile, JSON.stringify({ status: 'complete', verdict: 'Ready with fixes', findings: [{}], actionable_findings: [{ severity: 'P1', title: 't', file: 'src/store.ts', line: 1 }] }))
+writeFileSync(
+  reviewFile,
+  JSON.stringify({
+    status: 'complete',
+    verdict: 'Ready with fixes',
+    findings: [{}],
+    actionable_findings: [{ severity: 'P1', title: 't', file: 'src/store.ts', line: 1 }],
+  }),
+)
 result = await settle()
 assert(result.follow && result.pipeline.fixing)
 const fixing = await send('/ce /continue')
@@ -151,8 +199,25 @@ await actCompound(repo, { action: 'stop', pipeline: free.id! })
 assert.equal((await readCompound(repo, session)).pipeline?.id, id)
 
 // Ported helpers.
-const finding = { title: 'T', severity: 'P2', file: 'a.ts', line: 3, confidence: 50, autofix_class: 'manual', owner: 'human', requires_verification: false, pre_existing: false, first_evidence: 'e' }
-const reviewer = (name: string, extra: object = {}, patch: object = {}) => ({ reviewer: name, findings: [{ ...finding, ...patch }], residual_risks: [], testing_gaps: [], ...extra })
+const finding = {
+  title: 'T',
+  severity: 'P2',
+  file: 'a.ts',
+  line: 3,
+  confidence: 50,
+  autofix_class: 'manual',
+  owner: 'human',
+  requires_verification: false,
+  pre_existing: false,
+  first_evidence: 'e',
+}
+const reviewer = (name: string, extra: object = {}, patch: object = {}) => ({
+  reviewer: name,
+  findings: [{ ...finding, ...patch }],
+  residual_risks: [],
+  testing_gaps: [],
+  ...extra,
+})
 const kept = findingsMechanics([reviewer('correctness'), reviewer('adversarial-codex', { independence_verified: true })]) as any
 assert(kept.findings.length === 1 && kept.findings[0].confidence === 75 && kept.findings[0]['#'] === 1)
 assert.equal((findingsMechanics([reviewer('correctness'), reviewer('testing')]) as any).findings.length, 0, 'local reviewers do not corroborate')
@@ -160,14 +225,22 @@ assert.equal((findingsMechanics([reviewer('correctness', {}, { confidence: 100, 
 assert.equal(findingsMechanics({}).status, 'failed')
 
 const base = git('rev-parse', 'HEAD')
-write('db/migrate/1.rb', 'x\ny\n'); git('add', '-A'); git('commit', '-qm', 'migrate')
+write('db/migrate/1.rb', 'x\ny\n')
+git('add', '-A')
+git('commit', '-qm', 'migrate')
 const scope = reviewScope({ base, head: 'HEAD' }, repo) as any
-assert(scope.status === 'complete' && scope.exec_nontest_lines === 2 && scope.hard_block_classes.includes('migrations') && scope.declared_packs === null, JSON.stringify(scope))
+assert(
+  scope.status === 'complete' && scope.exec_nontest_lines === 2 && scope.hard_block_classes.includes('migrations') && scope.declared_packs === null,
+  JSON.stringify(scope),
+)
 assert.equal((reviewScope({ base: '--output=x' }, repo) as any).status, 'unknown')
 
 write('docs/solutions/bug/claims.md', '---\ntitle: x\n---\nSee `src/app.ts:1` and `src/gone.ts`, fixed in 1234abc. [no](missing.md) Learning #3\n')
 const claims = validateDocClaims(path.join(repo, 'docs/solutions/bug/claims.md'), repo)
-assert(claims.code === 1 && ['FLAG path `src/gone.ts`', 'FLAG sha 1234abc', 'FLAG link (missing.md)', 'FLAG scaffold'].every(flag => claims.output.includes(flag)), claims.output)
+assert(
+  claims.code === 1 && ['FLAG path `src/gone.ts`', 'FLAG sha 1234abc', 'FLAG link (missing.md)', 'FLAG scaffold'].every((flag) => claims.output.includes(flag)),
+  claims.output,
+)
 assert(!claims.output.includes('FLAG line'))
 
 // Through the real launcher.

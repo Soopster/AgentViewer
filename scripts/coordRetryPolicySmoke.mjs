@@ -20,7 +20,11 @@ async function attempt(action, payload, code, { alwaysFail = false, abort = fals
   }
   let error
   let result
-  try { result = await client.request(action, payload, 100, controller.signal) } catch (caught) { error = caught }
+  try {
+    result = await client.request(action, payload, 100, controller.signal)
+  } catch (caught) {
+    error = caught
+  }
   if (calls.length === 2) assert.deepEqual(calls[1], calls[0], `${action}: retry must preserve the full request`)
   return { calls: calls.length, result, error }
 }

@@ -6,4 +6,8 @@ import { PanelView } from '@/components/shell/sdkPanel'
 
 const SessionFilter = (props: WebPluginViewProps) => <PanelView {...props} panel="session-filter" />
 
-export const module: PluginViewModule<WebPluginView> = { apiVersion: PLUGIN_API_VERSION, pluginId: 'session-filter', views: { 'session-filter': SessionFilter } }
+export const module: PluginViewModule<WebPluginView> = {
+  apiVersion: PLUGIN_API_VERSION,
+  pluginId: 'session-filter',
+  views: { 'session-filter': SessionFilter },
+}

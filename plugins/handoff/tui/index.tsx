@@ -16,13 +16,27 @@ function HandoffSurface({ services, theme, syntaxStyle, width, height, placement
   useEffect(() => {
     if (!session) return undefined
     const controller = new AbortController()
-    handoff.bookmarkIds(session, controller.signal)
-      .then(ids => { if (!controller.signal.aborted) setBookmarkIds(new Set(ids)) })
-      .catch(() => { /* a brief without bookmarks is still a brief */ })
+    handoff
+      .bookmarkIds(session, controller.signal)
+      .then((ids) => {
+        if (!controller.signal.aborted) setBookmarkIds(new Set(ids))
+      })
+      .catch(() => {
+        /* a brief without bookmarks is still a brief */
+      })
     return () => controller.abort()
   }, [handoff, session?.provider, session?.sessionId])
   if (!syntaxStyle) return null
-  if (placement !== 'overlay' && !transcript?.detail) return <text fg={theme.dim}>{transcript?.status === 'gone' ? '  That session is no longer available.' : transcript?.status === 'error' ? '  Could not read the session.' : '  Loading…'}</text>
+  if (placement !== 'overlay' && !transcript?.detail)
+    return (
+      <text fg={theme.dim}>
+        {transcript?.status === 'gone'
+          ? '  That session is no longer available.'
+          : transcript?.status === 'error'
+            ? '  Could not read the session.'
+            : '  Loading…'}
+      </text>
+    )
   const notices = services.notices
   const clipboard = services.clipboard
   return (
@@ -40,7 +54,10 @@ function HandoffSurface({ services, theme, syntaxStyle, width, height, placement
       onDetach={detach}
       onKeyHandlerReady={registerKeys}
       onCopy={async (text) => {
-        if (!clipboard) { notices?.show('error', 'No clipboard in this host'); return }
+        if (!clipboard) {
+          notices?.show('error', 'No clipboard in this host')
+          return
+        }
         try {
           await clipboard.write(text)
           notices?.show('info', 'Copied handoff brief to clipboard')

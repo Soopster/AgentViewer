@@ -31,9 +31,12 @@ const known = new Map<string, Known>()
 
 const blocksOf = (row: Row | undefined): Block[] => {
   const content = row?.message?.content
-  return typeof content === 'string' ? [{ type: 'text', text: content }] : Array.isArray(content) ? content as Block[] : []
+  return typeof content === 'string' ? [{ type: 'text', text: content }] : Array.isArray(content) ? (content as Block[]) : []
 }
-const textOf = (row: Row | undefined) => blocksOf(row).map(block => block.text ?? '').join('')
+const textOf = (row: Row | undefined) =>
+  blocksOf(row)
+    .map((block) => block.text ?? '')
+    .join('')
 
 /** Whether an agent whose transcript is `rows` is still at work, and on what. */
 export function readWorkingSubagent(rows: readonly unknown[], now: number): { lastAt: number; activity: string } | null {
@@ -46,7 +49,7 @@ export function readWorkingSubagent(rows: readonly unknown[], now: number): { la
   } else if (textOf(last).startsWith('[Request interrupted')) return null
   for (let index = rows.length - 1; index >= 0; index--) {
     const row = rows[index] as Row
-    const tool = row.type === 'assistant' ? blocksOf(row).findLast(block => block.type === 'tool_use') : undefined
+    const tool = row.type === 'assistant' ? blocksOf(row).findLast((block) => block.type === 'tool_use') : undefined
     if (tool?.name) return { lastAt, activity: subagentActivityOfTool(tool.name, tool.input ?? {}) }
   }
   return { lastAt, activity: '' }
@@ -58,9 +61,11 @@ export function readWorkingSubagent(rows: readonly unknown[], now: number): { la
  */
 async function readTasks(sessionId: string, prompts: ReadonlyMap<string, string>, tasks: Map<string, Task>) {
   const { sessionStore } = claudeSessionOptions(sessionId)
-  const calls = sessionStore ? agentCallsOf(await getSessionMessages(sessionId, { sessionStore }) as Row[]) : await claudeBulkRead('agentCalls', { sessionId })
+  const calls = sessionStore
+    ? agentCallsOf((await getSessionMessages(sessionId, { sessionStore })) as Row[])
+    : await claudeBulkRead('agentCalls', { sessionId })
   for (const [id, prompt] of prompts) {
-    const call = calls.findLast(call => call.agentId === id) ?? calls.findLast(call => !call.agentId && call.prompt.trim() === prompt.trim())
+    const call = calls.findLast((call) => call.agentId === id) ?? calls.findLast((call) => !call.agentId && call.prompt.trim() === prompt.trim())
     // One that another agent started is not in this transcript.
     tasks.set(id, { type: call?.type ?? 'agent', description: call?.description ?? '' })
   }
@@ -69,21 +74,28 @@ async function readTasks(sessionId: string, prompts: ReadonlyMap<string, string>
 async function read(sessionId: string, entry: Known): Promise<StoredSubagent[]> {
   const now = Date.now()
   const ids = await listSubagents(sessionId, claudeSessionOptions(sessionId)).catch(() => [] as string[])
-  const candidates = ids.filter(id => !(now - (entry.finishedAt.get(id) ?? 0) < FINISHED_RECHECK_MS))
+  const candidates = ids.filter((id) => !(now - (entry.finishedAt.get(id) ?? 0) < FINISHED_RECHECK_MS))
   const prompts = new Map<string, string>()
-  const working = (await mapConcurrent(candidates, 4, async id => {
-    const rows = await getSubagentMessages(sessionId, id, claudeSessionOptions(sessionId)).catch(() => null)
-    const state = rows && readWorkingSubagent(rows, now)
-    if (!state) { if (rows?.length) entry.finishedAt.set(id, now); return null }
-    entry.finishedAt.delete(id)
-    if (!entry.tasks.has(id)) prompts.set(id, textOf(rows[0] as Row))
-    return { id, startedAt: (rows[0] as Row).timestamp ?? '', ...state }
-  })).filter(agent => agent !== null)
+  const working = (
+    await mapConcurrent(candidates, 4, async (id) => {
+      const rows = await getSubagentMessages(sessionId, id, claudeSessionOptions(sessionId)).catch(() => null)
+      const state = rows && readWorkingSubagent(rows, now)
+      if (!state) {
+        if (rows?.length) entry.finishedAt.set(id, now)
+        return null
+      }
+      entry.finishedAt.delete(id)
+      if (!entry.tasks.has(id)) prompts.set(id, textOf(rows[0] as Row))
+      return { id, startedAt: (rows[0] as Row).timestamp ?? '', ...state }
+    })
+  ).filter((agent) => agent !== null)
   if (prompts.size) await readTasks(sessionId, prompts, entry.tasks)
-  return working.sort((a, b) => a.startedAt.localeCompare(b.startedAt)).map(({ id, lastAt, activity }) => {
-    const task = entry.tasks.get(id)
-    return { id, type: task?.type ?? 'agent', activity: activity || task?.description || '', lastAt }
-  })
+  return working
+    .sort((a, b) => a.startedAt.localeCompare(b.startedAt))
+    .map(({ id, lastAt, activity }) => {
+      const task = entry.tasks.get(id)
+      return { id, type: task?.type ?? 'agent', activity: activity || task?.description || '', lastAt }
+    })
 }
 
 /** `scope` keeps accounts apart: session ids are only unique within one store. */
@@ -96,9 +108,11 @@ export async function readClaudeWorkingSubagents(sessionId: string, scope: strin
   if (entry.reading) return entry.reading
   if (performance.now() < entry.nextReadAt) return entry.answer
   const startedAt = performance.now()
-  entry.reading = read(sessionId, entry).then(answer => entry.answer = answer).finally(() => {
-    entry.reading = undefined
-    entry.nextReadAt = performance.now() + (performance.now() - startedAt) * COST_FACTOR
-  })
+  entry.reading = read(sessionId, entry)
+    .then((answer) => (entry.answer = answer))
+    .finally(() => {
+      entry.reading = undefined
+      entry.nextReadAt = performance.now() + (performance.now() - startedAt) * COST_FACTOR
+    })
   return entry.reading
 }

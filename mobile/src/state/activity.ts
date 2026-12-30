@@ -36,8 +36,11 @@ export async function refreshSessions(): Promise<void> {
     const answer = await clientFor(machine).json<{ sessions: Session[] }>('/api/sessions?provider=all&limit=200')
     if (activeMachine(machines.get()) !== machine) return
     // One that has not changed is kept, so nothing that shows it is drawn again.
-    const before = new Map(sessions?.map(session => [sessionKey(session), session]))
-    const next = answer.sessions.map(session => { const old = before.get(sessionKey(session)); return old && same(old, session) ? old : session })
+    const before = new Map(sessions?.map((session) => [sessionKey(session), session]))
+    const next = answer.sessions.map((session) => {
+      const old = before.get(sessionKey(session))
+      return old && same(old, session) ? old : session
+    })
     const unchanged = sessions?.length === next.length && next.every((session, at) => session === sessions[at])
     sessionList.set({ machine: machine.id, sessions: unchanged ? sessions : next, loading: false })
   } catch (error) {
@@ -76,14 +79,28 @@ function follow(machine: Machine): () => void {
       }
       activity.set({ machine: machine.id, connection: 'live', running })
       const keys = [...running.keys()].sort().join()
-      if (keys !== runningKeys) { runningKeys = keys; void refreshSessions() }
-      const waits = [...running].map(([key, asks]) => `${key}${asks.length > 0}`).sort().join()
-      if (waits !== told) { told = waits; phone?.refreshWidgets() }
+      if (keys !== runningKeys) {
+        runningKeys = keys
+        void refreshSessions()
+      }
+      const waits = [...running]
+        .map(([key, asks]) => `${key}${asks.length > 0}`)
+        .sort()
+        .join()
+      if (waits !== told) {
+        told = waits
+        phone?.refreshWidgets()
+      }
     },
   })
-  const timer = setInterval(() => { void refreshSessions() }, REFRESH_MS)
+  const timer = setInterval(() => {
+    void refreshSessions()
+  }, REFRESH_MS)
   void refreshSessions()
-  return () => { stop(); clearInterval(timer) }
+  return () => {
+    stop()
+    clearInterval(timer)
+  }
 }
 
 let following: { machine: Machine; stop: () => void } | null = null
@@ -102,5 +119,9 @@ function sync() {
 export function startActivity(): () => void {
   const unsubscribe = machines.subscribe(sync)
   sync()
-  return () => { unsubscribe(); following?.stop(); following = null }
+  return () => {
+    unsubscribe()
+    following?.stop()
+    following = null
+  }
 }

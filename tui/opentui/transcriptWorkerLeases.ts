@@ -11,9 +11,15 @@ export class TranscriptWorkerLeases {
   private leases = new Map<string, Lease>()
   private latest?: string
 
-  constructor(private budget: SessionCacheBudget, private trim: () => void, private delay = 15_000) {}
+  constructor(
+    private budget: SessionCacheBudget,
+    private trim: () => void,
+    private delay = 15_000,
+  ) {}
 
-  hasReader(key: string) { return this.leases.has(key) }
+  hasReader(key: string) {
+    return this.leases.has(key)
+  }
 
   // A cold page build allocates another full source graph. Give its
   // predecessor the same budget treatment as a switch to another reader.

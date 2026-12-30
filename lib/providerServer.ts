@@ -20,7 +20,9 @@ exit $code`
 export function spawnOwnedServer(command: string, args: string[], env: NodeJS.ProcessEnv): ChildProcess {
   if (process.platform === 'win32') return spawn(command, args, { env, stdio: ['ignore', 'pipe', 'pipe'] })
   return spawn('/bin/sh', ['-c', GUARD, 'brumby-server', command, ...args], {
-    env, detached: true, stdio: ['pipe', 'pipe', 'pipe'],
+    env,
+    detached: true,
+    stdio: ['pipe', 'pipe', 'pipe'],
   })
 }
 
@@ -35,7 +37,10 @@ export function createServerIdle(stop: () => void, idleMs = PROVIDER_SERVER_IDLE
   let open = 0
   let kept = false
   let timer: ReturnType<typeof setTimeout> | undefined
-  const cancel = () => { clearTimeout(timer); timer = undefined }
+  const cancel = () => {
+    clearTimeout(timer)
+    timer = undefined
+  }
   return {
     cancel,
     /** Marks one request as under way; call what it returns once it is answered. */
@@ -62,18 +67,33 @@ export function watchedFetch(idle: ReturnType<typeof createServerIdle>): typeof 
     const end = idle.begin(method !== 'GET' && method !== 'HEAD')
     try {
       const response = await fetch(input, init)
-      if (!response.body || !(response.headers.get('content-type') ?? '').includes('text/event-stream')) { end(); return response }
+      if (!response.body || !(response.headers.get('content-type') ?? '').includes('text/event-stream')) {
+        end()
+        return response
+      }
       const reader = response.body.getReader()
       const body = new ReadableStream<Uint8Array>({
         async pull(controller) {
           try {
             const { done, value } = await reader.read()
-            if (done) { end(); controller.close() } else controller.enqueue(value)
-          } catch (error) { end(); controller.error(error) }
+            if (done) {
+              end()
+              controller.close()
+            } else controller.enqueue(value)
+          } catch (error) {
+            end()
+            controller.error(error)
+          }
         },
-        cancel(reason) { end(); return reader.cancel(reason) },
+        cancel(reason) {
+          end()
+          return reader.cancel(reason)
+        },
       })
       return new Response(body, { status: response.status, statusText: response.statusText, headers: response.headers })
-    } catch (error) { end(); throw error }
+    } catch (error) {
+      end()
+      throw error
+    }
   }) as typeof fetch
 }

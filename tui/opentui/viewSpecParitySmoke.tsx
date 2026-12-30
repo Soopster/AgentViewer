@@ -35,23 +35,49 @@ mkdirSync(workdir)
 process.chdir(workdir)
 
 const session: Session = {
-  sessionId: 'view-parity', provider: 'claude', cwd: '/srv/parity', summary: 'View parity', lastModified: 1_600_000_000_000,
+  sessionId: 'view-parity',
+  provider: 'claude',
+  cwd: '/srv/parity',
+  summary: 'View parity',
+  lastModified: 1_600_000_000_000,
 }
 let n = 0
 const at = (minute: number) => `2020-09-13T12:${String(minute).padStart(2, '0')}:00.000Z`
 const message = (type: 'user' | 'assistant', content: unknown, minute: number): SessionMessage => ({
-  type, uuid: `parity-${n += 1}`, session_id: session.sessionId, parent_tool_use_id: null, timestamp: at(minute),
+  type,
+  uuid: `parity-${(n += 1)}`,
+  session_id: session.sessionId,
+  parent_tool_use_id: null,
+  timestamp: at(minute),
   message: { role: type, content } as SessionMessage['message'],
 })
 const rawMessages: SessionMessage[] = [
   message('user', 'Why does the pool **respawn** after a model change?', 0),
-  message('assistant', [
-    { type: 'thinking', thinking: 'The pool keys on cwd and effort. A model change is applied live.' },
-    { type: 'text', text: 'It does not respawn for a model change.\n\n- `setModel` is applied live\n- effort between named levels is live too\n\nOnly **cwd** and thinking transitions respawn.' },
-  ], 1),
+  message(
+    'assistant',
+    [
+      { type: 'thinking', thinking: 'The pool keys on cwd and effort. A model change is applied live.' },
+      {
+        type: 'text',
+        text: 'It does not respawn for a model change.\n\n- `setModel` is applied live\n- effort between named levels is live too\n\nOnly **cwd** and thinking transitions respawn.',
+      },
+    ],
+    1,
+  ),
   message('assistant', [{ type: 'tool_use', id: 'tool-1', name: 'Bash', input: { command: 'grep -n respawn lib/claudePool.ts' } }], 2),
   message('user', [{ type: 'tool_result', tool_use_id: 'tool-1', content: '120: respawn on cwd change\n188: respawn on thinking off' }], 2),
-  message('assistant', [{ type: 'tool_use', id: 'tool-2', name: 'Edit', input: { file_path: '/srv/parity/lib/claudePool.ts', old_string: 'const a = 1\n', new_string: 'const a = 2\n' } }], 3),
+  message(
+    'assistant',
+    [
+      {
+        type: 'tool_use',
+        id: 'tool-2',
+        name: 'Edit',
+        input: { file_path: '/srv/parity/lib/claudePool.ts', old_string: 'const a = 1\n', new_string: 'const a = 2\n' },
+      },
+    ],
+    3,
+  ),
   message('user', [{ type: 'tool_result', tool_use_id: 'tool-2', content: 'The file has been updated.' }], 3),
   message('assistant', 'Changed the constant. The pool now keeps its entry across a model switch.', 4),
   message('user', 'Thanks. Run the smoke?', 5),
@@ -61,30 +87,43 @@ const rawMessages: SessionMessage[] = [
 ]
 const threadedMessages = buildThreadedMessages(rawMessages)
 const transcriptCards = formatTranscriptCards(threadedMessages)
-const detail = { info: session, rawMessages, threadedMessages, transcriptCards,
-  transcriptCardsDensity: 'balanced' as const, transcriptCardsShowToolCalls: true, contextUsage: null }
+const detail = {
+  info: session,
+  rawMessages,
+  threadedMessages,
+  transcriptCards,
+  transcriptCardsDensity: 'balanced' as const,
+  transcriptCardsShowToolCalls: true,
+  contextUsage: null,
+}
 
 const specifier = 'bun:test'
-const { mock } = await import(specifier) as { mock: { module: (name: string, factory: () => unknown) => void } }
+const { mock } = (await import(specifier)) as { mock: { module: (name: string, factory: () => unknown) => void } }
 const client = await import('./sessionDetailWorkerClient')
-mock.module('./sessionDetailWorkerClient', () => ({ ...client,
+mock.module('./sessionDetailWorkerClient', () => ({
+  ...client,
   readTuiSessionsAsync: async () => [session],
   readTuiSessionDetailAsync: async () => detail,
   warmTranscriptAsync: async () => {},
 }))
 const metadata = await import('./metadataWorkerClient')
-mock.module('./metadataWorkerClient', () => ({ ...metadata,
-  readTuiSessionMetadataAsync: async () => ({ currentModel: null, contextUsage: null }),
-}))
+mock.module('./metadataWorkerClient', () => ({ ...metadata, readTuiSessionMetadataAsync: async () => ({ currentModel: null, contextUsage: null }) }))
 const service = await import('../../lib/tui/service')
-mock.module('../../lib/tui/service', () => ({ ...service,
-  readTuiProvider: async () => 'claude', readTuiTranscriptView: async () => view, writeTuiTranscriptView: async () => {},
-  readTuiSessions: async () => [session], readTuiSessionDetail: async () => detail,
+mock.module('../../lib/tui/service', () => ({
+  ...service,
+  readTuiProvider: async () => 'claude',
+  readTuiTranscriptView: async () => view,
+  writeTuiTranscriptView: async () => {},
+  readTuiSessions: async () => [session],
+  readTuiSessionDetail: async () => detail,
   readTuiSessionMetadata: async () => ({ models: [], currentModel: null, contextUsage: null }),
   readTuiRuntimeActivity: async () => ({ running: [], waiting: [], attention: [] }),
-  listTuiRunningSessions: async () => [], prewarmTuiSession: async () => {},
-  readTuiSlashCommands: async () => [], readTuiComposerOptions: async () => ({ agents: [], models: [] }),
-  readTuiSessionReaderState: async () => null, writeTuiSessionReaderState: async () => {},
+  listTuiRunningSessions: async () => [],
+  prewarmTuiSession: async () => {},
+  readTuiSlashCommands: async () => [],
+  readTuiComposerOptions: async () => ({ agents: [], models: [] }),
+  readTuiSessionReaderState: async () => null,
+  writeTuiSessionReaderState: async () => {},
 }))
 const { default: App, IDLE_TICKER_PHRASES } = await import('./App')
 const setup = await testRender(<App />, { width: 130, height: 44, kittyKeyboard: true })
@@ -103,23 +142,47 @@ const capture = () => {
   const spans = setup.captureSpans()
   const hex = (c: unknown) => {
     const value = c as { r: number; g: number; b: number; a: number } | null
-    return value ? [value.r, value.g, value.b, value.a].map((x) => Math.round(x * 255).toString(16).padStart(2, '0')).join('') : '-'
+    return value
+      ? [value.r, value.g, value.b, value.a]
+          .map((x) =>
+            Math.round(x * 255)
+              .toString(16)
+              .padStart(2, '0'),
+          )
+          .join('')
+      : '-'
   }
-  return chars.map((row, y) => tickerRow(row) ? '<ticker>' : JSON.stringify(
-    spans.lines[y]?.spans.map((span): Cell => ({ text: span.text, fg: hex(span.fg), bg: hex(span.bg), attributes: span.attributes ?? 0, width: span.width })) ?? [],
-  ))
+  return chars.map((row, y) =>
+    tickerRow(row)
+      ? '<ticker>'
+      : JSON.stringify(
+          spans.lines[y]?.spans.map((span): Cell => ({
+            text: span.text,
+            fg: hex(span.fg),
+            bg: hex(span.bg),
+            attributes: span.attributes ?? 0,
+            width: span.width,
+          })) ?? [],
+        ),
+  )
 }
 
 const frames: Record<string, string[]> = {}
 try {
   await settle(2500)
   frames.browse = capture()
-  act(() => { setup.mockInput.pressEnter() })
+  act(() => {
+    setup.mockInput.pressEnter()
+  })
   await settle(800)
   frames.reader = capture()
-  act(() => { setup.mockInput.pressKey('k') })
+  act(() => {
+    setup.mockInput.pressKey('k')
+  })
   await settle(400)
-  act(() => { setup.mockInput.pressKey('e') })
+  act(() => {
+    setup.mockInput.pressKey('e')
+  })
   await settle(600)
   frames.toggled = capture()
 } finally {
@@ -143,11 +206,13 @@ for (const [name, rows] of Object.entries(golden)) {
   const now = frames[name] ?? []
   for (let y = 0; y < Math.max(rows.length, now.length); y += 1) {
     if (rows[y] === now[y]) continue
-    const was = rows[y] === '<ticker>' || rows[y] === undefined ? [] : JSON.parse(rows[y]!) as Cell[]
-    const is = now[y] === '<ticker>' || now[y] === undefined ? [] : JSON.parse(now[y]!) as Cell[]
+    const was = rows[y] === '<ticker>' || rows[y] === undefined ? [] : (JSON.parse(rows[y]!) as Cell[])
+    const is = now[y] === '<ticker>' || now[y] === undefined ? [] : (JSON.parse(now[y]!) as Cell[])
     const at = was.findIndex((cell, i) => JSON.stringify(cell) !== JSON.stringify(is[i]))
     const index = at < 0 ? was.length : at
-    failures.push(`${view}/${name} row ${y}: ${was.map((c) => c.text).join('')}\n  span ${index} was ${JSON.stringify(was[index])}\n  span ${index} now ${JSON.stringify(is[index])}`)
+    failures.push(
+      `${view}/${name} row ${y}: ${was.map((c) => c.text).join('')}\n  span ${index} was ${JSON.stringify(was[index])}\n  span ${index} now ${JSON.stringify(is[index])}`,
+    )
   }
 }
 if (failures.length) {

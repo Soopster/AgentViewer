@@ -2,7 +2,8 @@
 import type { CeGate } from './types'
 
 export const CE_CONTEXT_TAG = 'compound_context'
-export const CE_USAGE = 'Usage: /ce <idea> to brainstorm it, /ce /<skill> [arguments] (e.g. /ce /plan, /ce /code-review, /ce /compound), /ce /run <idea> for the gated pipeline, /ce /next to approve and move on. The Compound Engineering panel lists every skill.'
+export const CE_USAGE =
+  'Usage: /ce <idea> to brainstorm it, /ce /<skill> [arguments] (e.g. /ce /plan, /ce /code-review, /ce /compound), /ce /run <idea> for the gated pipeline, /ce /next to approve and move on. The Compound Engineering panel lists every skill.'
 
 export type CeCommand =
   | { kind: 'skill'; skill: string; args: string }
@@ -29,12 +30,21 @@ export function parseCeCommand(message: string, skills: readonly string[]): CeCo
     return { kind: 'run', args, gates: gated ? ['brainstorm', 'plan'] : [] }
   }
   if (verb === 'next' || verb === 'continue' || verb === 'revise') return { kind: verb, args }
-  const skill = [verb, `ce-${verb}`].find(name => skills.includes(name))
+  const skill = [verb, `ce-${verb}`].find((name) => skills.includes(name))
   return skill ? { kind: 'skill', skill, args } : { error: `Compound Engineering has no skill "${verb.slice(0, 60)}". ${CE_USAGE}` }
 }
 
 /** The user's words stay first, so a session is titled after what they asked. */
-export function ceMessage(params: { head: string; skill: string; args: string; library: string; adapter: string; docs: string; pipeline: string | null; note?: string }): string {
+export function ceMessage(params: {
+  head: string
+  skill: string
+  args: string
+  library: string
+  adapter: string
+  docs: string
+  pipeline: string | null
+  note?: string
+}): string {
   return `${params.head}
 
 <${CE_CONTEXT_TAG} skill="${params.skill}"${params.pipeline ? ` pipeline="${params.pipeline}"` : ''}>

@@ -30,33 +30,50 @@ try {
   // Trailing whitespace on a line the caret will not be on, and no final newline.
   await writeFile(filePath, 'const a = 1   \nconst b = 2', 'utf8')
 
-  const setup = await testRenderWithSyntaxStyle(syntaxStyleDefinitions, (style) => { syntaxStyle = style; return (<EditorPopover
-      cwd={cwd}
-      initialPath={filePath}
-      theme={DARK_THEME}
-      width={110}
-      height={30}
-      syntaxStyle={syntaxStyle}
-      onClose={() => {}}
-      onKeyHandlerReady={(handler) => { handleKey = handler }}
-      onNotice={() => {}}
-      onClipboardRead={async () => ''}
-      onClipboardWrite={async () => {}}
-    />) },
+  const setup = await testRenderWithSyntaxStyle(
+    syntaxStyleDefinitions,
+    (style) => {
+      syntaxStyle = style
+      return (
+        <EditorPopover
+          cwd={cwd}
+          initialPath={filePath}
+          theme={DARK_THEME}
+          width={110}
+          height={30}
+          syntaxStyle={syntaxStyle}
+          onClose={() => {}}
+          onKeyHandlerReady={(handler) => {
+            handleKey = handler
+          }}
+          onNotice={() => {}}
+          onClipboardRead={async () => ''}
+          onClipboardWrite={async () => {}}
+        />
+      )
+    },
     { width: 110, height: 30 },
   )
 
   const settle = async (ms = 300) => {
-    await act(async () => { await new Promise((resolve) => setTimeout(resolve, ms)) })
-    await act(async () => { await setup.flush() })
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, ms))
+    })
+    await act(async () => {
+      await setup.flush()
+    })
   }
   const press = async (key: EditorKeyEvent) => {
-    await act(async () => { handleKey?.(key) })
+    await act(async () => {
+      handleKey?.(key)
+    })
     await settle(200)
   }
   const type = async (text: string) => {
     for (const character of text) {
-      await act(async () => { handleKey?.({ name: character, sequence: character } as EditorKeyEvent) })
+      await act(async () => {
+        handleKey?.({ name: character, sequence: character } as EditorKeyEvent)
+      })
     }
     await settle(200)
   }
@@ -94,8 +111,7 @@ try {
     await press({ name: 's', ctrl: true, sequence: '' } as EditorKeyEvent)
     await settle(600)
     const untouched = await readFile(filePath, 'utf8')
-    assert(untouched === 'const a = 1   \nconst b = 2',
-      `Saving with hygiene off rewrote the file: ${JSON.stringify(untouched)}`)
+    assert(untouched === 'const a = 1   \nconst b = 2', `Saving with hygiene off rewrote the file: ${JSON.stringify(untouched)}`)
 
     await runCommand('trim trailing', 'Toggle Trim Trailing White')
     await runCommand('final newline', 'Toggle Final Newline')
@@ -105,22 +121,19 @@ try {
     // through handleKey — handleKey sees them first and declines — so this has
     // to go through the real input path or nothing is typed at all.
     await press({ name: 'end', ctrl: true, sequence: '' } as EditorKeyEvent)
-    await act(async () => { setup.mockInput.typeText('3') })
+    await act(async () => {
+      setup.mockInput.typeText('3')
+    })
     await settle(400)
     const typedFrame = setup.captureCharFrame()
     assert(typedFrame.includes('const b = 23'), `The edit never reached the buffer:\n${typedFrame}`)
     await press({ name: 's', ctrl: true, sequence: '' } as EditorKeyEvent)
 
-    const cleaned = await waitForDisk(
-      (text) => text.endsWith('\n') && !text.includes('   \n'),
-      'the trimmed, newline-terminated file to reach disk',
-    )
-    assert(cleaned.startsWith('const a = 1\n'),
-      `Trailing whitespace was not trimmed on save: ${JSON.stringify(cleaned)}`)
+    const cleaned = await waitForDisk((text) => text.endsWith('\n') && !text.includes('   \n'), 'the trimmed, newline-terminated file to reach disk')
+    assert(cleaned.startsWith('const a = 1\n'), `Trailing whitespace was not trimmed on save: ${JSON.stringify(cleaned)}`)
     assert(cleaned.endsWith('3\n'), `The edit or the final newline was lost: ${JSON.stringify(cleaned)}`)
     // Exactly the two changes asked for, and nothing else.
-    assert(cleaned === 'const a = 1\nconst b = 23\n',
-      `Save hygiene changed more than it was asked to: ${JSON.stringify(cleaned)}`)
+    assert(cleaned === 'const a = 1\nconst b = 23\n', `Save hygiene changed more than it was asked to: ${JSON.stringify(cleaned)}`)
 
     // The buffer must now agree with the file, or the next save reports a
     // spurious disk conflict against text the editor itself wrote.
@@ -137,12 +150,10 @@ try {
     const afterHygienicSave = textOf()
     await press({ name: 'z', ctrl: true, sequence: '' } as EditorKeyEvent)
     await settle(300)
-    assert(textOf() !== afterHygienicSave,
-      `Undo did nothing after a save rewrote the buffer — the history was discarded: ${JSON.stringify(afterHygienicSave)}`)
+    assert(textOf() !== afterHygienicSave, `Undo did nothing after a save rewrote the buffer — the history was discarded: ${JSON.stringify(afterHygienicSave)}`)
     await press({ name: 'z', ctrl: true, shift: true, sequence: '' } as EditorKeyEvent)
     await settle(300)
-    assert(textOf() === afterHygienicSave,
-      `Redo did not restore the saved text: ${JSON.stringify(textOf())}`)
+    assert(textOf() === afterHygienicSave, `Redo did not restore the saved text: ${JSON.stringify(textOf())}`)
 
     // The buffer itself must hold the hygienic text, not merely the tab state:
     // `activeTab.content` is the buffer's content, an invariant the whole file
@@ -152,17 +163,14 @@ try {
     await runCommand('trim trailing', 'Toggle Trim Trailing White')
     await runCommand('final newline', 'Toggle Final Newline')
     await press({ name: 'end', ctrl: true, sequence: '' } as EditorKeyEvent)
-    await act(async () => { setup.mockInput.typeText('x') })
+    await act(async () => {
+      setup.mockInput.typeText('x')
+    })
     await settle(400)
     await press({ name: 's', ctrl: true, sequence: '' } as EditorKeyEvent)
-    const afterToggleOff = await waitForDisk(
-      (text) => text.includes('x'),
-      'the follow-up edit to be written with hygiene switched off',
-    )
-    assert(!afterToggleOff.includes('   \n'),
-      `The editor kept a stale pre-hygiene buffer and wrote it back: ${JSON.stringify(afterToggleOff)}`)
-    assert(afterToggleOff === 'const a = 1\nconst b = 23\nx',
-      `The buffer and the file disagreed after a hygienic save: ${JSON.stringify(afterToggleOff)}`)
+    const afterToggleOff = await waitForDisk((text) => text.includes('x'), 'the follow-up edit to be written with hygiene switched off')
+    assert(!afterToggleOff.includes('   \n'), `The editor kept a stale pre-hygiene buffer and wrote it back: ${JSON.stringify(afterToggleOff)}`)
+    assert(afterToggleOff === 'const a = 1\nconst b = 23\nx', `The buffer and the file disagreed after a hygienic save: ${JSON.stringify(afterToggleOff)}`)
 
     console.log('Editor save-hygiene on-disk smoke passed (off by default, trims and terminates when enabled)')
     // Let the editor's debounced passes finish before the renderer goes away:

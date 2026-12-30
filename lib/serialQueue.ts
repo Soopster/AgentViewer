@@ -11,7 +11,9 @@ export function createSerialQueue(): <T>(job: () => T | Promise<T>) => Promise<T
   return <T>(job: () => T | Promise<T>): Promise<T> => {
     const run = (tail ?? Promise.resolve()).then(() => job())
     // Settles before whoever awaits `run` resumes, so a loop of awaited jobs starts afresh each time.
-    const settle = () => { if (tail === settled) tail = null }
+    const settle = () => {
+      if (tail === settled) tail = null
+    }
     const settled = run.then(settle, settle)
     tail = settled
     return run

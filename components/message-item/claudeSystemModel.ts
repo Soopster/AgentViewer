@@ -15,19 +15,32 @@ function formatClaudeTimestamp(value: unknown): string | null {
 function claudeSystemErrorSummary(errorCode: string) {
   if (!errorCode) return ''
   switch (errorCode) {
-    case 'model_not_found': return 'Model not available — pick a different model'
-    case 'authentication_failed': return 'Authentication failed'
-    case 'oauth_org_not_allowed': return 'OAuth org not allowed'
-    case 'verification_required': return 'Account verification required'
-    case 'account_on_hold': return 'Account on hold'
-    case 'cloud_credential_error': return 'Cloud credential error'
-    case 'overloaded': return 'Overloaded — retry shortly'
-    case 'billing_error': return 'Billing error'
-    case 'rate_limit': return 'Rate limited'
-    case 'invalid_request': return 'Invalid request'
-    case 'server_error': return 'Server error'
-    case 'max_output_tokens': return 'Max output tokens reached'
-    default: return errorCode.replace(/_/g, ' ')
+    case 'model_not_found':
+      return 'Model not available — pick a different model'
+    case 'authentication_failed':
+      return 'Authentication failed'
+    case 'oauth_org_not_allowed':
+      return 'OAuth org not allowed'
+    case 'verification_required':
+      return 'Account verification required'
+    case 'account_on_hold':
+      return 'Account on hold'
+    case 'cloud_credential_error':
+      return 'Cloud credential error'
+    case 'overloaded':
+      return 'Overloaded — retry shortly'
+    case 'billing_error':
+      return 'Billing error'
+    case 'rate_limit':
+      return 'Rate limited'
+    case 'invalid_request':
+      return 'Invalid request'
+    case 'server_error':
+      return 'Server error'
+    case 'max_output_tokens':
+      return 'Max output tokens reached'
+    default:
+      return errorCode.replace(/_/g, ' ')
   }
 }
 
@@ -35,20 +48,34 @@ function claudeSystemContext(subtype: string, payload: SystemMessagePayload) {
   const content = typeof payload.content === 'string' ? payload.content : ''
   const stopReason = typeof payload.stop_reason === 'string' ? payload.stop_reason : ''
   const isRefusal = subtype === 'result' && stopReason === 'refusal'
-  const additionalContext = typeof payload.additionalContext === 'string' && payload.additionalContext.trim()
-    ? payload.additionalContext.trim()
-    : payload.hookSpecificOutput
-      && typeof payload.hookSpecificOutput === 'object'
-      && typeof (payload.hookSpecificOutput as Record<string, unknown>).additionalContext === 'string'
-    ? String((payload.hookSpecificOutput as Record<string, unknown>).additionalContext).trim()
-    : ''
+  const additionalContext =
+    typeof payload.additionalContext === 'string' && payload.additionalContext.trim()
+      ? payload.additionalContext.trim()
+      : payload.hookSpecificOutput &&
+          typeof payload.hookSpecificOutput === 'object' &&
+          typeof (payload.hookSpecificOutput as Record<string, unknown>).additionalContext === 'string'
+        ? String((payload.hookSpecificOutput as Record<string, unknown>).additionalContext).trim()
+        : ''
   const headerLabel = subtype.replace(/_/g, ' ')
   const errorCode = typeof payload.error === 'string' ? payload.error : ''
   const apiErrorStatus = typeof payload.api_error_status === 'number' ? payload.api_error_status : null
   const errorSummary = claudeSystemErrorSummary(errorCode)
   const runtimeCountText = formatClaudeRuntimeCounts(payload).join(' · ')
   const runtimeDetailBody = formatClaudeRuntimeDetailLines(payload).join('\n')
-  return { subtype, payload, content, stopReason, isRefusal, additionalContext, headerLabel, errorCode, apiErrorStatus, errorSummary, runtimeCountText, runtimeDetailBody }
+  return {
+    subtype,
+    payload,
+    content,
+    stopReason,
+    isRefusal,
+    additionalContext,
+    headerLabel,
+    errorCode,
+    apiErrorStatus,
+    errorSummary,
+    runtimeCountText,
+    runtimeDetailBody,
+  }
 }
 
 type ClaudeSystemContext = ReturnType<typeof claudeSystemContext>
@@ -56,7 +83,7 @@ type ClaudeSystemContext = ReturnType<typeof claudeSystemContext>
 function claudeSystemPreview(context: ClaudeSystemContext) {
   const { subtype, payload, content, isRefusal, apiErrorStatus, errorSummary, runtimeCountText } = context
 
-  const withRuntime = (value: string) => runtimeCountText ? `${value} · ${runtimeCountText}` : value
+  const withRuntime = (value: string) => (runtimeCountText ? `${value} · ${runtimeCountText}` : value)
   if (errorSummary) return apiErrorStatus ? `${errorSummary} (HTTP ${apiErrorStatus})` : errorSummary
   if (subtype === 'model_refusal_fallback') {
     const from = typeof payload.original_model === 'string' ? payload.original_model : '?'
@@ -79,19 +106,18 @@ function claudeSystemPreview(context: ClaudeSystemContext) {
   if (subtype === 'task_progress' && typeof payload.summary === 'string') return withRuntime(payload.summary)
   if (subtype === 'task_updated') {
     if (typeof payload.summary === 'string') return withRuntime(payload.summary)
-    const patch = payload.patch && typeof payload.patch === 'object' ? payload.patch as Record<string, unknown> : null
+    const patch = payload.patch && typeof payload.patch === 'object' ? (payload.patch as Record<string, unknown>) : null
     if (typeof patch?.description === 'string') return withRuntime(patch.description)
     if (typeof patch?.status === 'string') return withRuntime(`Task ${patch.status}`)
   }
   if (subtype === 'task_notification' && typeof payload.summary === 'string') return withRuntime(payload.summary)
   if (subtype === 'tool_progress' && typeof payload.tool_name === 'string') {
-    const retry = payload.subagent_retry && typeof payload.subagent_retry === 'object'
-      ? payload.subagent_retry as Record<string, unknown>
-      : null
-    const retryText = retry && typeof retry.attempt === 'number' && typeof retry.max_retries === 'number'
-      ? ` · retry ${retry.attempt}/${retry.max_retries}`
-      : ''
-    return withRuntime(`${payload.tool_name} · ${typeof payload.elapsed_time_seconds === 'number' ? `${payload.elapsed_time_seconds}s` : 'running'}${retryText}`)
+    const retry = payload.subagent_retry && typeof payload.subagent_retry === 'object' ? (payload.subagent_retry as Record<string, unknown>) : null
+    const retryText =
+      retry && typeof retry.attempt === 'number' && typeof retry.max_retries === 'number' ? ` · retry ${retry.attempt}/${retry.max_retries}` : ''
+    return withRuntime(
+      `${payload.tool_name} · ${typeof payload.elapsed_time_seconds === 'number' ? `${payload.elapsed_time_seconds}s` : 'running'}${retryText}`,
+    )
   }
   if (subtype === 'tool_use_summary' && typeof payload.summary === 'string') return withRuntime(payload.summary)
   if (subtype === 'status' && typeof payload.status === 'string') return withRuntime(payload.status)
@@ -102,8 +128,7 @@ function claudeSystemPreview(context: ClaudeSystemContext) {
   }
   if (subtype === 'hook_progress') {
     const hookName = typeof payload.hook_name === 'string' ? payload.hook_name : 'hook'
-    const output = typeof payload.output === 'string' && payload.output ? payload.output
-      : typeof payload.stdout === 'string' ? payload.stdout : ''
+    const output = typeof payload.output === 'string' && payload.output ? payload.output : typeof payload.stdout === 'string' ? payload.stdout : ''
     return withRuntime(output ? `${hookName} · ${output.replace(/\s+/g, ' ').trim().slice(0, 120)}` : hookName)
   }
   if (subtype === 'hook_response') {
@@ -118,9 +143,7 @@ function claudeSystemPreview(context: ClaudeSystemContext) {
     return withRuntime(`${count} memor${count === 1 ? 'y' : 'ies'}${mode ? ` · ${mode}` : ''}`)
   }
   if (subtype === 'rate_limit_event') {
-    const info = payload.rate_limit_info && typeof payload.rate_limit_info === 'object'
-      ? payload.rate_limit_info as Record<string, unknown>
-      : null
+    const info = payload.rate_limit_info && typeof payload.rate_limit_info === 'object' ? (payload.rate_limit_info as Record<string, unknown>) : null
     const status = typeof info?.status === 'string' ? info.status : 'updated'
     const utilization = typeof info?.utilization === 'number' ? ` · ${Math.round(info.utilization * 100)}%` : ''
     return `Rate limit ${status}${utilization}${typeof info?.overageEnabled === 'boolean' ? ` · extra usage ${info.overageEnabled ? 'enabled' : 'disabled'}` : ''}`
@@ -163,13 +186,9 @@ function claudeSystemPreview(context: ClaudeSystemContext) {
     if (status != null) parts.push(`HTTP ${status}`)
     // SDK 0.3.261: a first-byte timeout retries with error_status null, so
     // without this the card reads as a bare "attempt 1/1" with no cause.
-    const noResponse = payload.no_response && typeof payload.no_response === 'object'
-      ? payload.no_response as { waited_ms?: unknown }
-      : null
+    const noResponse = payload.no_response && typeof payload.no_response === 'object' ? (payload.no_response as { waited_ms?: unknown }) : null
     if (noResponse) {
-      parts.push(typeof noResponse.waited_ms === 'number'
-        ? `no response in ${(noResponse.waited_ms / 1000).toFixed(1)}s`
-        : 'no response')
+      parts.push(typeof noResponse.waited_ms === 'number' ? `no response in ${(noResponse.waited_ms / 1000).toFixed(1)}s` : 'no response')
     }
     return parts.length > 0 ? parts.join(' · ') : 'API retry'
   }
@@ -186,11 +205,7 @@ function claudeSystemPreview(context: ClaudeSystemContext) {
     const durationMs = typeof payload.duration_ms === 'number' ? payload.duration_ms : null
     const turns = typeof payload.num_turns === 'number' ? payload.num_turns : null
     const errors = Array.isArray(payload.errors) ? payload.errors : []
-    const head = isRefusal
-      ? 'Run refused'
-      : resultSubtype && resultSubtype !== 'success'
-      ? resultSubtype.replace(/_/g, ' ')
-      : 'Run completed'
+    const head = isRefusal ? 'Run refused' : resultSubtype && resultSubtype !== 'success' ? resultSubtype.replace(/_/g, ' ') : 'Run completed'
     const parts: string[] = [head]
     if (turns != null) parts.push(`${turns} turn${turns === 1 ? '' : 's'}`)
     if (durationMs != null) parts.push(`${(durationMs / 1000).toFixed(1)}s`)
@@ -205,7 +220,6 @@ function claudeSystemPreview(context: ClaudeSystemContext) {
     }
   }
   return withRuntime('Claude system event')
-
 }
 
 function claudeSystemBadges(context: ClaudeSystemContext) {
@@ -263,7 +277,6 @@ function claudeSystemBadges(context: ClaudeSystemContext) {
   nextBadges.push(...formatClaudeRuntimeCounts(payload))
   if (subtype === 'memory_recall' && typeof payload.mode === 'string') nextBadges.push(payload.mode)
   return [...new Set(nextBadges)]
-
 }
 
 function claudeSystemBody(context: ClaudeSystemContext) {
@@ -272,12 +285,10 @@ function claudeSystemBody(context: ClaudeSystemContext) {
   let main = ''
   if (subtype === 'task_notification') {
     main = content || (typeof payload.result === 'string' ? payload.result : '')
-  }
-  else if (subtype === 'task_progress') {
+  } else if (subtype === 'task_progress') {
     main = [content, typeof payload.last_tool_name === 'string' ? `Last tool: ${payload.last_tool_name}` : ''].filter(Boolean).join('\n')
-  }
-  else if (subtype === 'task_updated') {
-    const patch = payload.patch && typeof payload.patch === 'object' ? payload.patch as Record<string, unknown> : null
+  } else if (subtype === 'task_updated') {
+    const patch = payload.patch && typeof payload.patch === 'object' ? (payload.patch as Record<string, unknown>) : null
     const lines = [
       content,
       typeof patch?.description === 'string' ? `Description: ${patch.description}` : '',
@@ -286,18 +297,18 @@ function claudeSystemBody(context: ClaudeSystemContext) {
       typeof patch?.total_paused_ms === 'number' ? `Paused: ${(patch.total_paused_ms / 1000).toFixed(1)}s` : '',
     ].filter(Boolean)
     main = lines.join('\n')
-  }
-  else if (subtype === 'hook_started' || subtype === 'hook_progress' || subtype === 'hook_response') {
+  } else if (subtype === 'hook_started' || subtype === 'hook_progress' || subtype === 'hook_response') {
     main = [
       content,
       typeof payload.output === 'string' ? payload.output : '',
       typeof payload.stdout === 'string' ? payload.stdout : '',
       typeof payload.stderr === 'string' ? payload.stderr : '',
       additionalContext ? `Additional context:\n${additionalContext}` : '',
-    ].filter(Boolean).join('\n\n')
-  }
-  else if (subtype === 'memory_recall') {
-    const memories = Array.isArray(payload.memories) ? payload.memories as Array<Record<string, unknown>> : []
+    ]
+      .filter(Boolean)
+      .join('\n\n')
+  } else if (subtype === 'memory_recall') {
+    const memories = Array.isArray(payload.memories) ? (payload.memories as Array<Record<string, unknown>>) : []
     const lines = memories.map((m) => {
       const scope = typeof m.scope === 'string' ? m.scope : ''
       const path = typeof m.path === 'string' ? m.path : ''
@@ -306,11 +317,8 @@ function claudeSystemBody(context: ClaudeSystemContext) {
       return memContent ? `${header}\n${memContent}` : header
     })
     main = lines.join('\n\n')
-  }
-  else if (subtype === 'rate_limit_event') {
-    const info = payload.rate_limit_info && typeof payload.rate_limit_info === 'object'
-      ? payload.rate_limit_info as Record<string, unknown>
-      : null
+  } else if (subtype === 'rate_limit_event') {
+    const info = payload.rate_limit_info && typeof payload.rate_limit_info === 'object' ? (payload.rate_limit_info as Record<string, unknown>) : null
     const lines = [
       typeof info?.status === 'string' ? `Status: ${info.status}` : '',
       typeof info?.rateLimitType === 'string' ? `Limit: ${info.rateLimitType}` : '',
@@ -322,16 +330,12 @@ function claudeSystemBody(context: ClaudeSystemContext) {
       typeof info?.overageDisabledReason === 'string' ? `Overage disabled: ${info.overageDisabledReason}` : '',
     ].filter(Boolean)
     main = lines.join('\n')
-  }
-  else if (subtype === 'auth_status') {
-    const output = Array.isArray(payload.output)
-      ? payload.output.filter((entry): entry is string => typeof entry === 'string').join('\n')
-      : ''
+  } else if (subtype === 'auth_status') {
+    const output = Array.isArray(payload.output) ? payload.output.filter((entry): entry is string => typeof entry === 'string').join('\n') : ''
     main = [content, output, typeof payload.error === 'string' ? payload.error : ''].filter(Boolean).join('\n')
-  }
-  else if (subtype === 'files_persisted') {
-    const files = Array.isArray(payload.files) ? payload.files as Array<Record<string, unknown>> : []
-    const failed = Array.isArray(payload.failed) ? payload.failed as Array<Record<string, unknown>> : []
+  } else if (subtype === 'files_persisted') {
+    const files = Array.isArray(payload.files) ? (payload.files as Array<Record<string, unknown>>) : []
+    const failed = Array.isArray(payload.failed) ? (payload.failed as Array<Record<string, unknown>>) : []
     main = [
       ...files.map((file) => {
         const name = typeof file.filename === 'string' ? file.filename : 'file'
@@ -344,47 +348,38 @@ function claudeSystemBody(context: ClaudeSystemContext) {
         return `${name}: ${err}`
       }),
     ].join('\n')
-  }
-  else if (subtype === 'permission_denied') {
+  } else if (subtype === 'permission_denied') {
     main = [
       content,
       typeof payload.message === 'string' ? payload.message : '',
       typeof payload.decision_reason === 'string' ? `Reason: ${payload.decision_reason}` : '',
-    ].filter(Boolean).join('\n')
-  }
-  else if (subtype === 'plugin_install') {
+    ]
+      .filter(Boolean)
+      .join('\n')
+  } else if (subtype === 'plugin_install') {
     main = [content, typeof payload.error === 'string' ? payload.error : ''].filter(Boolean).join('\n')
-  }
-  else if (subtype === 'api_retry') {
-    const err = payload.error && typeof payload.error === 'object' ? payload.error as Record<string, unknown> : null
-    const noResponse = payload.no_response && typeof payload.no_response === 'object'
-      ? payload.no_response as { waited_ms?: unknown; retry_wait_ms?: unknown }
-      : null
+  } else if (subtype === 'api_retry') {
+    const err = payload.error && typeof payload.error === 'object' ? (payload.error as Record<string, unknown>) : null
+    const noResponse =
+      payload.no_response && typeof payload.no_response === 'object' ? (payload.no_response as { waited_ms?: unknown; retry_wait_ms?: unknown }) : null
     const resetsAt = usageLimitResetsAt(payload)
     const lines = [
       resetsAt !== null ? usageLimitWaitText(resetsAt) : '',
-      typeof payload.attempt === 'number' && typeof payload.max_retries === 'number'
-        ? `Attempt ${payload.attempt} of ${payload.max_retries}`
-        : '',
+      typeof payload.attempt === 'number' && typeof payload.max_retries === 'number' ? `Attempt ${payload.attempt} of ${payload.max_retries}` : '',
       typeof payload.retry_delay_ms === 'number' ? `Retry delay: ${(payload.retry_delay_ms / 1000).toFixed(1)}s` : '',
       typeof payload.error_status === 'number' ? `HTTP ${payload.error_status}` : '',
       typeof noResponse?.waited_ms === 'number'
-        ? `No response headers after ${(noResponse.waited_ms / 1000).toFixed(1)}s`
-          + (typeof noResponse.retry_wait_ms === 'number'
-            ? ` · retry waits ${(noResponse.retry_wait_ms / 1000).toFixed(1)}s`
-            : '')
+        ? `No response headers after ${(noResponse.waited_ms / 1000).toFixed(1)}s` +
+          (typeof noResponse.retry_wait_ms === 'number' ? ` · retry waits ${(noResponse.retry_wait_ms / 1000).toFixed(1)}s` : '')
         : '',
       typeof err?.message === 'string' ? err.message : '',
     ].filter(Boolean)
     main = lines.join('\n')
-  }
-  else if (subtype === 'session_state_changed') {
+  } else if (subtype === 'session_state_changed') {
     main = typeof payload.state === 'string' ? `state: ${payload.state}` : ''
-  }
-  else if (subtype === 'local_command_output') {
+  } else if (subtype === 'local_command_output') {
     main = content
-  }
-  else if (subtype === 'result') {
+  } else if (subtype === 'result') {
     const startupFailureHint = claudeStartupFailureHint(payload.startup_failure_reason)
     const errors = Array.isArray(payload.errors) ? payload.errors.filter((e): e is string => typeof e === 'string') : []
     const lines = [
@@ -402,59 +397,62 @@ function claudeSystemBody(context: ClaudeSystemContext) {
     main = content
   }
   return [main, runtimeDetailBody].filter(Boolean).join('\n\n')
-
 }
 
 function claudeSystemTone({ subtype, payload, errorCode, isRefusal }: ClaudeSystemContext) {
   const hookOutcome = typeof payload.outcome === 'string' ? payload.outcome : ''
-  const isHardError = errorCode === 'model_not_found'
-    || errorCode === 'authentication_failed'
-    || errorCode === 'oauth_org_not_allowed'
-    || errorCode === 'billing_error'
+  const isHardError =
+    errorCode === 'model_not_found' || errorCode === 'authentication_failed' || errorCode === 'oauth_org_not_allowed' || errorCode === 'billing_error'
   return isHardError
     ? 'var(--red)'
     : payload.level === 'warning' && subtype !== 'session_writes_lost'
-    ? 'var(--yellow)'
-    : subtype === 'hook_response' && (hookOutcome === 'error' || hookOutcome === 'cancelled')
-    ? 'var(--yellow)'
-    : subtype === 'compact_boundary'
-    ? 'var(--violet)'
-    : subtype.startsWith('task_')
-    ? 'var(--violet)'
-    : subtype.startsWith('hook_')
-    ? 'var(--cyan)'
-    : subtype === 'tool_progress' || subtype === 'tool_use_summary'
-    ? 'var(--cyan)'
-    : subtype === 'memory_recall'
-    ? 'var(--cyan)'
-    : subtype === 'rate_limit_event'
-    ? 'var(--yellow)'
-    : subtype === 'permission_denied'
-    ? 'var(--red)'
-    : subtype === 'prompt_suggestion'
-    ? 'var(--green)'
-    : subtype === 'api_retry'
-    ? 'var(--yellow)'
-    : subtype === 'session_state_changed'
-    ? 'var(--violet)'
-    : subtype === 'model_refusal_fallback'
-    ? 'var(--yellow)'
-    // A refusal with no fallback ends the turn — red, not the fallback's yellow.
-    : subtype === 'model_refusal_no_fallback'
-    ? 'var(--red)'
-    : subtype === 'session_writes_lost'
-    ? 'var(--red)'
-    : subtype === 'worker_shutting_down'
-    ? 'var(--yellow)'
-    : subtype === 'conversation_reset'
-    ? 'var(--violet)'
-    : subtype === 'informational'
-    ? (payload.level === 'suggestion' ? 'var(--green)' : payload.level === 'notice' ? 'var(--text-3)' : 'var(--cyan)')
-    : subtype === 'local_command_output'
-    ? 'var(--cyan)'
-    : subtype === 'result'
-    ? (isRefusal || (typeof payload.result_subtype === 'string' && payload.result_subtype !== 'success') ? 'var(--red)' : 'var(--green)')
-    : 'var(--text-3)'
+      ? 'var(--yellow)'
+      : subtype === 'hook_response' && (hookOutcome === 'error' || hookOutcome === 'cancelled')
+        ? 'var(--yellow)'
+        : subtype === 'compact_boundary'
+          ? 'var(--violet)'
+          : subtype.startsWith('task_')
+            ? 'var(--violet)'
+            : subtype.startsWith('hook_')
+              ? 'var(--cyan)'
+              : subtype === 'tool_progress' || subtype === 'tool_use_summary'
+                ? 'var(--cyan)'
+                : subtype === 'memory_recall'
+                  ? 'var(--cyan)'
+                  : subtype === 'rate_limit_event'
+                    ? 'var(--yellow)'
+                    : subtype === 'permission_denied'
+                      ? 'var(--red)'
+                      : subtype === 'prompt_suggestion'
+                        ? 'var(--green)'
+                        : subtype === 'api_retry'
+                          ? 'var(--yellow)'
+                          : subtype === 'session_state_changed'
+                            ? 'var(--violet)'
+                            : subtype === 'model_refusal_fallback'
+                              ? 'var(--yellow)'
+                              : // A refusal with no fallback ends the turn — red, not the fallback's yellow.
+                                subtype === 'model_refusal_no_fallback'
+                                ? 'var(--red)'
+                                : subtype === 'session_writes_lost'
+                                  ? 'var(--red)'
+                                  : subtype === 'worker_shutting_down'
+                                    ? 'var(--yellow)'
+                                    : subtype === 'conversation_reset'
+                                      ? 'var(--violet)'
+                                      : subtype === 'informational'
+                                        ? payload.level === 'suggestion'
+                                          ? 'var(--green)'
+                                          : payload.level === 'notice'
+                                            ? 'var(--text-3)'
+                                            : 'var(--cyan)'
+                                        : subtype === 'local_command_output'
+                                          ? 'var(--cyan)'
+                                          : subtype === 'result'
+                                            ? isRefusal || (typeof payload.result_subtype === 'string' && payload.result_subtype !== 'success')
+                                              ? 'var(--red)'
+                                              : 'var(--green)'
+                                            : 'var(--text-3)'
 }
 
 /** Interpret an SDK system event without depending on React or transcript composition. */

@@ -6,15 +6,28 @@ import path from 'node:path'
 import { WasmBridge } from '@wterm/core'
 import { PTY_SUPPORTED, spawnPty } from '../../lib/ptyBridge'
 
-if (!PTY_SUPPORTED) { console.log('Cell animation terminal smoke skipped: no PTY here'); process.exit(0) }
+if (!PTY_SUPPORTED) {
+  console.log('Cell animation terminal smoke skipped: no PTY here')
+  process.exit(0)
+}
 
 const COLUMNS = 40
 async function runUntil(stopAfterMs: number): Promise<{ final: string; seen: Set<string> }> {
   const term = await WasmBridge.load()
   term.init(COLUMNS, 10)
-  const row = (index: number) => Array.from({ length: COLUMNS }, (_, column) => String.fromCodePoint(term.getCell(index, column).char || 32)).join('').trimEnd()
+  const row = (index: number) =>
+    Array.from({ length: COLUMNS }, (_, column) => String.fromCodePoint(term.getCell(index, column).char || 32))
+      .join('')
+      .trimEnd()
   const env = { ...process.env, TERM: 'xterm-256color', COLORTERM: 'truecolor', STOP_AFTER_MS: String(stopAfterMs) }
-  const child = spawnPty({ exec: process.execPath, args: [path.join(import.meta.dirname, 'cellAnimationTerminalFixture.tsx')], cols: COLUMNS, rows: 10, cwd: process.cwd(), env })
+  const child = spawnPty({
+    exec: process.execPath,
+    args: [path.join(import.meta.dirname, 'cellAnimationTerminalFixture.tsx')],
+    cols: COLUMNS,
+    rows: 10,
+    cwd: process.cwd(),
+    env,
+  })
   const seen = new Set<string>()
   let final = ''
   child.stdout!.on('data', (chunk: Buffer) => {

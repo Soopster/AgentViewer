@@ -18,7 +18,7 @@ import { TRANSCRIPT_VIEWS } from '../viewSpec'
 process.chdir(mkdtempSync(path.join(tmpdir(), 'brumby-continuous-smoke-')))
 
 const bunTestSpecifier = 'bun:test'
-const { mock } = await import(bunTestSpecifier) as {
+const { mock } = (await import(bunTestSpecifier)) as {
   mock: { module(specifier: string, factory: () => unknown): void }
 }
 
@@ -30,13 +30,7 @@ const SESSION = {
   firstPrompt: 'Continuous transcript smoke',
   lastModified: 1_700_000_000_000,
 }
-const card = (
-  key: string,
-  role: 'user' | 'assistant',
-  label: string,
-  text: string,
-  category: TuiTranscriptCard['category'],
-): TuiTranscriptCard => ({
+const card = (key: string, role: 'user' | 'assistant', label: string, text: string, category: TuiTranscriptCard['category']): TuiTranscriptCard => ({
   key,
   role,
   provider: 'claude',
@@ -121,7 +115,9 @@ const fail = (message: string): never => {
 
 try {
   await settle(2500)
-  act(() => { setup.mockInput.pressEnter() })
+  act(() => {
+    setup.mockInput.pressEnter()
+  })
   await settle(600)
 
   const frame = setup.captureCharFrame()
@@ -188,8 +184,11 @@ try {
   const transcriptBottom = cardBox(TOOL.key)!.y + cardBox(TOOL.key)!.height
   // Columns too: the rail beside the transcript draws its own ▸.
   const { x: transcriptLeft, width: transcriptWidth } = cardBox(USER.key)!
-  const transcriptRegion = frame.split('\n').slice(transcriptTop, transcriptBottom)
-    .map((row) => row.slice(transcriptLeft, transcriptLeft + transcriptWidth)).join('\n')
+  const transcriptRegion = frame
+    .split('\n')
+    .slice(transcriptTop, transcriptBottom)
+    .map((row) => row.slice(transcriptLeft, transcriptLeft + transcriptWidth))
+    .join('\n')
   for (const marker of ['❯', '•', '▸']) {
     if (transcriptRegion.includes(marker)) {
       fail(`TRANSCRIPT painted a ${marker} marker; the rule is meant to be the only chrome`)
@@ -199,14 +198,20 @@ try {
   // ── the neighbouring stream-like view is unchanged ───────────────────────
   // TRANSCRIPT shares the stream render path with STREAM and CHAT, so it is one
   // prop away from silently redefining them for everyone already using them.
-  act(() => { setup.mockInput.pressKey('v') })
+  act(() => {
+    setup.mockInput.pressKey('v')
+  })
   await settle()
   // Steps come from the menu's own table, so a view added between them does not land here.
   for (let step = TRANSCRIPT_VIEWS.indexOf('transcript') - TRANSCRIPT_VIEWS.indexOf('chat'); step > 0; step--) {
-    act(() => { setup.mockInput.pressArrow('up') })
+    act(() => {
+      setup.mockInput.pressArrow('up')
+    })
     await settle(50)
   }
-  act(() => { setup.mockInput.pressEnter() })
+  act(() => {
+    setup.mockInput.pressEnter()
+  })
   await settle(400)
   const streamFrame = setup.captureCharFrame()
   if (!streamFrame.includes('Reading the pool now.')) fail('The neighbouring view did not render the transcript')

@@ -31,12 +31,38 @@ import yaml from 'react-syntax-highlighter/dist/esm/languages/prism/yaml'
 import type { ReactElement } from 'react'
 
 // Loaded only when Highlights lacks a lexer or WebAssembly is unavailable.
-for (const grammar of [bash, c, cpp, csharp, css, dart, scss, diff, docker, go, java, ini,
-  javascript, json, jsx, kotlin, markdown, markup, php, powershell, python, ruby, rust,
-  sql, swift, tsx, typescript, yaml]) refractor.register(grammar)
+for (const grammar of [
+  bash,
+  c,
+  cpp,
+  csharp,
+  css,
+  dart,
+  scss,
+  diff,
+  docker,
+  go,
+  java,
+  ini,
+  javascript,
+  json,
+  jsx,
+  kotlin,
+  markdown,
+  markup,
+  php,
+  powershell,
+  python,
+  ruby,
+  rust,
+  sql,
+  swift,
+  tsx,
+  typescript,
+  yaml,
+])
+  refractor.register(grammar)
 refractor.alias('bash', ['sh', 'zsh', 'shell'])
 refractor.alias('ini', 'toml')
 
-export const renderPrismHighlight = highlightFactory(refractor, {}) as (
-  props: Record<string, unknown>,
-) => ReactElement
+export const renderPrismHighlight = highlightFactory(refractor, {}) as (props: Record<string, unknown>) => ReactElement

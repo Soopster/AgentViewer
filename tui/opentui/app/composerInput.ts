@@ -3,19 +3,28 @@ import type { TextareaAction } from '@opentui/core'
 import type { ComposerPromptPart, QueuedComposerSend, ComposerDraftSnapshot } from './types'
 
 function isSendAttachmentList(value: unknown): value is SendAttachment[] {
-  return Array.isArray(value) && value.every((attachment) => attachment && typeof attachment === 'object'
-    && typeof (attachment as Partial<SendAttachment>).id === 'string'
-    && typeof (attachment as Partial<SendAttachment>).type === 'string')
+  return (
+    Array.isArray(value) &&
+    value.every(
+      (attachment) =>
+        attachment &&
+        typeof attachment === 'object' &&
+        typeof (attachment as Partial<SendAttachment>).id === 'string' &&
+        typeof (attachment as Partial<SendAttachment>).type === 'string',
+    )
+  )
 }
 function isComposerPromptPartList(value: unknown): value is ComposerPromptPart[] {
-  return Array.isArray(value) && value.every((part) => {
-    if (!part || typeof part !== 'object') return false
-    const candidate = part as Partial<ComposerPromptPart>
-    if (typeof candidate.id !== 'string' || typeof candidate.marker !== 'string') return false
-    if (candidate.kind === 'text') return typeof candidate.text === 'string'
-    return candidate.kind === 'attachment'
-      && Boolean(candidate.attachment && typeof candidate.attachment === 'object')
-  })
+  return (
+    Array.isArray(value) &&
+    value.every((part) => {
+      if (!part || typeof part !== 'object') return false
+      const candidate = part as Partial<ComposerPromptPart>
+      if (typeof candidate.id !== 'string' || typeof candidate.marker !== 'string') return false
+      if (candidate.kind === 'text') return typeof candidate.text === 'string'
+      return candidate.kind === 'attachment' && Boolean(candidate.attachment && typeof candidate.attachment === 'object')
+    })
+  )
 }
 export function isQueuedComposerSend(value: unknown): value is QueuedComposerSend {
   if (!value || typeof value !== 'object') return false
@@ -58,7 +67,9 @@ export function composerDraftLineCount(text: string, virtualLines: number | null
 }
 export function computeComposerDraftShape(text: string, dockWidth: number, windowWidth: number, virtualLines: number | null): ComposerDraftShape {
   // Count both wrap widths and logical lines without allocating a string per line.
-  let dock = 0, window = 0, logical = 0
+  let dock = 0,
+    window = 0,
+    logical = 0
   let start = 0
   const newline = text.indexOf('\n')
   let end = newline
@@ -73,12 +84,28 @@ export function computeComposerDraftShape(text: string, dockWidth: number, windo
   }
   const lines = text.length > 0 && virtualLines !== null ? Math.max(logical, virtualLines) : logical
   const firstLine = newline < 0 ? text : text.slice(0, newline)
-  return { lines, dock, window, slashLine: firstLine.startsWith('/') ? firstLine : '', shell: text.startsWith('!'), digits: text.length === 0 ? 0 : String(text.length).length, attachments: '' }
+  return {
+    lines,
+    dock,
+    window,
+    slashLine: firstLine.startsWith('/') ? firstLine : '',
+    shell: text.startsWith('!'),
+    digits: text.length === 0 ? 0 : String(text.length).length,
+    attachments: '',
+  }
 }
 export function sameComposerDraftShape(a: ComposerDraftShape | null, b: ComposerDraftShape): boolean {
-  return a !== null && a.lines === b.lines && a.dock === b.dock && a.window === b.window && a.shell === b.shell && a.digits === b.digits && a.attachments === b.attachments
+  return (
+    a !== null &&
+    a.lines === b.lines &&
+    a.dock === b.dock &&
+    a.window === b.window &&
+    a.shell === b.shell &&
+    a.digits === b.digits &&
+    a.attachments === b.attachments
+  )
 }
-export function detectMentionAtCursor(text: string, cursor: number): { start: number; query: string}  | null {
+export function detectMentionAtCursor(text: string, cursor: number): { start: number; query: string } | null {
   if (cursor <= 0) return null
   let i = cursor - 1
   // Only the @ and up to 60 following characters can form a mention.
@@ -96,13 +123,15 @@ export function detectMentionAtCursor(text: string, cursor: number): { start: nu
 }
 export function activeMentionAttachments(text: string, attachments: SendAttachment[]): SendAttachment[] {
   if (attachments.length === 0) return []
-  return attachments.filter((attachment) => (
+  return attachments.filter((attachment) =>
     attachment.type === 'blob' || attachment.type === 'image'
-      ? attachment.text ? text.includes(attachment.text) : true
+      ? attachment.text
+        ? text.includes(attachment.text)
+        : true
       : attachment.type === 'agent'
         ? Boolean(attachment.displayName && text.includes(`@${attachment.displayName}`))
-        : Boolean(attachment.path && text.includes(`@${attachment.path}`))
-  ))
+        : Boolean(attachment.path && text.includes(`@${attachment.path}`)),
+  )
 }
 export function pasteImageMimeType(mimeType: string | undefined): string | null {
   if (!mimeType) return null
@@ -110,15 +139,18 @@ export function pasteImageMimeType(mimeType: string | undefined): string | null 
   return normalized?.startsWith('image/') ? normalized : null
 }
 export function inferPastedImageMimeType(bytes: Uint8Array): string | null {
-  if (bytes.length >= 8
-    && bytes[0] === 0x89
-    && bytes[1] === 0x50
-    && bytes[2] === 0x4e
-    && bytes[3] === 0x47
-    && bytes[4] === 0x0d
-    && bytes[5] === 0x0a
-    && bytes[6] === 0x1a
-    && bytes[7] === 0x0a) return 'image/png'
+  if (
+    bytes.length >= 8 &&
+    bytes[0] === 0x89 &&
+    bytes[1] === 0x50 &&
+    bytes[2] === 0x4e &&
+    bytes[3] === 0x47 &&
+    bytes[4] === 0x0d &&
+    bytes[5] === 0x0a &&
+    bytes[6] === 0x1a &&
+    bytes[7] === 0x0a
+  )
+    return 'image/png'
   if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return 'image/jpeg'
   if (bytes.length >= 6) {
     const signature = String.fromCharCode(...bytes.subarray(0, 6))
@@ -136,9 +168,7 @@ export function pastedImageDisplayName(mimeType: string): string {
   return `pasted-image.${extension}`
 }
 export function imageAttachmentCount(attachments: SendAttachment[]): number {
-  return attachments.filter((attachment) => (
-    (attachment.type === 'blob' && attachment.mimeType?.startsWith('image/')) || attachment.type === 'image'
-  )).length
+  return attachments.filter((attachment) => (attachment.type === 'blob' && attachment.mimeType?.startsWith('image/')) || attachment.type === 'image').length
 }
 export function attachmentCountLabel(attachments: SendAttachment[]): string | null {
   if (attachments.length === 0) return null

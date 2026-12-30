@@ -9,16 +9,26 @@ import { packedLineCount, packedMarkdownLength } from './transcriptBodies'
 // Keep at most one unmeasured layout per projection. Each pane refines
 // its own copy so measurements never leak between windows.
 export type KeyLookup = Pick<ReadonlySet<string>, 'has'> & { hasCard?: (card: TuiTranscriptCard) => boolean }
-const initialHeights = new WeakMap<readonly TuiTranscriptCard[], {
-  expanded: KeyLookup; layout: string; index: RowHeightIndex
-}>()
+const initialHeights = new WeakMap<
+  readonly TuiTranscriptCard[],
+  {
+    expanded: KeyLookup
+    layout: string
+    index: RowHeightIndex
+  }
+>()
 
-export function estimateHeight(card: TuiTranscriptCard, expanded: boolean,
-  measuredHeights: ReadonlyMap<string, { expanded: boolean; height: number }>, rightPaneWidth: number, gap: number) {
+export function estimateHeight(
+  card: TuiTranscriptCard,
+  expanded: boolean,
+  measuredHeights: ReadonlyMap<string, { expanded: boolean; height: number }>,
+  rightPaneWidth: number,
+  gap: number,
+) {
   const measured = measuredHeights.get(card.key)
   if (measured && measured.expanded === expanded) return measured.height
   const summary = scrollbackSummary(card)
-  const lineCount = expanded ? summary?.lineCount ?? packedLineCount(card) ?? card.expandedLines.length : card.lines.length
+  const lineCount = expanded ? (summary?.lineCount ?? packedLineCount(card) ?? card.expandedLines.length) : card.lines.length
   const prose = expanded ? Math.ceil((summary?.chars ?? packedMarkdownLength(card) ?? card.markdownContent?.length ?? 0) / Math.max(rightPaneWidth - 8, 20)) : 0
   return 3 + gap + Math.max(lineCount, prose)
 }
@@ -49,8 +59,20 @@ type LayoutRequest = {
   previous: PageLayout | null
 }
 
-export function layoutTranscript({ cards, resident, prefixRows, measuredHeights, cardExpanded,
-  width, gap, expanded, policy, opened, folded, previous }: LayoutRequest) {
+export function layoutTranscript({
+  cards,
+  resident,
+  prefixRows,
+  measuredHeights,
+  cardExpanded,
+  width,
+  gap,
+  expanded,
+  policy,
+  opened,
+  folded,
+  previous,
+}: LayoutRequest) {
   const layout = `${width}:${gap}:${policy}`
   const heightAt = (index: number) => {
     const card = cards[index]!
@@ -60,10 +82,10 @@ export function layoutTranscript({ cards, resident, prefixRows, measuredHeights,
 
   const directory = resident && scrollbackPositions(cards)
   if (resident && directory?.unique) {
-    const rows = previous && previous.directory === directory && previous.policy === layout
-      && previous.opened === opened && previous.folded === folded
-      ? previous.rows.withPage(previous.range, resident, heightAt)
-      : new RowHeightIndex(cards.length, heightAt)
+    const rows =
+      previous && previous.directory === directory && previous.policy === layout && previous.opened === opened && previous.folded === folded
+        ? previous.rows.withPage(previous.range, resident, heightAt)
+        : new RowHeightIndex(cards.length, heightAt)
     return { rows, page: { directory, policy: layout, opened, folded, range: resident, rows } }
   }
 
@@ -79,10 +101,18 @@ export function layoutTranscript({ cards, resident, prefixRows, measuredHeights,
 
 // If a jump outruns delivery, keep painting hydrated rows. A compact
 // resident tail is complete even if the estimated overscan is larger.
-export function residentWindow(rowIndex: RowHeightIndex, maxCards: number, rowBudget: number,
-  followTail: boolean, readerWindowStart: number | null, resident?: ReaderWindow) {
-  const tailLimit = resident && resident.end === rowIndex.length && (followTail || readerWindowStart === null)
-    ? Math.min(maxCards, Math.max(1, resident.end - resident.start)) : maxCards
+export function residentWindow(
+  rowIndex: RowHeightIndex,
+  maxCards: number,
+  rowBudget: number,
+  followTail: boolean,
+  readerWindowStart: number | null,
+  resident?: ReaderWindow,
+) {
+  const tailLimit =
+    resident && resident.end === rowIndex.length && (followTail || readerWindowStart === null)
+      ? Math.min(maxCards, Math.max(1, resident.end - resident.start))
+      : maxCards
   let targetWindow = deriveRowReaderWindow(rowIndex, tailLimit, rowBudget, followTail, readerWindowStart)
   // A cold jump can outrun the worker. Only mount actual message bodies.
   const waitingForPage = !!resident && (targetWindow.start < resident.start || targetWindow.end > resident.end)
@@ -96,8 +126,7 @@ export function residentWindow(rowIndex: RowHeightIndex, maxCards: number, rowBu
 
 // During initial layout a tile may have only a few scrollable rows. Bound
 // the unconditional edge too, or the bottom also qualifies as the top.
-export function readerSlideDirection(top: number, maxScroll: number, motion: -1 | 0 | 1,
-  edgeRows: number, aheadRows: number) {
+export function readerSlideDirection(top: number, maxScroll: number, motion: -1 | 0 | 1, edgeRows: number, aheadRows: number) {
   if (maxScroll <= 0) return 0
   const limit = Math.floor(maxScroll / 3)
   const edge = Math.min(edgeRows, limit)

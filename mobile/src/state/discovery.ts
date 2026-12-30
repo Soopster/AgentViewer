@@ -13,7 +13,7 @@ export function startDiscovery(): () => void {
   let shown: string | null = null
   let at = 0
   const sync = () => {
-    const machine = settings.get().discoverable ? activeMachine(machines.get())?.id ?? '' : ''
+    const machine = settings.get().discoverable ? (activeMachine(machines.get())?.id ?? '') : ''
     if (machine === shown && (!machine || Date.now() - at < EVERY_MS)) return
     shown = machine
     at = Date.now()
@@ -21,5 +21,7 @@ export function startDiscovery(): () => void {
   }
   sync()
   const stops = [settings.subscribe(sync), machines.subscribe(sync), sessionList.subscribe(sync)]
-  return () => { for (const stop of stops) stop() }
+  return () => {
+    for (const stop of stops) stop()
+  }
 }

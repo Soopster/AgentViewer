@@ -19,7 +19,9 @@ import { Check, FileCode2, Plug, Send, Settings2, SplitSquareHorizontal, X } fro
 import { DEFAULT_IDE_BRIDGE_URL, type IdeBridgeStatus } from '@/lib/ideBridge'
 import type { IdeBridgeViewService, IdeBridgeLogEntry as IdeLogEntry } from '../../../lib/plugins/bridges'
 import type { WebPluginViewProps } from '../../../components/shell/pluginTypes'
-function ideShortPath(value: unknown): string { return typeof value === 'string' ? value.replace(/^file:\/\//, '') : '' }
+function ideShortPath(value: unknown): string {
+  return typeof value === 'string' ? value.replace(/^file:\/\//, '') : ''
+}
 
 const IdeDiffReviewOverlay = dynamic(() => import('./IdeDiffReviewOverlay'), { ssr: false })
 
@@ -182,16 +184,14 @@ export default function IdeBridgePanel({
       const entry = entries[i]
       if (entry.kind !== 'diff') continue
       if (entry.resolved || autoOpened.includes(entry.id)) break
-      setAutoOpened(current => current.includes(entry.id) ? current : [...current, entry.id])
+      setAutoOpened((current) => (current.includes(entry.id) ? current : [...current, entry.id]))
       setReviewingId(entry.id)
       break
     }
   }, [entries, reviewingId, autoOpened, setAutoOpened, setReviewingId])
 
   const reviewingEntry =
-    reviewingId != null
-      ? (entries.find((e) => e.id === reviewingId && e.kind === 'diff') as Extract<IdeLogEntry, { kind: 'diff' }> | undefined)
-      : undefined
+    reviewingId != null ? (entries.find((e) => e.id === reviewingId && e.kind === 'diff') as Extract<IdeLogEntry, { kind: 'diff' }> | undefined) : undefined
 
   const handleSend = useCallback(async () => {
     const text = draft.trim()
@@ -213,7 +213,9 @@ export default function IdeBridgePanel({
   const handleVerdict = useCallback(
     (entry: Extract<IdeLogEntry, { kind: 'diff' }>, behavior: 'accept' | 'reject') => {
       if (signal.aborted) return
-      void respondDiff(entry, behavior).catch(error => { if (!signal.aborted) setActionError(error instanceof Error ? error.message : 'Could not resolve IDE diff') })
+      void respondDiff(entry, behavior).catch((error) => {
+        if (!signal.aborted) setActionError(error instanceof Error ? error.message : 'Could not resolve IDE diff')
+      })
     },
     [respondDiff, signal],
   )
@@ -233,9 +235,7 @@ export default function IdeBridgePanel({
       <div style={headerStyle}>
         <Plug size={14} color={accentColor} />
         <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
-          <span style={{ fontFamily: "'IBM Plex Mono', monospace", fontSize: 11, fontWeight: 600, color: 'var(--text)' }}>
-            IDE bridge
-          </span>
+          <span style={{ fontFamily: "'IBM Plex Mono', monospace", fontSize: 11, fontWeight: 600, color: 'var(--text)' }}>IDE bridge</span>
           <span style={{ fontFamily: "'IBM Plex Mono', monospace", fontSize: 11, color: statusColor(status, claudeConnected) }}>
             {statusLabel(status, claudeConnected)} · {baseUrl.replace(/^https?:\/\//, '')}
           </span>
@@ -303,21 +303,28 @@ export default function IdeBridgePanel({
           />
         </span>
         <span style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
-          <span style={{ fontSize: 11.5, fontWeight: 600, color: routeComposer ? accentColor : 'var(--text)' }}>
-            Route composer through IDE
-          </span>
+          <span style={{ fontSize: 11.5, fontWeight: 600, color: routeComposer ? accentColor : 'var(--text)' }}>Route composer through IDE</span>
           <span style={{ fontSize: 11.5, color: 'var(--text-3)', lineHeight: 1.4 }}>
-            {routeComposer
-              ? 'Composer lines push as @file mentions into the live session'
-              : 'Main composer sends go to the active provider'}
+            {routeComposer ? 'Composer lines push as @file mentions into the live session' : 'Main composer sends go to the active provider'}
           </span>
         </span>
       </button>
 
       {configOpen && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 6, padding: '8px 10px', borderBottom: '1px solid var(--border)', background: 'var(--surface-2)' }}>
+        <div
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 6,
+            padding: '8px 10px',
+            borderBottom: '1px solid var(--border)',
+            background: 'var(--surface-2)',
+          }}
+        >
           <label style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
-            <span style={{ fontFamily: "'IBM Plex Mono', monospace", fontSize: 11, letterSpacing: '0.04em', color: 'var(--text-3)', textTransform: 'capitalize' }}>
+            <span
+              style={{ fontFamily: "'IBM Plex Mono', monospace", fontSize: 11, letterSpacing: '0.04em', color: 'var(--text-3)', textTransform: 'capitalize' }}
+            >
               IDE host control URL
             </span>
             <input
@@ -329,7 +336,9 @@ export default function IdeBridgePanel({
             />
           </label>
           <label style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
-            <span style={{ fontFamily: "'IBM Plex Mono', monospace", fontSize: 11, letterSpacing: '0.04em', color: 'var(--text-3)', textTransform: 'capitalize' }}>
+            <span
+              style={{ fontFamily: "'IBM Plex Mono', monospace", fontSize: 11, letterSpacing: '0.04em', color: 'var(--text-3)', textTransform: 'capitalize' }}
+            >
               Token (optional — BRUMBY_IDE_CONTROL_TOKEN)
             </span>
             <input
@@ -341,8 +350,7 @@ export default function IdeBridgePanel({
             />
           </label>
           <span style={{ fontSize: 10, color: 'var(--text-3)', lineHeight: 1.5 }}>
-            Run <code>bun run channels/brumby-ide.ts</code> in a terminal, then launch{' '}
-            <code>claude</code> in the same shell using the printed{' '}
+            Run <code>bun run channels/brumby-ide.ts</code> in a terminal, then launch <code>claude</code> in the same shell using the printed{' '}
             <code>CLAUDE_CODE_SSE_PORT</code> / <code>ENABLE_IDE_INTEGRATION</code> exports. It connects automatically.
           </span>
         </div>
@@ -351,19 +359,13 @@ export default function IdeBridgePanel({
       <div ref={logRef} style={{ flex: 1, minHeight: 160, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 8, padding: '10px' }}>
         {entries.length === 0 ? (
           <div style={{ margin: 'auto', textAlign: 'center', maxWidth: 300, color: 'var(--text-3)', fontSize: 11, lineHeight: 1.6 }}>
-            brumby is hosting a Claude Code IDE endpoint. Connect a <code>claude</code> session and its IDE tool
-            calls (file opens, diffs, diagnostics) appear here. Type <code>path/to/file.ts:10-20</code> below to push an
-            @mention into the session.
+            brumby is hosting a Claude Code IDE endpoint. Connect a <code>claude</code> session and its IDE tool calls (file opens, diffs, diagnostics) appear
+            here. Type <code>path/to/file.ts:10-20</code> below to push an @mention into the session.
           </div>
         ) : (
           entries.map((entry) => {
             if (entry.kind === 'lifecycle') {
-              const label =
-                entry.event === 'disconnected'
-                  ? 'claude disconnected'
-                  : entry.event === 'connected'
-                  ? 'claude connected'
-                  : 'session initialized'
+              const label = entry.event === 'disconnected' ? 'claude disconnected' : entry.event === 'connected' ? 'claude connected' : 'session initialized'
               return (
                 <div key={entry.id} style={{ textAlign: 'center', fontSize: 10, color: 'var(--text-3)', fontFamily: "'IBM Plex Mono', monospace" }}>
                   — {label} —
@@ -372,10 +374,7 @@ export default function IdeBridgePanel({
             }
 
             if (entry.kind === 'mention') {
-              const range =
-                entry.lineStart != null
-                  ? `:${entry.lineStart}${entry.lineEnd && entry.lineEnd !== entry.lineStart ? `-${entry.lineEnd}` : ''}`
-                  : ''
+              const range = entry.lineStart != null ? `:${entry.lineStart}${entry.lineEnd && entry.lineEnd !== entry.lineStart ? `-${entry.lineEnd}` : ''}` : ''
               return (
                 <div key={entry.id} style={{ display: 'flex', justifyContent: 'flex-end' }}>
                   <div
@@ -392,7 +391,8 @@ export default function IdeBridgePanel({
                       wordBreak: 'break-all',
                     }}
                   >
-                    @{ideShortPath(entry.filePath)}{range}
+                    @{ideShortPath(entry.filePath)}
+                    {range}
                   </div>
                 </div>
               )
@@ -402,14 +402,8 @@ export default function IdeBridgePanel({
               const summary = toolSummary(entry.name, entry.arguments)
               return (
                 <div key={entry.id} style={{ display: 'flex', alignItems: 'baseline', gap: 7, fontSize: 11 }}>
-                  <span style={{ fontFamily: "'IBM Plex Mono', monospace", fontWeight: 600, color: accentColor, flexShrink: 0 }}>
-                    {entry.name}
-                  </span>
-                  {summary && (
-                    <span style={{ color: 'var(--text-2)', fontFamily: "'IBM Plex Mono', monospace", wordBreak: 'break-all' }}>
-                      {summary}
-                    </span>
-                  )}
+                  <span style={{ fontFamily: "'IBM Plex Mono', monospace", fontWeight: 600, color: accentColor, flexShrink: 0 }}>{entry.name}</span>
+                  {summary && <span style={{ color: 'var(--text-2)', fontFamily: "'IBM Plex Mono', monospace", wordBreak: 'break-all' }}>{summary}</span>}
                 </div>
               )
             }
@@ -432,49 +426,36 @@ export default function IdeBridgePanel({
               >
                 <div style={{ display: 'flex', alignItems: 'baseline', gap: 6 }}>
                   <FileCode2 size={12} color={accentColor} />
-                  <span style={{ fontFamily: "'IBM Plex Mono', monospace", fontSize: 11, fontWeight: 600, color: accentColor }}>
-                    {entry.request.tab_name}
-                  </span>
+                  <span style={{ fontFamily: "'IBM Plex Mono', monospace", fontSize: 11, fontWeight: 600, color: accentColor }}>{entry.request.tab_name}</span>
                   <span style={{ fontSize: 10, color: 'var(--text-3)' }}>proposes a change</span>
                 </div>
                 <div style={{ fontSize: 11, color: 'var(--text-2)', fontFamily: "'IBM Plex Mono', monospace", wordBreak: 'break-all' }}>
                   {ideShortPath(entry.request.new_file_path)} · {lineCount} line{lineCount === 1 ? '' : 's'}
                 </div>
                 {resolved ? (
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 11, color: resolved === 'accept' ? 'rgba(45,212,160,0.9)' : 'rgba(248,113,113,0.85)' }}>
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 5,
+                      fontSize: 11,
+                      color: resolved === 'accept' ? 'rgba(45,212,160,0.9)' : 'rgba(248,113,113,0.85)',
+                    }}
+                  >
                     <Check size={12} />
                     {resolved === 'accept' ? 'Accepted — FILE_SAVED' : 'Rejected — DIFF_REJECTED'}
                   </div>
                 ) : (
                   <>
-                  <button
-                    type="button"
-                    className="brumby-hover-control"
-                    onClick={() => setReviewingId(entry.id)}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      gap: 6,
-                      padding: '6px 0',
-                      borderRadius: 6,
-                      border: `1px solid ${accentBorder}`,
-                      background: accentBg,
-                      color: accentColor,
-                      fontSize: 11,
-                      fontWeight: 600,
-                      cursor: 'pointer',
-                    }}
-                  >
-                    <SplitSquareHorizontal size={13} /> Review changes
-                  </button>
-                  <div style={{ display: 'flex', gap: 6 }}>
                     <button
                       type="button"
                       className="brumby-hover-control"
-                      onClick={() => handleVerdict(entry, 'accept')}
+                      onClick={() => setReviewingId(entry.id)}
                       style={{
-                        flex: 1,
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: 6,
                         padding: '6px 0',
                         borderRadius: 6,
                         border: `1px solid ${accentBorder}`,
@@ -485,27 +466,46 @@ export default function IdeBridgePanel({
                         cursor: 'pointer',
                       }}
                     >
-                      Accept
+                      <SplitSquareHorizontal size={13} /> Review changes
                     </button>
-                    <button
-                      type="button"
-                      className="brumby-hover-control"
-                      onClick={() => handleVerdict(entry, 'reject')}
-                      style={{
-                        flex: 1,
-                        padding: '6px 0',
-                        borderRadius: 6,
-                        border: '1px solid var(--border-2)',
-                        background: 'var(--surface)',
-                        color: 'var(--text-2)',
-                        fontSize: 11,
-                        fontWeight: 600,
-                        cursor: 'pointer',
-                      }}
-                    >
-                      Reject
-                    </button>
-                  </div>
+                    <div style={{ display: 'flex', gap: 6 }}>
+                      <button
+                        type="button"
+                        className="brumby-hover-control"
+                        onClick={() => handleVerdict(entry, 'accept')}
+                        style={{
+                          flex: 1,
+                          padding: '6px 0',
+                          borderRadius: 6,
+                          border: `1px solid ${accentBorder}`,
+                          background: accentBg,
+                          color: accentColor,
+                          fontSize: 11,
+                          fontWeight: 600,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        Accept
+                      </button>
+                      <button
+                        type="button"
+                        className="brumby-hover-control"
+                        onClick={() => handleVerdict(entry, 'reject')}
+                        style={{
+                          flex: 1,
+                          padding: '6px 0',
+                          borderRadius: 6,
+                          border: '1px solid var(--border-2)',
+                          background: 'var(--surface)',
+                          color: 'var(--text-2)',
+                          fontSize: 11,
+                          fontWeight: 600,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        Reject
+                      </button>
+                    </div>
                   </>
                 )}
                 <span style={{ fontSize: 11, color: 'var(--text-3)', fontFamily: "'IBM Plex Mono', monospace" }}>
@@ -518,21 +518,47 @@ export default function IdeBridgePanel({
       </div>
 
       {(actionError || sendError) && (
-        <div style={{ padding: '6px 10px', fontSize: 11, color: 'rgba(248,113,113,0.85)', borderTop: '1px solid var(--border)', display: 'flex', alignItems: 'center', gap: 8 }}>
-          <span role="alert" style={{ flex: 1 }}>{actionError || sendError}</span>
-          <button type="button" className="brumby-hover-control" onClick={() => { setActionError(null); setSendError(null) }} style={{ ...iconButtonStyle, width: 18, height: 18 }} aria-label="Dismiss error">
+        <div
+          style={{
+            padding: '6px 10px',
+            fontSize: 11,
+            color: 'rgba(248,113,113,0.85)',
+            borderTop: '1px solid var(--border)',
+            display: 'flex',
+            alignItems: 'center',
+            gap: 8,
+          }}
+        >
+          <span role="alert" style={{ flex: 1 }}>
+            {actionError || sendError}
+          </span>
+          <button
+            type="button"
+            className="brumby-hover-control"
+            onClick={() => {
+              setActionError(null)
+              setSendError(null)
+            }}
+            style={{ ...iconButtonStyle, width: 18, height: 18 }}
+            aria-label="Dismiss error"
+          >
             <X size={12} />
           </button>
         </div>
       )}
 
       <div style={{ display: 'flex', gap: 6, padding: '8px 10px', borderTop: '1px solid var(--border)', background: 'var(--surface-2)' }}>
-        <label htmlFor="ide-bridge-message" style={{ alignSelf: 'center', fontSize: 10, color: 'var(--text-3)' }}>Mention</label>
+        <label htmlFor="ide-bridge-message" style={{ alignSelf: 'center', fontSize: 10, color: 'var(--text-3)' }}>
+          Mention
+        </label>
         <textarea
           id="ide-bridge-message"
           ref={draftRef}
           value={draft}
-          onChange={(event) => { draftVersion.current++; setDraft(event.target.value) }}
+          onChange={(event) => {
+            draftVersion.current++
+            setDraft(event.target.value)
+          }}
           onKeyDown={onDraftKeyDown}
           placeholder="@mention a file — path/to/file.ts:10-20"
           rows={1}
@@ -586,7 +612,9 @@ export default function IdeBridgePanel({
             handleVerdict(reviewingEntry, behavior)
             setReviewingId(null)
           }}
-          onClose={() => { if (!signal.aborted) setReviewingId(null) }}
+          onClose={() => {
+            if (!signal.aborted) setReviewingId(null)
+          }}
           onSendComment={onSendComment}
         />
       ) : null}

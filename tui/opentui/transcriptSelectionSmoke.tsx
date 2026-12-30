@@ -2,23 +2,20 @@
 import React from 'react'
 import assert from 'node:assert/strict'
 import { CardSelectionVariants } from './cardSelectionVariants'
-import {
-  selectTranscriptCardVariants,
-  terminalSelectionCopyDestination,
-  type TranscriptCardSelectionVariants,
-} from './App'
+import { selectTranscriptCardVariants, terminalSelectionCopyDestination, type TranscriptCardSelectionVariants } from './App'
 import { shouldCenterTranscriptCard, transcriptCursorScrollTargetKey, usesAgentCardPresentation } from './app/transcriptRows'
 import type { TuiTranscriptCard } from '../format'
 
 let elementsCreated = 0
 function makeVariants(count: number): TranscriptCardSelectionVariants[] {
-  return Array.from({ length: count }, (_, index) => new CardSelectionVariants(
-    `card-${index}`,
-    (hasCursor, isSelected) => {
-      elementsCreated++
-      return <box id={`${hasCursor ? 'focused' : isSelected ? 'selected' : 'idle'}-${index}`} />
-    },
-  ))
+  return Array.from(
+    { length: count },
+    (_, index) =>
+      new CardSelectionVariants(`card-${index}`, (hasCursor, isSelected) => {
+        elementsCreated++
+        return <box id={`${hasCursor ? 'focused' : isSelected ? 'selected' : 'idle'}-${index}`} />
+      }),
+  )
 }
 
 function changedReferences(before: React.ReactNode[], after: React.ReactNode[]): number {
@@ -125,36 +122,44 @@ if (transcriptCursorScrollTargetKey('card:one', null, true) !== null) {
   throw new Error('Ordinary tail-follow unexpectedly requested an outer card reveal')
 }
 
-if (terminalSelectionCopyDestination({
-  isDragging: true,
-  nativeOscEnabled: false,
-  osc52Supported: false,
-  windowsClipboard: true,
-}) !== 'none') {
+if (
+  terminalSelectionCopyDestination({
+    isDragging: true,
+    nativeOscEnabled: false,
+    osc52Supported: false,
+    windowsClipboard: true,
+  }) !== 'none'
+) {
   throw new Error('Windows transcript selection tried to copy an intermediate drag range')
 }
-if (terminalSelectionCopyDestination({
-  isDragging: false,
-  nativeOscEnabled: false,
-  osc52Supported: false,
-  windowsClipboard: true,
-}) !== 'host') {
+if (
+  terminalSelectionCopyDestination({
+    isDragging: false,
+    nativeOscEnabled: false,
+    osc52Supported: false,
+    windowsClipboard: true,
+  }) !== 'host'
+) {
   throw new Error('Windows transcript selection did not fall back to the host clipboard after mouse-up')
 }
-if (terminalSelectionCopyDestination({
-  isDragging: false,
-  nativeOscEnabled: true,
-  osc52Supported: true,
-  windowsClipboard: false,
-}) !== 'osc52') {
+if (
+  terminalSelectionCopyDestination({
+    isDragging: false,
+    nativeOscEnabled: true,
+    osc52Supported: true,
+    windowsClipboard: false,
+  }) !== 'osc52'
+) {
   throw new Error('Non-Windows transcript selection lost its OSC 52 clipboard path')
 }
-if (terminalSelectionCopyDestination({
-  isDragging: false,
-  nativeOscEnabled: true,
-  osc52Supported: false,
-  windowsClipboard: true,
-}) !== 'host') {
+if (
+  terminalSelectionCopyDestination({
+    isDragging: false,
+    nativeOscEnabled: true,
+    osc52Supported: false,
+    windowsClipboard: true,
+  }) !== 'host'
+) {
   throw new Error('WSL transcript selection did not use the Windows clipboard bridge when OSC 52 is unavailable')
 }
 

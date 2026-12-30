@@ -69,7 +69,11 @@ registerExtraTreeSitterParsers()
 startTuiMetricsLogger()
 
 if (PERF_LOG) {
-  try { mkdirSync(dirname(PERF_LOG_PATH), { recursive: true }) } catch { /* logging is best-effort */ }
+  try {
+    mkdirSync(dirname(PERF_LOG_PATH), { recursive: true })
+  } catch {
+    /* logging is best-effort */
+  }
 }
 
 export default function OpenTuiApp({ startupCommand }: { startupCommand?: string } = {}) {
@@ -80,17 +84,53 @@ export default function OpenTuiApp({ startupCommand }: { startupCommand?: string
   const space = controller.activeSpace()
   const workspace = controller.activeWorkspace()
   useEffect(() => {
-    const save = () => { try { controller.flush() } catch { /* leave previous generation intact */ } }
+    const save = () => {
+      try {
+        controller.flush()
+      } catch {
+        /* leave previous generation intact */
+      }
+    }
     process.on('exit', save)
-    return () => { process.off('exit', save); save() }
+    return () => {
+      process.off('exit', save)
+      save()
+    }
   }, [controller])
   const { width, height } = useTerminalDimensions()
   const welcomeKey = useRef<((key: { name: string; sequence: string; ctrl: boolean; shift: boolean }) => boolean) | null>(null)
-  useKeyboard(key => { if (!workspace) { if (welcomeKey.current?.(key)) key.preventDefault(); key.stopPropagation() } })
+  useKeyboard((key) => {
+    if (!workspace) {
+      if (welcomeKey.current?.(key)) key.preventDefault()
+      key.stopPropagation()
+    }
+  })
   const [view] = useState(() => <WorkspaceSelection pendingStartupCommand={pendingStartupCommand} />)
-  const contextValue = useMemo(() => space && workspace ? { controller, runtime: controller.runtime(workspace), space } : null, [controller, workspace, space])
-  if (!space || !workspace || !contextValue) return <box width={width} height={height}><WelcomeMouseHover /><SpacesManager controller={controller} theme={LIGHT_THEME} width={width} height={height} onClose={() => {}} onKeyHandlerReady={handler => { welcomeKey.current = handler }} /></box>
-  return <KeptWorkspaces id={workspace.id} value={contextValue}>{view}</KeptWorkspaces>
+  const contextValue = useMemo(
+    () => (space && workspace ? { controller, runtime: controller.runtime(workspace), space } : null),
+    [controller, workspace, space],
+  )
+  if (!space || !workspace || !contextValue)
+    return (
+      <box width={width} height={height}>
+        <WelcomeMouseHover />
+        <SpacesManager
+          controller={controller}
+          theme={LIGHT_THEME}
+          width={width}
+          height={height}
+          onClose={() => {}}
+          onKeyHandlerReady={(handler) => {
+            welcomeKey.current = handler
+          }}
+        />
+      </box>
+    )
+  return (
+    <KeptWorkspaces id={workspace.id} value={contextValue}>
+      {view}
+    </KeptWorkspaces>
+  )
 }
 
 function WelcomeMouseHover() {
@@ -108,11 +148,20 @@ function WorkspaceSelection({ pendingStartupCommand }: { pendingStartupCommand: 
   const [attention, setWindowAttention] = useEngineeringWorkspaceState<Map<string, WindowAttention>>('windowAttention', () => new Map())
   const committed = useRef<WindowBadges>(new Map())
   const badges = windowBadgeSnapshot(attention, committed.current)
-  useLayoutEffect(() => { committed.current = badges }, [badges])
-  return <WorkspaceView pendingStartupCommand={pendingStartupCommand}
-    selectedSessionKey={selectedSessionKey} setSelectedSessionKeyState={setSelectedSessionKeyState}
-    composerPaneTargetKey={composerPaneTargetKey} setComposerPaneTargetKey={setComposerPaneTargetKey}
-    windowAttention={badges} setWindowAttention={setWindowAttention} />
+  useLayoutEffect(() => {
+    committed.current = badges
+  }, [badges])
+  return (
+    <WorkspaceView
+      pendingStartupCommand={pendingStartupCommand}
+      selectedSessionKey={selectedSessionKey}
+      setSelectedSessionKeyState={setSelectedSessionKeyState}
+      composerPaneTargetKey={composerPaneTargetKey}
+      setComposerPaneTargetKey={setComposerPaneTargetKey}
+      windowAttention={badges}
+      setWindowAttention={setWindowAttention}
+    />
+  )
 }
 
 const WorkspaceView = React.memo(OpenTuiWorkspace)
@@ -138,20 +187,288 @@ function OpenTuiWorkspace(props: WorkspaceProps) {
   const reader = useReaderGeometry({ props, shell, selection, interaction, lifecycle, attention, transcript, rail, composer, geometry, later })
   const views = useViewSettings({ shell, selection, interaction, lifecycle, attention, reader, later })
   const sessionActions = useSessionActions({ props, shell, selection, interaction, lifecycle, attention, transcript, rail, composer, geometry, reader, later })
-  const creation = useSessionCreation({ props, shell, selection, interaction, lifecycle, attention, rail, composer, geometry, reader, views, sessionActions, later })
+  const creation = useSessionCreation({
+    props,
+    shell,
+    selection,
+    interaction,
+    lifecycle,
+    attention,
+    rail,
+    composer,
+    geometry,
+    reader,
+    views,
+    sessionActions,
+    later,
+  })
   const sidebarRows = useSidebarRows({ shell, selection, interaction, lifecycle, attention, rail, reader, later })
   const sending = useComposerSending({ props, shell, selection, interaction, lifecycle, attention, composer, reader, views, sessionActions, creation, later })
-  const position = useReaderPosition({ props, shell, selection, interaction, lifecycle, attention, transcript, rail, composer, geometry, reader, sidebarRows, later })
-  const presentation = usePresentation({ props, shell, selection, interaction, lifecycle, attention, transcript, rail, composer, geometry, reader, sessionActions, position, later })
-  const layouts = useWindowLayouts({ props, shell, selection, interaction, lifecycle, attention, rail, composer, geometry, views, sessionActions, creation, sidebarRows, position, presentation, later })
-  const surfaces = useSurfaceWindows({ props, shell, selection, interaction, lifecycle, rail, geometry, reader, views, sessionActions, position, presentation, layouts, later })
-  const pluginCommands = usePluginHost({ props, shell, selection, interaction, lifecycle, attention, rail, composer, geometry, reader, sessionActions, creation, sending, position, presentation, layouts, later })
-  const overview = useShellOverview({ props, shell, selection, interaction, lifecycle, attention, transcript, rail, composer, views, sessionActions, creation, position, presentation, pluginCommands, later })
-  const services = usePluginServices({ props, shell, selection, interaction, lifecycle, attention, transcript, rail, composer, geometry, reader, views, sessionActions, creation, sidebarRows, position, presentation, layouts, surfaces, pluginCommands, overview, later })
-  const arrangement = useWindowMoves({ props, shell, selection, interaction, lifecycle, rail, composer, geometry, reader, sessionActions, position, presentation, layouts, surfaces, services, later })
-  const focus = useWindowFocus({ props, shell, selection, interaction, lifecycle, attention, composer, geometry, sessionActions, position, presentation, layouts, surfaces, pluginCommands, arrangement, later })
-  const keys = useKeyRouting({ shell, selection, interaction, lifecycle, attention, transcript, rail, geometry, reader, views, sessionActions, creation, sending, position, presentation, layouts, surfaces, pluginCommands, arrangement, focus, later })
-  const windowOverview = useWindowOverview({ props, shell, selection, interaction, lifecycle, attention, transcript, rail, composer, geometry, reader, views, sessionActions, creation, sidebarRows, sending, position, presentation, layouts, surfaces, pluginCommands, services, arrangement, focus, keys, later })
-  const rendering = useWindowRendering({ props, shell, selection, interaction, lifecycle, attention, transcript, rail, composer, geometry, reader, sessionActions, position, presentation, layouts, surfaces, pluginCommands, services, arrangement, focus, windowOverview, later })
-  return useWorkspaceLayout({ props, shell, selection, interaction, lifecycle, attention, transcript, rail, composer, geometry, reader, views, sessionActions, creation, sidebarRows, sending, position, presentation, layouts, surfaces, pluginCommands, overview, services, arrangement, focus, keys, windowOverview, rendering })
+  const position = useReaderPosition({
+    props,
+    shell,
+    selection,
+    interaction,
+    lifecycle,
+    attention,
+    transcript,
+    rail,
+    composer,
+    geometry,
+    reader,
+    sidebarRows,
+    later,
+  })
+  const presentation = usePresentation({
+    props,
+    shell,
+    selection,
+    interaction,
+    lifecycle,
+    attention,
+    transcript,
+    rail,
+    composer,
+    geometry,
+    reader,
+    sessionActions,
+    position,
+    later,
+  })
+  const layouts = useWindowLayouts({
+    props,
+    shell,
+    selection,
+    interaction,
+    lifecycle,
+    attention,
+    rail,
+    composer,
+    geometry,
+    views,
+    sessionActions,
+    creation,
+    sidebarRows,
+    position,
+    presentation,
+    later,
+  })
+  const surfaces = useSurfaceWindows({
+    props,
+    shell,
+    selection,
+    interaction,
+    lifecycle,
+    rail,
+    geometry,
+    reader,
+    views,
+    sessionActions,
+    position,
+    presentation,
+    layouts,
+    later,
+  })
+  const pluginCommands = usePluginHost({
+    props,
+    shell,
+    selection,
+    interaction,
+    lifecycle,
+    attention,
+    rail,
+    composer,
+    geometry,
+    reader,
+    sessionActions,
+    creation,
+    sending,
+    position,
+    presentation,
+    layouts,
+    later,
+  })
+  const overview = useShellOverview({
+    props,
+    shell,
+    selection,
+    interaction,
+    lifecycle,
+    attention,
+    transcript,
+    rail,
+    composer,
+    views,
+    sessionActions,
+    creation,
+    position,
+    presentation,
+    pluginCommands,
+    later,
+  })
+  const services = usePluginServices({
+    props,
+    shell,
+    selection,
+    interaction,
+    lifecycle,
+    attention,
+    transcript,
+    rail,
+    composer,
+    geometry,
+    reader,
+    views,
+    sessionActions,
+    creation,
+    sidebarRows,
+    position,
+    presentation,
+    layouts,
+    surfaces,
+    pluginCommands,
+    overview,
+    later,
+  })
+  const arrangement = useWindowMoves({
+    props,
+    shell,
+    selection,
+    interaction,
+    lifecycle,
+    rail,
+    composer,
+    geometry,
+    reader,
+    sessionActions,
+    position,
+    presentation,
+    layouts,
+    surfaces,
+    services,
+    later,
+  })
+  const focus = useWindowFocus({
+    props,
+    shell,
+    selection,
+    interaction,
+    lifecycle,
+    attention,
+    composer,
+    geometry,
+    sessionActions,
+    position,
+    presentation,
+    layouts,
+    surfaces,
+    pluginCommands,
+    arrangement,
+    later,
+  })
+  const keys = useKeyRouting({
+    shell,
+    selection,
+    interaction,
+    lifecycle,
+    attention,
+    transcript,
+    rail,
+    geometry,
+    reader,
+    views,
+    sessionActions,
+    creation,
+    sending,
+    position,
+    presentation,
+    layouts,
+    surfaces,
+    pluginCommands,
+    arrangement,
+    focus,
+    later,
+  })
+  const windowOverview = useWindowOverview({
+    props,
+    shell,
+    selection,
+    interaction,
+    lifecycle,
+    attention,
+    transcript,
+    rail,
+    composer,
+    geometry,
+    reader,
+    views,
+    sessionActions,
+    creation,
+    sidebarRows,
+    sending,
+    position,
+    presentation,
+    layouts,
+    surfaces,
+    pluginCommands,
+    services,
+    arrangement,
+    focus,
+    keys,
+    later,
+  })
+  const rendering = useWindowRendering({
+    props,
+    shell,
+    selection,
+    interaction,
+    lifecycle,
+    attention,
+    transcript,
+    rail,
+    composer,
+    geometry,
+    reader,
+    sessionActions,
+    position,
+    presentation,
+    layouts,
+    surfaces,
+    pluginCommands,
+    services,
+    arrangement,
+    focus,
+    windowOverview,
+    later,
+  })
+  return useWorkspaceLayout({
+    props,
+    shell,
+    selection,
+    interaction,
+    lifecycle,
+    attention,
+    transcript,
+    rail,
+    composer,
+    geometry,
+    reader,
+    views,
+    sessionActions,
+    creation,
+    sidebarRows,
+    sending,
+    position,
+    presentation,
+    layouts,
+    surfaces,
+    pluginCommands,
+    overview,
+    services,
+    arrangement,
+    focus,
+    keys,
+    windowOverview,
+    rendering,
+  })
 }

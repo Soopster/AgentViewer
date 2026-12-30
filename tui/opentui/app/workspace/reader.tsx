@@ -24,7 +24,19 @@ import type { Later } from './later'
 
 export type ReaderGeometry = ReturnType<typeof useReaderGeometry>
 
-export function useReaderGeometry({ props, shell, selection, interaction, lifecycle, attention, transcript, rail, composer, geometry, later }: {
+export function useReaderGeometry({
+  props,
+  shell,
+  selection,
+  interaction,
+  lifecycle,
+  attention,
+  transcript,
+  rail,
+  composer,
+  geometry,
+  later,
+}: {
   props: WorkspaceProps
   shell: WorkspaceShell
   selection: SessionSelection
@@ -37,67 +49,176 @@ export function useReaderGeometry({ props, shell, selection, interaction, lifecy
   geometry: WindowGeometry
   later: Later
 }) {
+  const { selectedSessionKey } = props
   const {
-    selectedSessionKey,
-  } = props
-  const {
-    spacesState, workspacesEnabled, provider, providerInstanceId, providerInstanceIdRef, providerInstances,
-    setProviderInstances, themeMode, setThemeMode, setThemeFollowsTerminal, themeFollowsTerminalRef, themeSlotsRef,
-    transcriptDiffNotesCell, transcriptDiffDraftCell, hoveredTranscriptDiffAnchorCell,
-    transcriptDiffPlainCardKeysCell, transcriptDiffHiddenLineNumberCardKeysCell,
-    transcriptDiffHiddenHunkHeaderCardKeysCell, transcriptDiffRowCursorByCardKeyCell,
-    transcriptDiffSelectionAnchorByCardKeyCell, agentToolCursorByGroupKeyCell, setAgentToolCursorByGroupKey,
-    transcriptView, viewAppTabs, isChatLikeView, isScrollbackView, isStreamView, embeddedComposer, focusMode,
-    stickyHeaders, fullscreenMode, tabsEnabled, splitPaneCount, splitPinnedKeys, coordinatorBadges,
-    windowSurfaceMeta, popoverTabs, shownPopoverTab, height,
+    spacesState,
+    workspacesEnabled,
+    provider,
+    providerInstanceId,
+    providerInstanceIdRef,
+    providerInstances,
+    setProviderInstances,
+    themeMode,
+    setThemeMode,
+    setThemeFollowsTerminal,
+    themeFollowsTerminalRef,
+    themeSlotsRef,
+    transcriptDiffNotesCell,
+    transcriptDiffDraftCell,
+    hoveredTranscriptDiffAnchorCell,
+    transcriptDiffPlainCardKeysCell,
+    transcriptDiffHiddenLineNumberCardKeysCell,
+    transcriptDiffHiddenHunkHeaderCardKeysCell,
+    transcriptDiffRowCursorByCardKeyCell,
+    transcriptDiffSelectionAnchorByCardKeyCell,
+    agentToolCursorByGroupKeyCell,
+    setAgentToolCursorByGroupKey,
+    transcriptView,
+    viewAppTabs,
+    isChatLikeView,
+    isScrollbackView,
+    isStreamView,
+    embeddedComposer,
+    focusMode,
+    stickyHeaders,
+    fullscreenMode,
+    tabsEnabled,
+    splitPaneCount,
+    splitPinnedKeys,
+    coordinatorBadges,
+    windowSurfaceMeta,
+    popoverTabs,
+    shownPopoverTab,
+    height,
   } = shell
   const {
-    velocityScrollEnabled, pendingInboxEditsRef, sessions, setSessions, sessionsRef, setRunningSessions,
-    showToolCalls, tabDisplay, TAB_BAR_HEIGHT, otherSpaceProvidersRef, setSelectedSessionKey, railBrowse,
-    setSessionDetail, sessionDetailRef,
+    velocityScrollEnabled,
+    pendingInboxEditsRef,
+    sessions,
+    setSessions,
+    sessionsRef,
+    setRunningSessions,
+    showToolCalls,
+    tabDisplay,
+    TAB_BAR_HEIGHT,
+    otherSpaceProvidersRef,
+    setSelectedSessionKey,
+    railBrowse,
+    setSessionDetail,
+    sessionDetailRef,
   } = selection
   const {
-    setLoadingSessions, setLoadingDetail, setError, setProviderMenuOpen, setProviderMenuIndex, setThemeMenuOpen,
-    attentionDoneCell, ownsComposerStream, setAwaitingPersistedTurn, searchMatchIndexCell, setSearchMatchIndex,
-    sessionSearchQueryCell, setTranscriptCursorKey, expandedCardKeys, setExpandedCardKeys, collapsedCardKeys,
-    setCollapsedCardKeys, followTail, setFollowTail, pendingNewCountCell, setPendingNewCount, setUnreadBoundaryKey,
-    resumeMarkerKeyCell, bootstrapped, setContextUsage, setContextUsageStatus, composerWindowOpen, composerHidden,
-    reattachedRunningKeyRef, setComposerLiveText, setLiveTranscriptMessages, liveTranscriptStore,
-    setTuiReportedModelByKey, openTabSessions, velocityScrollStateRef, sessionRequestRef, detailRequestRef,
-    providerSwitchRef, loader, sessionDetailCacheRef, sessionContextUsageCacheRef, sessionMetadataFetchedAtRef,
-    sessionMetadataInFlightRef, liveToolIndexesRef, liveTranscriptBaselineRef,
-    awaitingPersistedTurnRef, pendingLiveTextRef, loadingDetailRef, foregroundLoadInFlightRef,
-    pendingForegroundLoadRef, navDetailSetAtRef, backgroundRefreshInFlightRef, sessionDetailMtimeRef,
-    selectedSessionKeyRef, openTabSessionsRef, runningSessionsRef, tabsEnabledRef, themeMenuOriginRef, densityRef,
+    setLoadingSessions,
+    setLoadingDetail,
+    setError,
+    setProviderMenuOpen,
+    setProviderMenuIndex,
+    setThemeMenuOpen,
+    attentionDoneCell,
+    ownsComposerStream,
+    setAwaitingPersistedTurn,
+    searchMatchIndexCell,
+    setSearchMatchIndex,
+    sessionSearchQueryCell,
+    setTranscriptCursorKey,
+    expandedCardKeys,
+    setExpandedCardKeys,
+    collapsedCardKeys,
+    setCollapsedCardKeys,
+    followTail,
+    setFollowTail,
+    pendingNewCountCell,
+    setPendingNewCount,
+    setUnreadBoundaryKey,
+    resumeMarkerKeyCell,
+    bootstrapped,
+    setContextUsage,
+    setContextUsageStatus,
+    composerWindowOpen,
+    composerHidden,
+    reattachedRunningKeyRef,
+    setComposerLiveText,
+    setLiveTranscriptMessages,
+    liveTranscriptStore,
+    setTuiReportedModelByKey,
+    openTabSessions,
+    velocityScrollStateRef,
+    sessionRequestRef,
+    detailRequestRef,
+    providerSwitchRef,
+    loader,
+    sessionDetailCacheRef,
+    sessionContextUsageCacheRef,
+    sessionMetadataFetchedAtRef,
+    sessionMetadataInFlightRef,
+    liveToolIndexesRef,
+    liveTranscriptBaselineRef,
+    awaitingPersistedTurnRef,
+    pendingLiveTextRef,
+    loadingDetailRef,
+    foregroundLoadInFlightRef,
+    pendingForegroundLoadRef,
+    navDetailSetAtRef,
+    backgroundRefreshInFlightRef,
+    sessionDetailMtimeRef,
+    selectedSessionKeyRef,
+    openTabSessionsRef,
+    runningSessionsRef,
+    tabsEnabledRef,
+    themeMenuOriginRef,
+    densityRef,
     showToolCallsRef,
   } = interaction
+  const { presentationFocusMode, sessionsByKeyRef, selectedSession } = lifecycle
   const {
-    presentationFocusMode, sessionsByKeyRef, selectedSession,
-  } = lifecycle
-  const {
-    activateTranscriptDiffHover, openScopedTranscriptDiffNote, setTranscriptDiffSelectionAnchorForCard,
-    setTranscriptDiffRowCursorForCard, composerTargetSessionIdentity, composerTargetSessionRef, teamAttention,
-    recentlyWrittenKeysCell, sidebarSessionActivityCell, fleetStripVisible,
+    activateTranscriptDiffHover,
+    openScopedTranscriptDiffNote,
+    setTranscriptDiffSelectionAnchorForCard,
+    setTranscriptDiffRowCursorForCard,
+    composerTargetSessionIdentity,
+    composerTargetSessionRef,
+    teamAttention,
+    recentlyWrittenKeysCell,
+    sidebarSessionActivityCell,
+    fleetStripVisible,
   } = attention
+  const { groupedToolView, visibleTranscriptCards, transcriptIndexByKey, jumpToTranscriptIndex } = transcript
   const {
-    groupedToolView, visibleTranscriptCards, transcriptIndexByKey, jumpToTranscriptIndex,
-  } = transcript
-  const {
-    resolvedExpandedKeys, searchMatchesCell, readCursorIndex, unreadBoundaryIndex, normalizedSessionQueryCell,
-    spaceSessionsCell, scratchFilterCell, settledFilterCell, sidebarFilteredSessionsCell, sidebarEntriesCell,
-    sidebarSortLabel, sidebarSubagentCursorCell, setSidebarSubagentCursor, selectedSidebarEntryIndexCell,
+    resolvedExpandedKeys,
+    searchMatchesCell,
+    readCursorIndex,
+    unreadBoundaryIndex,
+    normalizedSessionQueryCell,
+    spaceSessionsCell,
+    scratchFilterCell,
+    settledFilterCell,
+    sidebarFilteredSessionsCell,
+    sidebarEntriesCell,
+    sidebarSortLabel,
+    sidebarSubagentCursorCell,
+    setSidebarSubagentCursor,
+    selectedSidebarEntryIndexCell,
     coordinatorHeaderCounts,
   } = rail
   const {
-    presentationHidesComposer, composerDockHeight, composerCurrentModelCell, composerModelLookupSettledCell,
-    composerAccessoryRows, sendScopedTranscriptDiffNote, composerListRows, composerPopoverHeight,
-    turnRunningForComposer, composerStatusBlockHeight, effectiveSurfacePanelRows, mainContentHeight, sidebarWidth,
-    verticalTabsWidth, readerAreaWidth, heldPreview,
+    presentationHidesComposer,
+    composerDockHeight,
+    composerCurrentModelCell,
+    composerModelLookupSettledCell,
+    composerAccessoryRows,
+    sendScopedTranscriptDiffNote,
+    composerListRows,
+    composerPopoverHeight,
+    turnRunningForComposer,
+    composerStatusBlockHeight,
+    effectiveSurfacePanelRows,
+    mainContentHeight,
+    sidebarWidth,
+    verticalTabsWidth,
+    readerAreaWidth,
+    heldPreview,
   } = composer
-  const {
-    openTabByKey, laidOutWindowKeys, readerRowBudget, rightSidePanelVisible, composerAreaOffset,
-    composerWindowHeight, composerLineCounts,
-  } = geometry
+  const { openTabByKey, laidOutWindowKeys, readerRowBudget, rightSidePanelVisible, composerAreaOffset, composerWindowHeight, composerLineCounts } = geometry
 
   const composerVisualLineCount = composerLineCounts.dock
   const composerWindowVisualLineCount = composerLineCounts.window
@@ -108,13 +229,16 @@ export function useReaderGeometry({ props, shell, selection, interaction, lifecy
     4,
     composerWindowHeight - composerWindowHeaderHeight - composerWindowFooterHeight - composerWindowSuggestionHeight - 2,
   )
-  const {
-    isPreviewMode, visibleTabSessions,
-    showTabs, showHorizontalTabs, pinnedRowCount,
-  } = useVisibleTabsGroup({
+  const { isPreviewMode, visibleTabSessions, showTabs, showHorizontalTabs, pinnedRowCount } = useVisibleTabsGroup({
     selectedSessionKey,
-    laidOutWindowKeys, openTabSessions, selectedSession, fullscreenMode, tabsEnabled, popoverTabs,
-    verticalTabsWidth, heldPreview,
+    laidOutWindowKeys,
+    openTabSessions,
+    selectedSession,
+    fullscreenMode,
+    tabsEnabled,
+    popoverTabs,
+    verticalTabsWidth,
+    heldPreview,
   })
   const showPreviewBar = false
   // SCROLLBACK has no card for these actions to apply to, and its own keys are
@@ -129,97 +253,222 @@ export function useReaderGeometry({ props, shell, selection, interaction, lifecy
   // to chrome they never render.
   const readerChromeRows = isStreamView ? 1 + tailBannerRows + (!presentationFocusMode && viewAppTabs ? 1 : 0) : 7
   const estimatedTranscriptViewportRows = Math.max(
-    readerRowBudget
-    // Sticky headers sit directly beneath the pane title; reclaim its inset.
-    + (stickyHeaders ? 1 : 0)
-    // Fullscreen removes the two-row reader frame, leaving only the compact
-    // restore affordance plus the transcript's top/bottom content insets.
-    - (fullscreenMode ? 3 : focusMode ? 4 : readerChromeRows)
-    - (fullscreenMode && !presentationFocusMode && viewAppTabs ? 1 : 0)
-    - (showHorizontalTabs || showPreviewBar ? TAB_BAR_HEIGHT : 0)
-    - (pinnedRowCount > 0 ? 1 : 0)
-    // Fleet strip is one header row when visible.
-    - (fleetStripVisible ? 1 : 0)
-    - streamActionFooterRows
-    - (showToolCalls ? 0 : 1)
-    // Pin Chat's live-turn status directly above its composer. Keeping this
-    // outside the scrollbox prevents a short transcript from leaving the
-    // spinner at the top of an otherwise empty full-height viewport.
-    - chatTurnStatusRows
-    // The chat-mode composer bar lives inside this same bordered box, below
-    // the scrollbox, so its rows come out of the viewport budget here.
-    - (embeddedComposer && !composerWindowOpen && !composerHidden && !presentationHidesComposer ? composerDockHeight : 0),
+    readerRowBudget +
+      // Sticky headers sit directly beneath the pane title; reclaim its inset.
+      (stickyHeaders ? 1 : 0) -
+      // Fullscreen removes the two-row reader frame, leaving only the compact
+      // restore affordance plus the transcript's top/bottom content insets.
+      (fullscreenMode ? 3 : focusMode ? 4 : readerChromeRows) -
+      (fullscreenMode && !presentationFocusMode && viewAppTabs ? 1 : 0) -
+      (showHorizontalTabs || showPreviewBar ? TAB_BAR_HEIGHT : 0) -
+      (pinnedRowCount > 0 ? 1 : 0) -
+      // Fleet strip is one header row when visible.
+      (fleetStripVisible ? 1 : 0) -
+      streamActionFooterRows -
+      (showToolCalls ? 0 : 1) -
+      // Pin Chat's live-turn status directly above its composer. Keeping this
+      // outside the scrollbox prevents a short transcript from leaving the
+      // spinner at the top of an otherwise empty full-height viewport.
+      chatTurnStatusRows -
+      // The chat-mode composer bar lives inside this same bordered box, below
+      // the scrollbox, so its rows come out of the viewport budget here.
+      (embeddedComposer && !composerWindowOpen && !composerHidden && !presentationHidesComposer ? composerDockHeight : 0),
     8,
   )
-  const {
-    transcriptViewportRows, activeTabIndex, runningTabKeys, tabWidth, tabOptions,
-  } = useTranscriptViewportRowsGroup({
-    estimatedTranscriptViewportRows, selectedSessionKey, shownPopoverTab, visibleTabSessions, pinnedRowCount,
-    sidebarSessionActivityCell, attentionDoneCell, recentlyWrittenKeysCell, verticalTabsWidth, readerAreaWidth,
-    popoverTabs, splitPinnedKeys, splitPaneCount, teamAttention, coordinatorBadges, isPreviewMode,
-    windowSurfaceMeta, openTabByKey, sessions, tabDisplay,
+  const { transcriptViewportRows, activeTabIndex, runningTabKeys, tabWidth, tabOptions } = useTranscriptViewportRowsGroup({
+    estimatedTranscriptViewportRows,
+    selectedSessionKey,
+    shownPopoverTab,
+    visibleTabSessions,
+    pinnedRowCount,
+    sidebarSessionActivityCell,
+    attentionDoneCell,
+    recentlyWrittenKeysCell,
+    verticalTabsWidth,
+    readerAreaWidth,
+    popoverTabs,
+    splitPinnedKeys,
+    splitPaneCount,
+    teamAttention,
+    coordinatorBadges,
+    isPreviewMode,
+    windowSurfaceMeta,
+    openTabByKey,
+    sessions,
+    tabDisplay,
   })
   const activeStripIndexGroup = useActiveStripIndexGroup({
-    shownPopoverTab, visibleTabSessions, popoverTabs, activeTabIndex, mainContentHeight,
-    effectiveSurfacePanelRows, composerStatusBlockHeight, composerPopoverHeight, embeddedComposer,
-    composerDockHeight, fullscreenMode, rightSidePanelVisible, composerAreaOffset, composerAccessoryRows, workspacesEnabled, spacesState,
-    sidebarWidth, provider, sessions, normalizedSessionQueryCell, scratchFilterCell, settledFilterCell,
-    sidebarFilteredSessionsCell, spaceSessionsCell, providerInstances, providerInstanceId,
-    sidebarSortLabel, sessionSearchQueryCell, coordinatorHeaderCounts, themeMode, transcriptDiffNotesCell,
-    transcriptDiffDraftCell, hoveredTranscriptDiffAnchorCell, activateTranscriptDiffHover,
-    openScopedTranscriptDiffNote, sendScopedTranscriptDiffNote, transcriptDiffPlainCardKeysCell,
-    transcriptDiffHiddenLineNumberCardKeysCell, transcriptDiffHiddenHunkHeaderCardKeysCell,
-    transcriptDiffRowCursorByCardKeyCell, transcriptDiffSelectionAnchorByCardKeyCell,
-    setTranscriptDiffRowCursorForCard, setTranscriptDiffSelectionAnchorForCard,
-    setAgentToolCursorByGroupKey, sessionRequestRef, setLoadingSessions,
-    providerSwitchRef, setError, providerInstanceIdRef, pendingInboxEditsRef,
-    selectedSessionKeyRef, sessionsRef, setSessions, setSelectedSessionKey, openTabSessionsRef, otherSpaceProvidersRef,
-    setRunningSessions, runningSessionsRef, tabsEnabledRef, composerTargetSessionRef,
-    sessionContextUsageCacheRef, sessionMetadataFetchedAtRef, sessionDetailCacheRef,
-    sessionMetadataInFlightRef, setContextUsageStatus, setTuiReportedModelByKey, setContextUsage,
+    shownPopoverTab,
+    visibleTabSessions,
+    popoverTabs,
+    activeTabIndex,
+    mainContentHeight,
+    effectiveSurfacePanelRows,
+    composerStatusBlockHeight,
+    composerPopoverHeight,
+    embeddedComposer,
+    composerDockHeight,
+    fullscreenMode,
+    rightSidePanelVisible,
+    composerAreaOffset,
+    composerAccessoryRows,
+    workspacesEnabled,
+    spacesState,
+    sidebarWidth,
+    provider,
+    sessions,
+    normalizedSessionQueryCell,
+    scratchFilterCell,
+    settledFilterCell,
+    sidebarFilteredSessionsCell,
+    spaceSessionsCell,
+    providerInstances,
+    providerInstanceId,
+    sidebarSortLabel,
+    sessionSearchQueryCell,
+    coordinatorHeaderCounts,
+    themeMode,
+    transcriptDiffNotesCell,
+    transcriptDiffDraftCell,
+    hoveredTranscriptDiffAnchorCell,
+    activateTranscriptDiffHover,
+    openScopedTranscriptDiffNote,
+    sendScopedTranscriptDiffNote,
+    transcriptDiffPlainCardKeysCell,
+    transcriptDiffHiddenLineNumberCardKeysCell,
+    transcriptDiffHiddenHunkHeaderCardKeysCell,
+    transcriptDiffRowCursorByCardKeyCell,
+    transcriptDiffSelectionAnchorByCardKeyCell,
+    setTranscriptDiffRowCursorForCard,
+    setTranscriptDiffSelectionAnchorForCard,
+    setAgentToolCursorByGroupKey,
+    sessionRequestRef,
+    setLoadingSessions,
+    providerSwitchRef,
+    setError,
+    providerInstanceIdRef,
+    pendingInboxEditsRef,
+    selectedSessionKeyRef,
+    sessionsRef,
+    setSessions,
+    setSelectedSessionKey,
+    openTabSessionsRef,
+    otherSpaceProvidersRef,
+    setRunningSessions,
+    runningSessionsRef,
+    tabsEnabledRef,
+    composerTargetSessionRef,
+    sessionContextUsageCacheRef,
+    sessionMetadataFetchedAtRef,
+    sessionDetailCacheRef,
+    sessionMetadataInFlightRef,
+    setContextUsageStatus,
+    setTuiReportedModelByKey,
+    setContextUsage,
     setSessionDetail,
   })
-  const {
-    refreshSessionMetadata,
-    refreshSessions,
-  } = activeStripIndexGroup
+  const { refreshSessionMetadata, refreshSessions } = activeStripIndexGroup
   later.refreshSessions = refreshSessions
 
   // The composer can explicitly target another window's session. Resolve
   // metadata for that actual target
   // instead of waiting for a reader-detail load that may never happen.
-  useCellEffect([composerCurrentModelCell, composerModelLookupSettledCell], () => {
-    const targetKey = composerTargetSessionIdentity
-    if (!bootstrapped || !targetKey || composerCurrentModelCell.get() || composerModelLookupSettledCell.get()) return
-    const target = composerTargetSessionRef.current
-    if (!target || sessionKey(target) !== targetKey) return
-    // The selected session's transcript is being read, which brings its model or asks for it.
-    if (targetKey === selectedSessionKey && !target.isPending) return
-    if (target.provider === 'claude-acp' || target.provider === 'codex-acp' || target.provider === 'acp') return
-    const cached = sessionDetailCacheRef.current.get(targetKey) ?? null
-    refreshSessionMetadata(target, false, cached ?? undefined, cached, false)
-  }, [bootstrapped, composerTargetSessionIdentity, refreshSessionMetadata, selectedSessionKey])
+  useCellEffect(
+    [composerCurrentModelCell, composerModelLookupSettledCell],
+    () => {
+      const targetKey = composerTargetSessionIdentity
+      if (!bootstrapped || !targetKey || composerCurrentModelCell.get() || composerModelLookupSettledCell.get()) return
+      const target = composerTargetSessionRef.current
+      if (!target || sessionKey(target) !== targetKey) return
+      // The selected session's transcript is being read, which brings its model or asks for it.
+      if (targetKey === selectedSessionKey && !target.isPending) return
+      if (target.provider === 'claude-acp' || target.provider === 'codex-acp' || target.provider === 'acp') return
+      const cached = sessionDetailCacheRef.current.get(targetKey) ?? null
+      refreshSessionMetadata(target, false, cached ?? undefined, cached, false)
+    },
+    [bootstrapped, composerTargetSessionIdentity, refreshSessionMetadata, selectedSessionKey],
+  )
   const refreshSelectedSessionDetailGroup = useRefreshSelectedSessionDetailGroup({
-    sessionsByKeyRef, reattachedRunningKeyRef, runningSessionsRef, loadingDetailRef,
-    backgroundRefreshInFlightRef, liveTranscriptBaselineRef, awaitingPersistedTurnRef,
-    sessionDetailMtimeRef, foregroundLoadInFlightRef, pendingForegroundLoadRef, loader, densityRef,
-    showToolCallsRef, sessionDetailCacheRef, navDetailSetAtRef, setSessionDetail, setLoadingDetail,
-    selectedSessionKeyRef, setContextUsage, setContextUsageStatus, refreshSessionMetadata,
-    setError, detailRequestRef, openTabSessionsRef, sessionContextUsageCacheRef,
-    sessionMetadataFetchedAtRef, pendingLiveTextRef, liveTranscriptStore, ownsComposerStream,
-    setLiveTranscriptMessages, liveToolIndexesRef, setComposerLiveText,
-    setAwaitingPersistedTurn, sessionDetailRef, visibleTranscriptCards, jumpToTranscriptIndex,
-    setFollowTail, setPendingNewCount, setUnreadBoundaryKey, unreadBoundaryIndex, resumeMarkerKeyCell,
-    transcriptIndexByKey, setSidebarSubagentCursor, railBrowse,
-    sidebarEntriesCell, selectedSidebarEntryIndexCell, sidebarSubagentCursorCell, selectedSession,
-    readCursorIndex, setTranscriptCursorKey, groupedToolView, resolvedExpandedKeys,
-    agentToolCursorByGroupKeyCell, setAgentToolCursorByGroupKey, velocityScrollEnabled,
-    velocityScrollStateRef, height, focusMode, searchMatchesCell, searchMatchIndexCell,
-    setSearchMatchIndex, transcriptView, isChatLikeView, expandedCardKeys, collapsedCardKeys,
-    setCollapsedCardKeys, setExpandedCardKeys, setProviderMenuIndex, providerInstances, provider,
-    providerInstanceId, setProviderMenuOpen, setProviderInstances, themeMenuOriginRef, themeMode,
-    setThemeMenuOpen, setThemeMode,
-    themeSlotsRef, themeFollowsTerminalRef, setThemeFollowsTerminal,
+    sessionsByKeyRef,
+    reattachedRunningKeyRef,
+    runningSessionsRef,
+    loadingDetailRef,
+    backgroundRefreshInFlightRef,
+    liveTranscriptBaselineRef,
+    awaitingPersistedTurnRef,
+    sessionDetailMtimeRef,
+    foregroundLoadInFlightRef,
+    pendingForegroundLoadRef,
+    loader,
+    densityRef,
+    showToolCallsRef,
+    sessionDetailCacheRef,
+    navDetailSetAtRef,
+    setSessionDetail,
+    setLoadingDetail,
+    selectedSessionKeyRef,
+    setContextUsage,
+    setContextUsageStatus,
+    refreshSessionMetadata,
+    setError,
+    detailRequestRef,
+    openTabSessionsRef,
+    sessionContextUsageCacheRef,
+    sessionMetadataFetchedAtRef,
+    pendingLiveTextRef,
+    liveTranscriptStore,
+    ownsComposerStream,
+    setLiveTranscriptMessages,
+    liveToolIndexesRef,
+    setComposerLiveText,
+    setAwaitingPersistedTurn,
+    sessionDetailRef,
+    visibleTranscriptCards,
+    jumpToTranscriptIndex,
+    setFollowTail,
+    setPendingNewCount,
+    setUnreadBoundaryKey,
+    unreadBoundaryIndex,
+    resumeMarkerKeyCell,
+    transcriptIndexByKey,
+    setSidebarSubagentCursor,
+    railBrowse,
+    sidebarEntriesCell,
+    selectedSidebarEntryIndexCell,
+    sidebarSubagentCursorCell,
+    selectedSession,
+    readCursorIndex,
+    setTranscriptCursorKey,
+    groupedToolView,
+    resolvedExpandedKeys,
+    agentToolCursorByGroupKeyCell,
+    setAgentToolCursorByGroupKey,
+    velocityScrollEnabled,
+    velocityScrollStateRef,
+    height,
+    focusMode,
+    searchMatchesCell,
+    searchMatchIndexCell,
+    setSearchMatchIndex,
+    transcriptView,
+    isChatLikeView,
+    expandedCardKeys,
+    collapsedCardKeys,
+    setCollapsedCardKeys,
+    setExpandedCardKeys,
+    setProviderMenuIndex,
+    providerInstances,
+    provider,
+    providerInstanceId,
+    setProviderMenuOpen,
+    setProviderInstances,
+    themeMenuOriginRef,
+    themeMode,
+    setThemeMenuOpen,
+    setThemeMode,
+    themeSlotsRef,
+    themeFollowsTerminalRef,
+    setThemeFollowsTerminal,
   })
   later.refreshSelectedSessionDetail = refreshSelectedSessionDetailGroup.refreshSelectedSessionDetail
 
@@ -229,26 +478,48 @@ export function useReaderGeometry({ props, shell, selection, interaction, lifecy
       if (shell.viewSpec.diffLayout != null) shell.setReviewLayout(next)
       else {
         shell.setDiffLayout(next)
-        void writeTuiDiffLayout(next).catch(err => setError(err instanceof Error ? err.message : 'Failed to store diff layout'))
+        void writeTuiDiffLayout(next).catch((err) => setError(err instanceof Error ? err.message : 'Failed to store diff layout'))
       }
       later.showToggleOutcome('Diff layout:', next)
       return
     }
-    const setter = key === 'v' ? shell.setTranscriptDiffPlainCardKeys
-      : key === 'n' ? shell.setTranscriptDiffHiddenLineNumberCardKeys : shell.setTranscriptDiffHiddenHunkHeaderCardKeys
+    const setter =
+      key === 'v'
+        ? shell.setTranscriptDiffPlainCardKeys
+        : key === 'n'
+          ? shell.setTranscriptDiffHiddenLineNumberCardKeys
+          : shell.setTranscriptDiffHiddenHunkHeaderCardKeys
     attention.toggleTranscriptDiffCardSet(setter, cardKey)
     attention.clearTranscriptDiffSelectionForCard(cardKey)
   })
   const notice = useStableEvent((text: string) => later.showNotice('info', text))
-  const transcriptDiffControls = useMemo(() => ({
-    ...activeStripIndexGroup.transcriptDiffControls,
-    footer: { toggle: toggleDiff, remove: attention.deleteTranscriptDiffNote, notice },
-  }), [activeStripIndexGroup.transcriptDiffControls, toggleDiff, attention.deleteTranscriptDiffNote, notice])
+  const transcriptDiffControls = useMemo(
+    () => ({
+      ...activeStripIndexGroup.transcriptDiffControls,
+      footer: { toggle: toggleDiff, remove: attention.deleteTranscriptDiffNote, notice },
+    }),
+    [activeStripIndexGroup.transcriptDiffControls, toggleDiff, attention.deleteTranscriptDiffNote, notice],
+  )
 
   return {
-    ...activeStripIndexGroup, ...refreshSelectedSessionDetailGroup, transcriptDiffControls, toggleDiff,
-    composerVisualLineCount, composerWindowVisualLineCount, composerWindowHeaderHeight, composerWindowFooterHeight,
-    composerWindowEditorHeight, visibleTabSessions, showTabs, showHorizontalTabs, pinnedRowCount, showPreviewBar,
-    chatTurnStatusRows, transcriptViewportRows, runningTabKeys, tabWidth, tabOptions,
+    ...activeStripIndexGroup,
+    ...refreshSelectedSessionDetailGroup,
+    transcriptDiffControls,
+    toggleDiff,
+    composerVisualLineCount,
+    composerWindowVisualLineCount,
+    composerWindowHeaderHeight,
+    composerWindowFooterHeight,
+    composerWindowEditorHeight,
+    visibleTabSessions,
+    showTabs,
+    showHorizontalTabs,
+    pinnedRowCount,
+    showPreviewBar,
+    chatTurnStatusRows,
+    transcriptViewportRows,
+    runningTabKeys,
+    tabWidth,
+    tabOptions,
   } as const
 }

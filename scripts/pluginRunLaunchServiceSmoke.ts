@@ -3,18 +3,35 @@ import type { StartProtocolRunParams, StartProtocolRunResult } from '../lib/agen
 import { createWebRunLaunchService } from '../components/shell/runLaunchService'
 
 const params: StartProtocolRunParams = {
-  prompt: 'Build the requested outcome', baseCwd: '/project/work', provider: 'codex', providerInstanceId: 'work',
-  teammateProviders: ['codex', 'claude'], model: 'captured-model', effort: 'high', maxAgents: 3,
-  playbookName: 'review', playbookArgs: { target: 'src' }, useWorktrees: true,
-  gateCommand: 'npm run check', requirePlanApproval: true, requireReview: true, autonomy: 'medium',
-  acceptanceContract: { goal: 'Observable result', nonGoals: ['No deployment'] }, budget: { maxTokens: 20000, maxDurationMinutes: 30 },
+  prompt: 'Build the requested outcome',
+  baseCwd: '/project/work',
+  provider: 'codex',
+  providerInstanceId: 'work',
+  teammateProviders: ['codex', 'claude'],
+  model: 'captured-model',
+  effort: 'high',
+  maxAgents: 3,
+  playbookName: 'review',
+  playbookArgs: { target: 'src' },
+  useWorktrees: true,
+  gateCommand: 'npm run check',
+  requirePlanApproval: true,
+  requireReview: true,
+  autonomy: 'medium',
+  acceptanceContract: { goal: 'Observable result', nonGoals: ['No deployment'] },
+  budget: { maxTokens: 20000, maxDurationMinutes: 30 },
 }
-const result = { snapshot: { run: { id: 'run-work' } }, sessions: [{ sessionId: 'same', provider: 'codex', providerInstanceId: 'work', cwd: params.baseCwd, summary: 'Team lead', isPending: true }] } as StartProtocolRunResult
+const result = {
+  snapshot: { run: { id: 'run-work' } },
+  sessions: [{ sessionId: 'same', provider: 'codex', providerInstanceId: 'work', cwd: params.baseCwd, summary: 'Team lead', isPending: true }],
+} as StartProtocolRunResult
 const calls: Array<{ url: string; init: RequestInit }> = []
 let complete!: (response: Response) => void
 const service = createWebRunLaunchService(async (input, init) => {
   calls.push({ url: String(input), init: init! })
-  return new Promise<Response>(resolve => { complete = resolve })
+  return new Promise<Response>((resolve) => {
+    complete = resolve
+  })
 })
 const aborted = new AbortController()
 aborted.abort()
@@ -37,5 +54,10 @@ for (const response of [Response.json({ error: 'Configured account is disabled' 
 }
 await assert.rejects(createWebRunLaunchService(async () => new Response('{}', { status: 503 })).start(params), /503/)
 const failure = new Error('Connection lost')
-await assert.rejects(createWebRunLaunchService(async () => { throw failure }).start(params), error => error === failure)
+await assert.rejects(
+  createWebRunLaunchService(async () => {
+    throw failure
+  }).start(params),
+  (error) => error === failure,
+)
 console.log('Run launch service: PASS (full request/account identity, pre-dispatch refusal, accepted-run receipt lifetime and visible failures)')

@@ -11,21 +11,51 @@ const acts = [
 ]
 async function frame(extra: Record<string, unknown>, list = acts) {
   const base: any = {
-    presentationHidesComposer: false, liveStatus: null, visibleComposerSending: true, theme: DARK_THEME, width: 80,
-    hasLiveReasoning: false, hideLiveReasoning: true, composerProvider: 'claude', tuiEffort: 'off', codexThinking: false,
-    embeddedComposer: false, composerTurnStatusInBorder: false, dotStatus: true, hideLiveText: true,
-    densityState: { bodyIndent: 2 }, composerSendStartedAt: null, composerWaitingStatusSeed: 0, composerWaitingSuffix: '',
-    workingAnimation: 'static', composerWaitingOnUser: false, reattachedRunning: false, visibleAwaitingPersistedTurn: false,
-    composerTargetSession: null, externalWriter: false, visibleLiveToolActivities: list, visibleRunningToolCount: list.filter(a => a.status === 'running').length,
-    composerActivityVisible: true, livePromptSuggestion: '', composerSendState: 'idle', composerStatusMessage: null,
-    visibleLiveText: false, visibleComposerError: null, liveAssistantTextCardVisible: false, composerAccentColor: '#fff',
+    presentationHidesComposer: false,
+    liveStatus: null,
+    visibleComposerSending: true,
+    theme: DARK_THEME,
+    width: 80,
+    hasLiveReasoning: false,
+    hideLiveReasoning: true,
+    composerProvider: 'claude',
+    tuiEffort: 'off',
+    codexThinking: false,
+    embeddedComposer: false,
+    composerTurnStatusInBorder: false,
+    dotStatus: true,
+    hideLiveText: true,
+    densityState: { bodyIndent: 2 },
+    composerSendStartedAt: null,
+    composerWaitingStatusSeed: 0,
+    composerWaitingSuffix: '',
+    workingAnimation: 'static',
+    composerWaitingOnUser: false,
+    reattachedRunning: false,
+    visibleAwaitingPersistedTurn: false,
+    composerTargetSession: null,
+    externalWriter: false,
+    visibleLiveToolActivities: list,
+    visibleRunningToolCount: list.filter((a) => a.status === 'running').length,
+    composerActivityVisible: true,
+    livePromptSuggestion: '',
+    composerSendState: 'idle',
+    composerStatusMessage: null,
+    visibleLiveText: false,
+    visibleComposerError: null,
+    liveAssistantTextCardVisible: false,
+    composerAccentColor: '#fff',
     ...extra,
   }
   const t = await testRender(<ComposerStatusStack {...base} />, { width: 80, height: 6 })
-  await act(async () => { await t.renderOnce() })
-  const out = t.captureCharFrame(); t.renderer.destroy(); return out
+  await act(async () => {
+    await t.renderOnce()
+  })
+  const out = t.captureCharFrame()
+  t.renderer.destroy()
+  return out
 }
-const row = (s: string) => s.split('\n').find(l => /Edit|running|Grep/.test(l)) ?? ''
+const row = (s: string) => s.split('\n').find((l) => /Edit|running|Grep/.test(l)) ?? ''
 assert.match(row(await frame({})), /tools +Bash ✓ +Read ✓ +Grep ✓ +Edit ●/)
 assert.match(row(await frame({ toolsMarks: 'ascii', toolsSeparator: 'dots' })), /Bash \+ · Read \+ · Grep \+ · Edit \*/)
 assert.match(row(await frame({ toolsMarks: 'none', toolsLabel: 'none' })), /^\s*●\s+Bash\s+Read\s+Grep\s+Edit\s*$/)

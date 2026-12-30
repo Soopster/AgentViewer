@@ -12,7 +12,7 @@ export const CODEX_ACP_CAPABILITIES: SessionCapabilities = getProviderManifest('
 export const CUSTOM_ACP_CAPABILITIES: SessionCapabilities = getProviderManifest('acp').capabilities
 
 /** Every provider id driven through lib/acpClientPool.ts. */
-export type AcpProvider = { [Id in AgentProvider]: typeof PROVIDER_EXTENSIONS[Id]['transport'] extends 'acp' ? Id : never }[AgentProvider]
+export type AcpProvider = { [Id in AgentProvider]: (typeof PROVIDER_EXTENSIONS)[Id]['transport'] extends 'acp' ? Id : never }[AgentProvider]
 
 export function isAcpProvider(provider: unknown): provider is AcpProvider {
   return isAgentProvider(provider) && getProviderManifest(provider).transport === 'acp'

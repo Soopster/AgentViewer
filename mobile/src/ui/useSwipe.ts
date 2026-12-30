@@ -12,12 +12,19 @@ const SWIPE_SPEED = 300
  */
 export function useSwipe({ onLeft, onRight, onPull }: { onLeft?: () => void; onRight?: () => void; onPull?: () => void }) {
   const moved = useStableEvent((x: number, y: number) => {
-    if (Math.abs(x) > SWIPE_SPEED && Math.abs(x) > Math.abs(y) * 2) { if (phone?.touchingWideCode()) return; if (x < 0) onLeft?.(); else onRight?.() }
-    else if (y > 0) onPull?.()
+    if (Math.abs(x) > SWIPE_SPEED && Math.abs(x) > Math.abs(y) * 2) {
+      if (phone?.touchingWideCode()) return
+      if (x < 0) onLeft?.()
+      else onRight?.()
+    } else if (y > 0) onPull?.()
   })
   return useMemo(() => {
     const pan = new PanGestureRecognizer()
-    pan.gestureRecognizerShouldBegin = (recognizer, view) => { const { x, y } = recognizer.velocity(view); moved(x, y); return false }
+    pan.gestureRecognizerShouldBegin = (recognizer, view) => {
+      const { x, y } = recognizer.velocity(view)
+      moved(x, y)
+      return false
+    }
     return [pan]
   }, [moved])
 }

@@ -16,9 +16,11 @@ type Entry = Record<string, unknown>
 /** The stretch before the row `before`: a compaction's summary, or what the stretch after it answered with. */
 export async function readClaudeEarlierHistory(sessionId: string, before: string): Promise<EarlierHistory> {
   const { messages: raw, before: next, reports } = await readStretch(sessionId, before)
-  const messages = await hydrateClaudeShellEdits(sessionId, sortMessagesChronologically(
-    await claudeArtifactStore.hydrate(sessionId, normalizeClaudeHistoryMessages(raw as unknown[])),
-  ), async (_sessionId, _includeSubagents, visit) => reports.forEach(visit))
+  const messages = await hydrateClaudeShellEdits(
+    sessionId,
+    sortMessagesChronologically(await claudeArtifactStore.hydrate(sessionId, normalizeClaudeHistoryMessages(raw as unknown[]))),
+    async (_sessionId, _includeSubagents, visit) => reports.forEach(visit),
+  )
   return { messages, before: next }
 }
 
@@ -26,7 +28,7 @@ async function readStretch(sessionId: string, before: string) {
   const configured = claudeSessionStoreOptions().sessionStore
   if (!configured) return claudeBulkRead('earlier', { sessionId, before })
   const kept = stretchBefore(before)
-  return earlierStretch(sessionId, kept, async key => {
-    for (const entry of await configured.load(key) as Entry[] | null ?? []) kept.add(entry)
+  return earlierStretch(sessionId, kept, async (key) => {
+    for (const entry of ((await configured.load(key)) as Entry[] | null) ?? []) kept.add(entry)
   })
 }

@@ -29,7 +29,13 @@ if (process.env[WORKER_PROCESS] === '1') {
 }
 if (process.env.BRUMBY_TUI_SELF_TEST !== undefined) {
   const { selfTest } = await import('./selfTest')
-  await selfTest(process.env.BRUMBY_TUI_SELF_TEST.split(',').filter(Boolean)).then(() => process.exit(0), (error) => { console.error(error); process.exit(1) })
+  await selfTest(process.env.BRUMBY_TUI_SELF_TEST.split(',').filter(Boolean)).then(
+    () => process.exit(0),
+    (error) => {
+      console.error(error)
+      process.exit(1)
+    },
+  )
 }
 startTranscriptWorkerEarly()
 

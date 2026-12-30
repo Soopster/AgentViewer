@@ -36,14 +36,14 @@ try {
   await writeFile(join(cwd, 'context.ts'), changed.join('\n') + '\n')
   const patch = git('diff', 'HEAD')
   const base = buildPierreDiffView(patch, 'context', null, 'dark', false, true)!
-  const gaps = base.rows.flatMap(row => row.contextGap ? [row.contextGap] : [])
+  const gaps = base.rows.flatMap((row) => (row.contextGap ? [row.contextGap] : []))
   assert.equal(gaps.length, 4, 'leading, two middle, and trailing gaps')
   const source = await readDiffBaseLines(cwd, gaps[0]!.baseOid)
   assert.deepEqual(source, original, 'blob reader preserves blank lines and trailing whitespace')
   const expansion = expandDiffContext(gaps[0]!, source, 0)
   assert.equal(expansion.count, 20)
   const expanded = applyDiffContext(base, new Map([[gaps[0]!.id, expansion]]))
-  const first = expanded.rows.filter(row => row.expandedGapId)
+  const first = expanded.rows.filter((row) => row.expandedGapId)
   assert.equal(first[0]?.oldLine, 27)
   assert.equal(first[0]?.newLine, 27)
   assert.equal(first.at(-1)?.oldLine, 46)
@@ -51,7 +51,7 @@ try {
   assert.equal(first[2]?.text, 'trailing spaces   ')
   const offsetGap = gaps[2]!
   const offsetView = applyDiffContext(base, new Map([[offsetGap.id, expandDiffContext(offsetGap, source, 0)]]))
-  for (const row of offsetView.rows.filter(row => row.expandedGapId)) {
+  for (const row of offsetView.rows.filter((row) => row.expandedGapId)) {
     assert.equal(row.newLine, row.oldLine! + 2, 'middle gap accounts for preceding insertions')
     assert.equal(row.text, original[row.oldLine! - 1])
   }
@@ -61,11 +61,30 @@ try {
   assert.equal(expandDiffContext(gaps[3]!, source, trailing.count).count, 37)
   await assert.rejects(readDiffBaseLines(cwd, '--help'), 'invalid object IDs are rejected')
 
-  const setup = await testRender(<GitPopover cwd={cwd} theme={DARK_THEME} width={140} height={45}
-    onClose={() => {}} onKeyHandlerReady={(handler) => { key = handler }}
-    onSendDiffNoteToComposer={text => { composed = text }} onAskAgent={request => { asked = request }} />, { width: 140, height: 45 })
+  const setup = await testRender(
+    <GitPopover
+      cwd={cwd}
+      theme={DARK_THEME}
+      width={140}
+      height={45}
+      onClose={() => {}}
+      onKeyHandlerReady={(handler) => {
+        key = handler
+      }}
+      onSendDiffNoteToComposer={(text) => {
+        composed = text
+      }}
+      onAskAgent={(request) => {
+        asked = request
+      }}
+    />,
+    { width: 140, height: 45 },
+  )
   const flush = async () => {
-    await act(async () => { await setup.flush(); await new Promise(resolve => setTimeout(resolve, 100)) })
+    await act(async () => {
+      await setup.flush()
+      await new Promise((resolve) => setTimeout(resolve, 100))
+    })
     await setup.flush()
   }
   const until = async (predicate: () => boolean, label: string) => {
@@ -73,7 +92,9 @@ try {
     assert(predicate(), `${label}:\n${setup.captureCharFrame()}`)
   }
   const press = async (sequence: string, ctrl = false) => {
-    await act(async () => { key?.({ name: sequence, sequence: ctrl ? String.fromCharCode(sequence.charCodeAt(0) - 96) : sequence, ctrl, shift: false }) })
+    await act(async () => {
+      key?.({ name: sequence, sequence: ctrl ? String.fromCharCode(sequence.charCodeAt(0) - 96) : sequence, ctrl, shift: false })
+    })
     await flush()
   }
   try {
@@ -81,9 +102,16 @@ try {
     const scroll = setup.renderer.root.findDescendantById('git-diff-scroll') as ScrollBoxRenderable
     const initialHeight = base.rows.length
     // Change the worktree after loading. Expansion must still use the displayed patch's base blob.
-    await act(async () => { await writeFile(join(cwd, 'context.ts'), 'unrelated-live-file\n') })
-    const gapY = setup.captureCharFrame().split('\n').findIndex(line => line.includes('Show 20 preceding'))
-    await act(async () => { await setup.mockMouse.click(scroll.x + 10, gapY) })
+    await act(async () => {
+      await writeFile(join(cwd, 'context.ts'), 'unrelated-live-file\n')
+    })
+    const gapY = setup
+      .captureCharFrame()
+      .split('\n')
+      .findIndex((line) => line.includes('Show 20 preceding'))
+    await act(async () => {
+      await setup.mockMouse.click(scroll.x + 10, gapY)
+    })
     await until(() => setup.captureCharFrame().includes('original-line-27'), 'mouse expansion reveals pinned source')
     assert.equal(scroll.scrollHeight, initialHeight + 20)
     assert(!setup.captureCharFrame().includes('unrelated-live-file'))
@@ -96,7 +124,11 @@ try {
     await until(() => setup.captureCharFrame().includes('original-line-27'), 're-expand after collapse')
     await press('s')
     assert(setup.captureCharFrame().includes('original-line-27'), 'context survives layout toggle')
-    await press('j'); await press('a'); await press('N'); await press('return'); await press('A')
+    await press('j')
+    await press('a')
+    await press('N')
+    await press('return')
+    await press('A')
     assert(composed.includes('File: context.ts') && composed.includes('Range: L27'), composed)
     assert(composed.includes('original-line-27'), 'expanded context reaches composer')
     // Ctrl+A arms a one-key ask on the same lines; it owns the next key, then lets go.
@@ -112,7 +144,9 @@ try {
     await press('e')
     await until(() => setup.captureCharFrame().includes('Note'), 'note returns with expanded source line')
     assert(scroll.getChildren().length < 160, 'context remains viewport-windowed')
-  } finally { act(() => setup.renderer.destroy()) }
+  } finally {
+    act(() => setup.renderer.destroy())
+  }
   console.log('Git context smoke passed: pinned blobs, before/between/after ranges, line numbers, mouse/keyboard expansion, collapse, split notes')
 } finally {
   if (previousReviewDirectory === undefined) delete process.env.BRUMBY_REVIEW_DIR

@@ -31,8 +31,9 @@ export function reportWorkerHeap(label: string, force = false): void {
       const gc = (globalThis as { Bun?: { gc?: (sync: boolean) => void } }).Bun?.gc
       gc?.(true)
       const stats = heapStats() as { heapSize: number; objectCount: number }
-      const line = `[tui-mem] ${label} heap=${(stats.heapSize / 1024 / 1024).toFixed(1)}MB`
-        + ` objects=${stats.objectCount} rss=${(process.memoryUsage.rss() / 1024 / 1024).toFixed(1)}MB\n`
+      const line =
+        `[tui-mem] ${label} heap=${(stats.heapSize / 1024 / 1024).toFixed(1)}MB` +
+        ` objects=${stats.objectCount} rss=${(process.memoryUsage.rss() / 1024 / 1024).toFixed(1)}MB\n`
       if (logPath) {
         const { appendFileSync } = await import('node:fs')
         appendFileSync(logPath, line)
@@ -70,7 +71,10 @@ export function startRawHeapSampler(label: string): void {
         const { heapStats } = await import('bun:jsc')
         const stats = heapStats() as { heapSize: number; objectCount: number }
         const line = `[raw] ${label} heap=${(stats.heapSize / 1048576).toFixed(1)}MB objs=${stats.objectCount} rss=${(process.memoryUsage.rss() / 1048576).toFixed(0)}MB\n`
-        if (path) { const { appendFileSync } = await import('node:fs'); appendFileSync(path, line) }
+        if (path) {
+          const { appendFileSync } = await import('node:fs')
+          appendFileSync(path, line)
+        }
       } catch {}
     })()
   }, 5000).unref?.()

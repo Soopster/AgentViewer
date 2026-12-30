@@ -17,7 +17,7 @@ type Task = { id: string; type: string; status: string; description: string }
 function fakeSession(tasks: () => Task[] | Promise<never>) {
   return { rpc: { tasks: { list: async () => ({ tasks: await tasks() }) } } } as never
 }
-const waiting = (id: string) => listWaitingSessions().find(entry => entry.sessionId === id)
+const waiting = (id: string) => listWaitingSessions().find((entry) => entry.sessionId === id)
 
 const id = 'copilot-bg-smoke'
 let tasks: Task[] = [
@@ -34,17 +34,35 @@ assert.equal(waiting(id), undefined, 'a session with a live turn is running, not
 clearRunningSession(id)
 
 // A turn that starts while the task list is in flight must win the race.
-await refreshCopilotBackgroundTasks(id, fakeSession(() => { setRunningSession(id, { provider: 'copilot', interrupt: async () => {} }); return tasks }))
+await refreshCopilotBackgroundTasks(
+  id,
+  fakeSession(() => {
+    setRunningSession(id, { provider: 'copilot', interrupt: async () => {} })
+    return tasks
+  }),
+)
 assert.equal(waiting(id), undefined, 'a turn that started during the RPC is not overwritten by a stale waiting marker')
 clearRunningSession(id)
 
 await refreshCopilotBackgroundTasks(id, session)
-assert.deepEqual(waiting(id)?.backgroundTasks.map(task => [task.id, task.type]), [['a', 'subagent'], ['s', 'shell']],
-  'running tasks are recorded in Claude\'s vocabulary; idle and completed ones are not')
-assert.deepEqual(coordinatorBackgroundWork(waiting(id)!.backgroundTasks, waiting(id)!.sessionCrons), { tasks: 1, wakeups: 0 },
-  'the shared classifier counts the background agent and not the shell')
+assert.deepEqual(
+  waiting(id)?.backgroundTasks.map((task) => [task.id, task.type]),
+  [
+    ['a', 'subagent'],
+    ['s', 'shell'],
+  ],
+  "running tasks are recorded in Claude's vocabulary; idle and completed ones are not",
+)
+assert.deepEqual(
+  coordinatorBackgroundWork(waiting(id)!.backgroundTasks, waiting(id)!.sessionCrons),
+  { tasks: 1, wakeups: 0 },
+  'the shared classifier counts the background agent and not the shell',
+)
 
-await refreshCopilotBackgroundTasks(id, fakeSession(() => Promise.reject(new Error('rpc down'))))
+await refreshCopilotBackgroundTasks(
+  id,
+  fakeSession(() => Promise.reject(new Error('rpc down'))),
+)
 assert.ok(waiting(id), 'an unreachable task list is not evidence the work finished')
 
 tasks = [{ id: 'a', type: 'agent', status: 'completed', description: 'research' }]
@@ -55,11 +73,23 @@ assert.equal(waiting(id), undefined, 'the marker clears once nothing is running'
 // listener is gone.
 let listener: ((event: { type: string }) => void) | null = null
 tasks = [{ id: 'b', type: 'agent', status: 'running', description: 'later' }]
-const watched = { rpc: (session as { rpc: unknown }).rpc, on: (handler: (event: { type: string }) => void) => { listener = handler; return () => { listener = null } } } as never
+const watched = {
+  rpc: (session as { rpc: unknown }).rpc,
+  on: (handler: (event: { type: string }) => void) => {
+    listener = handler
+    return () => {
+      listener = null
+    }
+  },
+} as never
 const stop = watchCopilotBackgroundTasks(id, watched)
 listener!({ type: 'session.background_tasks_changed' })
-await new Promise(resolve => setTimeout(resolve, 10))
-assert.deepEqual(waiting(id)?.backgroundTasks.map(task => task.id), ['b'], 'a task change after the turn marks the session waiting')
+await new Promise((resolve) => setTimeout(resolve, 10))
+assert.deepEqual(
+  waiting(id)?.backgroundTasks.map((task) => task.id),
+  ['b'],
+  'a task change after the turn marks the session waiting',
+)
 listener!({ type: 'assistant.turn_start' })
 assert.equal(waiting(id), undefined, 'a new turn clears the marker at once')
 stop()

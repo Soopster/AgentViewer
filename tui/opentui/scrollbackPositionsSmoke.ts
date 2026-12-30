@@ -9,8 +9,8 @@ assert.ok(directory.unique)
 for (let i = 0; i < keys.length; i++) assert.equal(directory.first(keys[i]!), i)
 assert.equal(directory.last('missing'), undefined)
 
-const repeated = keys.map((key, i) => i % 101 ? key : 'duplicate')
-const cards = repeated.map(key => ({ key } as TuiTranscriptCard))
+const repeated = keys.map((key, i) => (i % 101 ? key : 'duplicate'))
+const cards = repeated.map((key) => ({ key }) as TuiTranscriptCard)
 linkScrollbackPositions(cards, repeated, 0, cards.slice(0, 120))
 const next = cards.slice()
 linkScrollbackPositions(next, repeated, 120, next.slice(120, 240))
@@ -32,10 +32,17 @@ for (const count of [255, 256, 65535, 65536]) {
 
 const { indexScrollback, scrollbackCards, scrollbackSummary } = await import('./scrollbackDocument')
 for (const times of [[undefined, 4000, 0, 3000], [0, 2 ** 32, undefined], [1.5, 3.75], [undefined]]) {
-  const index = indexScrollback(times.length * 2, row => row.card)
+  const index = indexScrollback(times.length * 2, (row) => row.card)
   for (const [i, timestampMs] of times.entries()) {
-    const card = { key: String(i), role: 'assistant', category: 'conversation', lines: [], timestampMs,
-      expandedLines: new Array([255, 256, 65535, 65536][i]), markdownContent: 'x'.repeat(i * 25000) } as unknown as TuiTranscriptCard
+    const card = {
+      key: String(i),
+      role: 'assistant',
+      category: 'conversation',
+      lines: [],
+      timestampMs,
+      expandedLines: new Array([255, 256, 65535, 65536][i]),
+      markdownContent: 'x'.repeat(i * 25000),
+    } as unknown as TuiTranscriptCard
     index.append([{ card }])
   }
   const projected = scrollbackCards(structuredClone(index.finish()), 0, [])

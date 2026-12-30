@@ -44,7 +44,7 @@ export async function listCodexTurnsFull(sessionId: string): Promise<CodexThread
       deferImages: false,
     })
     // The type allows image references in place of images, which only `deferImages` asks for.
-    turns.push(...response.data as CodexThread['turns'])
+    turns.push(...(response.data as CodexThread['turns']))
     cursor = response.nextCursor
   } while (cursor)
 
@@ -111,12 +111,10 @@ declare global {
   // eslint-disable-next-line no-var
   var __brumbyCodexResumeInflight: Map<string, Promise<{ model: string | null }>> | undefined
 }
-const codexResumedThreads = globalThis.__brumbyCodexResumedThreads
-  ?? (globalThis.__brumbyCodexResumedThreads = new Map<string, string | null>())
-const codexResumeInflight = globalThis.__brumbyCodexResumeInflight
-  ?? (globalThis.__brumbyCodexResumeInflight = new Map<string, Promise<{ model: string | null }>>())
-const codexResumeInvalidators = globalThis.__brumbyCodexResumeInvalidators
-  ?? (globalThis.__brumbyCodexResumeInvalidators = new Set<string>())
+const codexResumedThreads = globalThis.__brumbyCodexResumedThreads ?? (globalThis.__brumbyCodexResumedThreads = new Map<string, string | null>())
+const codexResumeInflight =
+  globalThis.__brumbyCodexResumeInflight ?? (globalThis.__brumbyCodexResumeInflight = new Map<string, Promise<{ model: string | null }>>())
+const codexResumeInvalidators = globalThis.__brumbyCodexResumeInvalidators ?? (globalThis.__brumbyCodexResumeInvalidators = new Set<string>())
 // What each thread's model was the last time anything resumed it. Kept apart
 // from the live set above because knowing a model is not the same as holding
 // the thread loaded — see readCodexThreadModel. `activityAt` is the thread's
@@ -125,8 +123,7 @@ const codexResumeInvalidators = globalThis.__brumbyCodexResumeInvalidators
 // model learned before that is not trusted. Persisted, so a thread already seen
 // needs no resume to show its model after a restart either.
 type LearnedCodexModel = { model: string | null; activityAt?: number }
-const codexThreadModels = globalThis.__brumbyCodexThreadModels
-  ?? (globalThis.__brumbyCodexThreadModels = new Map<string, LearnedCodexModel>())
+const codexThreadModels = globalThis.__brumbyCodexThreadModels ?? (globalThis.__brumbyCodexThreadModels = new Map<string, LearnedCodexModel>())
 const CODEX_THREAD_MODELS_LIMIT = 2000
 const CODEX_THREAD_MODELS_FILE = path.join(/* turbopackIgnore: true */ process.cwd(), '.brumby-data', 'codex-thread-models.json')
 const CODEX_THREAD_MODELS_SAVE_DELAY_MS = 500
@@ -154,8 +151,7 @@ function parseLearnedModels(text: string): Record<string, LearnedCodexModel> {
 function isLearnedModel(value: unknown): value is LearnedCodexModel {
   if (!value || typeof value !== 'object') return false
   const entry = value as LearnedCodexModel
-  return (entry.model === null || typeof entry.model === 'string')
-    && (entry.activityAt === undefined || typeof entry.activityAt === 'number')
+  return (entry.model === null || typeof entry.model === 'string') && (entry.activityAt === undefined || typeof entry.activityAt === 'number')
 }
 
 function loadCodexThreadModels(force = false): void {
@@ -170,7 +166,9 @@ function loadCodexThreadModels(force = false): void {
     if (stamp === codexThreadModelsFileStamp) return
     codexThreadModelsFileStamp = stamp
     text = readFileSync(CODEX_THREAD_MODELS_FILE, 'utf8')
-  } catch { return }
+  } catch {
+    return
+  }
   for (const [key, entry] of Object.entries(parseLearnedModels(text))) {
     if (!isLearnedModel(entry)) continue
     const current = codexThreadModels.get(key)
@@ -187,10 +185,17 @@ function saveCodexThreadModelsSoon(): void {
       // Merge rather than overwrite: another process (the web server, a
       // second TUI) learns models into the same file.
       let onDisk: Record<string, LearnedCodexModel> = {}
-      try { onDisk = parseLearnedModels(readFileSync(CODEX_THREAD_MODELS_FILE, 'utf8')) } catch { /* first save */ }
+      try {
+        onDisk = parseLearnedModels(readFileSync(CODEX_THREAD_MODELS_FILE, 'utf8'))
+      } catch {
+        /* first save */
+      }
       const merged = new Map<string, LearnedCodexModel>()
       for (const [key, entry] of Object.entries(onDisk)) if (isLearnedModel(entry)) merged.set(key, entry)
-      for (const [key, entry] of codexThreadModels) { merged.delete(key); merged.set(key, entry) }
+      for (const [key, entry] of codexThreadModels) {
+        merged.delete(key)
+        merged.set(key, entry)
+      }
       const entries = [...merged].slice(-CODEX_THREAD_MODELS_LIMIT)
       mkdirSync(path.dirname(CODEX_THREAD_MODELS_FILE), { recursive: true })
       const temporary = `${CODEX_THREAD_MODELS_FILE}.${process.pid}.${Date.now()}.tmp`
@@ -206,9 +211,7 @@ function saveCodexThreadModelsSoon(): void {
 
 function learnedCodexModel(key: string, activityAt?: number): LearnedCodexModel | undefined {
   loadCodexThreadModels()
-  const matches = (entry: LearnedCodexModel | undefined) => (
-    entry && (activityAt === undefined || entry.activityAt === activityAt) ? entry : undefined
-  )
+  const matches = (entry: LearnedCodexModel | undefined) => (entry && (activityAt === undefined || entry.activityAt === activityAt) ? entry : undefined)
   return matches(codexThreadModels.get(key)) ?? (loadCodexThreadModels(true), matches(codexThreadModels.get(key)))
 }
 
@@ -226,12 +229,10 @@ const codexModelReadInflight = new Map<string, Promise<{ model: string | null }>
 // Threads held live by prewarm alone, oldest first. A turn claims its thread
 // out of this set; see prewarmCodexThread.
 type IdlePrewarm = { threadId: string; client: ReturnType<typeof getCodexClient> }
-const codexIdlePrewarmed = globalThis.__brumbyCodexIdlePrewarmed
-  ?? (globalThis.__brumbyCodexIdlePrewarmed = new Map<string, IdlePrewarm>())
+const codexIdlePrewarmed = globalThis.__brumbyCodexIdlePrewarmed ?? (globalThis.__brumbyCodexIdlePrewarmed = new Map<string, IdlePrewarm>())
 const CODEX_IDLE_PREWARM_LIMIT = 1
 // Threads a turn has resumed or started: prewarm never releases these.
-const codexClaimedThreads = globalThis.__brumbyCodexClaimedThreads
-  ?? (globalThis.__brumbyCodexClaimedThreads = new Set<string>())
+const codexClaimedThreads = globalThis.__brumbyCodexClaimedThreads ?? (globalThis.__brumbyCodexClaimedThreads = new Set<string>())
 
 function rememberCodexThreadModel(key: string, model: string | null, activityAt?: number): void {
   loadCodexThreadModels()
@@ -333,7 +334,11 @@ export function knownCodexThreadModel(sessionId: string, activityAt?: number): s
  * model or unknown. Explicit allowResume callers may learn and release the
  * subscription, but must accept that resume advances the activity timestamp.
  */
-export async function readCodexThreadModel(sessionId: string, activityAt?: number, options: { allowResume?: boolean } = {}): Promise<{ model: string | null; unknown?: true }> {
+export async function readCodexThreadModel(
+  sessionId: string,
+  activityAt?: number,
+  options: { allowResume?: boolean } = {},
+): Promise<{ model: string | null; unknown?: true }> {
   const key = codexThreadKey(sessionId)
   const live = codexResumedThreads.get(key)
   if (live !== undefined) return { model: live }

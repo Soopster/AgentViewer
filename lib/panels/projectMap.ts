@@ -13,7 +13,11 @@ export type ProjectRule = { prefix: string; project: string }
 const file = () => panelPath('projects.json')
 export const readProjectRules = () => readJson<ProjectRule[]>(file(), [])
 
-const folder = (value: string) => value.trim().replace(/^~(?=$|[\\/])/, homedir()).replace(/(.)[\\/]+$/, '$1')
+const folder = (value: string) =>
+  value
+    .trim()
+    .replace(/^~(?=$|[\\/])/, homedir())
+    .replace(/(.)[\\/]+$/, '$1')
 
 export async function mapProject(prefix: string, project: string): Promise<void> {
   const rule = { prefix: folder(prefix), project: project.trim() }
@@ -40,9 +44,8 @@ export function mappedFolder(cwd: string | null, rules: readonly ProjectRule[]):
   return best ? best.project : cwd
 }
 
-export const applyProjectRules = (records: ArchiveRecord[], rules: readonly ProjectRule[]) => rules.length
-  ? records.map((record) => ({ ...record, cwd: mappedFolder(record.cwd, rules) }))
-  : records
+export const applyProjectRules = (records: ArchiveRecord[], rules: readonly ProjectRule[]) =>
+  rules.length ? records.map((record) => ({ ...record, cwd: mappedFolder(record.cwd, rules) })) : records
 
 /** Every project on record, after mapping, with the folders behind it. */
 export async function projectInventory() {
@@ -57,7 +60,9 @@ export async function projectInventory() {
     if (root) entry.folders.add(root)
     projects.set(project, entry)
   }
-  return [...projects.values()].sort((a, b) => b.sessions - a.sessions).map((entry) => ({ ...entry, name: projectName(entry.project), folders: [...entry.folders].sort() }))
+  return [...projects.values()]
+    .sort((a, b) => b.sessions - a.sessions)
+    .map((entry) => ({ ...entry, name: projectName(entry.project), folders: [...entry.folders].sort() }))
 }
 
 export const projectMap: PanelModule = {
@@ -69,8 +74,16 @@ export const projectMap: PanelModule = {
       title: 'Project mapping',
       note: `${projects.length} projects · ${rules.length} rules. Rules change how reports group sessions; nothing is moved.`,
       rows: [
-        ...rules.filter((rule) => matches(`${rule.prefix} ${rule.project}`)).map((rule) => ({ id: `rule:${rule.prefix}`, label: `⇢ ${rule.project}`, detail: rule.prefix, right: 'rule' })),
-        ...projects.map((entry) => ({ id: `project:${entry.project}`, label: entry.name, detail: entry.folders.join(' · '), right: `${entry.sessions} · ${new Date(entry.last).toISOString().slice(0, 10)}`, body: entry.folders.join('\n') || 'No folder recorded.' })),
+        ...rules
+          .filter((rule) => matches(`${rule.prefix} ${rule.project}`))
+          .map((rule) => ({ id: `rule:${rule.prefix}`, label: `⇢ ${rule.project}`, detail: rule.prefix, right: 'rule' })),
+        ...projects.map((entry) => ({
+          id: `project:${entry.project}`,
+          label: entry.name,
+          detail: entry.folders.join(' · '),
+          right: `${entry.sessions} · ${new Date(entry.last).toISOString().slice(0, 10)}`,
+          body: entry.folders.join('\n') || 'No folder recorded.',
+        })),
       ],
       actions: [
         { id: 'rename', key: 'r', label: 'rename or merge', row: true, input: 'Project name' },
@@ -86,11 +99,14 @@ export const projectMap: PanelModule = {
       return 'Rule added'
     }
     if (action === 'unmap') {
-      if (!id.startsWith('rule:') || !await unmapProject(id.slice(5))) throw new Error('Select a rule.')
+      if (!id.startsWith('rule:') || !(await unmapProject(id.slice(5)))) throw new Error('Select a rule.')
       return 'Rule removed'
     }
     if (action === 'rename') {
-      if (id.startsWith('rule:')) { await mapProject(id.slice(5), value); return 'Rule renamed' }
+      if (id.startsWith('rule:')) {
+        await mapProject(id.slice(5), value)
+        return 'Rule renamed'
+      }
       const entry = (await projectInventory()).find((found) => `project:${found.project}` === id)
       if (!entry?.folders.length) throw new Error('This project has no folder to map.')
       for (const path of entry.folders) await mapProject(path, value)

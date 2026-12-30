@@ -40,13 +40,20 @@ export type PreparedDelivery = {
 
 function preparedKey(session: Session, cardsVariant: string): PreparedKey {
   // Plugins and mods decide how some blocks are drawn.
-  const plugins = createHash('sha256').update(JSON.stringify([readPluginSettings(), localPluginDiscovery()])).digest('hex')
+  const plugins = createHash('sha256')
+    .update(JSON.stringify([readPluginSettings(), localPluginDiscovery()]))
+    .digest('hex')
   const provider = session.provider ?? 'claude'
   // A row that names no instance is the default one, which others name after the provider.
-  return { sessionId: session.sessionId, variant: JSON.stringify([TUI_BUILD, bun!.version, provider, session.providerInstanceId ?? provider, cardsVariant, plugins]) }
+  return {
+    sessionId: session.sessionId,
+    variant: JSON.stringify([TUI_BUILD, bun!.version, provider, session.providerInstanceId ?? provider, cardsVariant, plugins]),
+  }
 }
 
-function jsc(): { serialize(data: unknown): ArrayBuffer; deserialize(data: Uint8Array): unknown } { return require('bun:jsc') }
+function jsc(): { serialize(data: unknown): ArrayBuffer; deserialize(data: Uint8Array): unknown } {
+  return require('bun:jsc')
+}
 
 // A file is its parts' lengths, the compressed rows, then each large page and image as it is. Those are
 // compressed already, and are most of a long transcript: each is read once, into the buffer it is sent in.
@@ -57,8 +64,8 @@ type Bytes = Uint8Array<ArrayBuffer>
 function mapBuffers(source: SourceDelivery, map: (bytes: Bytes) => PartBytes): SourceDelivery {
   return {
     ...source,
-    ...source.sourcePages && { sourcePages: source.sourcePages.map(page => ({ ...page, bytes: map(page.bytes as Bytes) })) },
-    ...source.images && { images: { ...source.images, data: source.images.data.map(bytes => map(bytes as Bytes)) } },
+    ...(source.sourcePages && { sourcePages: source.sourcePages.map((page) => ({ ...page, bytes: map(page.bytes as Bytes) })) }),
+    ...(source.images && { images: { ...source.images, data: source.images.data.map((bytes) => map(bytes as Bytes)) } }),
   }
 }
 
@@ -66,17 +73,22 @@ function mapBuffers(source: SourceDelivery, map: (bytes: Bytes) => PartBytes): S
 export function encodePrepared(delivery: PreparedDelivery): Uint8Array | null {
   try {
     const parts: Uint8Array[] = []
-    const source = mapBuffers(delivery.source, bytes => bytes.byteLength < OWN_PART_BYTES ? bytes : (parts.push(bytes) - 1) as never)
+    const source = mapBuffers(delivery.source, (bytes) => (bytes.byteLength < OWN_PART_BYTES ? bytes : ((parts.push(bytes) - 1) as never)))
     const rows = jsc().serialize({ ...delivery, source })
     if (rows.byteLength > PREPARED_FILE_BYTES * 4) return null
     parts.unshift(bun!.zstdCompressSync(rows, { level: 1 }))
-    const lengths = Uint32Array.of(parts.length, ...parts.map(part => part.byteLength))
+    const lengths = Uint32Array.of(parts.length, ...parts.map((part) => part.byteLength))
     const file = new Uint8Array(parts.reduce((total, part) => total + part.byteLength, lengths.byteLength))
     file.set(new Uint8Array(lengths.buffer))
     let at = lengths.byteLength
-    for (const part of parts) { file.set(part, at); at += part.byteLength }
+    for (const part of parts) {
+      file.set(part, at)
+      at += part.byteLength
+    }
     return file
-  } catch { return null }
+  } catch {
+    return null
+  }
 }
 
 export function storePrepared(session: Session, cardsVariant: string, bytes: Uint8Array): Promise<void> {
@@ -113,12 +125,15 @@ export async function loadPrepared(session: Session, cardsVariant: string, revis
     if (inPlace && lengths.length > 1) {
       const partsFile = copyPartsFile(name, file.fd)
       if (!partsFile) return null
-      const places = Array.from(lengths.subarray(1), size => ({ at: (at += size) - size, size }))
-      return { ...delivery, source: { ...mapBuffers(delivery.source, bytes => typeof bytes === 'number' ? places[bytes]! : bytes), partsFile } }
+      const places = Array.from(lengths.subarray(1), (size) => ({ at: (at += size) - size, size }))
+      return { ...delivery, source: { ...mapBuffers(delivery.source, (bytes) => (typeof bytes === 'number' ? places[bytes]! : bytes)), partsFile } }
     }
     const parts: Bytes[] = []
-    for (const length of lengths.subarray(1)) { parts.push(await readPart(file, at, length)); at += length }
-    return { ...delivery, source: mapBuffers(delivery.source, bytes => typeof bytes === 'number' ? parts[bytes]! : bytes) }
+    for (const length of lengths.subarray(1)) {
+      parts.push(await readPart(file, at, length))
+      at += length
+    }
+    return { ...delivery, source: mapBuffers(delivery.source, (bytes) => (typeof bytes === 'number' ? parts[bytes]! : bytes)) }
   })
 }
 
@@ -129,7 +144,7 @@ export function discardPrepared({ source }: PreparedDelivery): void {
 
 /** Without reading its pages and images. */
 export async function hasPrepared(session: Session, cardsVariant: string, revision: string): Promise<boolean> {
-  return await openPreparedTranscript(preparedKey(session, cardsVariant), file => readRows(file, revision)) !== null
+  return (await openPreparedTranscript(preparedKey(session, cardsVariant), (file) => readRows(file, revision))) !== null
 }
 
 /** What preparedTail needs, in buffers of its own: sending a delivery takes the ones it came in. */
@@ -138,20 +153,26 @@ export function keepTailParts(delivery: PreparedDelivery, limit: number): Prepar
   const offset = Math.max(0, source.rawMessages.length - limit)
   const { sourcePages, images, partsFile, ...rows } = source
   const file = typeof partsFile === 'string' ? openSync(partsFile, 'r') : undefined
-  const own = (bytes: PartBytes) => isFilePart(bytes) ? readFilePart(file!, bytes) : bytes.slice()
+  const own = (bytes: PartBytes) => (isFilePart(bytes) ? readFilePart(file!, bytes) : bytes.slice())
   try {
     return {
       ...delivery,
       source: {
-        ...rows, threadedMessages: [], transcriptCards: [],
-        sourcePages: sourcePages?.filter(page => page.field === 'content' && page.start + page.count > offset).map(page => ({ ...page, bytes: own(page.bytes) })),
+        ...rows,
+        threadedMessages: [],
+        transcriptCards: [],
+        sourcePages: sourcePages
+          ?.filter((page) => page.field === 'content' && page.start + page.count > offset)
+          .map((page) => ({ ...page, bytes: own(page.bytes) })),
         // Images are only set aside in rows that are on no page.
-        images: images?.rows.rawMessages.some(row => row >= offset)
+        images: images?.rows.rawMessages.some((row) => row >= offset)
           ? { ...images, data: images.data.map(own), rows: { rawMessages: images.rows.rawMessages, threadedMessages: [], transcriptCards: [] } }
           : undefined,
       },
     }
-  } finally { if (file !== undefined) closeSync(file) }
+  } finally {
+    if (file !== undefined) closeSync(file)
+  }
 }
 
 /** The last `limit` messages, decoding only the pages they are on. */
@@ -165,5 +186,5 @@ export function preparedTail({ source, provisional }: PreparedDelivery, limit: n
     const rows = readDeliveryPage<SessionMessage>(page)
     for (let i = Math.max(0, offset - page.start); i < page.count; i++) messages[page.start + i - offset] = rows[i]!
   }
-  return { offset, total, messages, ...provisional && { provisional } }
+  return { offset, total, messages, ...(provisional && { provisional }) }
 }

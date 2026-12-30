@@ -53,6 +53,6 @@ try {
   if (originalOptIn === undefined) delete process.env.BRUMBY_CLAUDE_NATIVE_PREWARM
   else process.env.BRUMBY_CLAUDE_NATIVE_PREWARM = originalOptIn
   // SDK close requests exit asynchronously. Wait for its cleanup before removal.
-  await new Promise(resolve => setTimeout(resolve, 200))
+  await new Promise((resolve) => setTimeout(resolve, 200))
   await rm(root, { recursive: true, force: true })
 }

@@ -10,7 +10,15 @@ import { type SendState, type Session } from '../../../../lib/types'
 import { type PendingPermission, type PendingQuestionOption } from '../../../../lib/permissions'
 import { type SplitPaneOrientation } from '../../splitPaneState'
 import { type QueuedComposerSend, type TuiLiveToolActivity } from '../types'
-import { FLOATING_PANE_INDEX, SURFACE_PANEL_MIN_ROWS, SURFACE_PANEL_READER_MIN_ROWS, TASK_PANEL_MIN_WIDTH, MIN_READER_WIDTH, SURFACE_PANEL_MIN_WIDTH, MIN_SIDEBAR_WIDTH } from '../layoutConstants'
+import {
+  FLOATING_PANE_INDEX,
+  SURFACE_PANEL_MIN_ROWS,
+  SURFACE_PANEL_READER_MIN_ROWS,
+  TASK_PANEL_MIN_WIDTH,
+  MIN_READER_WIDTH,
+  SURFACE_PANEL_MIN_WIDTH,
+  MIN_SIDEBAR_WIDTH,
+} from '../layoutConstants'
 import { clamp } from '../util'
 import { sessionKey } from '../sessionList'
 import { waitingPreview } from '../../previewWindow'
@@ -81,45 +89,96 @@ export type UseComposerKeysTargetTurnGroupContext = {
   windowOrder: string[]
   windowSurfaces: string[]
   windowPresentation: WindowPresentation | null
-  floatingWindow: { key: string; rect: FloatingRect; slot: number; } | null
+  floatingWindow: { key: string; rect: FloatingRect; slot: number } | null
   shownPopoverTab: string | null
   parkedWindowKeysRef: React.RefObject<Set<string>>
 }
 
 export function useComposerKeysTargetTurnGroup(ctx: UseComposerKeysTargetTurnGroupContext) {
   const {
-    visibleComposerSending, reattachedRunning, visibleComposerErrorCell, visibleAwaitingPersistedTurn,
-    embeddedComposer, activeQueuedComposerSends, visibleLiveText, steeredSendNoticeCell,
-    pendingPermissions, questionFocusIndexCell, questionOptionIndexCell, height, workspaceSwitcherVisible,
-    searchMode, sessionSearchMode, composerDockHeight, composerPopoverHeight,
-    presentationHidesComposer, composerTurnStatusInBorder, composerActivityVisible,
-    hasSubagentTail, visibleLiveToolActivitiesCell, visibleRunningToolCountCell, livePromptSuggestionCell,
-    composerSendState, hideLiveText, liveAssistantTextCardVisible, liveStatusCell,
-    hasLiveReasoning, hideLiveReasoning, composerTargetSession, sessionDetail, width,
-    composerWindowOpen, composerHidden, fullscreenMode, surfacePanelOpen, surfacePanelPlacement,
-    surfacePanelExpanded, surfacePanelRows, taskPanelOpen, showRail, sidebarWidthPreference,
-    taskPanelExpanded, taskPanelWidth, surfacePanelWidth, openTabSessions, popoverTabs,
-    selectedSession, tabsEnabled, tabOrientation, splitPinnedKeys, selectedSessionKey,
-    splitOrientation, measuredWindowAreaHeight, splitPaneCount, windowOrder, windowSurfaces,
-    windowPresentation, floatingWindow, shownPopoverTab, tabBarHeight, parkedWindowKeysRef,
+    visibleComposerSending,
+    reattachedRunning,
+    visibleComposerErrorCell,
+    visibleAwaitingPersistedTurn,
+    embeddedComposer,
+    activeQueuedComposerSends,
+    visibleLiveText,
+    steeredSendNoticeCell,
+    pendingPermissions,
+    questionFocusIndexCell,
+    questionOptionIndexCell,
+    height,
+    workspaceSwitcherVisible,
+    searchMode,
+    sessionSearchMode,
+    composerDockHeight,
+    composerPopoverHeight,
+    presentationHidesComposer,
+    composerTurnStatusInBorder,
+    composerActivityVisible,
+    hasSubagentTail,
+    visibleLiveToolActivitiesCell,
+    visibleRunningToolCountCell,
+    livePromptSuggestionCell,
+    composerSendState,
+    hideLiveText,
+    liveAssistantTextCardVisible,
+    liveStatusCell,
+    hasLiveReasoning,
+    hideLiveReasoning,
+    composerTargetSession,
+    sessionDetail,
+    width,
+    composerWindowOpen,
+    composerHidden,
+    fullscreenMode,
+    surfacePanelOpen,
+    surfacePanelPlacement,
+    surfacePanelExpanded,
+    surfacePanelRows,
+    taskPanelOpen,
+    showRail,
+    sidebarWidthPreference,
+    taskPanelExpanded,
+    taskPanelWidth,
+    surfacePanelWidth,
+    openTabSessions,
+    popoverTabs,
+    selectedSession,
+    tabsEnabled,
+    tabOrientation,
+    splitPinnedKeys,
+    selectedSessionKey,
+    splitOrientation,
+    measuredWindowAreaHeight,
+    splitPaneCount,
+    windowOrder,
+    windowSurfaces,
+    windowPresentation,
+    floatingWindow,
+    shownPopoverTab,
+    tabBarHeight,
+    parkedWindowKeysRef,
   } = ctx
 
   // What ⌃C and ⏎ actually do. The post-turn sync keeps the status row but
   // ends the turn: ⌃C cancels nothing and ⏎ sends at once, so the key hints
   // must not go on offering "cancel" and "queue" through it.
   const composerKeysTargetTurn = visibleComposerSending || reattachedRunning
-  const hasComposerStatusMessage = useDerived([visibleComposerErrorCell, steeredSendNoticeCell], () => Boolean(
-    visibleComposerErrorCell.get()
-    // Embedded composers render turn activity in a compact in-frame row, so
-    // the sync spinner must not also claim a sibling row here — two spinners
-    // for one turn.
-    || (visibleAwaitingPersistedTurn && !embeddedComposer)
-    || activeQueuedComposerSends.length > 0
-    || (visibleComposerSending && Boolean(visibleLiveText))
-    // Steered notices render while a turn runs, owned or reattached — count
-    // them even before the turn streams any output.
-    || (steeredSendNoticeCell.get() && (visibleComposerSending || reattachedRunning))
-  ))
+  const hasComposerStatusMessage = useDerived([visibleComposerErrorCell, steeredSendNoticeCell], () =>
+    Boolean(
+      visibleComposerErrorCell.get() ||
+      // Embedded composers render turn activity in a compact in-frame row, so
+      // the sync spinner must not also claim a sibling row here — two spinners
+      // for one turn.
+      (visibleAwaitingPersistedTurn && !embeddedComposer) ||
+      activeQueuedComposerSends.length > 0 ||
+      (visibleComposerSending && Boolean(visibleLiveText)) ||
+      // Steered notices render while a turn runs, owned or reattached — count
+      // them even before the turn streams any output.
+      (steeredSendNoticeCell.get() && (visibleComposerSending || reattachedRunning)),
+    ),
+  )
   // The preview lines for one option, already sanitized and bounded. Returned
   // as an array so the plan can count rows and the render can draw exactly
   // those — the two must not derive it separately or the card's reserved height
@@ -127,13 +186,20 @@ export function useComposerKeysTargetTurnGroup(ctx: UseComposerKeysTargetTurnGro
   const questionPreviewLines = useCallback((option: PendingQuestionOption | undefined): string[] => {
     const raw = option?.preview
     if (!raw) return []
-    return raw
-      .replace(/\r\n/g, '\n')
-      .split('\n')
-      // Control characters and stray ANSI in a model-authored preview would
-      // corrupt the frame, so they are stripped the way transcript lines are.
-      .map((line) => line.replace(/\u001b\[[0-9;?]*[A-Za-z]/g, '').replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, '').replace(/\t/g, '  '))
-      .slice(0, QUESTION_PREVIEW_MAX_LINES)
+    return (
+      raw
+        .replace(/\r\n/g, '\n')
+        .split('\n')
+        // Control characters and stray ANSI in a model-authored preview would
+        // corrupt the frame, so they are stripped the way transcript lines are.
+        .map((line) =>
+          line
+            .replace(/\u001b\[[0-9;?]*[A-Za-z]/g, '')
+            .replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, '')
+            .replace(/\t/g, '  '),
+        )
+        .slice(0, QUESTION_PREVIEW_MAX_LINES)
+    )
   }, [])
 
   // AskUserQuestion picker layout.
@@ -151,68 +217,94 @@ export function useComposerKeysTargetTurnGroup(ctx: UseComposerKeysTargetTurnGro
   // The reservation below and the render both read this plan, so they cannot
   // disagree about how tall the card is.
   // The rows alone are the root's business: moving through the options draws the card and nothing else.
-  const questionPickerPlan = () => runQuestionPickerPlan({
-    accessoryRows: ctx.accessoryRows,
-    pendingPermissions, questionFocusIndex: questionFocusIndexCell.get(), questionOptionIndex: questionOptionIndexCell.get(), questionPreviewLines, height,
-    workspacesEnabled: workspaceSwitcherVisible, searchMode, sessionSearchMode, embeddedComposer, composerDockHeight,
-    composerPopoverHeight,
-  })
+  const questionPickerPlan = () =>
+    runQuestionPickerPlan({
+      accessoryRows: ctx.accessoryRows,
+      pendingPermissions,
+      questionFocusIndex: questionFocusIndexCell.get(),
+      questionOptionIndex: questionOptionIndexCell.get(),
+      questionPreviewLines,
+      height,
+      workspacesEnabled: workspaceSwitcherVisible,
+      searchMode,
+      sessionSearchMode,
+      embeddedComposer,
+      composerDockHeight,
+      composerPopoverHeight,
+    })
   const questionPickerRows = useDerived([questionFocusIndexCell, questionOptionIndexCell], () => questionPickerPlan()?.rows ?? 0)
 
-  const composerStatusBlockHeight = useDerived([livePromptSuggestionCell, liveStatusCell, visibleLiveToolActivitiesCell, visibleRunningToolCountCell, visibleComposerErrorCell], () => runComposerStatusBlockHeight({
-    presentationHidesComposer, visibleComposerSending, embeddedComposer,
-    composerTurnStatusInBorder, composerActivityVisible, hasSubagentTail,
-    visibleLiveToolActivities: visibleLiveToolActivitiesCell.get(), visibleRunningToolCount: visibleRunningToolCountCell.get(), livePromptSuggestion: livePromptSuggestionCell.get(), composerSendState,
-    hasComposerStatusMessage, visibleLiveText, visibleComposerError: visibleComposerErrorCell.get(), hideLiveText,
-    liveAssistantTextCardVisible, visibleAwaitingPersistedTurn, liveStatus: liveStatusCell.get(), hasLiveReasoning,
-    hideLiveReasoning, reattachedRunning, composerTargetSession, sessionDetail, pendingPermissions,
-    questionPickerRows, width,
-  }))
+  const composerStatusBlockHeight = useDerived(
+    [livePromptSuggestionCell, liveStatusCell, visibleLiveToolActivitiesCell, visibleRunningToolCountCell, visibleComposerErrorCell],
+    () =>
+      runComposerStatusBlockHeight({
+        presentationHidesComposer,
+        visibleComposerSending,
+        embeddedComposer,
+        composerTurnStatusInBorder,
+        composerActivityVisible,
+        hasSubagentTail,
+        visibleLiveToolActivities: visibleLiveToolActivitiesCell.get(),
+        visibleRunningToolCount: visibleRunningToolCountCell.get(),
+        livePromptSuggestion: livePromptSuggestionCell.get(),
+        composerSendState,
+        hasComposerStatusMessage,
+        visibleLiveText,
+        visibleComposerError: visibleComposerErrorCell.get(),
+        hideLiveText,
+        liveAssistantTextCardVisible,
+        visibleAwaitingPersistedTurn,
+        liveStatus: liveStatusCell.get(),
+        hasLiveReasoning,
+        hideLiveReasoning,
+        reattachedRunning,
+        composerTargetSession,
+        sessionDetail,
+        pendingPermissions,
+        questionPickerRows,
+        width,
+      }),
+  )
   // Chat and Agents render the composer bar as the reader box's own trailing child
   // (inside its border) rather than a sibling row below it, so its height comes
   // out of the scrollbox's budget (transcriptViewportRows), not this one.
   // With the composer dock on screen, the status bar's keys move into the
   // dock's bottom border and its row goes back to the transcript.
-  const statusBarInDock = !composerWindowOpen && !composerHidden && !presentationHidesComposer && !embeddedComposer && !fullscreenMode
-    && !searchMode && !sessionSearchMode
+  const statusBarInDock =
+    !composerWindowOpen && !composerHidden && !presentationHidesComposer && !embeddedComposer && !fullscreenMode && !searchMode && !sessionSearchMode
   const surfacePanelVisible = surfacePanelOpen && !fullscreenMode
   const surfacePanelOnRight = surfacePanelVisible && surfacePanelPlacement === 'right'
   const surfacePanelAtBottom = surfacePanelVisible && surfacePanelPlacement === 'bottom'
   const fullContentHeight = Math.max(
-    height - (workspaceSwitcherVisible ? 1 : 0)
-    - (fullscreenMode ? 0 : 2)
-    - (searchMode || sessionSearchMode ? 4 : fullscreenMode || statusBarInDock ? 0 : 1)
-    - (embeddedComposer ? 0 : composerDockHeight)
-    - composerPopoverHeight
-    - (ctx.accessoryRows ?? 0)
-    - composerStatusBlockHeight,
+    height -
+      (workspaceSwitcherVisible ? 1 : 0) -
+      (fullscreenMode ? 0 : 2) -
+      (searchMode || sessionSearchMode ? 4 : fullscreenMode || statusBarInDock ? 0 : 1) -
+      (embeddedComposer ? 0 : composerDockHeight) -
+      composerPopoverHeight -
+      (ctx.accessoryRows ?? 0) -
+      composerStatusBlockHeight,
     8,
   )
   // Under the reader, the panel's rows come out of the reader's own budget. The
   // main row grows back into them (flexGrow), and the panel is laid over them.
   const surfacePanelMaxRows = Math.max(SURFACE_PANEL_MIN_ROWS, fullContentHeight - SURFACE_PANEL_READER_MIN_ROWS)
   const effectiveSurfacePanelRows = surfacePanelAtBottom
-    ? (surfacePanelExpanded ? surfacePanelMaxRows : clamp(surfacePanelRows, SURFACE_PANEL_MIN_ROWS, surfacePanelMaxRows))
+    ? surfacePanelExpanded
+      ? surfacePanelMaxRows
+      : clamp(surfacePanelRows, SURFACE_PANEL_MIN_ROWS, surfacePanelMaxRows)
     : 0
   const mainContentHeight = Math.max(fullContentHeight - effectiveSurfacePanelRows, 8)
   const taskPanelVisible = taskPanelOpen && !fullscreenMode
   const maxTaskPanelWidth = Math.max(
     TASK_PANEL_MIN_WIDTH,
-    width - 4 - (showRail ? sidebarWidthPreference : 0) - MIN_READER_WIDTH
-      - (surfacePanelOnRight ? SURFACE_PANEL_MIN_WIDTH + 1 : 0) - 1,
+    width - 4 - (showRail ? sidebarWidthPreference : 0) - MIN_READER_WIDTH - (surfacePanelOnRight ? SURFACE_PANEL_MIN_WIDTH + 1 : 0) - 1,
   )
-  const effectiveTaskPanelWidth = taskPanelVisible
-    ? (taskPanelExpanded ? maxTaskPanelWidth : taskPanelWidth)
-    : 0
+  const effectiveTaskPanelWidth = taskPanelVisible ? (taskPanelExpanded ? maxTaskPanelWidth : taskPanelWidth) : 0
   // Both right-hand panels can be open at once, so the surface panel's ceiling
   // has to leave the task panel its reservation as well as the reader's minimum.
-  const surfacePanelMaxWidth = Math.max(
-    SURFACE_PANEL_MIN_WIDTH,
-    width - (showRail ? sidebarWidthPreference : 0) - MIN_READER_WIDTH - effectiveTaskPanelWidth,
-  )
-  const effectiveSurfacePanelWidth = surfacePanelOnRight
-    ? (surfacePanelExpanded ? surfacePanelMaxWidth : Math.min(surfacePanelWidth, surfacePanelMaxWidth))
-    : 0
+  const surfacePanelMaxWidth = Math.max(SURFACE_PANEL_MIN_WIDTH, width - (showRail ? sidebarWidthPreference : 0) - MIN_READER_WIDTH - effectiveTaskPanelWidth)
+  const effectiveSurfacePanelWidth = surfacePanelOnRight ? (surfacePanelExpanded ? surfacePanelMaxWidth : Math.min(surfacePanelWidth, surfacePanelMaxWidth)) : 0
   // Both right-hand panels come out of the same budget as the task panel, so
   // the reader keeps its minimum no matter how many are open.
   // The root row has no padding and no gap: neighbouring frames share the
@@ -221,8 +313,10 @@ export function useComposerKeysTargetTurnGroup(ctx: UseComposerKeysTargetTurnGro
   const maxSidebarWidth = Math.max(MIN_SIDEBAR_WIDTH, width - MIN_READER_WIDTH - rightPanelsWidth)
   const sidebarWidth = showRail ? clamp(sidebarWidthPreference, MIN_SIDEBAR_WIDTH, maxSidebarWidth) : 0
   const tabsHaveEntries = openTabSessions.length > 0 || popoverTabs.length > 0 || selectedSession !== null
-  const verticalTabsWidth = verticalTabRailWidth(width - sidebarWidth - rightPanelsWidth,
-    tabsEnabled && tabOrientation === 'vertical' && !fullscreenMode && tabsHaveEntries)
+  const verticalTabsWidth = verticalTabRailWidth(
+    width - sidebarWidth - rightPanelsWidth,
+    tabsEnabled && tabOrientation === 'vertical' && !fullscreenMode && tabsHaveEntries,
+  )
   const readerAreaWidth = Math.max(width - sidebarWidth - rightPanelsWidth - verticalTabsWidth, fullscreenMode ? 1 : 40)
   // Split panes take their width out of the reader area, so `rightPaneWidth`
   // (the primary transcript's layout width, threaded through every card) keeps
@@ -240,9 +334,10 @@ export function useComposerKeysTargetTurnGroup(ctx: UseComposerKeysTargetTurnGro
   }
   const heldPreview = waitingPreview(previewWindowRef.current, { pins: splitPinnedKeys, selectedKey: selectedSessionKey, parked: parkedWindowKeysRef.current })
   const splitPinnedSessions = splitPinnedKeys.flatMap((pinnedKey) => {
-    const tab = openTabSessions.find((candidate) => sessionKey(candidate) === pinnedKey)
-      ?? (pinnedKey === selectedSessionKey ? selectedSession : null)
-      ?? (heldPreview && pinnedKey === sessionKey(heldPreview) ? heldPreview : null)
+    const tab =
+      openTabSessions.find((candidate) => sessionKey(candidate) === pinnedKey) ??
+      (pinnedKey === selectedSessionKey ? selectedSession : null) ??
+      (heldPreview && pinnedKey === sessionKey(heldPreview) ? heldPreview : null)
     return tab ? [tab] : []
   })
   // Stacked splits divide the reader area's ROWS instead of its columns, so the
@@ -251,24 +346,53 @@ export function useComposerKeysTargetTurnGroup(ctx: UseComposerKeysTargetTurnGro
   const splitAxisStacked = splitOrientation === 'rows'
   // Measure the area plus its overflow row as one stable budget, so adding
   // the strip cannot make the next measurement oscillate across a fit boundary.
-  const windowBudgetHeight = measuredWindowAreaHeight > 0
-    ? measuredWindowAreaHeight
-    : Math.max(mainContentHeight - (tabsEnabled && !fullscreenMode && !verticalTabsWidth ? tabBarHeight : 0), 1)
+  const windowBudgetHeight =
+    measuredWindowAreaHeight > 0
+      ? measuredWindowAreaHeight
+      : Math.max(mainContentHeight - (tabsEnabled && !fullscreenMode && !verticalTabsWidth ? tabBarHeight : 0), 1)
   const pinnedWindowSessions = splitPinnedSessions.slice(0, splitPaneCount)
   const sessionsByKey = new Map(pinnedWindowSessions.map((session) => [sessionKey(session), session]))
   const pinnedWindowKeys = pinnedWindowSessions.map(sessionKey)
   const pinnedWindowSignature = JSON.stringify(pinnedWindowKeys)
   const orderedWindowKeys = useMemo(() => orderWindows(windowOrder, pinnedWindowKeys, windowSurfaces), [windowOrder, pinnedWindowSignature, windowSurfaces])
-  const windowZoom = presentationIndex(windowPresentation?.target, orderedWindowKeys, floatingWindow?.key ?? null,
-    shownPopoverTab ? surfaceWindowKey(shownPopoverTab) : null, FLOATING_PANE_INDEX)
+  const windowZoom = presentationIndex(
+    windowPresentation?.target,
+    orderedWindowKeys,
+    floatingWindow?.key ?? null,
+    shownPopoverTab ? surfaceWindowKey(shownPopoverTab) : null,
+    FLOATING_PANE_INDEX,
+  )
 
   return {
-    composerKeysTargetTurn, questionPickerPlan, composerStatusBlockHeight, statusBarInDock,
-    surfacePanelVisible, surfacePanelOnRight, surfacePanelAtBottom, surfacePanelMaxRows,
-    effectiveSurfacePanelRows, mainContentHeight, taskPanelVisible, maxTaskPanelWidth,
-    effectiveTaskPanelWidth, surfacePanelMaxWidth, effectiveSurfacePanelWidth, rightPanelsWidth,
-    maxSidebarWidth, sidebarWidth, verticalTabsWidth, readerAreaWidth, splitCandidateSessions,
-    splitPinnedSessions, splitAxisStacked, windowBudgetHeight, pinnedWindowSessions, sessionsByKey, previewWindowRef, heldPreview,
-    orderedWindowKeys, windowZoom,
+    composerKeysTargetTurn,
+    questionPickerPlan,
+    composerStatusBlockHeight,
+    statusBarInDock,
+    surfacePanelVisible,
+    surfacePanelOnRight,
+    surfacePanelAtBottom,
+    surfacePanelMaxRows,
+    effectiveSurfacePanelRows,
+    mainContentHeight,
+    taskPanelVisible,
+    maxTaskPanelWidth,
+    effectiveTaskPanelWidth,
+    surfacePanelMaxWidth,
+    effectiveSurfacePanelWidth,
+    rightPanelsWidth,
+    maxSidebarWidth,
+    sidebarWidth,
+    verticalTabsWidth,
+    readerAreaWidth,
+    splitCandidateSessions,
+    splitPinnedSessions,
+    splitAxisStacked,
+    windowBudgetHeight,
+    pinnedWindowSessions,
+    sessionsByKey,
+    previewWindowRef,
+    heldPreview,
+    orderedWindowKeys,
+    windowZoom,
   }
 }

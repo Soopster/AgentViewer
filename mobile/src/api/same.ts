@@ -8,7 +8,8 @@ export function same(a: unknown, b: unknown): boolean {
   if (typeof a === 'function' && typeof b === 'function') return true
   if (typeof a !== 'object' || typeof b !== 'object' || a === null || b === null) return false
   if (Array.isArray(a) !== Array.isArray(b)) return false
-  const left = a as Record<string, unknown>, right = b as Record<string, unknown>
+  const left = a as Record<string, unknown>,
+    right = b as Record<string, unknown>
   const names = Object.keys(left)
-  return names.length === Object.keys(right).length && names.every(name => name in right && same(left[name], right[name]))
+  return names.length === Object.keys(right).length && names.every((name) => name in right && same(left[name], right[name]))
 }

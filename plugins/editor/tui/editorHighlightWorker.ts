@@ -89,7 +89,10 @@ function resendTail(id: number, state: State, tokenizer: LiveTokenizer, from: nu
   const step = () => {
     state.tailTimer = null
     if (states.get(id) !== state || state.tokenizer !== tokenizer) return
-    if (next >= tokenizer.lineCount) { state.tailFrom = null; return }
+    if (next >= tokenizer.lineCount) {
+      state.tailFrom = null
+      return
+    }
     const end = Math.min(tokenizer.lineCount, next + SNAPSHOT_CHUNK_LINES)
     post(id, state, readLines(tokenizer, next, end))
     next = end
@@ -116,7 +119,7 @@ function open(request: Extract<EditorHighlightRequest, { type: 'open' }>) {
     theme: SCOPE_THEME,
     code,
     renderRange: request.range,
-    onDeferTokenize: map => {
+    onDeferTokenize: (map) => {
       if (states.get(id) === state) post(id, state, linesOf(map))
     },
   })
@@ -151,13 +154,15 @@ function edit(request: Extract<EditorHighlightRequest, { type: 'edit' }>) {
   if (!state || !tokenizer || state.generation !== request.generation) return
   const { edit: change } = request
   const update = tokenizer.applyEdits(
-    [{
-      range: {
-        start: { line: change.startLine, character: change.startCharacter },
-        end: { line: change.endLine, character: change.endCharacter },
+    [
+      {
+        range: {
+          start: { line: change.startLine, character: change.startCharacter },
+          end: { line: change.endLine, character: change.endCharacter },
+        },
+        newText: change.newText,
       },
-      newText: change.newText,
-    }],
+    ],
     { renderRange: clampRange(tokenizer, request.range) },
   )
   state.seq = request.seq

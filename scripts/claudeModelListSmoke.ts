@@ -24,8 +24,15 @@ function check(label: string, ok: boolean, detail = ''): void {
 function descendants(pid: number): number[] {
   let children: number[] = []
   try {
-    children = execFileSync('pgrep', ['-P', String(pid)]).toString().trim().split('\n').filter(Boolean).map(Number)
-  } catch { /* pgrep exits 1 when there are none */ }
+    children = execFileSync('pgrep', ['-P', String(pid)])
+      .toString()
+      .trim()
+      .split('\n')
+      .filter(Boolean)
+      .map(Number)
+  } catch {
+    /* pgrep exits 1 when there are none */
+  }
   return children.flatMap((child) => [child, ...descendants(child)])
 }
 
@@ -37,10 +44,14 @@ const mcpSeen = new Set<string>()
 const sampler = setInterval(() => {
   for (const pid of descendants(process.pid)) {
     try {
-      const command = execFileSync('ps', ['-o', 'command=', '-p', String(pid)]).toString().trim()
+      const command = execFileSync('ps', ['-o', 'command=', '-p', String(pid)])
+        .toString()
+        .trim()
       // The CLI's own argv names its (empty) MCP config; only its children count.
       if (/mcp/i.test(command) && !command.includes('claude-agent-sdk')) mcpSeen.add(command.slice(0, 120))
-    } catch { /* exited between listing and reading */ }
+    } catch {
+      /* exited between listing and reading */
+    }
   }
 }, 100)
 const first = await readClaudeSupportedModels()
@@ -54,16 +65,22 @@ const elapsed = performance.now() - t0
 check('a second read is served from the cache', elapsed < 50 && second === first, `${elapsed.toFixed(1)}ms`)
 
 // A new process shows the last list at once and starts a CLI only when that is old.
-const again = spawnSync(process.execPath, ['-e', `
+const again = spawnSync(
+  process.execPath,
+  [
+    '-e',
+    `
   const { readClaudeSupportedModels } = await import(${JSON.stringify(new URL('../lib/claudeModels.ts', import.meta.url).href)})
   const started = performance.now(); const models = await readClaudeSupportedModels()
-  console.log(JSON.stringify([models.length, performance.now() - started])); process.exit(0)`], { encoding: 'utf8' })
+  console.log(JSON.stringify([models.length, performance.now() - started])); process.exit(0)`,
+  ],
+  { encoding: 'utf8' },
+)
 const [count, waited] = JSON.parse(again.stdout.trim().split('\n').at(-1) ?? '[0,0]') as [number, number]
 check('a new process has the list without starting a CLI', count === first.length && waited < 200, `${waited.toFixed(0)}ms`)
 
 await new Promise((resolve) => setTimeout(resolve, 2500))
-check('nothing is left running', descendants(process.pid).length === 0,
-  `${descendants(process.pid).length} process(es)`)
+check('nothing is left running', descendants(process.pid).length === 0, `${descendants(process.pid).length} process(es)`)
 
 console.log(failures === 0 ? 'claude model list: ok' : `claude model list: ${failures} failure(s)`)
 process.exit(failures === 0 ? 0 : 1)

@@ -17,16 +17,22 @@ const ISSUE_FIELDS = 'number,title,state,url,author,createdAt'
 
 /** The checkout's GitHub repository from its `origin` remote, without a network call. */
 export function readCheckoutRepo(cwd: string): Promise<GithubRepoRef | null> {
-  return cachedGithubRead(githubCacheKey(cwd, 'checkout-repo'), REPO_TTL_MS, () => new Promise(resolve => {
-    execFile('git', ['remote', 'get-url', 'origin'], { cwd, encoding: 'utf8', timeout: 5000 }, (error, stdout) => {
-      resolve(error ? null : repoFromRemoteUrl(String(stdout)))
-    })
-  }))
+  return cachedGithubRead(
+    githubCacheKey(cwd, 'checkout-repo'),
+    REPO_TTL_MS,
+    () =>
+      new Promise((resolve) => {
+        execFile('git', ['remote', 'get-url', 'origin'], { cwd, encoding: 'utf8', timeout: 5000 }, (error, stdout) => {
+          resolve(error ? null : repoFromRemoteUrl(String(stdout)))
+        })
+      }),
+  )
 }
 
 export function toLinkPreview(kind: 'pr' | 'issue', repo: string, raw: Record<string, unknown>): GithubLinkPreview {
   return {
-    kind, repo,
+    kind,
+    repo,
     number: Number(raw.number ?? 0),
     title: scrubGithubText(raw.title),
     state: String(raw.state ?? ''),
@@ -34,11 +40,16 @@ export function toLinkPreview(kind: 'pr' | 'issue', repo: string, raw: Record<st
     url: String(raw.url ?? ''),
     author: scrubGithubText((raw.author as { login?: unknown } | null)?.login ?? 'unknown'),
     createdAt: String(raw.createdAt ?? ''),
-    ...(kind === 'pr' ? {
-      additions: Number(raw.additions ?? 0), deletions: Number(raw.deletions ?? 0),
-      headRefName: scrubGithubText(raw.headRefName), baseRefName: scrubGithubText(raw.baseRefName),
-      reviewDecision: String(raw.reviewDecision ?? ''), checks: rollupState(raw.statusCheckRollup),
-    } : {}),
+    ...(kind === 'pr'
+      ? {
+          additions: Number(raw.additions ?? 0),
+          deletions: Number(raw.deletions ?? 0),
+          headRefName: scrubGithubText(raw.headRefName),
+          baseRefName: scrubGithubText(raw.baseRefName),
+          reviewDecision: String(raw.reviewDecision ?? ''),
+          checks: rollupState(raw.statusCheckRollup),
+        }
+      : {}),
   }
 }
 

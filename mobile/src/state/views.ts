@@ -12,8 +12,12 @@ type Held = Record<string, SavedViews>
 /** Kept between starts, so a conversation opens in the person's own view before the computer answers. */
 function load(): Held {
   try {
-    return Object.fromEntries(Object.entries(JSON.parse(platform.getSecureItem(KEY) ?? '{}') as Record<string, unknown>).map(([id, views]) => [id, readViews(views)]))
-  } catch { return {} }
+    return Object.fromEntries(
+      Object.entries(JSON.parse(platform.getSecureItem(KEY) ?? '{}') as Record<string, unknown>).map(([id, views]) => [id, readViews(views)]),
+    )
+  } catch {
+    return {}
+  }
 }
 const saved = createStore<Held>(load())
 
@@ -30,7 +34,9 @@ async function refresh(machine: Machine) {
 export function useViews(machine: Machine): ViewChoice[] {
   const views = useStore(saved)[machine.id] ?? NO_VIEWS
   // A computer that cannot be reached is reported by the screen; the views last read still work.
-  useEffect(() => { void refresh(machine).catch(() => {}) }, [machine])
+  useEffect(() => {
+    void refresh(machine).catch(() => {})
+  }, [machine])
   return useMemo(() => viewChoices(machine.id, views), [machine.id, views])
 }
 

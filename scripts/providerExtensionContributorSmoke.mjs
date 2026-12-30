@@ -19,14 +19,23 @@ function run(command, args) {
 try {
   // A source-only copy: never mutate the user's registration tables to test a
   // hypothetical contributor. Include current shared-worktree changes.
-  const listing = spawnSync('rg', ['--files', '--hidden', '-g', '!node_modules', '-g', '!.git', '-g', '!.next', '-g', '!work', '-g', '!.brumby-data'], { cwd: root, encoding: 'utf8', maxBuffer: 8 * 1024 * 1024 })
+  const listing = spawnSync('rg', ['--files', '--hidden', '-g', '!node_modules', '-g', '!.git', '-g', '!.next', '-g', '!work', '-g', '!.brumby-data'], {
+    cwd: root,
+    encoding: 'utf8',
+    maxBuffer: 8 * 1024 * 1024,
+  })
   assert.equal(listing.status, 0)
-  const sources = listing.stdout.trim().split('\n').filter(name => /\.(?:[cm]?ts|tsx|[cm]?js|json)$/.test(name))
-  await Promise.all(sources.map(async name => {
-    const destination = path.join(temporary, name)
-    await mkdir(path.dirname(destination), { recursive: true })
-    await copyFile(path.join(root, name), destination)
-  }))
+  const sources = listing.stdout
+    .trim()
+    .split('\n')
+    .filter((name) => /\.(?:[cm]?ts|tsx|[cm]?js|json)$/.test(name))
+  await Promise.all(
+    sources.map(async (name) => {
+      const destination = path.join(temporary, name)
+      await mkdir(path.dirname(destination), { recursive: true })
+      await copyFile(path.join(root, name), destination)
+    }),
+  )
   await symlink(path.join(root, 'node_modules'), path.join(temporary, 'node_modules'), 'dir')
   const nextEnv = await readFile(path.join(temporary, 'next-env.d.ts'), 'utf8')
   await writeFile(path.join(temporary, 'next-env.d.ts'), nextEnv.replace(/^import .*\.next.*\n/gm, ''))
@@ -41,10 +50,16 @@ try {
     await writeFile(name === 'workflow' ? path.join(temporary, 'provider-fixture-workflow.ts') : path.join(fixture, `${name}.ts`), source)
   }
   await mkdir(path.join(temporary, '.brumby-data'))
-  await writeFile(path.join(temporary, '.brumby-data/provider-instances.json'), JSON.stringify({ version: 1, instances: [
-    { id: 'fixture-a', provider: 'contributor-fixture', displayName: 'A' },
-    { id: 'fixture-b', provider: 'contributor-fixture', displayName: 'B' },
-  ] }))
+  await writeFile(
+    path.join(temporary, '.brumby-data/provider-instances.json'),
+    JSON.stringify({
+      version: 1,
+      instances: [
+        { id: 'fixture-a', provider: 'contributor-fixture', displayName: 'A' },
+        { id: 'fixture-b', provider: 'contributor-fixture', displayName: 'B' },
+      ],
+    }),
+  )
   run(process.execPath, [path.join(root, 'node_modules/typescript/lib/tsc.js'), '--noEmit', '--incremental', 'false'])
   run(process.execPath, [path.join(root, 'node_modules/typescript/lib/tsc.js'), '--noEmit', '--incremental', 'false', '-p', 'tsconfig.opentui.json'])
   run('bun', ['run', 'provider-fixture-workflow.ts'])

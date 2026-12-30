@@ -27,11 +27,11 @@ try {
   assert.equal(await tui.getConfiguredTuiTeammateNotifications(), 'off', 'the last choice of one setting wins')
   tui.setConfiguredTuiThemeSync('paper')
   assert.equal(await tui.getConfiguredTuiDiffLayout(), 'split', 'the synchronous theme writer merges too')
-  assert.equal(readdirSync(dir).filter(name => name.endsWith('.tmp')).length, 0, 'no temporary files are left behind')
+  assert.equal(readdirSync(dir).filter((name) => name.endsWith('.tmp')).length, 0, 'no temporary files are left behind')
 
   writeFileSync(path.join(dir, 'tui.json'), '{"theme":"paper","tabsEnabled":fal')
   await tui.setConfiguredTuiDensity('dense')
-  const backups = readdirSync(dir).filter(name => name.startsWith('tui.json.unreadable-'))
+  const backups = readdirSync(dir).filter((name) => name.startsWith('tui.json.unreadable-'))
   assert.equal(backups.length, 1, 'an unreadable preferences file is preserved before replacement')
   assert.equal(readFileSync(path.join(dir, backups[0]), 'utf8'), '{"theme":"paper","tabsEnabled":fal')
   JSON.parse(readFileSync(path.join(dir, 'tui.json'), 'utf8'))
@@ -45,10 +45,7 @@ try {
   writeFileSync(settings, untouched)
   await tui.setConfiguredTuiSessionReaderState('codex:unseen', tail)
   assert.equal(readFileSync(settings, 'utf8'), untouched, 'visiting a new session at the tail does not rewrite preferences')
-  await Promise.all([
-    tui.setConfiguredTuiSessionReaderState('codex:a', paused('card-a')),
-    tui.setConfiguredTuiSessionReaderState('codex:b', paused('card-b')),
-  ])
+  await Promise.all([tui.setConfiguredTuiSessionReaderState('codex:a', paused('card-a')), tui.setConfiguredTuiSessionReaderState('codex:b', paused('card-b'))])
   assert.equal((await tui.getConfiguredTuiSessionReaderState('codex:a'))?.cursorKey, 'card-a', 'concurrent saves for two sessions keep both')
   assert.equal((await tui.getConfiguredTuiSessionReaderState('codex:b'))?.cursorKey, 'card-b')
   await tui.setConfiguredTuiSessionReaderState('codex:a', tail)
@@ -59,10 +56,15 @@ try {
   }
   assert.equal(stored().length, tui.MAX_TUI_SESSION_READER_STATES, 'reader states are capped')
   assert.equal(await tui.getConfiguredTuiSessionReaderState('codex:b'), null, 'the oldest is evicted first')
-  assert.equal((await tui.getConfiguredTuiSessionReaderState(`claude:${tui.MAX_TUI_SESSION_READER_STATES + 4}`))?.cursorKey, `card-${tui.MAX_TUI_SESSION_READER_STATES + 4}`)
+  assert.equal(
+    (await tui.getConfiguredTuiSessionReaderState(`claude:${tui.MAX_TUI_SESSION_READER_STATES + 4}`))?.cursorKey,
+    `card-${tui.MAX_TUI_SESSION_READER_STATES + 4}`,
+  )
   assert.equal(await tui.getConfiguredTuiDensity(), 'dense', 'reader-state saves keep other preferences')
 
-  console.log('TUI state: concurrent toggles keep every change, sync writer merges, atomic writes, unreadable file backed up, reader states pruned and capped passed')
+  console.log(
+    'TUI state: concurrent toggles keep every change, sync writer merges, atomic writes, unreadable file backed up, reader states pruned and capped passed',
+  )
 } finally {
   process.chdir(originalCwd)
   rmSync(root, { recursive: true, force: true })

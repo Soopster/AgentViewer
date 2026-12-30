@@ -19,7 +19,7 @@ import { readWebReaderSection } from '@/lib/web/readerBootstrap'
 import { normalizeSelectValue } from '../composerUi'
 
 export type MentionSearchEffectContext = {
-  mentionQuery: { start: number; query: string; } | null
+  mentionQuery: { start: number; query: string } | null
   mentionAbortRef: RefObject<AbortController | null>
   setMentionResults: Dispatch<SetStateAction<MentionResult[]>>
   activeProvider: AgentProvider | undefined
@@ -29,33 +29,33 @@ export type MentionSearchEffectContext = {
 }
 
 export function runMentionSearchEffect(ctx: MentionSearchEffectContext) {
-  const {
-    mentionQuery, mentionAbortRef, setMentionResults, activeProvider, composerMentionAgentOptions,
-    session, setMentionActiveIndex,
-  } = ctx
+  const { mentionQuery, mentionAbortRef, setMentionResults, activeProvider, composerMentionAgentOptions, session, setMentionActiveIndex } = ctx
   if (!mentionQuery) {
     mentionAbortRef.current?.abort()
     mentionAbortRef.current = null
     setMentionResults([])
     return
   }
-  const agentMatches: MentionResult[] = activeProvider === 'opencode'
-    ? composerMentionAgentOptions
-        .filter((agent) => {
-          const query = mentionQuery.query.toLowerCase()
-          if (!query) return true
-          return agent.value.toLowerCase().includes(query)
-            || agent.label.toLowerCase().includes(query)
-            || (agent.description?.toLowerCase().includes(query) ?? false)
-        })
-        .slice(0, 8)
-        .map((agent) => ({
-          kind: 'agent' as const,
-          name: agent.value,
-          description: agent.description,
-          mode: agent.mode,
-        }))
-    : []
+  const agentMatches: MentionResult[] =
+    activeProvider === 'opencode'
+      ? composerMentionAgentOptions
+          .filter((agent) => {
+            const query = mentionQuery.query.toLowerCase()
+            if (!query) return true
+            return (
+              agent.value.toLowerCase().includes(query) ||
+              agent.label.toLowerCase().includes(query) ||
+              (agent.description?.toLowerCase().includes(query) ?? false)
+            )
+          })
+          .slice(0, 8)
+          .map((agent) => ({
+            kind: 'agent' as const,
+            name: agent.value,
+            description: agent.description,
+            mode: agent.mode,
+          }))
+      : []
   const cwd = session?.cwd
   if (!cwd) {
     setMentionResults(agentMatches)
@@ -70,7 +70,7 @@ export function runMentionSearchEffect(ctx: MentionSearchEffectContext) {
     try {
       const res = await fetch(url, { signal: controller.signal })
       if (!res.ok) return
-      const data = await res.json() as { files?: Array<{ path: string; basename: string }> }
+      const data = (await res.json()) as { files?: Array<{ path: string; basename: string }> }
       if (controller.signal.aborted) return
       const fileMatches: MentionResult[] = (data.files ?? []).map((file) => ({ kind: 'file', ...file }))
       setMentionResults([...agentMatches, ...fileMatches])
@@ -107,16 +107,32 @@ export type QueuedSendsEffectContext = {
   inputTextRef: MutableRefObject<string>
   setAttachments: Dispatch<SetStateAction<SendAttachment[]>>
   textareaRef: MutableRefObject<ContextComposerHandle | null>
-  sendMessage: (retryOverride?: { text: string; attachments: SendAttachment[]; turnRequestId?: string; }) => Promise<void>
+  sendMessage: (retryOverride?: { text: string; attachments: SendAttachment[]; turnRequestId?: string }) => Promise<void>
 }
 
 export function runQueuedSendsEffect(ctx: QueuedSendsEffectContext) {
   const {
-    activeQueuedSends, composerQueueStorageReady, runningProbeReadyKey, composerQueueTargetKey,
-    sendInFlightRef, awaitingPersistedTurnRef, reattachedRunning, sendState, awaitingPersistedTurn,
-    composerQueueClaimInFlightRef, composerQueueCommitCounterRef, queuedSendsRef,
-    composerQueueMountedRef, setQueuedSends, setComposerQueueDurability, composerQueueTargetKeyRef,
-    commitQueuedSends, setInputText, inputTextRef, setAttachments, textareaRef,
+    activeQueuedSends,
+    composerQueueStorageReady,
+    runningProbeReadyKey,
+    composerQueueTargetKey,
+    sendInFlightRef,
+    awaitingPersistedTurnRef,
+    reattachedRunning,
+    sendState,
+    awaitingPersistedTurn,
+    composerQueueClaimInFlightRef,
+    composerQueueCommitCounterRef,
+    queuedSendsRef,
+    composerQueueMountedRef,
+    setQueuedSends,
+    setComposerQueueDurability,
+    composerQueueTargetKeyRef,
+    commitQueuedSends,
+    setInputText,
+    inputTextRef,
+    setAttachments,
+    textareaRef,
     sendMessage,
   } = ctx
   if (activeQueuedSends.length === 0) return
@@ -137,39 +153,43 @@ export function runQueuedSendsEffect(ctx: QueuedSendsEffectContext) {
   // never sends the same follow-up a second time.
   const claimedTargetKey = composerQueueTargetKey
   const store = getWebComposerQueueStore()
-  void store.claim(claimedTargetKey, next.id).then((claim) => {
-    composerQueueCommitCounterRef.current += 1
-    queuedSendsRef.current = claim.entries
-    if (composerQueueMountedRef.current) {
-      setQueuedSends(claim.entries)
-      setComposerQueueDurability(claim.durability)
-    }
-    if (!claim.claimed) return
-    if (!composerQueueMountedRef.current || composerQueueTargetKeyRef.current !== claimedTargetKey) {
-      // Navigation/session changes can occur while waiting for another tab's
-      // lock. Put the unconsumed entry back instead of sending it through a
-      // composer that now targets a different session.
-      const restoredQueue = [next, ...claim.entries.filter((entry) => entry.id !== next.id)]
-      if (composerQueueMountedRef.current) commitQueuedSends(restoredQueue)
-      else store.commit(restoredQueue)
-      return
-    }
-    setInputText(next.text)
-    inputTextRef.current = next.text
-    setAttachments(next.attachments)
-    window.requestAnimationFrame(() => {
-      const ta = textareaRef.current
-      if (ta) {
-        ta.value = next.text
-        ta.setSelectionRange(next.text.length, next.text.length)
+  void store
+    .claim(claimedTargetKey, next.id)
+    .then((claim) => {
+      composerQueueCommitCounterRef.current += 1
+      queuedSendsRef.current = claim.entries
+      if (composerQueueMountedRef.current) {
+        setQueuedSends(claim.entries)
+        setComposerQueueDurability(claim.durability)
       }
-      void sendMessage()
+      if (!claim.claimed) return
+      if (!composerQueueMountedRef.current || composerQueueTargetKeyRef.current !== claimedTargetKey) {
+        // Navigation/session changes can occur while waiting for another tab's
+        // lock. Put the unconsumed entry back instead of sending it through a
+        // composer that now targets a different session.
+        const restoredQueue = [next, ...claim.entries.filter((entry) => entry.id !== next.id)]
+        if (composerQueueMountedRef.current) commitQueuedSends(restoredQueue)
+        else store.commit(restoredQueue)
+        return
+      }
+      setInputText(next.text)
+      inputTextRef.current = next.text
+      setAttachments(next.attachments)
+      window.requestAnimationFrame(() => {
+        const ta = textareaRef.current
+        if (ta) {
+          ta.value = next.text
+          ta.setSelectionRange(next.text.length, next.text.length)
+        }
+        void sendMessage()
+      })
     })
-  }).catch(() => {
-    if (composerQueueMountedRef.current) setComposerQueueDurability('memory-only')
-  }).finally(() => {
-    composerQueueClaimInFlightRef.current.delete(next.id)
-  })
+    .catch(() => {
+      if (composerQueueMountedRef.current) setComposerQueueDurability('memory-only')
+    })
+    .finally(() => {
+      composerQueueClaimInFlightRef.current.delete(next.id)
+    })
 }
 
 export type DraftFlushEffectContext = {
@@ -188,42 +208,49 @@ export type DraftFlushEffectContext = {
 
 export function runDraftFlushEffect(ctx: DraftFlushEffectContext) {
   const {
-    composerSessions, measurementFrameRef, scrollRafRef, liveAssistantFlushFrameRef,
-    liveSubagentFlushFrameRef, userScrollingTimerRef, pendingTimelineScrollCompensationRef,
-    timelineHeightOverrideRef, wheelScrollCompensationUntilRef,
-    activeTimelineScrollAnchorRef, pendingTimelineAnchorRestoreRef,
+    composerSessions,
+    measurementFrameRef,
+    scrollRafRef,
+    liveAssistantFlushFrameRef,
+    liveSubagentFlushFrameRef,
+    userScrollingTimerRef,
+    pendingTimelineScrollCompensationRef,
+    timelineHeightOverrideRef,
+    wheelScrollCompensationUntilRef,
+    activeTimelineScrollAnchorRef,
+    pendingTimelineAnchorRestoreRef,
   } = ctx
-return () => {
-  for (const key of composerSessions.keys()) {
-    composerSessions.peekRef<AbortController | null>(key, 'abortControllerRef')?.current?.abort()
-    const retry = composerSessions.peekRef<ReturnType<typeof setTimeout> | null>(key, 'transientRetryTimerRef')?.current
-    if (retry) clearTimeout(retry)
-    for (const name of ['liveAssistantFlushFrameRef', 'liveSubagentFlushFrameRef']) {
-      const frame = composerSessions.peekRef<number | null>(key, name)?.current
-      if (frame != null) window.cancelAnimationFrame(frame)
+  return () => {
+    for (const key of composerSessions.keys()) {
+      composerSessions.peekRef<AbortController | null>(key, 'abortControllerRef')?.current?.abort()
+      const retry = composerSessions.peekRef<ReturnType<typeof setTimeout> | null>(key, 'transientRetryTimerRef')?.current
+      if (retry) clearTimeout(retry)
+      for (const name of ['liveAssistantFlushFrameRef', 'liveSubagentFlushFrameRef']) {
+        const frame = composerSessions.peekRef<number | null>(key, name)?.current
+        if (frame != null) window.cancelAnimationFrame(frame)
+      }
     }
+    if (measurementFrameRef.current != null) {
+      window.cancelAnimationFrame(measurementFrameRef.current)
+    }
+    if (scrollRafRef.current != null) {
+      window.cancelAnimationFrame(scrollRafRef.current)
+    }
+    if (liveAssistantFlushFrameRef.current != null) {
+      window.cancelAnimationFrame(liveAssistantFlushFrameRef.current)
+    }
+    if (liveSubagentFlushFrameRef.current != null) {
+      window.cancelAnimationFrame(liveSubagentFlushFrameRef.current)
+    }
+    if (userScrollingTimerRef.current != null) {
+      window.clearTimeout(userScrollingTimerRef.current)
+    }
+    pendingTimelineScrollCompensationRef.current = 0
+    timelineHeightOverrideRef.current = null
+    wheelScrollCompensationUntilRef.current = 0
+    activeTimelineScrollAnchorRef.current = null
+    pendingTimelineAnchorRestoreRef.current = false
   }
-  if (measurementFrameRef.current != null) {
-    window.cancelAnimationFrame(measurementFrameRef.current)
-  }
-  if (scrollRafRef.current != null) {
-    window.cancelAnimationFrame(scrollRafRef.current)
-  }
-  if (liveAssistantFlushFrameRef.current != null) {
-    window.cancelAnimationFrame(liveAssistantFlushFrameRef.current)
-  }
-  if (liveSubagentFlushFrameRef.current != null) {
-    window.cancelAnimationFrame(liveSubagentFlushFrameRef.current)
-  }
-  if (userScrollingTimerRef.current != null) {
-    window.clearTimeout(userScrollingTimerRef.current)
-  }
-  pendingTimelineScrollCompensationRef.current = 0
-  timelineHeightOverrideRef.current = null
-  wheelScrollCompensationUntilRef.current = 0
-  activeTimelineScrollAnchorRef.current = null
-  pendingTimelineAnchorRestoreRef.current = false
-}
 }
 
 export type ComposerOptionsEffectContext = {
@@ -234,9 +261,7 @@ export type ComposerOptionsEffectContext = {
 }
 
 export function runComposerOptionsEffect(ctx: ComposerOptionsEffectContext) {
-  const {
-    session, setComposerOptions, setSelectedAgent, setSelectedCopilotMode,
-  } = ctx
+  const { session, setComposerOptions, setSelectedAgent, setSelectedCopilotMode } = ctx
   if (!session) {
     setComposerOptions({})
     setSelectedAgent('')
@@ -246,7 +271,7 @@ export function runComposerOptionsEffect(ctx: ComposerOptionsEffectContext) {
 
   const controller = new AbortController()
   void readWebReaderSection(session, 'composer')
-    .then(response => {
+    .then((response) => {
       const data = response.body as SessionComposerOptions | null
       if (controller.signal.aborted || !response.ok || !data) return
       setComposerOptions(data)
@@ -254,9 +279,7 @@ export function runComposerOptionsEffect(ctx: ComposerOptionsEffectContext) {
         const agents = data.agents ?? []
         const current = normalizeSelectValue(data.currentAgent)
         setSelectedAgent(
-          current && agents.some((agent) => normalizeSelectValue(agent.value) === current)
-            ? current
-            : normalizeSelectValue(agents[0]?.value) ?? '',
+          current && agents.some((agent) => normalizeSelectValue(agent.value) === current) ? current : (normalizeSelectValue(agents[0]?.value) ?? ''),
         )
       } else {
         setSelectedAgent('')
@@ -265,15 +288,15 @@ export function runComposerOptionsEffect(ctx: ComposerOptionsEffectContext) {
         const modes = data.modes ?? []
         const current = normalizeSelectValue(data.currentMode) ?? 'interactive'
         setSelectedCopilotMode(
-          modes.some((mode) => normalizeSelectValue(mode.value) === current)
-            ? current
-            : normalizeSelectValue(modes[0]?.value) ?? 'interactive',
+          modes.some((mode) => normalizeSelectValue(mode.value) === current) ? current : (normalizeSelectValue(modes[0]?.value) ?? 'interactive'),
         )
       } else {
         setSelectedCopilotMode('interactive')
       }
     })
-    .catch(() => { /* ignore; provider defaults still apply on send */ })
+    .catch(() => {
+      /* ignore; provider defaults still apply on send */
+    })
   return () => controller.abort()
 }
 
@@ -286,10 +309,7 @@ export type QueueHydrateEffectContext = {
 }
 
 export function runQueueHydrateEffect(ctx: QueueHydrateEffectContext) {
-  const {
-    composerQueueMountedRef, queuedSendsRef, setQueuedSends, setComposerQueueDurability,
-    setComposerQueueStorageReady,
-  } = ctx
+  const { composerQueueMountedRef, queuedSendsRef, setQueuedSends, setComposerQueueDurability, setComposerQueueStorageReady } = ctx
   let cancelled = false
   composerQueueMountedRef.current = true
   const store = getWebComposerQueueStore()

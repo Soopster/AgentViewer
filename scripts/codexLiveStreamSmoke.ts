@@ -9,9 +9,12 @@ import { streamViewSessionTurn } from '../lib/sessionBackend'
 
 const began = performance.now()
 const log = (message: string) => console.log(`${Math.round(performance.now() - began)}ms ${message}`)
-const timer = setTimeout(() => { log('TIMEOUT'); process.exit(1) }, 90_000)
+const timer = setTimeout(() => {
+  log('TIMEOUT')
+  process.exit(1)
+}, 90_000)
 const client = getCodexClient()
-client.subscribe(notification => log(`native ${notification.method}`))
+client.subscribe((notification) => log(`native ${notification.method}`))
 try {
   const started = await client.request('thread/start', {
     cwd: mkdtempSync(path.join(tmpdir(), 'codex-stream-smoke-')),
@@ -36,8 +39,8 @@ try {
     const { value, done } = await reader.read()
     if (done) break
     const chunk = decoder.decode(value, { stream: true })
-    const kinds = [...chunk.matchAll(/"type":"([^"]+)"/g)].map(match => match[1])
-    deltas += kinds.filter(kind => kind === 'codex_agent_message_delta').length
+    const kinds = [...chunk.matchAll(/"type":"([^"]+)"/g)].map((match) => match[1])
+    deltas += kinds.filter((kind) => kind === 'codex_agent_message_delta').length
     log(`SSE ${kinds.join(',') || 'control'} (${value.length} bytes)`)
   }
   if (!deltas) throw new Error('No live assistant delta reached SSE')

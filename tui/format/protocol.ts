@@ -54,7 +54,14 @@ export function textLinesForProtocolAwareBlock(text: string, expanded: boolean):
   // Some clients preserve the A2A fence while others rewrite it to `json`.
   // The StreamResponse keys let us recognize both without parsing every
   // ordinary fenced code block in the transcript. The app's earlier events remain readable.
-  if (!text.includes('```a2a') && !text.includes('agent-protocol') && !EARLIER_EVENT.test(text) && !text.includes('"statusUpdate"') && !text.includes('"artifactUpdate"')) return null
+  if (
+    !text.includes('```a2a') &&
+    !text.includes('agent-protocol') &&
+    !EARLIER_EVENT.test(text) &&
+    !text.includes('"statusUpdate"') &&
+    !text.includes('"artifactUpdate"')
+  )
+    return null
   const lines: TuiTranscriptCardLine[] = []
   let replacedAny = false
   let lastIndex = 0
@@ -67,9 +74,7 @@ export function textLinesForProtocolAwareBlock(text: string, expanded: boolean):
       lines.push(...beforeLines.map((entry) => line(entry.trimEnd())).filter((entry) => entry.text.trim()))
     }
     const content = (match[2] ?? '').trim()
-    const event = (lang === 'a2a' || lang === 'agent-protocol' || lang === 'json')
-      ? parseAgentProtocolCodeBlock(content)
-      : null
+    const event = lang === 'a2a' || lang === 'agent-protocol' || lang === 'json' ? parseAgentProtocolCodeBlock(content) : null
     if (event) {
       replacedAny = true
       lines.push(...formatAgentProtocolEvent(event, expanded))
@@ -89,6 +94,8 @@ export function textLinesForProtocolAwareBlock(text: string, expanded: boolean):
 }
 
 export function isAgentProtocolText(text: string): boolean {
-  return ((text.includes('```a2a') || text.includes('A2A Protocol')) && COORDINATION_EXTENSION.test(text))
-    || (text.includes('agent-protocol') && EARLIER_EVENT.test(text))
+  return (
+    ((text.includes('```a2a') || text.includes('A2A Protocol')) && COORDINATION_EXTENSION.test(text)) ||
+    (text.includes('agent-protocol') && EARLIER_EVENT.test(text))
+  )
 }

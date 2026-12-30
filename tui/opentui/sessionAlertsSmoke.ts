@@ -5,10 +5,51 @@ import { createSessionAlertTracker, sessionAlertDelivery, MIN_RUN_FOR_FINISHED_M
 const at = (entries: Array<[string, SessionActivity]>) => new Map(entries)
 const t0 = 1_000_000
 const tracker = createSessionAlertTracker()
-assert.deepEqual(tracker.observe(at([['a', 'running'], ['b', 'needs-input']]), t0), [], 'the first observation is a baseline')
-assert.deepEqual(tracker.observe(at([['a', 'running'], ['b', 'needs-input']]), t0 + 1000), [], 'unchanged: nothing')
-assert.deepEqual(tracker.observe(at([['a', 'running'], ['b', 'needs-input'], ['c', 'needs-input']]), t0 + 2000), [{ key: 'c', kind: 'needs-input' }], 'a new question')
-assert.deepEqual(tracker.observe(at([['b', 'needs-input'], ['c', 'needs-input']]), t0 + MIN_RUN_FOR_FINISHED_MS + 5000), [{ key: 'a', kind: 'finished' }], 'a long turn ended')
+assert.deepEqual(
+  tracker.observe(
+    at([
+      ['a', 'running'],
+      ['b', 'needs-input'],
+    ]),
+    t0,
+  ),
+  [],
+  'the first observation is a baseline',
+)
+assert.deepEqual(
+  tracker.observe(
+    at([
+      ['a', 'running'],
+      ['b', 'needs-input'],
+    ]),
+    t0 + 1000,
+  ),
+  [],
+  'unchanged: nothing',
+)
+assert.deepEqual(
+  tracker.observe(
+    at([
+      ['a', 'running'],
+      ['b', 'needs-input'],
+      ['c', 'needs-input'],
+    ]),
+    t0 + 2000,
+  ),
+  [{ key: 'c', kind: 'needs-input' }],
+  'a new question',
+)
+assert.deepEqual(
+  tracker.observe(
+    at([
+      ['b', 'needs-input'],
+      ['c', 'needs-input'],
+    ]),
+    t0 + MIN_RUN_FOR_FINISHED_MS + 5000,
+  ),
+  [{ key: 'a', kind: 'finished' }],
+  'a long turn ended',
+)
 // A short turn ending is not news; a turn that ends by asking is a question, not a finish.
 const quick = createSessionAlertTracker()
 quick.observe(at([]), t0)

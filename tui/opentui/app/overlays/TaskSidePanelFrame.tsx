@@ -7,7 +7,19 @@ import { type TuiTranscriptCard } from '../../../format'
 import { type ThreadedMessage } from '../../../../lib/threading'
 import { type Session } from '../../../../lib/types'
 
-export function TaskSidePanelFrame({ taskPanelVisible, effectiveSurfacePanelWidth, effectiveTaskPanelWidth, surfacePanelHeight, taskPanelMessages, composerLiveTodos, selectedSession, theme, visibleTranscriptCards, jumpToTranscriptIndex, taskPanelTab }: {
+export function TaskSidePanelFrame({
+  taskPanelVisible,
+  effectiveSurfacePanelWidth,
+  effectiveTaskPanelWidth,
+  surfacePanelHeight,
+  taskPanelMessages,
+  composerLiveTodos,
+  selectedSession,
+  theme,
+  visibleTranscriptCards,
+  jumpToTranscriptIndex,
+  taskPanelTab,
+}: {
   taskPanelVisible: boolean
   effectiveSurfacePanelWidth: number
   effectiveTaskPanelWidth: number
@@ -20,33 +32,31 @@ export function TaskSidePanelFrame({ taskPanelVisible, effectiveSurfacePanelWidt
   jumpToTranscriptIndex: (index: number) => void
   taskPanelTab: 'agents' | 'tasks'
 }) {
-  return (
-    taskPanelVisible ? (
-          <box
-            id="task-side-panel-frame"
-            position="absolute"
-            top={0}
-            right={effectiveSurfacePanelWidth}
-            width={effectiveTaskPanelWidth}
-            height={surfacePanelHeight}
-            overflow="hidden"
-            zIndex={4}
-          >
-            <PaneResizeHandle kind="tasks" extent={effectiveTaskPanelWidth} edge="left" />
-            <TaskSidePanel
-              messages={taskPanelMessages}
-              todos={composerLiveTodos}
-              session={selectedSession}
-              theme={theme}
-              width={effectiveTaskPanelWidth}
-              height={surfacePanelHeight}
-              onSelectTask={(uuid) => {
-                const idx = visibleTranscriptCards.findIndex((c) => c.key === uuid)
-                if (idx >= 0) jumpToTranscriptIndex(idx)
-              }}
-              tab={taskPanelTab}
-            />
-          </box>
-        ) : null
-  )
+  return taskPanelVisible ? (
+    <box
+      id="task-side-panel-frame"
+      position="absolute"
+      top={0}
+      right={effectiveSurfacePanelWidth}
+      width={effectiveTaskPanelWidth}
+      height={surfacePanelHeight}
+      overflow="hidden"
+      zIndex={4}
+    >
+      <PaneResizeHandle kind="tasks" extent={effectiveTaskPanelWidth} edge="left" />
+      <TaskSidePanel
+        messages={taskPanelMessages}
+        todos={composerLiveTodos}
+        session={selectedSession}
+        theme={theme}
+        width={effectiveTaskPanelWidth}
+        height={surfacePanelHeight}
+        onSelectTask={(uuid) => {
+          const idx = visibleTranscriptCards.findIndex((c) => c.key === uuid)
+          if (idx >= 0) jumpToTranscriptIndex(idx)
+        }}
+        tab={taskPanelTab}
+      />
+    </box>
+  ) : null
 }

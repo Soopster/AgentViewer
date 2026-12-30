@@ -19,7 +19,13 @@ export interface CronFields {
   weekdayRestricted: boolean
 }
 
-const RANGES: Array<[number, number]> = [[0, 59], [0, 23], [1, 31], [1, 12], [0, 7]]
+const RANGES: Array<[number, number]> = [
+  [0, 59],
+  [0, 23],
+  [1, 31],
+  [1, 12],
+  [0, 7],
+]
 
 function parseField(text: string, [min, max]: [number, number], names?: string[]): Set<number> {
   const values = new Set<number>()
@@ -59,7 +65,8 @@ export function parseCron(expression: string): CronFields {
   const parts = expression.trim().split(/\s+/)
   if (parts.length !== 5) throw new Error('A cron expression has five fields: minute hour day month weekday')
   const [minutes, hours, days, months, weekdays] = parts.map((part, index) =>
-    parseField(part, RANGES[index], index === 3 ? MONTH_NAMES : index === 4 ? DAY_NAMES : undefined))
+    parseField(part, RANGES[index], index === 3 ? MONTH_NAMES : index === 4 ? DAY_NAMES : undefined),
+  )
   // 7 is Sunday as well as 0.
   if (weekdays.has(7)) {
     weekdays.delete(7)

@@ -24,7 +24,11 @@ for (let round = 0; round < 300; round++) {
   // A real tree never has one path as both a file and the directory of another;
   // the package orders that contradiction its own way, so the fuzz leaves it out.
   const input = [...paths].filter((candidate) => ![...paths].some((other) => other !== candidate && other.startsWith(`${candidate.replace(/\/$/, '')}/`)))
-  assert.deepEqual(sortTreePaths(input), [...prepareFileTreeInput(input, { flattenEmptyDirectories: true, sort: 'default' }).paths], `order differs for ${JSON.stringify(input)}`)
+  assert.deepEqual(
+    sortTreePaths(input),
+    [...prepareFileTreeInput(input, { flattenEmptyDirectories: true, sort: 'default' }).paths],
+    `order differs for ${JSON.stringify(input)}`,
+  )
 }
 
 const patch = 'diff --git a/x.ts b/x.ts\n--- a/x.ts\n+++ b/x.ts\n@@ -1,2 +1,2 @@\n-a\n+b\n c\n'

@@ -62,7 +62,7 @@ async function machinesIn(folder: string, own?: string): Promise<Shared[]> {
 export async function readOtherMachines(): Promise<Shared[]> {
   const settings = await readSyncConfig().catch(() => null)
   const pulled = await machinesIn(panelPath('pulled'))
-  return settings ? [...pulled, ...await machinesIn(await localFolder(settings.folder), `brumby-${settings.machine}.json`)] : pulled
+  return settings ? [...pulled, ...(await machinesIn(await localFolder(settings.folder), `brumby-${settings.machine}.json`))] : pulled
 }
 
 /** This machine's records as one document, for `sync pull` on another machine. */
@@ -96,7 +96,8 @@ async function databaseRecords(): Promise<ArchiveRecord[]> {
 /** This machine's records first: a session both hold is counted once. */
 export async function withOtherMachines(own: ArchiveRecord[]): Promise<ArchiveRecord[]> {
   const merged = new Map(own.map((record) => [record.key, record]))
-  for (const machine of await readOtherMachines()) for (const record of machine.records) if (!merged.has(record.key)) merged.set(record.key, { ...record, machine: machine.machine })
+  for (const machine of await readOtherMachines())
+    for (const record of machine.records) if (!merged.has(record.key)) merged.set(record.key, { ...record, machine: machine.machine })
   for (const record of await databaseRecords()) if (!merged.has(record.key)) merged.set(record.key, record)
   return [...merged.values()]
 }
@@ -107,8 +108,15 @@ export const archiveSync: PanelModule = {
     const machines = await readOtherMachines()
     return {
       title: 'Machine sync',
-      note: settings ? `${settings.folder} · this machine is ${settings.machine}` : 'Choose a folder your machines share. Session titles and report data are written there.',
-      rows: machines.map((machine) => ({ id: machine.machine, label: machine.machine, detail: `${machine.records.length} sessions, included in the reports`, right: new Date(machine.at).toLocaleString() })),
+      note: settings
+        ? `${settings.folder} · this machine is ${settings.machine}`
+        : 'Choose a folder your machines share. Session titles and report data are written there.',
+      rows: machines.map((machine) => ({
+        id: machine.machine,
+        label: machine.machine,
+        detail: `${machine.records.length} sessions, included in the reports`,
+        right: new Date(machine.at).toLocaleString(),
+      })),
       actions: [
         { id: 'configure', key: 'c', label: 'Choose folder', input: 'Shared folder — session data is written to it' },
         ...(settings ? [{ id: 'publish', key: 'p', label: 'Publish this machine' }] : []),
@@ -117,7 +125,10 @@ export const archiveSync: PanelModule = {
     }
   },
   async act({ action, value }) {
-    if (action === 'configure' && value) { await configureSync(value); return `Published ${await publishRecords()} sessions` }
+    if (action === 'configure' && value) {
+      await configureSync(value)
+      return `Published ${await publishRecords()} sessions`
+    }
     if (action === 'pull' && value) return `Read ${await pullMachine(value.trim())} sessions from ${value.trim()}`
     if (action === 'publish') return `Published ${await publishRecords()} sessions`
     throw new Error('Unknown action')

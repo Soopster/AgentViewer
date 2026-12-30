@@ -2,7 +2,17 @@
 // row shows in the detail pane. Both renderers draw from this, so a row means
 // the same thing on the Web and in the terminal.
 
-import { formatWhatsNewMarkdown, whatsNewKindLabel, whatsNewRevisionStats, WHATS_NEW_FILE_LIMIT, type WhatsNew, type WhatsNewFile, type WhatsNewHighlight, type WhatsNewKind, type WhatsNewRevision } from './whatsNew'
+import {
+  formatWhatsNewMarkdown,
+  whatsNewKindLabel,
+  whatsNewRevisionStats,
+  WHATS_NEW_FILE_LIMIT,
+  type WhatsNew,
+  type WhatsNewFile,
+  type WhatsNewHighlight,
+  type WhatsNewKind,
+  type WhatsNewRevision,
+} from './whatsNew'
 
 export type WhatsNewRow = {
   /** `r:<revision id>` or `h:<revision id>:<sha>`; stable across refreshes. */
@@ -44,13 +54,19 @@ export function whatsNewRows(summary: WhatsNew): WhatsNewRow[] {
   const rows: WhatsNewRow[] = []
   for (const revision of summary.revisions) {
     rows.push({
-      key: revisionKey(revision), type: 'revision', revisionId: revision.id, kind: null,
+      key: revisionKey(revision),
+      type: 'revision',
+      revisionId: revision.id,
+      kind: null,
       label: revision.title,
       meta: `${revision.commits} commit${revision.commits === 1 ? '' : 's'} · ${revision.files} file${revision.files === 1 ? '' : 's'}`,
     })
     for (const highlight of revision.highlights) {
       rows.push({
-        key: highlightKey(revision, highlight), type: 'highlight', revisionId: revision.id, kind: highlight.kind,
+        key: highlightKey(revision, highlight),
+        type: 'highlight',
+        revisionId: revision.id,
+        kind: highlight.kind,
         label: highlight.subject,
         meta: `${whatsNewKindLabel(highlight.kind)}${highlight.area ? ` · ${highlight.area}` : ''} · ${highlight.files} file${highlight.files === 1 ? '' : 's'}`,
       })
@@ -61,7 +77,7 @@ export function whatsNewRows(summary: WhatsNew): WhatsNewRow[] {
 
 function filesMarkdown(files: readonly WhatsNewFile[], hidden: number): string[] {
   if (files.length === 0) return ['_No files changed._']
-  const lines = files.map(file => `- ${file.path} (+${file.added} −${file.removed})`)
+  const lines = files.map((file) => `- ${file.path} (+${file.added} −${file.removed})`)
   if (hidden > 0) lines.push(`- _and ${hidden} more file${hidden === 1 ? '' : 's'}_`)
   return lines
 }
@@ -72,9 +88,18 @@ export function whatsNewDetail(summary: WhatsNew, key: string): WhatsNewDetail |
     if (key === revisionKey(revision)) {
       const hidden = Math.max(revision.files - revision.fileList.length, 0)
       return {
-        key, title: revision.title, subtitle: whatsNewRevisionStats(revision), note: null, kind: null,
-        files: revision.fileList, hiddenFiles: hidden, added: revision.added, removed: revision.removed,
-        markdown: formatWhatsNewMarkdown({ ...summary, revisions: [revision], truncated: false }) + `\n### Files changed\n${filesMarkdown(revision.fileList, hidden).join('\n')}\n`,
+        key,
+        title: revision.title,
+        subtitle: whatsNewRevisionStats(revision),
+        note: null,
+        kind: null,
+        files: revision.fileList,
+        hiddenFiles: hidden,
+        added: revision.added,
+        removed: revision.removed,
+        markdown:
+          formatWhatsNewMarkdown({ ...summary, revisions: [revision], truncated: false }) +
+          `\n### Files changed\n${filesMarkdown(revision.fileList, hidden).join('\n')}\n`,
       }
     }
     for (const highlight of revision.highlights) {
@@ -82,9 +107,24 @@ export function whatsNewDetail(summary: WhatsNew, key: string): WhatsNewDetail |
       const hidden = Math.max(highlight.files - highlight.fileList.length, 0)
       const subtitle = `${highlight.area ? `${highlight.area} · ` : ''}${highlight.sha.slice(0, 7)} · ${date(highlight.timestampMs)}`
       return {
-        key, title: highlight.subject, subtitle, note: highlight.detail, kind: highlight.kind,
-        files: highlight.fileList, hiddenFiles: hidden, added: highlight.added, removed: highlight.removed,
-        markdown: [`## ${highlight.subject}`, `_${subtitle}_`, ...(highlight.detail ? ['', highlight.detail] : []), '', '### Files changed', ...filesMarkdown(highlight.fileList, hidden), ''].join('\n'),
+        key,
+        title: highlight.subject,
+        subtitle,
+        note: highlight.detail,
+        kind: highlight.kind,
+        files: highlight.fileList,
+        hiddenFiles: hidden,
+        added: highlight.added,
+        removed: highlight.removed,
+        markdown: [
+          `## ${highlight.subject}`,
+          `_${subtitle}_`,
+          ...(highlight.detail ? ['', highlight.detail] : []),
+          '',
+          '### Files changed',
+          ...filesMarkdown(highlight.fileList, hidden),
+          '',
+        ].join('\n'),
       }
     }
   }
@@ -93,7 +133,7 @@ export function whatsNewDetail(summary: WhatsNew, key: string): WhatsNewDetail |
 
 /** The selection after a list changes: the same row if it survives, else the first. */
 export function reconcileWhatsNewSelection(rows: readonly WhatsNewRow[], key: string | null): string | null {
-  if (key && rows.some(row => row.key === key)) return key
+  if (key && rows.some((row) => row.key === key)) return key
   return rows[0]?.key ?? null
 }
 
@@ -119,13 +159,22 @@ export function wrapCells(text: string, width: number): string[] {
   const limit = Math.max(width, 1)
   const lines: string[] = []
   let line = ''
-  const flush = () => { if (line) lines.push(line); line = '' }
+  const flush = () => {
+    if (line) lines.push(line)
+    line = ''
+  }
   for (const word of text.split(/(?<=\/)|\s+/).filter(Boolean)) {
     let rest = word
     const joiner = line && !line.endsWith('/') ? ' ' : ''
-    if (line.length + joiner.length + rest.length <= limit) { line += joiner + rest; continue }
+    if (line.length + joiner.length + rest.length <= limit) {
+      line += joiner + rest
+      continue
+    }
     flush()
-    while (rest.length > limit) { lines.push(rest.slice(0, limit)); rest = rest.slice(limit) }
+    while (rest.length > limit) {
+      lines.push(rest.slice(0, limit))
+      rest = rest.slice(limit)
+    }
     line = rest
   }
   flush()

@@ -79,19 +79,18 @@ export function sameFingerprintedValue(a: unknown, b: unknown, depth = 0): boole
  *  into fresh objects and asks this of every message; fingerprinting those
  *  objects hashed the whole session every two seconds (85ms of 114ms per poll
  *  on a 900-message session) to learn that all but the last were unchanged. */
-export function sameSessionMessageContent(
-  message: SessionMessage | undefined,
-  previous: SessionMessage | undefined,
-): boolean {
+export function sameSessionMessageContent(message: SessionMessage | undefined, previous: SessionMessage | undefined): boolean {
   if (message === previous) return true
   if (!message || !previous) return false
-  return (message.provider ?? '') === (previous.provider ?? '')
-    && message.type === previous.type
-    && message.uuid === previous.uuid
-    && (message.timestamp ?? '') === (previous.timestamp ?? '')
-    && (message.turnId ?? '') === (previous.turnId ?? '')
-    && (message.origin?.kind ?? '') === (previous.origin?.kind ?? '')
-    && sameFingerprintedValue(message.message, previous.message, 0)
+  return (
+    (message.provider ?? '') === (previous.provider ?? '') &&
+    message.type === previous.type &&
+    message.uuid === previous.uuid &&
+    (message.timestamp ?? '') === (previous.timestamp ?? '') &&
+    (message.turnId ?? '') === (previous.turnId ?? '') &&
+    (message.origin?.kind ?? '') === (previous.origin?.kind ?? '') &&
+    sameFingerprintedValue(message.message, previous.message, 0)
+  )
 }
 
 // Hash a message sequence to a fixed-size value instead of joining every
@@ -119,7 +118,13 @@ type SequenceState = {
 }
 
 // Keep only scalar state. A streaming append must never retain earlier arrays.
-function fingerprintSequence(messages: SessionMessage[], durableOnly: boolean, seed?: SequenceState, start = seed?.length ?? 0, end = messages.length): SequenceState {
+function fingerprintSequence(
+  messages: SessionMessage[],
+  durableOnly: boolean,
+  seed?: SequenceState,
+  start = seed?.length ?? 0,
+  end = messages.length,
+): SequenceState {
   let count = seed?.summary.count ?? 0
   let lastFingerprint = seed?.summary.lastFingerprint ?? null
   let hashA = seed?.hashA ?? 0x811c9dc5
@@ -147,7 +152,12 @@ function fingerprintSequence(messages: SessionMessage[], durableOnly: boolean, s
       lastFingerprint,
       sequenceFingerprint: `${count}:${(hashA >>> 0).toString(16)}:${(hashB >>> 0).toString(16)}`,
     },
-    hashA, hashB, lastUser, lastAssistant, length: (seed?.length ?? 0) + end - start, hasEphemeral,
+    hashA,
+    hashB,
+    lastUser,
+    lastAssistant,
+    length: (seed?.length ?? 0) + end - start,
+    hasEphemeral,
   }
 }
 
@@ -222,13 +232,15 @@ export function durableTailStart(messages: SessionMessage[], baseline: number) {
 /** The format client only needs to compare adjacent deliveries. Unlike a
  * cache key, equality does not require hashing every string in both arrays. */
 export function sameThreadedMessage(next: ThreadedMessage, prev: ThreadedMessage): boolean {
-  return next === prev || (
-    next.uuid === prev.uuid && next.role === prev.role
-    && (next.provider ?? '') === (prev.provider ?? '')
-    && (next.timestamp ?? '') === (prev.timestamp ?? '')
-    && (next.origin?.kind ?? '') === (prev.origin?.kind ?? '')
-    && sameFingerprintedValue(next.usage ?? null, prev.usage ?? null, 0)
-    && sameFingerprintedValue(next.blocks, prev.blocks, 0)
+  return (
+    next === prev ||
+    (next.uuid === prev.uuid &&
+      next.role === prev.role &&
+      (next.provider ?? '') === (prev.provider ?? '') &&
+      (next.timestamp ?? '') === (prev.timestamp ?? '') &&
+      (next.origin?.kind ?? '') === (prev.origin?.kind ?? '') &&
+      sameFingerprintedValue(next.usage ?? null, prev.usage ?? null, 0) &&
+      sameFingerprintedValue(next.blocks, prev.blocks, 0))
   )
 }
 

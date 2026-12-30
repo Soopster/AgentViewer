@@ -10,7 +10,9 @@ export const getLoadingProviders = () => snapshot
 export const getServerLoadingProviders = () => empty
 export function subscribeLoadingProviders(listener: () => void): () => void {
   listeners.add(listener)
-  return () => { listeners.delete(listener) }
+  return () => {
+    listeners.delete(listener)
+  }
 }
 function emit() {
   snapshot = [...counts.keys()]
@@ -31,8 +33,14 @@ export function beginProviderLoading(provider: AgentProvider = 'claude'): () => 
 }
 export function providerLoadingLabel(provider: AgentProvider): string {
   const names: Partial<Record<AgentProvider, string>> = {
-    claude: 'Claude', codex: 'Codex', copilot: 'Copilot', pi: 'Pi', opencode: 'OpenCode',
-    'claude-acp': 'Claude ACP', 'codex-acp': 'Codex ACP', acp: 'ACP',
+    claude: 'Claude',
+    codex: 'Codex',
+    copilot: 'Copilot',
+    pi: 'Pi',
+    opencode: 'OpenCode',
+    'claude-acp': 'Claude ACP',
+    'codex-acp': 'Codex ACP',
+    acp: 'ACP',
   }
   return `Loading ${names[provider] ?? provider}…`
 }

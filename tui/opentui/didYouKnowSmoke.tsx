@@ -10,7 +10,7 @@ import { PluginSurfaceHost, type PluginSurfaceHostProps } from './shell/PluginSu
 import { act, testRender } from './testRender'
 
 const bunTestSpecifier = 'bun:test'
-const { mock } = await import(bunTestSpecifier) as { mock: { module(specifier: string, factory: () => unknown): void } }
+const { mock } = (await import(bunTestSpecifier)) as { mock: { module(specifier: string, factory: () => unknown): void } }
 const calls: Array<{ target: FactsTarget; force: boolean }> = []
 let fail = false
 mock.module('../../lib/didYouKnow/server', () => ({
@@ -19,10 +19,13 @@ mock.module('../../lib/didYouKnow/server', () => ({
     if (fail) throw new FactsRefreshError('claude-auth')
     return {
       updatedAt: 1,
-      facts: [{
-        title: `Fact for ${target.providerInstanceId}`, fact: 'A worker handles the project index.',
-        sources: [{ messageId: 'reply', quote: 'A dedicated worker owns the index.' }],
-      }],
+      facts: [
+        {
+          title: `Fact for ${target.providerInstanceId}`,
+          fact: 'A worker handles the project index.',
+          sources: [{ messageId: 'reply', quote: 'A dedicated worker owns the index.' }],
+        },
+      ],
     }
   },
 }))
@@ -35,7 +38,9 @@ let showPopover: () => void
 let closed = 0
 let detached = 0
 let handle: Parameters<PluginSurfaceHostProps['onKeyHandlerReady']>[0]
-const captureKeys: PluginSurfaceHostProps['onKeyHandlerReady'] = next => { handle = next }
+const captureKeys: PluginSurfaceHostProps['onKeyHandlerReady'] = (next) => {
+  handle = next
+}
 
 function Harness() {
   const [instance, setInstance] = useState(target.providerInstanceId)
@@ -43,18 +48,42 @@ function Harness() {
   switchInstance = setInstance
   showPopover = () => setOverlay(true)
   const session = { ...target, providerInstanceId: instance }
-  return <PluginSurfaceHost surfaceId="did-you-know" placement={overlay ? 'overlay' : 'panel'} session={session} sessionKey={factsKey(session)}
-    width={54} height={18} focused theme={DARK_THEME} provided={{ 'session-navigation': navigation }}
-    onKeyHandlerReady={captureKeys} onClose={() => { closed++; setOverlay(false) }} onDetach={() => { detached++ }} />
+  return (
+    <PluginSurfaceHost
+      surfaceId="did-you-know"
+      placement={overlay ? 'overlay' : 'panel'}
+      session={session}
+      sessionKey={factsKey(session)}
+      width={54}
+      height={18}
+      focused
+      theme={DARK_THEME}
+      provided={{ 'session-navigation': navigation }}
+      onKeyHandlerReady={captureKeys}
+      onClose={() => {
+        closed++
+        setOverlay(false)
+      }}
+      onDetach={() => {
+        detached++
+      }}
+    />
+  )
 }
 
 const settings = readPluginSettings()
 applyPluginSettings(withPluginEnabled(settings, 'did-you-know', true))
 const setup = await testRender(<Harness />, { width: 54, height: 18 })
-const key = (name: string) => act(async () => { handle({ name, sequence: name, ctrl: false, shift: false }) })
+const key = (name: string) =>
+  act(async () => {
+    handle({ name, sequence: name, ctrl: false, shift: false })
+  })
 async function waitFor(text: string) {
   for (let i = 0; i < 80; i++) {
-    await act(async () => { await new Promise(resolve => setTimeout(resolve, 20)); await setup.flush() })
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20))
+      await setup.flush()
+    })
     if (setup.captureCharFrame().includes(text)) return
   }
   assert.fail(`Missing ${text}:\n${setup.captureCharFrame()}`)
@@ -79,7 +108,10 @@ try {
   assert(detach)
   const popover = setup.captureCharFrame()
   assert.match(popover.split('\n')[detach.y]!, /[┌┏╭].*Did you know\?.*⧉ window.*[┐┓╮]/, popover)
-  await act(async () => { await setup.mockMouse.click(detach.x + 1, detach.y); await setup.flush() })
+  await act(async () => {
+    await setup.mockMouse.click(detach.x + 1, detach.y)
+    await setup.flush()
+  })
   assert.equal(detached, 1)
   await key('escape')
   assert.equal(closed, 1)

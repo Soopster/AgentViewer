@@ -21,14 +21,42 @@ function write(cwd: string, sessionId = randomUUID(), folder = cwd) {
   let parentUuid: string | null = null
   const row = (type: string, message: unknown, extra = {}) => {
     const uuid = randomUUID()
-    const line = JSON.stringify({ isSidechain: false, sessionId, cwd, userType: 'external', version: '2.1.0', parentUuid, type, uuid, timestamp: new Date().toISOString(), message, ...extra })
+    const line = JSON.stringify({
+      isSidechain: false,
+      sessionId,
+      cwd,
+      userType: 'external',
+      version: '2.1.0',
+      parentUuid,
+      type,
+      uuid,
+      timestamp: new Date().toISOString(),
+      message,
+      ...extra,
+    })
     parentUuid = uuid
     return line
   }
   const lines = [
     row('user', { role: 'user', content: 'Fix it' }),
-    row('assistant', { id: 'm1', type: 'message', role: 'assistant', model: 'smoke', content: [{ type: 'tool_use', id: 'fix', name: 'Bash', input: { command: 'python3 fix.py' } }] }),
-    row('user', { role: 'user', content: [{ type: 'tool_result', tool_use_id: 'fix', content: 'done' }] }, { toolUseResult: { stdout: 'done', stderr: '', bashEditDiff: { files: [{ filePath: `${cwd}/a.ts`, hunks: [{ oldStart: 1, newStart: 1, lines: ['-old', '+new'] }] }] } } }),
+    row('assistant', {
+      id: 'm1',
+      type: 'message',
+      role: 'assistant',
+      model: 'smoke',
+      content: [{ type: 'tool_use', id: 'fix', name: 'Bash', input: { command: 'python3 fix.py' } }],
+    }),
+    row(
+      'user',
+      { role: 'user', content: [{ type: 'tool_result', tool_use_id: 'fix', content: 'done' }] },
+      {
+        toolUseResult: {
+          stdout: 'done',
+          stderr: '',
+          bashEditDiff: { files: [{ filePath: `${cwd}/a.ts`, hunks: [{ oldStart: 1, newStart: 1, lines: ['-old', '+new'] }] }] },
+        },
+      },
+    ),
     row('system', undefined, { subtype: 'local_command', content: 'note', level: 'info' }),
     row('assistant', { id: 'm2', type: 'message', role: 'assistant', model: 'smoke', content: [{ type: 'text', text: 'Done' }] }),
   ]
@@ -75,14 +103,19 @@ try {
     const { messages, readReports } = await readClaudeTranscript(sessionId, true)
     assert.deepEqual(messages, await getSessionMessages(sessionId, { includeSystemMessages: true }))
     let reports = 0
-    await readReports!(sessionId, false, () => { reports++ })
+    await readReports!(sessionId, false, () => {
+      reports++
+    })
     assert.equal(reports, 1)
     assert.equal((await readClaudeTranscript(sessionId, false)).readReports, undefined)
   }
   const { messages } = await claudeAdapter.readAllMessages!(here)
   assert.ok(JSON.stringify(messages).includes('"fileChanges"'), 'the shell diff was lost')
   // Its folder being known does not hide what is written next.
-  appendFileSync(path.join(project('/tmp/folder-a'), `${here}.jsonl`), `${JSON.stringify({ isSidechain: false, sessionId: here, cwd: '/tmp/folder-a', version: '2.1.0', parentUuid: messages.at(-1)!.uuid, type: 'user', uuid: randomUUID(), timestamp: new Date().toISOString(), message: { role: 'user', content: 'More' } })}\n`)
+  appendFileSync(
+    path.join(project('/tmp/folder-a'), `${here}.jsonl`),
+    `${JSON.stringify({ isSidechain: false, sessionId: here, cwd: '/tmp/folder-a', version: '2.1.0', parentUuid: messages.at(-1)!.uuid, type: 'user', uuid: randomUUID(), timestamp: new Date().toISOString(), message: { role: 'user', content: 'More' } })}\n`,
+  )
   assert.equal((await claudeAdapter.readAllMessages!(here)).messages.length, messages.length + 1)
   console.log('claude session folder smoke passed')
 } finally {

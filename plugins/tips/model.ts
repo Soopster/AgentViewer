@@ -11,8 +11,12 @@ export type TipClock = {
   schedule: (callback: () => void, delay: number) => () => void
 }
 const defaultClock: TipClock = {
-  now: Date.now, random: Math.random,
-  schedule(callback, delay) { const timer = setTimeout(callback, delay); return () => clearTimeout(timer) },
+  now: Date.now,
+  random: Math.random,
+  schedule(callback, delay) {
+    const timer = setTimeout(callback, delay)
+    return () => clearTimeout(timer)
+  },
 }
 
 /** One renderer-local scheduler, independent of provider polling and React renders. */
@@ -34,35 +38,58 @@ export function createTipScheduler(clock: TipClock = defaultClock) {
     tip = next
     for (const listener of listeners) listener()
   }
-  const cancel = () => { cancelTimer?.(); cancelTimer = undefined; publish(null) }
+  const cancel = () => {
+    cancelTimer?.()
+    cancelTimer = undefined
+    publish(null)
+  }
   return {
-    subscribe(listener: () => void) { listeners.add(listener); return () => { listeners.delete(listener) } },
+    subscribe(listener: () => void) {
+      listeners.add(listener)
+      return () => {
+        listeners.delete(listener)
+      }
+    },
     getSnapshot: () => tip,
-    cancel() { cancel(); activeId = null },
+    cancel() {
+      cancel()
+      activeId = null
+    },
     update(turn: ComposerTurnContext | undefined, visible: boolean, tips: readonly FeatureTip[]) {
       eligible = tips
       if (!turn?.running || !visible || turn.needsAttention) {
         // A hidden or blocked turn must not replay when the composer returns.
         if (turn) remember(turn.id)
-        cancel(); activeId = null; return
-      }
-      if (activeId === turn.id) {
-        if (!eligible.length || (tip && !eligible.some(entry => entry.id === tip!.id))) cancel()
+        cancel()
+        activeId = null
         return
       }
-      cancel(); activeId = turn.id
+      if (activeId === turn.id) {
+        if (!eligible.length || (tip && !eligible.some((entry) => entry.id === tip!.id))) cancel()
+        return
+      }
+      cancel()
+      activeId = turn.id
       if (seen.has(turn.id)) return
       remember(turn.id)
       const elapsed = clock.now() - turn.startedAt
-      if (elapsed < 0 || elapsed > TIP_DELAY_MS || clock.now() - lastShown < TIP_COOLDOWN_MS || !eligible.length || clock.random() >= .25) return
+      if (elapsed < 0 || elapsed > TIP_DELAY_MS || clock.now() - lastShown < TIP_COOLDOWN_MS || !eligible.length || clock.random() >= 0.25) return
       cancelTimer = clock.schedule(() => {
         cancelTimer = undefined
         if (!eligible.length || clock.now() - lastShown < TIP_COOLDOWN_MS) return
-        let pool = eligible.filter(entry => !shown.has(entry.id))
-        if (!pool.length) { shown.clear(); pool = [...eligible] }
+        let pool = eligible.filter((entry) => !shown.has(entry.id))
+        if (!pool.length) {
+          shown.clear()
+          pool = [...eligible]
+        }
         const selected = pool[Math.min(pool.length - 1, Math.floor(clock.random() * pool.length))]!
-        shown.add(selected.id); lastShown = clock.now(); publish({ ...selected, turnId: turn.id })
-        cancelTimer = clock.schedule(() => { cancelTimer = undefined; publish(null) }, TIP_DURATION_MS)
+        shown.add(selected.id)
+        lastShown = clock.now()
+        publish({ ...selected, turnId: turn.id })
+        cancelTimer = clock.schedule(() => {
+          cancelTimer = undefined
+          publish(null)
+        }, TIP_DURATION_MS)
       }, TIP_DELAY_MS - elapsed)
     },
   }

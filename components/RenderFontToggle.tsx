@@ -2,21 +2,10 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Button } from '@/components/ui/button'
-import {
-  applyRenderFont,
-  DEFAULT_RENDER_FONT_ID,
-  getCurrentRenderFont,
-  RENDER_FONTS,
-  subscribeRenderFont,
-  type RenderFontId,
-} from '@/lib/renderFonts'
+import { applyRenderFont, DEFAULT_RENDER_FONT_ID, getCurrentRenderFont, RENDER_FONTS, subscribeRenderFont, type RenderFontId } from '@/lib/renderFonts'
 
 export default function RenderFontToggle() {
-  const fontId = useSyncExternalStore<RenderFontId>(
-    subscribeRenderFont,
-    getCurrentRenderFont,
-    () => DEFAULT_RENDER_FONT_ID,
-  )
+  const fontId = useSyncExternalStore<RenderFontId>(subscribeRenderFont, getCurrentRenderFont, () => DEFAULT_RENDER_FONT_ID)
   const [open, setOpen] = useState(false)
   const [hovered, setHovered] = useState<RenderFontId | null>(null)
   const ref = useRef<HTMLDivElement>(null)
@@ -61,8 +50,12 @@ export default function RenderFontToggle() {
           whiteSpace: 'nowrap',
         }}
       >
-        <span aria-hidden="true" style={{ fontFamily: current.family, fontSize: 12, lineHeight: 1 }}>Aa</span>
-        <span aria-hidden="true" style={{ fontSize: 12, color: 'var(--text-3)', marginLeft: 1 }}>{open ? '▲' : '▼'}</span>
+        <span aria-hidden="true" style={{ fontFamily: current.family, fontSize: 12, lineHeight: 1 }}>
+          Aa
+        </span>
+        <span aria-hidden="true" style={{ fontSize: 12, color: 'var(--text-3)', marginLeft: 1 }}>
+          {open ? '▲' : '▼'}
+        </span>
       </Button>
 
       {open ? (
@@ -112,9 +105,7 @@ export default function RenderFontToggle() {
                 }}
               >
                 <span style={{ width: 30, color: 'var(--text)', fontFamily: font.family, fontSize: 14 }}>Aa</span>
-                <span style={{ flex: 1, color: isActive ? 'var(--violet)' : 'var(--text-2)', fontFamily: font.family, fontSize: 12 }}>
-                  {font.label}
-                </span>
+                <span style={{ flex: 1, color: isActive ? 'var(--violet)' : 'var(--text-2)', fontFamily: font.family, fontSize: 12 }}>{font.label}</span>
                 {isActive ? <span style={{ color: 'var(--violet)', fontSize: 10 }}>✓</span> : null}
               </button>
             )

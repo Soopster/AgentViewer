@@ -10,8 +10,13 @@ const data = Buffer.from('not really a png').toString('base64')
 const image = { type: 'image', source: { type: 'base64', media_type: 'image/png', data } }
 const svg = { type: 'image', source: { type: 'base64', media_type: 'image/svg+xml', data } }
 const message = {
-  type: 'user', uuid: 'u1', session_id: 's 1',
-  message: { role: 'user', content: [{ type: 'thinking', thinking: 'x', signature: 'opaque' }, { type: 'tool_result', tool_use_id: 't', content: [image] }, image, svg] },
+  type: 'user',
+  uuid: 'u1',
+  session_id: 's 1',
+  message: {
+    role: 'user',
+    content: [{ type: 'thinking', thinking: 'x', signature: 'opaque' }, { type: 'tool_result', tool_use_id: 't', content: [image] }, image, svg],
+  },
 } as unknown as SessionMessage
 
 const plain = JSON.stringify(slimForWire(message))

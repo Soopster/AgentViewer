@@ -4,19 +4,8 @@
 // writes, and there is no subagent, composer-option, or slash-command surface
 // to expose, so those methods are absent rather than empty.
 
-import {
-  deleteLmstudioSession,
-  getLmstudioSession,
-  listLmstudioModels,
-  listLmstudioSessions,
-  lmstudioBaseUrl,
-  patchLmstudioSession,
-} from '../lmstudioClient'
-import {
-  mapLmstudioSessionToInfo,
-  mapLmstudioSessionToMessages,
-  mapLmstudioSessionToSession,
-} from '../lmstudioMapper'
+import { deleteLmstudioSession, getLmstudioSession, listLmstudioModels, listLmstudioSessions, lmstudioBaseUrl, patchLmstudioSession } from '../lmstudioClient'
+import { mapLmstudioSessionToInfo, mapLmstudioSessionToMessages, mapLmstudioSessionToSession } from '../lmstudioMapper'
 import type { SessionAdapter } from './types'
 
 export const lmstudioAdapter: SessionAdapter = {

@@ -32,12 +32,7 @@ import {
   type V2SessionInfo,
 } from './opencode2Mapping'
 import { OpenCode2EventTranslator } from './opencode2Events'
-import type {
-  Agent as OpenCodeAgent,
-  Command as OpenCodeCommand,
-  OpencodeClient,
-  Session as OpenCodeSession,
-} from '@opencode-ai/sdk'
+import type { Agent as OpenCodeAgent, Command as OpenCodeCommand, OpencodeClient, Session as OpenCodeSession } from '@opencode-ai/sdk'
 import type { OpencodeClient as OpencodeV2Client, QuestionRequest } from '@opencode-ai/sdk/v2'
 
 type V2Client = ReturnType<typeof OpenCode.make>
@@ -73,7 +68,7 @@ function query<T extends Record<string, unknown>>(input: unknown): Partial<T> {
 function listOf<T>(value: unknown): T[] {
   if (Array.isArray(value)) return value as T[]
   const data = (value as { data?: unknown } | undefined)?.data
-  return Array.isArray(data) ? data as T[] : []
+  return Array.isArray(data) ? (data as T[]) : []
 }
 
 function locationInput(directory: string | undefined): { location?: { directory: string } } {
@@ -87,16 +82,27 @@ function unsupported(operation: string): never {
 export type OpenCode2Clients = { client: OpencodeClient; clientV2: OpencodeV2Client }
 
 export function createOpenCode2Clients(options: { baseUrl: string; headers?: Record<string, string>; fetch?: typeof globalThis.fetch }): OpenCode2Clients {
-  const v2 = OpenCode.make({ baseUrl: options.baseUrl, ...(options.headers ? { headers: options.headers } : {}), ...(options.fetch ? { fetch: options.fetch } : {}) })
+  const v2 = OpenCode.make({
+    baseUrl: options.baseUrl,
+    ...(options.headers ? { headers: options.headers } : {}),
+    ...(options.fetch ? { fetch: options.fetch } : {}),
+  })
 
   const readSession = async (sessionId: string, request?: RequestOptions): Promise<V2SessionInfo> =>
-    await v2.session.get({ sessionID: sessionId }, request) as unknown as V2SessionInfo
+    (await v2.session.get({ sessionID: sessionId }, request)) as unknown as V2SessionInfo
 
-  const history = new OpenCode2History(async (sessionId, cursor, request) =>
-    await v2.message.list({ sessionID: sessionId, limit: OPENCODE_HISTORY_PAGE_SIZE,
-      // The server rejects an order alongside a cursor: the cursor encodes it.
-      ...(cursor ? { cursor } : { order: 'desc' }),
-    } as never, request) as unknown as { data?: V2Message[]; cursor?: { next?: string | null } })
+  const history = new OpenCode2History(
+    async (sessionId, cursor, request) =>
+      (await v2.message.list(
+        {
+          sessionID: sessionId,
+          limit: OPENCODE_HISTORY_PAGE_SIZE,
+          // The server rejects an order alongside a cursor: the cursor encodes it.
+          ...(cursor ? { cursor } : { order: 'desc' }),
+        } as never,
+        request,
+      )) as unknown as { data?: V2Message[]; cursor?: { next?: string | null } },
+  )
   const bundlesBySnapshot = new WeakMap<V2Message[], OpenCodeMessageBundle[]>()
   const readBundles = async (sessionId: string, request?: RequestOptions): Promise<OpenCodeMessageBundle[]> => {
     const messages = await history.read(sessionId, request)
@@ -114,12 +120,12 @@ export function createOpenCode2Clients(options: { baseUrl: string; headers?: Rec
     const collected: V2SessionInfo[] = []
     let cursor: string | undefined
     while (collected.length < wanted) {
-      const page = await v2.session.list({
+      const page = (await v2.session.list({
         ...(input.directory ? { directory: input.directory } : {}),
         ...(input.parentID !== undefined ? { parentID: input.parentID } : {}),
         limit: Math.min(SESSION_PAGE_LIMIT, wanted - collected.length),
         ...(cursor ? { cursor } : {}),
-      } as never) as unknown as { data?: V2SessionInfo[]; cursor?: { next?: string | null } }
+      } as never)) as unknown as { data?: V2SessionInfo[]; cursor?: { next?: string | null } }
       const rows = page?.data ?? []
       collected.push(...rows)
       const next = page?.cursor?.next
@@ -133,18 +139,24 @@ export function createOpenCode2Clients(options: { baseUrl: string; headers?: Rec
    *  a turn that asks for either switches first. Only when it differs: every
    *  switch is recorded in the transcript, and re-sending the session's current
    *  model on each turn would write one of those per message. */
-  const applySessionSelection = async (
-    sessionId: string,
-    selection: { model?: OpenCodeModelRef; agent?: string },
-  ): Promise<void> => {
+  const applySessionSelection = async (sessionId: string, selection: { model?: OpenCodeModelRef; agent?: string }): Promise<void> => {
     if (!selection.model && !selection.agent) return
     const session = await readSession(sessionId).catch(() => null)
     if (selection.model) {
       const current = session?.model
-      if (!current || current.id !== selection.model.modelID || current.providerID !== selection.model.providerID || current.variant !== selection.model.variant) {
+      if (
+        !current ||
+        current.id !== selection.model.modelID ||
+        current.providerID !== selection.model.providerID ||
+        current.variant !== selection.model.variant
+      ) {
         await v2.session.switchModel({
           sessionID: sessionId,
-          model: { id: selection.model.modelID, providerID: selection.model.providerID, ...(selection.model.variant ? { variant: selection.model.variant } : {}) },
+          model: {
+            id: selection.model.modelID,
+            providerID: selection.model.providerID,
+            ...(selection.model.variant ? { variant: selection.model.variant } : {}),
+          },
         } as never)
       }
     }
@@ -168,8 +180,7 @@ export function createOpenCode2Clients(options: { baseUrl: string; headers?: Rec
     return { text: text.join('\n\n'), files, agents }
   }
 
-  const readForms = async (directory: string | undefined): Promise<V2FormInfo[]> =>
-    listOf<V2FormInfo>(await v2.form.list(locationInput(directory) as never))
+  const readForms = async (directory: string | undefined): Promise<V2FormInfo[]> => listOf<V2FormInfo>(await v2.form.list(locationInput(directory) as never))
 
   const session = {
     async get(input: unknown) {
@@ -188,10 +199,10 @@ export function createOpenCode2Clients(options: { baseUrl: string; headers?: Rec
     async create(input: unknown) {
       const directory = query<{ directory?: string }>(input).directory
       const title = body<{ title?: string }>(input).title
-      const created = await v2.session.create({
+      const created = (await v2.session.create({
         ...(title ? { title } : {}),
         ...locationInput(directory),
-      } as never) as unknown as V2SessionInfo
+      } as never)) as unknown as V2SessionInfo
       return toV1Session(created)
     },
     async update(input: unknown) {
@@ -209,10 +220,10 @@ export function createOpenCode2Clients(options: { baseUrl: string; headers?: Rec
       // v1's `messageID` and v2's `before` are the same boundary: the fork
       // holds everything up to, and not including, that message.
       const messageID = body<{ messageID?: string }>(input).messageID
-      const forked = await v2.session.fork({
+      const forked = (await v2.session.fork({
         sessionID: pathId(input),
         ...(messageID ? { before: messageID } : {}),
-      } as never) as unknown as V2SessionInfo
+      } as never)) as unknown as V2SessionInfo
       return toV1Session(forked)
     },
     async promptAsync(input: unknown) {
@@ -229,7 +240,7 @@ export function createOpenCode2Clients(options: { baseUrl: string; headers?: Rec
       return true
     },
     async abort(input: unknown) {
-      const result = await v2.session.interrupt({ sessionID: pathId(input) } as never) as unknown as { interrupted?: boolean }
+      const result = (await v2.session.interrupt({ sessionID: pathId(input) } as never)) as unknown as { interrupted?: boolean }
       return result?.interrupted !== false
     },
     async shell(input: unknown) {
@@ -262,8 +273,12 @@ export function createOpenCode2Clients(options: { baseUrl: string; headers?: Rec
       history.invalidate(pathId(input))
       return true
     },
-    share() { return unsupported('Session sharing') },
-    unshare() { return unsupported('Session sharing') },
+    share() {
+      return unsupported('Session sharing')
+    },
+    unshare() {
+      return unsupported('Session sharing')
+    },
     async revert(input: unknown) {
       const sessionId = pathId(input)
       const messageID = body<{ messageID?: string }>(input).messageID
@@ -299,7 +314,7 @@ export function createOpenCode2Clients(options: { baseUrl: string; headers?: Rec
       }))
     },
     async status() {
-      const active = await v2.session.active() as unknown as Record<string, { type?: string }>
+      const active = (await v2.session.active()) as unknown as Record<string, { type?: string }>
       const statuses: Record<string, { type: string }> = {}
       for (const [sessionId, state] of Object.entries(active ?? {})) {
         statuses[sessionId] = { type: state?.type === 'running' ? 'busy' : 'idle' }
@@ -311,20 +326,19 @@ export function createOpenCode2Clients(options: { baseUrl: string; headers?: Rec
     },
   }
 
-  const eventStream = (translate: (event: unknown) => Array<{ directory: string; payload: unknown }>, wrap: boolean) =>
-    (input?: unknown) => {
-      history.invalidate() // a reconnect may have missed historical mutations
-      const request = optionsFrom(input)
-      const stream = (async function* () {
-        for await (const event of v2.event.subscribe(request)) {
-          history.noteEvent(event as never)
-          for (const translated of translate(event)) {
-            yield wrap ? { directory: translated.directory, payload: translated.payload } : translated.payload
-          }
+  const eventStream = (translate: (event: unknown) => Array<{ directory: string; payload: unknown }>, wrap: boolean) => (input?: unknown) => {
+    history.invalidate() // a reconnect may have missed historical mutations
+    const request = optionsFrom(input)
+    const stream = (async function* () {
+      for await (const event of v2.event.subscribe(request)) {
+        history.noteEvent(event as never)
+        for (const translated of translate(event)) {
+          yield wrap ? { directory: translated.directory, payload: translated.payload } : translated.payload
         }
-      })()
-      return Promise.resolve({ stream })
-    }
+      }
+    })()
+    return Promise.resolve({ stream })
+  }
 
   // One translator per client, because its state is the in-flight turns of the
   // server it is reading, and the harness holds a single connection.
@@ -340,16 +354,19 @@ export function createOpenCode2Clients(options: { baseUrl: string; headers?: Rec
         const agents = listOf<{ id?: string; name: string; description?: string; mode?: string; hidden?: boolean }>(
           await v2.agent.list(locationInput(query<{ directory?: string }>(input).directory) as never),
         )
-        const listed = agents.map((agent): OpenCodeAgent => ({
-          // v1's `name` is the identifier every call takes; v2 split it into
-          // `id` ("build") and a display `name` ("Build"), and sending the
-          // display name back fails the turn with `Agent not found: "Build"`.
-          name: agent.id ?? agent.name,
-          ...(agent.description ? { description: agent.description } : {}),
-          mode: (agent.mode ?? 'primary') as OpenCodeAgent['mode'],
-          builtIn: false,
-          ...(agent.hidden ? { hidden: agent.hidden } : {}),
-        } as OpenCodeAgent))
+        const listed = agents.map(
+          (agent): OpenCodeAgent =>
+            ({
+              // v1's `name` is the identifier every call takes; v2 split it into
+              // `id` ("build") and a display `name` ("Build"), and sending the
+              // display name back fails the turn with `Agent not found: "Build"`.
+              name: agent.id ?? agent.name,
+              ...(agent.description ? { description: agent.description } : {}),
+              mode: (agent.mode ?? 'primary') as OpenCodeAgent['mode'],
+              builtIn: false,
+              ...(agent.hidden ? { hidden: agent.hidden } : {}),
+            }) as OpenCodeAgent,
+        )
         // 2.0.8 lists only configured agents, yet the built-in primaries run
         // (a session starts on `build`, and `plan` is accepted by id). Without
         // them there was nothing to switch between — OpenCode's own Tab cycles
@@ -366,11 +383,14 @@ export function createOpenCode2Clients(options: { baseUrl: string; headers?: Rec
         const commands = listOf<{ name: string; description?: string }>(
           await v2.command.list(locationInput(query<{ directory?: string }>(input).directory) as never),
         )
-        return commands.map((command): OpenCodeCommand => ({
-          name: command.name,
-          ...(command.description ? { description: command.description } : {}),
-          template: '',
-        } as OpenCodeCommand))
+        return commands.map(
+          (command): OpenCodeCommand =>
+            ({
+              name: command.name,
+              ...(command.description ? { description: command.description } : {}),
+              template: '',
+            }) as OpenCodeCommand,
+        )
       },
     },
     config: {

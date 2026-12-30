@@ -13,13 +13,29 @@ const home = await mkdtemp(path.join(os.tmpdir(), 'daemon-smoke-'))
 process.env.BRUMBY_DAEMON_HOME = home
 const daemon = await import('../bin/brumby-daemon.mjs')
 
-const listen = (handler, port = 0) => new Promise((resolve) => {
-  const server = createServer(handler)
-  server.listen(port, '127.0.0.1', () => resolve(server))
-})
-const version = (_req, res) => { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify({ name: 'brumby', version: '9.9.9', protocol: 1 })) }
-const freePort = async () => { const server = await listen(() => {}); const { port } = server.address(); await new Promise((resolve) => server.close(resolve)); return port }
-const alive = (pid) => { try { process.kill(pid, 0); return true } catch { return false } }
+const listen = (handler, port = 0) =>
+  new Promise((resolve) => {
+    const server = createServer(handler)
+    server.listen(port, '127.0.0.1', () => resolve(server))
+  })
+const version = (_req, res) => {
+  res.writeHead(200, { 'content-type': 'application/json' })
+  res.end(JSON.stringify({ name: 'brumby', version: '9.9.9', protocol: 1 }))
+}
+const freePort = async () => {
+  const server = await listen(() => {})
+  const { port } = server.address()
+  await new Promise((resolve) => server.close(resolve))
+  return port
+}
+const alive = (pid) => {
+  try {
+    process.kill(pid, 0)
+    return true
+  } catch {
+    return false
+  }
+}
 
 const servers = []
 const children = []
@@ -29,11 +45,23 @@ try {
   assert.deepEqual(await daemon.stopDaemon(port), { stopped: false, reason: 'not-running' })
 
   // Something else on the port must be neither attached to nor started over.
-  const other = await listen((_req, res) => { res.writeHead(200); res.end('<html>') })
+  const other = await listen((_req, res) => {
+    res.writeHead(200)
+    res.end('<html>')
+  })
   servers.push(other)
   assert.equal((await daemon.probeDaemon(other.address().port)).state, 'foreign')
   let startedOverForeign = false
-  await assert.rejects(() => daemon.ensureDaemon({ port: other.address().port, start: () => { startedOverForeign = true } }), /not as brumby/)
+  await assert.rejects(
+    () =>
+      daemon.ensureDaemon({
+        port: other.address().port,
+        start: () => {
+          startedOverForeign = true
+        },
+      }),
+    /not as brumby/,
+  )
   assert.equal(startedOverForeign, false, 'a daemon was started over a port something else holds')
 
   // Free port: start once, record the pid, wait for the listener.
@@ -47,7 +75,13 @@ try {
     return child.pid
   }
   let waited = false
-  const first = await daemon.ensureDaemon({ port, start, onWait: () => { waited = true } })
+  const first = await daemon.ensureDaemon({
+    port,
+    start,
+    onWait: () => {
+      waited = true
+    },
+  })
   assert.deepEqual([first.url, first.started, first.version, starts, waited], [`http://127.0.0.1:${port}`, true, '9.9.9', 1, true])
   const record = JSON.parse(await readFile(daemon.daemonRecordPath(port), 'utf8'))
   assert.equal(record.pid, children[0])
@@ -59,10 +93,18 @@ try {
 
   // A daemon that dies while starting is reported, not waited out.
   const deadPort = await freePort()
-  await assert.rejects(() => daemon.ensureDaemon({ port: deadPort, timeoutMs: 20_000, start: () => {
-    const child = spawn(process.execPath, ['-e', ''], { stdio: 'ignore' })
-    return new Promise((resolve) => child.on('exit', () => resolve(child.pid)))
-  } }), /exited while starting/)
+  await assert.rejects(
+    () =>
+      daemon.ensureDaemon({
+        port: deadPort,
+        timeoutMs: 20_000,
+        start: () => {
+          const child = spawn(process.execPath, ['-e', ''], { stdio: 'ignore' })
+          return new Promise((resolve) => child.on('exit', () => resolve(child.pid)))
+        },
+      }),
+    /exited while starting/,
+  )
   const slowPort = await freePort()
   await assert.rejects(() => daemon.ensureDaemon({ port: slowPort, timeoutMs: 600, start: () => process.pid }), /did not answer/)
 
@@ -75,6 +117,10 @@ try {
   console.log('Daemon smoke passed (probe states, reuse, foreign port refused, early exit, timeout, managed-only stop)')
 } finally {
   for (const server of servers) server.close()
-  for (const pid of children) { try { process.kill(pid, 'SIGKILL') } catch {} }
+  for (const pid of children) {
+    try {
+      process.kill(pid, 'SIGKILL')
+    } catch {}
+  }
   await rm(home, { recursive: true, force: true })
 }

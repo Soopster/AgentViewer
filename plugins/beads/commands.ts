@@ -3,7 +3,8 @@ import type { PluginCommandModule } from '../../lib/plugins/commands'
 import { seedFromReply } from './fromReply'
 import { seedBead } from './seed'
 
-const identity = (session: { provider?: string; sessionId: string } | null) => session?.provider ? { provider: session.provider, sessionId: session.sessionId } : null
+const identity = (session: { provider?: string; sessionId: string } | null) =>
+  session?.provider ? { provider: session.provider, sessionId: session.sessionId } : null
 
 export const commands: PluginCommandModule = {
   apiVersion: PLUGIN_API_VERSION,
@@ -17,7 +18,10 @@ export const commands: PluginCommandModule = {
     },
     fromReply: async ({ services, target, signal }) => {
       const seed = seedFromReply(await services.transcript!.read(signal))
-      if (!seed) { services.notices?.show('info', 'There is no reply in this conversation to file yet.'); return }
+      if (!seed) {
+        services.notices?.show('info', 'There is no reply in this conversation to file yet.')
+        return
+      }
       seedBead({ ...seed, session: identity(target.session) })
       services.commands!.run('beads')
     },

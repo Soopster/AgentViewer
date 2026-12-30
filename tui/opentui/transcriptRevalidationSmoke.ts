@@ -9,11 +9,17 @@ import { readAndBuildTranscriptAsync, retainTranscriptSession } from './threadin
 
 const session = { sessionId: 'etag', provider: 'codex' } as Session
 const row = (i: number, content = 'row ' + i + ' ' + 'sample '.repeat(80)): SessionMessage => ({
-  session_id: session.sessionId, uuid: 'm' + i, type: 'user', parent_tool_use_id: null,
+  session_id: session.sessionId,
+  uuid: 'm' + i,
+  type: 'user',
+  parent_tool_use_id: null,
   message: { role: 'user', content },
 })
 const messages = Array.from({ length: 6000 }, (_, i) => row(i))
-let requests = 0, bytes = 0, unchanged = 0, metadata = 0
+let requests = 0,
+  bytes = 0,
+  unchanged = 0,
+  metadata = 0
 let tags = true
 let writer = true
 const server = createServer(async (req, res) => {
@@ -27,12 +33,13 @@ const server = createServer(async (req, res) => {
   const limit = Math.min(2000, Number(url.searchParams.get('limit')))
   const payload = { offset, total: messages.length, messages: messages.slice(offset, offset + limit), externalWriter: writer }
   const validator = req.headers['if-none-match']
-  const request = new Request(url, { headers: {
-    'If-None-Match': validator ?? '', 'X-Tui-Resume': String(req.headers['x-tui-resume'] ?? '0'),
-  } })
-  const reply = tags && url.searchParams.has('history')
-    ? tuiHistoryResponse(request, { ...payload, messages }, limit)
-    : jsonWithEtag(request, payload)
+  const request = new Request(url, {
+    headers: {
+      'If-None-Match': validator ?? '',
+      'X-Tui-Resume': String(req.headers['x-tui-resume'] ?? '0'),
+    },
+  })
+  const reply = tags && url.searchParams.has('history') ? tuiHistoryResponse(request, { ...payload, messages }, limit) : jsonWithEtag(request, payload)
   if (reply.headers.has('X-Tui-History')) res.setHeader('X-Tui-History', '1')
   if (tags) res.setHeader('ETag', reply.headers.get('ETag')!)
   res.statusCode = reply.status

@@ -7,7 +7,9 @@ const folds = new Map<string, ReadonlySet<string>>()
 const listeners = new Set<() => void>()
 function subscribe(listener: () => void) {
   listeners.add(listener)
-  return () => { listeners.delete(listener) }
+  return () => {
+    listeners.delete(listener)
+  }
 }
 
 export function useDiffFileFolds(namespace: string) {
@@ -29,5 +31,5 @@ export function foldedFiles(namespace: string) {
 }
 
 export function unfoldedRows(rows: (TuiPierreDiffRow | TuiPierreSplitRow)[], hidden?: ReadonlySet<string>) {
-  return hidden ? rows.filter(row => !row.filePath || row.tone === 'file' || row.tone === 'tree' || !hidden.has(row.filePath)) : rows
+  return hidden ? rows.filter((row) => !row.filePath || row.tone === 'file' || row.tone === 'tree' || !hidden.has(row.filePath)) : rows
 }

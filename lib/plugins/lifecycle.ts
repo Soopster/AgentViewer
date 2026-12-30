@@ -4,7 +4,11 @@ import { isPluginEnabled, subscribePluginEnablement } from './enablement'
 type Cleanup = () => void
 const resources = new Map<string, Set<Cleanup>>()
 function safely(cleanup: Cleanup): void {
-  try { cleanup() } catch (error) { console.error('Plugin resource cleanup failed:', error) }
+  try {
+    cleanup()
+  } catch (error) {
+    console.error('Plugin resource cleanup failed:', error)
+  }
 }
 export function disposePluginResources(pluginId: string): void {
   const cleanups = resources.get(pluginId)
@@ -29,7 +33,7 @@ export function createPluginResourceScope(pluginId: string) {
   }
   if (isPluginEnabled(pluginId)) {
     let entries = resources.get(pluginId)
-    if (!entries) resources.set(pluginId, entries = new Set())
+    if (!entries) resources.set(pluginId, (entries = new Set()))
     entries.add(dispose)
   } else dispose()
   return {
@@ -38,7 +42,9 @@ export function createPluginResourceScope(pluginId: string) {
     defer(cleanup: Cleanup): Cleanup {
       if (controller.signal.aborted) safely(cleanup)
       else cleanups.add(cleanup)
-      return () => { cleanups.delete(cleanup) }
+      return () => {
+        cleanups.delete(cleanup)
+      }
     },
   }
 }

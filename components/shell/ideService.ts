@@ -7,7 +7,7 @@ async function request<T>(body: Record<string, unknown>): Promise<T> {
   return data.result
 }
 export const webIde: PluginIdeService = {
-  read: async signal => (await readJson<{ result: Awaited<ReturnType<PluginIdeService['read']>> }>('/api/ide', 'IDE request failed', signal)).result,
-  setPreference: ide => request({ action: 'set', ide }),
-  open: input => request({ action: 'open', ...input }),
+  read: async (signal) => (await readJson<{ result: Awaited<ReturnType<PluginIdeService['read']>> }>('/api/ide', 'IDE request failed', signal)).result,
+  setPreference: (ide) => request({ action: 'set', ide }),
+  open: (input) => request({ action: 'open', ...input }),
 }

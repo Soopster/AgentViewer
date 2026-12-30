@@ -47,11 +47,7 @@ export function isPermanentUsageError(kind: UsageLimitKind | null | undefined): 
   return kind === 'limit-reached' || kind === 'org-policy'
 }
 
-export function isTransientSendError(
-  message: string | null | undefined,
-  apiErrorStatus?: number | null,
-  usageLimitKind?: UsageLimitKind | null,
-): boolean {
+export function isTransientSendError(message: string | null | undefined, apiErrorStatus?: number | null, usageLimitKind?: UsageLimitKind | null): boolean {
   // A genuine usage limit / org-policy block is permanent for now. It has to be
   // rejected before the heuristics below, which would otherwise be free to
   // classify a future "…rate limit…"-worded limit message as retryable.
@@ -67,33 +63,35 @@ export function isTransientSendError(
   const m = message.toLowerCase()
   // Network-layer hiccups.
   if (
-    m.includes('econnreset')
-    || m.includes('etimedout')
-    || m.includes('econnrefused')
-    || m.includes('epipe')
-    || m.includes('socket hang up')
-    || m.includes('network error')
-    || m.includes('fetch failed')
-    || m.includes('connection closed')
-    || m.includes('connection reset')
-  ) return true
+    m.includes('econnreset') ||
+    m.includes('etimedout') ||
+    m.includes('econnrefused') ||
+    m.includes('epipe') ||
+    m.includes('socket hang up') ||
+    m.includes('network error') ||
+    m.includes('fetch failed') ||
+    m.includes('connection closed') ||
+    m.includes('connection reset')
+  )
+    return true
   // Provider overload / rate-limit / transient 5xx. Matched as whole-ish tokens
   // so an unrelated number in prose is unlikely to trip them.
   if (
-    m.includes('overloaded')
-    || m.includes('rate limit')
-    || m.includes('rate_limit')
-    || m.includes('too many requests')
-    || m.includes('429')
-    || m.includes('502')
-    || m.includes('503')
-    || m.includes('504')
-    || m.includes('529')
-    || m.includes('service unavailable')
-    || m.includes('temporarily unavailable')
-    || m.includes('timed out')
-    || m.includes('timeout')
-  ) return true
+    m.includes('overloaded') ||
+    m.includes('rate limit') ||
+    m.includes('rate_limit') ||
+    m.includes('too many requests') ||
+    m.includes('429') ||
+    m.includes('502') ||
+    m.includes('503') ||
+    m.includes('504') ||
+    m.includes('529') ||
+    m.includes('service unavailable') ||
+    m.includes('temporarily unavailable') ||
+    m.includes('timed out') ||
+    m.includes('timeout')
+  )
+    return true
   return false
 }
 

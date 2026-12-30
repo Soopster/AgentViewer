@@ -1,10 +1,14 @@
 import { NextResponse } from 'next/server'
-import { deleteProtocolRun, promoteLearningCandidateAdmin, readProtocolRun, resolveProtocolDecisionAdmin, reviewProtocolPhaseAdmin, reviewProtocolRunAdmin } from '@/lib/agentCoordination'
+import {
+  deleteProtocolRun,
+  promoteLearningCandidateAdmin,
+  readProtocolRun,
+  resolveProtocolDecisionAdmin,
+  reviewProtocolPhaseAdmin,
+  reviewProtocolRunAdmin,
+} from '@/lib/agentCoordination'
 
-export async function GET(
-  _request: Request,
-  { params }: { params: Promise<{ runId: string }> },
-) {
+export async function GET(_request: Request, { params }: { params: Promise<{ runId: string }> }) {
   const { runId } = await params
   try {
     const snapshot = await readProtocolRun(runId)
@@ -16,10 +20,7 @@ export async function GET(
   }
 }
 
-export async function DELETE(
-  _request: Request,
-  { params }: { params: Promise<{ runId: string }> },
-) {
+export async function DELETE(_request: Request, { params }: { params: Promise<{ runId: string }> }) {
   const { runId } = await params
   try {
     const result = await deleteProtocolRun(runId)
@@ -31,12 +32,9 @@ export async function DELETE(
   }
 }
 
-export async function PATCH(
-  request: Request,
-  { params }: { params: Promise<{ runId: string }> },
-) {
+export async function PATCH(request: Request, { params }: { params: Promise<{ runId: string }> }) {
   const { runId } = await params
-  const body = await request.json().catch(() => ({})) as Record<string, unknown>
+  const body = (await request.json().catch(() => ({}))) as Record<string, unknown>
   try {
     if (body.action === 'review-phase') {
       const phase = typeof body.phase === 'string' ? body.phase.trim() : ''

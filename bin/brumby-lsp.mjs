@@ -21,7 +21,7 @@ function argValue(name) {
   const args = process.argv.slice(2)
   const index = args.indexOf(name)
   if (index >= 0) return args[index + 1] ?? null
-  const inline = args.find(arg => arg.startsWith(`${name}=`))
+  const inline = args.find((arg) => arg.startsWith(`${name}=`))
   return inline ? inline.slice(name.length + 1) : null
 }
 
@@ -86,7 +86,9 @@ async function getJson(pathAndQuery) {
 }
 
 class DaemonMissing extends Error {
-  constructor() { super('Brumby is not running') }
+  constructor() {
+    super('Brumby is not running')
+  }
 }
 
 // ── The answers ──────────────────────────────────────────────────────────────
@@ -97,7 +99,9 @@ async function blameFor(file) {
   if (cached && Date.now() - cached.at < BLAME_TTL_MS) return cached.value
   const value = Promise.all([
     getJson(`/api/provenance/blame?${new URLSearchParams({ file })}`),
-    getJson(`/api/line-cost?${new URLSearchParams({ file, cwd: path.dirname(file) })}`).then(body => body.file ?? null).catch(() => null),
+    getJson(`/api/line-cost?${new URLSearchParams({ file, cwd: path.dirname(file) })}`)
+      .then((body) => body.file ?? null)
+      .catch(() => null),
   ]).then(([blame, cost]) => ({ blame, cost }))
   blames.set(file, { at: Date.now(), value })
   value.catch(() => blames.delete(file))
@@ -116,7 +120,10 @@ export function ago(timestampMs, now = Date.now()) {
 function excerpt(text, limit) {
   if (!text) return ''
   // Harness wrappers (<local-command-stdout>, <command-name>) are markup, not what was asked.
-  const flat = String(text).replace(/<\/?[a-z][\w-]*(?:\s[^>]*)?>/gi, ' ').replace(/\s+/g, ' ').trim()
+  const flat = String(text)
+    .replace(/<\/?[a-z][\w-]*(?:\s[^>]*)?>/gi, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
   return flat.length > limit ? `${flat.slice(0, limit - 1)}…` : flat
 }
 
@@ -129,16 +136,21 @@ export function costPhrase(cost) {
   if (!cost) return null
   if (!(cost.spent > 0) && cost.unpricedEdits > 0) return 'cost not recorded'
   const kept = cost.spent > 0 ? `${Math.round((cost.surviving / cost.spent) * 100)}% kept` : null
-  return [`${money(cost.spent)} spent on this file`, kept, cost.rewrites ? `${cost.rewrites} rewrite${cost.rewrites === 1 ? '' : 's'}` : null].filter(Boolean).join(' · ')
+  return [`${money(cost.spent)} spent on this file`, kept, cost.rewrites ? `${cost.rewrites} rewrite${cost.rewrites === 1 ? '' : 's'}` : null]
+    .filter(Boolean)
+    .join(' · ')
 }
 
 export function hoverMarkdown(blame, cost, line, now = Date.now()) {
-  const segment = blame.segments.find(entry => entry.start <= line && line <= entry.end)
+  const segment = blame.segments.find((entry) => entry.start <= line && line <= entry.end)
   const costLine = costPhrase(cost)
   if (!segment) {
-    const commit = blame.commitSegments?.find(entry => entry.start <= line && line <= entry.end)
+    const commit = blame.commitSegments?.find((entry) => entry.start <= line && line <= entry.end)
     if (!commit) return null
-    return [`**No agent session wrote this line.** Last commit ${commit.sha.slice(0, 8)} by ${commit.author}: ${excerpt(commit.summary, 100)}`, costLine ? `\n_${costLine}_` : ''].join('')
+    return [
+      `**No agent session wrote this line.** Last commit ${commit.sha.slice(0, 8)} by ${commit.author}: ${excerpt(commit.summary, 100)}`,
+      costLine ? `\n_${costLine}_` : '',
+    ].join('')
   }
   const edit = segment.edit
   const who = `${PROVIDER_NAMES[edit.provider] ?? edit.provider}${edit.model ? ` (${edit.model})` : ''}`
@@ -153,9 +165,9 @@ export function hoverMarkdown(blame, cost, line, now = Date.now()) {
 
 export function codeLenses(blame, now = Date.now()) {
   return blame.segments
-    .filter(segment => segment.end - segment.start >= 1)
+    .filter((segment) => segment.end - segment.start >= 1)
     .slice(0, MAX_LENSES)
-    .map(segment => {
+    .map((segment) => {
       const edit = segment.edit
       const title = `◆ ${PROVIDER_NAMES[edit.provider] ?? edit.provider} · ${ago(edit.timestampMs, now)}${edit.prompt ? ` · ${excerpt(edit.prompt, 70)}` : ''}`
       return { range: { start: { line: segment.start, character: 0 }, end: { line: segment.start, character: 0 } }, command: { title, command: '' } }
@@ -178,13 +190,21 @@ function warnMissing() {
 }
 
 function fileOf(uri) {
-  try { return uri?.startsWith('file:') ? fileURLToPath(uri) : null } catch { return null }
+  try {
+    return uri?.startsWith('file:') ? fileURLToPath(uri) : null
+  } catch {
+    return null
+  }
 }
 
 async function handle(message) {
   const { id, method, params } = message
-  const reply = (result) => { if (id !== undefined) send({ id, result }) }
-  const fail = (code, text) => { if (id !== undefined) send({ id, error: { code, message: text } }) }
+  const reply = (result) => {
+    if (id !== undefined) send({ id, result })
+  }
+  const fail = (code, text) => {
+    if (id !== undefined) send({ id, error: { code, message: text } })
+  }
   switch (method) {
     case 'initialize':
       if (params?.initializationOptions?.codeLens === false) lensesEnabled = false
@@ -196,8 +216,10 @@ async function handle(message) {
         },
         serverInfo: { name: 'brumby-blame', version: '1' },
       })
-    case 'shutdown': return reply(null)
-    case 'exit': process.exit(0)
+    case 'shutdown':
+      return reply(null)
+    case 'exit':
+      process.exit(0)
     case 'textDocument/didSave':
     case 'textDocument/didClose':
     case 'textDocument/didOpen': {
@@ -240,13 +262,20 @@ function serve() {
       const headerEnd = buffer.indexOf('\r\n\r\n')
       if (headerEnd < 0) return
       const match = /Content-Length:\s*(\d+)/i.exec(buffer.subarray(0, headerEnd).toString('ascii'))
-      if (!match) { buffer = buffer.subarray(headerEnd + 4); continue }
+      if (!match) {
+        buffer = buffer.subarray(headerEnd + 4)
+        continue
+      }
       const length = Number(match[1])
       if (buffer.length < headerEnd + 4 + length) return
       const body = buffer.subarray(headerEnd + 4, headerEnd + 4 + length).toString('utf8')
       buffer = buffer.subarray(headerEnd + 4 + length)
       let message
-      try { message = JSON.parse(body) } catch { continue }
+      try {
+        message = JSON.parse(body)
+      } catch {
+        continue
+      }
       void handle(message)
     }
   })

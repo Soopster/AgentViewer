@@ -7,9 +7,9 @@ import type { ReactNode } from 'react'
 import { LayoutDashboard, Mail, UsersRound } from 'lucide-react'
 
 const ICONS: Record<string, (size: number) => ReactNode> = {
-  'layout-dashboard': size => <LayoutDashboard size={size} strokeWidth={2.2} aria-hidden="true" />,
-  mail: size => <Mail size={size} strokeWidth={2.2} aria-hidden="true" />,
-  'users-round': size => <UsersRound size={size} strokeWidth={2.2} aria-hidden="true" />,
+  'layout-dashboard': (size) => <LayoutDashboard size={size} strokeWidth={2.2} aria-hidden="true" />,
+  mail: (size) => <Mail size={size} strokeWidth={2.2} aria-hidden="true" />,
+  'users-round': (size) => <UsersRound size={size} strokeWidth={2.2} aria-hidden="true" />,
 }
 
 export function DashboardIcon({ icon, glyph, size = 16 }: { icon?: string; glyph: string; size?: number }) {

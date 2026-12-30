@@ -2,8 +2,33 @@
 // (clustering corrections into rules). Deliberately not embeddings: no model, no network, deterministic.
 
 const SEARCH_STOPWORDS = new Set([
-  'the', 'a', 'an', 'and', 'or', 'of', 'to', 'in', 'on', 'for', 'is', 'are', 'was', 'were',
-  'be', 'with', 'this', 'that', 'it', 'as', 'at', 'by', 'from', 'not', 'but', 'has', 'have',
+  'the',
+  'a',
+  'an',
+  'and',
+  'or',
+  'of',
+  'to',
+  'in',
+  'on',
+  'for',
+  'is',
+  'are',
+  'was',
+  'were',
+  'be',
+  'with',
+  'this',
+  'that',
+  'it',
+  'as',
+  'at',
+  'by',
+  'from',
+  'not',
+  'but',
+  'has',
+  'have',
 ])
 
 export function searchTokens(text: string): string[] {

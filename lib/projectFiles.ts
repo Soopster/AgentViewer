@@ -50,10 +50,7 @@ const FALLBACK_IGNORE = new Set([
 
 const FALLBACK_MAX_ENTRIES = 5_000
 
-export async function listProjectFiles(
-  cwd: string,
-  runGit: (cwd: string, args: string[]) => Promise<string>,
-): Promise<ProjectFileEntry[]> {
+export async function listProjectFiles(cwd: string, runGit: (cwd: string, args: string[]) => Promise<string>): Promise<ProjectFileEntry[]> {
   const cached = cache.get(cwd)
   if (cached && Date.now() - cached.at < CACHE_TTL_MS) {
     rememberProjectFileEntries(cwd, cached.entries)
@@ -66,14 +63,14 @@ export async function listProjectFiles(
   return entries
 }
 
-async function tryGitListing(
-  cwd: string,
-  runGit: (cwd: string, args: string[]) => Promise<string>,
-): Promise<ProjectFileEntry[]> {
+async function tryGitListing(cwd: string, runGit: (cwd: string, args: string[]) => Promise<string>): Promise<ProjectFileEntry[]> {
   try {
     const stdout = await runGit(cwd, ['ls-files', '--cached', '--others', '--exclude-standard'])
     if (!stdout) return []
-    const lines = stdout.split('\n').map((line) => line.trim()).filter(Boolean)
+    const lines = stdout
+      .split('\n')
+      .map((line) => line.trim())
+      .filter(Boolean)
     return lines.map((path) => ({ path, basename: basename(path) }))
   } catch {
     return []

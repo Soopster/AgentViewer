@@ -7,11 +7,7 @@ import type { ScrollBoxRenderable } from '@opentui/core'
 import type { TuiThemePalette } from '../../../tui/opentui/shell/sdk'
 import type { TuiPluginViewProps } from '../../../tui/opentui/shell/sdk'
 import type { AgentProvider } from '../../../lib/types'
-import type {
-  PromptRecord,
-  PromptSummary,
-  SavePromptInput,
-} from '../../../lib/promptLibrary'
+import type { PromptRecord, PromptSummary, SavePromptInput } from '../../../lib/promptLibrary'
 import { applyPlaceholders } from '../../../lib/promptTemplate'
 
 type PromptLibraryKeyEvent = { name: string; ctrl: boolean; shift: boolean; meta: boolean; sequence: string }
@@ -117,7 +113,12 @@ export function PromptLibraryPopover({
   const [confirmDeleteSlug, setConfirmDeleteSlug] = usePluginState<string | null>('confirmDeleteSlug', null)
   const listScrollRef = useRef<ScrollBoxRenderable>(null)
   const mountedRef = useRef(true)
-  useEffect(() => { mountedRef.current = true; return () => { mountedRef.current = false } }, [])
+  useEffect(() => {
+    mountedRef.current = true
+    return () => {
+      mountedRef.current = false
+    }
+  }, [])
 
   const [editingSlug, setEditingSlug] = usePluginState<string | null>('editingSlug', null)
   const [editorField, setEditorField] = usePluginState('editorField', 0)
@@ -141,7 +142,9 @@ export function PromptLibraryPopover({
     }
   }, [loadPrompts, onNotice])
 
-  useEffect(() => { void refresh() }, [refresh])
+  useEffect(() => {
+    void refresh()
+  }, [refresh])
 
   const filtered = useMemo(() => {
     const q = filterQuery.trim().toLowerCase()
@@ -158,12 +161,15 @@ export function PromptLibraryPopover({
 
   const selected = filtered[selectedIndex] ?? null
 
-  const moveSelection = useCallback((delta: number) => {
-    setSelectedIndex((idx) => {
-      if (filtered.length === 0) return 0
-      return Math.max(0, Math.min(idx + delta, filtered.length - 1))
-    })
-  }, [filtered.length])
+  const moveSelection = useCallback(
+    (delta: number) => {
+      setSelectedIndex((idx) => {
+        if (filtered.length === 0) return 0
+        return Math.max(0, Math.min(idx + delta, filtered.length - 1))
+      })
+    },
+    [filtered.length],
+  )
 
   const startCreate = useCallback(() => {
     setEditingSlug(null)
@@ -172,34 +178,49 @@ export function PromptLibraryPopover({
     setMode('editor')
   }, [activeProvider])
 
-  const startEdit = useCallback(async (summary: PromptSummary) => {
-    try {
-      const record = await loadPrompt(summary.slug)
-      if (!mountedRef.current) return
-      if (!record) { onNotice('error', `Prompt "${summary.slug}" not found`); return }
-      setEditingSlug(record.meta.slug)
-      setDraft({
-        title: record.meta.title,
-        description: record.meta.description,
-        tags: record.meta.tags.join(', '),
-        providers: record.meta.providers,
-        body: record.body,
-      })
-      setEditorField(0)
-      setMode('editor')
-    } catch (err) {
-      if (mountedRef.current) onNotice('error', err instanceof Error ? err.message : 'Failed to load prompt')
-    }
-  }, [loadPrompt, onNotice])
+  const startEdit = useCallback(
+    async (summary: PromptSummary) => {
+      try {
+        const record = await loadPrompt(summary.slug)
+        if (!mountedRef.current) return
+        if (!record) {
+          onNotice('error', `Prompt "${summary.slug}" not found`)
+          return
+        }
+        setEditingSlug(record.meta.slug)
+        setDraft({
+          title: record.meta.title,
+          description: record.meta.description,
+          tags: record.meta.tags.join(', '),
+          providers: record.meta.providers,
+          body: record.body,
+        })
+        setEditorField(0)
+        setMode('editor')
+      } catch (err) {
+        if (mountedRef.current) onNotice('error', err instanceof Error ? err.message : 'Failed to load prompt')
+      }
+    },
+    [loadPrompt, onNotice],
+  )
 
   const commitEditor = useCallback(async () => {
     if (saving) return
     const title = draft.title.trim()
-    if (!title) { onNotice('error', 'Prompt needs a title'); return }
-    if (!draft.body.trim()) { onNotice('error', 'Prompt needs a body'); return }
+    if (!title) {
+      onNotice('error', 'Prompt needs a title')
+      return
+    }
+    if (!draft.body.trim()) {
+      onNotice('error', 'Prompt needs a body')
+      return
+    }
     setSaving(true)
     try {
-      const tags = draft.tags.split(',').map((entry) => entry.trim()).filter(Boolean)
+      const tags = draft.tags
+        .split(',')
+        .map((entry) => entry.trim())
+        .filter(Boolean)
       const record = await savePrompt({
         slug: editingSlug ?? undefined,
         title,
@@ -219,40 +240,49 @@ export function PromptLibraryPopover({
     }
   }, [draft, editingSlug, onNotice, refresh, savePrompt, saving])
 
-  const performDelete = useCallback(async (slug: string) => {
-    setConfirmDeleteSlug(null)
-    try {
-      const removed = await deletePrompt(slug)
-      if (!mountedRef.current) return
-      if (removed) {
-        onNotice('info', 'Prompt deleted')
-        await refresh()
-      } else {
-        onNotice('error', 'Prompt not found')
+  const performDelete = useCallback(
+    async (slug: string) => {
+      setConfirmDeleteSlug(null)
+      try {
+        const removed = await deletePrompt(slug)
+        if (!mountedRef.current) return
+        if (removed) {
+          onNotice('info', 'Prompt deleted')
+          await refresh()
+        } else {
+          onNotice('error', 'Prompt not found')
+        }
+      } catch (err) {
+        if (mountedRef.current) onNotice('error', err instanceof Error ? err.message : 'Failed to delete prompt')
       }
-    } catch (err) {
-      if (mountedRef.current) onNotice('error', err instanceof Error ? err.message : 'Failed to delete prompt')
-    }
-  }, [deletePrompt, onNotice, refresh])
+    },
+    [deletePrompt, onNotice, refresh],
+  )
 
-  const beginUse = useCallback(async (summary: PromptSummary) => {
-    try {
-      const record = await loadPrompt(summary.slug)
-      if (!mountedRef.current) return
-      if (!record) { onNotice('error', `Prompt "${summary.slug}" not found`); return }
-      if (record.placeholders.length === 0) {
-        onInsert(record.body)
-        onClose()
-        return
+  const beginUse = useCallback(
+    async (summary: PromptSummary) => {
+      try {
+        const record = await loadPrompt(summary.slug)
+        if (!mountedRef.current) return
+        if (!record) {
+          onNotice('error', `Prompt "${summary.slug}" not found`)
+          return
+        }
+        if (record.placeholders.length === 0) {
+          onInsert(record.body)
+          onClose()
+          return
+        }
+        setFillTarget(record)
+        setFillIndex(0)
+        setFillValues({})
+        setMode('fill')
+      } catch (err) {
+        if (mountedRef.current) onNotice('error', err instanceof Error ? err.message : 'Failed to load prompt')
       }
-      setFillTarget(record)
-      setFillIndex(0)
-      setFillValues({})
-      setMode('fill')
-    } catch (err) {
-      if (mountedRef.current) onNotice('error', err instanceof Error ? err.message : 'Failed to load prompt')
-    }
-  }, [loadPrompt, onClose, onInsert, onNotice])
+    },
+    [loadPrompt, onClose, onInsert, onNotice],
+  )
 
   const commitFill = useCallback(() => {
     if (!fillTarget) return
@@ -261,131 +291,234 @@ export function PromptLibraryPopover({
     onClose()
   }, [fillTarget, fillValues, onClose, onInsert])
 
-  const handleKey = useCallback((key: PromptLibraryKeyEvent) => {
-    if (mode === 'browse') {
-      if (confirmDeleteSlug) {
-        if (key.name === 'y' || key.name === 'return') { void performDelete(confirmDeleteSlug); return }
-        if (key.name === 'n' || key.name === 'escape') { setConfirmDeleteSlug(null); return }
-        return
-      }
-      if (filterActive) {
-        if (key.name === 'escape') { setFilterActive(false); setFilterQuery(''); return }
-        if (key.name === 'return' || key.name === 'tab') { setFilterActive(false); return }
-        if (key.name === 'backspace' || key.name === 'delete') { setFilterQuery((q) => q.slice(0, -1)); return }
-        if (key.name === 'up') { moveSelection(-1); return }
-        if (key.name === 'down') { moveSelection(1); return }
-        if (isPrintable(key)) { setFilterQuery((q) => q + key.sequence); return }
-        return
-      }
-      if (key.name === 'escape' || key.name === 'q') { onClose(); return }
-      if (key.name === 'up' || key.name === 'k') { moveSelection(-1); return }
-      if (key.name === 'down' || key.name === 'j') { moveSelection(1); return }
-      if (key.name === 'g' && !key.shift) { setSelectedIndex(0); return }
-      if (key.name === 'g' && key.shift) { setSelectedIndex(Math.max(0, filtered.length - 1)); return }
-      if (key.name === 'return' || key.name === 'tab') {
-        if (selected) void beginUse(selected)
-        return
-      }
-      if (key.sequence === '/') { setFilterActive(true); return }
-      if (key.sequence === 'n' || key.sequence === 'N') { startCreate(); return }
-      if ((key.sequence === 'e' || key.sequence === 'E') && selected) { void startEdit(selected); return }
-      if ((key.sequence === 'd' || key.sequence === 'D' || key.name === 'x') && selected) {
-        setConfirmDeleteSlug(selected.slug)
-        return
-      }
-      if (key.sequence === 'r' || key.sequence === 'R') { void refresh(); return }
-      return
-    }
-
-    if (mode === 'editor') {
-      if (key.name === 'escape') { setMode('browse'); return }
-      if (isCtrlKey(key, 's')) { void commitEditor(); return }
-      const field = EDITOR_FIELDS[editorField]
-      if (key.name === 'tab') {
-        if (key.shift) {
-          setEditorField((i) => (i - 1 + EDITOR_FIELDS.length) % EDITOR_FIELDS.length)
-        } else if (field === 'body') {
-          void commitEditor()
-        } else {
-          setEditorField((i) => (i + 1) % EDITOR_FIELDS.length)
-        }
-        return
-      }
-      if (field === 'providers') {
-        const idx = '123456'.indexOf(key.sequence)
-        if (idx >= 0 && idx < PROVIDER_ORDER.length) {
-          const provider = PROVIDER_ORDER[idx]
-          setDraft((d) => {
-            const next = new Set(d.providers)
-            if (next.has(provider)) next.delete(provider)
-            else next.add(provider)
-            return { ...d, providers: [...next] }
-          })
+  const handleKey = useCallback(
+    (key: PromptLibraryKeyEvent) => {
+      if (mode === 'browse') {
+        if (confirmDeleteSlug) {
+          if (key.name === 'y' || key.name === 'return') {
+            void performDelete(confirmDeleteSlug)
+            return
+          }
+          if (key.name === 'n' || key.name === 'escape') {
+            setConfirmDeleteSlug(null)
+            return
+          }
           return
         }
-        if (key.name === 'down' || key.name === 'return') { setEditorField((i) => Math.min(i + 1, EDITOR_FIELDS.length - 1)); return }
-        if (key.name === 'up') { setEditorField((i) => Math.max(i - 1, 0)); return }
+        if (filterActive) {
+          if (key.name === 'escape') {
+            setFilterActive(false)
+            setFilterQuery('')
+            return
+          }
+          if (key.name === 'return' || key.name === 'tab') {
+            setFilterActive(false)
+            return
+          }
+          if (key.name === 'backspace' || key.name === 'delete') {
+            setFilterQuery((q) => q.slice(0, -1))
+            return
+          }
+          if (key.name === 'up') {
+            moveSelection(-1)
+            return
+          }
+          if (key.name === 'down') {
+            moveSelection(1)
+            return
+          }
+          if (isPrintable(key)) {
+            setFilterQuery((q) => q + key.sequence)
+            return
+          }
+          return
+        }
+        if (key.name === 'escape' || key.name === 'q') {
+          onClose()
+          return
+        }
+        if (key.name === 'up' || key.name === 'k') {
+          moveSelection(-1)
+          return
+        }
+        if (key.name === 'down' || key.name === 'j') {
+          moveSelection(1)
+          return
+        }
+        if (key.name === 'g' && !key.shift) {
+          setSelectedIndex(0)
+          return
+        }
+        if (key.name === 'g' && key.shift) {
+          setSelectedIndex(Math.max(0, filtered.length - 1))
+          return
+        }
+        if (key.name === 'return' || key.name === 'tab') {
+          if (selected) void beginUse(selected)
+          return
+        }
+        if (key.sequence === '/') {
+          setFilterActive(true)
+          return
+        }
+        if (key.sequence === 'n' || key.sequence === 'N') {
+          startCreate()
+          return
+        }
+        if ((key.sequence === 'e' || key.sequence === 'E') && selected) {
+          void startEdit(selected)
+          return
+        }
+        if ((key.sequence === 'd' || key.sequence === 'D' || key.name === 'x') && selected) {
+          setConfirmDeleteSlug(selected.slug)
+          return
+        }
+        if (key.sequence === 'r' || key.sequence === 'R') {
+          void refresh()
+          return
+        }
         return
       }
-      if (key.name === 'backspace' || key.name === 'delete') {
-        setDraft((d) => ({ ...d, [field]: (d[field] as string).slice(0, -1) }))
+
+      if (mode === 'editor') {
+        if (key.name === 'escape') {
+          setMode('browse')
+          return
+        }
+        if (isCtrlKey(key, 's')) {
+          void commitEditor()
+          return
+        }
+        const field = EDITOR_FIELDS[editorField]
+        if (key.name === 'tab') {
+          if (key.shift) {
+            setEditorField((i) => (i - 1 + EDITOR_FIELDS.length) % EDITOR_FIELDS.length)
+          } else if (field === 'body') {
+            void commitEditor()
+          } else {
+            setEditorField((i) => (i + 1) % EDITOR_FIELDS.length)
+          }
+          return
+        }
+        if (field === 'providers') {
+          const idx = '123456'.indexOf(key.sequence)
+          if (idx >= 0 && idx < PROVIDER_ORDER.length) {
+            const provider = PROVIDER_ORDER[idx]
+            setDraft((d) => {
+              const next = new Set(d.providers)
+              if (next.has(provider)) next.delete(provider)
+              else next.add(provider)
+              return { ...d, providers: [...next] }
+            })
+            return
+          }
+          if (key.name === 'down' || key.name === 'return') {
+            setEditorField((i) => Math.min(i + 1, EDITOR_FIELDS.length - 1))
+            return
+          }
+          if (key.name === 'up') {
+            setEditorField((i) => Math.max(i - 1, 0))
+            return
+          }
+          return
+        }
+        if (key.name === 'backspace' || key.name === 'delete') {
+          setDraft((d) => ({ ...d, [field]: (d[field] as string).slice(0, -1) }))
+          return
+        }
+        if (key.name === 'return') {
+          if (field === 'body') {
+            setDraft((d) => ({ ...d, body: `${d.body}\n` }))
+          } else {
+            setEditorField((i) => Math.min(i + 1, EDITOR_FIELDS.length - 1))
+          }
+          return
+        }
+        if (isPrintable(key)) {
+          setDraft((d) => ({ ...d, [field]: (d[field] as string) + key.sequence }))
+          return
+        }
+        return
+      }
+
+      // mode === 'fill'
+      if (!fillTarget) {
+        setMode('browse')
+        return
+      }
+      const placeholders = fillTarget.placeholders
+      const total = placeholders.length
+      if (key.name === 'escape') {
+        setMode('browse')
+        setFillTarget(null)
+        return
+      }
+      if (isCtrlKey(key, 's') || (key.ctrl && key.name === 'return')) {
+        commitFill()
+        return
+      }
+      if (key.name === 'tab' && key.shift) {
+        setFillIndex((i) => (i - 1 + total) % total)
+        return
+      }
+      if (key.name === 'tab' || key.name === 'down') {
+        if (fillIndex >= total - 1) commitFill()
+        else setFillIndex((i) => Math.min(i + 1, total - 1))
+        return
+      }
+      if (key.name === 'up') {
+        setFillIndex((i) => Math.max(i - 1, 0))
         return
       }
       if (key.name === 'return') {
-        if (field === 'body') {
-          setDraft((d) => ({ ...d, body: `${d.body}\n` }))
-        } else {
-          setEditorField((i) => Math.min(i + 1, EDITOR_FIELDS.length - 1))
-        }
+        if (fillIndex >= total - 1) commitFill()
+        else setFillIndex((i) => Math.min(i + 1, total - 1))
+        return
+      }
+      if (key.name === 'backspace' || key.name === 'delete') {
+        const name = placeholders[fillIndex]
+        setFillValues((v) => ({ ...v, [name]: (v[name] ?? '').slice(0, -1) }))
         return
       }
       if (isPrintable(key)) {
-        setDraft((d) => ({ ...d, [field]: (d[field] as string) + key.sequence }))
+        const name = placeholders[fillIndex]
+        setFillValues((v) => ({ ...v, [name]: (v[name] ?? '') + key.sequence }))
         return
       }
-      return
-    }
+    },
+    [
+      beginUse,
+      commitEditor,
+      commitFill,
+      confirmDeleteSlug,
+      editorField,
+      fillIndex,
+      fillTarget,
+      filtered.length,
+      filterActive,
+      mode,
+      moveSelection,
+      onClose,
+      performDelete,
+      refresh,
+      selected,
+      startCreate,
+      startEdit,
+    ],
+  )
 
-    // mode === 'fill'
-    if (!fillTarget) { setMode('browse'); return }
-    const placeholders = fillTarget.placeholders
-    const total = placeholders.length
-    if (key.name === 'escape') { setMode('browse'); setFillTarget(null); return }
-    if (isCtrlKey(key, 's') || (key.ctrl && key.name === 'return')) { commitFill(); return }
-    if (key.name === 'tab' && key.shift) { setFillIndex((i) => (i - 1 + total) % total); return }
-    if (key.name === 'tab' || key.name === 'down') {
-      if (fillIndex >= total - 1) commitFill()
-      else setFillIndex((i) => Math.min(i + 1, total - 1))
-      return
-    }
-    if (key.name === 'up') { setFillIndex((i) => Math.max(i - 1, 0)); return }
-    if (key.name === 'return') {
-      if (fillIndex >= total - 1) commitFill()
-      else setFillIndex((i) => Math.min(i + 1, total - 1))
-      return
-    }
-    if (key.name === 'backspace' || key.name === 'delete') {
-      const name = placeholders[fillIndex]
-      setFillValues((v) => ({ ...v, [name]: (v[name] ?? '').slice(0, -1) }))
-      return
-    }
-    if (isPrintable(key)) {
-      const name = placeholders[fillIndex]
-      setFillValues((v) => ({ ...v, [name]: (v[name] ?? '') + key.sequence }))
-      return
-    }
-  }, [
-    beginUse, commitEditor, commitFill, confirmDeleteSlug, editorField, fillIndex, fillTarget,
-    filtered.length, filterActive, mode, moveSelection, onClose, performDelete, refresh,
-    selected, startCreate, startEdit,
-  ])
-
-  useEffect(() => { onKeyHandlerReady(key => { if (focused) handleKey(key) }) }, [handleKey, onKeyHandlerReady, focused])
+  useEffect(() => {
+    onKeyHandlerReady((key) => {
+      if (focused) handleKey(key)
+    })
+  }, [handleKey, onKeyHandlerReady, focused])
 
   useEffect(() => {
     if (mode !== 'browse') return
     const id = `prompt-row-${selectedIndex}`
-    const timer = setTimeout(() => { listScrollRef.current?.scrollChildIntoView(id) }, 0)
+    const timer = setTimeout(() => {
+      listScrollRef.current?.scrollChildIntoView(id)
+    }, 0)
     return () => clearTimeout(timer)
   }, [mode, selectedIndex])
 
@@ -404,12 +537,10 @@ export function PromptLibraryPopover({
     headerHint = filterActive
       ? 'type to filter · ↑↓ navigate · enter/esc apply'
       : confirmDeleteSlug
-      ? `delete "${confirmDeleteSlug}"? y/enter confirm · n/esc cancel`
-      : '↑↓ navigate · enter use · e edit · n new · d delete · / filter · esc close'
+        ? `delete "${confirmDeleteSlug}"? y/enter confirm · n/esc cancel`
+        : '↑↓ navigate · enter use · e edit · n new · d delete · / filter · esc close'
   } else if (mode === 'editor') {
-    headerHint = saving
-      ? 'saving…'
-      : '⇥ next field · ⇧⇥ prev · ⌃S save · esc cancel · 1-5 toggle providers'
+    headerHint = saving ? 'saving…' : '⇥ next field · ⇧⇥ prev · ⌃S save · esc cancel · 1-5 toggle providers'
   } else {
     headerHint = '⇥/↓ next · ⇧⇥/↑ prev · enter fill & continue · ⌃enter insert now · esc cancel'
   }
@@ -448,13 +579,10 @@ export function PromptLibraryPopover({
       >
         {filtered.map((entry, index) => {
           const active = index === selectedIndex
-          const providerLabel = entry.providers.length > 0
-            ? entry.providers.map((p) => getProviderManifest(p).displayName).join(' · ')
-            : 'any provider'
+          const providerLabel = entry.providers.length > 0 ? entry.providers.map((p) => getProviderManifest(p).displayName).join(' · ') : 'any provider'
           const tagsLabel = entry.tags.length > 0 ? entry.tags.map((t) => `#${t}`).join(' ') : ''
-          const placeholderLabel = entry.placeholders.length > 0
-            ? `${entry.placeholders.length} field${entry.placeholders.length === 1 ? '' : 's'} to fill`
-            : null
+          const placeholderLabel =
+            entry.placeholders.length > 0 ? `${entry.placeholders.length} field${entry.placeholders.length === 1 ? '' : 's'} to fill` : null
           const metaLine = [providerLabel, tagsLabel, placeholderLabel].filter(Boolean).join('  ·  ')
           return (
             <box
@@ -466,16 +594,28 @@ export function PromptLibraryPopover({
               {...rowMouse({ index, selected: active, select: setSelectedIndex, dispatch: keyDispatch })}
             >
               <box flexDirection="row" height={1} width={innerW}>
-                <text fg={active ? accentColor : theme.dim} wrapMode="none">{active ? `${icons.g('▸')} ` : '  '}</text>
-                <text fg={active ? accentColor : theme.text} wrapMode="none">{truncate(entry.title, Math.max(innerW - 2, 8))}</text>
+                <text fg={active ? accentColor : theme.dim} wrapMode="none">
+                  {active ? `${icons.g('▸')} ` : '  '}
+                </text>
+                <text fg={active ? accentColor : theme.text} wrapMode="none">
+                  {truncate(entry.title, Math.max(innerW - 2, 8))}
+                </text>
               </box>
               <box flexDirection="row" height={1} width={innerW}>
-                <text fg={theme.dim} wrapMode="none">{'  '}</text>
-                <text fg={theme.dim} wrapMode="none">{truncate(metaLine || 'no tags', Math.max(innerW - 2, 8))}</text>
+                <text fg={theme.dim} wrapMode="none">
+                  {'  '}
+                </text>
+                <text fg={theme.dim} wrapMode="none">
+                  {truncate(metaLine || 'no tags', Math.max(innerW - 2, 8))}
+                </text>
               </box>
               <box flexDirection="row" height={1} width={innerW}>
-                <text fg={theme.muted} wrapMode="none">{'  '}</text>
-                <text fg={theme.muted} wrapMode="none">{truncate(entry.preview || entry.description, Math.max(innerW - 2, 8))}</text>
+                <text fg={theme.muted} wrapMode="none">
+                  {'  '}
+                </text>
+                <text fg={theme.muted} wrapMode="none">
+                  {truncate(entry.preview || entry.description, Math.max(innerW - 2, 8))}
+                </text>
               </box>
             </box>
           )
@@ -492,7 +632,13 @@ export function PromptLibraryPopover({
           const active = index === editorField
           const labelColor = active ? accentColor : theme.dim
           return (
-            <box key={field} flexDirection="column" onMouseDown={(event: { button: number }) => { if (event.button === 0) setEditorField(index) }}>
+            <box
+              key={field}
+              flexDirection="column"
+              onMouseDown={(event: { button: number }) => {
+                if (event.button === 0) setEditorField(index)
+              }}
+            >
               <text fg={labelColor} wrapMode="none">{`${active ? `${icons.g('▸')} ` : '  '}${EDITOR_FIELD_LABEL[field]}`}</text>
               {field === 'providers' ? (
                 <box flexDirection="row" paddingLeft={2} gap={1}>
@@ -503,7 +649,12 @@ export function PromptLibraryPopover({
                         key={provider}
                         fg={enabled ? accentColor : theme.dim}
                         wrapMode="none"
-                        onMouseDown={(event: { button: number; stopPropagation?: () => void }) => { if (event.button !== 0) return; event.stopPropagation?.(); setEditorField(index); setTimeout(() => keyDispatch(keyFromLabel(String(providerIndex + 1))!), 16) }}
+                        onMouseDown={(event: { button: number; stopPropagation?: () => void }) => {
+                          if (event.button !== 0) return
+                          event.stopPropagation?.()
+                          setEditorField(index)
+                          setTimeout(() => keyDispatch(keyFromLabel(String(providerIndex + 1))!), 16)
+                        }}
                       >
                         {`${icons.g(enabled ? '◉' : '○')} ${providerIndex + 1}:${getProviderManifest(provider).displayName}`}
                       </text>
@@ -549,15 +700,28 @@ export function PromptLibraryPopover({
             const active = index === fillIndex
             const value = fillValues[name] ?? ''
             return (
-              <box key={name} flexDirection="row" height={1}
-                onMouseDown={(event: { button: number; stopPropagation?: () => void }) => { if (event.button === 0) { event.stopPropagation?.(); setFillIndex(index) } }}>
+              <box
+                key={name}
+                flexDirection="row"
+                height={1}
+                onMouseDown={(event: { button: number; stopPropagation?: () => void }) => {
+                  if (event.button === 0) {
+                    event.stopPropagation?.()
+                    setFillIndex(index)
+                  }
+                }}
+              >
                 <text fg={active ? accentColor : theme.dim} wrapMode="none">{`${active ? `${icons.g('▸')} ` : '  '}{{${name}}}: `}</text>
-                <text fg={theme.text} wrapMode="none">{withCursor(value, active) || (active ? '▏' : '')}</text>
+                <text fg={theme.text} wrapMode="none">
+                  {withCursor(value, active) || (active ? '▏' : '')}
+                </text>
               </box>
             )
           })}
         </box>
-        <text fg={theme.dim} wrapMode="none">{'Preview'}</text>
+        <text fg={theme.dim} wrapMode="none">
+          {'Preview'}
+        </text>
         <scrollbox
           width={popW - frame - 2}
           height={Math.max(bodyH - placeholders.length - 5, 4)}
@@ -566,18 +730,21 @@ export function PromptLibraryPopover({
           scrollbarOptions={{ trackOptions: { foregroundColor: theme.dim, backgroundColor: theme.surface2 } }}
         >
           <box paddingX={1} paddingY={1}>
-            <text fg={theme.text} wrapMode="word">{flattenForLine(preview).length > 0 ? preview : ' '}</text>
+            <text fg={theme.text} wrapMode="word">
+              {flattenForLine(preview).length > 0 ? preview : ' '}
+            </text>
           </box>
         </scrollbox>
       </box>
     )
   }
 
-  const titleText = mode === 'browse'
-    ? ` Prompt library (${filtered.length}${filtered.length !== prompts.length ? `/${prompts.length}` : ''}) `
-    : mode === 'editor'
-    ? ` ${editingSlug ? 'Edit prompt' : 'New prompt'} `
-    : ' Insert prompt '
+  const titleText =
+    mode === 'browse'
+      ? ` Prompt library (${filtered.length}${filtered.length !== prompts.length ? `/${prompts.length}` : ''}) `
+      : mode === 'editor'
+        ? ` ${editingSlug ? 'Edit prompt' : 'New prompt'} `
+        : ' Insert prompt '
 
   return (
     <box
@@ -594,7 +761,11 @@ export function PromptLibraryPopover({
       <box height={headerH} paddingX={1} border={['bottom']} borderStyle="single" borderColor={theme.border} flexDirection="column">
         <box flexDirection="row" alignItems="center">
           <text fg={accentColor} wrapMode="none">
-            {mode === 'browse' ? 'Saved prompts — usable across providers' : mode === 'editor' ? 'Markdown file under .brumby-data/prompts/' : 'Tokens like {{name}} become fields below'}
+            {mode === 'browse'
+              ? 'Saved prompts — usable across providers'
+              : mode === 'editor'
+                ? 'Markdown file under .brumby-data/prompts/'
+                : 'Tokens like {{name}} become fields below'}
           </text>
         </box>
         {filterActive ? (

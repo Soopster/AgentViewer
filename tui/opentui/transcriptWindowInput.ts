@@ -1,8 +1,27 @@
 import { isCtrlKey, isCtrlShiftKey, isShiftedKey, type ShortcutKeyEvent } from './shortcutKeys'
 
-type Action = 'search' | 'unread' | 'resume' | 'focusReader' | 'toggleAll' | 'toggleExpanded' | 'foldParent' | 'fullOutput'
-  | 'copy' | 'bookmark' | 'reply' | 'compose' | 'thinking' | 'open' | 'tab' | 'close'
-  | 'git' | 'diagnostics' | 'coordination' | 'interrupt' | 'swallow'
+type Action =
+  | 'search'
+  | 'unread'
+  | 'resume'
+  | 'focusReader'
+  | 'toggleAll'
+  | 'toggleExpanded'
+  | 'foldParent'
+  | 'fullOutput'
+  | 'copy'
+  | 'bookmark'
+  | 'reply'
+  | 'compose'
+  | 'thinking'
+  | 'open'
+  | 'tab'
+  | 'close'
+  | 'git'
+  | 'diagnostics'
+  | 'coordination'
+  | 'interrupt'
+  | 'swallow'
 export type TranscriptWindowCommand =
   | { type: 'action'; action: Action }
   | { type: 'scroll'; rows: number }
@@ -20,13 +39,22 @@ export function isTranscriptLocalKey(key: Pick<ShortcutKeyEvent, 'name' | 'ctrl'
 /** The focused transcript's key policy, independent of app state setters and
  * provider effects. A command is consumed once; null hands it to global input.
  * The caller resolves window controls, dialogs, composer and diff capture first. */
-export function transcriptWindowCommand(key: ShortcutKeyEvent, context: {
-  selected: boolean; hasSession: boolean; searchMatches: boolean; fleetPaging: boolean
-  scrollback: boolean; pageRows: number; cardPageRows: number; primaryFrame: boolean
-  scrollStep: (direction: 1 | -1) => number
-  /** The Session insights plugin is on (default): `<` `>` `#` `$` jump to errors and edits. */
-  insightJumps?: boolean
-}): TranscriptWindowCommand | null {
+export function transcriptWindowCommand(
+  key: ShortcutKeyEvent,
+  context: {
+    selected: boolean
+    hasSession: boolean
+    searchMatches: boolean
+    fleetPaging: boolean
+    scrollback: boolean
+    pageRows: number
+    cardPageRows: number
+    primaryFrame: boolean
+    scrollStep: (direction: 1 | -1) => number
+    /** The Session insights plugin is on (default): `<` `>` `#` `$` jump to errors and edits. */
+    insightJumps?: boolean
+  },
+): TranscriptWindowCommand | null {
   const sequence = key.sequence || ''
   const letter = key.ctrl || key.meta ? '' : sequence
   const action = (name: Action): TranscriptWindowCommand => ({ type: 'action', action: name })
@@ -44,11 +72,19 @@ export function transcriptWindowCommand(key: ShortcutKeyEvent, context: {
   }
   if (key.name === 'escape') return action('focusReader')
   if (context.scrollback && !key.shift) {
-    const rows = isCtrlKey(key, 'd') ? Math.ceil(context.pageRows / 2)
-      : isCtrlKey(key, 'u') ? -Math.ceil(context.pageRows / 2)
-      : letter === 'j' || key.name === 'down' ? context.scrollStep(1)
-      : letter === 'k' || key.name === 'up' ? -context.scrollStep(-1)
-      : key.name === 'pagedown' ? context.pageRows : key.name === 'pageup' ? -context.pageRows : 0
+    const rows = isCtrlKey(key, 'd')
+      ? Math.ceil(context.pageRows / 2)
+      : isCtrlKey(key, 'u')
+        ? -Math.ceil(context.pageRows / 2)
+        : letter === 'j' || key.name === 'down'
+          ? context.scrollStep(1)
+          : letter === 'k' || key.name === 'up'
+            ? -context.scrollStep(-1)
+            : key.name === 'pagedown'
+              ? context.pageRows
+              : key.name === 'pageup'
+                ? -context.pageRows
+                : 0
     if (rows !== 0) return { type: 'scroll', rows }
     if (key.name === 'return' || letter === 'e') return action('toggleAll')
   }
@@ -71,7 +107,8 @@ export function transcriptWindowCommand(key: ShortcutKeyEvent, context: {
   if (letter === 'x') return action('open')
   if (key.name === 'tab') return action('tab')
   if (key.name === 'w' && !key.ctrl && !key.shift && !key.meta && context.hasSession) return action('close')
-  if (!context.primaryFrame && !key.ctrl && !key.shift && (key.name === 'left' || key.name === 'right')) return { type: 'stripStep', direction: key.name === 'left' ? -1 : 1 }
+  if (!context.primaryFrame && !key.ctrl && !key.shift && (key.name === 'left' || key.name === 'right'))
+    return { type: 'stripStep', direction: key.name === 'left' ? -1 : 1 }
   // ⌃⇧G is pull requests (a global plugin binding); only a plain ⌃G is Git.
   if (isCtrlKey(key, 'g') && !key.shift) return action('git')
   if (letter === 'D') return action('diagnostics')

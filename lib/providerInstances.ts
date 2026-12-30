@@ -14,7 +14,9 @@ const DATA_DIR = path.join(/* turbopackIgnore: true */ process.cwd(), '.brumby-d
 const INSTANCE_FILE = path.join(DATA_DIR, 'provider-instances.json')
 const INSTANCE_ID_PATTERN = /^[a-zA-Z][a-zA-Z0-9_-]{0,63}$/
 
-const DEFAULT_PROVIDER_LABELS = Object.fromEntries(PROVIDER_IDS.map(id => [id, id === 'copilot' ? 'GitHub Copilot' : getProviderManifest(id).displayName])) as Record<AgentProvider, string>
+const DEFAULT_PROVIDER_LABELS = Object.fromEntries(
+  PROVIDER_IDS.map((id) => [id, id === 'copilot' ? 'GitHub Copilot' : getProviderManifest(id).displayName]),
+) as Record<AgentProvider, string>
 const DEFAULT_PROVIDER_ORDER = PROVIDER_IDS
 
 export type ProviderInstance = {
@@ -54,8 +56,8 @@ declare global {
   var __brumbyProviderInstancesCache: { mtimeMs: number; instances: ProviderInstance[] } | undefined
 }
 
-const instanceStorage = globalThis.__brumbyProviderInstanceStorage
-  ?? (globalThis.__brumbyProviderInstanceStorage = new AsyncLocalStorage<ProviderInstanceContext>())
+const instanceStorage =
+  globalThis.__brumbyProviderInstanceStorage ?? (globalThis.__brumbyProviderInstanceStorage = new AsyncLocalStorage<ProviderInstanceContext>())
 
 const queueProcessEnvironment = createSerialQueue()
 // Swapping process.env is process-wide, so a read for the default instance
@@ -85,7 +87,10 @@ export function withProviderProcessEnvironment<T>(run: () => T | Promise<T>): Pr
   }
   environmentSwapsPending += 1
   return queueProcessEnvironment(async () => {
-    if (unswappedReads > 0) await new Promise<void>((resolve) => { unswappedDrained = resolve })
+    if (unswappedReads > 0)
+      await new Promise<void>((resolve) => {
+        unswappedDrained = resolve
+      })
     unswappedDrained = null
     const previous = new Map<string, string | undefined>()
     for (const [name, value] of Object.entries(active.environment)) {
@@ -127,9 +132,7 @@ function normalizeEnvironment(value: unknown): Record<string, string> {
 
 function parseInstanceFile(value: unknown): ProviderInstance[] {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return []
-  const rows = Array.isArray((value as Partial<ProviderInstanceFile>).instances)
-    ? (value as Partial<ProviderInstanceFile>).instances ?? []
-    : []
+  const rows = Array.isArray((value as Partial<ProviderInstanceFile>).instances) ? ((value as Partial<ProviderInstanceFile>).instances ?? []) : []
   const seen = new Set<string>()
   const result: ProviderInstance[] = []
   for (const raw of rows) {
@@ -141,21 +144,15 @@ function parseInstanceFile(value: unknown): ProviderInstance[] {
     // are isolated. Do not offer duplicate labels for one shared runtime.
     if (id !== row.provider && !getProviderManifest(row.provider).supportsInstances) continue
     seen.add(id)
-    const displayName = typeof row.displayName === 'string' && row.displayName.trim()
-      ? row.displayName.trim()
-      : DEFAULT_PROVIDER_LABELS[row.provider]
+    const displayName = typeof row.displayName === 'string' && row.displayName.trim() ? row.displayName.trim() : DEFAULT_PROVIDER_LABELS[row.provider]
     result.push({
       id,
       provider: row.provider,
       displayName,
-      ...(typeof row.accentColor === 'string' && row.accentColor.trim()
-        ? { accentColor: row.accentColor.trim() }
-        : {}),
+      ...(typeof row.accentColor === 'string' && row.accentColor.trim() ? { accentColor: row.accentColor.trim() } : {}),
       enabled: row.enabled !== false,
       environment: normalizeEnvironment(row.environment),
-      ...(typeof row.executable === 'string' && row.executable.trim()
-        ? { executable: row.executable.trim() }
-        : {}),
+      ...(typeof row.executable === 'string' && row.executable.trim() ? { executable: row.executable.trim() } : {}),
       isDefault: id === row.provider,
     })
   }
@@ -190,7 +187,11 @@ let disabledProvidersCache: { file: string; mtimeMs: number; disabled: ReadonlyS
 function disabledPluginIds(): ReadonlySet<string> {
   const file = pluginSettingsPath()
   let mtimeMs = 0
-  try { mtimeMs = statSync(file).mtimeMs } catch { /* no file: every plugin on */ }
+  try {
+    mtimeMs = statSync(file).mtimeMs
+  } catch {
+    /* no file: every plugin on */
+  }
   if (disabledProvidersCache?.file === file && disabledProvidersCache.mtimeMs === mtimeMs) return disabledProvidersCache.disabled
   const disabled = new Set(mtimeMs ? readPluginSettingsFile(file).disabled : [])
   disabledProvidersCache = { file, mtimeMs, disabled }
@@ -209,9 +210,17 @@ export async function listProviderInstances(): Promise<ProviderInstance[]> {
   const extras = configured.filter((instance) => instance.id !== instance.provider)
   const off = disabledPluginIds()
   // Each provider mod in the user's plugin directory is an instance of `mod`.
-  const mods = listModProviderInstances().filter(mod => !configuredById.has(mod.id)).map((mod): ProviderInstance => ({
-    id: mod.id, provider: 'mod', displayName: mod.displayName, enabled: true, environment: {}, executable: mod.pluginId, isDefault: false,
-  }))
+  const mods = listModProviderInstances()
+    .filter((mod) => !configuredById.has(mod.id))
+    .map((mod): ProviderInstance => ({
+      id: mod.id,
+      provider: 'mod',
+      displayName: mod.displayName,
+      enabled: true,
+      environment: {},
+      executable: mod.pluginId,
+      isDefault: false,
+    }))
   return [...defaults, ...extras, ...mods].filter((instance) => instance.enabled && !off.has(providerPluginId(instance.provider)))
 }
 
@@ -223,10 +232,7 @@ export async function listProviderInstanceSummaries(): Promise<ProviderInstanceS
   }))
 }
 
-export async function resolveProviderInstance(
-  instanceId: string | undefined,
-  provider?: AgentProvider,
-): Promise<ProviderInstance> {
+export async function resolveProviderInstance(instanceId: string | undefined, provider?: AgentProvider): Promise<ProviderInstance> {
   const instances = await listProviderInstances()
   const requested = instanceId?.trim()
   const instance = requested
@@ -235,11 +241,13 @@ export async function resolveProviderInstance(
       ? instances.find((candidate) => candidate.id === provider)
       : undefined
   if (!instance) {
-    throw new Error(requested
-      ? `Unknown or disabled provider instance: ${requested}`
-      : provider
-        ? `Provider is disabled or unknown: ${provider}`
-        : 'A provider instance is required')
+    throw new Error(
+      requested
+        ? `Unknown or disabled provider instance: ${requested}`
+        : provider
+          ? `Provider is disabled or unknown: ${provider}`
+          : 'A provider instance is required',
+    )
   }
   if (provider && instance.provider !== provider) {
     throw new Error(`Provider instance ${instance.id} uses ${instance.provider}, not ${provider}`)
@@ -247,11 +255,7 @@ export async function resolveProviderInstance(
   return instance
 }
 
-export async function withProviderInstance<T>(
-  instanceId: string | undefined,
-  provider: AgentProvider,
-  run: () => T | Promise<T>,
-): Promise<T> {
+export async function withProviderInstance<T>(instanceId: string | undefined, provider: AgentProvider, run: () => T | Promise<T>): Promise<T> {
   const current = instanceStorage.getStore()?.instance
   if (current && (!instanceId || current.id === instanceId) && current.provider === provider) {
     return run()
@@ -285,9 +289,17 @@ export function currentProviderExecutable(fallback: string): string {
 export async function writeProviderInstancesFile(contents: ProviderInstanceFile): Promise<void> {
   const normalized = parseInstanceFile(contents)
   await mkdir(DATA_DIR, { recursive: true })
-  await writeFile(INSTANCE_FILE, JSON.stringify({
-    version: 1,
-    instances: normalized.map(({ isDefault: _isDefault, ...instance }) => instance),
-  }, null, 2), 'utf8')
+  await writeFile(
+    INSTANCE_FILE,
+    JSON.stringify(
+      {
+        version: 1,
+        instances: normalized.map(({ isDefault: _isDefault, ...instance }) => instance),
+      },
+      null,
+      2,
+    ),
+    'utf8',
+  )
   globalThis.__brumbyProviderInstancesCache = undefined
 }

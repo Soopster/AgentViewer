@@ -27,7 +27,9 @@ export function copyPartsFile(file: string, open: number): string | null {
   try {
     copyFileSync(file, copy, constants.COPYFILE_FICLONE)
     if (statSync(file).ino === fstatSync(open).ino) return copy
-  } catch { /* Replaced or pruned. */ }
+  } catch {
+    /* Replaced or pruned. */
+  }
   discardPartsFile(copy)
   return null
 }
@@ -44,8 +46,9 @@ export function readPart(file: number, { at, size }: FilePart): Uint8Array<Array
 
 /** The same delivery with its large buffers in a file, unless they are in one already or are small. */
 function buffersAside<T extends Parts>(delivery: T): T & { partsFile?: string } {
-  const buffers = [...delivery.sourcePages?.map(page => page.bytes) ?? [], ...delivery.images?.data ?? []]
-    .filter((bytes): bytes is Uint8Array => !isFilePart(bytes))
+  const buffers = [...(delivery.sourcePages?.map((page) => page.bytes) ?? []), ...(delivery.images?.data ?? [])].filter(
+    (bytes): bytes is Uint8Array => !isFilePart(bytes),
+  )
   if ('partsFile' in delivery || buffers.reduce((total, bytes) => total + bytes.byteLength, 0) < WORTH_FILE_BYTES) return delivery
   const name = newFile()
   try {
@@ -59,11 +62,14 @@ function buffersAside<T extends Parts>(delivery: T): T & { partsFile?: string } 
     }
     try {
       return {
-        ...delivery, partsFile: name,
-        ...delivery.sourcePages && { sourcePages: delivery.sourcePages.map(page => ({ ...page, bytes: put(page.bytes) })) },
-        ...delivery.images && { images: { ...delivery.images, data: delivery.images.data.map(put) } },
+        ...delivery,
+        partsFile: name,
+        ...(delivery.sourcePages && { sourcePages: delivery.sourcePages.map((page) => ({ ...page, bytes: put(page.bytes) })) }),
+        ...(delivery.images && { images: { ...delivery.images, data: delivery.images.data.map(put) } }),
       }
-    } finally { closeSync(file) }
+    } finally {
+      closeSync(file)
+    }
   } catch {
     discardPartsFile(name)
     return delivery
@@ -85,11 +91,15 @@ export function setPartsAside<T extends Parts>(delivery: T): unknown {
     const at = fstatSync(file).size
     for (let done = 0; done < rows.byteLength;) done += writeSync(file, rows, done, rows.byteLength - done, at + done)
     return { partsFile: aside.partsFile, message: { at, size: rows.byteLength } }
-  } catch { return aside } finally { closeSync(file) }
+  } catch {
+    return aside
+  } finally {
+    closeSync(file)
+  }
 }
 
 const COPY_BYTES = 256 * 1024
-const letGo = new FinalizationRegistry<() => void>(close => close())
+const letGo = new FinalizationRegistry<() => void>((close) => close())
 
 /** The receiving side. Closed once no page of it is left; the file has had no name since it was opened. */
 export class DeliveryFile {
@@ -100,9 +110,14 @@ export class DeliveryFile {
     // Windows keeps the name of an open file.
     const kept = process.platform === 'win32'
     if (!kept) discardPartsFile(name)
-    letGo.register(this, () => { closeSync(file); if (kept) discardPartsFile(name) })
+    letGo.register(this, () => {
+      closeSync(file)
+      if (kept) discardPartsFile(name)
+    })
   }
-  read(part: Uint8Array | number | FilePart): Uint8Array { return readPart(this.file, part as FilePart) }
+  read(part: Uint8Array | number | FilePart): Uint8Array {
+    return readPart(this.file, part as FilePart)
+  }
 
   /** The part as a file another process can open, never whole in this one. The caller discards it (discardPartsFile). */
   copyOut({ at, size }: FilePart): string {
@@ -115,7 +130,12 @@ export class DeliveryFile {
         done += bytes.byteLength
       }
       return name
-    } catch (error) { discardPartsFile(name); throw error } finally { closeSync(out) }
+    } catch (error) {
+      discardPartsFile(name)
+      throw error
+    } finally {
+      closeSync(out)
+    }
   }
 }
 

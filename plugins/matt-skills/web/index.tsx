@@ -17,11 +17,18 @@ function MattSkillsView({ services, close }: WebPluginViewProps) {
   const [notice, setNotice] = useState('')
   const [installing, setInstalling] = useState(false)
   const lock = useRef(false)
-  const message = (error: unknown) => error instanceof Error ? error.message : String(error)
+  const message = (error: unknown) => (error instanceof Error ? error.message : String(error))
 
   useEffect(() => {
     const controller = new AbortController()
-    service.read(cwd, controller.signal).then(next => { if (!controller.signal.aborted) setState(next) }).catch((error: unknown) => { if (!controller.signal.aborted) setNotice(message(error)) })
+    service
+      .read(cwd, controller.signal)
+      .then((next) => {
+        if (!controller.signal.aborted) setState(next)
+      })
+      .catch((error: unknown) => {
+        if (!controller.signal.aborted) setNotice(message(error))
+      })
     return () => controller.abort()
   }, [service, cwd])
 
@@ -32,40 +39,90 @@ function MattSkillsView({ services, close }: WebPluginViewProps) {
     try {
       const result = await installWorkflowPack(services.playbooks!, cwd, MATT_PACK)
       setNotice([result.installed.length ? `Installed ${result.installed.join(', ')}` : '', ...result.skipped, ...result.errors].filter(Boolean).join(' · '))
-    } catch (error) { setNotice(message(error)) } finally { lock.current = false; setInstalling(false) }
+    } catch (error) {
+      setNotice(message(error))
+    } finally {
+      lock.current = false
+      setInstalling(false)
+    }
   }
-  const insert = (text: string) => { insertText?.(text); close() }
+  const insert = (text: string) => {
+    insertText?.(text)
+    close()
+  }
 
   return (
     <div role="dialog" aria-label="Matt Pocock skills" className="flex flex-col gap-3 overflow-auto p-4 text-sm">
       <div className="flex items-center justify-between">
         <strong>✎ Matt Pocock skills {state ? `${state.version} · ${state.skills.length}` : '· loading…'}</strong>
-        <button type="button" onClick={close}>Close</button>
+        <button type="button" onClick={close}>
+          Close
+        </button>
       </div>
-      <p className="text-muted-foreground">{USAGE_LINE}<br />{FLOW_LINE}</p>
-      {notice ? <p role="status" className="text-amber-600">{notice}</p> : null}
+      <p className="text-muted-foreground">
+        {USAGE_LINE}
+        <br />
+        {FLOW_LINE}
+      </p>
+      {notice ? (
+        <p role="status" className="text-amber-600">
+          {notice}
+        </p>
+      ) : null}
       {state ? (
         <section>
           <p className={state.setup.configured ? '' : 'text-amber-600'}>{setupSummary(state.setup)}</p>
-          <ul className="text-muted-foreground">{state.setup.files.map(file => <li key={file.path}>{file.exists ? '✓' : '·'} {file.path}</li>)}</ul>
-          {insertText ? <button type="button" onClick={() => insert(SETUP_PROMPT)}>{state.setup.configured ? 'Run setup again' : 'Set up this repository'}</button> : <p className="text-muted-foreground">Type {SETUP_PROMPT}in a chat to set it up.</p>}
+          <ul className="text-muted-foreground">
+            {state.setup.files.map((file) => (
+              <li key={file.path}>
+                {file.exists ? '✓' : '·'} {file.path}
+              </li>
+            ))}
+          </ul>
+          {insertText ? (
+            <button type="button" onClick={() => insert(SETUP_PROMPT)}>
+              {state.setup.configured ? 'Run setup again' : 'Set up this repository'}
+            </button>
+          ) : (
+            <p className="text-muted-foreground">Type {SETUP_PROMPT}in a chat to set it up.</p>
+          )}
         </section>
       ) : null}
-      {state ? skillGroups(state.skills).map(group => (
-        <section key={group.title}>
-          <h3 className="text-xs font-semibold uppercase text-muted-foreground">{group.title}</h3>
-          <ul>{group.skills.map(skill => (
-            <li key={skill.name} className="flex gap-2 py-0.5">
-              {insertText ? <button type="button" className="w-56 shrink-0 text-left underline" onClick={() => insert(mattPrompt(skill.name))}>{skill.name}</button> : <span className="w-56 shrink-0">{skill.name}</span>}
-              <span className="text-muted-foreground">{skill.description}</span>
-            </li>
-          ))}</ul>
-        </section>
-      )) : null}
+      {state
+        ? skillGroups(state.skills).map((group) => (
+            <section key={group.title}>
+              <h3 className="text-xs font-semibold uppercase text-muted-foreground">{group.title}</h3>
+              <ul>
+                {group.skills.map((skill) => (
+                  <li key={skill.name} className="flex gap-2 py-0.5">
+                    {insertText ? (
+                      <button type="button" className="w-56 shrink-0 text-left underline" onClick={() => insert(mattPrompt(skill.name))}>
+                        {skill.name}
+                      </button>
+                    ) : (
+                      <span className="w-56 shrink-0">{skill.name}</span>
+                    )}
+                    <span className="text-muted-foreground">{skill.description}</span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ))
+        : null}
       <section>
         <h3 className="text-xs font-semibold uppercase text-muted-foreground">Coordinator playbook</h3>
-        <p className="text-muted-foreground">{MATT_PACK.playbooks.map(item => item.name).join(', ')}. Existing files are kept. Installing starts no agents.</p>
-        <button type="button" disabled={installing} onClick={() => { void install() }}>Install in this repository</button>
+        <p className="text-muted-foreground">
+          {MATT_PACK.playbooks.map((item) => item.name).join(', ')}. Existing files are kept. Installing starts no agents.
+        </p>
+        <button
+          type="button"
+          disabled={installing}
+          onClick={() => {
+            void install()
+          }}
+        >
+          Install in this repository
+        </button>
       </section>
       <p className="text-muted-foreground">Also listed in the Skill picker and Skills Manager. Skills by Matt Pocock, MIT.</p>
     </div>

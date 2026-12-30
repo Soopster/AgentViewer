@@ -20,7 +20,10 @@ export function beginSessionCompaction(provider: Provider, sessionId: string) {
   if (readSessionCompaction(provider, sessionId).busy) throw new Error('This session is busy.')
   if (operations.size >= 512) {
     for (const [old, entry] of operations) {
-      if (entry.status !== 'pending') { operations.delete(old); break }
+      if (entry.status !== 'pending') {
+        operations.delete(old)
+        break
+      }
     }
   }
   const entry: { status: Status } = { status: 'pending' }

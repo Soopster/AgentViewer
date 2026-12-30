@@ -3,7 +3,7 @@ import { useCell } from '../../cell'
 import { useDistinctState } from '../../useDistinctState'
 import type { ComposerSessions } from '../../../../lib/composerSessions'
 import { useComposerSessionState } from '../../../../lib/composerSessions'
-import React, { useMemo, useRef,  } from 'react'
+import React, { useMemo, useRef } from 'react'
 import { useStableEvent } from '../../useStableEvent'
 import { defaultPermissionOptionIndex, type PendingPermission, type PermissionOption } from '../../../../lib/permissions'
 import { useComposerListState } from '../state/composerListState'
@@ -14,21 +14,42 @@ export type UseComposerStashGroupContext = {
 }
 
 export function useComposerStashGroup(ctx: UseComposerStashGroupContext) {
-  const {
-    composerSessions, composerOwnerKey,
-  } = ctx
+  const { composerSessions, composerOwnerKey } = ctx
 
   const {
-    composerStashCell, setComposerStash, composerStashOpenCell, setComposerStashOpen, composerRewindItemsCell,
-    setComposerRewindItems, composerRewindIndex, setComposerRewindIndex, composerStashIndex,
-    setComposerStashIndex, composerSlashIndex, setComposerSlashIndex, composerSlashDismissedCell,
-    setComposerSlashDismissed, composerHistoryOpenCell, setComposerHistoryOpen, composerHistoryIndex,
-    setComposerHistoryIndex, composerLiveSlashCommandsCell, setComposerLiveSlashCommands,
-    composerSendState, setComposerSendState, composerActivitySessionKey,
-    setComposerActivitySessionKey, composerSendStartedAt, setComposerSendStartedAt,
-    interruptPressActiveCell, setInterruptPressActive, backgroundingTasksCell, setBackgroundingTasks,
+    composerStashCell,
+    setComposerStash,
+    composerStashOpenCell,
+    setComposerStashOpen,
+    composerRewindItemsCell,
+    setComposerRewindItems,
+    composerRewindIndex,
+    setComposerRewindIndex,
+    composerStashIndex,
+    setComposerStashIndex,
+    composerSlashIndex,
+    setComposerSlashIndex,
+    composerSlashDismissedCell,
+    setComposerSlashDismissed,
+    composerHistoryOpenCell,
+    setComposerHistoryOpen,
+    composerHistoryIndex,
+    setComposerHistoryIndex,
+    composerLiveSlashCommandsCell,
+    setComposerLiveSlashCommands,
+    composerSendState,
+    setComposerSendState,
+    composerActivitySessionKey,
+    setComposerActivitySessionKey,
+    composerSendStartedAt,
+    setComposerSendStartedAt,
+    interruptPressActiveCell,
+    setInterruptPressActive,
+    backgroundingTasksCell,
+    setBackgroundingTasks,
   } = useComposerListState({
-    composerSessions, composerOwnerKey,
+    composerSessions,
+    composerOwnerKey,
   })
   const interruptPressTimeoutRef = composerSessions.ref<ReturnType<typeof setTimeout> | null>(composerOwnerKey, 'interruptPressTimeoutRef', null)
   // Pending tool-approval requests surfaced from the live SSE stream (Claude
@@ -36,11 +57,14 @@ export function useComposerStashGroup(ctx: UseComposerStashGroupContext) {
   // overlay below the composer lets the user allow/reject them, matching native.
   const [nativePendingPermissions, setPendingPermissions] = useDistinctState<PendingPermission[]>([])
   const [asyncQuestionPrompt, setAsyncQuestionPrompt] = useDistinctState<PendingPermission | null>(null)
-  const pendingPermissions = useMemo(() => asyncQuestionPrompt
-    ? [...nativePendingPermissions, asyncQuestionPrompt] : nativePendingPermissions,
-  [nativePendingPermissions, asyncQuestionPrompt])
-  const permissionActionLoadingCell = useCell<string | null>(null), setPermissionActionLoading = permissionActionLoadingCell.set
-  const permissionOptionIndexCell = useCell(0), setPermissionOptionIndex = permissionOptionIndexCell.set
+  const pendingPermissions = useMemo(
+    () => (asyncQuestionPrompt ? [...nativePendingPermissions, asyncQuestionPrompt] : nativePendingPermissions),
+    [nativePendingPermissions, asyncQuestionPrompt],
+  )
+  const permissionActionLoadingCell = useCell<string | null>(null),
+    setPermissionActionLoading = permissionActionLoadingCell.set
+  const permissionOptionIndexCell = useCell(0),
+    setPermissionOptionIndex = permissionOptionIndexCell.set
   // Which permission `permissionOptionIndex` was last moved for. The index is
   // reset to 0 from several places (a turn starting, an answer landing, an
   // interrupt); that is the wrong opening cursor for a `defaultToDeny` ask, and
@@ -67,17 +91,48 @@ export function useComposerStashGroup(ctx: UseComposerStashGroupContext) {
   const reattachedRunningRef = composerSessions.ref(composerOwnerKey, 'reattachedRunningRef', false)
 
   return {
-    composerStashCell, setComposerStash, composerStashOpenCell, setComposerStashOpen, composerRewindItemsCell,
-    setComposerRewindItems, composerRewindIndex, setComposerRewindIndex, composerStashIndex,
-    setComposerStashIndex, composerSlashIndex, setComposerSlashIndex, composerSlashDismissedCell,
-    setComposerSlashDismissed, composerHistoryOpenCell, setComposerHistoryOpen, composerHistoryIndex,
-    setComposerHistoryIndex, composerLiveSlashCommandsCell, setComposerLiveSlashCommands,
-    composerSendState, setComposerSendState, composerActivitySessionKey,
-    setComposerActivitySessionKey, composerSendStartedAt, setComposerSendStartedAt,
-    interruptPressActiveCell, setInterruptPressActive, backgroundingTasksCell, setBackgroundingTasks,
-    interruptPressTimeoutRef, setPendingPermissions, setAsyncQuestionPrompt, pendingPermissions,
-    permissionActionLoadingCell, setPermissionActionLoading, permissionOptionIndexCell,
-    setPermissionOptionIndex, resolvePermissionOptionIndex, movePermissionOptionIndex,
-    reattachedRunning, setReattachedRunning, reattachedRunningRef,
+    composerStashCell,
+    setComposerStash,
+    composerStashOpenCell,
+    setComposerStashOpen,
+    composerRewindItemsCell,
+    setComposerRewindItems,
+    composerRewindIndex,
+    setComposerRewindIndex,
+    composerStashIndex,
+    setComposerStashIndex,
+    composerSlashIndex,
+    setComposerSlashIndex,
+    composerSlashDismissedCell,
+    setComposerSlashDismissed,
+    composerHistoryOpenCell,
+    setComposerHistoryOpen,
+    composerHistoryIndex,
+    setComposerHistoryIndex,
+    composerLiveSlashCommandsCell,
+    setComposerLiveSlashCommands,
+    composerSendState,
+    setComposerSendState,
+    composerActivitySessionKey,
+    setComposerActivitySessionKey,
+    composerSendStartedAt,
+    setComposerSendStartedAt,
+    interruptPressActiveCell,
+    setInterruptPressActive,
+    backgroundingTasksCell,
+    setBackgroundingTasks,
+    interruptPressTimeoutRef,
+    setPendingPermissions,
+    setAsyncQuestionPrompt,
+    pendingPermissions,
+    permissionActionLoadingCell,
+    setPermissionActionLoading,
+    permissionOptionIndexCell,
+    setPermissionOptionIndex,
+    resolvePermissionOptionIndex,
+    movePermissionOptionIndex,
+    reattachedRunning,
+    setReattachedRunning,
+    reattachedRunningRef,
   }
 }

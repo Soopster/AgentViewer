@@ -55,13 +55,25 @@ export function parseTerminalCliArgs(argv, booleans = new Set(['enter', 'scrollb
   const flags = {}
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index]
-    if (arg === '--') { positionals.push(...argv.slice(index + 1)); break }
-    if (!arg.startsWith('--')) { positionals.push(arg); continue }
+    if (arg === '--') {
+      positionals.push(...argv.slice(index + 1))
+      break
+    }
+    if (!arg.startsWith('--')) {
+      positionals.push(arg)
+      continue
+    }
     const equals = arg.indexOf('=')
     const key = (equals > 0 ? arg.slice(2, equals) : arg.slice(2)).replace(/-/g, '_')
-    if (equals > 0) { flags[key] = arg.slice(equals + 1); continue }
+    if (equals > 0) {
+      flags[key] = arg.slice(equals + 1)
+      continue
+    }
     const next = argv[index + 1]
-    if (booleans.has(key) || next === undefined || next.startsWith('--')) { flags[key] = true; continue }
+    if (booleans.has(key) || next === undefined || next.startsWith('--')) {
+      flags[key] = true
+      continue
+    }
     flags[key] = next
     index += 1
   }
@@ -72,26 +84,53 @@ function exchange(socketPath, request, timeoutMs = 10_000) {
   return new Promise((resolve, reject) => {
     const socket = net.createConnection(socketPath)
     let buffer = ''
-    const timer = setTimeout(() => { socket.destroy(); reject(new Error('The TUI did not answer in time.')) }, timeoutMs)
+    const timer = setTimeout(() => {
+      socket.destroy()
+      reject(new Error('The TUI did not answer in time.'))
+    }, timeoutMs)
     socket.setEncoding('utf8')
     socket.on('connect', () => socket.write(`${JSON.stringify(request)}\n`))
-    socket.on('data', (chunk) => { buffer += chunk })
-    socket.on('end', () => { clearTimeout(timer); try { resolve(JSON.parse(buffer)) } catch { reject(new Error('The TUI sent an unreadable reply.')) } })
-    socket.on('error', (error) => { clearTimeout(timer); reject(error) })
+    socket.on('data', (chunk) => {
+      buffer += chunk
+    })
+    socket.on('end', () => {
+      clearTimeout(timer)
+      try {
+        resolve(JSON.parse(buffer))
+      } catch {
+        reject(new Error('The TUI sent an unreadable reply.'))
+      }
+    })
+    socket.on('error', (error) => {
+      clearTimeout(timer)
+      reject(error)
+    })
   })
 }
 
 /** The live TUI sockets in the directory; a stale one (its process gone) is skipped. */
 export function findControlSockets(dir) {
   let names = []
-  try { names = readdirSync(dir) } catch { return [] }
+  try {
+    names = readdirSync(dir)
+  } catch {
+    return []
+  }
   return names.flatMap((name) => {
     const match = /^terminal-(\d+)\.(sock|json)$/.exec(name)
     if (!match) return []
-    try { process.kill(Number(match[1]), 0) } catch { return [] }
+    try {
+      process.kill(Number(match[1]), 0)
+    } catch {
+      return []
+    }
     // Windows: the file names a pipe; elsewhere the file is the socket.
     if (match[2] === 'json') {
-      try { return [{ pid: Number(match[1]), socketPath: JSON.parse(readFileSync(path.join(dir, name), 'utf8')).pipe }] } catch { return [] }
+      try {
+        return [{ pid: Number(match[1]), socketPath: JSON.parse(readFileSync(path.join(dir, name), 'utf8')).pipe }]
+      } catch {
+        return []
+      }
     }
     return [{ pid: Number(match[1]), socketPath: path.join(dir, name) }]
   })
@@ -117,7 +156,10 @@ function need(positional, what) {
 export async function runTerminalCli(argv, env = process.env) {
   const { positionals, flags } = parseTerminalCliArgs(argv)
   const [verb, ...rest] = positionals
-  if (!verb || flags.help) { console.log(USAGE); return 0 }
+  if (!verb || flags.help) {
+    console.log(USAGE)
+    return 0
+  }
   if (!TERMINAL_CLI_VERBS.includes(verb)) throw new UsageError(`Unknown terminal verb: ${verb}`)
   const socketPath = pickSocket(controlDir(env), flags)
   const ask = async (request) => {
@@ -133,9 +175,13 @@ export async function runTerminalCli(argv, env = process.env) {
   else if (verb === 'window') {
     if (rest[0] === 'layout') result = await ask({ op: 'window', action: `layout:${need(rest[1], 'A layout')}` })
     else result = await ask({ op: 'window', target: need(rest[0], 'A window number or key'), action: need(rest[1], 'An action') })
-  }
-  else if (verb === 'read') {
-    result = await ask({ op: 'read', id: need(rest[0], 'A terminal id'), scrollback: flags.scrollback === true, ...(flags.lines !== undefined ? { lines: Number(flags.lines) } : {}) })
+  } else if (verb === 'read') {
+    result = await ask({
+      op: 'read',
+      id: need(rest[0], 'A terminal id'),
+      scrollback: flags.scrollback === true,
+      ...(flags.lines !== undefined ? { lines: Number(flags.lines) } : {}),
+    })
   } else if (verb === 'send') {
     const text = rest.slice(1).join(' ')
     if (!text && !flags.enter) throw new UsageError('send needs the text to type.')
@@ -157,8 +203,15 @@ export async function runTerminalCli(argv, env = process.env) {
     for (;;) {
       const state = await ask({ op: 'state', id })
       const reached = until === 'exited' ? state.status !== 'running' && state.status !== 'stopping' : state.agentState === until
-      if (reached) { result = { reached: true, ...state }; break }
-      if (Date.now() >= deadline) { result = { reached: false, ...state }; code = EXIT_TIMEOUT; break }
+      if (reached) {
+        result = { reached: true, ...state }
+        break
+      }
+      if (Date.now() >= deadline) {
+        result = { reached: false, ...state }
+        code = EXIT_TIMEOUT
+        break
+      }
       await new Promise((resolve) => setTimeout(resolve, POLL_MS))
     }
   }
@@ -168,7 +221,9 @@ export async function runTerminalCli(argv, env = process.env) {
 
 if (import.meta.url === `file://${process.argv[1]}`) {
   runTerminalCli(process.argv.slice(2)).then(
-    (code) => { process.exitCode = code },
+    (code) => {
+      process.exitCode = code
+    },
     (error) => {
       const usage = error instanceof UsageError
       console.error(usage ? `${error.message}\n\n${USAGE}` : JSON.stringify({ error: error instanceof Error ? error.message : String(error) }))

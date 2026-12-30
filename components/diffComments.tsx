@@ -108,15 +108,40 @@ const SAVE_BUTTON_STYLE: React.CSSProperties = {
   fontWeight: 600,
 }
 
-function CommentEntry({ label, age, meta, text, resolved, small }: { label: string; age: string; meta?: string; text: string; resolved?: boolean; small?: boolean }) {
+function CommentEntry({
+  label,
+  age,
+  meta,
+  text,
+  resolved,
+  small,
+}: {
+  label: string
+  age: string
+  meta?: string
+  text: string
+  resolved?: boolean
+  small?: boolean
+}) {
   const size = small ? 26 : 30
   return (
     <div style={{ display: 'grid', gridTemplateColumns: `${size}px 1fr`, columnGap: 10, alignItems: 'start' }}>
-      <div aria-hidden style={{
-        width: size, height: size, borderRadius: 999, background: 'color-mix(in srgb, var(--violet) 18%, var(--surface))',
-        border: '1px solid color-mix(in srgb, var(--violet) 34%, var(--border))', color: 'var(--violet)',
-        display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: small ? 10 : 11, fontWeight: 700,
-      }}>
+      <div
+        aria-hidden
+        style={{
+          width: size,
+          height: size,
+          borderRadius: 999,
+          background: 'color-mix(in srgb, var(--violet) 18%, var(--surface))',
+          border: '1px solid color-mix(in srgb, var(--violet) 34%, var(--border))',
+          color: 'var(--violet)',
+          display: 'inline-flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          fontSize: small ? 10 : 11,
+          fontWeight: 700,
+        }}
+      >
         {label.slice(0, 1).toUpperCase()}
       </div>
       <div style={{ minWidth: 0, display: 'grid', gap: 3 }}>
@@ -139,21 +164,21 @@ function CommentEntry({ label, age, meta, text, resolved, small }: { label: stri
  * region — mirrors GitPopover's annotation system so reviewers can leave notes
  * directly on agent-authored edits while reading the transcript.
  */
-export function useDiffComments(
-  filePath: string,
-  options: { onSendToComposer?: (comment: DiffComment) => void } = {},
-) {
+export function useDiffComments(filePath: string, options: { onSendToComposer?: (comment: DiffComment) => void } = {}) {
   const { onSendToComposer } = options
   const [comments, setComments] = useState<Map<string, DiffComment>>(() => new Map())
   const [draft, setDraft] = useState<DraftDiffComment | null>(null)
   const [selectedLines, setSelectedLines] = useState<SelectedLineRange | null>(null)
 
-  const openDraftForRange = useCallback((range: SelectedLineRange) => {
-    setSelectedLines(range)
-    const key = buildDiffCommentKey(filePath, range)
-    const existing = comments.get(key)
-    setDraft({ key, filePath, range, text: existing?.text ?? '', replyToKey: null })
-  }, [comments, filePath])
+  const openDraftForRange = useCallback(
+    (range: SelectedLineRange) => {
+      setSelectedLines(range)
+      const key = buildDiffCommentKey(filePath, range)
+      const existing = comments.get(key)
+      setDraft({ key, filePath, range, text: existing?.text ?? '', replyToKey: null })
+    },
+    [comments, filePath],
+  )
 
   function openReplyDraft(comment: DiffComment) {
     const threadKey = buildDiffCommentKey(comment.filePath, comment.range)
@@ -257,131 +282,164 @@ export function useDiffComments(
     return comments.get(buildDiffCommentKey(filePath, selectedLines)) ?? null
   }, [comments, filePath, selectedLines])
 
-  const renderAnnotation = useCallback((annotation: PierreDiffAnnotation<PierreAnnotationMetadata>) => {
-    const metadata = annotation.metadata
-    if (!metadata) return null
+  const renderAnnotation = useCallback(
+    (annotation: PierreDiffAnnotation<PierreAnnotationMetadata>) => {
+      const metadata = annotation.metadata
+      if (!metadata) return null
 
-    const threadKey = metadata.noteId.endsWith('\u0000reply')
-      ? metadata.noteId.slice(0, metadata.noteId.length - '\u0000reply'.length)
-      : metadata.noteId
-    const thread = comments.get(threadKey)
-    const isDraft = metadata.kind === 'draft'
+      const threadKey = metadata.noteId.endsWith('\u0000reply') ? metadata.noteId.slice(0, metadata.noteId.length - '\u0000reply'.length) : metadata.noteId
+      const thread = comments.get(threadKey)
+      const isDraft = metadata.kind === 'draft'
 
-    if (isDraft) {
-      return (
-        <div style={{
-          display: 'grid',
-          gap: 8,
-          padding: '10px 12px',
-          borderRadius: 12,
-          border: '1px solid color-mix(in srgb, var(--cyan) 30%, var(--border))',
-          background: 'color-mix(in srgb, var(--cyan) 8%, var(--surface-2))',
-        }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, minWidth: 0 }}>
-            <label htmlFor="diff-comment-draft" style={{
-              color: 'var(--cyan)',
-              fontSize: 12,
-              fontWeight: 700,
-              overflow: 'hidden',
-              textOverflow: 'ellipsis',
-              whiteSpace: 'nowrap',
-            }}>
-              Draft comment
-            </label>
-            <div style={{
-              color: 'var(--text-3)',
-              fontFamily: "'IBM Plex Mono', monospace",
-              fontSize: 10,
-              whiteSpace: 'nowrap',
-            }}>
-              {metadata.rangeLabel}
+      if (isDraft) {
+        return (
+          <div
+            style={{
+              display: 'grid',
+              gap: 8,
+              padding: '10px 12px',
+              borderRadius: 12,
+              border: '1px solid color-mix(in srgb, var(--cyan) 30%, var(--border))',
+              background: 'color-mix(in srgb, var(--cyan) 8%, var(--surface-2))',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, minWidth: 0 }}>
+              <label
+                htmlFor="diff-comment-draft"
+                style={{
+                  color: 'var(--cyan)',
+                  fontSize: 12,
+                  fontWeight: 700,
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                Draft comment
+              </label>
+              <div
+                style={{
+                  color: 'var(--text-3)',
+                  fontFamily: "'IBM Plex Mono', monospace",
+                  fontSize: 10,
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                {metadata.rangeLabel}
+              </div>
+            </div>
+            <textarea
+              id="diff-comment-draft"
+              value={draft?.text ?? metadata.text}
+              onChange={(event) => {
+                setDraft((current) => (current ? { ...current, text: event.target.value } : current))
+              }}
+              placeholder="Write a comment..."
+              rows={4}
+              style={{ ...TEXTAREA_STYLE, minHeight: 84 }}
+            />
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+              <button type="button" className="brumby-hover-control" onClick={cancelDraft} style={GHOST_BUTTON_STYLE}>
+                Cancel
+              </button>
+              <button type="button" className="brumby-hover-control" onClick={saveDraft} style={SAVE_BUTTON_STYLE}>
+                Save comment
+              </button>
             </div>
           </div>
-          <textarea
-            id="diff-comment-draft"
-            value={draft?.text ?? metadata.text}
-            onChange={(event) => {
-              setDraft((current) => current ? { ...current, text: event.target.value } : current)
-            }}
-            placeholder="Write a comment..."
-            rows={4}
-            style={{ ...TEXTAREA_STYLE, minHeight: 84 }}
-          />
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
-            <button type="button" className="brumby-hover-control" onClick={cancelDraft} style={GHOST_BUTTON_STYLE}>Cancel</button>
-            <button type="button" className="brumby-hover-control" onClick={saveDraft} style={SAVE_BUTTON_STYLE}>Save comment</button>
+        )
+      }
+
+      if (!thread) return null
+
+      const linkButton = (color: string): React.CSSProperties => ({
+        border: 'none',
+        background: 'transparent',
+        color,
+        cursor: 'pointer',
+        padding: 0,
+        fontSize: 12,
+        fontWeight: 500,
+        display: 'inline-flex',
+        alignItems: 'center',
+        gap: 5,
+      })
+
+      // A thread reads as a conversation: author, age, text; replies indented beneath
+      // with their own header; the actions sit at the foot as plain links.
+      return (
+        <div
+          style={{
+            display: 'grid',
+            gap: 14,
+            padding: '14px 16px',
+            margin: '6px 0',
+            borderRadius: 14,
+            border: '1px solid color-mix(in srgb, var(--text-3) 22%, var(--border))',
+            background: 'var(--surface-2)',
+            opacity: thread.resolved ? 0.62 : 1,
+          }}
+        >
+          <CommentEntry label="You" age={formatCommentAge(thread.createdAt)} meta={metadata.rangeLabel} text={thread.text} resolved={thread.resolved} />
+          {thread.replies.length > 0 ? (
+            <div style={{ display: 'grid', gap: 12, paddingLeft: 38 }}>
+              {thread.replies.map((reply) => (
+                <CommentEntry key={reply.id} label="You" age={formatCommentAge(reply.createdAt)} text={reply.text} small />
+              ))}
+            </div>
+          ) : null}
+          {draft?.replyToKey === threadKey ? (
+            <div style={{ display: 'grid', gap: 8, paddingLeft: 38 }}>
+              <label htmlFor="diff-comment-reply" style={{ color: 'var(--cyan)', fontSize: 12, fontWeight: 600 }}>
+                Add reply
+              </label>
+              <textarea
+                id="diff-comment-reply"
+                autoFocus
+                value={draft?.text ?? ''}
+                onChange={(event) => setDraft((current) => (current ? { ...current, text: event.target.value } : current))}
+                placeholder="Write a reply..."
+                rows={3}
+                style={TEXTAREA_STYLE}
+              />
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+                <button type="button" className="brumby-hover-control" onClick={cancelDraft} style={GHOST_BUTTON_STYLE}>
+                  Cancel
+                </button>
+                <button type="button" className="brumby-hover-control" onClick={saveDraft} style={SAVE_BUTTON_STYLE}>
+                  Save reply
+                </button>
+              </div>
+            </div>
+          ) : null}
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', paddingLeft: 38 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 16, flexWrap: 'wrap' }}>
+              <button type="button" className="brumby-hover-control" onClick={() => openReplyDraft(thread)} style={linkButton('var(--cyan)')}>
+                <span aria-hidden>↳</span> Add reply…
+              </button>
+              <button type="button" className="brumby-hover-control" onClick={() => toggleResolved(threadKey)} style={linkButton('var(--cyan)')}>
+                {thread.resolved ? 'Reopen' : 'Resolve'}
+              </button>
+              {onSendToComposer ? (
+                <button type="button" className="brumby-hover-control" onClick={() => onSendToComposer(thread)} style={linkButton('var(--green)')}>
+                  Send to composer
+                </button>
+              ) : null}
+            </div>
+            <button
+              type="button"
+              className="brumby-hover-control"
+              onClick={() => deleteComment(threadKey)}
+              style={{ ...linkButton('var(--text-3)'), fontSize: 11 }}
+            >
+              Delete
+            </button>
           </div>
         </div>
       )
-    }
-
-    if (!thread) return null
-
-    const linkButton = (color: string): React.CSSProperties => ({
-      border: 'none', background: 'transparent', color, cursor: 'pointer', padding: 0, fontSize: 12, fontWeight: 500,
-      display: 'inline-flex', alignItems: 'center', gap: 5,
-    })
-
-    // A thread reads as a conversation: author, age, text; replies indented beneath
-    // with their own header; the actions sit at the foot as plain links.
-    return (
-      <div style={{
-        display: 'grid',
-        gap: 14,
-        padding: '14px 16px',
-        margin: '6px 0',
-        borderRadius: 14,
-        border: '1px solid color-mix(in srgb, var(--text-3) 22%, var(--border))',
-        background: 'var(--surface-2)',
-        opacity: thread.resolved ? 0.62 : 1,
-      }}>
-        <CommentEntry label="You" age={formatCommentAge(thread.createdAt)} meta={metadata.rangeLabel} text={thread.text} resolved={thread.resolved} />
-        {thread.replies.length > 0 ? (
-          <div style={{ display: 'grid', gap: 12, paddingLeft: 38 }}>
-            {thread.replies.map((reply) => (
-              <CommentEntry key={reply.id} label="You" age={formatCommentAge(reply.createdAt)} text={reply.text} small />
-            ))}
-          </div>
-        ) : null}
-        {draft?.replyToKey === threadKey ? (
-          <div style={{ display: 'grid', gap: 8, paddingLeft: 38 }}>
-            <label htmlFor="diff-comment-reply" style={{ color: 'var(--cyan)', fontSize: 12, fontWeight: 600 }}>Add reply</label>
-            <textarea
-              id="diff-comment-reply"
-              autoFocus
-              value={draft?.text ?? ''}
-              onChange={(event) => setDraft((current) => current ? { ...current, text: event.target.value } : current)}
-              placeholder="Write a reply..."
-              rows={3}
-              style={TEXTAREA_STYLE}
-            />
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
-              <button type="button" className="brumby-hover-control" onClick={cancelDraft} style={GHOST_BUTTON_STYLE}>Cancel</button>
-              <button type="button" className="brumby-hover-control" onClick={saveDraft} style={SAVE_BUTTON_STYLE}>Save reply</button>
-            </div>
-          </div>
-        ) : null}
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', paddingLeft: 38 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 16, flexWrap: 'wrap' }}>
-            <button type="button" className="brumby-hover-control" onClick={() => openReplyDraft(thread)} style={linkButton('var(--cyan)')}>
-              <span aria-hidden>↳</span> Add reply…
-            </button>
-            <button type="button" className="brumby-hover-control" onClick={() => toggleResolved(threadKey)} style={linkButton('var(--cyan)')}>
-              {thread.resolved ? 'Reopen' : 'Resolve'}
-            </button>
-            {onSendToComposer ? (
-              <button type="button" className="brumby-hover-control" onClick={() => onSendToComposer(thread)} style={linkButton('var(--green)')}>
-                Send to composer
-              </button>
-            ) : null}
-          </div>
-          <button type="button" className="brumby-hover-control" onClick={() => deleteComment(threadKey)} style={{ ...linkButton('var(--text-3)'), fontSize: 11 }}>
-            Delete
-          </button>
-        </div>
-      </div>
-    )
-  }, [comments, draft, onSendToComposer])
+    },
+    [comments, draft, onSendToComposer],
+  )
 
   return {
     selectedLines,

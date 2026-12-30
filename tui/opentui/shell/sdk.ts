@@ -7,7 +7,15 @@ export { pluginService } from '../pluginServices'
 export { localReviewTransport } from './reviewTransport'
 export { createIdleStop } from '../../../lib/idleWorker'
 export type { TuiThemePalette } from '../../theme'
-export type { TuiPluginView, TuiPluginViewProps, TuiPluginServices, TuiPluginKeyEvent, TuiPluginCapture, TuiPluginWidget, TuiPluginWidgetProps } from './pluginTypes'
+export type {
+  TuiPluginView,
+  TuiPluginViewProps,
+  TuiPluginServices,
+  TuiPluginKeyEvent,
+  TuiPluginCapture,
+  TuiPluginWidget,
+  TuiPluginWidgetProps,
+} from './pluginTypes'
 export { useWorkspaceContext, useWorkspaceState } from '../workspaceContext'
 export { createScrollVelocityState, velocityScrollStep } from '../scrollVelocity'
 export { createSidebarSessionSearch } from '../sidebarSessionSearch'
@@ -37,7 +45,25 @@ export { ShortcutHelp, type ShortcutHelpGroup } from './ShortcutHelp'
 
 export { SpanText } from '../SpanText'
 export { WindowedRows } from '../WindowedRows'
-export { ClickableTabs, fieldMouse, KeyButton, KeyDispatchProvider, KeyHints, KeyPrompt, menuRowMouse, pressKeysLater, pickByArrows, selectMouse, keyFromLabel, parseKeyHints, rowMouse, useKeyDispatch, wheelKeys, type KeyDispatch, type SyntheticKey } from '../mouseKeys'
+export {
+  ClickableTabs,
+  fieldMouse,
+  KeyButton,
+  KeyDispatchProvider,
+  KeyHints,
+  KeyPrompt,
+  menuRowMouse,
+  pressKeysLater,
+  pickByArrows,
+  selectMouse,
+  keyFromLabel,
+  parseKeyHints,
+  rowMouse,
+  useKeyDispatch,
+  wheelKeys,
+  type KeyDispatch,
+  type SyntheticKey,
+} from '../mouseKeys'
 export { useWindowVisible } from '../windowActivity'
 export { AnimatedCells, CellHost, ClockCells, LiveCells, useBeatValue, type CellSpan } from '../app/cellAnimation'
 export { useStableEvent } from '../useStableEvent'

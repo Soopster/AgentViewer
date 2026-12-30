@@ -19,16 +19,39 @@ export { dayAxis, projectRoot } from './shared'
 export type { ArchiveInsight } from './quality'
 
 export const REPORT_TITLES: Record<ArchiveReportId, string> = {
-  usage: 'Usage & costs', dashboard: 'Dashboard', activity: 'Activity', quality: 'Session quality', edits: 'Recent edits', secrets: 'Secret scan', session: 'Session health',
+  usage: 'Usage & costs',
+  dashboard: 'Dashboard',
+  activity: 'Activity',
+  quality: 'Session quality',
+  edits: 'Recent edits',
+  secrets: 'Secret scan',
+  session: 'Session health',
 }
 
 export const REPORT_VIEWS: Record<ArchiveReportId, { id: string; label: string }[]> = {
-  usage: [{ id: 'overview', label: 'Overview' }, { id: 'coverage', label: 'Agent coverage' }],
-  dashboard: [{ id: 'overview', label: 'Overview' }, { id: 'shape', label: 'Shape & velocity' }, { id: 'tools', label: 'Tools & skills' }, { id: 'agents', label: 'Agents' }, { id: 'outcomes', label: 'Outcomes' }],
+  usage: [
+    { id: 'overview', label: 'Overview' },
+    { id: 'coverage', label: 'Agent coverage' },
+  ],
+  dashboard: [
+    { id: 'overview', label: 'Overview' },
+    { id: 'shape', label: 'Shape & velocity' },
+    { id: 'tools', label: 'Tools & skills' },
+    { id: 'agents', label: 'Agents' },
+    { id: 'outcomes', label: 'Outcomes' },
+  ],
   activity: [{ id: 'overview', label: 'Overview' }],
-  quality: [{ id: 'health', label: 'Session health' }, { id: 'patterns', label: 'Patterns' }, { id: 'friction', label: 'Friction log' }, { id: 'insights', label: 'Insights' }],
+  quality: [
+    { id: 'health', label: 'Session health' },
+    { id: 'patterns', label: 'Patterns' },
+    { id: 'friction', label: 'Friction log' },
+    { id: 'insights', label: 'Insights' },
+  ],
   edits: [{ id: 'files', label: 'Files' }],
-  secrets: [{ id: 'definite', label: 'Definite' }, { id: 'all', label: 'With candidates' }],
+  secrets: [
+    { id: 'definite', label: 'Definite' },
+    { id: 'all', label: 'With candidates' },
+  ],
   session: [{ id: 'session', label: 'Session' }],
 }
 
@@ -40,7 +63,7 @@ export function rangeStart(range: ArchiveRange, now: number): number {
   return start.getTime()
 }
 
-const dayStart = (day: string | null | undefined) => day && /^\d{4}-\d{2}-\d{2}$/.test(day) ? new Date(`${day}T00:00:00`).getTime() : NaN
+const dayStart = (day: string | null | undefined) => (day && /^\d{4}-\d{2}-\d{2}$/.test(day) ? new Date(`${day}T00:00:00`).getTime() : NaN)
 
 export function reportWindow(request: ArchiveRequest, now: number): Omit<Window, 'records'> {
   const custom = dayStart(request.from)
@@ -52,7 +75,13 @@ export function reportWindow(request: ArchiveRequest, now: number): Omit<Window,
 
 export type ReportExtras = { outcomes?: ArchiveOutcomes | null; insights?: readonly ArchiveInsight[]; diagnostics?: readonly Diagnostic[] }
 
-export function buildReport(records: readonly ArchiveRecord[], request: ArchiveRequest, scan: ArchiveScanStatus, now = Date.now(), extras: ReportExtras = {}): ArchiveDocument {
+export function buildReport(
+  records: readonly ArchiveRecord[],
+  request: ArchiveRequest,
+  scan: ArchiveScanStatus,
+  now = Date.now(),
+  extras: ReportExtras = {},
+): ArchiveDocument {
   const range = request.range ?? '30d'
   const views = REPORT_VIEWS[request.report]
   const view = views.some((entry) => entry.id === request.view) ? request.view! : views[0].id
@@ -63,7 +92,7 @@ export function buildReport(records: readonly ArchiveRecord[], request: ArchiveR
   const chosenProject = request.options?.project && projects.includes(request.options.project) ? request.options.project : ''
   const scope = root || chosenProject
   const model = request.model && models.includes(request.model) ? request.model : null
-  const machines = [...new Set(records.flatMap((record) => record.machine ? [record.machine] : []))].sort()
+  const machines = [...new Set(records.flatMap((record) => (record.machine ? [record.machine] : [])))].sort()
   // 'local' is this machine, whose records carry no name.
   const machine = ['local', ...machines].find((entry) => entry === request.options?.machine) ?? ''
   let selected = records.filter((record) => {
@@ -74,38 +103,68 @@ export function buildReport(records: readonly ArchiveRecord[], request: ArchiveR
     return own === scope || own.startsWith(`${scope}/`) || own.startsWith(`${scope}\\`)
   })
   // A model filter keeps the sessions that used it, and only that model's usage.
-  if (model) selected = selected.flatMap((record) => {
-    const usage = record.usage.filter((bucket) => bucket.model === model)
-    return usage.length ? [{ ...record, usage }] : []
-  })
+  if (model)
+    selected = selected.flatMap((record) => {
+      const usage = record.usage.filter((bucket) => bucket.model === model)
+      return usage.length ? [{ ...record, usage }] : []
+    })
 
   const controls: ArchiveControl[] = []
   const option: ReportContext['option'] = (id, label, choices, fallback) => {
     const asked = request.options?.[id]
-    const value = choices.some(([key]) => key === asked) ? asked! : fallback ?? choices[0]?.[0] ?? ''
+    const value = choices.some(([key]) => key === asked) ? asked! : (fallback ?? choices[0]?.[0] ?? '')
     if (!controls.some((control) => control.id === id)) controls.push({ id, label, value, options: choices.map(([key, text]) => ({ id: key, label: text })) })
     return value
   }
   const window: Window = { records: selected, ...reportWindow(request, now) }
   const context: ReportContext = { request: { ...request, range }, view, window, option }
 
-  const blocks = request.report === 'usage' ? usageReport(context)
-    : request.report === 'dashboard' ? dashboardReport(context, extras.outcomes ?? null)
-    : request.report === 'activity' ? activityReport(context)
-    : request.report === 'quality' ? qualityReport(context, extras.insights ?? [], extras.diagnostics ?? [])
-    : request.report === 'edits' ? editsReport(context, request.options?.path)
-    : request.report === 'secrets' ? secretsReport(context)
-    : sessionReport(records.find((record) => record.provider === request.session?.provider && record.sessionId === request.session?.sessionId), extras.insights)
+  const blocks =
+    request.report === 'usage'
+      ? usageReport(context)
+      : request.report === 'dashboard'
+        ? dashboardReport(context, extras.outcomes ?? null)
+        : request.report === 'activity'
+          ? activityReport(context)
+          : request.report === 'quality'
+            ? qualityReport(context, extras.insights ?? [], extras.diagnostics ?? [])
+            : request.report === 'edits'
+              ? editsReport(context, request.options?.path)
+              : request.report === 'secrets'
+                ? secretsReport(context)
+                : sessionReport(
+                    records.find((record) => record.provider === request.session?.provider && record.sessionId === request.session?.sessionId),
+                    extras.insights,
+                  )
 
   if (request.report !== 'session') {
-    if (!root) controls.push({ id: 'project', label: 'Project', value: chosenProject, options: [{ id: '', label: 'All' }, ...projects.map((id) => ({ id, label: projectName(id) }))] })
-    controls.push({ id: 'provider', label: 'Agent', value: request.provider ?? '', options: [{ id: '', label: 'All' }, ...providers.map((id) => ({ id, label: id }))] })
-    if (machines.length) controls.push({ id: 'machine', label: 'Machine', value: machine, options: [{ id: '', label: 'All' }, { id: 'local', label: 'This machine' }, ...machines.map((id) => ({ id, label: id }))] })
-    if (models.length) controls.push({ id: 'model', label: 'Model', value: model ?? '', options: [{ id: '', label: 'All' }, ...models.map((id) => ({ id, label: id }))] })
+    if (!root)
+      controls.push({
+        id: 'project',
+        label: 'Project',
+        value: chosenProject,
+        options: [{ id: '', label: 'All' }, ...projects.map((id) => ({ id, label: projectName(id) }))],
+      })
+    controls.push({
+      id: 'provider',
+      label: 'Agent',
+      value: request.provider ?? '',
+      options: [{ id: '', label: 'All' }, ...providers.map((id) => ({ id, label: id }))],
+    })
+    if (machines.length)
+      controls.push({
+        id: 'machine',
+        label: 'Machine',
+        value: machine,
+        options: [{ id: '', label: 'All' }, { id: 'local', label: 'This machine' }, ...machines.map((id) => ({ id, label: id }))],
+      })
+    if (models.length)
+      controls.push({ id: 'model', label: 'Model', value: model ?? '', options: [{ id: '', label: 'All' }, ...models.map((id) => ({ id, label: id }))] })
   }
-  const subtitle = request.report === 'session'
-    ? records.find((record) => record.sessionId === request.session?.sessionId)?.title ?? 'Session'
-    : [scope ? projectName(scope) : 'All projects', `${selected.length} sessions on record`].join(' · ')
+  const subtitle =
+    request.report === 'session'
+      ? (records.find((record) => record.sessionId === request.session?.sessionId)?.title ?? 'Session')
+      : [scope ? projectName(scope) : 'All projects', `${selected.length} sessions on record`].join(' · ')
   const custom = request.from || request.to ? { from: window.fromDay, to: window.toDay } : null
   return { report: request.report, view, views, title: REPORT_TITLES[request.report], subtitle, range, window: custom, controls, blocks, scan }
 }

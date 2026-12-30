@@ -29,7 +29,9 @@ function load(): void {
 export function subscribePinnedTabs(listener: () => void): () => void {
   load()
   listeners.add(listener)
-  return () => { listeners.delete(listener) }
+  return () => {
+    listeners.delete(listener)
+  }
 }
 
 export function readPinnedTabs(): ReadonlySet<string> {

@@ -6,8 +6,12 @@ export type CoordinatorInteractiveState = {
   interactive: {
     resources?: import('./coordinatorResources').CoordinatorResources
     executionElsewhere?: boolean
-    enabled: boolean; autoContinue: boolean; remainingTurns: number
-    autoResume?: boolean; autoResumeExhausted?: string[]; autoResumeUncertain?: string[]
+    enabled: boolean
+    autoContinue: boolean
+    remainingTurns: number
+    autoResume?: boolean
+    autoResumeExhausted?: string[]
+    autoResumeUncertain?: string[]
     delivery: { batchId: string; state: string; createdAt: string; active: boolean } | null
   }
   runningAgentIds: string[]
@@ -54,9 +58,12 @@ export type CoordinatorStaffingChoice = {
  * provider's own name already says it — a default instance, or one this host no
  * longer has configured.
  */
-export function coordinatorInstanceLabel(agent: Pick<ProtocolAgent, 'provider' | 'providerInstanceId'>, staffing: readonly CoordinatorStaffingChoice[] | undefined): string | null {
+export function coordinatorInstanceLabel(
+  agent: Pick<ProtocolAgent, 'provider' | 'providerInstanceId'>,
+  staffing: readonly CoordinatorStaffingChoice[] | undefined,
+): string | null {
   if (!agent.providerInstanceId || agent.providerInstanceId === agent.provider) return null
-  return staffing?.find(choice => choice.providerInstanceId === agent.providerInstanceId && choice.provider === agent.provider)?.label ?? null
+  return staffing?.find((choice) => choice.providerInstanceId === agent.providerInstanceId && choice.provider === agent.provider)?.label ?? null
 }
 
 /**
@@ -70,8 +77,15 @@ export function coordinatorInstanceLabel(agent: Pick<ProtocolAgent, 'provider' |
  * because this shares a roster row.
  */
 const COORDINATOR_NOTE_EVENTS = new Set([
-  'agent.start_work', 'agent.heartbeat', 'agent.blocked', 'agent.unblocked', 'agent.ready',
-  'task.completed', 'task.failed', 'finding.published', 'plan.completed',
+  'agent.start_work',
+  'agent.heartbeat',
+  'agent.blocked',
+  'agent.unblocked',
+  'agent.ready',
+  'task.completed',
+  'task.failed',
+  'finding.published',
+  'plan.completed',
 ])
 const COORDINATOR_NOTE_MAX = 72
 
@@ -82,7 +96,10 @@ export function coordinatorAgentNote(agent: ProtocolAgent, snapshot: ProtocolRun
   for (let index = snapshot.events.length - 1; index >= 0; index -= 1) {
     const event = snapshot.events[index]!
     if (event.agentId !== agent.id || !COORDINATOR_NOTE_EVENTS.has(event.type)) continue
-    const line = (event.summary ?? '').split('\n').map(part => part.trim()).find(Boolean)
+    const line = (event.summary ?? '')
+      .split('\n')
+      .map((part) => part.trim())
+      .find(Boolean)
     if (!line) continue
     // A surface with room for it (the TUI's detail pane) takes the summary as
     // written; a roster row takes its first line, cut to fit.
@@ -100,7 +117,7 @@ export function coordinatorAgentNote(agent: ProtocolAgent, snapshot: ProtocolRun
  * the lead's and saying so twice is noise.
  */
 export function coordinatorAgentWorkspace(agent: ProtocolAgent, snapshot: ProtocolRunSnapshot | null | undefined): string {
-  const lead = snapshot?.agents.find(entry => entry.id === snapshot.run.leadAgentId)
+  const lead = snapshot?.agents.find((entry) => entry.id === snapshot.run.leadAgentId)
   if (!agent.worktreeBranch || (lead && agent.worktreePath === lead.worktreePath)) return ''
   return agent.worktreeBranch
 }
@@ -128,7 +145,7 @@ export function coordinatorBackgroundWork(
   tasks: readonly { type: string; status: string }[],
   wakeups: readonly unknown[],
 ): { tasks: number; wakeups: number } | null {
-  const live = tasks.filter(task => task.type !== 'shell' && ['running', 'pending'].includes(task.status)).length
+  const live = tasks.filter((task) => task.type !== 'shell' && ['running', 'pending'].includes(task.status)).length
   return live || wakeups.length ? { tasks: live, wakeups: wakeups.length } : null
 }
 
@@ -137,8 +154,8 @@ export function coordinatorBackgroundAgents(
   agents: readonly ProtocolAgent[],
   waiting: readonly { sessionId: string; backgroundTasks: readonly { type: string; status: string }[]; sessionCrons: readonly unknown[] }[],
 ): NonNullable<CoordinatorInteractiveState['backgroundAgents']> {
-  const bySession = new Map(waiting.map(entry => [entry.sessionId, entry]))
-  return agents.flatMap(agent => {
+  const bySession = new Map(waiting.map((entry) => [entry.sessionId, entry]))
+  return agents.flatMap((agent) => {
     const entry = bySession.get(agent.sessionId)
     const work = entry && coordinatorBackgroundWork(entry.backgroundTasks, entry.sessionCrons)
     return work ? [{ agentId: agent.id, ...work }] : []
@@ -154,33 +171,58 @@ export const COORDINATOR_START_STALL_MS = 15_000
  */
 export function coordinatorStalledAgentIds(state: CoordinatorInteractiveState | null, now = Date.now()): string[] {
   const snapshot = state?.snapshot
-  if (!state || !snapshot || state.interactive.executionElsewhere || state.interactive.resources?.pausedReason || !['running', 'planning', 'blocked'].includes(snapshot.run.status)) return []
-  return snapshot.agents.filter(agent => {
-    if (agent.role !== 'teammate' || !agent.taskId || agent.turnActive || agent.sessionId.startsWith('external:')) return false
-    if (state.runningAgentIds.includes(agent.id) || state.backgroundAgents?.some(entry => entry.agentId === agent.id) || state.recoveries.includes(agent.id) || state.permissions.some(item => item.agentId === agent.id)) return false
-    const task = snapshot.tasks.find(entry => entry.id === agent.taskId)
-    const claimedAt = task ? Date.parse(task.updatedAt) : NaN
-    return task?.status === 'claimed' && Number.isFinite(claimedAt) && now - claimedAt >= COORDINATOR_START_STALL_MS
-  }).map(agent => agent.id)
+  if (
+    !state ||
+    !snapshot ||
+    state.interactive.executionElsewhere ||
+    state.interactive.resources?.pausedReason ||
+    !['running', 'planning', 'blocked'].includes(snapshot.run.status)
+  )
+    return []
+  return snapshot.agents
+    .filter((agent) => {
+      if (agent.role !== 'teammate' || !agent.taskId || agent.turnActive || agent.sessionId.startsWith('external:')) return false
+      if (
+        state.runningAgentIds.includes(agent.id) ||
+        state.backgroundAgents?.some((entry) => entry.agentId === agent.id) ||
+        state.recoveries.includes(agent.id) ||
+        state.permissions.some((item) => item.agentId === agent.id)
+      )
+        return false
+      const task = snapshot.tasks.find((entry) => entry.id === agent.taskId)
+      const claimedAt = task ? Date.parse(task.updatedAt) : NaN
+      return task?.status === 'claimed' && Number.isFinite(claimedAt) && now - claimedAt >= COORDINATOR_START_STALL_MS
+    })
+    .map((agent) => agent.id)
 }
 
-export function coordinatorAgentActivity(agent: ProtocolAgent, state: Pick<CoordinatorInteractiveState, 'permissions' | 'recoveries' | 'runningAgentIds'> & Partial<Pick<CoordinatorInteractiveState, 'interactive' | 'backgroundAgents' | 'settledExecutions' | 'deadAgents'>>, observationUnavailable = false, stalled = false): string {
+export function coordinatorAgentActivity(
+  agent: ProtocolAgent,
+  state: Pick<CoordinatorInteractiveState, 'permissions' | 'recoveries' | 'runningAgentIds'> &
+    Partial<Pick<CoordinatorInteractiveState, 'interactive' | 'backgroundAgents' | 'settledExecutions' | 'deadAgents'>>,
+  observationUnavailable = false,
+  stalled = false,
+): string {
   if (observationUnavailable) return 'Unknown · last observation unavailable'
   if (state.interactive?.executionElsewhere) return 'Managed by another host · inspect there'
-  if (state.permissions.some(item => item.agentId === agent.id)) return 'Waiting for your answer'
-  const dead = state.deadAgents?.find(entry => entry.agentId === agent.id)
+  if (state.permissions.some((item) => item.agentId === agent.id)) return 'Waiting for your answer'
+  const dead = state.deadAgents?.find((entry) => entry.agentId === agent.id)
   if (dead && state.recoveries.includes(agent.id)) return `Needs recovery · turn ended: ${coordinatorDeathReason(dead)}`
   if (state.recoveries.includes(agent.id)) return 'Needs recovery · inspect before resuming'
   if (state.runningAgentIds.includes(agent.id)) return agent.status === 'blocked' ? 'Waiting for input' : 'Working · live turn'
   if (agent.turnActive) return 'Starting · awaiting provider activity'
-  const background = state.backgroundAgents?.find(entry => entry.agentId === agent.id)
+  const background = state.backgroundAgents?.find((entry) => entry.agentId === agent.id)
   if (background) {
     // "background" once: the label is read on a phone over SSH as well.
-    const parts = [background.tasks ? `${background.tasks} task${background.tasks === 1 ? '' : 's'}` : '', background.wakeups ? `${background.wakeups} wake-up${background.wakeups === 1 ? '' : 's'}` : ''].filter(Boolean)
+    const parts = [
+      background.tasks ? `${background.tasks} task${background.tasks === 1 ? '' : 's'}` : '',
+      background.wakeups ? `${background.wakeups} wake-up${background.wakeups === 1 ? '' : 's'}` : '',
+    ].filter(Boolean)
     return `In background · ${parts.join(' · ')}`
   }
   if (state.settledExecutions?.includes(agent.id)) return 'Result saved · acknowledge interrupted stream'
-  if (agent.taskId && state.interactive?.resources?.pausedReason && !['blocked', 'done', 'failed', 'stopped'].includes(agent.status)) return 'Paused · team budget limit'
+  if (agent.taskId && state.interactive?.resources?.pausedReason && !['blocked', 'done', 'failed', 'stopped'].includes(agent.status))
+    return 'Paused · team budget limit'
   if (stalled) return 'Stalled · no provider activity observed · inspect before resending'
   if (agent.status === 'blocked') return 'Blocked'
   if (agent.status === 'done') return 'Finished'

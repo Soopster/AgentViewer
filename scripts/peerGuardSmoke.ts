@@ -47,15 +47,26 @@ const server = createServer(async (request, response) => {
 })
 await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
 const { port } = server.address() as { port: number }
-const accepts = (headers: Record<string, string>) => new Promise<unknown>((resolve, reject) => {
-  http.request({ port, path: '/', headers: { 'accept-encoding': 'gzip', ...headers } }, (response) => { response.resume(); resolve(response.headers['x-accepts']) }).on('error', reject).end()
-})
-const status = (method: string, headers: Record<string, string> = {}) => new Promise<number>((resolve, reject) => {
-  http.request({ port, method, path: '/api/remote-access', headers }, (response) => {
-    response.resume()
-    resolve(response.statusCode!)
-  }).on('error', reject).end()
-})
+const accepts = (headers: Record<string, string>) =>
+  new Promise<unknown>((resolve, reject) => {
+    http
+      .request({ port, path: '/', headers: { 'accept-encoding': 'gzip', ...headers } }, (response) => {
+        response.resume()
+        resolve(response.headers['x-accepts'])
+      })
+      .on('error', reject)
+      .end()
+  })
+const status = (method: string, headers: Record<string, string> = {}) =>
+  new Promise<number>((resolve, reject) => {
+    http
+      .request({ port, method, path: '/api/remote-access', headers }, (response) => {
+        response.resume()
+        resolve(response.statusCode!)
+      })
+      .on('error', reject)
+      .end()
+  })
 
 try {
   assert.equal(await status('GET'), 200)

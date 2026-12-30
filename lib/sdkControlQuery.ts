@@ -17,9 +17,10 @@ export function openPrompt(): AsyncIterable<SDKUserMessage> {
   return {
     [Symbol.asyncIterator]() {
       return {
-        next: () => new Promise<IteratorResult<SDKUserMessage>>(() => {
-          // never resolves; the query closes via q.close()
-        }),
+        next: () =>
+          new Promise<IteratorResult<SDKUserMessage>>(() => {
+            // never resolves; the query closes via q.close()
+          }),
         return: () => Promise.resolve({ value: undefined as unknown as SDKUserMessage, done: true }),
       }
     },

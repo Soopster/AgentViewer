@@ -94,13 +94,7 @@ export type OpenCodeHarnessQueuedEvent = { event: OpenCodeEvent; directoryKey: s
 // descendant has a pending permission or question — so these events are also
 // delivered to every ancestor. Only these: a child's messages are the child's
 // transcript, not the parent's.
-const REQUEST_EVENT_TYPES = new Set([
-  'permission.updated',
-  'permission.replied',
-  'question.asked',
-  'question.replied',
-  'question.rejected',
-])
+const REQUEST_EVENT_TYPES = new Set(['permission.updated', 'permission.replied', 'question.asked', 'question.replied', 'question.rejected'])
 const MAX_SESSION_DEPTH = 32
 
 /** Normalize current OpenCode permission events to the compatibility shape
@@ -113,9 +107,7 @@ export function normalizeOpenCodeHarnessEvent(event: OpenCodeEvent): OpenCodeEve
     const sessionID = properties.sessionID
     const permission = properties.permission
     if (typeof id === 'string' && typeof sessionID === 'string' && typeof permission === 'string') {
-      const tool = properties.tool && typeof properties.tool === 'object'
-        ? properties.tool as Record<string, unknown>
-        : undefined
+      const tool = properties.tool && typeof properties.tool === 'object' ? (properties.tool as Record<string, unknown>) : undefined
       return {
         type: 'permission.updated',
         properties: {
@@ -126,17 +118,13 @@ export function normalizeOpenCodeHarnessEvent(event: OpenCodeEvent): OpenCodeEve
           messageID: typeof tool?.messageID === 'string' ? tool.messageID : '',
           callID: typeof tool?.callID === 'string' ? tool.callID : undefined,
           title: `Permission: ${permission}`,
-          metadata: properties.metadata && typeof properties.metadata === 'object'
-            ? properties.metadata as Record<string, unknown>
-            : {},
+          metadata: properties.metadata && typeof properties.metadata === 'object' ? (properties.metadata as Record<string, unknown>) : {},
           time: { created: Date.now() },
         },
       }
     }
   }
-  if (record.type === 'permission.replied' && properties
-    && typeof properties.requestID === 'string'
-    && typeof properties.sessionID === 'string') {
+  if (record.type === 'permission.replied' && properties && typeof properties.requestID === 'string' && typeof properties.sessionID === 'string') {
     return {
       type: 'permission.replied',
       properties: {
@@ -260,11 +248,7 @@ function deltaLength(event: OpenCodeEvent): number {
  * Exported for the focused provider smoke; consumers should subscribe through
  * subscribeToOpenCodeEvents instead.
  */
-export function enqueueOpenCodeHarnessEvent(
-  queue: OpenCodeHarnessQueuedEvent[],
-  event: OpenCodeEvent,
-  directoryKey = '',
-): boolean {
+export function enqueueOpenCodeHarnessEvent(queue: OpenCodeHarnessQueuedEvent[], event: OpenCodeEvent, directoryKey = ''): boolean {
   const key = coalesceKey(event, directoryKey)
   const previous = queue[queue.length - 1]
   if (key && previous?.key === key) {
@@ -456,9 +440,7 @@ class OpenCodeHarness {
           return
         }
       } catch (error) {
-        const unsupportedGlobal = connection.directoryKey === GLOBAL_CONNECTION_KEY
-          && !receivedAny
-          && this.isUnsupportedGlobalStreamError(error)
+        const unsupportedGlobal = connection.directoryKey === GLOBAL_CONNECTION_KEY && !receivedAny && this.isUnsupportedGlobalStreamError(error)
         if (unsupportedGlobal) {
           this.fallbackToDirectoryStreams(connection)
         }
@@ -478,9 +460,7 @@ class OpenCodeHarness {
       if (receivedAny) failures = 0
       else failures = Math.min(failures + 1, 6)
 
-      const backoff = receivedAny
-        ? RECONNECT_DELAY_MS
-        : Math.min(RECONNECT_DELAY_MS * 2 ** failures, 30_000)
+      const backoff = receivedAny ? RECONNECT_DELAY_MS : Math.min(RECONNECT_DELAY_MS * 2 ** failures, 30_000)
       await this.wait(backoff)
     }
   }
@@ -591,11 +571,13 @@ class OpenCodeHarness {
         if (!lookup) {
           lookup = (async () => {
             const client = await getOpenCodeClient()
-            const session = this.responseData<{ id?: string; parentID?: string }>(await client.session.get({
-              responseStyle: 'data',
-              throwOnError: true,
-              path: { id: lookupId },
-            }))
+            const session = this.responseData<{ id?: string; parentID?: string }>(
+              await client.session.get({
+                responseStyle: 'data',
+                throwOnError: true,
+                path: { id: lookupId },
+              }),
+            )
             // A lookup that returns another session's record says nothing.
             if (session?.id === lookupId) this.sessionParents.set(lookupId, session.parentID || null)
           })().finally(() => this.parentLookups.delete(lookupId))
@@ -654,16 +636,19 @@ class OpenCodeHarness {
 
   private bumpTranscriptVersion(event: OpenCodeEvent): void {
     const record = event as unknown as { type: string }
-    if (![
-      'message.updated',
-      'message.removed',
-      'message.part.updated',
-      'message.part.delta',
-      'message.part.removed',
-      'session.compacted',
-      'session.updated',
-      'session.deleted',
-    ].includes(record.type)) return
+    if (
+      ![
+        'message.updated',
+        'message.removed',
+        'message.part.updated',
+        'message.part.delta',
+        'message.part.removed',
+        'session.compacted',
+        'session.updated',
+        'session.deleted',
+      ].includes(record.type)
+    )
+      return
     const sessionId = eventSessionId(event)
     if (!sessionId) return
     this.transcriptVersions.set(sessionId, (this.transcriptVersions.get(sessionId) ?? 0) + 1)
@@ -671,17 +656,20 @@ class OpenCodeHarness {
 
   private bumpSnapshotVersion(event: OpenCodeEvent, target = eventSessionId(event)): void {
     const record = event as unknown as { type: string }
-    if (![
-      'session.status',
-      'session.idle',
-      'todo.updated',
-      'permission.updated',
-      'permission.replied',
-      'question.asked',
-      'question.replied',
-      'question.rejected',
-      'session.deleted',
-    ].includes(record.type)) return
+    if (
+      ![
+        'session.status',
+        'session.idle',
+        'todo.updated',
+        'permission.updated',
+        'permission.replied',
+        'question.asked',
+        'question.replied',
+        'question.rejected',
+        'session.deleted',
+      ].includes(record.type)
+    )
+      return
     if (!target) return
     this.snapshotVersions.set(target, (this.snapshotVersions.get(target) ?? 0) + 1)
   }
@@ -697,20 +685,26 @@ class OpenCodeHarness {
       const query = directory ? { directory } : undefined
       const [statusesResult, todosResult, permissionsResult, questionsResult] = await Promise.all([
         client.session.status({ responseStyle: 'data', throwOnError: true, query }).catch(() => null),
-        client.session.todo({
-          responseStyle: 'data',
-          throwOnError: true,
-          path: { id: sessionId },
-          query,
-        }).catch(() => null),
-        clientV2.permission.list(directory ? { directory } : undefined, {
-          responseStyle: 'data',
-          throwOnError: true,
-        }).catch(() => null),
-        clientV2.question.list(directory ? { directory } : undefined, {
-          responseStyle: 'data',
-          throwOnError: true,
-        }).catch(() => null),
+        client.session
+          .todo({
+            responseStyle: 'data',
+            throwOnError: true,
+            path: { id: sessionId },
+            query,
+          })
+          .catch(() => null),
+        clientV2.permission
+          .list(directory ? { directory } : undefined, {
+            responseStyle: 'data',
+            throwOnError: true,
+          })
+          .catch(() => null),
+        clientV2.question
+          .list(directory ? { directory } : undefined, {
+            responseStyle: 'data',
+            throwOnError: true,
+          })
+          .catch(() => null),
       ])
 
       // A live state event won the race; it is newer than every bootstrap
@@ -739,7 +733,7 @@ class OpenCodeHarness {
         return normalized.type === 'permission.updated' ? [normalized.properties] : []
       })
       const snapshot: SessionSnapshot = {
-        status: statuses ? statuses[sessionId] ?? { type: 'idle' } : current.status,
+        status: statuses ? (statuses[sessionId] ?? { type: 'idle' }) : current.status,
         todos: todos ?? current.todos,
         permissions: permissions ?? current.permissions,
         questions: questions?.filter(belongs) ?? current.questions,
@@ -893,8 +887,8 @@ class OpenCodeHarness {
   private broadcast(event: OpenCodeEvent, directoryKey: string): void {
     const sessionId = eventSessionId(event)
     const dropFor = (subscriber: Subscriber): boolean =>
-      (!!subscriber.sessionId && !!sessionId && subscriber.sessionId !== sessionId)
-      || (!!directoryKey && directoryKey !== 'global' && subscriber.directoryKey !== directoryKey)
+      (!!subscriber.sessionId && !!sessionId && subscriber.sessionId !== sessionId) ||
+      (!!directoryKey && directoryKey !== 'global' && subscriber.directoryKey !== directoryKey)
 
     for (const subscriber of this.subscribers) {
       if (dropFor(subscriber)) continue
@@ -967,19 +961,31 @@ export function getOpenCodeProjectDiagnostics(directory: string | undefined): Pr
 // snapshot, so it is put to plugins once, and answered through the same
 // respondPermission action the cards use (which finds the asking child session).
 const pluginAskedPermissions = new Set<string>()
-function askOpenCodePluginsOnce(sessionId: string, permission: { id: string; type?: string; title?: string; pattern?: unknown; metadata?: Record<string, unknown> }): void {
+function askOpenCodePluginsOnce(
+  sessionId: string,
+  permission: { id: string; type?: string; title?: string; pattern?: unknown; metadata?: Record<string, unknown> },
+): void {
   if (pluginAskedPermissions.has(permission.id)) return
   pluginAskedPermissions.add(permission.id)
   if (pluginAskedPermissions.size > 500) pluginAskedPermissions.delete(pluginAskedPermissions.values().next().value!)
   void (async () => {
     const { askPluginsAboutPermission } = await import('./plugins/permissionBridge')
     const metadata = permission.metadata ?? {}
-    const patterns = Array.isArray(permission.pattern) ? permission.pattern.filter((entry): entry is string => typeof entry === 'string') : typeof permission.pattern === 'string' ? [permission.pattern] : []
+    const patterns = Array.isArray(permission.pattern)
+      ? permission.pattern.filter((entry): entry is string => typeof entry === 'string')
+      : typeof permission.pattern === 'string'
+        ? [permission.pattern]
+        : []
     // OpenCode 2 renamed `bash` to `shell` (sessions migrated from 1.x keep the old name), so both spell a command.
     const isShell = permission.type === 'bash' || permission.type === 'shell'
-    const command = typeof metadata.command === 'string' ? metadata.command
-      : typeof (metadata.input as { command?: unknown } | undefined)?.command === 'string' ? (metadata.input as { command: string }).command
-      : isShell && patterns.length ? patterns.join(' ') : undefined
+    const command =
+      typeof metadata.command === 'string'
+        ? metadata.command
+        : typeof (metadata.input as { command?: unknown } | undefined)?.command === 'string'
+          ? (metadata.input as { command: string }).command
+          : isShell && patterns.length
+            ? patterns.join(' ')
+            : undefined
     const decided = await askPluginsAboutPermission('opencode', sessionId, {
       toolName: isShell ? 'bash' : permission.type,
       kind: isShell ? 'command' : permission.type === 'edit' || permission.type === 'write' ? 'file' : permission.type === 'webfetch' ? 'network' : undefined,
@@ -990,6 +996,10 @@ function askOpenCodePluginsOnce(sessionId: string, permission: { id: string; typ
     })
     if (!decided) return
     const { runViewSessionAction } = await import('./sessionBackend')
-    await runViewSessionAction({ sessionId, provider: 'opencode', body: { action: 'respondPermission', permissionId: permission.id, response: decided.decision === 'allow' ? 'once' : 'reject' } })
+    await runViewSessionAction({
+      sessionId,
+      provider: 'opencode',
+      body: { action: 'respondPermission', permissionId: permission.id, response: decided.decision === 'allow' ? 'once' : 'reject' },
+    })
   })().catch((error) => console.error('[plugins] OpenCode permission decision failed:', error))
 }

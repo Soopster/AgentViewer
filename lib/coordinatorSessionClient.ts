@@ -6,7 +6,7 @@ import type { ExternalProtocolIdentity } from './agentProtocol'
 
 // Materialized beside a private binding, so installed/standalone builds do not
 // depend on a source-tree bin path. Credentials never enter the model prompt.
-const READ_ONLY_TOOL_NAMES = COORD_TOOL_SPECS.filter(spec => !('request_id' in spec.fields)).map(spec => spec.name)
+const READ_ONLY_TOOL_NAMES = COORD_TOOL_SPECS.filter((spec) => !('request_id' in spec.fields)).map((spec) => spec.name)
 const CLIENT_SOURCE = `import { readFile } from 'node:fs/promises';
 const [bindingPath, tool, json = '{}'] = process.argv.slice(2);
 try {

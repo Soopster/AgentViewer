@@ -22,20 +22,37 @@ assert.deepEqual(actionFromFlags({ provider: 'claude', session: 's1' }), { kind:
 const requests = []
 const server = createServer((req, res) => {
   let raw = ''
-  req.on('data', chunk => { raw += chunk })
+  req.on('data', (chunk) => {
+    raw += chunk
+  })
   req.on('end', () => {
     requests.push({ method: req.method, url: req.url, body: raw ? JSON.parse(raw) : null })
     res.writeHead(200, { 'content-type': 'application/json' })
     res.end(JSON.stringify({ schedules: [], ok: true }))
   })
 })
-await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
+await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
 const port = server.address().port
 const originalLog = console.log
 console.log = () => {}
 try {
   await runScheduleCli(['list', '--attach', String(port)])
-  await runScheduleCli(['add', 'check', 'the', 'build', '--every', '1h', '--session', 's1', '--provider', 'claude', '--overlap', 'queue', '--attach', String(port)])
+  await runScheduleCli([
+    'add',
+    'check',
+    'the',
+    'build',
+    '--every',
+    '1h',
+    '--session',
+    's1',
+    '--provider',
+    'claude',
+    '--overlap',
+    'queue',
+    '--attach',
+    String(port),
+  ])
   await runScheduleCli(['pause', 'abc', '--attach', String(port)])
   await runScheduleCli(['run', 'abc', '--attach', String(port)])
   await runScheduleCli(['rm', 'abc', '--attach', String(port)])
@@ -49,6 +66,10 @@ assert.equal(created.action, 'create')
 assert.equal(created.schedule.prompt, 'check the build')
 assert.deepEqual(created.schedule.trigger, { kind: 'every', amount: 1, unit: 'h' })
 assert.equal(created.schedule.overlap, 'queue')
-assert.deepEqual(requests.slice(2).map(r => r.body.action), ['pause', 'run-now', 'delete'], 'rm and run map to the route\'s verbs')
+assert.deepEqual(
+  requests.slice(2).map((r) => r.body.action),
+  ['pause', 'run-now', 'delete'],
+  "rm and run map to the route's verbs",
+)
 await assert.rejects(runScheduleCli(['wat']), /Unknown schedule verb/)
 console.log('scheduleCliSmoke ok')

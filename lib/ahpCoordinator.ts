@@ -21,14 +21,7 @@ import {
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
-import type {
-  ProtocolAgent,
-  ProtocolMessage,
-  ProtocolRun,
-  ProtocolRunSnapshot,
-  ProtocolRunStatus,
-  ProtocolTask,
-} from './agentProtocol'
+import type { ProtocolAgent, ProtocolMessage, ProtocolRun, ProtocolRunSnapshot, ProtocolRunStatus, ProtocolTask } from './agentProtocol'
 import type { AgentProvider } from './types'
 
 export const AHP_ROOT_CHANNEL = 'ahp-root://' as const
@@ -189,20 +182,17 @@ function chatSummary(run: ProtocolRun, agent: ProtocolAgent, leadAgent: Protocol
   // spawn_agent tool call (see agentSpawnTurn) — an AHP client renders them as
   // side chats under the lead instead of flat session-level siblings. The
   // toolCallId must match the one the lead's turn uses for the same agent.
-  const origin: ChatOrigin | undefined = agent.role !== 'lead' && leadAgent
-    ? { kind: 'tool', chat: coordinatorChatUri(run.id, leadAgent.id), toolCallId: spawnToolCallId(agent.id) } as ChatOrigin
-    : undefined
+  const origin: ChatOrigin | undefined =
+    agent.role !== 'lead' && leadAgent
+      ? ({ kind: 'tool', chat: coordinatorChatUri(run.id, leadAgent.id), toolCallId: spawnToolCallId(agent.id) } as ChatOrigin)
+      : undefined
   return {
     resource: coordinatorChatUri(run.id, agent.id),
     title: agent.role === 'lead' ? 'Lead' : agent.name,
     // Surface Coordinator liveness through AHP's standard status flags while
     // retaining workflow-specific detail in activity and namespaced metadata.
     status: agentStatus(agent),
-    activity: agent.taskId
-      ? `${agent.status}: ${agent.taskId}`
-      : agent.status === 'working'
-        ? 'Working'
-        : undefined,
+    activity: agent.taskId ? `${agent.status}: ${agent.taskId}` : agent.status === 'working' ? 'Working' : undefined,
     modifiedAt: agent.updatedAt,
     // Coordinator participants exchange work through the durable mailbox and
     // task tools. These AHP chats are projections, not agent prompt streams.
@@ -228,13 +218,15 @@ function agentSpawnTurn(run: ProtocolRun, agent: ProtocolAgent, task: ProtocolTa
     toolInput: spawnToolInput(run, agent, task),
     success: true,
     pastTenseMessage: `Spawned ${agent.name}`,
-    content: [{
-      type: AHP_TOOL_RESULT_CONTENT_TYPE_SUBAGENT,
-      resource: coordinatorChatUri(run.id, agent.id),
-      title: agent.name,
-      agentName: agent.provider,
-      description: task?.title,
-    }],
+    content: [
+      {
+        type: AHP_TOOL_RESULT_CONTENT_TYPE_SUBAGENT,
+        resource: coordinatorChatUri(run.id, agent.id),
+        title: agent.name,
+        agentName: agent.provider,
+        description: task?.title,
+      },
+    ],
   }
   return {
     id: `spawn-turn:${agent.id}`,
@@ -321,15 +313,21 @@ export function coordinatorSessionSummary(run: ProtocolRun, agents: ProtocolAgen
 export function coordinatorSessionState(snapshot: ProtocolRunSnapshot): SessionState {
   const lead = snapshot.agents.find((agent) => agent.role === 'lead')
   const chats = snapshot.agents.map((agent) => chatSummary(snapshot.run, agent, lead))
-  const activeClients = snapshot.agents.flatMap((agent) => agent.capabilities?.ahpClientId ? [{
-    clientId: agent.capabilities.ahpClientId,
-    displayName: agent.name,
-    tools: (agent.capabilities.tools ?? []).map((name) => ({
-      name,
-      description: `Tool published by ${agent.name}`,
-      inputSchema: { type: 'object' },
-    })),
-  }] : [])
+  const activeClients = snapshot.agents.flatMap((agent) =>
+    agent.capabilities?.ahpClientId
+      ? [
+          {
+            clientId: agent.capabilities.ahpClientId,
+            displayName: agent.name,
+            tools: (agent.capabilities.tools ?? []).map((name) => ({
+              name,
+              description: `Tool published by ${agent.name}`,
+              inputSchema: { type: 'object' },
+            })),
+          },
+        ]
+      : [],
+  )
   const workingDirectories = sessionWorkingDirectories(snapshot.run, snapshot.agents)
   return {
     provider: snapshot.run.provider,
@@ -351,10 +349,7 @@ export function coordinatorSessionState(snapshot: ProtocolRunSnapshot): SessionS
   } as SessionState
 }
 
-export function coordinatorChatState(
-  snapshot: ProtocolRunSnapshot,
-  agent: ProtocolAgent,
-): ChatState {
+export function coordinatorChatState(snapshot: ProtocolRunSnapshot, agent: ProtocolAgent): ChatState {
   const lead = snapshot.agents.find((candidate) => candidate.role === 'lead')
   const summary = chatSummary(snapshot.run, agent, lead)
   const mailboxTurns = snapshot.messages
@@ -364,11 +359,18 @@ export function coordinatorChatState(
   // The lead's chat additionally carries one synthetic spawn_agent turn per
   // teammate, interleaved chronologically with its mailbox turns, so the
   // side-chat edges declared in chatSummary() resolve to a real tool call.
-  const spawnTurns = agent.role === 'lead'
-    ? snapshot.agents
-      .filter((candidate) => candidate.id !== agent.id)
-      .map((candidate) => agentSpawnTurn(snapshot.run, candidate, snapshot.tasks.find((task) => task.id === candidate.taskId)))
-    : []
+  const spawnTurns =
+    agent.role === 'lead'
+      ? snapshot.agents
+          .filter((candidate) => candidate.id !== agent.id)
+          .map((candidate) =>
+            agentSpawnTurn(
+              snapshot.run,
+              candidate,
+              snapshot.tasks.find((task) => task.id === candidate.taskId),
+            ),
+          )
+      : []
   const turns = [...mailboxTurns, ...spawnTurns].sort((a, b) => (a.startedAt ?? '').localeCompare(b.startedAt ?? ''))
   return {
     ...summary,
@@ -386,30 +388,26 @@ export function coordinatorChatState(
 }
 
 export function coordinatorRootState(activeSessions: number): RootState {
-  const agents: AgentInfo[] = PROVIDERS.map(({ provider, displayName }) => ({
-    provider,
-    displayName,
-    description: `Run ${displayName} in a Brumby multi-agent Coordinator session.`,
-    models: [],
-    // The run's baseCwd (workingDirectories[0]) is fixed for the run's
-    // lifetime — teammates get additional worktree directories, never a
-    // replacement for the primary — so immutablePrimary applies.
-    capabilities: { multipleWorkingDirectories: { immutablePrimary: true } },
-  } as AgentInfo))
+  const agents: AgentInfo[] = PROVIDERS.map(
+    ({ provider, displayName }) =>
+      ({
+        provider,
+        displayName,
+        description: `Run ${displayName} in a Brumby multi-agent Coordinator session.`,
+        models: [],
+        // The run's baseCwd (workingDirectories[0]) is fixed for the run's
+        // lifetime — teammates get additional worktree directories, never a
+        // replacement for the primary — so immutablePrimary applies.
+        capabilities: { multipleWorkingDirectories: { immutablePrimary: true } },
+      }) as AgentInfo,
+  )
   return {
     agents,
     activeSessions,
     _meta: {
       [AHP_COORDINATOR_META_KEY]: {
         version: AHP_COORDINATOR_META_VERSION,
-        workflowFeatures: [
-          'task-board',
-          'dependencies',
-          'path-locks',
-          'durable-mailbox',
-          'plan-approval',
-          'completion-gates',
-        ],
+        workflowFeatures: ['task-board', 'dependencies', 'path-locks', 'durable-mailbox', 'plan-approval', 'completion-gates'],
       },
     },
   }
@@ -437,9 +435,7 @@ export function coordinatorSnapshotForChannel(
   if (chat) {
     const snapshot = snapshots.get(chat.runId)
     const agent = snapshot?.agents.find((candidate) => candidate.id === chat.agentId)
-    return snapshot && agent
-      ? { resource: channel, state: coordinatorChatState(snapshot, agent), fromSeq }
-      : null
+    return snapshot && agent ? { resource: channel, state: coordinatorChatState(snapshot, agent), fromSeq } : null
   }
   return null
 }

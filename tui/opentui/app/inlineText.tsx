@@ -48,7 +48,7 @@ export function inlineSegmentPressProps(segments: readonly InlineTextSegment[], 
       if (event.button !== 0) return
       const index = inlineSegmentIndexAt(segments, width, event.x - this.x)
       const label = index === null ? undefined : segments[index]?.press
-      const key = typeof label === 'string' ? keyFromLabel(label) : label ?? null
+      const key = typeof label === 'string' ? keyFromLabel(label) : (label ?? null)
       if (!key) return
       event.stopPropagation?.()
       dispatchRootKey(key)
@@ -79,13 +79,14 @@ export function composerSendingHintSegments(value: string, theme: TuiThemePalett
     const key = match?.[1] ?? group
     const label = match?.[2]
     const normalized = group.toLowerCase()
-    const color = normalized.includes('cancel') || normalized.includes('interrupt')
-      ? theme.red
-      : normalized.includes('queue') || normalized.includes('background')
-        ? theme.amber
-        : normalized.includes('running') || normalized.includes('streaming') || normalized.includes('thinking') || normalized.includes('responding')
-          ? theme.green
-          : theme.cyan
+    const color =
+      normalized.includes('cancel') || normalized.includes('interrupt')
+        ? theme.red
+        : normalized.includes('queue') || normalized.includes('background')
+          ? theme.amber
+          : normalized.includes('running') || normalized.includes('streaming') || normalized.includes('thinking') || normalized.includes('responding')
+            ? theme.green
+            : theme.cyan
 
     if (!label) {
       segments.push({ text: group, fg: color })
@@ -139,9 +140,13 @@ export function wrapLivePreviewTail(value: string, width: number, maxLines: numb
 
   return wrapped.slice(-maxLines)
 }
-function emitSegments(segments: readonly InlineTextSegment[], width: number, padFg: string,
+function emitSegments(
+  segments: readonly InlineTextSegment[],
+  width: number,
+  padFg: string,
   emit: (key: number | string, text: string, fg: string, bg?: string, attributes?: number) => void,
-  hover?: { index: number; bg: string } | null) {
+  hover?: { index: number; bg: string } | null,
+) {
   let remaining = width
   for (let i = 0; i < segments.length; i += 1) {
     if (remaining <= 0) break
@@ -169,11 +174,26 @@ function emitSegments(segments: readonly InlineTextSegment[], width: number, pad
   }
 }
 
-export function renderInlineTextSegments(segments: InlineTextSegment[], width: number, padFg: string, hover?: { index: number; bg: string}  | null): React.ReactNode[] {
+export function renderInlineTextSegments(
+  segments: InlineTextSegment[],
+  width: number,
+  padFg: string,
+  hover?: { index: number; bg: string } | null,
+): React.ReactNode[] {
   const out: React.ReactNode[] = []
-  emitSegments(segments, width, padFg, (key, text, fg, bg, attributes) => {
-    out.push(<span key={key} fg={fg} bg={bg} attributes={attributes}>{text}</span>)
-  }, hover)
+  emitSegments(
+    segments,
+    width,
+    padFg,
+    (key, text, fg, bg, attributes) => {
+      out.push(
+        <span key={key} fg={fg} bg={bg} attributes={attributes}>
+          {text}
+        </span>,
+      )
+    },
+    hover,
+  )
   return out
 }
 
@@ -204,14 +224,24 @@ export function transcriptRowBuffer(rows: readonly InlineTextSegment[][], width:
  * A status row that shows the draft's length. It subscribes to the draft itself, so typing
  * repaints these spans without re-rendering the root.
  */
-export function DraftLengthSpans({ draft, build, width, padFg, hover }: {
+export function DraftLengthSpans({
+  draft,
+  build,
+  width,
+  padFg,
+  hover,
+}: {
   draft: QuietWorkspaceState
   build: (draftLength: number) => InlineTextSegment[]
   width: number
   padFg: string
-  hover?: { index: number; bg: string}  | null
+  hover?: { index: number; bg: string } | null
 }) {
-  const length = useSyncExternalStore(draft.subscribe, () => draft.read().length, () => draft.read().length)
+  const length = useSyncExternalStore(
+    draft.subscribe,
+    () => draft.read().length,
+    () => draft.read().length,
+  )
   return <>{renderInlineTextSegments(build(length), width, padFg, hover)}</>
 }
 // `code` and **bold** are the only spans the native CLIs surface in prose, and
@@ -230,7 +260,7 @@ function hasInlineMarkdown(text: string): boolean {
 export function hasInlineSpans(text: string): boolean {
   return hasInlineMarkdown(text) || hasTuiLinkTarget(text)
 }
-type InlineMarkdownToken = { text: string; kind: 'plain' | 'code' | 'bold'; url?: string} 
+type InlineMarkdownToken = { text: string; kind: 'plain' | 'code' | 'bold'; url?: string }
 // Split one line of prose into plain / `code` / **bold** runs. Markers are
 // stripped; anything unmatched stays plain. Shared by the wrapping and
 // width-clamped renderers below so every view parses markdown identically.
@@ -257,11 +287,11 @@ function parseInlineMarkdownTokens(text: string): InlineMarkdownToken[] {
 function parseInlineSpanTokens(text: string, linkCwd: string | undefined): InlineMarkdownToken[] {
   const tokens = parseInlineMarkdownTokens(text)
   if (!hasTuiLinkTarget(text)) return tokens
-  return tokens.flatMap((token) => parseTuiLineTokens(token.text, linkCwd).map((run) => (
-    run.kind === 'link'
-      ? { text: run.text, kind: token.kind, url: run.url }
-      : { text: run.text, kind: token.kind }
-  )))
+  return tokens.flatMap((token) =>
+    parseTuiLineTokens(token.text, linkCwd).map((run) =>
+      run.kind === 'link' ? { text: run.text, kind: token.kind, url: run.url } : { text: run.text, kind: token.kind },
+    ),
+  )
 }
 function inlineMarkdownTokenFg(token: InlineMarkdownToken, theme: TuiThemePalette, baseFg: string): string {
   // A link keeps whatever color its markdown token had — recoloring it would
@@ -280,45 +310,38 @@ function inlineMarkdownTokenAttrs(token: InlineMarkdownToken): number | undefine
 // A plain string can go straight to the text buffer without tokenization.
 export function paragraphContent(text: string, theme: TuiThemePalette, fg: string) {
   if (!hasInlineMarkdown(text)) return text
-  return new StyledText(parseInlineMarkdownTokens(text).map(token => ({
-    __isChunk: true as const, text: token.text,
-    fg: bufferColor(inlineMarkdownTokenFg(token, theme, fg)),
-    attributes: inlineMarkdownTokenAttrs(token),
-  })))
+  return new StyledText(
+    parseInlineMarkdownTokens(text).map((token) => ({
+      __isChunk: true as const,
+      text: token.text,
+      fg: bufferColor(inlineMarkdownTokenFg(token, theme, fg)),
+      attributes: inlineMarkdownTokenAttrs(token),
+    })),
+  )
 }
 
 // `<a href>` is what paints a link id into the cell attributes, which is the
 // only thing `renderer.getLinkAt(x, y)` can read back — a styled <span> with the
 // same text is not clickable. So the element choice here IS the feature.
-function inlineSpanElement(
-  token: InlineMarkdownToken,
-  key: string,
-  fg: string,
-  attributes: number | undefined,
-  text: string
-): React.ReactNode {
-  return token.url
-    ? <a key={key} href={token.url} fg={fg} attributes={attributes}>{text}</a>
-    : <span key={key} fg={fg} attributes={attributes}>{text}</span>
+function inlineSpanElement(token: InlineMarkdownToken, key: string, fg: string, attributes: number | undefined, text: string): React.ReactNode {
+  return token.url ? (
+    <a key={key} href={token.url} fg={fg} attributes={attributes}>
+      {text}
+    </a>
+  ) : (
+    <span key={key} fg={fg} attributes={attributes}>
+      {text}
+    </span>
+  )
 }
 // Wrapping context (Stream view, wrapMode="word"): emit sibling <span>s so
 // **bold**/`code` render like the native CLIs while the parent <text> keeps
 // flowing/wrapping the assembled StyledText — width stays the caller's job.
 
-export function renderInlineMarkdownSpans(
-  text: string,
-  theme: TuiThemePalette,
-  baseFg: string,
-  keyPrefix: string,
-  linkCwd?: string
-): React.ReactNode[] {
-  return parseInlineSpanTokens(text, linkCwd).map((token, index) => inlineSpanElement(
-    token,
-    `${keyPrefix}:${index}`,
-    inlineMarkdownTokenFg(token, theme, baseFg),
-    inlineMarkdownTokenAttrs(token),
-    token.text
-  ))
+export function renderInlineMarkdownSpans(text: string, theme: TuiThemePalette, baseFg: string, keyPrefix: string, linkCwd?: string): React.ReactNode[] {
+  return parseInlineSpanTokens(text, linkCwd).map((token, index) =>
+    inlineSpanElement(token, `${keyPrefix}:${index}`, inlineMarkdownTokenFg(token, theme, baseFg), inlineMarkdownTokenAttrs(token), token.text),
+  )
 }
 // Width-clamped context (reader/agent cards, wrapMode="none" on pre-wrapped
 // lines): same styling, but clip to `width` the way fitText would so the
@@ -329,7 +352,8 @@ export function renderInlineMarkdownClipped(
   baseFg: string,
   width: number,
   keyPrefix: string,
-  linkCwd?: string): React.ReactNode[] {
+  linkCwd?: string,
+): React.ReactNode[] {
   if (width <= 0) return []
   const out: React.ReactNode[] = []
   let remaining = width
@@ -339,13 +363,7 @@ export function renderInlineMarkdownClipped(
     const token = tokens[i]
     const clipped = clipText(token.text, remaining)
     if (!clipped) continue
-    out.push(inlineSpanElement(
-      token,
-      `${keyPrefix}:${i}`,
-      inlineMarkdownTokenFg(token, theme, baseFg),
-      inlineMarkdownTokenAttrs(token),
-      clipped
-    ))
+    out.push(inlineSpanElement(token, `${keyPrefix}:${i}`, inlineMarkdownTokenFg(token, theme, baseFg), inlineMarkdownTokenAttrs(token), clipped))
     remaining -= clipped.length
   }
   return out
@@ -353,7 +371,11 @@ export function renderInlineMarkdownClipped(
 export const LIVE_PREVIEW_HEIGHT = 6
 export const LIVE_PREVIEW_BODY_LINES = LIVE_PREVIEW_HEIGHT - 2
 export function LivePreviewCard({
-  title, lines, accentColor, bodyColor, theme,
+  title,
+  lines,
+  accentColor,
+  bodyColor,
+  theme,
 }: {
   title: string
   lines: string[]

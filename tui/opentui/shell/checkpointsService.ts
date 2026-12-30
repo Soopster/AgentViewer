@@ -2,8 +2,17 @@
 // the contract the Web serves over /api/checkpoints.
 import type { PluginCheckpointsService } from '../../../lib/plugins/checkpoints'
 import {
-  commitTuiAllChanges, createTuiReviewPullRequest, deleteTuiUntrackedFile, listTuiCheckpoints, listTuiWorkingDiff,
-  readTuiCheckpointChanges, readTuiCheckpointDiff, readTuiFileHistory, rejectTuiWorkingHunk, restoreTuiCheckpoint, revertTuiFileHistoryHunk,
+  commitTuiAllChanges,
+  createTuiReviewPullRequest,
+  deleteTuiUntrackedFile,
+  listTuiCheckpoints,
+  listTuiWorkingDiff,
+  readTuiCheckpointChanges,
+  readTuiCheckpointDiff,
+  readTuiFileHistory,
+  rejectTuiWorkingHunk,
+  restoreTuiCheckpoint,
+  revertTuiFileHistoryHunk,
 } from '../../../lib/tui/service'
 import { findRepoRoot } from '../../../lib/worktreeTasks'
 

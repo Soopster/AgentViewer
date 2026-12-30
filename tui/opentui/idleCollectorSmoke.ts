@@ -4,12 +4,24 @@ import assert from 'node:assert/strict'
 import { createIdleCollector } from './isolateMemory'
 
 const MB = 1024 * 1024
-const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 let heap = 0
 let collections = 0
-const collector = createIdleCollector(20, { laterMs: 120, soonBytes: 32 * MB }, () => { collections++; heap = 0 }, () => heap)
+const collector = createIdleCollector(
+  20,
+  { laterMs: 120, soonBytes: 32 * MB },
+  () => {
+    collections++
+    heap = 0
+  },
+  () => heap,
+)
 
-for (let session = 0; session < 5; session++) { heap += 5 * MB; collector.worked(); await wait(40) }
+for (let session = 0; session < 5; session++) {
+  heap += 5 * MB
+  collector.worked()
+  await wait(40)
+}
 assert.equal(collections, 0, 'collected between two sessions')
 await wait(150)
 assert.equal(collections, 1, 'what browsing left behind was never collected')

@@ -12,13 +12,9 @@ export function sessionMessageWindowKey(message: SessionMessage): string {
 export function sessionMessageWindowSignature(message: SessionMessage): string {
   const cached = signatureCache.get(message)
   if (cached !== undefined) return cached
-  const signature = [
-    message.type,
-    message.timestamp ?? '',
-    message.origin?.kind ?? '',
-    message.turnId ?? '',
-    compactStableFingerprint(message.message),
-  ].join('|')
+  const signature = [message.type, message.timestamp ?? '', message.origin?.kind ?? '', message.turnId ?? '', compactStableFingerprint(message.message)].join(
+    '|',
+  )
   signatureCache.set(message, signature)
   return signature
 }
@@ -87,10 +83,7 @@ export function mergeOrderedSessionMessageWindow(
   for (let index = 0; index < incoming.length; index += 1) {
     const message = incoming[index]
     const prior = existingByKey.get(sessionMessageWindowKey(message))
-    merged[incomingStart - start + index] = prior
-      && sessionMessageWindowSignature(prior) === sessionMessageWindowSignature(message)
-      ? prior
-      : message
+    merged[incomingStart - start + index] = prior && sessionMessageWindowSignature(prior) === sessionMessageWindowSignature(message) ? prior : message
   }
 
   if (merged.some((message) => message === undefined)) return null

@@ -129,7 +129,8 @@ function modelOption(options: SessionConfigOption[]): Extract<SessionConfigOptio
 function modelStateOf(options: SessionConfigOption[]): AcpModelState | null {
   const option = modelOption(options)
   if (!option) return null
-  const models = option.options.flatMap((choice) => 'options' in choice ? choice.options : [choice])
+  const models = option.options
+    .flatMap((choice) => ('options' in choice ? choice.options : [choice]))
     .map((choice) => ({ value: choice.value, name: choice.name, ...(choice.description ? { description: choice.description } : {}) }))
   return { current: option.currentValue ?? null, models }
 }
@@ -142,7 +143,9 @@ const lastModelStateByAgent = new Map<string, AcpModelState>()
 /** Recursively lists live descendant pids of `pid` via pgrep (macOS/Linux only). */
 function collectDescendantPids(pid: number): number[] {
   try {
-    const out = execFileSync('pgrep', ['-P', String(pid)], { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim()
+    const out = execFileSync('pgrep', ['-P', String(pid)], { stdio: ['ignore', 'pipe', 'ignore'] })
+      .toString()
+      .trim()
     if (!out) return []
     const children = out.split('\n').map(Number).filter(Number.isFinite)
     return children.flatMap((childPid) => [childPid, ...collectDescendantPids(childPid)])
@@ -153,7 +156,9 @@ function collectDescendantPids(pid: number): number[] {
 
 function deferred(): { promise: Promise<void>; resolve: () => void } {
   let resolve!: () => void
-  const promise = new Promise<void>((r) => { resolve = r })
+  const promise = new Promise<void>((r) => {
+    resolve = r
+  })
   return { promise, resolve }
 }
 
@@ -176,18 +181,29 @@ function ruleApproval(sessionId: string, request: RequestPermissionRequest): Req
 async function pluginApproval(agentKind: AcpAgentKind, sessionId: string, request: RequestPermissionRequest): Promise<RequestPermissionResponse | null> {
   const { askPluginsAboutPermission } = await import('./plugins/permissionBridge')
   const call = request.toolCall as { title?: string | null; kind?: string | null; rawInput?: unknown; locations?: Array<{ path?: string }> | null }
-  const input = call.rawInput && typeof call.rawInput === 'object' && !Array.isArray(call.rawInput) ? call.rawInput as Record<string, unknown> : undefined
-  const kind = call.kind === 'execute' ? 'command' : call.kind === 'edit' || call.kind === 'delete' || call.kind === 'move' ? 'file' : call.kind === 'fetch' ? 'network' : 'tool'
+  const input = call.rawInput && typeof call.rawInput === 'object' && !Array.isArray(call.rawInput) ? (call.rawInput as Record<string, unknown>) : undefined
+  const kind =
+    call.kind === 'execute'
+      ? 'command'
+      : call.kind === 'edit' || call.kind === 'delete' || call.kind === 'move'
+        ? 'file'
+        : call.kind === 'fetch'
+          ? 'network'
+          : 'tool'
   const provider = agentKind === 'claude' ? 'claude-acp' : agentKind === 'codex' ? 'codex-acp' : 'acp'
   const decided = await askPluginsAboutPermission(provider, sessionId, {
     kind,
     ...(call.title ? { title: call.title, toolName: call.title } : {}),
     ...(input ? { input } : {}),
-    ...(typeof input?.command === 'string' ? { command: input.command } : Array.isArray(input?.command) ? { command: (input.command as unknown[]).join(' ') } : {}),
-    ...(call.locations?.length ? { paths: call.locations.flatMap(location => location.path ? [location.path] : []) } : {}),
+    ...(typeof input?.command === 'string'
+      ? { command: input.command }
+      : Array.isArray(input?.command)
+        ? { command: (input.command as unknown[]).join(' ') }
+        : {}),
+    ...(call.locations?.length ? { paths: call.locations.flatMap((location) => (location.path ? [location.path] : [])) } : {}),
   })
   if (!decided) return null
-  const option = request.options.find(entry => entry.kind === (decided.decision === 'allow' ? 'allow_once' : 'reject_once'))
+  const option = request.options.find((entry) => entry.kind === (decided.decision === 'allow' ? 'allow_once' : 'reject_once'))
   return option ? { outcome: { outcome: 'selected', optionId: option.optionId } } : null
 }
 
@@ -233,11 +249,7 @@ class AcpClientPool {
     }
   }
 
-  private reuseCompatibleEntry(
-    entry: AcpPoolEntry,
-    agentKind: AcpAgentKind,
-    cwd: string,
-  ): AcpPoolEntry | null {
+  private reuseCompatibleEntry(entry: AcpPoolEntry, agentKind: AcpAgentKind, cwd: string): AcpPoolEntry | null {
     if (!entry.alive) return null
     if (entry.agentKey === acpAgentKey(agentKind) && entry.cwd === cwd) {
       entry.lastActivityAt = Date.now()
@@ -245,10 +257,7 @@ class AcpClientPool {
       return entry
     }
     if (entry.inTurn) {
-      throw new Error(
-        `ACP session ${entry.sessionId} is active with ${entry.agentKind} in ${entry.cwd}; `
-        + `it cannot be reused as ${agentKind} in ${cwd}.`,
-      )
+      throw new Error(`ACP session ${entry.sessionId} is active with ${entry.agentKind} in ${entry.cwd}; ` + `it cannot be reused as ${agentKind} in ${cwd}.`)
     }
     this.terminate(entry, 'incompatible-acquire')
     return null
@@ -343,9 +352,13 @@ class AcpClientPool {
     }
 
     const clientApp = client({ name: 'brumby' })
-      .onRequest('session/request_permission', async (reqCtx) => ruleApproval(sessionId, reqCtx.params)
-        ?? await pluginApproval(agentKind, sessionId, reqCtx.params)
-        ?? queueClientRequest('session/request_permission', reqCtx.params))
+      .onRequest(
+        'session/request_permission',
+        async (reqCtx) =>
+          ruleApproval(sessionId, reqCtx.params) ??
+          (await pluginApproval(agentKind, sessionId, reqCtx.params)) ??
+          queueClientRequest('session/request_permission', reqCtx.params),
+      )
       .onRequest('elicitation/create', async (reqCtx) => queueClientRequest('elicitation/create', reqCtx.params))
       .onRequest('fs/read_text_file', async () => {
         throw new Error('brumby does not expose client-side filesystem access over ACP')
@@ -398,35 +411,35 @@ class AcpClientPool {
       await closedDeferred.promise
     })
 
-    void connectPromise.then(
-      () => {
-        if (!entryRef.current) {
-          rejectStarted(new Error(`ACP agent process for ${agentKind} exited before session/new completed`))
-        }
-      },
-      (err) => {
-        const detail = stderrTail.trim()
-        const failure = detail ? new Error(`${err instanceof Error ? err.message : String(err)}: ${detail}`) : err
-        acpRecentErrors.set(sessionId, failure instanceof Error ? failure.message : String(failure))
-        rejectStarted(failure)
+    void connectPromise
+      .then(
+        () => {
+          if (!entryRef.current) {
+            rejectStarted(new Error(`ACP agent process for ${agentKind} exited before session/new completed`))
+          }
+        },
+        (err) => {
+          const detail = stderrTail.trim()
+          const failure = detail ? new Error(`${err instanceof Error ? err.message : String(err)}: ${detail}`) : err
+          acpRecentErrors.set(sessionId, failure instanceof Error ? failure.message : String(failure))
+          rejectStarted(failure)
+          const entry = entryRef.current
+          if (entry) {
+            entry.alive = false
+            entry.lastError = failure instanceof Error ? failure.message : String(failure)
+            this.notifyActivity(entry)
+          }
+        },
+      )
+      .finally(() => {
+        this.cleanupChild(child)
         const entry = entryRef.current
-        if (entry) {
-          entry.alive = false
-          entry.lastError = failure instanceof Error ? failure.message : String(failure)
-          this.notifyActivity(entry)
-        }
-      },
-    ).finally(() => {
-      this.cleanupChild(child)
-      const entry = entryRef.current
-      if (entry && this.entries.get(sessionId) === entry) this.entries.delete(sessionId)
-    })
+        if (entry && this.entries.get(sessionId) === entry) this.entries.delete(sessionId)
+      })
 
     const startupTimer = setTimeout(() => {
       startupCancelled = true
-      const error = new Error(
-        `ACP ${agentKind} session startup produced no ready session within ${DEFAULT_PROVIDER_STARTUP_TIMEOUT_MS / 1000}s`,
-      )
+      const error = new Error(`ACP ${agentKind} session startup produced no ready session within ${DEFAULT_PROVIDER_STARTUP_TIMEOUT_MS / 1000}s`)
       rejectStarted(error)
       const entry = entryRef.current
       if (entry) this.terminate(entry, 'startup-timeout')
@@ -470,7 +483,7 @@ class AcpClientPool {
     } catch (err) {
       entry.alive = false
       const detail = entry.stderrTail.trim()
-      entry.lastError = detail ? `${err instanceof Error ? err.message : String(err)}: ${detail}` : (err instanceof Error ? err.message : String(err))
+      entry.lastError = detail ? `${err instanceof Error ? err.message : String(err)}: ${detail}` : err instanceof Error ? err.message : String(err)
       acpRecentErrors.set(entry.sessionId, entry.lastError)
       this.notifyActivity(entry)
       entry.closedDeferred.resolve()
@@ -482,12 +495,7 @@ class AcpClientPool {
     entry.activityWaiters.clear()
   }
 
-  async waitForActivity(
-    sessionId: string,
-    afterIndex: number,
-    timeoutMs: number,
-    signal?: AbortSignal,
-  ): Promise<void> {
+  async waitForActivity(sessionId: string, afterIndex: number, timeoutMs: number, signal?: AbortSignal): Promise<void> {
     const entry = this.entries.get(sessionId)
     if (!entry || !entry.alive || !entry.inTurn || entry.nextIndex - 1 > afterIndex || signal?.aborted) return
     await new Promise<void>((resolve) => {
@@ -517,7 +525,10 @@ class AcpClientPool {
     if (child.exitCode !== null || child.signalCode !== null) return
     const pid = child.pid
     if (typeof pid !== 'number') return
-    if (process.platform === 'win32') { killProcessTree(child, 'SIGKILL'); return }
+    if (process.platform === 'win32') {
+      killProcessTree(child, 'SIGKILL')
+      return
+    }
     // Both agents spawn their real worker in its own session, escaping this
     // process's group (the actual `claude` CLI for claude-agent-acp; codex
     // app-server's sandboxed exec helper for codex-acp) — a plain group
@@ -529,7 +540,11 @@ class AcpClientPool {
     // escalation window instead of a single snapshot-then-kill.
     const killTree = (sig: NodeJS.Signals) => {
       for (const descendantPid of collectDescendantPids(pid)) {
-        try { process.kill(descendantPid, sig) } catch { /* already exited */ }
+        try {
+          process.kill(descendantPid, sig)
+        } catch {
+          /* already exited */
+        }
       }
       killProcessTree(child, sig)
     }
@@ -679,9 +694,7 @@ class AcpClientPool {
     const wantKind = decision === 'always' ? 'allow_always' : decision === 'once' ? 'allow_once' : 'reject_once'
     const fallbackKind = decision === 'reject' ? 'reject_always' : 'allow_once'
     const option = request.options.find((o) => o.kind === wantKind) ?? request.options.find((o) => o.kind === fallbackKind)
-    const outcome: RequestPermissionResponse['outcome'] = option
-      ? { outcome: 'selected', optionId: option.optionId }
-      : { outcome: 'cancelled' }
+    const outcome: RequestPermissionResponse['outcome'] = option ? { outcome: 'selected', optionId: option.optionId } : { outcome: 'cancelled' }
     this.resolvePermission(sessionId, requestId, { outcome })
   }
 
@@ -727,7 +740,6 @@ class AcpClientPool {
   }
 }
 
-
 declare global {
   // ACP entries own subprocess groups, update pumps, and pending UI requests.
   // Preserve the pool across Next.js development reloads so a module refresh
@@ -767,12 +779,7 @@ export function readAcpMessagesSince(sessionId: string, offset: number): { messa
   return getPool().readSince(sessionId, offset)
 }
 
-export function waitForAcpActivity(
-  sessionId: string,
-  afterIndex: number,
-  timeoutMs: number,
-  signal?: AbortSignal,
-): Promise<void> {
+export function waitForAcpActivity(sessionId: string, afterIndex: number, timeoutMs: number, signal?: AbortSignal): Promise<void> {
   return getPool().waitForActivity(sessionId, afterIndex, timeoutMs, signal)
 }
 

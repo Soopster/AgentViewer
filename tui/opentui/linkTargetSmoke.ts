@@ -17,10 +17,8 @@ const CWD = '/repo'
 // expressed by passing undefined through a defaulted helper — it would silently
 // test the cwd case twice. Separate helpers keep the two distinguishable.
 const tokens = (text: string) => parseTuiLineTokens(text, CWD)
-const links = (text: string) =>
-  tokens(text).flatMap((token) => token.kind === 'link' ? [[token.text, token.url] as const] : [])
-const linksWithoutCwd = (text: string) =>
-  parseTuiLineTokens(text).flatMap((token) => token.kind === 'link' ? [[token.text, token.url] as const] : [])
+const links = (text: string) => tokens(text).flatMap((token) => (token.kind === 'link' ? [[token.text, token.url] as const] : []))
+const linksWithoutCwd = (text: string) => parseTuiLineTokens(text).flatMap((token) => (token.kind === 'link' ? [[token.text, token.url] as const] : []))
 
 // --- reassembly -----------------------------------------------------------
 // Every renderer clips these runs the way it would clip the raw string, so the
@@ -36,7 +34,9 @@ for (const line of [
   '[label](https://example.com/q) plus [other](./src/a.ts)',
   '/a /b/c src/d.ts',
 ]) {
-  const reassembled = tokens(line).map((token) => token.text).join('')
+  const reassembled = tokens(line)
+    .map((token) => token.text)
+    .join('')
   const expected = line.replace(/\[([^\]\n]+)\]\(([^)\s]+)\)/g, '$1')
   assert.equal(reassembled, expected, `tokens do not reassemble: ${JSON.stringify(line)}`)
 }
@@ -60,14 +60,7 @@ assert.deepEqual(links('[the docs](https://example.com/q) here'), [['the docs', 
 // --- what must NOT become a link ------------------------------------------
 // Prose with slashes is the single most common false positive, and the reason a
 // bare relative path needs a known extension rather than just a slash.
-for (const line of [
-  'use and/or as needed',
-  'w/ the other approach',
-  'a 50/50 split',
-  'either/or, his/her',
-  'run npm run build/test',
-  'TODO/FIXME markers',
-]) {
+for (const line of ['use and/or as needed', 'w/ the other approach', 'a 50/50 split', 'either/or, his/her', 'run npm run build/test', 'TODO/FIXME markers']) {
   assert.deepEqual(links(line), [], `prose linkified: ${JSON.stringify(line)}`)
 }
 // A directory is not a file the editor can open.
@@ -90,10 +83,7 @@ assert.equal(sentence.map((t) => t.text).join(''), 'read https://example.com/a.'
 assert.deepEqual(links('(see https://example.com/a)'), [['https://example.com/a', 'https://example.com/a']])
 // A URL carrying its own balanced parens keeps them — trimming on sight would
 // break every Wikipedia and MSDN link.
-assert.deepEqual(
-  links('https://en.wikipedia.org/wiki/Foo_(bar) ok'),
-  [['https://en.wikipedia.org/wiki/Foo_(bar)', 'https://en.wikipedia.org/wiki/Foo_(bar)']],
-)
+assert.deepEqual(links('https://en.wikipedia.org/wiki/Foo_(bar) ok'), [['https://en.wikipedia.org/wiki/Foo_(bar)', 'https://en.wikipedia.org/wiki/Foo_(bar)']])
 
 // --- the fast-path probe agrees with the tokenizer ------------------------
 // `hasTuiLinkTarget` is what lets the renderer skip tokenizing most lines, and a
@@ -115,12 +105,21 @@ for (const line of [
 ]) {
   // Markers are stripped only by the markdown branch, so a line the tokenizer
   // rewrote is a line it recognized — the probe had to have let it through.
-  const recognized = links(line).length > 0 || tokens(line).map((t) => t.text).join('') !== line
+  const recognized =
+    links(line).length > 0 ||
+    tokens(line)
+      .map((t) => t.text)
+      .join('') !== line
   if (recognized) assert.ok(hasTuiLinkTarget(line), `probe missed a real target: ${JSON.stringify(line)}`)
 }
 // And the markers really are stripped — the label is what the plain renderer
 // shows, so an unrecognized target must not leave raw markdown on screen.
-assert.equal(tokens('[mail me](mailto:a@b.c)').map((t) => t.text).join(''), 'mail me')
+assert.equal(
+  tokens('[mail me](mailto:a@b.c)')
+    .map((t) => t.text)
+    .join(''),
+  'mail me',
+)
 
 // --- round trip through the click handler's classifier --------------------
 // getLinkAt hands back the url string and nothing else, so this is the only
@@ -145,11 +144,20 @@ assert.deepEqual(parseTuiLineTokens(`[Open conversation](${codexLink})`), [{ kin
 assert.equal(parseTuiLinkTarget(`${codexLink}?redirect=1`), null)
 
 // A path may still start right after a `:line`, though that is inside a run of path characters.
-assert.deepEqual(links('/a/b.ts:12src/c.ts').map(([text]) => text), ['/a/b.ts:12', 'src/c.ts'])
+assert.deepEqual(
+  links('/a/b.ts:12src/c.ts').map(([text]) => text),
+  ['/a/b.ts:12', 'src/c.ts'],
+)
 // A long unbroken line costs one pass, not one from each of its characters: 200,000 took seconds.
 for (const unit of ['a', '-', '_a', 'a@b', 'deadbeef01', '[a ']) {
-  const line = unit.repeat(Math.ceil(200_000 / unit.length)), started = performance.now()
-  assert.equal(tokens(line).map((t) => t.text).join(''), line)
+  const line = unit.repeat(Math.ceil(200_000 / unit.length)),
+    started = performance.now()
+  assert.equal(
+    tokens(line)
+      .map((t) => t.text)
+      .join(''),
+    line,
+  )
   assert.ok(performance.now() - started < 1000, `${JSON.stringify(unit)} repeated is rescanned from every character`)
 }
 

@@ -19,13 +19,29 @@ const project = path.join(directory, 'project')
 for (const [file, text] of Object.entries({
   'a.ts': 'export class Order { place() { return validate(1) } }\nexport function validate(n: number) { return n }\n',
   'b.ts': 'import { validate } from "./a"\nexport function checkout() { return validate(2) }\nexport function again() { return validate(3) }\n',
-})) { mkdirSync(path.dirname(path.join(project, file)), { recursive: true }); writeFileSync(path.join(project, file), text) }
-execFileSync('git', ['init', '-q'], { cwd: project }); execFileSync('git', ['add', '-A'], { cwd: project })
+})) {
+  mkdirSync(path.dirname(path.join(project, file)), { recursive: true })
+  writeFileSync(path.join(project, file), text)
+}
+execFileSync('git', ['init', '-q'], { cwd: project })
+execFileSync('git', ['add', '-A'], { cwd: project })
 let browser: Browser | undefined
 let server: ReturnType<typeof createServer> | undefined
 try {
   const out = path.join(directory, 'bundle')
-  await build({ entryPoints: [path.join(repo, 'scripts/webCodeGraphBrowserFixture.tsx')], bundle: true, splitting: true, format: 'esm', outdir: out, entryNames: 'fixture', platform: 'browser', jsx: 'automatic', alias: { '@': repo }, define: { 'process.env.NODE_ENV': '"production"' }, logLevel: 'silent' })
+  await build({
+    entryPoints: [path.join(repo, 'scripts/webCodeGraphBrowserFixture.tsx')],
+    bundle: true,
+    splitting: true,
+    format: 'esm',
+    outdir: out,
+    entryNames: 'fixture',
+    platform: 'browser',
+    jsx: 'automatic',
+    alias: { '@': repo },
+    define: { 'process.env.NODE_ENV': '"production"' },
+    logLevel: 'silent',
+  })
   const route = await import('../app/api/code-graph/route')
   const settings = await import('../lib/plugins/settingsFile')
   void settings
@@ -34,21 +50,33 @@ try {
       const chunks: Buffer[] = []
       for await (const chunk of request) chunks.push(chunk as Buffer)
       const url = `http://localhost${request.url}`
-      const answer = request.method === 'POST' ? await route.POST(new Request(url, { method: 'POST', body: Buffer.concat(chunks).toString() })) : await route.GET(new Request(url))
-      response.statusCode = answer.status; response.setHeader('Content-Type', 'application/json'); response.end(await answer.text())
+      const answer =
+        request.method === 'POST'
+          ? await route.POST(new Request(url, { method: 'POST', body: Buffer.concat(chunks).toString() }))
+          : await route.GET(new Request(url))
+      response.statusCode = answer.status
+      response.setHeader('Content-Type', 'application/json')
+      response.end(await answer.text())
       return
     }
     const file = request.url === '/' || request.url?.startsWith('/?') ? null : path.join(out, path.basename((request.url ?? '').split('?')[0]!))
     response.setHeader('Content-Type', file ? 'text/javascript' : 'text/html')
-    response.end(file ? await readFile(file).catch(() => '') : '<!doctype html><div id="root" style="height:100vh"></div><script type="module" src="/fixture.js"></script>')
+    response.end(
+      file
+        ? await readFile(file).catch(() => '')
+        : '<!doctype html><div id="root" style="height:100vh"></div><script type="module" src="/fixture.js"></script>',
+    )
   })
-  await new Promise<void>((resolve, reject) => { server!.once('error', reject); server!.listen(0, '127.0.0.1', resolve) })
+  await new Promise<void>((resolve, reject) => {
+    server!.once('error', reject)
+    server!.listen(0, '127.0.0.1', resolve)
+  })
   const port = (server.address() as { port: number }).port
   const chrome = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
   browser = await chromium.launch({ headless: true, executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE ?? (existsSync(chrome) ? chrome : undefined) })
   const page = await browser.newPage({ viewport: { width: 1100, height: 760 } })
   const errors: string[] = []
-  page.on('pageerror', error => errors.push(error.message))
+  page.on('pageerror', (error) => errors.push(error.message))
   await page.goto(`http://127.0.0.1:${port}/?cwd=${encodeURIComponent(project)}`)
 
   // First open: nothing is indexed, then the status read syncs and reports the size.
@@ -56,7 +84,10 @@ try {
   await page.getByText('Biggest areas').waitFor()
   assert.ok(await page.getByText(/% of links resolved by scope/).count(), 'the trust line is shown')
   assert.ok(await page.getByText(/typescript/).count(), 'languages are listed')
-  await page.getByRole('cell', { name: /^validate/ }).first().waitFor()
+  await page
+    .getByRole('cell', { name: /^validate/ })
+    .first()
+    .waitFor()
   // Hot spots: validate has three callers (place, checkout, again), resolved by scope and through the import.
   await page.getByRole('button', { name: 'Hot spots' }).click()
   await page.getByRole('cell', { name: /^validate/ }).waitFor()
@@ -64,10 +95,13 @@ try {
   assert.match(await row.innerText(), /\b3\b/, 'three callers')
   // A symbol's report, then another report kind.
   await row.click()
-  await page.getByText(/function validate/).first().waitFor()
+  await page
+    .getByText(/function validate/)
+    .first()
+    .waitFor()
   await page.getByRole('button', { name: 'callers' }).click()
   await page.getByText(/Callers of validate \(3\)/).waitFor()
-  assert.ok(await page.getByText(/checkout/).count() && await page.getByText(/again/).count())
+  assert.ok((await page.getByText(/checkout/).count()) && (await page.getByText(/again/).count()))
   await page.getByRole('button', { name: '← Back' }).click()
   // Search.
   await page.getByRole('button', { name: 'Search' }).click()
@@ -75,7 +109,10 @@ try {
   await page.getByLabel('Search symbols').press('Enter')
   await page.getByRole('cell', { name: /validate/ }).waitFor()
   // Edit a file, then Sync picks it up through the route.
-  writeFileSync(path.join(project, 'a.ts'), 'export class Order { place() { return validate(1) } }\nexport function validate(n: number) { return n }\nexport function extra() {}\n')
+  writeFileSync(
+    path.join(project, 'a.ts'),
+    'export class Order { place() { return validate(1) } }\nexport function validate(n: number) { return n }\nexport function extra() {}\n',
+  )
   await page.getByRole('button', { name: 'Sync' }).click()
   await page.getByText('Syncing…').waitFor()
   await page.getByText('Syncing…').waitFor({ state: 'hidden', timeout: 15_000 })

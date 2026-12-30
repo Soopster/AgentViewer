@@ -7,8 +7,26 @@ import type { ArchiveRecord } from './types'
 const HOUR = 3_600_000
 const SLOT = 5 * 60_000
 
-type Totals = { agentMinutes: number; sessions: number; inputTokens: number; outputTokens: number; cacheReadTokens: number; cacheWriteTokens: number; costUsd: number; unpricedTokens: number }
-const empty = (): Totals => ({ agentMinutes: 0, sessions: 0, inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0, costUsd: 0, unpricedTokens: 0 })
+type Totals = {
+  agentMinutes: number
+  sessions: number
+  inputTokens: number
+  outputTokens: number
+  cacheReadTokens: number
+  cacheWriteTokens: number
+  costUsd: number
+  unpricedTokens: number
+}
+const empty = (): Totals => ({
+  agentMinutes: 0,
+  sessions: 0,
+  inputTokens: 0,
+  outputTokens: 0,
+  cacheReadTokens: 0,
+  cacheWriteTokens: 0,
+  costUsd: 0,
+  unpricedTokens: 0,
+})
 
 function hourDocument(records: readonly ArchiveRecord[], start: number) {
   const end = start + HOUR
@@ -33,7 +51,10 @@ function hourDocument(records: readonly ArchiveRecord[], start: number) {
     if (!minutes && !usage.length) continue
     const agent = group(groups.byAgent, record.provider)
     const project = group(groups.byProject, projectName(projectRoot(record.cwd)))
-    for (const total of [totals, agent, project]) { total.sessions += 1; total.agentMinutes += minutes }
+    for (const total of [totals, agent, project]) {
+      total.sessions += 1
+      total.agentMinutes += minutes
+    }
     for (const bucket of usage) {
       const model = group(groups.byModel, bucket.model)
       for (const total of [totals, agent, project, model]) {
@@ -48,9 +69,15 @@ function hourDocument(records: readonly ArchiveRecord[], start: number) {
   }
   const named = (map: Map<string, Totals>) => [...map].sort(([a], [b]) => a.localeCompare(b)).map(([name, value]) => ({ name, ...value }))
   const body = {
-    schemaVersion: 1, period: new Date(start).toISOString().slice(0, 13).replace('T', '-'),
-    hasData: totals.sessions > 0, totals, peakAgents: Math.max(...buckets.map((bucket) => bucket.agents)), buckets,
-    byModel: named(groups.byModel), byAgent: named(groups.byAgent), byProject: named(groups.byProject),
+    schemaVersion: 1,
+    period: new Date(start).toISOString().slice(0, 13).replace('T', '-'),
+    hasData: totals.sessions > 0,
+    totals,
+    peakAgents: Math.max(...buckets.map((bucket) => bucket.agents)),
+    buckets,
+    byModel: named(groups.byModel),
+    byAgent: named(groups.byAgent),
+    byProject: named(groups.byProject),
   }
   return { ...body, digest: `sha256:${createHash('sha256').update(JSON.stringify(body)).digest('hex')}` }
 }

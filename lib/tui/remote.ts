@@ -28,10 +28,7 @@ export function isRemoteAttached(): boolean {
 }
 
 /** Subscribe to daemon-side Coordinator ledger changes over SSE. */
-export function subscribeRemoteProtocolRunChanges(
-  onRunChanged: (runId: string) => void,
-  onReconnect: () => void,
-): (() => void) | null {
+export function subscribeRemoteProtocolRunChanges(onRunChanged: (runId: string) => void, onReconnect: () => void): (() => void) | null {
   const baseUrl = getAttachBaseUrl()
   if (!baseUrl) return null
   return subscribeProtocolRunChangesAt(baseUrl, {}, onRunChanged, onReconnect)
@@ -119,7 +116,7 @@ export async function readDaemonStatus(): Promise<DaemonStatus | null> {
   try {
     const response = await fetch(`${base}/api/version`, { headers: { Accept: 'application/json' } })
     if (!response.ok) return null
-    const payload = await response.json() as Partial<DaemonStatus>
+    const payload = (await response.json()) as Partial<DaemonStatus>
     if (payload?.name !== 'brumby' || typeof payload.protocol !== 'number' || !Array.isArray(payload.features)) return null
     return { name: 'brumby', version: String(payload.version ?? 'unknown'), protocol: payload.protocol, features: payload.features.map(String) }
   } catch {
@@ -130,14 +127,14 @@ export async function readDaemonStatus(): Promise<DaemonStatus | null> {
 /** JSON request against the daemon; throws with the daemon's error message. */
 export async function remoteJson<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await remoteResponse(path, init)
-  return await response.json().catch(() => null) as T
+  return (await response.json().catch(() => null)) as T
 }
 
 /** Keep the validator separate from the JSON. A 304 has no body to parse. */
 export async function remoteValidatedJson<T>(path: string, etag?: string, resume = false) {
   const response = await remoteResponse(path, etag ? { headers: { 'If-None-Match': etag, 'X-Tui-Resume': resume ? '1' : '0' } } : undefined, !!etag)
   if (response.status === 304) return null
-  return { value: await response.json() as T, etag: response.headers.get('x-tui-history') === '1' ? response.headers.get('etag') : null }
+  return { value: (await response.json()) as T, etag: response.headers.get('x-tui-history') === '1' ? response.headers.get('etag') : null }
 }
 
 async function remoteResponse(path: string, init?: RequestInit, conditional = false) {

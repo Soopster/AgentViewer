@@ -2,22 +2,33 @@
 import { WindowedRows } from '../../../tui/opentui/shell/sdk'
 import { KeyButton } from '../../../tui/opentui/shell/sdk'
 import { useCodeSeenGroups } from '../../../lib/comprehension/useCodeSeen'
-import { PopoverDetachButton, createScrollVelocityState, velocityScrollStep, tuiIcons, useTuiIcons, type TuiIcons, type TuiThemePalette, KeyHints } from '../../../tui/opentui/shell/sdk'
+import {
+  PopoverDetachButton,
+  createScrollVelocityState,
+  velocityScrollStep,
+  tuiIcons,
+  useTuiIcons,
+  type TuiIcons,
+  type TuiThemePalette,
+  KeyHints,
+} from '../../../tui/opentui/shell/sdk'
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useReview } from '../../../lib/review/useReview'
 import { localReviewTransport } from '../../../tui/opentui/shell/sdk'
 import { reviewRangeKey, type ReviewTarget } from '../../../lib/review/types'
-import { DiffCodeText, ReviewBoard, flattenHastLine, loadDiffHighlights, type ReviewBoardKey, type TuiFileHighlights, type TuiRenderSpan } from '../../../tui/opentui/shell/sdkDiff'
+import {
+  DiffCodeText,
+  ReviewBoard,
+  flattenHastLine,
+  loadDiffHighlights,
+  type ReviewBoardKey,
+  type TuiFileHighlights,
+  type TuiRenderSpan,
+} from '../../../tui/opentui/shell/sdkDiff'
 import { TextAttributes } from '@opentui/core'
 import type { MouseEvent, ScrollBoxRenderable, TextareaAction, TextareaRenderable } from '@opentui/core'
 import type { SelectedLineRange } from '@pierre/diffs'
-import {
-  fetchPullRequestWorkspace,
-  mutatePullRequest,
-  type PullRequestComment,
-  type PullRequestFile,
-  type PullRequestWorkspace,
-} from '../../../lib/githubPr'
+import { fetchPullRequestWorkspace, mutatePullRequest, type PullRequestComment, type PullRequestFile, type PullRequestWorkspace } from '../../../lib/githubPr'
 import { GuidePanel } from './GuidePanel'
 import { buildDiffCommentComposerPrompt } from '../../../lib/diffCommentComposer'
 import { readTuiDiffReviewState, tuiDiffReviewStorageKey, writeTuiDiffReviewState, type TuiDiffReviewNote } from '../../../lib/tuiDiffReviewState'
@@ -103,7 +114,12 @@ type DiffNote = {
 }
 
 const STATUS_LETTER: Record<string, string> = {
-  added: 'A', removed: 'D', modified: 'M', renamed: 'R', copied: 'C', changed: 'M',
+  added: 'A',
+  removed: 'D',
+  modified: 'M',
+  renamed: 'R',
+  copied: 'C',
+  changed: 'M',
 }
 
 function statusColor(theme: TuiThemePalette, status: string): string {
@@ -123,7 +139,10 @@ function questionPrompt(workspace: PullRequestWorkspace, question: string): stri
 function wrapText(text: string, width: number): string[] {
   const lines: string[] = []
   for (const raw of text.split('\n')) {
-    if (raw.length <= width) { lines.push(raw); continue }
+    if (raw.length <= width) {
+      lines.push(raw)
+      continue
+    }
     let rest = raw
     while (rest.length > width) {
       let cut = rest.lastIndexOf(' ', width)
@@ -170,12 +189,7 @@ function reviewRowSelectionPoints(row: ReviewDiffRow): DiffSelectionPoint[] {
   return points
 }
 
-function diffSelectionSpanFromRowRange(
-  files: PullRequestFile[],
-  rows: ReviewDiffRow[],
-  startIndex: number,
-  endIndex: number,
-): DiffSelectionSpan | null {
+function diffSelectionSpanFromRowRange(files: PullRequestFile[], rows: ReviewDiffRow[], startIndex: number, endIndex: number): DiffSelectionSpan | null {
   if (rows.length === 0) return null
   const lo = clampNumber(Math.min(startIndex, endIndex), 0, rows.length - 1)
   const hi = clampNumber(Math.max(startIndex, endIndex), 0, rows.length - 1)
@@ -208,12 +222,7 @@ function diffSelectionSpanFromRowRange(
   }
 }
 
-function diffSelectionSpanFromSelection(
-  path: string,
-  files: PullRequestFile[],
-  rows: ReviewDiffRow[],
-  selection: SelectedLineRange,
-): DiffSelectionSpan | null {
+function diffSelectionSpanFromSelection(path: string, files: PullRequestFile[], rows: ReviewDiffRow[], selection: SelectedLineRange): DiffSelectionSpan | null {
   const fileIndex = files.findIndex((file) => file.filename === path)
   if (fileIndex < 0) return null
   let startIndex = -1
@@ -296,7 +305,11 @@ function renderDiffSpans(spans: TuiRenderSpan[], defaultFg: string, maxWidth: nu
     const span = spans[i]!
     const text = span.text.length <= remaining ? span.text : `${span.text.slice(0, remaining - 1)}…`
     remaining -= text.length
-    elements.push(<span key={i} fg={span.fg ?? defaultFg}>{text}</span>)
+    elements.push(
+      <span key={i} fg={span.fg ?? defaultFg}>
+        {text}
+      </span>,
+    )
   }
   return elements
 }
@@ -343,13 +356,13 @@ function buildDiffLines(
       emittedCommentIds.add(comment.id)
       const anchorLine = comment.line ?? comment.originalLine
       const side = (comment.side ?? comment.originalSide) === 'LEFT' ? 'old' : 'new'
-      const location = anchorLine != null
-        ? `${fallback && comment.line == null ? 'outdated · ' : ''}${side} L${anchorLine}`
-        : fallback ? 'outside patch' : side
+      const location = anchorLine != null ? `${fallback && comment.line == null ? 'outdated · ' : ''}${side} L${anchorLine}` : fallback ? 'outside patch' : side
       lines.push({
-        kind: 'comment', commentPart: 'header',
+        kind: 'comment',
+        commentPart: 'header',
         text: `Review comment — ${comment.author} · ${location}`,
-        fileIndex, commentId: comment.id,
+        fileIndex,
+        commentId: comment.id,
       })
       const wrapped = wrapText(comment.body.trim() || '(empty comment)', Math.max(commentWidth - 4, 20))
       for (const text of wrapped) lines.push({ kind: 'comment', commentPart: 'body', text, fileIndex })
@@ -364,7 +377,8 @@ function buildDiffLines(
     const chevron = icons.nerd ? icons.tree(!isCollapsed) : isCollapsed ? '▸' : '▾'
     const commentCount = comments.filter((comment) => comment.path === file.filename).length
     lines.push({
-      kind: 'file', fileIndex,
+      kind: 'file',
+      fileIndex,
       text: `${chevron} ${icons.status(letter)} ${icons.file(file.filename)}${file.filename}${file.previousFilename ? ` (was ${file.previousFilename})` : ''}  +${file.additions} -${file.deletions}${commentCount ? `  ${icons.nerd ? icons.icon('session', '●') : '●'} ${commentCount}` : ''}`,
     })
     if (isCollapsed) return
@@ -384,7 +398,10 @@ function buildDiffLines(
     for (const raw of file.patch.split('\n')) {
       if (raw.startsWith('@@')) {
         const match = /^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@/.exec(raw)
-        if (match) { oldNo = Number(match[1]) - 1; newNo = Number(match[2]) - 1 }
+        if (match) {
+          oldNo = Number(match[1]) - 1
+          newNo = Number(match[2]) - 1
+        }
         lines.push({ kind: 'hunk', text: raw, fileIndex })
       } else if (raw.startsWith('+')) {
         newNo += 1
@@ -399,7 +416,8 @@ function buildDiffLines(
       } else if (raw.startsWith('\\')) {
         lines.push({ kind: 'meta', text: raw, fileIndex })
       } else {
-        oldNo += 1; newNo += 1
+        oldNo += 1
+        newNo += 1
         lines.push({ kind: 'ctx', text: raw.startsWith(' ') ? raw.slice(1) : raw, fileIndex, oldNo, newNo, addIdx: addSide, delIdx: delSide })
         addSide += 1
         delSide += 1
@@ -433,7 +451,10 @@ function buildTreeRows(files: PullRequestFile[], collapsedDirs: ReadonlySet<stri
     let node = root
     for (const part of parts.slice(0, -1)) {
       let next = node.dirs.get(part)
-      if (!next) { next = { dirs: new Map(), files: [] }; node.dirs.set(part, next) }
+      if (!next) {
+        next = { dirs: new Map(), files: [] }
+        node.dirs.set(part, next)
+      }
       node = next
     }
     node.files.push({ name: parts[parts.length - 1], fileIndex, file })
@@ -560,15 +581,27 @@ export function PullRequestPopover({
   const reviewStateHydratedRef = useRef<string | null>(null)
   const [scrollVelocityRef] = useState(() => ({ current: createScrollVelocityState() }))
 
-  const load = useCallback(async (number?: number) => {
-    setLoading(true); setError(null)
-    try {
-      setWorkspace(await fetchPullRequestWorkspace(repoCwd, number))
-      setScrollTop(0); setDiffCursor(0); setCollapsed(new Set()); setHighlights(null)
-    } catch (cause) { setError(cause instanceof Error ? cause.message : String(cause)) }
-    finally { setLoading(false) }
-  }, [repoCwd])
-  useEffect(() => { void load() }, [load])
+  const load = useCallback(
+    async (number?: number) => {
+      setLoading(true)
+      setError(null)
+      try {
+        setWorkspace(await fetchPullRequestWorkspace(repoCwd, number))
+        setScrollTop(0)
+        setDiffCursor(0)
+        setCollapsed(new Set())
+        setHighlights(null)
+      } catch (cause) {
+        setError(cause instanceof Error ? cause.message : String(cause))
+      } finally {
+        setLoading(false)
+      }
+    },
+    [repoCwd],
+  )
+  useEffect(() => {
+    void load()
+  }, [load])
 
   const pr = workspace?.selected ?? null
   const pullRequests = workspace?.pullRequests ?? []
@@ -576,13 +609,24 @@ export function PullRequestPopover({
   const reviewPatch = useMemo(() => pr?.files.map(filePatchText).join('\n'), [pr])
   const review = useReview(localReviewTransport, repoCwd, `pr:${pr?.number ?? 1}`, 'TUI PR', reviewPatch, !!pr)
   const diffNotes = useMemo(() => new Map([...review.notes].map(([key, note]) => [key, { ...note, path: note.filePath }])), [review.notes])
-  const setDiffNotes = useCallback((update: (notes: Map<string, DiffNote>) => Map<string, DiffNote>) => review.setNotes(previous => {
-    const next = update(new Map([...previous].map(([key, note]) => [key, { ...note, path: note.filePath }])))
-    return new Map([...next].map(([key, note]) => [key, { ...note, filePath: note.path }]))
-  }), [review.setNotes])
+  const setDiffNotes = useCallback(
+    (update: (notes: Map<string, DiffNote>) => Map<string, DiffNote>) =>
+      review.setNotes((previous) => {
+        const next = update(new Map([...previous].map(([key, note]) => [key, { ...note, path: note.filePath }])))
+        return new Map([...next].map(([key, note]) => [key, { ...note, filePath: note.path }]))
+      }),
+    [review.setNotes],
+  )
   const [guideOpen, setGuideOpen] = useState(false)
   const guideKeyRef = useRef<(key: Key) => void>(() => {})
-  const navigateReview = useCallback((target: ReviewTarget) => { setPane(2); setFocusSide('right'); setCollapsed(new Set()); setShowHunkHeaders(true); setReviewBoardOpen(false); setReviewTarget(target) }, [])
+  const navigateReview = useCallback((target: ReviewTarget) => {
+    setPane(2)
+    setFocusSide('right')
+    setCollapsed(new Set())
+    setShowHunkHeaders(true)
+    setReviewBoardOpen(false)
+    setReviewTarget(target)
+  }, [])
 
   useEffect(() => {
     if (!pr || reviewStateHydratedRef.current === reviewStateKey) return
@@ -594,16 +638,22 @@ export function PullRequestPopover({
     setHorizontalOffset(saved.preferences.horizontalOffset)
     setShowLineNumbers(saved.preferences.showLineNumbers)
     setShowHunkHeaders(saved.preferences.showHunkHeaders)
-
   }, [pr, reviewStateKey])
 
   useEffect(() => {
     if (!pr || reviewStateHydratedRef.current !== reviewStateKey) return
     const notes = readTuiDiffReviewState(reviewStateKey).notes
-    writeTuiDiffReviewState(reviewStateKey, { preferences: {
-      layoutMode: diffLayout, wrap: wrapDiffLines, tabWidth: diffTabWidth,
-      horizontalOffset, showLineNumbers, showHunkHeaders,
-    }, notes })
+    writeTuiDiffReviewState(reviewStateKey, {
+      preferences: {
+        layoutMode: diffLayout,
+        wrap: wrapDiffLines,
+        tabWidth: diffTabWidth,
+        horizontalOffset,
+        showLineNumbers,
+        showHunkHeaders,
+      },
+      notes,
+    })
   }, [diffLayout, diffTabWidth, horizontalOffset, pr, reviewStateKey, showHunkHeaders, showLineNumbers, wrapDiffLines])
 
   useEffect(() => {
@@ -634,8 +684,8 @@ export function PullRequestPopover({
   // it is at its floor the only honest answer is the remaining width.
   const rightW = Math.max(8, popW - leftW - dividerW - 2)
   const innerH = popH - 2
-  const bodyH = innerH - 1        // bottom action bar
-  const diffRows = Math.max(bodyH - 1, 4)  // top hint bar
+  const bodyH = innerH - 1 // bottom action bar
+  const diffRows = Math.max(bodyH - 1, 4) // top hint bar
   const gutterDigits = 4
 
   const { lines, maxLineNo } = useMemo(
@@ -662,17 +712,22 @@ export function PullRequestPopover({
   }, [review.navigation, composer, navigateReview])
   useEffect(() => {
     if (!reviewTarget || composer || collapsed.size) return
-    const hunk = review.state.document.hunks.find(item => item.id === reviewTarget.hunkId)
+    const hunk = review.state.document.hunks.find((item) => item.id === reviewTarget.hunkId)
     let seen = -1
-    const index = reviewRows.findIndex(row => {
+    const index = reviewRows.findIndex((row) => {
       if (pr?.files[row.fileIndex]?.filename !== reviewTarget.filePath) return false
       if (hunk && row.line?.kind === 'hunk') return ++seen === hunk.index
       if (hunk) return false
       if (!reviewTarget.range) return true
-      return reviewRowSelectionPoints(row).some(point => point.lineNumber === reviewTarget.range!.start && point.side === (reviewTarget.range!.side ?? 'additions'))
+      return reviewRowSelectionPoints(row).some(
+        (point) => point.lineNumber === reviewTarget.range!.start && point.side === (reviewTarget.range!.side ?? 'additions'),
+      )
     })
     if (index < 0) return
-    setDiffCursor(index); setScrollTop(index); setDiffSelectionAnchor(null); setReviewTarget(null)
+    setDiffCursor(index)
+    setScrollTop(index)
+    setDiffSelectionAnchor(null)
+    setReviewTarget(null)
     const nav = review.navigation
     if (nav && !nav.appliedAt) void review.mutate({ type: 'ack', viewId: review.viewId, navigationId: nav.id }).catch(() => {})
   }, [reviewTarget, reviewRows, composer, collapsed, pr, review.state.document, review.navigation, review.mutate, review.viewId])
@@ -714,9 +769,15 @@ export function PullRequestPopover({
     }
   }, [currentFileIndex, focusSide, treeRows])
 
-  useEffect(() => { treeRef.current?.scrollTo(Math.max(treeCursor - 4, 0)) }, [treeCursor])
-  useEffect(() => { discussionRef.current?.scrollTo(Math.max(discussionCursor - 2, 0)) }, [discussionCursor])
-  useEffect(() => { prListRef.current?.scrollTo(Math.max(prCursor - 2, 0)) }, [prCursor])
+  useEffect(() => {
+    treeRef.current?.scrollTo(Math.max(treeCursor - 4, 0))
+  }, [treeCursor])
+  useEffect(() => {
+    discussionRef.current?.scrollTo(Math.max(discussionCursor - 2, 0))
+  }, [discussionCursor])
+  useEffect(() => {
+    prListRef.current?.scrollTo(Math.max(prCursor - 2, 0))
+  }, [prCursor])
 
   const stats = useMemo(() => {
     if (!pr) return null
@@ -725,19 +786,25 @@ export function PullRequestPopover({
     return [...byStatus.entries()].map(([status, count]) => `${STATUS_LETTER[status] ?? 'M'}:${count}`).join(' ')
   }, [pr])
 
-  const discussionEntries = useMemo((): DiscussionEntry[] => pr ? [
-    ...pr.reviews.map((item) => ({
-      id: `review-${item.id}`,
-      label: `${item.author} [${item.state.toLowerCase().replaceAll('_', ' ')}] ${firstLine(item.body) || ''}`,
-    })),
-    ...pr.comments.map((item) => ({
-      id: `comment-${item.id}`,
-      comment: item,
-      label: item.path
-        ? `● ${item.author} ${item.path}:${item.line ?? item.originalLine ?? ''} ${firstLine(item.body)}`
-        : `${item.author}: ${firstLine(item.body)}`,
-    })),
-  ] : [], [pr])
+  const discussionEntries = useMemo(
+    (): DiscussionEntry[] =>
+      pr
+        ? [
+            ...pr.reviews.map((item) => ({
+              id: `review-${item.id}`,
+              label: `${item.author} [${item.state.toLowerCase().replaceAll('_', ' ')}] ${firstLine(item.body) || ''}`,
+            })),
+            ...pr.comments.map((item) => ({
+              id: `comment-${item.id}`,
+              comment: item,
+              label: item.path
+                ? `● ${item.author} ${item.path}:${item.line ?? item.originalLine ?? ''} ${firstLine(item.body)}`
+                : `${item.author}: ${firstLine(item.body)}`,
+            })),
+          ]
+        : [],
+    [pr],
+  )
 
   // ── Syntax highlights for the file under the cursor (lazy, debounced) ────
   const pierreAppearance: 'dark' | 'light' = useMemo(() => {
@@ -750,7 +817,10 @@ export function PullRequestPopover({
 
   useEffect(() => {
     const file = pr?.files[currentFileIndex]
-    if (!file?.patch) { setHighlights(null); return }
+    if (!file?.patch) {
+      setHighlights(null)
+      return
+    }
     let cancelled = false
     const timer = setTimeout(() => {
       void loadDiffHighlights(filePatchText(file), `pr:${pr!.number}:${file.filename}`, pierreAppearance).then((map) => {
@@ -759,51 +829,73 @@ export function PullRequestPopover({
         setHighlights(data ? { fileIndex: currentFileIndex, data } : null)
       })
     }, 160)
-    return () => { cancelled = true; clearTimeout(timer) }
+    return () => {
+      cancelled = true
+      clearTimeout(timer)
+    }
   }, [currentFileIndex, pierreAppearance, pr])
 
   // ── Cursor / scroll movement ──────────────────────────────────────────────
-  const moveCursorTo = useCallback((index: number, center = false) => {
-    const target = clampNumber(index, 0, Math.max(reviewRows.length - 1, 0))
-    setDiffCursor(target)
-    setScrollTop((top) => {
-      if (center) return clampNumber(target - 3, 0, maxScroll)
-      if (target < top) return target
-      if (target >= top + diffRows) return target - diffRows + 1
-      return top
-    })
-  }, [diffRows, maxScroll, reviewRows.length])
+  const moveCursorTo = useCallback(
+    (index: number, center = false) => {
+      const target = clampNumber(index, 0, Math.max(reviewRows.length - 1, 0))
+      setDiffCursor(target)
+      setScrollTop((top) => {
+        if (center) return clampNumber(target - 3, 0, maxScroll)
+        if (target < top) return target
+        if (target >= top + diffRows) return target - diffRows + 1
+        return top
+      })
+    },
+    [diffRows, maxScroll, reviewRows.length],
+  )
 
-  const jumpToFile = useCallback((fileIndex: number) => {
-    const targetFileIndex = clampNumber(fileIndex, 0, Math.max((pr?.files.length ?? 1) - 1, 0))
-    const target = reviewRows.findIndex((row) => row.fileIndex === targetFileIndex)
-    if (target >= 0) {
-      setDiffSelectionAnchor(null)
-      moveCursorTo(target)
-      setScrollTop(clampNumber(target, 0, maxScroll))
-    }
-  }, [maxScroll, moveCursorTo, pr?.files.length, reviewRows])
+  const jumpToFile = useCallback(
+    (fileIndex: number) => {
+      const targetFileIndex = clampNumber(fileIndex, 0, Math.max((pr?.files.length ?? 1) - 1, 0))
+      const target = reviewRows.findIndex((row) => row.fileIndex === targetFileIndex)
+      if (target >= 0) {
+        setDiffSelectionAnchor(null)
+        moveCursorTo(target)
+        setScrollTop(clampNumber(target, 0, maxScroll))
+      }
+    },
+    [maxScroll, moveCursorTo, pr?.files.length, reviewRows],
+  )
 
-  const jumpToComment = useCallback((comment: PullRequestComment) => {
-    if (!comment.path || (comment.line ?? comment.originalLine) == null) return
-    const fileIndex = (pr?.files ?? []).findIndex((file) => file.filename === comment.path)
-    if (fileIndex < 0) return
-    setPane(2)
-    setFocusSide('right')
-    const treeRow = treeRows.findIndex((row) => row.kind === 'file' && row.fileIndex === fileIndex)
-    if (treeRow >= 0) setTreeCursor(treeRow)
-    const target = reviewRows.findIndex((row) => row.line?.commentId === comment.id)
-    if (target >= 0) { moveCursorTo(target, true); return }
-    // Anchor lives in a collapsed file — expand it and finish once lines rebuild.
-    pendingCommentJumpRef.current = comment.id
-    setCollapsed((prev) => { const next = new Set(prev); next.delete(fileIndex); return next })
-  }, [moveCursorTo, pr, reviewRows, treeRows])
+  const jumpToComment = useCallback(
+    (comment: PullRequestComment) => {
+      if (!comment.path || (comment.line ?? comment.originalLine) == null) return
+      const fileIndex = (pr?.files ?? []).findIndex((file) => file.filename === comment.path)
+      if (fileIndex < 0) return
+      setPane(2)
+      setFocusSide('right')
+      const treeRow = treeRows.findIndex((row) => row.kind === 'file' && row.fileIndex === fileIndex)
+      if (treeRow >= 0) setTreeCursor(treeRow)
+      const target = reviewRows.findIndex((row) => row.line?.commentId === comment.id)
+      if (target >= 0) {
+        moveCursorTo(target, true)
+        return
+      }
+      // Anchor lives in a collapsed file — expand it and finish once lines rebuild.
+      pendingCommentJumpRef.current = comment.id
+      setCollapsed((prev) => {
+        const next = new Set(prev)
+        next.delete(fileIndex)
+        return next
+      })
+    },
+    [moveCursorTo, pr, reviewRows, treeRows],
+  )
 
   useEffect(() => {
     const id = pendingCommentJumpRef.current
     if (!id) return
     const target = reviewRows.findIndex((row) => row.line?.commentId === id)
-    if (target >= 0) { pendingCommentJumpRef.current = null; moveCursorTo(target, true) }
+    if (target >= 0) {
+      pendingCommentJumpRef.current = null
+      moveCursorTo(target, true)
+    }
   }, [moveCursorTo, reviewRows])
 
   const toggleFold = useCallback(() => {
@@ -814,61 +906,81 @@ export function PullRequestPopover({
       return next
     })
     const target = reviewRows.findIndex((row) => row.fileIndex === currentFileIndex)
-    if (target >= 0) { setDiffCursor(target); setScrollTop(clampNumber(target, 0, maxScroll)) }
+    if (target >= 0) {
+      setDiffCursor(target)
+      setScrollTop(clampNumber(target, 0, maxScroll))
+    }
   }, [currentFileIndex, maxScroll, reviewRows])
 
-  const jumpToHunk = useCallback((direction: 1 | -1) => {
-    if (reviewRows.length === 0) return
-    const isHunkTarget = (row: ReviewDiffRow) => row.line?.kind === 'hunk' || row.hunkBoundary === true
-    if (direction > 0) {
-      for (let index = clampedCursor + 1; index < reviewRows.length; index += 1) {
-        if (isHunkTarget(reviewRows[index]!)) { setDiffSelectionAnchor(null); moveCursorTo(index); return }
+  const jumpToHunk = useCallback(
+    (direction: 1 | -1) => {
+      if (reviewRows.length === 0) return
+      const isHunkTarget = (row: ReviewDiffRow) => row.line?.kind === 'hunk' || row.hunkBoundary === true
+      if (direction > 0) {
+        for (let index = clampedCursor + 1; index < reviewRows.length; index += 1) {
+          if (isHunkTarget(reviewRows[index]!)) {
+            setDiffSelectionAnchor(null)
+            moveCursorTo(index)
+            return
+          }
+        }
+        for (let index = 0; index <= clampedCursor; index += 1) {
+          if (isHunkTarget(reviewRows[index]!)) {
+            setDiffSelectionAnchor(null)
+            moveCursorTo(index)
+            return
+          }
+        }
+      } else {
+        for (let index = clampedCursor - 1; index >= 0; index -= 1) {
+          if (isHunkTarget(reviewRows[index]!)) {
+            setDiffSelectionAnchor(null)
+            moveCursorTo(index)
+            return
+          }
+        }
+        for (let index = reviewRows.length - 1; index >= clampedCursor; index -= 1) {
+          if (isHunkTarget(reviewRows[index]!)) {
+            setDiffSelectionAnchor(null)
+            moveCursorTo(index)
+            return
+          }
+        }
       }
-      for (let index = 0; index <= clampedCursor; index += 1) {
-        if (isHunkTarget(reviewRows[index]!)) { setDiffSelectionAnchor(null); moveCursorTo(index); return }
-      }
-    } else {
-      for (let index = clampedCursor - 1; index >= 0; index -= 1) {
-        if (isHunkTarget(reviewRows[index]!)) { setDiffSelectionAnchor(null); moveCursorTo(index); return }
-      }
-      for (let index = reviewRows.length - 1; index >= clampedCursor; index -= 1) {
-        if (isHunkTarget(reviewRows[index]!)) { setDiffSelectionAnchor(null); moveCursorTo(index); return }
-      }
-    }
-  }, [clampedCursor, moveCursorTo, reviewRows])
+    },
+    [clampedCursor, moveCursorTo, reviewRows],
+  )
 
   const selectedDiffSpan = useMemo(
-    () => diffSelectionSpanFromRowRange(
-      pr?.files ?? [],
-      reviewRows,
-      diffSelectionAnchor ?? clampedCursor,
-      clampedCursor,
-    ),
+    () => diffSelectionSpanFromRowRange(pr?.files ?? [], reviewRows, diffSelectionAnchor ?? clampedCursor, clampedCursor),
     [clampedCursor, diffSelectionAnchor, pr?.files, reviewRows],
   )
 
-  const openRangeComposer = useCallback((mode: 'inline' | 'note') => {
-    if (!selectedDiffSpan || !pr) return
-    const path = pr.files[selectedDiffSpan.fileIndex]?.filename
-    if (!path) return
-    setComposer({
-      mode,
-      path,
-      range: selectedDiffSpan.selection,
-      rowIndex: selectedDiffSpan.endIndex,
-      rowKey: selectedDiffSpan.key,
-      text: mode === 'note' ? diffNotes.get(selectedDiffSpan.key)?.text ?? '' : '',
-    })
-    const nextVisibleRows = Math.max(diffRows - 7, 1)
-    const nextMaxScroll = Math.max(reviewRows.length - nextVisibleRows, 0)
-    setScrollTop(clampNumber(selectedDiffSpan.endIndex - Math.max(nextVisibleRows - 2, 0), 0, nextMaxScroll))
-  }, [diffNotes, diffRows, pr, reviewRows.length, selectedDiffSpan])
+  const openRangeComposer = useCallback(
+    (mode: 'inline' | 'note') => {
+      if (!selectedDiffSpan || !pr) return
+      const path = pr.files[selectedDiffSpan.fileIndex]?.filename
+      if (!path) return
+      setComposer({
+        mode,
+        path,
+        range: selectedDiffSpan.selection,
+        rowIndex: selectedDiffSpan.endIndex,
+        rowKey: selectedDiffSpan.key,
+        text: mode === 'note' ? (diffNotes.get(selectedDiffSpan.key)?.text ?? '') : '',
+      })
+      const nextVisibleRows = Math.max(diffRows - 7, 1)
+      const nextMaxScroll = Math.max(reviewRows.length - nextVisibleRows, 0)
+      setScrollTop(clampNumber(selectedDiffSpan.endIndex - Math.max(nextVisibleRows - 2, 0), 0, nextMaxScroll))
+    },
+    [diffNotes, diffRows, pr, reviewRows.length, selectedDiffSpan],
+  )
 
   const submitComposer = useCallback(async () => {
     if (!composer) return
-    const body = (composer.mode === 'inline' || composer.mode === 'note'
-      ? editorRef.current?.plainText ?? composer.text
-      : editorRef.current?.plainText ?? '').trim()
+    const body = (
+      composer.mode === 'inline' || composer.mode === 'note' ? (editorRef.current?.plainText ?? composer.text) : (editorRef.current?.plainText ?? '')
+    ).trim()
     if (composer.mode === 'question') {
       if (!body || !workspace) return
       onAskAgent(questionPrompt(workspace, body))
@@ -888,33 +1000,41 @@ export function PullRequestPopover({
     }
     if (!workspace?.repo || !pr) return
     if (!body && composer.mode !== 'approve') return
-    setLoading(true); setError(null)
+    setLoading(true)
+    setError(null)
     try {
       if (composer.mode === 'inline') {
         const endSide = composer.range.endSide ?? composer.range.side
         const startSide = composer.range.side ?? endSide
         if (!endSide || !startSide) return
         await mutatePullRequest(repoCwd, workspace.repo, {
-          action: 'inline-comment', number: pr.number, body,
+          action: 'inline-comment',
+          number: pr.number,
+          body,
           commitId: pr.headRefOid,
           path: composer.path,
           line: composer.range.end,
           side: endSide === 'deletions' ? 'LEFT' : 'RIGHT',
           ...(composer.range.start !== composer.range.end
-            ? { startLine: composer.range.start, startSide: startSide === 'deletions' ? 'LEFT' as const : 'RIGHT' as const }
+            ? { startLine: composer.range.start, startSide: startSide === 'deletions' ? ('LEFT' as const) : ('RIGHT' as const) }
             : {}),
         })
       } else if (composer.mode === 'comment') {
         await mutatePullRequest(repoCwd, workspace.repo, { action: 'comment', number: pr.number, body })
       } else {
         await mutatePullRequest(repoCwd, workspace.repo, {
-          action: 'review', number: pr.number, body,
+          action: 'review',
+          number: pr.number,
+          body,
           verdict: composer.mode === 'approve' ? 'approve' : 'request-changes',
         })
       }
       setComposer(null)
       await load(pr.number)
-    } catch (cause) { setError(cause instanceof Error ? cause.message : String(cause)); setLoading(false) }
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : String(cause))
+      setLoading(false)
+    }
   }, [setDiffNotes, composer, load, onAskAgent, onClose, pr, repoCwd, workspace])
 
   function clampLeftPaneWidth(nextWidth: number): number {
@@ -922,200 +1042,318 @@ export function PullRequestPopover({
   }
 
   // ── Key handling ──────────────────────────────────────────────────────────
-  const handleKey = useCallback((key: Key) => {
-    if (reviewBoardOpen) { boardKeyRef.current(key); return }
-    if (guideOpen) { guideKeyRef.current(key); return }
-    if (key.sequence === 'R' && !composer) { setReviewBoardOpen(true); return }
-    if (key.sequence === 't' && !composer && pr && repoCwd) { setGuideOpen(true); return }
-    if (composer !== null) {
-      if (key.name === 'escape') setComposer(null)
-      return
-    }
-    if (key.name === 'escape' || key.name === 'q') { onClose(); return }
-
-    if (key.name === 'tab' && key.shift) { if (!leftPaneHidden) setFocusSide('left'); return }
-    if (key.name === 'tab') { setFocusSide('right'); return }
-
-    if (key.sequence >= '1' && key.sequence <= '4') {
-      setPane(Number(key.sequence) as PaneId)
-      if (!leftPaneHidden) setFocusSide('left')
-      return
-    }
-
-    if (key.sequence === '[' || key.sequence === ']') {
-      if (leftPaneHidden) setLeftPaneMode('normal')
-      const nextWidth = clampLeftPaneWidth(leftPaneWidth + (key.sequence === ']' ? LEFT_PANE_RESIZE_STEP : -LEFT_PANE_RESIZE_STEP))
-      setLeftPaneWidth(nextWidth)
-      setLeftPaneMode(nextWidth >= maxLeftW - 1 ? 'expanded' : 'normal')
-      return
-    }
-    if (key.sequence === 'w') {
-      if (leftPaneHidden) setLeftPaneMode('normal')
-      setLeftPaneMode((mode) => (mode === 'expanded' ? 'normal' : 'expanded'))
-      setLeftPaneWidth(leftPaneMode === 'expanded' ? defaultLeftW : maxLeftW)
-      setFocusSide('left')
-      return
-    }
-    if (key.sequence === '-') {
-      if (leftPaneHidden) { setLeftPaneMode('normal'); setFocusSide('left') }
-      else { setLeftPaneMode('hidden'); setFocusSide('right') }
-      return
-    }
-
-    const halfPage = Math.max(Math.floor(diffRows / 2), 1)
-
-    if (key.name === 'j' || key.name === 'down') {
-      const step = velocityScrollStep(scrollVelocityRef.current, 1, key, Math.max(1, Math.floor(diffRows / 3)))
-      if (focusSide === 'left' && pane === 2) setTreeCursor((cursor) => Math.min(cursor + step, Math.max(treeRows.length - 1, 0)))
-      else if (focusSide === 'left' && pane === 3) setDiscussionCursor((cursor) => Math.min(cursor + step, Math.max(discussionEntries.length - 1, 0)))
-      else if (focusSide === 'left' && pane === 4) setPrCursor((cursor) => Math.min(cursor + step, Math.max(pullRequests.length - 1, 0)))
-      else {
-        if (key.shift && pane === 2 && diffMode === 'viewer') setDiffSelectionAnchor((anchor) => anchor ?? clampedCursor)
-        else setDiffSelectionAnchor(null)
-        moveCursorTo(clampedCursor + step)
+  const handleKey = useCallback(
+    (key: Key) => {
+      if (reviewBoardOpen) {
+        boardKeyRef.current(key)
+        return
       }
-      return
-    }
-    if (key.name === 'k' || key.name === 'up') {
-      const step = velocityScrollStep(scrollVelocityRef.current, -1, key, Math.max(1, Math.floor(diffRows / 3)))
-      if (focusSide === 'left' && pane === 2) setTreeCursor((cursor) => Math.max(cursor - step, 0))
-      else if (focusSide === 'left' && pane === 3) setDiscussionCursor((cursor) => Math.max(cursor - step, 0))
-      else if (focusSide === 'left' && pane === 4) setPrCursor((cursor) => Math.max(cursor - step, 0))
-      else {
-        if (key.shift && pane === 2 && diffMode === 'viewer') setDiffSelectionAnchor((anchor) => anchor ?? clampedCursor)
-        else setDiffSelectionAnchor(null)
-        moveCursorTo(clampedCursor - step)
+      if (guideOpen) {
+        guideKeyRef.current(key)
+        return
       }
-      return
-    }
+      if (key.sequence === 'R' && !composer) {
+        setReviewBoardOpen(true)
+        return
+      }
+      if (key.sequence === 't' && !composer && pr && repoCwd) {
+        setGuideOpen(true)
+        return
+      }
+      if (composer !== null) {
+        if (key.name === 'escape') setComposer(null)
+        return
+      }
+      if (key.name === 'escape' || key.name === 'q') {
+        onClose()
+        return
+      }
 
-    if ((key.name === 'd' && key.ctrl) || key.name === 'pagedown') { moveCursorTo(clampedCursor + halfPage); return }
-    if ((key.name === 'u' && key.ctrl) || key.name === 'pageup') { moveCursorTo(clampedCursor - halfPage); return }
-    if (key.name === 'g' && key.shift) { setDiffSelectionAnchor(null); moveCursorTo(Math.max(reviewRows.length - 1, 0)); return }
-    if (key.name === 'g') { moveCursorTo(0); return }
-    if (key.sequence === '{') { jumpToHunk(-1); return }
-    if (key.sequence === '}') { jumpToHunk(1); return }
+      if (key.name === 'tab' && key.shift) {
+        if (!leftPaneHidden) setFocusSide('left')
+        return
+      }
+      if (key.name === 'tab') {
+        setFocusSide('right')
+        return
+      }
 
-    // Enter: activate the left cursor (jump/toggle/load).
-    if (key.name === 'return' || key.name === 'space' || key.sequence === ' ') {
-      if (focusSide === 'left' && pane === 2) {
-        const row = treeRows[treeCursor]
-        if (row?.kind === 'dir') {
-          setCollapsedDirs((prev) => {
-            const next = new Set(prev)
-            if (next.has(row.path)) next.delete(row.path)
-            else next.add(row.path)
-            return next
-          })
-        } else if (row?.kind === 'file') {
-          jumpToFile(row.fileIndex)
+      if (key.sequence >= '1' && key.sequence <= '4') {
+        setPane(Number(key.sequence) as PaneId)
+        if (!leftPaneHidden) setFocusSide('left')
+        return
+      }
+
+      if (key.sequence === '[' || key.sequence === ']') {
+        if (leftPaneHidden) setLeftPaneMode('normal')
+        const nextWidth = clampLeftPaneWidth(leftPaneWidth + (key.sequence === ']' ? LEFT_PANE_RESIZE_STEP : -LEFT_PANE_RESIZE_STEP))
+        setLeftPaneWidth(nextWidth)
+        setLeftPaneMode(nextWidth >= maxLeftW - 1 ? 'expanded' : 'normal')
+        return
+      }
+      if (key.sequence === 'w') {
+        if (leftPaneHidden) setLeftPaneMode('normal')
+        setLeftPaneMode((mode) => (mode === 'expanded' ? 'normal' : 'expanded'))
+        setLeftPaneWidth(leftPaneMode === 'expanded' ? defaultLeftW : maxLeftW)
+        setFocusSide('left')
+        return
+      }
+      if (key.sequence === '-') {
+        if (leftPaneHidden) {
+          setLeftPaneMode('normal')
+          setFocusSide('left')
+        } else {
+          setLeftPaneMode('hidden')
+          setFocusSide('right')
         }
         return
       }
-      if (focusSide === 'left' && pane === 3) {
-        const entry = discussionEntries[discussionCursor]
-        if (entry?.comment) jumpToComment(entry.comment)
+
+      const halfPage = Math.max(Math.floor(diffRows / 2), 1)
+
+      if (key.name === 'j' || key.name === 'down') {
+        const step = velocityScrollStep(scrollVelocityRef.current, 1, key, Math.max(1, Math.floor(diffRows / 3)))
+        if (focusSide === 'left' && pane === 2) setTreeCursor((cursor) => Math.min(cursor + step, Math.max(treeRows.length - 1, 0)))
+        else if (focusSide === 'left' && pane === 3) setDiscussionCursor((cursor) => Math.min(cursor + step, Math.max(discussionEntries.length - 1, 0)))
+        else if (focusSide === 'left' && pane === 4) setPrCursor((cursor) => Math.min(cursor + step, Math.max(pullRequests.length - 1, 0)))
+        else {
+          if (key.shift && pane === 2 && diffMode === 'viewer') setDiffSelectionAnchor((anchor) => anchor ?? clampedCursor)
+          else setDiffSelectionAnchor(null)
+          moveCursorTo(clampedCursor + step)
+        }
         return
       }
-      if (focusSide === 'left' && pane === 4) {
-        const number = pullRequests[prCursor]?.number
-        if (number && number !== pr?.number) void load(number)
+      if (key.name === 'k' || key.name === 'up') {
+        const step = velocityScrollStep(scrollVelocityRef.current, -1, key, Math.max(1, Math.floor(diffRows / 3)))
+        if (focusSide === 'left' && pane === 2) setTreeCursor((cursor) => Math.max(cursor - step, 0))
+        else if (focusSide === 'left' && pane === 3) setDiscussionCursor((cursor) => Math.max(cursor - step, 0))
+        else if (focusSide === 'left' && pane === 4) setPrCursor((cursor) => Math.max(cursor - step, 0))
+        else {
+          if (key.shift && pane === 2 && diffMode === 'viewer') setDiffSelectionAnchor((anchor) => anchor ?? clampedCursor)
+          else setDiffSelectionAnchor(null)
+          moveCursorTo(clampedCursor - step)
+        }
         return
       }
-      toggleFold()
-      return
-    }
 
-    // h/l on the files tree: collapse/expand dirs (fold current file on the right).
-    if ((key.name === 'h' || key.name === 'left') && focusSide === 'left' && pane === 2) {
-      const row = treeRows[treeCursor]
-      if (row?.kind === 'dir' && row.expanded) {
-        setCollapsedDirs((prev) => new Set(prev).add(row.path))
+      if ((key.name === 'd' && key.ctrl) || key.name === 'pagedown') {
+        moveCursorTo(clampedCursor + halfPage)
+        return
       }
-      return
-    }
-    if ((key.name === 'l' || key.name === 'right') && focusSide === 'left' && pane === 2) {
-      const row = treeRows[treeCursor]
-      if (row?.kind === 'dir' && !row.expanded) {
-        setCollapsedDirs((prev) => { const next = new Set(prev); next.delete(row.path); return next })
+      if ((key.name === 'u' && key.ctrl) || key.name === 'pageup') {
+        moveCursorTo(clampedCursor - halfPage)
+        return
       }
-      return
-    }
+      if (key.name === 'g' && key.shift) {
+        setDiffSelectionAnchor(null)
+        moveCursorTo(Math.max(reviewRows.length - 1, 0))
+        return
+      }
+      if (key.name === 'g') {
+        moveCursorTo(0)
+        return
+      }
+      if (key.sequence === '{') {
+        jumpToHunk(-1)
+        return
+      }
+      if (key.sequence === '}') {
+        jumpToHunk(1)
+        return
+      }
 
-    if (key.sequence === 'z') { toggleFold(); return }
-    if (key.sequence === 'v' && pane === 2) {
-      setDiffMode((mode) => mode === 'viewer' ? 'plain' : 'viewer')
-      setDiffSelectionAnchor(null)
-      return
-    }
-    if (key.sequence === 's' && pane === 2 && diffMode === 'viewer') {
-      setDiffLayout((layout) => layout === 'stack' ? 'split' : 'stack')
-      setDiffSelectionAnchor(null)
-      return
-    }
-    if (key.sequence === 'n' && pane === 2 && diffMode === 'viewer') {
-      setShowLineNumbers((value) => !value)
-      setDiffSelectionAnchor(null)
-      return
-    }
-    if (key.sequence === 'm' && pane === 2 && diffMode === 'viewer') {
-      setShowHunkHeaders((value) => !value)
-      setDiffSelectionAnchor(null)
-      return
-    }
-    if (key.sequence === 'Z' && pane === 2 && diffMode === 'viewer') {
-      setWrapDiffLines((value) => !value)
-      setDiffSelectionAnchor(null)
-      return
-    }
-    if (key.sequence === 'T' && pane === 2 && diffMode === 'viewer') {
-      setDiffTabWidth((value) => value === 2 ? 4 : value === 4 ? 8 : 2)
-      return
-    }
-    if (pane === 2 && focusSide === 'right' && (key.name === 'h' || key.name === 'left' || key.name === 'l' || key.name === 'right')) {
-      setHorizontalOffset((value) => Math.max(0, value + (key.name === 'h' || key.name === 'left' ? -8 : 8)))
-      return
-    }
-    if (key.sequence === 'r') { void load(pr?.number); return }
+      // Enter: activate the left cursor (jump/toggle/load).
+      if (key.name === 'return' || key.name === 'space' || key.sequence === ' ') {
+        if (focusSide === 'left' && pane === 2) {
+          const row = treeRows[treeCursor]
+          if (row?.kind === 'dir') {
+            setCollapsedDirs((prev) => {
+              const next = new Set(prev)
+              if (next.has(row.path)) next.delete(row.path)
+              else next.add(row.path)
+              return next
+            })
+          } else if (row?.kind === 'file') {
+            jumpToFile(row.fileIndex)
+          }
+          return
+        }
+        if (focusSide === 'left' && pane === 3) {
+          const entry = discussionEntries[discussionCursor]
+          if (entry?.comment) jumpToComment(entry.comment)
+          return
+        }
+        if (focusSide === 'left' && pane === 4) {
+          const number = pullRequests[prCursor]?.number
+          if (number && number !== pr?.number) void load(number)
+          return
+        }
+        toggleFold()
+        return
+      }
 
-    // PR actions
-    if (key.sequence === 'a' && pane === 2 && diffMode === 'viewer' && focusSide === 'right') { openRangeComposer('note'); return }
-    if (key.sequence === 'i' && pane === 2 && focusSide === 'right') { openRangeComposer('inline'); return }
-    if (key.sequence === 'x' && pane === 2 && diffMode === 'viewer' && focusSide === 'right' && selectedDiffSpan) {
-      setDiffNotes((prev) => {
-        const next = new Map(prev)
-        next.delete(selectedDiffSpan.key)
-        return next
-      })
-      return
-    }
-    if (key.sequence === 'A' && pane === 2 && diffMode === 'viewer' && focusSide === 'right' && selectedDiffSpan && onSendDiffNoteToComposer) {
-      const note = diffNotes.get(selectedDiffSpan.key)
-      if (!note) return
-      const context = (pr?.files ?? []).map(filePatchText).join('\n')
-      onSendDiffNoteToComposer(buildDiffCommentComposerPrompt({
-        filePath: note.path,
-        range: note.range,
-        comment: note.text,
-        context,
-        source: `PR review ${selectedDiffSpan.label}`,
-      }))
-      return
-    }
-    if (key.sequence === 'c') { setComposer({ mode: 'comment' }); return }
-    if (key.sequence === 'y') { setComposer({ mode: 'approve' }); return }
-    if (key.sequence === 'X' || (key.name === 'x' && key.shift)) { setComposer({ mode: 'request' }); return }
-    if (key.sequence === '?' || key.name === '?') { setComposer({ mode: 'question' }); return }
-  }, [guideOpen, reviewBoardOpen, setDiffNotes, clampedCursor, composer, defaultLeftW, diffMode, diffNotes, diffRows, discussionCursor, discussionEntries, focusSide,
-      jumpToComment, jumpToFile, jumpToHunk, leftPaneHidden, leftPaneMode, load, maxLeftW,
-      moveCursorTo, onClose, onSendDiffNoteToComposer, openRangeComposer, pane, pr, prCursor, pullRequests, reviewRows.length,
-      selectedDiffSpan, setDiffTabWidth, setHorizontalOffset, setWrapDiffLines, toggleFold, treeCursor, treeRows, wrapDiffLines, diffTabWidth])
-  const dispatchKey = useCallback((key: Key): boolean => {
-    const editorOwnsKey = composer !== null && key.name !== 'escape'
-    handleKey(key)
-    return !editorOwnsKey
-  }, [composer, handleKey])
-  useEffect(() => { onKeyHandlerReady(dispatchKey) }, [dispatchKey, onKeyHandlerReady])
+      // h/l on the files tree: collapse/expand dirs (fold current file on the right).
+      if ((key.name === 'h' || key.name === 'left') && focusSide === 'left' && pane === 2) {
+        const row = treeRows[treeCursor]
+        if (row?.kind === 'dir' && row.expanded) {
+          setCollapsedDirs((prev) => new Set(prev).add(row.path))
+        }
+        return
+      }
+      if ((key.name === 'l' || key.name === 'right') && focusSide === 'left' && pane === 2) {
+        const row = treeRows[treeCursor]
+        if (row?.kind === 'dir' && !row.expanded) {
+          setCollapsedDirs((prev) => {
+            const next = new Set(prev)
+            next.delete(row.path)
+            return next
+          })
+        }
+        return
+      }
+
+      if (key.sequence === 'z') {
+        toggleFold()
+        return
+      }
+      if (key.sequence === 'v' && pane === 2) {
+        setDiffMode((mode) => (mode === 'viewer' ? 'plain' : 'viewer'))
+        setDiffSelectionAnchor(null)
+        return
+      }
+      if (key.sequence === 's' && pane === 2 && diffMode === 'viewer') {
+        setDiffLayout((layout) => (layout === 'stack' ? 'split' : 'stack'))
+        setDiffSelectionAnchor(null)
+        return
+      }
+      if (key.sequence === 'n' && pane === 2 && diffMode === 'viewer') {
+        setShowLineNumbers((value) => !value)
+        setDiffSelectionAnchor(null)
+        return
+      }
+      if (key.sequence === 'm' && pane === 2 && diffMode === 'viewer') {
+        setShowHunkHeaders((value) => !value)
+        setDiffSelectionAnchor(null)
+        return
+      }
+      if (key.sequence === 'Z' && pane === 2 && diffMode === 'viewer') {
+        setWrapDiffLines((value) => !value)
+        setDiffSelectionAnchor(null)
+        return
+      }
+      if (key.sequence === 'T' && pane === 2 && diffMode === 'viewer') {
+        setDiffTabWidth((value) => (value === 2 ? 4 : value === 4 ? 8 : 2))
+        return
+      }
+      if (pane === 2 && focusSide === 'right' && (key.name === 'h' || key.name === 'left' || key.name === 'l' || key.name === 'right')) {
+        setHorizontalOffset((value) => Math.max(0, value + (key.name === 'h' || key.name === 'left' ? -8 : 8)))
+        return
+      }
+      if (key.sequence === 'r') {
+        void load(pr?.number)
+        return
+      }
+
+      // PR actions
+      if (key.sequence === 'a' && pane === 2 && diffMode === 'viewer' && focusSide === 'right') {
+        openRangeComposer('note')
+        return
+      }
+      if (key.sequence === 'i' && pane === 2 && focusSide === 'right') {
+        openRangeComposer('inline')
+        return
+      }
+      if (key.sequence === 'x' && pane === 2 && diffMode === 'viewer' && focusSide === 'right' && selectedDiffSpan) {
+        setDiffNotes((prev) => {
+          const next = new Map(prev)
+          next.delete(selectedDiffSpan.key)
+          return next
+        })
+        return
+      }
+      if (key.sequence === 'A' && pane === 2 && diffMode === 'viewer' && focusSide === 'right' && selectedDiffSpan && onSendDiffNoteToComposer) {
+        const note = diffNotes.get(selectedDiffSpan.key)
+        if (!note) return
+        const context = (pr?.files ?? []).map(filePatchText).join('\n')
+        onSendDiffNoteToComposer(
+          buildDiffCommentComposerPrompt({
+            filePath: note.path,
+            range: note.range,
+            comment: note.text,
+            context,
+            source: `PR review ${selectedDiffSpan.label}`,
+          }),
+        )
+        return
+      }
+      if (key.sequence === 'c') {
+        setComposer({ mode: 'comment' })
+        return
+      }
+      if (key.sequence === 'y') {
+        setComposer({ mode: 'approve' })
+        return
+      }
+      if (key.sequence === 'X' || (key.name === 'x' && key.shift)) {
+        setComposer({ mode: 'request' })
+        return
+      }
+      if (key.sequence === '?' || key.name === '?') {
+        setComposer({ mode: 'question' })
+        return
+      }
+    },
+    [
+      guideOpen,
+      reviewBoardOpen,
+      setDiffNotes,
+      clampedCursor,
+      composer,
+      defaultLeftW,
+      diffMode,
+      diffNotes,
+      diffRows,
+      discussionCursor,
+      discussionEntries,
+      focusSide,
+      jumpToComment,
+      jumpToFile,
+      jumpToHunk,
+      leftPaneHidden,
+      leftPaneMode,
+      load,
+      maxLeftW,
+      moveCursorTo,
+      onClose,
+      onSendDiffNoteToComposer,
+      openRangeComposer,
+      pane,
+      pr,
+      prCursor,
+      pullRequests,
+      reviewRows.length,
+      selectedDiffSpan,
+      setDiffTabWidth,
+      setHorizontalOffset,
+      setWrapDiffLines,
+      toggleFold,
+      treeCursor,
+      treeRows,
+      wrapDiffLines,
+      diffTabWidth,
+    ],
+  )
+  const dispatchKey = useCallback(
+    (key: Key): boolean => {
+      const editorOwnsKey = composer !== null && key.name !== 'escape'
+      handleKey(key)
+      return !editorOwnsKey
+    },
+    [composer, handleKey],
+  )
+  useEffect(() => {
+    onKeyHandlerReady(dispatchKey)
+  }, [dispatchKey, onKeyHandlerReady])
 
   useEffect(() => {
     if (leftPaneHidden && focusSide === 'left') setFocusSide('right')
@@ -1141,9 +1379,14 @@ export function PullRequestPopover({
 
   const lineSpans = (line: DiffLine): TuiRenderSpan[] | null => {
     if (diffMode === 'plain' || !highlights || highlights.fileIndex !== line.fileIndex) return null
-    const node = line.kind === 'del'
-      ? (line.delIdx != null ? highlights.data.deletionLines[line.delIdx] : undefined)
-      : (line.addIdx != null ? highlights.data.additionLines[line.addIdx] : undefined)
+    const node =
+      line.kind === 'del'
+        ? line.delIdx != null
+          ? highlights.data.deletionLines[line.delIdx]
+          : undefined
+        : line.addIdx != null
+          ? highlights.data.additionLines[line.addIdx]
+          : undefined
     if (!node) return null
     const spans = flattenHastLine(node, pierreAppearance)
     if (spans.length === 0) return null
@@ -1167,16 +1410,26 @@ export function PullRequestPopover({
   const renderDiffLine = (line: DiffLine, index: number, sticky = false, selected = false) => {
     const isCursor = !sticky && focusSide === 'right' && index === clampedCursor
     const selectionBg = selected ? theme.surface3 : undefined
-    const selectionHandlers = sticky ? {} : {
-      onMouseDown: (event: MouseEvent) => beginRowSelection(event, index),
-      onMouseDrag: (event: MouseEvent) => beginRowSelection(event, index, true),
-      onMouseOver: (event: MouseEvent) => beginRowSelection(event, index, true),
-    }
+    const selectionHandlers = sticky
+      ? {}
+      : {
+          onMouseDown: (event: MouseEvent) => beginRowSelection(event, index),
+          onMouseDrag: (event: MouseEvent) => beginRowSelection(event, index, true),
+          onMouseOver: (event: MouseEvent) => beginRowSelection(event, index, true),
+        }
     if (line.kind === 'file') {
       const file = pr?.files[line.fileIndex]
       return (
-        <box key={sticky ? 'sticky' : index} width={rightW} flexDirection="row" backgroundColor={sticky || selected ? theme.surface3 : theme.diffMetaBg} {...selectionHandlers}>
-          <text fg={isCursor ? theme.cyan : theme.dim} wrapMode="none">{isCursor ? icons.g('▶') : '>'}</text>
+        <box
+          key={sticky ? 'sticky' : index}
+          width={rightW}
+          flexDirection="row"
+          backgroundColor={sticky || selected ? theme.surface3 : theme.diffMetaBg}
+          {...selectionHandlers}
+        >
+          <text fg={isCursor ? theme.cyan : theme.dim} wrapMode="none">
+            {isCursor ? icons.g('▶') : '>'}
+          </text>
           <text fg={file ? statusColor(theme, file.status) : theme.cyan} attributes={TextAttributes.BOLD} wrapMode="none">
             {` ${fitText(line.text, rightW - 3)}`}
           </text>
@@ -1206,7 +1459,13 @@ export function PullRequestPopover({
         framed = `│ ${body.padEnd(Math.max(innerWidth - 1, 1))}│`
       }
       return (
-        <box key={index} width={rightW} flexDirection="row" backgroundColor={selectionBg ?? (isCursor ? theme.surface3 : theme.surface2)} {...selectionHandlers}>
+        <box
+          key={index}
+          width={rightW}
+          flexDirection="row"
+          backgroundColor={selectionBg ?? (isCursor ? theme.surface3 : theme.surface2)}
+          {...selectionHandlers}
+        >
           <text fg={line.commentPart === 'body' ? theme.text : theme.violet} wrapMode="none">
             {isCursor ? `${icons.g('▶')}${framed.slice(1)}` : framed}
           </text>
@@ -1224,14 +1483,26 @@ export function PullRequestPopover({
           </text>
         ) : null}
         <text fg={isCursor ? theme.cyan : fg} wrapMode="none">{`${isCursor ? icons.g('▶') : ' '}${sign} `}</text>
-        <DiffCodeText text={line.text || ' '} spans={spans ?? undefined} columns={diffTextWidth} tabWidth={diffTabWidth} wrap={wrapDiffLines} offset={horizontalOffset} fg={fg} />
+        <DiffCodeText
+          text={line.text || ' '}
+          spans={spans ?? undefined}
+          columns={diffTextWidth}
+          tabWidth={diffTabWidth}
+          wrap={wrapDiffLines}
+          offset={horizontalOffset}
+          fg={fg}
+        />
       </box>
     )
   }
 
   const renderSplitSide = (line: DiffLine | undefined, side: 'left' | 'right', width: number, textWidth: number) => {
     if (!line) {
-      return <box width={width} backgroundColor={theme.surface2}><text fg={theme.dim}>{' '.repeat(width)}</text></box>
+      return (
+        <box width={width} backgroundColor={theme.surface2}>
+          <text fg={theme.dim}>{' '.repeat(width)}</text>
+        </box>
+      )
     }
     const fg = lineFg(line)
     const spans = lineSpans(line)
@@ -1243,7 +1514,15 @@ export function PullRequestPopover({
           <text fg={theme.dim} wrapMode="none">{`${lineNumber != null ? String(lineNumber).padStart(lineNoWidth) : ' '.repeat(lineNoWidth)} `}</text>
         ) : null}
         <text fg={fg} wrapMode="none">{` ${sign} `}</text>
-        <DiffCodeText text={line.text || ' '} spans={spans ?? undefined} columns={textWidth} tabWidth={diffTabWidth} wrap={wrapDiffLines} offset={horizontalOffset} fg={fg} />
+        <DiffCodeText
+          text={line.text || ' '}
+          spans={spans ?? undefined}
+          columns={textWidth}
+          tabWidth={diffTabWidth}
+          wrap={wrapDiffLines}
+          offset={horizontalOffset}
+          fg={fg}
+        />
       </box>
     )
   }
@@ -1261,8 +1540,7 @@ export function PullRequestPopover({
   }, [diffNotes, pr?.files, reviewRows])
 
   const renderReviewRow = (row: ReviewDiffRow, index: number, sticky = false) => {
-    const selected = !sticky && focusSide === 'right' && selectedDiffSpan !== null
-      && index >= selectedDiffSpan.startIndex && index <= selectedDiffSpan.endIndex
+    const selected = !sticky && focusSide === 'right' && selectedDiffSpan !== null && index >= selectedDiffSpan.startIndex && index <= selectedDiffSpan.endIndex
     if (row.line) return renderDiffLine(row.line, index, sticky, selected)
     const isCursor = focusSide === 'right' && index === clampedCursor
     return (
@@ -1276,7 +1554,9 @@ export function PullRequestPopover({
         onMouseOver={(event) => beginRowSelection(event, index, true)}
       >
         {renderSplitSide(row.left, 'left', splitHalfW, splitTextW)}
-        <text fg={isCursor ? theme.cyan : theme.border} wrapMode="none">{isCursor ? icons.g('▶') : '│'}</text>
+        <text fg={isCursor ? theme.cyan : theme.border} wrapMode="none">
+          {isCursor ? icons.g('▶') : '│'}
+        </text>
         {renderSplitSide(row.right, 'right', splitRightW, splitRightTextW)}
       </box>
     )
@@ -1285,24 +1565,38 @@ export function PullRequestPopover({
   const renderNoteCard = (note: DiffNote, span: DiffSelectionSpan) => (
     <box width={rightW} flexDirection="column" border borderStyle="single" borderColor={theme.violet} paddingX={1}>
       <box flexDirection="row">
-        <text fg={theme.violet} wrapMode="none">{fitText(`Note — ${note.path} ${span.label}`, rightW - 24)}</text>
+        <text fg={theme.violet} wrapMode="none">
+          {fitText(`Note — ${note.path} ${span.label}`, rightW - 24)}
+        </text>
         <box flexGrow={1} />
         {onSendDiffNoteToComposer ? (
-          <text fg={theme.green} wrapMode="none" onMouseUp={(event) => {
-            if (event.button !== 0) return
-            event.stopPropagation()
-            onSendDiffNoteToComposer(buildDiffCommentComposerPrompt({
-              filePath: note.path,
-              range: note.range,
-              comment: note.text,
-              context: (pr?.files ?? []).map(filePatchText).join('\n'),
-              source: `PR review ${span.label}`,
-            }))
-          }}>A:composer  </text>
+          <text
+            fg={theme.green}
+            wrapMode="none"
+            onMouseUp={(event) => {
+              if (event.button !== 0) return
+              event.stopPropagation()
+              onSendDiffNoteToComposer(
+                buildDiffCommentComposerPrompt({
+                  filePath: note.path,
+                  range: note.range,
+                  comment: note.text,
+                  context: (pr?.files ?? []).map(filePatchText).join('\n'),
+                  source: `PR review ${span.label}`,
+                }),
+              )
+            }}
+          >
+            {'A:composer  '}
+          </text>
         ) : null}
-        <text fg={theme.dim} wrapMode="none">x:del</text>
+        <text fg={theme.dim} wrapMode="none">
+          x:del
+        </text>
       </box>
-      <text fg={theme.text} wrapMode="none">{fitText(note.text, rightW - 4)}</text>
+      <text fg={theme.text} wrapMode="none">
+        {fitText(note.text, rightW - 4)}
+      </text>
     </box>
   )
 
@@ -1332,15 +1626,21 @@ export function PullRequestPopover({
           placeholder={composer.mode === 'note' ? 'Write a note for the active agent…' : 'Write a GitHub review comment…'}
           onContentChange={() => {
             const value = editorRef.current?.plainText ?? ''
-            setComposer((current) => current?.mode === 'inline' || current?.mode === 'note' ? { ...current, text: value } : current)
+            setComposer((current) => (current?.mode === 'inline' || current?.mode === 'note' ? { ...current, text: value } : current))
           }}
-          onSubmit={() => { void submitComposer() }}
+          onSubmit={() => {
+            void submitComposer()
+          }}
         />
         <box height={1} flexShrink={0} flexDirection="row">
-          <text fg={theme.dim} wrapMode="none">{composer.mode === 'note' ? 'local note' : 'posts to GitHub'}</text>
+          <text fg={theme.dim} wrapMode="none">
+            {composer.mode === 'note' ? 'local note' : 'posts to GitHub'}
+          </text>
           <box flexGrow={1} />
           <KeyButton text="Enter submit  " keyLabel="enter" fg={theme.green} theme={theme} />
-          <text fg={theme.dim} wrapMode="none">Shift+Enter newline  </text>
+          <text fg={theme.dim} wrapMode="none">
+            {'Shift+Enter newline  '}
+          </text>
           <KeyButton text="Esc cancel" keyLabel="esc" fg={theme.muted} theme={theme} />
         </box>
       </box>
@@ -1349,9 +1649,7 @@ export function PullRequestPopover({
 
   const visible = reviewRows.slice(clampedTop, clampedTop + visibleDiffRows)
   const stickyNeeded = visible.length > 0 && visible[0]?.line?.kind !== 'file'
-  const stickyRow = stickyNeeded
-    ? reviewRows.find((row) => row.fileIndex === topFileIndex && row.line?.kind === 'file') ?? null
-    : null
+  const stickyRow = stickyNeeded ? (reviewRows.find((row) => row.fileIndex === topFileIndex && row.line?.kind === 'file') ?? null) : null
   const contentRows = stickyRow ? visible.slice(0, visibleDiffRows - 1) : visible
 
   // ── Left section heights ──────────────────────────────────────────────────
@@ -1378,7 +1676,9 @@ export function PullRequestPopover({
     >
       <text fg={pane === id ? theme.surface : theme.muted} wrapMode="none">{`[${id}] ${title}`}</text>
       {counter && pane === id ? (
-        <box flexGrow={1}><text fg={theme.surface2} wrapMode="none">{`  ${counter}`}</text></box>
+        <box flexGrow={1}>
+          <text fg={theme.surface2} wrapMode="none">{`  ${counter}`}</text>
+        </box>
       ) : null}
     </box>
   )
@@ -1403,10 +1703,40 @@ export function PullRequestPopover({
       titleAlignment="left"
     >
       {!docked && onDetach ? <PopoverDetachButton theme={theme} onPress={onDetach} /> : null}
-      {guideOpen && pr && repoCwd ? <GuidePanel cwd={repoCwd} pr={pr} theme={theme} width={popW - 2} height={popH - 2} keyRef={guideKeyRef} onClose={() => setGuideOpen(false)}
-        onAsk={prompt => { onAskAgent(prompt); onClose() }}
-        onOpenFile={path => { const index = pr.files.findIndex(file => file.filename === path); if (index >= 0) { setPane(2); setFocusSide('right'); jumpToFile(index) } }} /> : null}
-      {reviewBoardOpen ? <ReviewBoard review={review} theme={theme} width={popW - 2} height={popH - 2} keyRef={boardKeyRef} onClose={() => setReviewBoardOpen(false)} onNavigate={navigateReview} /> : null}
+      {guideOpen && pr && repoCwd ? (
+        <GuidePanel
+          cwd={repoCwd}
+          pr={pr}
+          theme={theme}
+          width={popW - 2}
+          height={popH - 2}
+          keyRef={guideKeyRef}
+          onClose={() => setGuideOpen(false)}
+          onAsk={(prompt) => {
+            onAskAgent(prompt)
+            onClose()
+          }}
+          onOpenFile={(path) => {
+            const index = pr.files.findIndex((file) => file.filename === path)
+            if (index >= 0) {
+              setPane(2)
+              setFocusSide('right')
+              jumpToFile(index)
+            }
+          }}
+        />
+      ) : null}
+      {reviewBoardOpen ? (
+        <ReviewBoard
+          review={review}
+          theme={theme}
+          width={popW - 2}
+          height={popH - 2}
+          keyRef={boardKeyRef}
+          onClose={() => setReviewBoardOpen(false)}
+          onNavigate={navigateReview}
+        />
+      ) : null}
       <box height={bodyH} flexDirection="row">
         {/* ── Left column ─────────────────────────────────── */}
         {!leftPaneHidden ? (
@@ -1415,7 +1745,8 @@ export function PullRequestPopover({
             <box
               height={overviewH}
               flexDirection="column"
-              border={['bottom']} borderStyle="single"
+              border={['bottom']}
+              borderStyle="single"
               borderColor={pane === 1 ? theme.border2 : theme.border}
               backgroundColor={pane === 1 ? theme.surface2 : theme.surface}
             >
@@ -1425,13 +1756,18 @@ export function PullRequestPopover({
                   {fitText(pr ? `#${pr.number} ${pr.title}` : loading ? 'loading…' : 'no pull request', leftW - 3)}
                 </text>
                 <text fg={theme.muted} wrapMode="none">
-                  {fitText(pr ? `${pr.headRefName} -> ${pr.baseRefName}` : workspace?.repo ?? repoCwd, leftW - 3)}
+                  {fitText(pr ? `${pr.headRefName} -> ${pr.baseRefName}` : (workspace?.repo ?? repoCwd), leftW - 3)}
                 </text>
                 <text fg={theme.dim} wrapMode="none">
                   {fitText(pr ? `+${pr.additions} -${pr.deletions}  ${pr.files.length} files  ${stats ?? ''}` : '', leftW - 3)}
                 </text>
                 <text fg={error || workspace?.error ? theme.red : theme.dim} wrapMode="none">
-                  {fitText(error || workspace?.error || (pr ? `${pr.reviewDecision || 'review pending'}${pr.isDraft ? '  draft' : ''}${loading ? '  refreshing…' : ''}` : ''), leftW - 3)}
+                  {fitText(
+                    error ||
+                      workspace?.error ||
+                      (pr ? `${pr.reviewDecision || 'review pending'}${pr.isDraft ? '  draft' : ''}${loading ? '  refreshing…' : ''}` : ''),
+                    leftW - 3,
+                  )}
                 </text>
               </box>
             </box>
@@ -1440,7 +1776,8 @@ export function PullRequestPopover({
             <box
               height={filesH}
               flexDirection="column"
-              border={['bottom']} borderStyle="single"
+              border={['bottom']}
+              borderStyle="single"
               borderColor={pane === 2 ? theme.border2 : theme.border}
               backgroundColor={pane === 2 ? theme.surface2 : theme.surface}
             >
@@ -1451,47 +1788,74 @@ export function PullRequestPopover({
                 scrollY
                 scrollbarOptions={{ trackOptions: { foregroundColor: theme.muted, backgroundColor: theme.surface2 } }}
               >
-                <WindowedRows rows={treeRows} scrollRef={treeRef}>{(row, index) => {
-                  const isCursor = index === treeCursor && pane === 2
-                  const indent = '  '.repeat(row.depth)
-                  if (row.kind === 'dir') {
+                <WindowedRows rows={treeRows} scrollRef={treeRef}>
+                  {(row, index) => {
+                    const isCursor = index === treeCursor && pane === 2
+                    const indent = '  '.repeat(row.depth)
+                    if (row.kind === 'dir') {
+                      return (
+                        <box
+                          key={`d:${row.path}`}
+                          width={Math.max(0, leftW - 3)}
+                          paddingX={1}
+                          flexDirection="row"
+                          backgroundColor={isCursor ? theme.surface3 : 'transparent'}
+                          onMouseUp={(event) => {
+                            if (event.button !== 0) return
+                            event.stopPropagation()
+                            setPane(2)
+                            setFocusSide('left')
+                            setTreeCursor(index)
+                            setCollapsedDirs((prev) => {
+                              const next = new Set(prev)
+                              if (next.has(row.path)) next.delete(row.path)
+                              else next.add(row.path)
+                              return next
+                            })
+                          }}
+                        >
+                          <text fg={theme.cyan} wrapMode="none">
+                            {isCursor ? '▎' : ' '}
+                          </text>
+                          <text fg={isCursor ? theme.text : theme.muted} wrapMode="none">
+                            {fitText(`${indent}${icons.tree(row.expanded)} ${icons.file(row.label, 'dir', row.expanded)}${row.label}`, leftW - 5)}
+                          </text>
+                        </box>
+                      )
+                    }
+                    const isActive = row.fileIndex === currentFileIndex
+                    const letter = STATUS_LETTER[row.file.status] ?? 'M'
                     return (
-                      <box key={`d:${row.path}`} width={Math.max(0, leftW - 3)} paddingX={1} flexDirection="row" backgroundColor={isCursor ? theme.surface3 : 'transparent'} onMouseUp={(event) => {
-                        if (event.button !== 0) return
-                        event.stopPropagation()
-                        setPane(2); setFocusSide('left'); setTreeCursor(index)
-                        setCollapsedDirs((prev) => {
-                          const next = new Set(prev)
-                          if (next.has(row.path)) next.delete(row.path)
-                          else next.add(row.path)
-                          return next
-                        })
-                      }}>
-                        <text fg={theme.cyan} wrapMode="none">{isCursor ? '▎' : ' '}</text>
-                        <text fg={isCursor ? theme.text : theme.muted} wrapMode="none">
-                          {fitText(`${indent}${icons.tree(row.expanded)} ${icons.file(row.label, 'dir', row.expanded)}${row.label}`, leftW - 5)}
+                      <box
+                        key={`f:${row.file.filename}`}
+                        width={Math.max(0, leftW - 3)}
+                        paddingX={1}
+                        flexDirection="row"
+                        backgroundColor={isCursor || isActive ? theme.surface3 : 'transparent'}
+                        onMouseUp={(event) => {
+                          if (event.button !== 0) return
+                          event.stopPropagation()
+                          setPane(2)
+                          setFocusSide('left')
+                          setTreeCursor(index)
+                          jumpToFile(row.fileIndex)
+                        }}
+                      >
+                        <text fg={theme.cyan} wrapMode="none">
+                          {isCursor ? '▎' : ' '}
+                        </text>
+                        <text fg={statusColor(theme, row.file.status)} wrapMode="none">{`${indent}${letter} `}</text>
+                        <text fg={isCursor || isActive ? theme.text : theme.muted} wrapMode="none">
+                          {fitText(`${row.label} +${row.file.additions} -${row.file.deletions}`, leftW - 7 - indent.length)}
                         </text>
                       </box>
                     )
-                  }
-                  const isActive = row.fileIndex === currentFileIndex
-                  const letter = STATUS_LETTER[row.file.status] ?? 'M'
-                  return (
-                    <box key={`f:${row.file.filename}`} width={Math.max(0, leftW - 3)} paddingX={1} flexDirection="row" backgroundColor={isCursor || isActive ? theme.surface3 : 'transparent'} onMouseUp={(event) => {
-                      if (event.button !== 0) return
-                      event.stopPropagation()
-                      setPane(2); setFocusSide('left'); setTreeCursor(index); jumpToFile(row.fileIndex)
-                    }}>
-                      <text fg={theme.cyan} wrapMode="none">{isCursor ? '▎' : ' '}</text>
-                      <text fg={statusColor(theme, row.file.status)} wrapMode="none">{`${indent}${letter} `}</text>
-                      <text fg={isCursor || isActive ? theme.text : theme.muted} wrapMode="none">
-                        {fitText(`${row.label} +${row.file.additions} -${row.file.deletions}`, leftW - 7 - indent.length)}
-                      </text>
-                    </box>
-                  )
-                }}</WindowedRows>
+                  }}
+                </WindowedRows>
                 {treeRows.length === 0 ? (
-                  <box paddingX={1}><text fg={theme.dim}>{loading ? 'loading…' : 'no files'}</text></box>
+                  <box paddingX={1}>
+                    <text fg={theme.dim}>{loading ? 'loading…' : 'no files'}</text>
+                  </box>
                 ) : null}
               </scrollbox>
             </box>
@@ -1500,7 +1864,8 @@ export function PullRequestPopover({
             <box
               flexGrow={1}
               flexDirection="column"
-              border={['bottom']} borderStyle="single"
+              border={['bottom']}
+              borderStyle="single"
               borderColor={pane === 3 ? theme.border2 : theme.border}
               backgroundColor={pane === 3 ? theme.surface2 : theme.surface}
             >
@@ -1514,13 +1879,24 @@ export function PullRequestPopover({
                 {discussionEntries.map((entry, index) => {
                   const isCursor = index === discussionCursor && pane === 3
                   return (
-                    <box key={entry.id} width={Math.max(0, leftW - 3)} paddingX={1} flexDirection="row" backgroundColor={isCursor ? theme.surface3 : 'transparent'} onMouseUp={(event) => {
-                      if (event.button !== 0) return
-                      event.stopPropagation()
-                      setPane(3); setFocusSide('left'); setDiscussionCursor(index)
-                      if (entry.comment) jumpToComment(entry.comment)
-                    }}>
-                      <text fg={theme.cyan} wrapMode="none">{isCursor ? '▎' : ' '}</text>
+                    <box
+                      key={entry.id}
+                      width={Math.max(0, leftW - 3)}
+                      paddingX={1}
+                      flexDirection="row"
+                      backgroundColor={isCursor ? theme.surface3 : 'transparent'}
+                      onMouseUp={(event) => {
+                        if (event.button !== 0) return
+                        event.stopPropagation()
+                        setPane(3)
+                        setFocusSide('left')
+                        setDiscussionCursor(index)
+                        if (entry.comment) jumpToComment(entry.comment)
+                      }}
+                    >
+                      <text fg={theme.cyan} wrapMode="none">
+                        {isCursor ? '▎' : ' '}
+                      </text>
                       <text fg={entry.comment?.path ? theme.violet : isCursor ? theme.text : theme.muted} wrapMode="none">
                         {fitText(entry.label, leftW - 5)}
                       </text>
@@ -1528,7 +1904,9 @@ export function PullRequestPopover({
                   )
                 })}
                 {discussionEntries.length === 0 ? (
-                  <box paddingX={1}><text fg={theme.dim}>no discussion yet</text></box>
+                  <box paddingX={1}>
+                    <text fg={theme.dim}>no discussion yet</text>
+                  </box>
                 ) : null}
               </scrollbox>
             </box>
@@ -1546,14 +1924,27 @@ export function PullRequestPopover({
                   const isCursor = index === prCursor && pane === 4
                   const isCurrent = item.number === pr?.number
                   return (
-                    <box key={item.number} width={Math.max(0, leftW - 3)} paddingX={1} flexDirection="row" backgroundColor={isCursor ? theme.surface3 : 'transparent'} onMouseUp={(event) => {
-                      if (event.button !== 0) return
-                      event.stopPropagation()
-                      setPane(4); setFocusSide('left'); setPrCursor(index)
-                      if (item.number !== pr?.number) void load(item.number)
-                    }}>
-                      <text fg={theme.cyan} wrapMode="none">{isCursor ? '▎' : ' '}</text>
-                      <text fg={theme.amber} wrapMode="none">{isCurrent ? `*#${item.number} ` : ` #${item.number} `}</text>
+                    <box
+                      key={item.number}
+                      width={Math.max(0, leftW - 3)}
+                      paddingX={1}
+                      flexDirection="row"
+                      backgroundColor={isCursor ? theme.surface3 : 'transparent'}
+                      onMouseUp={(event) => {
+                        if (event.button !== 0) return
+                        event.stopPropagation()
+                        setPane(4)
+                        setFocusSide('left')
+                        setPrCursor(index)
+                        if (item.number !== pr?.number) void load(item.number)
+                      }}
+                    >
+                      <text fg={theme.cyan} wrapMode="none">
+                        {isCursor ? '▎' : ' '}
+                      </text>
+                      <text fg={theme.amber} wrapMode="none">
+                        {isCurrent ? `*#${item.number} ` : ` #${item.number} `}
+                      </text>
                       <text fg={isCurrent ? theme.green : isCursor ? theme.text : theme.muted} wrapMode="none">
                         {fitText(item.title, leftW - 10 - String(item.number).length)}
                       </text>
@@ -1561,7 +1952,9 @@ export function PullRequestPopover({
                   )
                 })}
                 {pullRequests.length === 0 ? (
-                  <box paddingX={1}><text fg={theme.dim}>{loading ? 'loading…' : 'no open PRs'}</text></box>
+                  <box paddingX={1}>
+                    <text fg={theme.dim}>{loading ? 'loading…' : 'no open PRs'}</text>
+                  </box>
                 ) : null}
               </scrollbox>
             </box>
@@ -1580,48 +1973,93 @@ export function PullRequestPopover({
         ) : null}
 
         {/* ── Right column ────────────────────────────────── */}
-        <box flexGrow={1} flexDirection="column" onMouseScroll={(event) => {
-          const direction = event.scroll?.direction === 'up' ? -1 : event.scroll?.direction === 'down' ? 1 : 0
-          if (direction === 0) return
-          event.preventDefault(); event.stopPropagation(); setFocusSide('right')
-          setDiffSelectionAnchor(null)
-          const amount = Math.max(2, Math.min(Math.round(Math.abs(event.scroll?.delta ?? 1)), Math.max(2, Math.floor(diffRows / 2))))
-          moveCursorTo(clampedCursor + direction * amount)
-        }}>
+        <box
+          flexGrow={1}
+          flexDirection="column"
+          onMouseScroll={(event) => {
+            const direction = event.scroll?.direction === 'up' ? -1 : event.scroll?.direction === 'down' ? 1 : 0
+            if (direction === 0) return
+            event.preventDefault()
+            event.stopPropagation()
+            setFocusSide('right')
+            setDiffSelectionAnchor(null)
+            const amount = Math.max(2, Math.min(Math.round(Math.abs(event.scroll?.delta ?? 1)), Math.max(2, Math.floor(diffRows / 2))))
+            moveCursorTo(clampedCursor + direction * amount)
+          }}
+        >
           <box paddingX={1} flexDirection="row" backgroundColor={theme.surface2}>
             {(() => {
-              const controls: Array<[string, string]> = diffMode === 'viewer' ? [
-                ['v', 'plain'],
-                ['s', diffLayout],
-                ['n', showLineNumbers ? '#' : 'no#'],
-                ['m', showHunkHeaders ? '@@' : 'no@@'],
-                ['{}', 'hunk'],
-                ['⇧j/k', 'range'],
-                ['a', 'note'], ['R', 'review checklist'],
-                ['A', 'composer'],
-                ['x', 'del'],
-                ['z', 'fold'], ['Z', wrapDiffLines ? 'nowrap' : 'wrap'], ['T', `tabs:${diffTabWidth}`],
-              ] : [['v', 'parsed']]
+              const controls: Array<[string, string]> =
+                diffMode === 'viewer'
+                  ? [
+                      ['v', 'plain'],
+                      ['s', diffLayout],
+                      ['n', showLineNumbers ? '#' : 'no#'],
+                      ['m', showHunkHeaders ? '@@' : 'no@@'],
+                      ['{}', 'hunk'],
+                      ['⇧j/k', 'range'],
+                      ['a', 'note'],
+                      ['R', 'review checklist'],
+                      ['A', 'composer'],
+                      ['x', 'del'],
+                      ['z', 'fold'],
+                      ['Z', wrapDiffLines ? 'nowrap' : 'wrap'],
+                      ['T', `tabs:${diffTabWidth}`],
+                    ]
+                  : [['v', 'parsed']]
               const groups: Array<[string, string]> = [
-                ['1-4', 'sections'], ['[ ]', 'resize'], ['w', 'wide'], ['-', 'hide/show'],
-                ['j/k', 'move/fast'], ['⏎', 'jump'], ['r', 'refresh'], ['esc', 'close'],
+                ['1-4', 'sections'],
+                ['[ ]', 'resize'],
+                ['w', 'wide'],
+                ['-', 'hide/show'],
+                ['j/k', 'move/fast'],
+                ['⏎', 'jump'],
+                ['r', 'refresh'],
+                ['esc', 'close'],
               ]
               const segs: React.ReactNode[] = [
-                <span key="focus" fg={theme.cyan}>{focusLabel}</span>,
+                <span key="focus" fg={theme.cyan}>
+                  {focusLabel}
+                </span>,
                 <span key="pane" fg={theme.dim}>{`  ${PANE_TITLES[pane]}  `}</span>,
               ]
               controls.forEach(([k, l], i) => {
-                if (i > 0) segs.push(<span key={`cs${i}`} fg={theme.dim}>{'  '}</span>)
-                segs.push(<span key={`ck${i}`} fg={theme.cyan}>{k}</span>)
+                if (i > 0)
+                  segs.push(
+                    <span key={`cs${i}`} fg={theme.dim}>
+                      {'  '}
+                    </span>,
+                  )
+                segs.push(
+                  <span key={`ck${i}`} fg={theme.cyan}>
+                    {k}
+                  </span>,
+                )
                 segs.push(<span key={`cl${i}`} fg={theme.muted}>{` ${l}`}</span>)
               })
               if (diffMode === 'viewer') {
-                segs.push(<span key="syn-dot" fg={syntaxReady ? theme.green : theme.dim}>{'   ● '}</span>)
-                segs.push(<span key="syn" fg={theme.muted}>syntax</span>)
+                segs.push(
+                  <span key="syn-dot" fg={syntaxReady ? theme.green : theme.dim}>
+                    {'   ● '}
+                  </span>,
+                )
+                segs.push(
+                  <span key="syn" fg={theme.muted}>
+                    syntax
+                  </span>,
+                )
               }
               groups.forEach(([k, l], i) => {
-                segs.push(<span key={`gd${i}`} fg={theme.dim}>{i === 0 ? '  │  ' : '  '}</span>)
-                segs.push(<span key={`gk${i}`} fg={theme.cyan}>{k}</span>)
+                segs.push(
+                  <span key={`gd${i}`} fg={theme.dim}>
+                    {i === 0 ? '  │  ' : '  '}
+                  </span>,
+                )
+                segs.push(
+                  <span key={`gk${i}`} fg={theme.cyan}>
+                    {k}
+                  </span>,
+                )
                 segs.push(<span key={`gl${i}`} fg={theme.muted}>{` ${l}`}</span>)
               })
               return <text wrapMode="none">{segs}</text>
@@ -1638,7 +2076,9 @@ export function PullRequestPopover({
                   {(composer?.mode === 'inline' || composer?.mode === 'note') && composer.rowIndex === rowIndex ? renderInlineComposer() : null}
                   {rowNotes
                     .filter(({ key }) => composer?.mode !== 'note' || composer.rowKey !== key)
-                    .map(({ key, note, span }) => <React.Fragment key={key}>{renderNoteCard(note, span)}</React.Fragment>)}
+                    .map(({ key, note, span }) => (
+                      <React.Fragment key={key}>{renderNoteCard(note, span)}</React.Fragment>
+                    ))}
                 </React.Fragment>
               )
             })}
@@ -1657,17 +2097,39 @@ export function PullRequestPopover({
       <box height={1} paddingX={1} flexDirection="row" backgroundColor={theme.surface2}>
         {(() => {
           const actions: Array<[string, string]> = [
-            ['i', 'GitHub inline'], ['c', 'comment'], ['y', 'approve'], ['⇧X', 'request changes'], ['?', 'ask agent'], ['t', 'guide'],
+            ['i', 'GitHub inline'],
+            ['c', 'comment'],
+            ['y', 'approve'],
+            ['⇧X', 'request changes'],
+            ['?', 'ask agent'],
+            ['t', 'guide'],
           ]
           const segs: React.ReactNode[] = []
           actions.forEach(([k, l], i) => {
-            if (i > 0) segs.push(<span key={`ad${i}`} fg={theme.dim}>{'  '}</span>)
-            segs.push(<span key={`ak${i}`} fg={theme.cyan}>{k}</span>)
+            if (i > 0)
+              segs.push(
+                <span key={`ad${i}`} fg={theme.dim}>
+                  {'  '}
+                </span>,
+              )
+            segs.push(
+              <span key={`ak${i}`} fg={theme.cyan}>
+                {k}
+              </span>,
+            )
             segs.push(<span key={`al${i}`} fg={theme.muted}>{` ${l}`}</span>)
           })
           if (pr) {
-            segs.push(<span key="pr-sep" fg={theme.dim}>{'  │  '}</span>)
-            segs.push(<span key="pr-ref" fg={theme.dim}>{fitText(`${workspace?.repo ?? ''} #${pr.number}`, 40)}</span>)
+            segs.push(
+              <span key="pr-sep" fg={theme.dim}>
+                {'  │  '}
+              </span>,
+            )
+            segs.push(
+              <span key="pr-ref" fg={theme.dim}>
+                {fitText(`${workspace?.repo ?? ''} #${pr.number}`, 40)}
+              </span>,
+            )
           }
           return <text wrapMode="none">{segs}</text>
         })()}
@@ -1692,9 +2154,12 @@ export function PullRequestPopover({
           borderColor={theme.cyan}
           backgroundColor={theme.surface2}
           title={
-            composer.mode === 'question' ? ' Ask the active agent '
-              : composer.mode === 'approve' ? ' Approve pull request '
-                : composer.mode === 'request' ? ' Request changes '
+            composer.mode === 'question'
+              ? ' Ask the active agent '
+              : composer.mode === 'approve'
+                ? ' Approve pull request '
+                : composer.mode === 'request'
+                  ? ' Request changes '
                   : ' PR comment '
           }
           titleColor={theme.cyan}
@@ -1708,11 +2173,15 @@ export function PullRequestPopover({
             keyBindings={PR_COMPOSER_KEY_BINDINGS}
             height={6}
             placeholder={
-              composer.mode === 'question' ? 'What should the agent inspect?'
-                : composer.mode === 'approve' ? 'Optional approval message…'
+              composer.mode === 'question'
+                ? 'What should the agent inspect?'
+                : composer.mode === 'approve'
+                  ? 'Optional approval message…'
                   : 'Write a GitHub comment…'
             }
-            onSubmit={() => { void submitComposer() }}
+            onSubmit={() => {
+              void submitComposer()
+            }}
           />
           <box height={1} flexShrink={0}>
             <KeyHints hint={'Enter submit  Shift+Enter newline  Esc cancel'} theme={theme} fg={theme.dim} />

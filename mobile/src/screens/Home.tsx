@@ -1,5 +1,13 @@
 import { Platform } from 'nitro-ui-core'
-import { createBottomTabNavigator, useNavigation, useSplitView, type SplitNavigationProp, type TabBarIcon, type TabBarImage, type TabBarSymbol } from 'nitro-ui-navigation'
+import {
+  createBottomTabNavigator,
+  useNavigation,
+  useSplitView,
+  type SplitNavigationProp,
+  type TabBarIcon,
+  type TabBarImage,
+  type TabBarSymbol,
+} from 'nitro-ui-navigation'
 import { Image, useSafeAreaInsets, View } from 'nitro-ui-renderer'
 import { useEffect, type ReactNode } from 'react'
 import type { Machine } from '../api/pairing'
@@ -28,7 +36,7 @@ import { Usage } from './Usage'
 type Tabs = { sessions: undefined; activity: undefined; pulls: undefined; usage: undefined; settings: undefined }
 const Tab = createBottomTabNavigator<Tabs>()
 /** The system's symbols, which its tab bar scales and aligns. Android draws ours. */
-const symbol = (sfSymbol: TabBarSymbol['sfSymbol'], image: TabBarImage): TabBarIcon => Platform.OS === 'ios' ? { sfSymbol } : image
+const symbol = (sfSymbol: TabBarSymbol['sfSymbol'], image: TabBarImage): TabBarIcon => (Platform.OS === 'ios' ? { sfSymbol } : image)
 
 /** Opens the session of a tapped alert once this computer's list is here. */
 function AlertOpener() {
@@ -45,7 +53,11 @@ function AlertOpener() {
   const { isCollapsed } = useSplitView()
   useEffect(() => {
     if (!opened) return
-    if (opened.place === 'new') { openedPlace.set(null); navigation.showDetail('NewSession'); return }
+    if (opened.place === 'new') {
+      openedPlace.set(null)
+      navigation.showDetail('NewSession')
+      return
+    }
     // A conversation covers the tabs here. The tabs then go to the right one: see TabPage.
     if (isCollapsed && navigation.canGoBack()) navigation.popToTop()
   }, [opened, isCollapsed, navigation])
@@ -71,7 +83,20 @@ function TabPage({ compose = false, children }: { compose?: boolean; children: (
     <Screen>
       {children(machine, insets.bottom + (canCompose ? 84 : 16))}
       {canCompose ? (
-        <Pressable label="New session" onPress={() => navigation.showDetail('NewSession')} layout={{ position: 'absolute', right: insets.right + 20, bottom: insets.bottom + 14, width: 56, height: 56, alignItems: 'center', justifyContent: 'center' }} style={{ background: theme.primary, cornerRadius: 28 }}>
+        <Pressable
+          label="New session"
+          onPress={() => navigation.showDetail('NewSession')}
+          layout={{
+            position: 'absolute',
+            right: insets.right + 20,
+            bottom: insets.bottom + 14,
+            width: 56,
+            height: 56,
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+          style={{ background: theme.primary, cornerRadius: 28 }}
+        >
           <Icon name="compose" size={24} color={theme.onPrimary} />
         </Pressable>
       ) : null}
@@ -91,7 +116,9 @@ export function NothingOpen() {
     <Screen>
       <View layout={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 14, padding: 32 }}>
         <Icon name="messages" size={36} color={theme.faint} />
-        <Text fontSize={17} color={theme.muted} textAlign="center">Choose a session to read it here.</Text>
+        <Text fontSize={17} color={theme.muted} textAlign="center">
+          Choose a session to read it here.
+        </Text>
       </View>
     </Screen>
   )
@@ -106,29 +133,41 @@ export function Home() {
   const { running } = useStore(activity)
   const { showActivity, showPulls, showUsage, startTab } = useSettings()
   // The Computers screen asks before it spends the link.
-  useEffect(() => { if (offered) navigation.showDetail('Machines') }, [offered, navigation])
+  useEffect(() => {
+    if (offered) navigation.showDetail('Machines')
+  }, [offered, navigation])
 
   if (!machine) {
     return (
       <View layout={{ flex: 1, paddingHorizontal: 24, paddingTop: insets.top, paddingBottom: insets.bottom + 20 }} style={{ background: theme.screen }}>
         <View layout={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 16 }}>
           <Image image={logo} resizeMode="contain" layout={{ width: 132, height: 132, marginBottom: 14 }} />
-          <Text heading fontSize={34} fontWeight="bold" color={theme.text} textAlign="center">Your agents, anywhere.</Text>
-          <Text fontSize={17} color={theme.muted} textAlign="center" layout={{ paddingHorizontal: 12 }}>Read sessions, answer approvals and send messages to the agents on your computer.</Text>
+          <Text heading fontSize={34} fontWeight="bold" color={theme.text} textAlign="center">
+            Your agents, anywhere.
+          </Text>
+          <Text fontSize={17} color={theme.muted} textAlign="center" layout={{ paddingHorizontal: 12 }}>
+            Read sessions, answer approvals and send messages to the agents on your computer.
+          </Text>
         </View>
         <Button label="Pair a computer" tone="primary" onPress={() => navigation.showDetail('Machines', { pairing: true })} />
       </View>
     )
   }
 
-  const waiting = [...running?.values() ?? []].filter(asks => asks.length > 0).length
+  const waiting = [...(running?.values() ?? [])].filter((asks) => asks.length > 0).length
   const shown = { sessions: true, activity: showActivity, pulls: showPulls, usage: showUsage }
   return (
     <View layout={{ flex: 1 }} style={{ background: theme.screen }}>
       <AlertOpener />
       <Tab.Navigator initialRouteName={shown[startTab] ? startTab : 'sessions'}>
         <Tab.Screen name="sessions" component={SessionsTab} options={{ title: 'Sessions', tabBarIcon: symbol('bubble.left.and.bubble.right.fill', chat) }} />
-        {showActivity ? <Tab.Screen name="activity" component={ActivityTab} options={{ title: 'Activity', tabBarIcon: symbol('bell.fill', bell), ...(waiting ? { tabBarBadge: waiting } : {}) }} /> : null}
+        {showActivity ? (
+          <Tab.Screen
+            name="activity"
+            component={ActivityTab}
+            options={{ title: 'Activity', tabBarIcon: symbol('bell.fill', bell), ...(waiting ? { tabBarBadge: waiting } : {}) }}
+          />
+        ) : null}
         {showPulls ? <Tab.Screen name="pulls" component={PullsTab} options={{ title: 'PRs', tabBarIcon: symbol('arrow.triangle.pull', pull) }} /> : null}
         {showUsage ? <Tab.Screen name="usage" component={UsageTab} options={{ title: 'Usage', tabBarIcon: symbol('chart.bar.fill', usage) }} /> : null}
         <Tab.Screen name="settings" component={SettingsTab} options={{ title: 'Settings', tabBarIcon: symbol('gearshape.fill', gear) }} />

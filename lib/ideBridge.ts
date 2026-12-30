@@ -39,8 +39,7 @@ export type IdeBridgeStatus = 'idle' | 'connecting' | 'connected' | 'error'
 // persists its config in localStorage instead (see useIdeBridge). Safe to leave
 // unused in the browser bundle; it only touches process.env when called.
 export function readIdeBridgeConfigFromEnv(): IdeBridgeConfig {
-  const baseUrl =
-    (typeof process !== 'undefined' && process.env?.BRUMBY_IDE_URL?.trim()) || DEFAULT_IDE_BRIDGE_URL
+  const baseUrl = (typeof process !== 'undefined' && process.env?.BRUMBY_IDE_URL?.trim()) || DEFAULT_IDE_BRIDGE_URL
   const token = (typeof process !== 'undefined' && process.env?.BRUMBY_IDE_CONTROL_TOKEN?.trim()) || undefined
   return { baseUrl, token }
 }
@@ -58,12 +57,7 @@ function withToken(url: string, config: IdeBridgeConfig): string {
 }
 
 // Push an at-mention (file + optional line range) into the running session.
-export async function sendIdeAtMention(
-  config: IdeBridgeConfig,
-  filePath: string,
-  lineStart?: number,
-  lineEnd?: number,
-): Promise<{ delivered: boolean }> {
+export async function sendIdeAtMention(config: IdeBridgeConfig, filePath: string, lineStart?: number, lineEnd?: number): Promise<{ delivered: boolean }> {
   const res = await fetch(`${config.baseUrl}/at-mention`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', ...authHeaders(config) },
@@ -92,11 +86,7 @@ export async function sendIdeSelection(
 }
 
 // Resolve a blocking openDiff: 'accept' → FILE_SAVED, 'reject' → DIFF_REJECTED.
-export async function resolveIdeDiff(
-  config: IdeBridgeConfig,
-  diffId: string,
-  behavior: 'accept' | 'reject',
-): Promise<void> {
+export async function resolveIdeDiff(config: IdeBridgeConfig, diffId: string, behavior: 'accept' | 'reject'): Promise<void> {
   const res = await fetch(`${config.baseUrl}/diff-result`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', ...authHeaders(config) },
@@ -143,11 +133,7 @@ function parseIdeEvent(raw: unknown): IdeEvent | null {
 // channel bridge): EventSource can't attach headers and its availability under
 // Bun varies, so a hand-rolled reader works identically everywhere `fetch` does
 // and reconnects on its own.
-export function subscribeToIdeEvents(
-  config: IdeBridgeConfig,
-  onEvent: (event: IdeEvent) => void,
-  onStatus?: (status: IdeBridgeStatus) => void,
-): () => void {
+export function subscribeToIdeEvents(config: IdeBridgeConfig, onEvent: (event: IdeEvent) => void, onStatus?: (status: IdeBridgeStatus) => void): () => void {
   const controller = new AbortController()
   let stopped = false
 

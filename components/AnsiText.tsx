@@ -18,14 +18,15 @@ export function AnsiText({ text }: { text: string }) {
   useEffect(() => {
     if (!styled || ready) return
     let live = true
-    void loadAnsiHighlighter().then(ok => { if (live && ok) setReady(true) })
-    return () => { live = false }
+    void loadAnsiHighlighter().then((ok) => {
+      if (live && ok) setReady(true)
+    })
+    return () => {
+      live = false
+    }
   }, [styled, ready])
 
-  const lines = useMemo(
-    () => (styled && ready ? ansiRuns(text, currentAppearance()) : null),
-    [styled, ready, text],
-  )
+  const lines = useMemo(() => (styled && ready ? ansiRuns(text, currentAppearance()) : null), [styled, ready, text])
   if (!styled) return <>{text}</>
   if (!lines) return <>{stripAnsi(text)}</>
   return (
@@ -42,9 +43,7 @@ export function AnsiText({ text }: { text: string }) {
                   backgroundColor: run.background,
                   fontWeight: run.bold ? 600 : undefined,
                   fontStyle: run.italic ? 'italic' : undefined,
-                  textDecoration: run.underline || run.strike
-                    ? `${run.underline ? 'underline' : ''} ${run.strike ? 'line-through' : ''}`.trim()
-                    : undefined,
+                  textDecoration: run.underline || run.strike ? `${run.underline ? 'underline' : ''} ${run.strike ? 'line-through' : ''}`.trim() : undefined,
                 }}
               >
                 {run.text}

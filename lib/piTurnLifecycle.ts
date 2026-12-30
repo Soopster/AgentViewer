@@ -19,20 +19,13 @@ export type PiTurnLifecycle = {
  * compaction, or extension-queued messages continue the run. Only
  * agent_settled is the terminal lifecycle boundary.
  */
-export function reducePiTurnLifecycle(
-  terminalError: string | undefined,
-  event: PiLifecycleEvent,
-): PiTurnLifecycle {
+export function reducePiTurnLifecycle(terminalError: string | undefined, event: PiLifecycleEvent): PiTurnLifecycle {
   if (event.type === 'agent_settled') return { terminalError, settled: true }
   if (event.type !== 'agent_end') return { terminalError, settled: false }
 
-  const assistant = event.messages?.findLast(
-    (message): message is PiLifecycleAssistant => message.role === 'assistant',
-  )
+  const assistant = event.messages?.findLast((message): message is PiLifecycleAssistant => message.role === 'assistant')
   return {
-    terminalError: assistant?.stopReason === 'error'
-      ? assistant.errorMessage || 'Pi turn failed'
-      : undefined,
+    terminalError: assistant?.stopReason === 'error' ? assistant.errorMessage || 'Pi turn failed' : undefined,
     settled: false,
   }
 }

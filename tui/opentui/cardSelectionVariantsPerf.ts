@@ -33,7 +33,7 @@ if (!variant) {
       ? new CardSelectionVariants(String(i), render)
       : { cardKey: String(i), idle: render(false, false), selected: render(false, true), focused: render(true, true) }
   })
-  const visible = entries.map((entry, i) => i === 100 ? entry.focused : entry.idle)
+  const visible = entries.map((entry, i) => (i === 100 ? entry.focused : entry.idle))
   roots.selectionProbe = { entries, visible }
   const durationMs = performance.now() - started
   gc()

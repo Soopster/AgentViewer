@@ -12,7 +12,8 @@ export type Live = { text: string; since: number | null; waiting: boolean; open:
 
 /** What the agent is doing, from the last thing it wrote. */
 export function doing(last: Row | undefined): string {
-  if (last?.kind === 'tool' && last.state === 'running') return !last.summary ? last.name : /^[~/.][^ ]*\/[^ ]*$/.test(last.summary) ? `${last.name} ${pathBasename(last.summary)}` : last.summary
+  if (last?.kind === 'tool' && last.state === 'running')
+    return !last.summary ? last.name : /^[~/.][^ ]*\/[^ ]*$/.test(last.summary) ? `${last.name} ${pathBasename(last.summary)}` : last.summary
   return last?.kind === 'thinking' ? 'Thinking' : 'Working'
 }
 
@@ -23,7 +24,13 @@ const DOTS = [0, 1, 3, 2]
 function Dots({ step, color }: { step: number; color: string }) {
   return (
     <View layout={{ width: 18, height: 18, flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-      {DOTS.map(place => <View key={place} layout={{ width: 6, height: 6 }} style={{ background: color, cornerRadius: 3, opacity: step % 4 === DOTS.indexOf(place) ? 1 : 0.35 }} />)}
+      {DOTS.map((place) => (
+        <View
+          key={place}
+          layout={{ width: 6, height: 6 }}
+          style={{ background: color, cornerRadius: 3, opacity: step % 4 === DOTS.indexOf(place) ? 1 : 0.35 }}
+        />
+      ))}
     </View>
   )
 }
@@ -34,14 +41,24 @@ export function LiveStatus({ live: { text, since, waiting, open } }: { live: Liv
   const [step, setStep] = useState(0)
   useEffect(() => {
     if (waiting) return
-    const timer = setInterval(() => setStep(held => held + 1), STEP_MS)
+    const timer = setInterval(() => setStep((held) => held + 1), STEP_MS)
     return () => clearInterval(timer)
   }, [waiting])
   return (
-    <Pressable onPress={open} label={waiting ? 'Waiting for you' : text} layout={{ height: 48, paddingHorizontal: 20, flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+    <Pressable
+      onPress={open}
+      label={waiting ? 'Waiting for you' : text}
+      layout={{ height: 48, paddingHorizontal: 20, flexDirection: 'row', alignItems: 'center', gap: 14 }}
+    >
       {waiting ? <Icon name="alert" size={18} color={theme.warn} /> : <Dots step={step} color={theme.accent} />}
-      <Text fontSize={15} color={waiting ? theme.warn : theme.muted} numberOfLines={1} iosRenderer="core-text" layout={{ flexShrink: 1 }}>{waiting ? 'Waiting for you' : text}</Text>
-      {since !== null ? <Text fontSize={15} color={theme.muted} numberOfLines={1} iosRenderer="core-text" layout={{ flexShrink: 0 }}>{spent(Math.max(0, Date.now() - since))}</Text> : null}
+      <Text fontSize={15} color={waiting ? theme.warn : theme.muted} numberOfLines={1} iosRenderer="core-text" layout={{ flexShrink: 1 }}>
+        {waiting ? 'Waiting for you' : text}
+      </Text>
+      {since !== null ? (
+        <Text fontSize={15} color={theme.muted} numberOfLines={1} iosRenderer="core-text" layout={{ flexShrink: 0 }}>
+          {spent(Math.max(0, Date.now() - since))}
+        </Text>
+      ) : null}
       <Icon name="right" size={14} color={theme.faint} />
     </Pressable>
   )

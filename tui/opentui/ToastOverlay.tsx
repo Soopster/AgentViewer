@@ -14,11 +14,16 @@ export function useToasts(): Toast[] {
 
 function accentFor(kind: ToastKind, theme: TuiThemePalette): string {
   switch (kind) {
-    case 'success': return theme.green
-    case 'error': return theme.red
-    case 'warning': return theme.amber
-    case 'info': return theme.cyan
-    default: return theme.violet
+    case 'success':
+      return theme.green
+    case 'error':
+      return theme.red
+    case 'warning':
+      return theme.amber
+    case 'info':
+      return theme.cyan
+    default:
+      return theme.violet
   }
 }
 
@@ -80,7 +85,7 @@ export function ToastOverlay({
     ...providers.map((provider, index) => ({ id: -index - 1, kind: 'info' as const, message: providerLoadingLabel(provider) })),
   ]
   if (items.length === 0) return null
-  const messages = items.map(item => item.message)
+  const messages = items.map((item) => item.message)
   const toastWidth = toastWidthFor(messages, width)
   const left = Math.max(1, width - toastWidth - 2)
   const gap = 1
@@ -102,7 +107,11 @@ export function ToastOverlay({
             backgroundColor={theme.surface2}
             paddingX={1}
             // A click dismisses it (a loading toast is the provider's own and stays).
-            onMouseDown={(event: { button: number; stopPropagation?: () => void }) => { if (event.button !== 0 || toastItem.id < 0) return; event.stopPropagation?.(); dismissToast(toastItem.id) }}
+            onMouseDown={(event: { button: number; stopPropagation?: () => void }) => {
+              if (event.button !== 0 || toastItem.id < 0) return
+              event.stopPropagation?.()
+              dismissToast(toastItem.id)
+            }}
           >
             <CellHost>
               <text fg={accent} wrapMode="char">

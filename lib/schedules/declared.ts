@@ -12,21 +12,27 @@ export function declaredScheduleId(pluginId: string, id: string): string {
   return `${pluginId}:${id}`
 }
 
-export function syncDeclaredSchedules(manifests: readonly Pick<PluginManifest, 'id' | 'schedules'>[], now = Date.now()): { added: string[]; removed: string[] } {
+export function syncDeclaredSchedules(
+  manifests: readonly Pick<PluginManifest, 'id' | 'schedules'>[],
+  now = Date.now(),
+): { added: string[]; removed: string[] } {
   const wanted = new Map<string, { pluginId: string; spec: NonNullable<PluginManifest['schedules']>[number] }>()
   for (const manifest of manifests) {
     for (const spec of manifest.schedules ?? []) wanted.set(declaredScheduleId(manifest.id, spec.id), { pluginId: manifest.id, spec })
   }
   const added: string[] = []
   const removed: string[] = []
-  updateScheduleState(state => {
+  updateScheduleState((state) => {
     const kept: Schedule[] = []
     for (const schedule of state.schedules) {
-      if (schedule.source && !wanted.has(schedule.id)) { removed.push(schedule.id); continue }
+      if (schedule.source && !wanted.has(schedule.id)) {
+        removed.push(schedule.id)
+        continue
+      }
       kept.push(schedule)
     }
     for (const [id, { pluginId, spec }] of wanted) {
-      if (kept.some(schedule => schedule.id === id)) continue
+      if (kept.some((schedule) => schedule.id === id)) continue
       kept.push({
         id,
         name: spec.name,
@@ -43,7 +49,7 @@ export function syncDeclaredSchedules(manifests: readonly Pick<PluginManifest, '
       added.push(id)
     }
     state.schedules = kept
-    state.runs = state.runs.filter(run => kept.some(schedule => schedule.id === run.scheduleId))
+    state.runs = state.runs.filter((run) => kept.some((schedule) => schedule.id === run.scheduleId))
   })
   return { added, removed }
 }

@@ -9,11 +9,11 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
 const read = async <T>(query: Record<string, string>, signal?: AbortSignal): Promise<T> =>
   (await readJson<{ result: T }>(`/api/projects${Object.keys(query).length ? `?${new URLSearchParams(query)}` : ''}`, 'Projects request failed', signal)).result
 export const webProjects: PluginProjectsService = {
-  read: signal => read({}, signal),
+  read: (signal) => read({}, signal),
   detail: (project, signal) => read({ project }, signal),
   conversation: (project, thread, signal) => read({ project, conversation: thread ?? 'coordinator' }, signal),
-  recent: project => read({ project, recent: '1' }),
-  apply: operation => request('/api/projects', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(operation) }),
+  recent: (project) => read({ project, recent: '1' }),
+  apply: (operation) => request('/api/projects', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(operation) }),
 }
 
 /** Sends a file from this browser, and answers what to tell the person. */

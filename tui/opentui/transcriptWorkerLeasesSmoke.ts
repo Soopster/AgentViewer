@@ -4,13 +4,13 @@ import { TranscriptWorkerLeases } from './transcriptWorkerLeases'
 
 const budget = new SessionCacheBudget(100)
 const discarded: string[] = []
-const leases = new TranscriptWorkerLeases(budget, () => budget.trim(key => discarded.push(key)), 50)
-const delay = () => new Promise(resolve => setTimeout(resolve, 100))
+const leases = new TranscriptWorkerLeases(budget, () => budget.trim((key) => discarded.push(key)), 50)
+const delay = () => new Promise((resolve) => setTimeout(resolve, 100))
 function read(key: string, bytes = 120) {
   const finish = leases.begin(key)
   assert.ok(finish)
   budget.touch(key, bytes)
-  budget.trim(row => discarded.push(row))
+  budget.trim((row) => discarded.push(row))
   return finish
 }
 

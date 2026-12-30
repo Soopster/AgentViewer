@@ -20,21 +20,29 @@ export async function GET(request: NextRequest) {
     if (!target) return NextResponse.json({ error: 'provider and sessionId are required' }, { status: 400 })
     ensureScheduleEngine()
     return NextResponse.json({ watch: findPrWatch(target) })
-  } catch (error) { return githubError(error, 400) }
+  } catch (error) {
+    return githubError(error, 400)
+  }
 }
 
 /** POST { provider, sessionId, watching, linkedPr? } — turning it on lets the daemon start turns on this session. */
 export async function POST(request: NextRequest) {
-  const body = await request.json().catch(() => ({})) as Record<string, unknown>
+  const body = (await request.json().catch(() => ({}))) as Record<string, unknown>
   try {
     const target = await readTarget(request, body)
     if (!target || typeof body.watching !== 'boolean') return NextResponse.json({ error: 'provider, sessionId and watching are required' }, { status: 400 })
-    if (!body.watching) { stopPrWatch(target); return NextResponse.json({ watch: null }) }
+    if (!body.watching) {
+      stopPrWatch(target)
+      return NextResponse.json({ watch: null })
+    }
     const pr = body.linkedPr as { repo?: unknown; number?: unknown; url?: unknown; cwd?: unknown } | undefined
     const cwd = readGithubCwd(pr?.cwd)
     const number = Number(pr?.number)
-    if (!cwd || typeof pr?.repo !== 'string' || typeof pr.url !== 'string' || !Number.isSafeInteger(number) || number < 1) return NextResponse.json({ error: 'watching requires linkedPr { repo, number, url, cwd }' }, { status: 400 })
+    if (!cwd || typeof pr?.repo !== 'string' || typeof pr.url !== 'string' || !Number.isSafeInteger(number) || number < 1)
+      return NextResponse.json({ error: 'watching requires linkedPr { repo, number, url, cwd }' }, { status: 400 })
     ensureScheduleEngine()
     return NextResponse.json({ watch: startPrWatch(target, { repo: pr.repo, number, url: pr.url, cwd }, cwd) })
-  } catch (error) { return githubError(error, 400) }
+  } catch (error) {
+    return githubError(error, 400)
+  }
 }

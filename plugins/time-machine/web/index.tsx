@@ -105,18 +105,14 @@ function Machine({ useState: useScoped, services, placement, close, mode }: WebP
       {guide && (
         <div className={css.scroll} style={{ flex: 'none', maxHeight: '25%' }}>
           {help}
-          <br />Bar height counts moments. Click a dot to inspect, click a group to choose, or drag across the timeline to pin A and B. Click a tile in the change map to preview a file. Only the
-          latest 60 checkpoints are retained across worktrees. Older Git history follows first parents.
+          <br />
+          Bar height counts moments. Click a dot to inspect, click a group to choose, or drag across the timeline to pin A and B. Click a tile in the change map
+          to preview a file. Only the latest 60 checkpoints are retained across worktrees. Older Git history follows first parents.
         </div>
       )}
       {filters && (
         <div className={css.bar + ' ' + css.filters}>
-          <input
-            ref={search}
-            placeholder="Prompt, commit, branch…"
-            value={f.query}
-            onChange={(e) => h.filter({ query: e.target.value })}
-          />
+          <input ref={search} placeholder="Prompt, commit, branch…" value={f.query} onChange={(e) => h.filter({ query: e.target.value })} />
           <input placeholder="File or directory" value={f.file} onChange={(e) => h.filter({ file: e.target.value })} />
           {choices('type', ['turn', 'commit', 'now'])}
           {choices(
@@ -182,7 +178,7 @@ function Machine({ useState: useScoped, services, placement, close, mode }: WebP
               }}
             >
               <small>
-                <span style={{color:tone(kind(m))}}>● {kind(m)}</span> · {stamp(m.at)}
+                <span style={{ color: tone(kind(m)) }}>● {kind(m)}</span> · {stamp(m.at)}
               </small>
               {m.label}
             </button>
@@ -210,17 +206,14 @@ function Machine({ useState: useScoped, services, placement, close, mode }: WebP
               </small>
             )}
           </div>
-          {h.tab === 0 && h.active && h.selected ? <ChangeMap h={h}/> : h.tab === 1 && h.active ? (
+          {h.tab === 0 && h.active && h.selected ? (
+            <ChangeMap h={h} />
+          ) : h.tab === 1 && h.active ? (
             <div className={css.split}>
               {h.changes.length > 1 && (
                 <nav className={css.files} aria-label="Changed files">
                   {h.changes.map((c) => (
-                    <button
-                      key={c.path}
-                      title={c.path}
-                      aria-pressed={c.path === h.active.path}
-                      onClick={() => h.setFile(c.path)}
-                    >
+                    <button key={c.path} title={c.path} aria-pressed={c.path === h.active.path} onClick={() => h.setFile(c.path)}>
                       <span>{c.status}</span>
                       <span>{c.path}</span>
                       <small>{c.binary ? 'binary' : '+' + c.added + ' −' + c.removed}</small>
@@ -268,9 +261,7 @@ function Machine({ useState: useScoped, services, placement, close, mode }: WebP
             </div>
           ) : (
             <div className={css.scroll} key={h.selected?.id + h.tab.toString()}>
-              {h.notes.map((line, i) =>
-                i === 0 ? <small key={i}>{line}</small> : i === 1 ? <h3 key={i}>{line}</h3> : <p key={i}>{line}</p>,
-              )}
+              {h.notes.map((line, i) => (i === 0 ? <small key={i}>{line}</small> : i === 1 ? <h3 key={i}>{line}</h3> : <p key={i}>{line}</p>))}
             </div>
           )}
         </div>
@@ -321,12 +312,7 @@ function Machine({ useState: useScoped, services, placement, close, mode }: WebP
           </p>
           <pre style={{ whiteSpace: 'pre-wrap' }}>
             {h.branchInfo
-              ? 'Base ' +
-                h.branchInfo.base.slice(0, 10) +
-                ' · ' +
-                h.branchInfo.files.length +
-                ' unstaged changes\n' +
-                h.branchInfo.files.join('\n')
+              ? 'Base ' + h.branchInfo.base.slice(0, 10) + ' · ' + h.branchInfo.files.length + ' unstaged changes\n' + h.branchInfo.files.join('\n')
               : h.previewError || 'Checking snapshot…'}
           </pre>
           <button autoFocus disabled={h.busy} onClick={() => h.setPending(undefined)}>

@@ -12,16 +12,15 @@ export function claudePluginLoadFailures(message: unknown): ClaudePluginLoadFail
   if (!isRecord(message) || message.type !== 'system' || message.subtype !== 'init') return []
   if (!Array.isArray(message.plugin_errors)) return []
   return message.plugin_errors.flatMap((failure) => {
-    if (!isRecord(failure)
-      || typeof failure.plugin !== 'string'
-      || typeof failure.type !== 'string'
-      || typeof failure.message !== 'string') return []
-    return [{
-      plugin: failure.plugin,
-      type: failure.type,
-      message: failure.message,
-      ...(typeof failure.path === 'string' ? { path: failure.path } : {}),
-    }]
+    if (!isRecord(failure) || typeof failure.plugin !== 'string' || typeof failure.type !== 'string' || typeof failure.message !== 'string') return []
+    return [
+      {
+        plugin: failure.plugin,
+        type: failure.type,
+        message: failure.message,
+        ...(typeof failure.path === 'string' ? { path: failure.path } : {}),
+      },
+    ]
   })
 }
 
@@ -105,12 +104,7 @@ function readMetadataLine(summary: ClaudeReadFileSummary): string {
       const dimensions = summary.dimensions
       const width = dimensions?.displayWidth ?? dimensions?.originalWidth
       const height = dimensions?.displayHeight ?? dimensions?.originalHeight
-      return [
-        `image: ${name}`,
-        summary.mimeType,
-        width && height ? `${width}x${height}` : null,
-        formatBytes(summary.originalSize),
-      ].filter(Boolean).join(' · ')
+      return [`image: ${name}`, summary.mimeType, width && height ? `${width}x${height}` : null, formatBytes(summary.originalSize)].filter(Boolean).join(' · ')
     }
     case 'notebook':
       return [`notebook: ${name}`, summary.cellCount != null ? `${summary.cellCount} cells` : null].filter(Boolean).join(' · ')
@@ -122,7 +116,9 @@ function readMetadataLine(summary: ClaudeReadFileSummary): string {
         summary.pageCount != null ? `${summary.pageCount} page${summary.pageCount === 1 ? '' : 's'}` : null,
         summary.outputDir ? `output: ${summary.outputDir}` : null,
         formatBytes(summary.originalSize),
-      ].filter(Boolean).join(' · ')
+      ]
+        .filter(Boolean)
+        .join(' · ')
     case 'file_unchanged':
       return `file unchanged: ${name}`
     default:
@@ -130,10 +126,7 @@ function readMetadataLine(summary: ClaudeReadFileSummary): string {
   }
 }
 
-export function extractClaudeReadFileSummary(
-  result: ToolResultBlock | null | undefined,
-  fallbackFilePath?: string,
-): ClaudeReadFileSummary | null {
+export function extractClaudeReadFileSummary(result: ToolResultBlock | null | undefined, fallbackFilePath?: string): ClaudeReadFileSummary | null {
   if (!result) return null
   const { content } = result
   if (typeof content === 'string') {
@@ -193,13 +186,16 @@ export function extractClaudeReadFileSummary(
 
     if (record.type === 'image') {
       kind = 'image'
-      mimeType = file ? stringValue(file.type) ?? mimeType : mimeType
-      dimensions = file && isRecord(file.dimensions) ? {
-        originalWidth: numberValue(file.dimensions.originalWidth),
-        originalHeight: numberValue(file.dimensions.originalHeight),
-        displayWidth: numberValue(file.dimensions.displayWidth),
-        displayHeight: numberValue(file.dimensions.displayHeight),
-      } : dimensions
+      mimeType = file ? (stringValue(file.type) ?? mimeType) : mimeType
+      dimensions =
+        file && isRecord(file.dimensions)
+          ? {
+              originalWidth: numberValue(file.dimensions.originalWidth),
+              originalHeight: numberValue(file.dimensions.originalHeight),
+              displayWidth: numberValue(file.dimensions.displayWidth),
+              displayHeight: numberValue(file.dimensions.displayHeight),
+            }
+          : dimensions
     } else if (record.type === 'notebook') {
       kind = 'notebook'
       const cells = file && Array.isArray(file.cells) ? file.cells : null
@@ -208,8 +204,8 @@ export function extractClaudeReadFileSummary(
       kind = 'pdf'
     } else if (record.type === 'parts') {
       kind = 'parts'
-      pageCount = file ? numberValue(file.count) ?? pageCount : pageCount
-      outputDir = file ? stringValue(file.outputDir) ?? outputDir : outputDir
+      pageCount = file ? (numberValue(file.count) ?? pageCount) : pageCount
+      outputDir = file ? (stringValue(file.outputDir) ?? outputDir) : outputDir
     } else if (record.type === 'file_unchanged') {
       kind = 'file_unchanged'
     } else {
@@ -257,12 +253,18 @@ export function extractClaudeReadFileSummary(
 export function formatClaudeReadKind(summary: ClaudeReadFileSummary): string | null {
   if (!summary.structured || summary.kind === 'text') return null
   switch (summary.kind) {
-    case 'image': return 'image'
-    case 'notebook': return 'notebook'
-    case 'pdf': return 'pdf'
-    case 'parts': return summary.pageCount != null ? `${summary.pageCount} pages` : 'pdf pages'
-    case 'file_unchanged': return 'unchanged'
-    default: return 'structured'
+    case 'image':
+      return 'image'
+    case 'notebook':
+      return 'notebook'
+    case 'pdf':
+      return 'pdf'
+    case 'parts':
+      return summary.pageCount != null ? `${summary.pageCount} pages` : 'pdf pages'
+    case 'file_unchanged':
+      return 'unchanged'
+    default:
+      return 'structured'
   }
 }
 
@@ -300,20 +302,22 @@ export function getClaudeBackgroundTasks(payload: SystemMessagePayload): ClaudeB
       const status = stringValue(entry.status)
       const description = stringValue(entry.description)
       if (!id || !type || !status || !description) return []
-      return [{
-        id,
-        type,
-        status,
-        description,
-        command: stringValue(entry.command),
-        agent_type: stringValue(entry.agent_type),
-        subagent_type: stringValue(entry.subagent_type),
-        parent_task_id: stringValue(entry.parent_task_id),
-        run_id: stringValue(entry.run_id),
-        server: stringValue(entry.server),
-        tool: stringValue(entry.tool),
-        name: stringValue(entry.name),
-      }]
+      return [
+        {
+          id,
+          type,
+          status,
+          description,
+          command: stringValue(entry.command),
+          agent_type: stringValue(entry.agent_type),
+          subagent_type: stringValue(entry.subagent_type),
+          parent_task_id: stringValue(entry.parent_task_id),
+          run_id: stringValue(entry.run_id),
+          server: stringValue(entry.server),
+          tool: stringValue(entry.tool),
+          name: stringValue(entry.name),
+        },
+      ]
     })
   }
 
@@ -330,12 +334,17 @@ export function getClaudeBackgroundTasks(payload: SystemMessagePayload): ClaudeB
       const type = stringValue(entry.task_type)
       const description = stringValue(entry.description)
       if (!id || !type || !description) return []
-      return [{
-        id, type, status: 'running', description,
-        subagent_type: stringValue(entry.subagent_type),
-        parent_task_id: stringValue(entry.parent_task_id),
-        run_id: stringValue(entry.run_id),
-      }]
+      return [
+        {
+          id,
+          type,
+          status: 'running',
+          description,
+          subagent_type: stringValue(entry.subagent_type),
+          parent_task_id: stringValue(entry.parent_task_id),
+          run_id: stringValue(entry.run_id),
+        },
+      ]
     })
   }
 
@@ -411,7 +420,8 @@ export function formatClaudeRuntimeDetailLines(payload: SystemMessagePayload): s
 // reads as transient and invites a retry that will fail identically. The
 // reason is an open set upstream: an unknown value gets no hint, never a guess.
 const STARTUP_FAILURE_HINTS: Record<string, string> = {
-  org_pin_api_key_conflict: 'Managed settings require a Claude sign-in, but an API key or auth token is configured. Unset ANTHROPIC_API_KEY / ANTHROPIC_AUTH_TOKEN.',
+  org_pin_api_key_conflict:
+    'Managed settings require a Claude sign-in, but an API key or auth token is configured. Unset ANTHROPIC_API_KEY / ANTHROPIC_AUTH_TOKEN.',
   org_verify_failed: 'Your organization could not be verified. Check the network, or sign in again with `claude /login`.',
   org_pin_mismatch: 'This sign-in belongs to an organization your managed settings do not allow. Sign in with the organization account.',
   managed_settings_invalid: 'Managed policy settings could not be read. Ask your administrator to check them.',
@@ -427,11 +437,12 @@ const STARTUP_FAILURE_HINTS: Record<string, string> = {
   worktree_unverified: "The session's worktree could not be verified right now. Retrying may succeed.",
   cli_version_too_old: 'This Claude Code version is below the minimum required. Update the CLI.',
   bypass_root: 'Bypass-permissions mode cannot run as root. Pick another permission mode.',
-  sandbox_required_unavailable: 'This session requires a working sandbox, but it is unavailable. Install the required sandbox support or ask your administrator to review the requirement.',
+  sandbox_required_unavailable:
+    'This session requires a working sandbox, but it is unavailable. Install the required sandbox support or ask your administrator to review the requirement.',
 }
 
 export function claudeStartupFailureHint(reason: unknown): string | null {
-  return typeof reason === 'string' ? STARTUP_FAILURE_HINTS[reason] ?? null : null
+  return typeof reason === 'string' ? (STARTUP_FAILURE_HINTS[reason] ?? null) : null
 }
 
 // ── Task end cause (SDK 0.3.274) ────────────────────────────────────────────
@@ -440,7 +451,5 @@ export function claudeStartupFailureHint(reason: unknown): string | null {
 // orphaned. Its status is a plain 'stopped', which otherwise reads as the user
 // or the model having stopped it — the one explanation it is not.
 export function claudeTaskEndCause(payload: SystemMessagePayload): string | null {
-  return payload.subtype === 'task_notification' && payload.reason === 'worker_restart'
-    ? 'worker restart'
-    : null
+  return payload.subtype === 'task_notification' && payload.reason === 'worker_restart' ? 'worker restart' : null
 }

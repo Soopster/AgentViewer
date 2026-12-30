@@ -37,10 +37,13 @@ export function createMemoryCeiling(read: ReadFootprint, levers: Lever[], now = 
       // What the app cannot go below is not worth asking for again and again.
       for (const each of pulled.values()) each.left = Math.min(each.left, bytes)
       // One at a time: the next look says whether that was enough.
-      const lever = levers.find(each => {
+      const lever = levers.find((each) => {
         const before = pulled.get(each)
-        return bytes >= each.from && (each.worthwhile?.() ?? true)
-          && (!before || (now() - before.at >= each.everyMs && (each.worthwhile !== undefined || bytes >= before.left + REGROWN_BYTES)))
+        return (
+          bytes >= each.from &&
+          (each.worthwhile?.() ?? true) &&
+          (!before || (now() - before.at >= each.everyMs && (each.worthwhile !== undefined || bytes >= before.left + REGROWN_BYTES)))
+        )
       })
       if (!lever) return bytes >= CROWDED_BYTES
       pulled.set(lever, { at: now(), left: Infinity })
@@ -65,12 +68,22 @@ export function memoryLevers(options: {
   const collect = options.collect ?? (() => (globalThis as unknown as { Bun?: Runtime }).Bun?.gc(true))
   return [
     // On the worker's own thread, so nobody waits for it.
-    ...options.worker ? [{ name: 'collect-worker', from: CROWDED_BYTES, everyMs: 200, pull: options.worker.collect }] : [],
+    ...(options.worker ? [{ name: 'collect-worker', from: CROWDED_BYTES, everyMs: 200, pull: options.worker.collect }] : []),
     // A 12-22ms pause between frames. Waiting for 2MB to build up again kept 60 sessions browsed at 53MB, and once a second at 49MB for the same CPU.
     { name: 'collect', from: 44 * MB, everyMs: 1_000, pull: collect, worthwhile: options.drawn },
-    ...options.hiddenWindows ? [{ name: 'rest-windows', from: 44.5 * MB, everyMs: 1_000, pull: options.hiddenWindows.rest, worthwhile: options.hiddenWindows.any }] : [],
-    ...options.worker ? [{ name: 'release-worker', from: 45 * MB, everyMs: 4_000, pull: options.worker.release }] : [],
-    { name: 'drop-caches', from: 46 * MB, everyMs: 1_000, pull: () => { options.dropCaches(); collect() } },
+    ...(options.hiddenWindows
+      ? [{ name: 'rest-windows', from: 44.5 * MB, everyMs: 1_000, pull: options.hiddenWindows.rest, worthwhile: options.hiddenWindows.any }]
+      : []),
+    ...(options.worker ? [{ name: 'release-worker', from: 45 * MB, everyMs: 4_000, pull: options.worker.release }] : []),
+    {
+      name: 'drop-caches',
+      from: 46 * MB,
+      everyMs: 1_000,
+      pull: () => {
+        options.dropCaches()
+        collect()
+      },
+    },
     // The next render compiles again, ~30ms.
     { name: 'release', from: 49 * MB, everyMs: 20_000, pull: options.release },
   ]

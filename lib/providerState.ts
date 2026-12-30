@@ -34,7 +34,7 @@ export async function getConfiguredProvider(): Promise<ProviderSelection> {
   const stored = await readStoredProvider()
   if (stored === 'all') return stored
   const instances = await listProviderInstances()
-  if (instances.some(instance => instance.provider === stored)) return stored
+  if (instances.some((instance) => instance.provider === stored)) return stored
   return instances[0]?.provider ?? stored
 }
 
@@ -63,12 +63,18 @@ export async function setConfiguredProvider(provider: ProviderSelection): Promis
 }
 
 export async function setConfiguredProviderTarget(target: ConfiguredProviderTarget): Promise<void> {
-  const providerInstanceId = target.provider === 'all'
-    ? undefined
-    : (await resolveProviderInstance(target.providerInstanceId, target.provider)).id
+  const providerInstanceId = target.provider === 'all' ? undefined : (await resolveProviderInstance(target.providerInstanceId, target.provider)).id
   await mkdir(path.dirname(PROVIDER_FILE), { recursive: true })
-  await writeFile(PROVIDER_FILE, JSON.stringify({
-    provider: target.provider,
-    ...(providerInstanceId ? { providerInstanceId } : {}),
-  }, null, 2), 'utf8')
+  await writeFile(
+    PROVIDER_FILE,
+    JSON.stringify(
+      {
+        provider: target.provider,
+        ...(providerInstanceId ? { providerInstanceId } : {}),
+      },
+      null,
+      2,
+    ),
+    'utf8',
+  )
 }

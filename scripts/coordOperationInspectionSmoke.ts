@@ -9,9 +9,10 @@ const coord = await import('../lib/agentCoordination')
 const { executeExternalCoordinatorAction: execute } = await import('../lib/agentCoordinationExternal')
 const lead = (await coord.createExternalProtocolRun({ prompt: 'Lost response lookup', provider: 'codex', baseCwd: cwd, participantName: 'lead' })).participant
 const worker = (await coord.joinExternalProtocolRun({ runId: lead.runId, provider: 'codex', cwd, participantName: 'worker' })).participant
-const inspect = (key: string, participant = lead, toolName = 'coord_create_task') => execute({ ...participant, action: 'inspect_operation', toolName, operationRequestId: key }) as ReturnType<typeof coord.inspectExternalProtocolOperation>
+const inspect = (key: string, participant = lead, toolName = 'coord_create_task') =>
+  execute({ ...participant, action: 'inspect_operation', toolName, operationRequestId: key }) as ReturnType<typeof coord.inspectExternalProtocolOperation>
 const request = { ...lead, action: 'create_task', title: 'Durable effect', detail: 'Saved task from a lost response', requestId: 'created-once' }
-const created = await execute(request) as { task: { id: string } }
+const created = (await execute(request)) as { task: { id: string } }
 const completed = await inspect('created-once')
 assert.equal(completed.state, 'completed')
 assert.equal(completed.hasCachedResult, true)
@@ -23,18 +24,29 @@ assert.equal(JSON.stringify(completed).includes(request.detail), false, 'inspect
 await assert.rejects(inspect('created-once', { ...lead, token: 'wrong' }), /Invalid Coordinator participant/)
 await assert.rejects(inspect('created-once', lead, 'not-a-tool'), /Coordinator tool_name/)
 await assert.rejects(execute({ ...lead, action: 'inspect_operation', toolName: 'coord_create_task', operationRequestId: '' }), /operation_request_id/)
-await assert.rejects(coord.runExternalProtocolIdempotent(lead, 'create_task', 'partial-failure', async () => {
-  await coord.createExternalProtocolTask(lead, { title: 'Written before failure', detail: 'Inspect instead of replaying' })
-  throw new Error('Failed after task creation')
-}), /Failed after task creation/)
+await assert.rejects(
+  coord.runExternalProtocolIdempotent(lead, 'create_task', 'partial-failure', async () => {
+    await coord.createExternalProtocolTask(lead, { title: 'Written before failure', detail: 'Inspect instead of replaying' })
+    throw new Error('Failed after task creation')
+  }),
+  /Failed after task creation/,
+)
 assert.equal((await inspect('partial-failure')).state, 'failed')
-await assert.rejects(coord.runExternalProtocolIdempotent(lead, 'create_task', 'partial-failure', async () => ({ replayed: true })), /COORDINATOR_OPERATION_UNCERTAIN/)
+await assert.rejects(
+  coord.runExternalProtocolIdempotent(lead, 'create_task', 'partial-failure', async () => ({ replayed: true })),
+  /COORDINATOR_OPERATION_UNCERTAIN/,
+)
 let enter!: () => void
 let settle!: () => void
-const entered = new Promise<void>(resolve => { enter = resolve })
-const canSettle = new Promise<void>(resolve => { settle = resolve })
+const entered = new Promise<void>((resolve) => {
+  enter = resolve
+})
+const canSettle = new Promise<void>((resolve) => {
+  settle = resolve
+})
 const running = coord.runExternalProtocolIdempotent(lead, 'create_task', 'in-flight', async () => {
-  enter(); await canSettle
+  enter()
+  await canSettle
   return { taskId: 'fixture-only-reference' }
 })
 await entered
@@ -42,11 +54,17 @@ const runningInspection = await inspect('in-flight')
 assert.equal(runningInspection.state, 'running')
 assert.equal(runningInspection.hasCachedResult, false)
 assert.match(runningInspection.guidance, /not proof of a live process/)
-settle(); await running
+settle()
+await running
 assert.equal((await inspect('in-flight')).state, 'completed')
 const { Database } = await (0, eval)('import("bun:sqlite")')
 const db = new Database('.brumby-data/agent-coordination/coordination.sqlite')
-db.query('DELETE FROM protocol_idempotency WHERE run_id = ? AND agent_id = ? AND action = ? AND request_id = ?').run(lead.runId, lead.agentId, 'create_task', 'created-once')
+db.query('DELETE FROM protocol_idempotency WHERE run_id = ? AND agent_id = ? AND action = ? AND request_id = ?').run(
+  lead.runId,
+  lead.agentId,
+  'create_task',
+  'created-once',
+)
 const expired = await inspect('created-once')
 assert.equal(expired.state, 'completed')
 assert.equal(expired.hasCachedResult, false)

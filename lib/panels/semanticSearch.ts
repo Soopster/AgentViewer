@@ -58,7 +58,7 @@ async function embed(config: EmbeddingConfig, input: string[]): Promise<number[]
     signal: AbortSignal.timeout(120_000),
   })
   if (!response.ok) throw new Error(`The embeddings endpoint answered ${response.status}: ${(await response.text()).slice(0, 200)}`)
-  const body = await response.json() as { data?: { embedding: number[] }[] }
+  const body = (await response.json()) as { data?: { embedding: number[] }[] }
   if (body.data?.length !== input.length) throw new Error('The embeddings endpoint returned an unexpected shape.')
   return body.data.map((entry) => entry.embedding)
 }
@@ -67,16 +67,28 @@ type Piece = { uuid: string; role: string; text: string }
 
 function pieces(uuid: string, role: string, text: string): Piece[] {
   const clean = redactText(text).text.trim()
-  return clean.length < 20 ? [] : Array.from({ length: Math.ceil(clean.length / CHUNK_CHARS) }, (_, at) => ({ uuid, role, text: clean.slice(at * CHUNK_CHARS, (at + 1) * CHUNK_CHARS) }))
+  return clean.length < 20
+    ? []
+    : Array.from({ length: Math.ceil(clean.length / CHUNK_CHARS) }, (_, at) => ({ uuid, role, text: clean.slice(at * CHUNK_CHARS, (at + 1) * CHUNK_CHARS) }))
 }
 
 export function messagePieces(messages: SessionMessage[]): Piece[] {
-  return messages.flatMap((message) => {
-    if (message.type !== 'user' && message.type !== 'assistant') return []
-    const content = (message.message as { content?: unknown })?.content
-    const text = typeof content === 'string' ? content : Array.isArray(content) ? content.filter((block) => block?.type === 'text').map((block) => block.text).join('\n') : ''
-    return text.startsWith('<') ? [] : pieces(message.uuid, message.type, text)
-  }).slice(-MAX_CHUNKS)
+  return messages
+    .flatMap((message) => {
+      if (message.type !== 'user' && message.type !== 'assistant') return []
+      const content = (message.message as { content?: unknown })?.content
+      const text =
+        typeof content === 'string'
+          ? content
+          : Array.isArray(content)
+            ? content
+                .filter((block) => block?.type === 'text')
+                .map((block) => block.text)
+                .join('\n')
+            : ''
+      return text.startsWith('<') ? [] : pieces(message.uuid, message.type, text)
+    })
+    .slice(-MAX_CHUNKS)
 }
 
 type Source = { key: string; modified: number; load: () => Promise<Piece[]> }
@@ -85,8 +97,17 @@ async function sources(): Promise<Source[]> {
   const records = Object.values((await readArchive()).records)
   const { listViewSessionMessages } = await import('../sessionReads')
   return [
-    ...records.map((record): Source => ({ key: record.key, modified: record.modified, load: async () => messagePieces(await listViewSessionMessages(record.sessionId, { offset: 0, limit: 10_000 }, record.provider, record.providerInstanceId)) })),
-    ...(await readImports()).map((chat): Source => ({ key: `import:${chat.id}`, modified: chat.updatedAt, load: async () => chat.messages.flatMap((message, at) => pieces(String(at), message.role, message.text)).slice(-MAX_CHUNKS) })),
+    ...records.map((record): Source => ({
+      key: record.key,
+      modified: record.modified,
+      load: async () =>
+        messagePieces(await listViewSessionMessages(record.sessionId, { offset: 0, limit: 10_000 }, record.provider, record.providerInstanceId)),
+    })),
+    ...(await readImports()).map((chat): Source => ({
+      key: `import:${chat.id}`,
+      modified: chat.updatedAt,
+      load: async () => chat.messages.flatMap((message, at) => pieces(String(at), message.role, message.text)).slice(-MAX_CHUNKS),
+    })),
   ]
 }
 
@@ -97,7 +118,9 @@ let building: Promise<BuildProgress> | null = null
 
 /** Embeds every session that changed since it was last embedded. */
 export function buildIndex(onProgress?: (progress: BuildProgress) => void): Promise<BuildProgress> {
-  building ??= build(onProgress).finally(() => { building = null })
+  building ??= build(onProgress).finally(() => {
+    building = null
+  })
   return building
 }
 
@@ -110,7 +133,11 @@ async function build(onProgress?: (progress: BuildProgress) => void): Promise<Bu
     if (have?.modified !== source.modified || have.model !== config.model) due.push(source)
   }
   const progress: BuildProgress = { running: true, done: 0, total: due.length, failed: 0, at: Date.now() }
-  const report = async () => { progress.at = Date.now(); await writeJson(progressFile(), progress); onProgress?.(progress) }
+  const report = async () => {
+    progress.at = Date.now()
+    await writeJson(progressFile(), progress)
+    onProgress?.(progress)
+  }
   await report()
   for (const source of due) {
     let parts: Piece[]
@@ -125,7 +152,10 @@ async function build(onProgress?: (progress: BuildProgress) => void): Promise<Bu
     try {
       for (let at = 0; at < parts.length; at += BATCH) {
         const batch = parts.slice(at, at + BATCH)
-        const vectors = await embed(config, batch.map((part) => part.text))
+        const vectors = await embed(
+          config,
+          batch.map((part) => part.text),
+        )
         chunks.push(...batch.map((part, index) => ({ ...part, vector: encode(vectors[index]) })))
       }
     } catch (error) {
@@ -207,22 +237,26 @@ async function searchSettings(configured: boolean): Promise<Required<Settings>> 
 export function parseSearch(input: string, now = Date.now()): { text: string; project: string; since: number } {
   let project = ''
   let since = 0
-  const text = input.split(/\s+/).filter((word) => {
-    const own = /^project:(.+)$/i.exec(word)
-    const days = /^since:(\d+)d$/i.exec(word)
-    const day = /^since:(\d{4}-\d{2}-\d{2})$/i.exec(word)
-    if (own) project = own[1].toLowerCase()
-    else if (days) since = now - Number(days[1]) * 86_400_000
-    else if (day) since = Date.parse(`${day[1]}T00:00:00`)
-    else return true
-    return false
-  }).join(' ').trim()
+  const text = input
+    .split(/\s+/)
+    .filter((word) => {
+      const own = /^project:(.+)$/i.exec(word)
+      const days = /^since:(\d+)d$/i.exec(word)
+      const day = /^since:(\d{4}-\d{2}-\d{2})$/i.exec(word)
+      if (own) project = own[1].toLowerCase()
+      else if (days) since = now - Number(days[1]) * 86_400_000
+      else if (day) since = Date.parse(`${day[1]}T00:00:00`)
+      else return true
+      return false
+    })
+    .join(' ')
+    .trim()
   return { text, project, since }
 }
 
 /** The panel's search for a script: full text, meaning or both, with `project:` and `since:` words. */
 export async function searchSessions(input: string, options: { mode?: SearchMode; sort?: 'relevance' | 'recency' } = {}): Promise<SemanticHit[]> {
-  const configured = !!await embeddingConfig()
+  const configured = !!(await embeddingConfig())
   const saved = await searchSettings(configured)
   const mode = options.mode ?? saved.mode
   if (mode !== 'words' && !configured) throw new Error('Meaning and hybrid search need an embeddings endpoint: brumby semantic configure <url> <model>.')
@@ -233,9 +267,12 @@ async function search(input: string, { mode, sort }: Required<Settings>): Promis
   const { text, project, since } = parseSearch(input)
   if (!text) return []
   // The word index may not exist yet; meaning alone still answers a hybrid search.
-  const hits = mode === 'words' ? await wordSearch(text)
-    : mode === 'meaning' ? await semanticSearch(text, 100)
-      : fuseHits(await semanticSearch(text, 100), await wordSearch(text).catch(() => []), 100)
+  const hits =
+    mode === 'words'
+      ? await wordSearch(text)
+      : mode === 'meaning'
+        ? await semanticSearch(text, 100)
+        : fuseHits(await semanticSearch(text, 100), await wordSearch(text).catch(() => []), 100)
   const records: Record<string, ArchiveRecord> = (await readArchive()).records
   const ended = (hit: SemanticHit) => records[hit.key]?.endedAt ?? records[hit.key]?.modified ?? 0
   const kept = hits.filter((hit) => (!project || (records[hit.key]?.cwd ?? '').toLowerCase().includes(project)) && (!since || ended(hit) >= since))
@@ -250,26 +287,43 @@ async function describe(hits: SemanticHit[]): Promise<PanelRow[]> {
     const record = records[hit.key]
     const chat = imports.get(hit.key)
     if (trash[hit.key] || (!record && !chat)) return []
-    return [{
-      id: hit.key, label: record?.title || chat?.title || hit.key, right: hit.score.toFixed(2),
-      detail: hit.text.replace(/\s+/g, ' ').slice(0, 200), body: hit.text,
-      ...(record ? { ref: { provider: record.provider, sessionId: record.sessionId, providerInstanceId: record.providerInstanceId, messageUuid: hit.uuid } } : {}),
-    }]
+    return [
+      {
+        id: hit.key,
+        label: record?.title || chat?.title || hit.key,
+        right: hit.score.toFixed(2),
+        detail: hit.text.replace(/\s+/g, ' ').slice(0, 200),
+        body: hit.text,
+        ...(record
+          ? { ref: { provider: record.provider, sessionId: record.sessionId, providerInstanceId: record.providerInstanceId, messageUuid: hit.uuid } }
+          : {}),
+      },
+    ]
   })
 }
 
 /** Where the panel starts an index build; hosts whose thread must stay free replace it. */
-let startBuild = () => { void buildIndex().catch(() => {}) }
-export const setBuildStarter = (start: () => void) => { startBuild = start }
+let startBuild = () => {
+  void buildIndex().catch(() => {})
+}
+export const setBuildStarter = (start: () => void) => {
+  startBuild = start
+}
 
 export const semanticSearchPanel: PanelModule = {
   async read({ query }) {
     const config = await embeddingConfig()
     const progress = await readJson<BuildProgress | null>(progressFile(), null).catch(() => null)
     const settings = await searchSettings(!!config)
-    const state = !config ? 'Full text only. Press configure to search by meaning too.'
-      : progress?.running && Date.now() - progress.at < 120_000 ? `Indexing ${progress.done}/${progress.total}…`
-        : progress?.error ? `Indexing stopped: ${progress.error}` : progress ? `${config.model} · index built ${new Date(progress.at).toLocaleString()}` : `${config.model} · press build to index`
+    const state = !config
+      ? 'Full text only. Press configure to search by meaning too.'
+      : progress?.running && Date.now() - progress.at < 120_000
+        ? `Indexing ${progress.done}/${progress.total}…`
+        : progress?.error
+          ? `Indexing stopped: ${progress.error}`
+          : progress
+            ? `${config.model} · index built ${new Date(progress.at).toLocaleString()}`
+            : `${config.model} · press build to index`
     return {
       title: 'Search all sessions',
       note: `${MODES[settings.mode]} · by ${settings.sort} · project:name since:7d narrow · ${state}`,
@@ -303,7 +357,11 @@ export const semanticSearchPanel: PanelModule = {
       startBuild()
       return isLocalEndpoint(config.url) ? 'Indexing started' : `Indexing started · text is being sent to ${new URL(config.url).host}`
     }
-    if (action === 'clear') { await rm(vectorDirectory(), { recursive: true, force: true }); await rm(progressFile(), { force: true }); return 'Index deleted' }
+    if (action === 'clear') {
+      await rm(vectorDirectory(), { recursive: true, force: true })
+      await rm(progressFile(), { force: true })
+      return 'Index deleted'
+    }
     throw new Error('Unknown action')
   },
 }

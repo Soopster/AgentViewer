@@ -13,7 +13,8 @@ function tsVisitCalls(b: Builder, node: TsNode, scope: Scope) {
   if (node.type === 'call_expression') {
     const callee = field(node, 'function')
     if (callee?.type === 'identifier') b.ref(scope, node, 'call', callee.text, '', countNamed(field(node, 'arguments')))
-    else if (callee?.type === 'member_expression') b.ref(scope, node, 'call', simpleName(field(callee, 'property')), qualifierOf(field(callee, 'object')), countNamed(field(node, 'arguments')))
+    else if (callee?.type === 'member_expression')
+      b.ref(scope, node, 'call', simpleName(field(callee, 'property')), qualifierOf(field(callee, 'object')), countNamed(field(node, 'arguments')))
   } else if (node.type === 'new_expression') {
     b.ref(scope, node, 'new', simpleName(field(node, 'constructor')), '', countNamed(field(node, 'arguments')))
   }
@@ -25,7 +26,7 @@ function tsHeritage(b: Builder, heritage: TsNode, scope: Scope) {
   for (const clause of named(heritage)) {
     if (clause.type === 'extends_clause') {
       sawClause = true
-      const first = named(clause).find(child => child.type !== 'type_arguments')
+      const first = named(clause).find((child) => child.type !== 'type_arguments')
       b.ref(scope, clause, 'extends', simpleName(first ?? null))
     } else if (clause.type === 'implements_clause') {
       sawClause = true
@@ -42,7 +43,16 @@ function tsClassMembers(b: Builder, body: TsNode, owner: GraphNode, exported: bo
     if (member.type === 'method_definition' || member.type === 'method_signature' || member.type === 'abstract_method_signature') {
       const name = simpleName(field(member, 'name'))
       if (!name) continue
-      const method = b.node(member, { kind: name === 'constructor' ? 'constructor' : 'method', name, qname: `${owner.qname}.${name}`, container: owner.qname, ns: '', arity: countNamed(field(member, 'parameters')), exported, body: field(member, 'body') })
+      const method = b.node(member, {
+        kind: name === 'constructor' ? 'constructor' : 'method',
+        name,
+        qname: `${owner.qname}.${name}`,
+        container: owner.qname,
+        ns: '',
+        arity: countNamed(field(member, 'parameters')),
+        exported,
+        body: field(member, 'body'),
+      })
       const methodBody = field(member, 'body')
       if (methodBody) tsVisitCalls(b, methodBody, { id: method.id, container: owner.qname, ns: '' })
     } else if (member.type === 'public_field_definition' || member.type === 'field_definition' || member.type === 'property_signature') {
@@ -50,7 +60,16 @@ function tsClassMembers(b: Builder, body: TsNode, owner: GraphNode, exported: bo
       const value = field(member, 'value')
       if (!name) continue
       if (value && TS_FUNCTION_VALUES.has(value.type)) {
-        const method = b.node(member, { kind: 'method', name, qname: `${owner.qname}.${name}`, container: owner.qname, ns: '', arity: countNamed(field(value, 'parameters')), exported, body: field(value, 'body') })
+        const method = b.node(member, {
+          kind: 'method',
+          name,
+          qname: `${owner.qname}.${name}`,
+          container: owner.qname,
+          ns: '',
+          arity: countNamed(field(value, 'parameters')),
+          exported,
+          body: field(value, 'body'),
+        })
         tsVisitCalls(b, value, { id: method.id, container: owner.qname, ns: '' })
       } else {
         b.node(member, { kind: 'field', name, qname: `${owner.qname}.${name}`, container: owner.qname, ns: '', exported })
@@ -62,17 +81,18 @@ function tsClassMembers(b: Builder, body: TsNode, owner: GraphNode, exported: bo
 
 function tsImport(b: Builder, node: TsNode) {
   const source = field(node, 'source')
-  const spec = named(source).find(child => child.type === 'string_fragment')?.text ?? source?.text.replace(/^['"]|['"]$/g, '') ?? ''
+  const spec = named(source).find((child) => child.type === 'string_fragment')?.text ?? source?.text.replace(/^['"]|['"]$/g, '') ?? ''
   if (!spec) return
   const names: Record<string, string> = Object.create(null)
   let alias = ''
-  const clause = named(node).find(child => child.type === 'import_clause')
+  const clause = named(node).find((child) => child.type === 'import_clause')
   for (const part of named(clause) ?? []) {
     if (part.type === 'identifier') alias = part.text
     else if (part.type === 'namespace_import') alias = named(part)[0]?.text ?? alias
     else if (part.type === 'named_imports') {
       for (const specifier of named(part)) {
-        const imported = field(specifier, 'name')?.text ?? '', local = field(specifier, 'alias')?.text ?? imported
+        const imported = field(specifier, 'name')?.text ?? '',
+          local = field(specifier, 'alias')?.text ?? imported
         if (imported) names[local] = imported
       }
     }
@@ -89,12 +109,13 @@ function tsDeclaration(b: Builder, node: TsNode, scope: Scope, exported: boolean
     case 'import_statement':
       tsImport(b, node)
       return
-    case 'class_declaration': case 'abstract_class_declaration': {
+    case 'class_declaration':
+    case 'abstract_class_declaration': {
       const name = simpleName(field(node, 'name'))
       if (!name) return
       const body = field(node, 'body')
       const created = b.node(node, { kind: 'class', name, qname: name, container: '', ns: '', exported, body })
-      const heritage = named(node).find(child => child.type === 'class_heritage')
+      const heritage = named(node).find((child) => child.type === 'class_heritage')
       if (heritage) tsHeritage(b, heritage, { id: created.id, container: '', ns: '' })
       if (body) tsClassMembers(b, body, created, exported)
       return
@@ -106,12 +127,14 @@ function tsDeclaration(b: Builder, node: TsNode, scope: Scope, exported: boolean
       const created = b.node(node, { kind: 'interface', name, qname: name, container: '', ns: '', exported, body })
       const scopeOfInterface: Scope = { id: created.id, container: '', ns: '' }
       for (const clause of named(node)) {
-        if (clause.type === 'extends_type_clause') for (const type of named(clause)) if (type.type !== 'type_arguments') b.ref(scopeOfInterface, type, 'extends', simpleName(type))
+        if (clause.type === 'extends_type_clause')
+          for (const type of named(clause)) if (type.type !== 'type_arguments') b.ref(scopeOfInterface, type, 'extends', simpleName(type))
       }
       if (body) tsClassMembers(b, body, created, exported)
       return
     }
-    case 'function_declaration': case 'generator_function_declaration': {
+    case 'function_declaration':
+    case 'generator_function_declaration': {
       const name = simpleName(field(node, 'name'))
       if (!name) return
       const body = field(node, 'body')
@@ -119,14 +142,31 @@ function tsDeclaration(b: Builder, node: TsNode, scope: Scope, exported: boolean
       if (body) tsVisitCalls(b, body, { id: created.id, container: '', ns: '' })
       return
     }
-    case 'lexical_declaration': case 'variable_declaration': {
-      if (!fileScope) { tsVisitCalls(b, node, scope); return }
+    case 'lexical_declaration':
+    case 'variable_declaration': {
+      if (!fileScope) {
+        tsVisitCalls(b, node, scope)
+        return
+      }
       for (const declarator of named(node)) {
         if (declarator.type !== 'variable_declarator') continue
-        const nameNode = field(declarator, 'name'), value = field(declarator, 'value')
-        if (nameNode?.type !== 'identifier') { tsVisitCalls(b, declarator, scope); continue }
+        const nameNode = field(declarator, 'name'),
+          value = field(declarator, 'value')
+        if (nameNode?.type !== 'identifier') {
+          tsVisitCalls(b, declarator, scope)
+          continue
+        }
         if (value && TS_FUNCTION_VALUES.has(value.type)) {
-          const created = b.node(declarator, { kind: 'function', name: nameNode.text, qname: nameNode.text, container: '', ns: '', arity: countNamed(field(value, 'parameters')), exported, body: field(value, 'body') })
+          const created = b.node(declarator, {
+            kind: 'function',
+            name: nameNode.text,
+            qname: nameNode.text,
+            container: '',
+            ns: '',
+            arity: countNamed(field(value, 'parameters')),
+            exported,
+            body: field(value, 'body'),
+          })
           tsVisitCalls(b, value, { id: created.id, container: '', ns: '' })
         } else {
           const created = b.node(declarator, { kind: 'constant', name: nameNode.text, qname: nameNode.text, container: '', ns: '', exported })
@@ -150,7 +190,10 @@ function tsDeclaration(b: Builder, node: TsNode, scope: Scope, exported: boolean
       }
       return
     }
-    case 'internal_module': case 'module': case 'ambient_declaration': case 'statement_block':
+    case 'internal_module':
+    case 'module':
+    case 'ambient_declaration':
+    case 'statement_block':
       for (const child of named(node)) tsDeclaration(b, child, scope, exported)
       return
     default:
@@ -161,12 +204,18 @@ function tsDeclaration(b: Builder, node: TsNode, scope: Scope, exported: boolean
 // ───────────────────────────── C# ─────────────────────────────
 
 const CS_TYPES: Record<string, NodeKind> = {
-  class_declaration: 'class', struct_declaration: 'struct', record_declaration: 'record', record_struct_declaration: 'record',
-  interface_declaration: 'interface', enum_declaration: 'enum',
+  class_declaration: 'class',
+  struct_declaration: 'struct',
+  record_declaration: 'record',
+  record_struct_declaration: 'record',
+  interface_declaration: 'interface',
+  enum_declaration: 'enum',
 }
 
 function csModifiers(node: TsNode): string[] {
-  return named(node).filter(child => child.type === 'modifier').map(child => child.text)
+  return named(node)
+    .filter((child) => child.type === 'modifier')
+    .map((child) => child.text)
 }
 
 function csVisitCalls(b: Builder, node: TsNode, scope: Scope) {
@@ -174,9 +223,17 @@ function csVisitCalls(b: Builder, node: TsNode, scope: Scope) {
     const callee = field(node, 'function')
     const arity = countNamed(field(node, 'arguments'))
     if (callee?.type === 'identifier' || callee?.type === 'generic_name') b.ref(scope, node, 'call', simpleName(callee), '', arity)
-    else if (callee?.type === 'member_access_expression') b.ref(scope, node, 'call', simpleName(field(callee, 'name')), qualifierOf(field(callee, 'expression')) || (callee.text.startsWith('this.') ? 'this' : callee.text.startsWith('base.') ? 'base' : ''), arity)
+    else if (callee?.type === 'member_access_expression')
+      b.ref(
+        scope,
+        node,
+        'call',
+        simpleName(field(callee, 'name')),
+        qualifierOf(field(callee, 'expression')) || (callee.text.startsWith('this.') ? 'this' : callee.text.startsWith('base.') ? 'base' : ''),
+        arity,
+      )
     else if (callee?.type === 'conditional_access_expression') {
-      const binding = named(callee).find(child => child.type === 'member_binding_expression')
+      const binding = named(callee).find((child) => child.type === 'member_binding_expression')
       b.ref(scope, node, 'call', simpleName(named(binding)[0] ?? null), qualifierOf(named(callee)[0] ?? null), arity)
     }
   } else if (node.type === 'object_creation_expression') {
@@ -186,7 +243,7 @@ function csVisitCalls(b: Builder, node: TsNode, scope: Scope) {
 }
 
 function csUsing(b: Builder, node: TsNode) {
-  const parts = named(node).filter(child => child.type !== 'modifier')
+  const parts = named(node).filter((child) => child.type !== 'modifier')
   if (!parts.length) return
   const isStatic = /^(global\s+)?using\s+static\b/.test(node.text)
   const nameField = field(node, 'name')
@@ -202,23 +259,38 @@ function csMember(b: Builder, node: TsNode, owner: GraphNode, ns: string) {
   const exported = modifiers.includes('public')
   const base = { container: owner.qname, ns, exported }
   switch (node.type) {
-    case 'method_declaration': case 'constructor_declaration': {
+    case 'method_declaration':
+    case 'constructor_declaration': {
       const name = simpleName(field(node, 'name'))
       if (!name) return
       const body = field(node, 'body')
-      const created = b.node(node, { ...base, kind: node.type === 'constructor_declaration' ? 'constructor' : 'method', name, qname: `${owner.qname}.${name}`, arity: countNamed(field(node, 'parameters')), body })
+      const created = b.node(node, {
+        ...base,
+        kind: node.type === 'constructor_declaration' ? 'constructor' : 'method',
+        name,
+        qname: `${owner.qname}.${name}`,
+        arity: countNamed(field(node, 'parameters')),
+        body,
+      })
       csVisitCalls(b, node, { id: created.id, container: owner.qname, ns })
       return
     }
     case 'property_declaration': {
       const name = simpleName(field(node, 'name'))
       if (!name) return
-      const created = b.node(node, { ...base, kind: 'property', name, qname: `${owner.qname}.${name}`, body: named(node).find(child => child.type === 'accessor_list') ?? null })
+      const created = b.node(node, {
+        ...base,
+        kind: 'property',
+        name,
+        qname: `${owner.qname}.${name}`,
+        body: named(node).find((child) => child.type === 'accessor_list') ?? null,
+      })
       csVisitCalls(b, node, { id: created.id, container: owner.qname, ns })
       return
     }
-    case 'field_declaration': case 'event_field_declaration': {
-      const declaration = named(node).find(child => child.type === 'variable_declaration')
+    case 'field_declaration':
+    case 'event_field_declaration': {
+      const declaration = named(node).find((child) => child.type === 'variable_declaration')
       for (const declarator of named(declaration) ?? []) {
         if (declarator.type !== 'variable_declarator') continue
         const name = simpleName(named(declarator)[0] ?? null)
@@ -243,7 +315,15 @@ function csDeclaration(b: Builder, node: TsNode, scope: Scope, ns: string) {
   const kind = CS_TYPES[node.type]
   if (node.type === 'delegate_declaration') {
     const name = simpleName(field(node, 'name'))
-    if (name) b.node(node, { kind: 'type_alias', name, qname: `${scope.container || ns ? `${scope.container || ns}.` : ''}${name}`, container: scope.container, ns, exported: csModifiers(node).includes('public') })
+    if (name)
+      b.node(node, {
+        kind: 'type_alias',
+        name,
+        qname: `${scope.container || ns ? `${scope.container || ns}.` : ''}${name}`,
+        container: scope.container,
+        ns,
+        exported: csModifiers(node).includes('public'),
+      })
     return
   }
   if (!kind) return
@@ -251,13 +331,21 @@ function csDeclaration(b: Builder, node: TsNode, scope: Scope, ns: string) {
   if (!name) return
   const prefix = scope.container || ns
   const body = field(node, 'body')
-  const created = b.node(node, { kind, name, qname: prefix ? `${prefix}.${name}` : name, container: scope.container, ns, exported: csModifiers(node).includes('public'), body })
+  const created = b.node(node, {
+    kind,
+    name,
+    qname: prefix ? `${prefix}.${name}` : name,
+    container: scope.container,
+    ns,
+    exported: csModifiers(node).includes('public'),
+    body,
+  })
   const owner: Scope = { id: created.id, container: created.qname, ns }
   // `: Base, IFoo` — every base is an `extends` reference; the resolver says `implements` when the target is an interface.
   for (const list of named(node)) {
     if (list.type !== 'base_list') continue
     for (const baseType of named(list)) {
-      const target = baseType.type === 'primary_constructor_base_type' ? named(baseType)[0] ?? null : baseType
+      const target = baseType.type === 'primary_constructor_base_type' ? (named(baseType)[0] ?? null) : baseType
       b.ref(owner, baseType, 'extends', simpleName(target))
     }
   }
@@ -269,7 +357,9 @@ function csNamespace(b: Builder, nodes: readonly TsNode[], scope: Scope, ns: str
   let current = ns
   for (const node of nodes) {
     switch (node.type) {
-      case 'using_directive': csUsing(b, node); break
+      case 'using_directive':
+        csUsing(b, node)
+        break
       case 'file_scoped_namespace_declaration': {
         const name = field(node, 'name')?.text ?? named(node)[0]?.text ?? ''
         current = ns ? `${ns}.${name}` : name
@@ -282,7 +372,9 @@ function csNamespace(b: Builder, nodes: readonly TsNode[], scope: Scope, ns: str
         csNamespace(b, named(field(node, 'body')) ?? [], scope, inner)
         break
       }
-      case 'global_statement': csVisitCalls(b, node, scope); break
+      case 'global_statement':
+        csVisitCalls(b, node, scope)
+        break
       default:
         if (CS_TYPES[node.type] || node.type === 'delegate_declaration') csDeclaration(b, node, { id: scope.id, container: '', ns: current }, current)
     }
@@ -299,12 +391,12 @@ function csNamespace(b: Builder, nodes: readonly TsNode[], scope: Scope, ns: str
 const IMPORT_TYPE = /(?<=[:<|&,(]\s*|\b(?:readonly|keyof|typeof|extends|as)\s+)import\((['"])[^'"\n]*\1\)(?=\.[\w$]+(?!\s*\())/g
 export function sanitizeForGrammar(language: CodeGraphLanguage, source: string): string {
   if (language !== 'typescript' && language !== 'tsx') return source
-  return source.replace(/\u0000/g, ' ').replace(IMPORT_TYPE, match => '_'.repeat(match.length))
+  return source.replace(/\u0000/g, ' ').replace(IMPORT_TYPE, (match) => '_'.repeat(match.length))
 }
 
 export async function extractFile(relativePath: string, language: CodeGraphLanguage, rawSource: string): Promise<ExtractedFile> {
   const source = sanitizeForGrammar(language, rawSource)
-  return withParsedTree(language, source, root => {
+  return withParsedTree(language, source, (root) => {
     const b = new Builder(relativePath, rawSource)
     const file = b.node(root, { kind: 'file', name: relativePath.split('/').pop() ?? relativePath, qname: relativePath, container: '', ns: '' })
     file.id = b.fileId

@@ -20,10 +20,12 @@ type Codec = {
   hash: { xxHash64(data: ArrayBuffer): bigint }
 }
 const bun = (globalThis as { Bun?: Codec }).Bun
-const jsc: {
-  serialize(data: unknown): ArrayBuffer
-  deserialize(data: Uint8Array): unknown
-} | undefined = bun && require('bun:jsc')
+const jsc:
+  | {
+      serialize(data: unknown): ArrayBuffer
+      deserialize(data: Uint8Array): unknown
+    }
+  | undefined = bun && require('bun:jsc')
 
 // Verify every field, including undefined, key order and nested tool input.
 // Chunking bounds scratch space and avoids constructing a second full wire
@@ -44,7 +46,9 @@ function coldChunks(rows: SessionMessage[], expected?: string) {
         position += chunk.length
       }
       return expected === undefined ? result : position === expected.length ? expected : null
-    } catch { /* A provider extension may be outside the supported clone types. */ }
+    } catch {
+      /* A provider extension may be outside the supported clone types. */
+    }
   }
   return compactStableFingerprint(rows)
 }
@@ -104,16 +108,19 @@ export function packTranscriptSource(...source: Parameters<typeof packPages>): S
 }
 
 function packPages(
-  rawMessages: SessionMessage[], threadedMessages: ThreadedMessage[], transcriptCards: TuiTranscriptCard[],
-  fullThread = threadedMessages, fullRaw = rawMessages,
+  rawMessages: SessionMessage[],
+  threadedMessages: ThreadedMessage[],
+  transcriptCards: TuiTranscriptCard[],
+  fullThread = threadedMessages,
+  fullRaw = rawMessages,
 ): SourceDelivery {
   // A patch can remove or replace the last PR, so summarize the complete
   // worker thread, including the part already delivered on an earlier read.
   // Always, however short: left out, the renderer searches it on every open,
   // decoding the pages when only the raw side was long enough to be packed.
   const pullRequest = findSessionPullRequest(fullThread)
-  if (!jsc || !bun?.zstdCompressSync || !bun.zstdDecompressSync
-    || process.env.BRUMBY_TUI_PAGED_TRANSCRIPTS === '0') return { rawMessages, threadedMessages, transcriptCards, pullRequest }
+  if (!jsc || !bun?.zstdCompressSync || !bun.zstdDecompressSync || process.env.BRUMBY_TUI_PAGED_TRANSCRIPTS === '0')
+    return { rawMessages, threadedMessages, transcriptCards, pullRequest }
   if (!PREPARED_TRANSCRIPTS && Math.max(rawMessages.length, threadedMessages.length, transcriptCards.length) < minimumRows) {
     return { rawMessages, threadedMessages, transcriptCards, pullRequest }
   }
@@ -153,9 +160,14 @@ function packPages(
         lines[i] = card.expandedLines.length
         chars[i] = card.markdownContent?.length ?? 0
         fields[i] = pageBodyFields(values[i] as TuiTranscriptCard)
-        cards[start + i] = { ...card, expandedLines: [], codeBlocks: undefined, markdownContent: undefined,
+        cards[start + i] = {
+          ...card,
+          expandedLines: [],
+          codeBlocks: undefined,
+          markdownContent: undefined,
           editDiff: fields[i]! & BODY_PATCH ? undefined : card.editDiff,
-          images: fields[i]! & BODY_IMAGES ? undefined : card.images }
+          images: fields[i]! & BODY_IMAGES ? undefined : card.images,
+        }
       }
       return
     }
@@ -170,19 +182,36 @@ function packPages(
       encode('blocks', i, threaded.slice(i, Math.min(i + width, threaded.length - tail)))
     }
     for (let i = 0; i < cards.length - tail; i += width) {
-      encode('body', i, cards.slice(i, Math.min(i + width, cards.length - tail)).map(card => {
-        if ('deferredTool' in card || card.expandedLines[0]?.text.startsWith('tool TodoWrite')) return null
-        const markdownContent = card.markdownContent
-        if (markdownContent !== undefined && !markdownContent.trim()) return null
-        if (!card.editDiff && (PREPARED_TRANSCRIPTS || !card.images?.length) && !card.codeBlocks && card.expandedLines.length < 8 && (markdownContent?.length ?? 0) < 1024) return null
-        return { expandedLines: card.expandedLines, codeBlocks: card.codeBlocks, markdownContent, editDiff: card.editDiff,
-          // Set aside on their own (sourceImages.ts), not decoded with the text of 32 rows.
-          images: PREPARED_TRANSCRIPTS ? undefined : card.images }
-      }))
+      encode(
+        'body',
+        i,
+        cards.slice(i, Math.min(i + width, cards.length - tail)).map((card) => {
+          if ('deferredTool' in card || card.expandedLines[0]?.text.startsWith('tool TodoWrite')) return null
+          const markdownContent = card.markdownContent
+          if (markdownContent !== undefined && !markdownContent.trim()) return null
+          if (
+            !card.editDiff &&
+            (PREPARED_TRANSCRIPTS || !card.images?.length) &&
+            !card.codeBlocks &&
+            card.expandedLines.length < 8 &&
+            (markdownContent?.length ?? 0) < 1024
+          )
+            return null
+          return {
+            expandedLines: card.expandedLines,
+            codeBlocks: card.codeBlocks,
+            markdownContent,
+            editDiff: card.editDiff,
+            // Set aside on their own (sourceImages.ts), not decoded with the text of 32 rows.
+            images: PREPARED_TRANSCRIPTS ? undefined : card.images,
+          }
+        }),
+      )
     }
     if (PREPARED_TRANSCRIPTS) {
       for (let i = Math.max(0, raw.length - tail); i < raw.length; i += TAIL_WIDTH) encode('content', i, raw.slice(i, i + TAIL_WIDTH), TAIL_PAGE_BYTES)
-      for (let i = Math.max(0, threaded.length - tail); i < threaded.length; i += TAIL_WIDTH) encode('blocks', i, threaded.slice(i, i + TAIL_WIDTH), TAIL_PAGE_BYTES)
+      for (let i = Math.max(0, threaded.length - tail); i < threaded.length; i += TAIL_WIDTH)
+        encode('blocks', i, threaded.slice(i, i + TAIL_WIDTH), TAIL_PAGE_BYTES)
     }
     // Grouping reads headers for the entire history. Compute them while
     // the worker owns the source, before the renderer has to open a page.
@@ -194,7 +223,7 @@ function packPages(
         }
       }
     }
-    const checkpoint = sourcePages.some(page => page.field === 'content') ? durableCheckpoint(fullRaw) : undefined
+    const checkpoint = sourcePages.some((page) => page.field === 'content') ? durableCheckpoint(fullRaw) : undefined
     return { rawMessages: raw, threadedMessages: threaded, transcriptCards: cards, checkpoint, sourcePages, toolSummaries, pullRequest }
   } catch {
     return { rawMessages, threadedMessages, transcriptCards, pullRequest }
@@ -237,7 +266,9 @@ export function installTranscriptSource(delivery: SourceDelivery, pool = sourceP
   const raw: RawPart[] = []
   const thread: ThreadPart[] = []
   for (const wire of sourcePages ?? []) {
-    const page: ResidentPage = isFilePart(wire.bytes) ? { field: wire.field, data: wire.bytes, pool: delivery.partsFile as DeliveryFile } : pool.install(wire.field, wire.bytes)
+    const page: ResidentPage = isFilePart(wire.bytes)
+      ? { field: wire.field, data: wire.bytes, pool: delivery.partsFile as DeliveryFile }
+      : pool.install(wire.field, wire.bytes)
     sourcePageMetrics.installed[page.field]++
     if (wire.field === 'content') {
       raw.push({ start: wire.start, count: wire.count, offset: 0, page: { headers: wire.headers, read: pageReader<SessionMessage>(page) } })
@@ -249,9 +280,13 @@ export function installTranscriptSource(delivery: SourceDelivery, pool = sourceP
     }
     for (let offset = 0; offset < wire.count; offset++) {
       const lines = wire.lines[offset]!
-      if (lines >= 0) installPackedBody(transcriptCards[wire.start + offset]!, {
-        lines, chars: wire.chars[offset], fields: wire.fields[offset]!, read: cardBody(page, offset),
-      })
+      if (lines >= 0)
+        installPackedBody(transcriptCards[wire.start + offset]!, {
+          lines,
+          chars: wire.chars[offset],
+          fields: wire.fields[offset]!,
+          read: cardBody(page, offset),
+        })
     }
   }
   return { raw, thread }

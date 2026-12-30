@@ -11,13 +11,7 @@ import { runStructuredQuery } from './oneShotLlm'
 import { withProviderInstance } from './providerInstances'
 import { isSessionGoalLive } from './sessionGoals'
 import { readSessionGoal } from './sessionGoalStore'
-import {
-  buildRecapPrompt,
-  parseSessionRecapOutput,
-  SESSION_RECAP_SCHEMA,
-  sessionRecapKey,
-  type SessionRecap,
-} from './sessionRecap'
+import { buildRecapPrompt, parseSessionRecapOutput, SESSION_RECAP_SCHEMA, sessionRecapKey, type SessionRecap } from './sessionRecap'
 import { readSessionRecapsEnabled, writeSessionRecap, type SessionRecapTarget } from './sessionRecapStore'
 import { listViewSessionMessages, readViewSessionInfo } from './sessionReads'
 import { getRunningSession, onTurnSettled, type TurnSettledEvent } from './sessionRuntime'
@@ -78,7 +72,7 @@ function scheduleRecap(event: TurnSettledEvent): void {
     void runRecap(event)
   }, RECAP_QUIET_MS)
   if (typeof timer === 'object' && timer && 'unref' in timer) {
-    (timer as { unref: () => void }).unref()
+    ;(timer as { unref: () => void }).unref()
   }
   state.timers.set(key, timer)
 }
@@ -114,11 +108,15 @@ export async function generateRecap(event: TurnSettledEvent): Promise<SessionRec
   const info = await readViewSessionInfo(event.sessionId, event.provider)
   if (info?.parentSessionId) return null
 
-  const messages = await listViewSessionMessages(event.sessionId, {
-    limit: TRANSCRIPT_WINDOW,
-    offset: 0,
-    tail: true,
-  }, event.provider)
+  const messages = await listViewSessionMessages(
+    event.sessionId,
+    {
+      limit: TRANSCRIPT_WINDOW,
+      offset: 0,
+      tail: true,
+    },
+    event.provider,
+  )
   const prompt = buildRecapPrompt(messages)
   if (!prompt) return null
 

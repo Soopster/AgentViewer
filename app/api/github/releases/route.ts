@@ -12,12 +12,18 @@ export async function GET(request: NextRequest) {
     const tag = params.get('tag')
     if (tag) return NextResponse.json({ release: await fetchGithubRelease(cwd, tag) })
     return NextResponse.json({ releases: await fetchGithubReleases(cwd) })
-  } catch (error) { return githubError(error) }
+  } catch (error) {
+    return githubError(error)
+  }
 }
 
 export async function POST(request: NextRequest) {
-  const body = await request.json().catch(() => ({})) as { cwd?: unknown; release?: GithubReleaseCreate }
+  const body = (await request.json().catch(() => ({}))) as { cwd?: unknown; release?: GithubReleaseCreate }
   const cwd = readGithubCwd(body.cwd)
   if (!cwd || !body.release || typeof body.release.tag !== 'string') return NextResponse.json({ error: 'Invalid request.' }, { status: 400 })
-  try { return NextResponse.json({ url: await createGithubRelease(cwd, body.release) }) } catch (error) { return githubError(error, 400) }
+  try {
+    return NextResponse.json({ url: await createGithubRelease(cwd, body.release) })
+  } catch (error) {
+    return githubError(error, 400)
+  }
 }

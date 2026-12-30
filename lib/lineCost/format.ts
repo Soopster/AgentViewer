@@ -18,7 +18,7 @@ export function keptShare(surviving: number, spent: number): string {
 }
 
 export function sortFileCosts<T extends { spent: number; discarded: number; rewrites: number; path: string }>(items: T[], sort: LineCostSort): T[] {
-  return [...items].sort((a, b) => (b[sort] - a[sort]) || (b.spent - a.spent) || a.path.localeCompare(b.path))
+  return [...items].sort((a, b) => b[sort] - a[sort] || b.spent - a.spent || a.path.localeCompare(b.path))
 }
 
 const PROVIDER_NAMES: Record<string, string> = { claude: 'Claude', codex: 'Codex', opencode: 'OpenCode', copilot: 'Copilot', pi: 'Pi' }
@@ -32,7 +32,9 @@ export function coverageNote(report: LineCostReport): string {
   for (const entry of report.coverage) {
     if (entry.turns === 0 || entry.pricedTurns === entry.turns) continue
     const name = PROVIDER_NAMES[entry.provider] ?? entry.provider
-    parts.push(entry.pricedTurns === 0 ? `${name} records no usage (${entry.turns} turns unpriced)` : `${name} ${entry.pricedTurns}/${entry.turns} turns priced`)
+    parts.push(
+      entry.pricedTurns === 0 ? `${name} records no usage (${entry.turns} turns unpriced)` : `${name} ${entry.pricedTurns}/${entry.turns} turns priced`,
+    )
   }
   if (report.totals.unpricedEdits > 0) parts.push(`${report.totals.unpricedEdits} of ${report.totals.edits} edits unpriced, not free`)
   if (report.truncatedFiles > 0) parts.push(`${report.truncatedFiles} more files not read`)

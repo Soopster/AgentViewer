@@ -7,6 +7,10 @@ import type { TuiTranscriptCard } from '../../format/types'
  * draws (a tool with a dedicated card is not the Adaptive UI's business, and the Web counts the same way).
  * `expanded` is the state the card is going to, not the one it was in.
  */
-export function reportCardToolInteraction(card: Pick<TuiTranscriptCard, 'toolNames'>, expanded: boolean, session: { readonly provider?: string; readonly providerInstanceId?: string; readonly sessionId: string } | null | undefined): void {
+export function reportCardToolInteraction(
+  card: Pick<TuiTranscriptCard, 'toolNames'>,
+  expanded: boolean,
+  session: { readonly provider?: string; readonly providerInstanceId?: string; readonly sessionId: string } | null | undefined,
+): void {
   for (const name of card.toolNames ?? []) if (!hasNativeToolCard(name)) reportUiInteraction(expanded ? 'expand' : 'fold', name, session)
 }

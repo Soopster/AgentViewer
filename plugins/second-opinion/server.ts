@@ -15,12 +15,12 @@ export const behavior: PluginBehaviorModule = {
     ])
     const info = await readViewSessionInfo(target.sessionId, target.provider).catch(() => null)
     const cwd = info?.cwd
-    if (!cwd || signal.aborted || !await service.secondOpinionAutoReview(cwd)) return
+    if (!cwd || signal.aborted || !(await service.secondOpinionAutoReview(cwd))) return
     // The turn that just settled is this session's newest snapshot.
-    const checkpoint = (await listTurnCheckpoints(cwd)).find(entry => entry.sessionId === target.sessionId)
+    const checkpoint = (await listTurnCheckpoints(cwd)).find((entry) => entry.sessionId === target.sessionId)
     if (!checkpoint || signal.aborted) return
     const snapshot = await service.nativeSecondOpinion.read(cwd)
-    if (snapshot.reviews.some(record => record.checkpointSha === checkpoint.sha && record.auto)) return
+    if (snapshot.reviews.some((record) => record.checkpointSha === checkpoint.sha && record.auto)) return
     // Fire and forget: a review takes minutes and must not hold the settle pipeline.
     void service.nativeSecondOpinion.run(cwd, { checkpointSha: checkpoint.sha, auto: true }).catch(() => {})
   },

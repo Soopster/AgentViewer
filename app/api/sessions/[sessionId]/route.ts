@@ -3,10 +3,7 @@ import { isAgentProvider } from '@/lib/provider'
 import { providerInstanceIdFromRequest, withProviderRequest } from '@/lib/providerRequest'
 import { deleteViewSession, patchViewSession, readViewSessionInfo } from '@/lib/sessionBackend'
 
-export async function GET(
-  request: NextRequest,
-  { params }: { params: Promise<{ sessionId: string }> },
-) {
+export async function GET(request: NextRequest, { params }: { params: Promise<{ sessionId: string }> }) {
   const { sessionId } = await params
   const providerParam = new URL(request.url).searchParams.get('provider')
   const provider = isAgentProvider(providerParam) ? providerParam : undefined
@@ -20,10 +17,7 @@ export async function GET(
   }
 }
 
-export async function PATCH(
-  request: NextRequest,
-  { params }: { params: Promise<{ sessionId: string }> },
-) {
+export async function PATCH(request: NextRequest, { params }: { params: Promise<{ sessionId: string }> }) {
   const { sessionId } = await params
   const body = await request.json().catch(() => ({}))
   const provider = isAgentProvider(body?.provider) ? body.provider : undefined
@@ -36,10 +30,7 @@ export async function PATCH(
   }
 }
 
-export async function DELETE(
-  request: NextRequest,
-  { params }: { params: Promise<{ sessionId: string }> },
-) {
+export async function DELETE(request: NextRequest, { params }: { params: Promise<{ sessionId: string }> }) {
   const { sessionId } = await params
   const body = await request.json().catch(() => ({}))
   const providerParam = new URL(request.url).searchParams.get('provider')

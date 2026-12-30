@@ -24,8 +24,13 @@ async function mineCorrections(): Promise<ScheduleFireResult> {
   const { nativeCorrections } = await import('../corrections/service')
   const before = await nativeCorrections.store.read().catch(() => null)
   await nativeCorrections.scan()
-  if (!(await nativeCorrections.store.read()).pending.length) return { outcome: 'skipped', error: before ? 'No new corrections to examine' : 'Nothing indexed yet' }
-  try { await nativeCorrections.service.mine(process.cwd()) } catch (error) { return { outcome: 'failed', error: (error instanceof Error ? error.message : String(error)).slice(0, 300) } }
+  if (!(await nativeCorrections.store.read()).pending.length)
+    return { outcome: 'skipped', error: before ? 'No new corrections to examine' : 'Nothing indexed yet' }
+  try {
+    await nativeCorrections.service.mine(process.cwd())
+  } catch (error) {
+    return { outcome: 'failed', error: (error instanceof Error ? error.message : String(error)).slice(0, 300) }
+  }
   return { outcome: 'ok' }
 }
 

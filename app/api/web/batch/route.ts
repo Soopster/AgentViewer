@@ -38,10 +38,9 @@ async function answer(request: NextRequest, path: unknown): Promise<Omit<WebBatc
     const headers = new Headers(request.headers)
     headers.delete('content-type')
     headers.delete('content-length')
-    const response = await GET(
-      new NextRequest(new URL(path as string, request.nextUrl.origin), { headers, signal: request.signal }),
-      { params: Promise.resolve({ sessionId: match.sessionId ?? '' }) },
-    )
+    const response = await GET(new NextRequest(new URL(path as string, request.nextUrl.origin), { headers, signal: request.signal }), {
+      params: Promise.resolve({ sessionId: match.sessionId ?? '' }),
+    })
     return { ok: response.ok, status: response.status, body: await response.json().catch(() => null) }
   } catch (error) {
     return { ok: false, status: 500, body: { error: error instanceof Error ? error.message : String(error) } }
@@ -50,20 +49,25 @@ async function answer(request: NextRequest, path: unknown): Promise<Omit<WebBatc
 
 /** POST { paths } → one JSON line per path, each sent as soon as its own route has answered. */
 export async function POST(request: NextRequest) {
-  const body = await request.json().catch(() => null) as { paths?: unknown } | null
+  const body = (await request.json().catch(() => null)) as { paths?: unknown } | null
   const paths = body?.paths
-  if (!Array.isArray(paths) || paths.length > WEB_BATCH_LIMIT) return Response.json({ error: `paths must list at most ${WEB_BATCH_LIMIT} reads` }, { status: 400 })
+  if (!Array.isArray(paths) || paths.length > WEB_BATCH_LIMIT)
+    return Response.json({ error: `paths must list at most ${WEB_BATCH_LIMIT} reads` }, { status: 400 })
   const encoder = new TextEncoder()
   let gone = false
   const stream = new ReadableStream<Uint8Array>({
     async start(controller) {
-      await Promise.all(paths.map(async (path, index) => {
-        const line = await answer(request, path)
-        if (!gone) controller.enqueue(encoder.encode(`${JSON.stringify({ index, ...line })}\n`))
-      }))
+      await Promise.all(
+        paths.map(async (path, index) => {
+          const line = await answer(request, path)
+          if (!gone) controller.enqueue(encoder.encode(`${JSON.stringify({ index, ...line })}\n`))
+        }),
+      )
       if (!gone) controller.close()
     },
-    cancel() { gone = true },
+    cancel() {
+      gone = true
+    },
   })
   // Typed as JSON so Next compresses it (it flushes after each line); a command list is 47KB plain.
   return new Response(stream, { headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' } })

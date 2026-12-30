@@ -41,9 +41,9 @@ const transcriptThemes = new WeakMap<TuiThemePalette, Map<TabDisplay['tabStripFi
 /** `railThemeFor` for transcript windows. Cached: panes and cards are memoized on the theme's identity. */
 export function transcriptThemeFor(theme: TuiThemePalette, fill: TabDisplay['tabStripFill']): TuiThemePalette {
   let byFill = transcriptThemes.get(theme)
-  if (!byFill) transcriptThemes.set(theme, byFill = new Map())
+  if (!byFill) transcriptThemes.set(theme, (byFill = new Map()))
   let filled = byFill.get(fill)
-  if (!filled) byFill.set(fill, filled = railThemeFor(theme, fill))
+  if (!filled) byFill.set(fill, (filled = railThemeFor(theme, fill)))
   return filled
 }
 
@@ -57,9 +57,14 @@ export function tabStripPalette(theme: TuiThemePalette, tabDisplay: TabDisplay, 
   const bubblesStyle = tabDisplay.tabStyle === 'bubbles'
   const segmentedTabs = tabSegmentCaps(tabDisplay.tabStyle) !== null
   // Windows Terminal's active tab is the window's own colour.
-  const selectedFill = tabDisplay.selectedTab === 'text' ? stripFill
-    : tabDisplay.selectedTab === 'filled' ? theme.surface3
-    : tabDisplay.selectedTab === 'accent' ? mixHexColor(tabAccent, stripFill, 0.35) ?? theme.surface3 : undefined
+  const selectedFill =
+    tabDisplay.selectedTab === 'text'
+      ? stripFill
+      : tabDisplay.selectedTab === 'filled'
+        ? theme.surface3
+        : tabDisplay.selectedTab === 'accent'
+          ? (mixHexColor(tabAccent, stripFill, 0.35) ?? theme.surface3)
+          : undefined
   const windowsTabFill = selectedFill ?? theme.surface
   const alternateTabFill = mixHexColor(theme.surface, stripFill, 0.45) ?? stripFill
   const segmentFill = mixHexColor(tabAccent, stripFill, 0.14) ?? theme.surface2
@@ -73,7 +78,8 @@ export function tabSlotWidth(display: TabDisplay, available: number, count: numb
   const fill = Math.floor(available / Math.max(1, count))
   let cap = display.tabWidth === 'compact' ? 18 : display.tabWidth === 'wide' ? 56 : 40
   if (display.tabWidth === 'fit') {
-    const extras = (display.tabNumbers ? 3 : 0) + (display.tabIcons === 'none' ? 0 : display.tabIcons === 'provider' ? 4 : 2) + (display.tabClose === 'never' ? 0 : 2)
+    const extras =
+      (display.tabNumbers ? 3 : 0) + (display.tabIcons === 'none' ? 0 : display.tabIcons === 'provider' ? 4 : 2) + (display.tabClose === 'never' ? 0 : 2)
     cap = Math.min(longestTitle() + extras + 3, 56)
   }
   return Math.max(10, Math.min(fill, cap))
@@ -82,7 +88,7 @@ export function tabSlotWidth(display: TabDisplay, available: number, count: numb
 function isLightThemeColor(hex: string): boolean {
   const value = Number.parseInt(hex.replace('#', '').slice(0, 6), 16)
   if (!Number.isFinite(value)) return false
-  return ((value >> 16 & 255) * 299 + (value >> 8 & 255) * 587 + (value & 255) * 114) / 1000 > 140
+  return (((value >> 16) & 255) * 299 + ((value >> 8) & 255) * 587 + (value & 255) * 114) / 1000 > 140
 }
 
 /** The colour a tab is drawn in under `tabAccent`: its provider's, or the theme's accent. */
@@ -93,7 +99,7 @@ export function tabAccentColor(theme: TuiThemePalette, display: TabDisplay, sess
 /** A session's tab title as the view asks for it: its title, its folder, or both. */
 export function tabTitleText(session: Session, display: TabDisplay): string {
   const title = formatSessionTitle(session)
-  const folder = session.cwd ? session.cwd.split(/[\\/]/).filter(Boolean).at(-1) ?? '' : ''
+  const folder = session.cwd ? (session.cwd.split(/[\\/]/).filter(Boolean).at(-1) ?? '') : ''
   if (display.tabTitle === 'folder') return folder || title
   if (display.tabTitle === 'folder-title' && folder) return `${folder} · ${title}`
   return title
@@ -129,45 +135,75 @@ export type TabOptionsContext = {
 
 export function runTabOptions(ctx: TabOptionsContext) {
   const {
-    visibleTabSessions, splitPinnedKeys, splitPaneCount, teamAttention, coordinatorBadges,
-    tabStateGlyphs, isPreviewMode, selectedSessionKey, tabWidth, popoverTabs, windowSurfaceMeta,
-    openTabByKey, sessions, pinnedTabs, shownPopoverTab = null, display = DEFAULT_TAB_DISPLAY, numberOffset = 0,
+    visibleTabSessions,
+    splitPinnedKeys,
+    splitPaneCount,
+    teamAttention,
+    coordinatorBadges,
+    tabStateGlyphs,
+    isPreviewMode,
+    selectedSessionKey,
+    tabWidth,
+    popoverTabs,
+    windowSurfaceMeta,
+    openTabByKey,
+    sessions,
+    pinnedTabs,
+    shownPopoverTab = null,
+    display = DEFAULT_TAB_DISPLAY,
+    numberOffset = 0,
   } = ctx
-  const number = (index: number) => display.tabNumbers ? `${numberOffset + index + 1} ` : ''
+  const number = (index: number) => (display.tabNumbers ? `${numberOffset + index + 1} ` : '')
   const closeIcon = tuiIcon(display.iconSet, 'error', '×')
   const nameWidth = tabPaintWidth(display.tabStyle, tabWidth)
-return (
-  visibleTabSessions.map((s, index) => {
-    // Every open session can be on screen, so the strip marks none of them;
-    // its description says which window shows it.
-    const splitPosition = splitPinnedKeys.indexOf(sessionKey(s))
-    const inSplit = splitPosition >= 0 && splitPosition < splitPaneCount
-    // Herdr's rollup reaches the tab too. Leading, so a narrow tab's
-    // truncation cuts the title rather than the mark.
-    const team = teamAttention.get(sessionKey(s))
-    const teamPrefix = (coordinatorBadges.has(sessionKey(s)) ? `${coordinatorBadges.get(sessionKey(s))} ` : '') + (team ? (team.waiting > 0 ? `!${team.waiting} ` : `✓${team.finished} `) : '')
-    const stateGlyph = tabStateGlyphs.get(sessionKey(s))
-    const icons = display.tabIcons === 'none' ? ''
-      : (display.tabIcons === 'provider' ? `${sessionProviderLabel(s).charAt(0).toUpperCase()} ` : '') + (stateGlyph ? `${stateGlyph} ` : '') + teamPrefix
-    const title = tabTitleText(s, display)
-    const label = number(index) + (pinnedTabs?.has(sessionKey(s)) ? '◆ ' : '') + icons + (isPreviewMode && selectedSessionKey === sessionKey(s)
-      ? `PREVIEW · ${title}`
-      : title)
-    return {
-      name: tabStripName(label, nameWidth, '', tabClosable(display, !shownPopoverTab && selectedSessionKey === sessionKey(s)), display.tabTruncate, closeIcon),
-      description: isPreviewMode && selectedSessionKey === sessionKey(s)
-        ? 'Preview tab'
-        : inSplit
-          ? `in window ${splitPosition + 1}`
-          : sessionProviderLabel(s),
-      value: sessionKey(s),
-    }
-  })
-).concat(popoverTabs.map((id, popoverIndex) => {
-  // Popover tabs follow the session tabs, each naming what it is pinned to.
-  const pinned = windowSurfaceMeta[id]?.session
-  const pinnedSession = pinned ? openTabByKey.get(pinned) ?? sessions.find((entry) => sessionKey(entry) === pinned) : null
-  const label = `${number(visibleTabSessions.length + popoverIndex)}${surfaceTitle(id)}${pinnedSession ? ` · ${formatSessionTitle(pinnedSession)}` : ''}`
-  return { name: tabStripName(label, nameWidth, '', tabClosable(display, id === shownPopoverTab), display.tabTruncate, closeIcon), description: 'popover tab', value: `popover:${id}` }
-}))
+  return visibleTabSessions
+    .map((s, index) => {
+      // Every open session can be on screen, so the strip marks none of them;
+      // its description says which window shows it.
+      const splitPosition = splitPinnedKeys.indexOf(sessionKey(s))
+      const inSplit = splitPosition >= 0 && splitPosition < splitPaneCount
+      // Herdr's rollup reaches the tab too. Leading, so a narrow tab's
+      // truncation cuts the title rather than the mark.
+      const team = teamAttention.get(sessionKey(s))
+      const teamPrefix =
+        (coordinatorBadges.has(sessionKey(s)) ? `${coordinatorBadges.get(sessionKey(s))} ` : '') +
+        (team ? (team.waiting > 0 ? `!${team.waiting} ` : `✓${team.finished} `) : '')
+      const stateGlyph = tabStateGlyphs.get(sessionKey(s))
+      const icons =
+        display.tabIcons === 'none'
+          ? ''
+          : (display.tabIcons === 'provider' ? `${sessionProviderLabel(s).charAt(0).toUpperCase()} ` : '') + (stateGlyph ? `${stateGlyph} ` : '') + teamPrefix
+      const title = tabTitleText(s, display)
+      const label =
+        number(index) +
+        (pinnedTabs?.has(sessionKey(s)) ? '◆ ' : '') +
+        icons +
+        (isPreviewMode && selectedSessionKey === sessionKey(s) ? `PREVIEW · ${title}` : title)
+      return {
+        name: tabStripName(
+          label,
+          nameWidth,
+          '',
+          tabClosable(display, !shownPopoverTab && selectedSessionKey === sessionKey(s)),
+          display.tabTruncate,
+          closeIcon,
+        ),
+        description:
+          isPreviewMode && selectedSessionKey === sessionKey(s) ? 'Preview tab' : inSplit ? `in window ${splitPosition + 1}` : sessionProviderLabel(s),
+        value: sessionKey(s),
+      }
+    })
+    .concat(
+      popoverTabs.map((id, popoverIndex) => {
+        // Popover tabs follow the session tabs, each naming what it is pinned to.
+        const pinned = windowSurfaceMeta[id]?.session
+        const pinnedSession = pinned ? (openTabByKey.get(pinned) ?? sessions.find((entry) => sessionKey(entry) === pinned)) : null
+        const label = `${number(visibleTabSessions.length + popoverIndex)}${surfaceTitle(id)}${pinnedSession ? ` · ${formatSessionTitle(pinnedSession)}` : ''}`
+        return {
+          name: tabStripName(label, nameWidth, '', tabClosable(display, id === shownPopoverTab), display.tabTruncate, closeIcon),
+          description: 'popover tab',
+          value: `popover:${id}`,
+        }
+      }),
+    )
 }

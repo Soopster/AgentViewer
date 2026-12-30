@@ -5,14 +5,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { PassThrough } from 'node:stream'
 import type { SpawnedProcess } from '@anthropic-ai/claude-agent-sdk'
-import {
-  ClaudeSqliteSessionStore,
-  claudeSessionPersistenceQueryOptions,
-} from '../lib/claudeSessionStore'
-import {
-  claudeProcessSpawnOptions,
-  registerClaudeProcessSpawner,
-} from '../lib/claudeProcessSpawner'
+import { ClaudeSqliteSessionStore, claudeSessionPersistenceQueryOptions } from '../lib/claudeSessionStore'
+import { claudeProcessSpawnOptions, registerClaudeProcessSpawner } from '../lib/claudeProcessSpawner'
 
 const temp = await mkdtemp(join(tmpdir(), 'brumby-claude-store-'))
 try {
@@ -26,16 +20,23 @@ try {
     { type: 'user', uuid: 'stable-1', timestamp: '2026-08-12T00:00:00.000Z', body: 'retry' },
     { type: 'custom-title', title: 'Two' },
   ])
-  assert.deepEqual(await store.load(key), [
-    { type: 'user', uuid: 'stable-1', timestamp: '2026-08-12T00:00:00.000Z', body: 'first' },
-    { type: 'custom-title', title: 'One' },
-    { type: 'custom-title', title: 'Two' },
-  ], 'stable UUID retries should deduplicate while UUID-less entries append')
+  assert.deepEqual(
+    await store.load(key),
+    [
+      { type: 'user', uuid: 'stable-1', timestamp: '2026-08-12T00:00:00.000Z', body: 'first' },
+      { type: 'custom-title', title: 'One' },
+      { type: 'custom-title', title: 'Two' },
+    ],
+    'stable UUID retries should deduplicate while UUID-less entries append',
+  )
 
   const subkey = { ...key, subpath: 'subagents/agent-child' }
   await store.append(subkey, [{ type: 'assistant', uuid: 'child-1', body: 'child' }])
   assert.deepEqual(await store.listSubkeys(key), ['subagents/agent-child'])
-  assert.deepEqual((await store.listSessions('project-a')).map((item) => item.sessionId), ['session-a'])
+  assert.deepEqual(
+    (await store.listSessions('project-a')).map((item) => item.sessionId),
+    ['session-a'],
+  )
   await store.delete(key)
   assert.equal(await store.load(key), null)
   assert.equal(await store.load(subkey), null, 'main deletion should include subagent transcripts')
@@ -47,8 +48,7 @@ try {
   process.env.BRUMBY_CLAUDE_SESSION_STORE_PATH = join(temp, 'configured.sqlite')
   const persistence = claudeSessionPersistenceQueryOptions()
   assert.ok(persistence.sessionStore)
-  assert.equal(persistence.enableFileCheckpointing, false,
-    'SDK forbids file checkpointing with a session store')
+  assert.equal(persistence.enableFileCheckpointing, false, 'SDK forbids file checkpointing with a session store')
   if (previousMode === undefined) delete process.env.BRUMBY_CLAUDE_SESSION_STORE
   else process.env.BRUMBY_CLAUDE_SESSION_STORE = previousMode
   if (previousPath === undefined) delete process.env.BRUMBY_CLAUDE_SESSION_STORE_PATH

@@ -38,7 +38,7 @@ export function followCompaction(view: HistoryView, summary: string): HistoryVie
 
 /** `part` answers with a stretch by its cursor. What was put away between them and the newest is one row. */
 export function withHistory(view: HistoryView, part: (cursor: string) => SessionMessage[] | undefined, newest: SessionMessage[]): SessionMessage[] {
-  const present = new Set(newest.map(message => message.uuid))
+  const present = new Set(newest.map((message) => message.uuid))
   const shown: SessionMessage[] = []
   for (let index = view.to; index >= view.from; index--) {
     for (const message of part(view.cursors[index]!) ?? []) {
@@ -51,14 +51,29 @@ export function withHistory(view: HistoryView, part: (cursor: string) => Session
 }
 
 /** What a reader draws to move the view: `earlier` and `later` say whether there is anything that way. */
-export type EarlierHistoryControl = { earlier: boolean; later: boolean; loading?: HistoryDirection; error?: string; move: (direction: HistoryDirection) => void }
+export type EarlierHistoryControl = {
+  earlier: boolean
+  later: boolean
+  loading?: HistoryDirection
+  error?: string
+  move: (direction: HistoryDirection) => void
+}
 
 export const HISTORY_GAP = 'history_gap'
 function putAwayRow({ from, cursors }: HistoryView, next: SessionMessage | undefined): SessionMessage {
   return {
-    type: 'system', uuid: `${HISTORY_GAP}:${cursors[0]}:${from}`, session_id: next?.session_id ?? '', parent_tool_use_id: null,
-    provider: next?.provider, providerInstanceId: next?.providerInstanceId, timestamp: next?.timestamp,
-    message: { type: 'system', subtype: HISTORY_GAP, content: `${from} later part${from === 1 ? '' : 's'} of this conversation ${from === 1 ? 'is' : 'are'} not loaded` },
+    type: 'system',
+    uuid: `${HISTORY_GAP}:${cursors[0]}:${from}`,
+    session_id: next?.session_id ?? '',
+    parent_tool_use_id: null,
+    provider: next?.provider,
+    providerInstanceId: next?.providerInstanceId,
+    timestamp: next?.timestamp,
+    message: {
+      type: 'system',
+      subtype: HISTORY_GAP,
+      content: `${from} later part${from === 1 ? '' : 's'} of this conversation ${from === 1 ? 'is' : 'are'} not loaded`,
+    },
   } as SessionMessage
 }
 
@@ -84,7 +99,6 @@ function findCompactionSummary(messages: SessionMessage[]): SessionMessage | und
 export function isCompactionSummary(message: SessionMessage): boolean {
   if (message.type !== 'user' || message.origin?.kind?.startsWith('subagent')) return false
   const content = (message.message as { content?: unknown } | undefined)?.content
-  const text = typeof content === 'string' ? content
-    : Array.isArray(content) ? (content[0] as { text?: unknown } | undefined)?.text : undefined
+  const text = typeof content === 'string' ? content : Array.isArray(content) ? (content[0] as { text?: unknown } | undefined)?.text : undefined
   return typeof text === 'string' && text.startsWith(COMPACTION_SUMMARY)
 }

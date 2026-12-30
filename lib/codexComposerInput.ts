@@ -31,11 +31,7 @@ function isHttpUrl(value: string): boolean {
  * Native images, skills, and path mentions remain structured inputs; portable
  * selection/agent/extension text is appended to the text input.
  */
-export function buildCodexComposerInput(
-  userMessage: string,
-  attachments: SendAttachment[],
-  cwd?: string,
-): CodexUserInput[] {
+export function buildCodexComposerInput(userMessage: string, attachments: SendAttachment[], cwd?: string): CodexUserInput[] {
   const plan = planComposerAttachments('codex', attachments)
   assertComposerAttachmentsSupported('codex', plan)
   const structured: CodexUserInput[] = []
@@ -45,9 +41,7 @@ export function buildCodexComposerInput(
     if (attachment.type === 'blob' && attachment.data && attachment.mimeType?.startsWith('image/')) {
       structured.push({ type: 'image', url: `data:${attachment.mimeType};base64,${attachment.data}` })
     } else if (attachment.type === 'image' && path) {
-      structured.push(isHttpUrl(path)
-        ? { type: 'image', url: path }
-        : { type: 'localImage', path: resolveLocalComposerAttachmentPath(path, cwd) })
+      structured.push(isHttpUrl(path) ? { type: 'image', url: path } : { type: 'localImage', path: resolveLocalComposerAttachmentPath(path, cwd) })
     } else if (attachment.type === 'skill' && path) {
       structured.push({ type: 'skill', name: attachmentName(attachment), path: resolveLocalComposerAttachmentPath(path, cwd) })
     } else if ((attachment.type === 'file' || attachment.type === 'directory' || attachment.type === 'mention') && path) {

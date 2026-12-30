@@ -56,7 +56,10 @@ function oldestShown(times: number[]): number {
   return times.length < PROJECT_FEED_MESSAGES ? -Infinity : times.sort((a, b) => b - a)[PROJECT_FEED_MESSAGES - 1]!
 }
 
-export async function readProjectFeed(params: ProjectFeedParams, slim: (session: Session, message: SessionMessage) => SessionMessage = (_, message) => message): Promise<ProjectFeed> {
+export async function readProjectFeed(
+  params: ProjectFeedParams,
+  slim: (session: Session, message: SessionMessage) => SessionMessage = (_, message) => message,
+): Promise<ProjectFeed> {
   const list = await projectSessions(params)
   const cursors: Record<string, ProjectFeedCursor> = {}
   const batches: Array<{ session: Session; messages: SessionMessage[] }> = []
@@ -69,11 +72,15 @@ export async function readProjectFeed(params: ProjectFeedParams, slim: (session:
     const window = await withProviderInstance(session.providerInstanceId, provider, async () => {
       const recent = { offset: 0, limit: PROJECT_FEED_PER_SESSION, tail: true }
       if (known?.count == null) return listViewSessionMessageWindow(session.sessionId, recent, provider)
-      const next = await listViewSessionMessageWindow(session.sessionId,
-        { offset: Math.max(0, known.count - BACKFILL), limit: PROJECT_FEED_PER_SESSION + BACKFILL }, provider)
+      const next = await listViewSessionMessageWindow(
+        session.sessionId,
+        { offset: Math.max(0, known.count - BACKFILL), limit: PROJECT_FEED_PER_SESSION + BACKFILL },
+        provider,
+      )
       // Shorter than it was: compacted or rewound. Further ahead than one page: skip to the end of it.
       return next.total < known.count || next.offset + next.messages.length < next.total
-        ? listViewSessionMessageWindow(session.sessionId, recent, provider) : next
+        ? listViewSessionMessageWindow(session.sessionId, recent, provider)
+        : next
     })
     cursors[key] = { count: window.total, modified }
     if (window.messages.length) batches.push({ session, messages: window.messages })
@@ -81,16 +88,20 @@ export async function readProjectFeed(params: ProjectFeedParams, slim: (session:
   }
 
   const newestFirst = [...list.sessions].sort((a, b) => (at(b.lastModified) ?? Infinity) - (at(a.lastModified) ?? Infinity) || 0)
-  const moved = newestFirst.filter(session => {
+  const moved = newestFirst.filter((session) => {
     const known = params.cursors[feedKey(session)]
     const modified = at(session.lastModified)
-    return !known || modified === null || known.modified !== modified
-      || Boolean(getRunningSession(session.sessionId, { provider: session.provider ?? 'claude', providerInstanceId: session.providerInstanceId }))
+    return (
+      !known ||
+      modified === null ||
+      known.modified !== modified ||
+      Boolean(getRunningSession(session.sessionId, { provider: session.provider ?? 'claude', providerInstanceId: session.providerInstanceId }))
+    )
   })
   const times: number[] = []
   for (let i = 0; i < moved.length; i += READS_AT_ONCE) {
     const oldest = oldestShown(times)
-    const group = moved.slice(i, i + READS_AT_ONCE).filter(session => {
+    const group = moved.slice(i, i + READS_AT_ONCE).filter((session) => {
       const modified = at(session.lastModified)
       if (modified === null || modified >= oldest) return true
       // Older than everything shown. Remembered without a count, so it is read if it ever moves.
@@ -106,6 +117,6 @@ export async function readProjectFeed(params: ProjectFeedParams, slim: (session:
     ...(list.key === params.sessionsKey ? {} : { sessions: list.sessions }),
     sessionsKey: list.key,
     cursors,
-    messages: batches.flatMap(({ session, messages }) => messages.filter(message => sentAt(message) >= oldest).map(message => slim(session, message))),
+    messages: batches.flatMap(({ session, messages }) => messages.filter((message) => sentAt(message) >= oldest).map((message) => slim(session, message))),
   }
 }

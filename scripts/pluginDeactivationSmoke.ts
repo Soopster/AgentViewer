@@ -6,13 +6,39 @@ import { createPluginStateStore } from '../lib/plugins/scopedState'
 import { PLUGIN_API_VERSION, type PluginManifest } from '../lib/plugins/types'
 
 const fixture: PluginManifest = {
-  apiVersion: PLUGIN_API_VERSION, id: 'lifecycle-fixture', title: 'Lifecycle', description: 'Lifecycle fixture', renderers: ['tui'], stateVersion: 1,
-  surfaces: [{ id: 'lifecycle-view', title: 'Lifecycle', pin: null, single: true, keys: 'window', placements: ['overlay'], windowLabel: 'Lifecycle', services: [] }], commands: [],
+  apiVersion: PLUGIN_API_VERSION,
+  id: 'lifecycle-fixture',
+  title: 'Lifecycle',
+  description: 'Lifecycle fixture',
+  renderers: ['tui'],
+  stateVersion: 1,
+  surfaces: [
+    { id: 'lifecycle-view', title: 'Lifecycle', pin: null, single: true, keys: 'window', placements: ['overlay'], windowLabel: 'Lifecycle', services: [] },
+  ],
+  commands: [],
 }
 const disable = (id: string) => applyPluginSettings(withPluginEnabled(DEFAULT_PLUGIN_SETTINGS, id, false))
-let disposed = 0, loads = 0
-const module = { apiVersion: PLUGIN_API_VERSION, pluginId: fixture.id, views: { 'lifecycle-view': () => null }, deactivate: () => { disposed++ } }
-const registry = createPluginViewRegistry('tui', { [fixture.id]: async () => { loads++; return module } } as never, [], [fixture])
+let disposed = 0,
+  loads = 0
+const module = {
+  apiVersion: PLUGIN_API_VERSION,
+  pluginId: fixture.id,
+  views: { 'lifecycle-view': () => null },
+  deactivate: () => {
+    disposed++
+  },
+}
+const registry = createPluginViewRegistry(
+  'tui',
+  {
+    [fixture.id]: async () => {
+      loads++
+      return module
+    },
+  } as never,
+  [],
+  [fixture],
+)
 assert.equal(loads, 0)
 disable(fixture.id)
 await assert.rejects(registry.load(fixture.id), { name: 'AbortError' })
@@ -22,8 +48,10 @@ await registry.load(fixture.id)
 assert.equal(registry.isLoaded(fixture.id), true)
 const scope = createPluginResourceScope(fixture.id)
 let cleaned = 0
-scope.defer(() => { cleaned++ })
-const cancelled = new Promise<void>(resolve => scope.signal.addEventListener('abort', () => resolve(), { once: true }))
+scope.defer(() => {
+  cleaned++
+})
+const cancelled = new Promise<void>((resolve) => scope.signal.addEventListener('abort', () => resolve(), { once: true }))
 const store = createPluginStateStore()
 const release = store.hold(fixture.id, 'mounted')
 store.set(fixture.id, 'mounted', 'large-result', new Uint8Array(1024))
@@ -38,10 +66,13 @@ assert.equal(store.has(fixture.id, 'parked'), false)
 store.set(fixture.id, 'late-work', 'result', new Uint8Array(1024))
 store.hold(fixture.id, 'late-work')
 assert.equal(store.has(fixture.id, 'late-work'), false, 'late callbacks resurrected disabled state')
-release(); scope.dispose()
+release()
+scope.dispose()
 assert.equal(cleaned, 1)
 let disabledCleanup = 0
-createPluginResourceScope(fixture.id).defer(() => { disabledCleanup++ })
+createPluginResourceScope(fixture.id).defer(() => {
+  disabledCleanup++
+})
 assert.equal(disabledCleanup, 1, 'late work cannot allocate resources while disabled')
 applyPluginSettings(DEFAULT_PLUGIN_SETTINGS)
 await registry.load(fixture.id)
@@ -50,7 +81,17 @@ registry.dispose()
 
 // Disable/re-enable while a chunk is loading: an old completion cannot populate or evict the new cache.
 const resolves: Array<(value: typeof module) => void> = []
-const racing = createPluginViewRegistry('tui', { [fixture.id]: () => new Promise(resolve => { resolves.push(resolve) }) } as never, [], [fixture])
+const racing = createPluginViewRegistry(
+  'tui',
+  {
+    [fixture.id]: () =>
+      new Promise((resolve) => {
+        resolves.push(resolve)
+      }),
+  } as never,
+  [],
+  [fixture],
+)
 const old = racing.load(fixture.id)
 const oldRejected = assert.rejects(old, { name: 'AbortError' })
 await Promise.resolve()
@@ -74,9 +115,15 @@ class TestWorker {
   onerror: ((event: { message: string }) => void) | null = null
   terminated = false
   sent: Array<{ id: number }> = []
-  constructor(..._args: unknown[]) { TestWorker.instances.push(this) }
-  postMessage(message: { id: number }) { this.sent.push(message) }
-  terminate() { this.terminated = true }
+  constructor(..._args: unknown[]) {
+    TestWorker.instances.push(this)
+  }
+  postMessage(message: { id: number }) {
+    this.sent.push(message)
+  }
+  terminate() {
+    this.terminated = true
+  }
 }
 globalThis.Worker = TestWorker as unknown as typeof Worker
 try {

@@ -23,14 +23,41 @@ import { type ProviderSelection } from '../../../lib/types'
 import { fitText, joinMeta } from '../textLayout'
 import { type CardLandmark, type CardDisplayData, type StableCardData } from './types'
 import { EMPTY_EXPANDED_KEYS } from './timing'
-import { GRID_MARGIN_ROWS, gridReaderRows, READER_WINDOW_MARGIN, READER_CARD_WINDOW, READER_WINDOW_SLIDE, READER_SLIDE_REQUEST_TTL_MS, READER_SLIDE_AHEAD_VIEWPORTS, READER_EDGE_ROWS, READER_OPEN_WINDOW, READER_GROW_INTERVAL_MS, READER_EXPAND_FIRST, READER_EXPAND_STEP } from './layoutConstants'
+import {
+  GRID_MARGIN_ROWS,
+  gridReaderRows,
+  READER_WINDOW_MARGIN,
+  READER_CARD_WINDOW,
+  READER_WINDOW_SLIDE,
+  READER_SLIDE_REQUEST_TTL_MS,
+  READER_SLIDE_AHEAD_VIEWPORTS,
+  READER_EDGE_ROWS,
+  READER_OPEN_WINDOW,
+  READER_GROW_INTERVAL_MS,
+  READER_EXPAND_FIRST,
+  READER_EXPAND_STEP,
+} from './layoutConstants'
 import { clamp } from './util'
 import { CARD_PROFILE } from './perf'
 import { sessionKey } from './sessionList'
 import { EMPTY_LANDMARKS, transcriptAccent, continuousTurnFooter } from './transcriptStyle'
 import { findReaderCard, readerLayoutOffset, readerRowKey } from './readerRows'
-import { cardDiffView, agentToolCardsFor, countCodeBlockLines, usesAgentCardPresentation, showsFullProse, renderedBodyLines, computeAllLandmarks, historicalTurnSummaries } from './transcriptRows'
-import { type TranscriptCardSelectionVariants, type TranscriptCardVariantCacheEntry, cachedTranscriptCardSelectionVariants, selectTranscriptCardVariants } from './TranscriptCard'
+import {
+  cardDiffView,
+  agentToolCardsFor,
+  countCodeBlockLines,
+  usesAgentCardPresentation,
+  showsFullProse,
+  renderedBodyLines,
+  computeAllLandmarks,
+  historicalTurnSummaries,
+} from './transcriptRows'
+import {
+  type TranscriptCardSelectionVariants,
+  type TranscriptCardVariantCacheEntry,
+  cachedTranscriptCardSelectionVariants,
+  selectTranscriptCardVariants,
+} from './TranscriptCard'
 
 const ALL_KEYS: KeyLookup = { has: () => true }
 
@@ -43,13 +70,16 @@ const ALL_KEYS: KeyLookup = { has: () => true }
 // inside the transcript scrollbox (it draws the scrubbing placeholder itself),
 // so its per-card caches survive a scrub exactly as they did in the root.
 export type ReaderScrollFixup =
-  | { kind: 'slide'; at: number }
-  | { kind: 'anchor'; el: Renderable; prevOffset: number }
-  | { kind: 'cursor'; cardKey: string; committed: boolean }
+  { kind: 'slide'; at: number } | { kind: 'anchor'; el: Renderable; prevOffset: number } | { kind: 'cursor'; cardKey: string; committed: boolean }
 // The window the reader is heading for (the mounted one trails it by a few
 // commits after a jump), and whether it has arrived.
 export type ReaderWindowGauge = {
-  start: number; end: number; total: number; settled: boolean; maxStart?: number; cursorStart?: (index: number) => number
+  start: number
+  end: number
+  total: number
+  settled: boolean
+  maxStart?: number
+  cursorStart?: (index: number) => number
   /** Every card's height, estimated or measured: the whole transcript's scale, which the scrollbar draws. */
   rows?: RowHeightIndex
 }
@@ -62,12 +92,33 @@ export type ReaderWindowOutput = {
   scrollbackExpandedKeys: KeyLookup | null
 }
 export type TranscriptCardVariantInputs = Parameters<typeof cachedTranscriptCardSelectionVariants>[1]
-export type TranscriptWindowInputs = Pick<TranscriptCardVariantInputs,
-  | 'theme' | 'densityState' | 'syntaxStyle' | 'rightPaneWidth' | 'onSelectCard' | 'thinkingMode' | 'diffLayout'
-  | 'imessageStyle' | 'transcriptWidth' | 'onSelectAgentTool' | 'noteNamespace' | 'diffNotes' | 'diffDraft'
-  | 'hoveredDiffAnchor' | 'activateDiffHover' | 'openDiffNote' | 'sendDiffNoteToComposer' | 'diffPlainCardKeys'
-  | 'diffHiddenLineNumberCardKeys' | 'diffHiddenHunkHeaderCardKeys' | 'diffRowCursorByCardKey'
-  | 'diffSelectionAnchorByCardKey' | 'setDiffRowCursor' | 'setDiffSelectionAnchor' | 'linkCwd'
+export type TranscriptWindowInputs = Pick<
+  TranscriptCardVariantInputs,
+  | 'theme'
+  | 'densityState'
+  | 'syntaxStyle'
+  | 'rightPaneWidth'
+  | 'onSelectCard'
+  | 'thinkingMode'
+  | 'diffLayout'
+  | 'imessageStyle'
+  | 'transcriptWidth'
+  | 'onSelectAgentTool'
+  | 'noteNamespace'
+  | 'diffNotes'
+  | 'diffDraft'
+  | 'hoveredDiffAnchor'
+  | 'activateDiffHover'
+  | 'openDiffNote'
+  | 'sendDiffNoteToComposer'
+  | 'diffPlainCardKeys'
+  | 'diffHiddenLineNumberCardKeys'
+  | 'diffHiddenHunkHeaderCardKeys'
+  | 'diffRowCursorByCardKey'
+  | 'diffSelectionAnchorByCardKey'
+  | 'setDiffRowCursor'
+  | 'setDiffSelectionAnchor'
+  | 'linkCwd'
 > & {
   /** A pane supplies its own viewport range; it never subscribes to another window's scroll position. */
   /** The window's own card-window store. */
@@ -177,8 +228,21 @@ function readerCardsMoved(sb: ScrollBoxRenderable | null, start: number, cards: 
 // keeps the text still across each of those (the scroll fixups). Every
 // transcript window runs its own, against its own store.
 export function useReaderWindowSliding({
-  store, scrollRef, gaugeRef, fixupRef, cards, cursorKey, cursorIndex, followTail, setFollowTail,
-  active, holdRef, scrollbackSyncedKeyRef, onScrolled, onRead, recenterKeyRef,
+  store,
+  scrollRef,
+  gaugeRef,
+  fixupRef,
+  cards,
+  cursorKey,
+  cursorIndex,
+  followTail,
+  setFollowTail,
+  active,
+  holdRef,
+  scrollbackSyncedKeyRef,
+  onScrolled,
+  onRead,
+  recenterKeyRef,
 }: ReaderWindowSlidingOptions): void {
   const renderer = useRenderer()
   const totalCards = cards.length
@@ -216,8 +280,8 @@ export function useReaderWindowSliding({
     const nearStart = start > 0 && cursorIndex < start + margin
     const nearEnd = end < totalCards && cursorIndex >= end - margin
     if (!nearStart && !nearEnd) return
-    const nextStart = gaugeRef.current.cursorStart?.(cursorIndex)
-      ?? clamp(cursorIndex - Math.floor(READER_CARD_WINDOW / 2), 0, Math.max(0, totalCards - READER_CARD_WINDOW))
+    const nextStart =
+      gaugeRef.current.cursorStart?.(cursorIndex) ?? clamp(cursorIndex - Math.floor(READER_CARD_WINDOW / 2), 0, Math.max(0, totalCards - READER_CARD_WINDOW))
     if (nextStart === start) return
     const cursorCard = cards[cursorIndex]
     if (cursorCard) fixupRef.current = { kind: 'cursor', cardKey: cursorCard.key, committed: false }
@@ -237,9 +301,8 @@ export function useReaderWindowSliding({
     // A row-limited window can hold fewer than two normal slides. Keep
     // enough overlap to avoid landing at the opposite edge after anchoring.
     const step = Math.min(READER_WINDOW_SLIDE, Math.max(1, Math.floor((end - start) / 4)))
-    const nextStart = direction < 0
-      ? Math.max(0, start - step)
-      : Math.min(start + step, gaugeRef.current.maxStart ?? Math.max(0, totalCards - READER_CARD_WINDOW))
+    const nextStart =
+      direction < 0 ? Math.max(0, start - step) : Math.min(start + step, gaugeRef.current.maxStart ?? Math.max(0, totalCards - READER_CARD_WINDOW))
     if (nextStart === start) return
     fixupRef.current = { kind: 'slide', at: performance.now() }
     // Out of the frame that noticed the scroll: a store update renders
@@ -278,8 +341,7 @@ export function useReaderWindowSliding({
       if (maxScroll <= 0) return
       const { start, end, total, settled } = gaugeRef.current
       if (!settled) return
-      const direction = readerSlideDirection(scrollTop, maxScroll, seen.direction,
-        READER_EDGE_ROWS, READER_SLIDE_AHEAD_VIEWPORTS * viewportRows)
+      const direction = readerSlideDirection(scrollTop, maxScroll, seen.direction, READER_EDGE_ROWS, READER_SLIDE_AHEAD_VIEWPORTS * viewportRows)
       if (direction < 0 && start > 0) requestSlide(-1)
       else if (direction > 0 && end < total) requestSlide(1)
     }
@@ -299,7 +361,9 @@ export function useReaderWindowSliding({
   //    paints. The anchor moved by exactly the rows added or removed above it;
   //    scrollTop moves by the same, applied to wherever the user has scrolled
   //    to since the commit.
-  const onScrolledEvent = useStableEvent((top: number) => { onScrolled?.(top) })
+  const onScrolledEvent = useStableEvent((top: number) => {
+    onScrolled?.(top)
+  })
   useEffect(() => {
     const root = renderer.root
     const onLayout = () => {
@@ -334,23 +398,65 @@ export function TranscriptWindowBody({ inputs }: { inputs: TranscriptWindowInput
   const renderer = useRenderer()
   const windowVisible = useWindowVisible()
   const {
-    visibleTranscriptCards, followTail, isScrollbackView, scrollbackExpanded, scrollbackToggledKeys, turnRunning,
-    resolvedExpandedKeys: baseExpandedKeys, thinkingFullKeys, expandedCardKeys, collapsedCardKeys, viewSpec, focused, transcriptView,
-    isPreviewMode, isChatLikeView, isContinuousView, groupedToolView, liveCardCount, resumeMarkerIndex,
-    unreadBoundaryIndex, pendingNewCount, unreadLabel, provider, shouldEnableSyntaxHighlighting, searchMatches, searchMatchIndex,
-    bookmarkKeys, agentToolCursorByGroupKey, transcriptCursorKey, cursorIndex, sessionKey, readerWindowGaugeRef,
+    visibleTranscriptCards,
+    followTail,
+    isScrollbackView,
+    scrollbackExpanded,
+    scrollbackToggledKeys,
+    turnRunning,
+    resolvedExpandedKeys: baseExpandedKeys,
+    thinkingFullKeys,
+    expandedCardKeys,
+    collapsedCardKeys,
+    viewSpec,
+    focused,
+    transcriptView,
+    isPreviewMode,
+    isChatLikeView,
+    isContinuousView,
+    groupedToolView,
+    liveCardCount,
+    resumeMarkerIndex,
+    unreadBoundaryIndex,
+    pendingNewCount,
+    unreadLabel,
+    provider,
+    shouldEnableSyntaxHighlighting,
+    searchMatches,
+    searchMatchIndex,
+    bookmarkKeys,
+    agentToolCursorByGroupKey,
+    transcriptCursorKey,
+    cursorIndex,
+    sessionKey,
+    readerWindowGaugeRef,
     readerWindowOutputRef,
-    readerScrollFixupRef, transcriptScrollRef, theme, densityState, syntaxStyle, rightPaneWidth,
-    onSelectCard: selectTranscriptCard, thinkingMode, diffLayout, imessageStyle, transcriptWidth,
-    onSelectAgentTool: selectAgentTool, noteNamespace: transcriptNoteNamespace, diffNotes: transcriptDiffNotes,
-    diffDraft: transcriptDiffDraft, hoveredDiffAnchor: hoveredTranscriptDiffAnchor,
-    activateDiffHover: activateTranscriptDiffHover, openDiffNote: openTranscriptDiffNote,
-    sendDiffNoteToComposer: sendTranscriptDiffNoteToComposer, diffPlainCardKeys: transcriptDiffPlainCardKeys,
+    readerScrollFixupRef,
+    transcriptScrollRef,
+    theme,
+    densityState,
+    syntaxStyle,
+    rightPaneWidth,
+    onSelectCard: selectTranscriptCard,
+    thinkingMode,
+    diffLayout,
+    imessageStyle,
+    transcriptWidth,
+    onSelectAgentTool: selectAgentTool,
+    noteNamespace: transcriptNoteNamespace,
+    diffNotes: transcriptDiffNotes,
+    diffDraft: transcriptDiffDraft,
+    hoveredDiffAnchor: hoveredTranscriptDiffAnchor,
+    activateDiffHover: activateTranscriptDiffHover,
+    openDiffNote: openTranscriptDiffNote,
+    sendDiffNoteToComposer: sendTranscriptDiffNoteToComposer,
+    diffPlainCardKeys: transcriptDiffPlainCardKeys,
     diffHiddenLineNumberCardKeys: transcriptDiffHiddenLineNumberCardKeys,
     diffHiddenHunkHeaderCardKeys: transcriptDiffHiddenHunkHeaderCardKeys,
     diffRowCursorByCardKey: transcriptDiffRowCursorByCardKey,
     diffSelectionAnchorByCardKey: transcriptDiffSelectionAnchorByCardKey,
-    setDiffRowCursor: setTranscriptDiffRowCursorForCard, setDiffSelectionAnchor: setTranscriptDiffSelectionAnchorForCard,
+    setDiffRowCursor: setTranscriptDiffRowCursorForCard,
+    setDiffSelectionAnchor: setTranscriptDiffSelectionAnchorForCard,
     linkCwd: transcriptLinkCwd,
   } = inputs
   // Mounted-card window: a READER_CARD_WINDOW slice that follows the tail
@@ -371,7 +477,7 @@ export function TranscriptWindowBody({ inputs }: { inputs: TranscriptWindowInput
   // there is bounded by density, not by how many are mounted..
   const totalTranscriptCards = visibleTranscriptCards.length
   const activePromptIndex = useMemo(
-    () => turnRunning && viewSpec.toolRows === 'compact-counts' ? visibleTranscriptCards.findLastIndex(card => card.role === 'user') : null,
+    () => (turnRunning && viewSpec.toolRows === 'compact-counts' ? visibleTranscriptCards.findLastIndex((card) => card.role === 'user') : null),
     [turnRunning, viewSpec.toolRows, visibleTranscriptCards],
   )
   const { windowStore } = inputs
@@ -382,9 +488,13 @@ export function TranscriptWindowBody({ inputs }: { inputs: TranscriptWindowInput
   const committedWindowRef = useRef<{ sessionKey: string | null; window: ReaderWindow; cards: TuiTranscriptCard[] } | null>(null)
   // The window is held by position, and loading or putting away earlier history moves every position in it.
   const committed = committedWindowRef.current
-  const moved = committed && committed.sessionKey === sessionKey && committed.cards !== visibleTranscriptCards && !followTail
-    ? readerCardsMoved(transcriptScrollRef.current, committed.window.start, visibleTranscriptCards) : 0
-  const committedWindow = moved ? { ...committed!, window: { start: Math.max(0, committed!.window.start + moved), end: Math.max(0, committed!.window.end + moved) } } : committed
+  const moved =
+    committed && committed.sessionKey === sessionKey && committed.cards !== visibleTranscriptCards && !followTail
+      ? readerCardsMoved(transcriptScrollRef.current, committed.window.start, visibleTranscriptCards)
+      : 0
+  const committedWindow = moved
+    ? { ...committed!, window: { start: Math.max(0, committed!.window.start + moved), end: Math.max(0, committed!.window.end + moved) } }
+    : committed
   const readerWindowStart = moved && storedWindowStart !== null ? Math.max(0, storedWindowStart + moved) : storedWindowStart
   // Six viewport heights give wheel flings room to advance before a slide.
   // Source estimates are cheap; native layout refines only the mounted rows.
@@ -395,12 +505,17 @@ export function TranscriptWindowBody({ inputs }: { inputs: TranscriptWindowInput
   // four more screens of cards that were thrown away unseen. In a grid one that only follows its tail keeps a single screen.
   const grid = (inputs.paneCount ?? 1) > 2
   const readingRows = grid ? gridReaderRows(inputs.viewportRows) : Math.max(120, inputs.viewportRows * 6)
-  const neededRows = inputs.read || !followTail || readerWindowStart !== null ? readingRows : Math.min(readingRows, grid ? inputs.viewportRows + GRID_MARGIN_ROWS : Math.max(40, inputs.viewportRows * 2))
+  const neededRows =
+    inputs.read || !followTail || readerWindowStart !== null
+      ? readingRows
+      : Math.min(readingRows, grid ? inputs.viewportRows + GRID_MARGIN_ROWS : Math.max(40, inputs.viewportRows * 2))
   // Held through small changes of height: a dock that opens, or the next workspace's, moved the far edge by a
   // card each time, and that card can be a hundred rows of Markdown, built and thrown away off screen.
   const heldRowsRef = useRef(0)
   const rowBudget = neededRows < heldRowsRef.current && neededRows > heldRowsRef.current * 0.75 ? heldRowsRef.current : neededRows
-  useLayoutEffect(() => { heldRowsRef.current = rowBudget }, [rowBudget])
+  useLayoutEffect(() => {
+    heldRowsRef.current = rowBudget
+  }, [rowBudget])
   // A card's measured height outlives the window that measured it, so a card scrolled past keeps its
   // real height when the index is rebuilt (every poll that adds a message rebuilds it). Without it the
   // whole-transcript scale fell back to estimates whenever the window slid, and the scrollbar jumped.
@@ -412,43 +527,89 @@ export function TranscriptWindowBody({ inputs }: { inputs: TranscriptWindowInput
     const open = viewSpec.foldDefault === 'diffs-open' ? ['diff'] : viewSpec.foldDefault === 'tools-open' ? ['diff', 'technical'] : null
     if (!open) return baseExpandedKeys
     const keys = new Set<string>()
-    for (const card of visibleTranscriptCards) if (baseExpandedKeys.has(card.key) || (open.includes(card.category) && !collapsedCardKeys.has(card.key))) keys.add(card.key)
+    for (const card of visibleTranscriptCards)
+      if (baseExpandedKeys.has(card.key) || (open.includes(card.category) && !collapsedCardKeys.has(card.key))) keys.add(card.key)
     return keys
   }, [baseExpandedKeys, viewSpec.foldDefault, visibleTranscriptCards, collapsedCardKeys])
   // Compute heights directly into the index. Streaming used to allocate two
   // full-length temporary arrays for expansion flags and estimated heights.
-  const cardExpanded = React.useCallback((card: TuiTranscriptCard) => viewSpec.foldDefault === 'expand-all' || (resolvedExpandedKeys.hasCard?.(card) ?? resolvedExpandedKeys.has(card.key))
-    || isScrollbackView && scrollbackExpanded
-    || showsFullProse(card, isChatLikeView),
-  [viewSpec.foldDefault, resolvedExpandedKeys, isScrollbackView, scrollbackExpanded, isChatLikeView])
+  const cardExpanded = React.useCallback(
+    (card: TuiTranscriptCard) =>
+      viewSpec.foldDefault === 'expand-all' ||
+      (resolvedExpandedKeys.hasCard?.(card) ?? resolvedExpandedKeys.has(card.key)) ||
+      (isScrollbackView && scrollbackExpanded) ||
+      showsFullProse(card, isChatLikeView),
+    [viewSpec.foldDefault, resolvedExpandedKeys, isScrollbackView, scrollbackExpanded, isChatLikeView],
+  )
   // Reuse only within this pane. Measurements and expansion overrides
   // must never be shared with a different width or another reader.
   const prefix = projectedPrefix(visibleTranscriptCards)
   const prefixKeys = resolvedExpandedKeys === baseExpandedKeys ? baseExpandedKeys.prefixKeys : undefined
-  const prefixRows = useMemo(() => prefix && prefixKeys ? new RowHeightIndex(prefix.length, i => {
-    const card = prefix[i]!
-    const expanded = viewSpec.foldDefault === 'expand-all' || prefixKeys.has(card.key)
-      || isScrollbackView && scrollbackExpanded
-      || showsFullProse(card, isChatLikeView)
-    return estimateHeight(card, expanded, measuredHeights, rightPaneWidth, densityState.cardGap)
-  }) : undefined, [prefix, prefixKeys, viewSpec.foldDefault, isScrollbackView, scrollbackExpanded,
-    isChatLikeView, measuredHeights, rightPaneWidth, densityState.cardGap])
+  const prefixRows = useMemo(
+    () =>
+      prefix && prefixKeys
+        ? new RowHeightIndex(prefix.length, (i) => {
+            const card = prefix[i]!
+            const expanded =
+              viewSpec.foldDefault === 'expand-all' ||
+              prefixKeys.has(card.key) ||
+              (isScrollbackView && scrollbackExpanded) ||
+              showsFullProse(card, isChatLikeView)
+            return estimateHeight(card, expanded, measuredHeights, rightPaneWidth, densityState.cardGap)
+          })
+        : undefined,
+    [prefix, prefixKeys, viewSpec.foldDefault, isScrollbackView, scrollbackExpanded, isChatLikeView, measuredHeights, rightPaneWidth, densityState.cardGap],
+  )
   const resident = inputs.resident
   const lastPage = useRef<PageLayout | null>(null)
-  const { rows: rowIndex, page } = useMemo(() => layoutTranscript({
-    cards: visibleTranscriptCards, resident, prefixRows, measuredHeights, cardExpanded,
-    width: rightPaneWidth, gap: densityState.cardGap, expanded: resolvedExpandedKeys,
-    policy: JSON.stringify([transcriptView, viewSpec.foldDefault, viewSpec.toolRows,
-      viewSpec.agentCards, isChatLikeView, isScrollbackView && scrollbackExpanded]),
-    opened: expandedCardKeys, folded: collapsedCardKeys, previous: lastPage.current,
-  }), [prefixRows, resident, visibleTranscriptCards, cardExpanded, rightPaneWidth, densityState.cardGap,
-    measuredHeights, transcriptView, viewSpec.foldDefault, viewSpec.toolRows, viewSpec.agentCards,
-    isChatLikeView, isScrollbackView, scrollbackExpanded, resolvedExpandedKeys, expandedCardKeys, collapsedCardKeys])
-  // Render can be abandoned. Only publish the page after React commits it.
-  useLayoutEffect(() => { lastPage.current = page }, [page])
-  const { targetWindow, waitingForPage } = residentWindow(
-    rowIndex, READER_CARD_WINDOW, rowBudget, followTail, readerWindowStart, resident,
+  const { rows: rowIndex, page } = useMemo(
+    () =>
+      layoutTranscript({
+        cards: visibleTranscriptCards,
+        resident,
+        prefixRows,
+        measuredHeights,
+        cardExpanded,
+        width: rightPaneWidth,
+        gap: densityState.cardGap,
+        expanded: resolvedExpandedKeys,
+        policy: JSON.stringify([
+          transcriptView,
+          viewSpec.foldDefault,
+          viewSpec.toolRows,
+          viewSpec.agentCards,
+          isChatLikeView,
+          isScrollbackView && scrollbackExpanded,
+        ]),
+        opened: expandedCardKeys,
+        folded: collapsedCardKeys,
+        previous: lastPage.current,
+      }),
+    [
+      prefixRows,
+      resident,
+      visibleTranscriptCards,
+      cardExpanded,
+      rightPaneWidth,
+      densityState.cardGap,
+      measuredHeights,
+      transcriptView,
+      viewSpec.foldDefault,
+      viewSpec.toolRows,
+      viewSpec.agentCards,
+      isChatLikeView,
+      isScrollbackView,
+      scrollbackExpanded,
+      resolvedExpandedKeys,
+      expandedCardKeys,
+      collapsedCardKeys,
+    ],
   )
+  // Render can be abandoned. Only publish the page after React commits it.
+  useLayoutEffect(() => {
+    lastPage.current = page
+  }, [page])
+  const { targetWindow, waitingForPage } = residentWindow(rowIndex, READER_CARD_WINDOW, rowBudget, followTail, readerWindowStart, resident)
   const windowFocus = followTail ? totalTranscriptCards - 1 : cursorIndex >= 0 ? cursorIndex : targetWindow.start + (READER_CARD_WINDOW >> 1)
   // Another session's cards (a tab switch, an open) are mounted from a seed of
   // READER_OPEN_WINDOW around the focus and grown to the full window by the
@@ -460,9 +621,10 @@ export function TranscriptWindowBody({ inputs }: { inputs: TranscriptWindowInput
   // Seed a tail open from the estimated rows, not the full six-viewport
   // overscan. Keep a floor for overestimated tall cards and the normal cap
   // for short rows. Cursor restores still need their surrounding context.
-  const openCards = !sameSessionWindow && followTail
-    ? Math.min(READER_OPEN_WINDOW, Math.max(12, totalTranscriptCards - rowIndex.at(rowIndex.total - inputs.viewportRows * 2)))
-    : READER_OPEN_WINDOW
+  const openCards =
+    !sameSessionWindow && followTail
+      ? Math.min(READER_OPEN_WINDOW, Math.max(12, totalTranscriptCards - rowIndex.at(rowIndex.total - inputs.viewportRows * 2)))
+      : READER_OPEN_WINDOW
   const { start: transcriptRenderStart, end: transcriptRenderEnd } = stepReaderWindow(
     sameSessionWindow ?? { start: windowFocus, end: windowFocus },
     targetWindow,
@@ -478,7 +640,7 @@ export function TranscriptWindowBody({ inputs }: { inputs: TranscriptWindowInput
     const measure = () => {
       const sb = transcriptScrollRef.current
       if (!sb) return
-      const rows = (sb.content.getChildren() as Renderable[]).filter(row => readerRowKey(row))
+      const rows = (sb.content.getChildren() as Renderable[]).filter((row) => readerRowKey(row))
       const start = readerWindowOutputRef.current.start
       measureReaderRowHeights(rows, start, rowIndex, densityState.cardGap)
       const cache = measuredHeights
@@ -495,14 +657,34 @@ export function TranscriptWindowBody({ inputs }: { inputs: TranscriptWindowInput
       // The estimated window can settle before the first layout. If short
       // rows leave no scroll range, no wheel event can request older cards.
       // Revisit the target only when measured rows let us actually grow.
-      if (windowSettled && followTail && start > (resident?.start ?? 0)
-        && rowIndex.length - start < READER_CARD_WINDOW && sb.viewport.height > 0
-        && sb.scrollHeight <= sb.viewport.height && rowIndex.at(Math.max(0, rowIndex.total - rowBudget)) < start) {
-        growWindow(step => step + 1)
+      if (
+        windowSettled &&
+        followTail &&
+        start > (resident?.start ?? 0) &&
+        rowIndex.length - start < READER_CARD_WINDOW &&
+        sb.viewport.height > 0 &&
+        sb.scrollHeight <= sb.viewport.height &&
+        rowIndex.at(Math.max(0, rowIndex.total - rowBudget)) < start
+      ) {
+        growWindow((step) => step + 1)
       }
     }
     return subscribeTranscriptEvent(renderer.root, LayoutEvents.LAYOUT_CHANGED, measure)
-  }, [renderer, prefixRows, rowIndex, transcriptScrollRef, densityState.cardGap, windowVisible, visibleTranscriptCards, cardExpanded, measuredHeights, windowSettled, followTail, resident, rowBudget])
+  }, [
+    renderer,
+    prefixRows,
+    rowIndex,
+    transcriptScrollRef,
+    densityState.cardGap,
+    windowVisible,
+    visibleTranscriptCards,
+    cardExpanded,
+    measuredHeights,
+    windowSettled,
+    followTail,
+    resident,
+    rowBudget,
+  ])
   useEffect(() => {
     if (!windowVisible || windowSettled) return undefined
     let timer: ReturnType<typeof setTimeout>
@@ -518,9 +700,10 @@ export function TranscriptWindowBody({ inputs }: { inputs: TranscriptWindowInput
     return () => clearTimeout(timer)
   }, [windowVisible, windowSettled, transcriptRenderStart, transcriptRenderEnd])
   const renderedTranscriptCards = useMemo(
-    () => transcriptRenderStart === 0 && transcriptRenderEnd === visibleTranscriptCards.length
-      ? visibleTranscriptCards
-      : visibleTranscriptCards.slice(transcriptRenderStart, transcriptRenderEnd),
+    () =>
+      transcriptRenderStart === 0 && transcriptRenderEnd === visibleTranscriptCards.length
+        ? visibleTranscriptCards
+        : visibleTranscriptCards.slice(transcriptRenderStart, transcriptRenderEnd),
     [transcriptRenderStart, transcriptRenderEnd, visibleTranscriptCards],
   )
   useLayoutEffect(() => {
@@ -530,7 +713,7 @@ export function TranscriptWindowBody({ inputs }: { inputs: TranscriptWindowInput
       total: totalTranscriptCards,
       settled: windowSettled && !waitingForPage,
       maxStart: targetWindow.maxStart,
-      cursorStart: index => Math.min(targetWindow.maxStart, rowIndex.at(Math.max(0, rowIndex.offset(index) - rowBudget / 2))),
+      cursorStart: (index) => Math.min(targetWindow.maxStart, rowIndex.at(Math.max(0, rowIndex.offset(index) - rowBudget / 2))),
       rows: rowIndex,
     }
   }, [totalTranscriptCards, targetWindow.start, targetWindow.end, targetWindow.maxStart, windowSettled, waitingForPage, rowIndex, rowBudget])
@@ -556,13 +739,12 @@ export function TranscriptWindowBody({ inputs }: { inputs: TranscriptWindowInput
     if (!scrollbackToggledKeys.size) return scrollbackExpanded ? ALL_KEYS : resolvedExpandedKeys
     return { has: (key: string) => (scrollbackExpanded || resolvedExpandedKeys.has(key)) !== scrollbackToggledKeys.has(key) }
   }, [isScrollbackView, scrollbackExpanded, scrollbackToggledKeys, resolvedExpandedKeys])
-  const fullExpandedKeys = viewSpec.foldDefault === 'expand-all'
-    ? ALL_KEYS
-    : focused
-      || !isPreviewMode
-      || viewSpec.toolGrouping === 'agents'
-      ? scrollbackExpandedKeys ?? resolvedExpandedKeys
-      : EMPTY_EXPANDED_KEYS
+  const fullExpandedKeys =
+    viewSpec.foldDefault === 'expand-all'
+      ? ALL_KEYS
+      : focused || !isPreviewMode || viewSpec.toolGrouping === 'agents'
+        ? (scrollbackExpandedKeys ?? resolvedExpandedKeys)
+        : EMPTY_EXPANDED_KEYS
   // Leaving the collapsed preview (the reader's first focus) expands every card
   // with a default expansion at once: ~130 bodies rebuilt in one ~40ms commit.
   // At the tail only the last cards are on screen, so they expand first and the
@@ -579,12 +761,12 @@ export function TranscriptWindowBody({ inputs }: { inputs: TranscriptWindowInput
     const sb = transcriptScrollRef.current
     return !sb || sb.scrollTop >= sb.scrollHeight - sb.viewport.height - 1
   })()
-  const stageExpansion = fullExpandedKeys !== EMPTY_EXPANDED_KEYS && followTail
-    && (!leavingPreview || viewportAtBottom)
-    && renderedTranscriptCards.length > READER_EXPAND_FIRST
-    && (expansionStage?.keys === fullExpandedKeys
-      ? expansionStage.cards < renderedTranscriptCards.length
-      : previewCollapsedRef.current)
+  const stageExpansion =
+    fullExpandedKeys !== EMPTY_EXPANDED_KEYS &&
+    followTail &&
+    (!leavingPreview || viewportAtBottom) &&
+    renderedTranscriptCards.length > READER_EXPAND_FIRST &&
+    (expansionStage?.keys === fullExpandedKeys ? expansionStage.cards < renderedTranscriptCards.length : previewCollapsedRef.current)
   const stagedCards = expansionStage?.keys === fullExpandedKeys ? expansionStage.cards : READER_EXPAND_FIRST
   const stagedExpansion = useMemo(() => {
     if (!stageExpansion) return null
@@ -621,14 +803,19 @@ export function TranscriptWindowBody({ inputs }: { inputs: TranscriptWindowInput
   // Stable per-card data: body lines, diffs, code blocks. Cached by card reference so
   // when only one card's expansion toggles (transcriptCards ref unchanged), the other
   // cards reuse their prior StableCardData object — TranscriptCard memo then bails out.
-  const stableCardCacheRef = useRef(new WeakMap<TuiTranscriptCard, {
-    isExpanded: boolean
-    bodyLineLimit: number
-    thinkingFull: boolean
-    agentsMode: boolean
-    fullText: boolean
-    value: StableCardData
-  }>())
+  const stableCardCacheRef = useRef(
+    new WeakMap<
+      TuiTranscriptCard,
+      {
+        isExpanded: boolean
+        bodyLineLimit: number
+        thinkingFull: boolean
+        agentsMode: boolean
+        fullText: boolean
+        value: StableCardData
+      }
+    >(),
+  )
   const stableCardData = useMemo((): StableCardData[] => {
     const cache = stableCardCacheRef.current
     const profileStart = CARD_PROFILE ? performance.now() : 0
@@ -643,28 +830,19 @@ export function TranscriptWindowBody({ inputs }: { inputs: TranscriptWindowInput
       const fullTextForCard = showsFullProse(card, isChatLikeView)
       const prev = cache.get(card)
       if (
-        prev
-        && prev.isExpanded === isExpanded
-        && prev.bodyLineLimit === densityState.bodyLines
-        && prev.thinkingFull === thinkingFull
-        && prev.agentsMode === agentsModeForCard
-        && prev.fullText === fullTextForCard
+        prev &&
+        prev.isExpanded === isExpanded &&
+        prev.bodyLineLimit === densityState.bodyLines &&
+        prev.thinkingFull === thinkingFull &&
+        prev.agentsMode === agentsModeForCard &&
+        prev.fullText === fullTextForCard
       ) {
         return prev.value
       }
       recomputed += 1
-      const bodyLines = renderedBodyLines(
-        card,
-        isExpanded,
-        densityState.bodyLines,
-        thinkingFull,
-        agentsModeForCard,
-        fullTextForCard,
-      )
+      const bodyLines = renderedBodyLines(card, isExpanded, densityState.bodyLines, thinkingFull, agentsModeForCard, fullTextForCard)
       const diffView = cardDiffView(card, isExpanded)
-      const codeBlockLineCounts = (isExpanded && card.codeBlocks)
-        ? card.codeBlocks.map((cb) => countCodeBlockLines(cb.content))
-        : []
+      const codeBlockLineCounts = isExpanded && card.codeBlocks ? card.codeBlocks.map((cb) => countCodeBlockLines(cb.content)) : []
       const value: StableCardData = { bodyLines, diffView, codeBlockLineCounts }
       cache.set(card, {
         isExpanded,
@@ -694,7 +872,18 @@ export function TranscriptWindowBody({ inputs }: { inputs: TranscriptWindowInput
   // re-render — on a commit that had only moved the window.
   const landmarksByCardRef = useRef(new WeakMap<TuiTranscriptCard, CardLandmark[]>())
   const turnSummaries = useMemo(
-    () => viewPlainTurnSummary(viewSpec) ? historicalTurnSummaries(visibleTranscriptCards, viewSpec.turnBoundaries === 'varied-line' ? 'varied' : viewSpec.turnBoundaries === 'timed-line', viewSpec.timeFormat, transcriptRenderStart, transcriptRenderEnd, viewSpec.timingBeforeReply, !turnRunning && viewSpec.completedTurnHint) : undefined,
+    () =>
+      viewPlainTurnSummary(viewSpec)
+        ? historicalTurnSummaries(
+            visibleTranscriptCards,
+            viewSpec.turnBoundaries === 'varied-line' ? 'varied' : viewSpec.turnBoundaries === 'timed-line',
+            viewSpec.timeFormat,
+            transcriptRenderStart,
+            transcriptRenderEnd,
+            viewSpec.timingBeforeReply,
+            !turnRunning && viewSpec.completedTurnHint,
+          )
+        : undefined,
     [viewSpec, turnRunning, visibleTranscriptCards, transcriptRenderStart, transcriptRenderEnd],
   )
   const allLandmarks = useMemo(() => {
@@ -715,20 +904,35 @@ export function TranscriptWindowBody({ inputs }: { inputs: TranscriptWindowInput
     )
     renderedTranscriptCards.forEach((card, index) => byCard.set(card, next[index]))
     return next
-  }, [renderedTranscriptCards, transcriptRenderStart, resumeMarkerIndex, unreadBoundaryIndex, pendingNewCount, unreadLabel, viewSpec, isChatLikeView, turnSummaries])
-  const cardDisplayCacheRef = useRef(new WeakMap<TuiTranscriptCard, {
-    inputs: {
-      isExpanded: boolean
-      isLatest: boolean
-      isAutoFoldedTechnical: boolean
-      isCursor: boolean
-      landmarks: CardLandmark[]
-      stable: StableCardData
-      providerKey: ProviderSelection
-      syntaxEnabled: boolean
-    }
-    value: CardDisplayData
-  }>())
+  }, [
+    renderedTranscriptCards,
+    transcriptRenderStart,
+    resumeMarkerIndex,
+    unreadBoundaryIndex,
+    pendingNewCount,
+    unreadLabel,
+    viewSpec,
+    isChatLikeView,
+    turnSummaries,
+  ])
+  const cardDisplayCacheRef = useRef(
+    new WeakMap<
+      TuiTranscriptCard,
+      {
+        inputs: {
+          isExpanded: boolean
+          isLatest: boolean
+          isAutoFoldedTechnical: boolean
+          isCursor: boolean
+          landmarks: CardLandmark[]
+          stable: StableCardData
+          providerKey: ProviderSelection
+          syntaxEnabled: boolean
+        }
+        value: CardDisplayData
+      }
+    >(),
+  )
 
   const cardDisplayData = useMemo((): CardDisplayData[] => {
     const cache = cardDisplayCacheRef.current
@@ -751,15 +955,15 @@ export function TranscriptWindowBody({ inputs }: { inputs: TranscriptWindowInput
 
       const prev = cache.get(card)
       if (
-        prev
-        && prev.inputs.isExpanded === isExpanded
-        && prev.inputs.isLatest === isLatest
-        && prev.inputs.isAutoFoldedTechnical === isAutoFoldedTechnical
-        && prev.inputs.isCursor === isCursor
-        && prev.inputs.landmarks === landmarks
-        && prev.inputs.stable === stable
-        && prev.inputs.providerKey === providerKey
-        && prev.inputs.syntaxEnabled === shouldEnableSyntaxHighlighting
+        prev &&
+        prev.inputs.isExpanded === isExpanded &&
+        prev.inputs.isLatest === isLatest &&
+        prev.inputs.isAutoFoldedTechnical === isAutoFoldedTechnical &&
+        prev.inputs.isCursor === isCursor &&
+        prev.inputs.landmarks === landmarks &&
+        prev.inputs.stable === stable &&
+        prev.inputs.providerKey === providerKey &&
+        prev.inputs.syntaxEnabled === shouldEnableSyntaxHighlighting
       ) {
         return prev.value
       }
@@ -786,9 +990,8 @@ export function TranscriptWindowBody({ inputs }: { inputs: TranscriptWindowInput
       // render hazard and a candidate trigger for the opentui.dll layout-recursion
       // segfault.
       const categoryEmoji = isInsight ? '✦ ' : isTechnical ? '⚒ ' : isDiff ? '✎ ' : isSystem ? '⚙ ' : ''
-      const markdownFallbackLines = (isExpanded && card.markdownContent && !card.hasMermaidDiagrams && !shouldEnableSyntaxHighlighting)
-        ? card.markdownContent.split('\n')
-        : null
+      const markdownFallbackLines =
+        isExpanded && card.markdownContent && !card.hasMermaidDiagrams && !shouldEnableSyntaxHighlighting ? card.markdownContent.split('\n') : null
       const value: CardDisplayData = {
         landmarks,
         bodyLines: stable.bodyLines,
@@ -858,103 +1061,109 @@ export function TranscriptWindowBody({ inputs }: { inputs: TranscriptWindowInput
   // scrub → the whole transcript subtree keeps element identity and React skips
   // reconciling it.
   const transcriptCardVariantCacheRef = useRef(new WeakMap<TuiTranscriptCard, TranscriptCardVariantCacheEntry>())
-  const transcriptCardVariants = useMemo(() => renderedTranscriptCards.map((card, i) => {
-      // cardDisplayData/stableCardData are window-relative (index i); search
-      // matches are absolute indices into visibleTranscriptCards.
-      const absoluteIndex = transcriptRenderStart + i
-      const display = cardDisplayData[i]
-      if (!display) return null
-      const isExpanded = expandedKeysForRender.has(card.key)
-      const isSearchHit = searchMatchSet.has(absoluteIndex)
-      const isActiveMatch = isSearchHit && activeMatchTargetIndex === absoluteIndex
-      return cachedTranscriptCardSelectionVariants(transcriptCardVariantCacheRef.current, {
-        card,
-        display,
-        theme,
-        densityState,
-        syntaxStyle,
-        rightPaneWidth,
-        isExpanded,
-        isSearchHit,
-        isActiveMatch,
-        bookmarked: bookmarkKeys.has(card.key),
-        onSelectCard: selectTranscriptCard,
-        thinkingMode,
-        diffLayout,
-        imessageStyle,
-        transcriptWidth,
-        streamMode: isChatLikeView,
-        pendingToolActive: card.pending && activePromptIndex !== null && absoluteIndex > activePromptIndex,
-        viewStyle: viewCardStyle(viewSpec),
-        turnFooter: viewSpec.turnFooter ? continuousTurnFooter(card, visibleTranscriptCards[absoluteIndex + 1]) : null,
-        agentsMode: usesAgentCardPresentation(card, viewSpec),
-        agentToolCursorKey: groupedToolView ? agentToolCursorByGroupKey[card.key] ?? null : null,
-        agentToolExpandedKeys: scrollbackToolKeys?.expanded ?? (groupedToolView ? expandedCardKeys : EMPTY_EXPANDED_KEYS),
-        agentToolCollapsedKeys: scrollbackToolKeys?.collapsed ?? (groupedToolView ? collapsedCardKeys : EMPTY_EXPANDED_KEYS),
-        onSelectAgentTool: selectAgentTool,
-        noteNamespace: transcriptNoteNamespace,
-        diffNotes: transcriptDiffNotes,
-        diffDraft: transcriptDiffDraft,
-        hoveredDiffAnchor: hoveredTranscriptDiffAnchor,
-        activateDiffHover: activateTranscriptDiffHover,
-        openDiffNote: openTranscriptDiffNote,
-        sendDiffNoteToComposer: sendTranscriptDiffNoteToComposer,
-        diffPlain: transcriptDiffPlainCardKeys.has(card.key),
-        diffShowLineNumbers: !transcriptDiffHiddenLineNumberCardKeys.has(card.key),
-        diffShowHunkHeaders: !transcriptDiffHiddenHunkHeaderCardKeys.has(card.key),
-        diffRowCursor: transcriptDiffRowCursorByCardKey[card.key] ?? 0,
-        diffSelectionAnchor: transcriptDiffSelectionAnchorByCardKey[card.key] ?? null,
-        diffPlainCardKeys: transcriptDiffPlainCardKeys,
-        diffHiddenLineNumberCardKeys: transcriptDiffHiddenLineNumberCardKeys,
-        diffHiddenHunkHeaderCardKeys: transcriptDiffHiddenHunkHeaderCardKeys,
-        diffRowCursorByCardKey: transcriptDiffRowCursorByCardKey,
-        diffSelectionAnchorByCardKey: transcriptDiffSelectionAnchorByCardKey,
-        setDiffRowCursor: setTranscriptDiffRowCursorForCard,
-        setDiffSelectionAnchor: setTranscriptDiffSelectionAnchorForCard,
-        linkCwd: transcriptLinkCwd,
-      })
-    }).filter((variant): variant is TranscriptCardSelectionVariants => variant !== null), [
-    renderedTranscriptCards,
-    visibleTranscriptCards,
-    transcriptRenderStart,
-    cardDisplayData,
-    expandedKeysForRender,
-    searchMatchSet,
-    activeMatchTargetIndex,
-    bookmarkKeys,
-    selectTranscriptCard,
-    theme,
-    densityState,
-    syntaxStyle,
-    rightPaneWidth,
-    thinkingMode,
-    diffLayout,
-    imessageStyle,
-    transcriptWidth,
-    viewSpec,
-    groupedToolView,
-    agentToolCursorByGroupKey,
-    expandedCardKeys,
-    scrollbackToolKeys,
-    collapsedCardKeys,
-    selectAgentTool,
-    transcriptNoteNamespace,
-    transcriptDiffNotes,
-    transcriptDiffDraft,
-    hoveredTranscriptDiffAnchor,
-    activateTranscriptDiffHover,
-    openTranscriptDiffNote,
-    sendTranscriptDiffNoteToComposer,
-    transcriptDiffPlainCardKeys,
-    transcriptDiffHiddenLineNumberCardKeys,
-    transcriptDiffHiddenHunkHeaderCardKeys,
-    transcriptDiffRowCursorByCardKey,
-    transcriptDiffSelectionAnchorByCardKey,
-    setTranscriptDiffSelectionAnchorForCard,
-    setTranscriptDiffRowCursorForCard,
-    transcriptLinkCwd,
-    activePromptIndex,
-  ])
+  const transcriptCardVariants = useMemo(
+    () =>
+      renderedTranscriptCards
+        .map((card, i) => {
+          // cardDisplayData/stableCardData are window-relative (index i); search
+          // matches are absolute indices into visibleTranscriptCards.
+          const absoluteIndex = transcriptRenderStart + i
+          const display = cardDisplayData[i]
+          if (!display) return null
+          const isExpanded = expandedKeysForRender.has(card.key)
+          const isSearchHit = searchMatchSet.has(absoluteIndex)
+          const isActiveMatch = isSearchHit && activeMatchTargetIndex === absoluteIndex
+          return cachedTranscriptCardSelectionVariants(transcriptCardVariantCacheRef.current, {
+            card,
+            display,
+            theme,
+            densityState,
+            syntaxStyle,
+            rightPaneWidth,
+            isExpanded,
+            isSearchHit,
+            isActiveMatch,
+            bookmarked: bookmarkKeys.has(card.key),
+            onSelectCard: selectTranscriptCard,
+            thinkingMode,
+            diffLayout,
+            imessageStyle,
+            transcriptWidth,
+            streamMode: isChatLikeView,
+            pendingToolActive: card.pending && activePromptIndex !== null && absoluteIndex > activePromptIndex,
+            viewStyle: viewCardStyle(viewSpec),
+            turnFooter: viewSpec.turnFooter ? continuousTurnFooter(card, visibleTranscriptCards[absoluteIndex + 1]) : null,
+            agentsMode: usesAgentCardPresentation(card, viewSpec),
+            agentToolCursorKey: groupedToolView ? (agentToolCursorByGroupKey[card.key] ?? null) : null,
+            agentToolExpandedKeys: scrollbackToolKeys?.expanded ?? (groupedToolView ? expandedCardKeys : EMPTY_EXPANDED_KEYS),
+            agentToolCollapsedKeys: scrollbackToolKeys?.collapsed ?? (groupedToolView ? collapsedCardKeys : EMPTY_EXPANDED_KEYS),
+            onSelectAgentTool: selectAgentTool,
+            noteNamespace: transcriptNoteNamespace,
+            diffNotes: transcriptDiffNotes,
+            diffDraft: transcriptDiffDraft,
+            hoveredDiffAnchor: hoveredTranscriptDiffAnchor,
+            activateDiffHover: activateTranscriptDiffHover,
+            openDiffNote: openTranscriptDiffNote,
+            sendDiffNoteToComposer: sendTranscriptDiffNoteToComposer,
+            diffPlain: transcriptDiffPlainCardKeys.has(card.key),
+            diffShowLineNumbers: !transcriptDiffHiddenLineNumberCardKeys.has(card.key),
+            diffShowHunkHeaders: !transcriptDiffHiddenHunkHeaderCardKeys.has(card.key),
+            diffRowCursor: transcriptDiffRowCursorByCardKey[card.key] ?? 0,
+            diffSelectionAnchor: transcriptDiffSelectionAnchorByCardKey[card.key] ?? null,
+            diffPlainCardKeys: transcriptDiffPlainCardKeys,
+            diffHiddenLineNumberCardKeys: transcriptDiffHiddenLineNumberCardKeys,
+            diffHiddenHunkHeaderCardKeys: transcriptDiffHiddenHunkHeaderCardKeys,
+            diffRowCursorByCardKey: transcriptDiffRowCursorByCardKey,
+            diffSelectionAnchorByCardKey: transcriptDiffSelectionAnchorByCardKey,
+            setDiffRowCursor: setTranscriptDiffRowCursorForCard,
+            setDiffSelectionAnchor: setTranscriptDiffSelectionAnchorForCard,
+            linkCwd: transcriptLinkCwd,
+          })
+        })
+        .filter((variant): variant is TranscriptCardSelectionVariants => variant !== null),
+    [
+      renderedTranscriptCards,
+      visibleTranscriptCards,
+      transcriptRenderStart,
+      cardDisplayData,
+      expandedKeysForRender,
+      searchMatchSet,
+      activeMatchTargetIndex,
+      bookmarkKeys,
+      selectTranscriptCard,
+      theme,
+      densityState,
+      syntaxStyle,
+      rightPaneWidth,
+      thinkingMode,
+      diffLayout,
+      imessageStyle,
+      transcriptWidth,
+      viewSpec,
+      groupedToolView,
+      agentToolCursorByGroupKey,
+      expandedCardKeys,
+      scrollbackToolKeys,
+      collapsedCardKeys,
+      selectAgentTool,
+      transcriptNoteNamespace,
+      transcriptDiffNotes,
+      transcriptDiffDraft,
+      hoveredTranscriptDiffAnchor,
+      activateTranscriptDiffHover,
+      openTranscriptDiffNote,
+      sendTranscriptDiffNoteToComposer,
+      transcriptDiffPlainCardKeys,
+      transcriptDiffHiddenLineNumberCardKeys,
+      transcriptDiffHiddenHunkHeaderCardKeys,
+      transcriptDiffRowCursorByCardKey,
+      transcriptDiffSelectionAnchorByCardKey,
+      setTranscriptDiffSelectionAnchorForCard,
+      setTranscriptDiffRowCursorForCard,
+      transcriptLinkCwd,
+      activePromptIndex,
+    ],
+  )
   // Delete only departed cards after the window commits. Overlap keeps its
   // identities and ordinary selection/typing renders do no cache bookkeeping.
   const cachedWindowRef = useRef<readonly TuiTranscriptCard[]>([])
@@ -1071,5 +1280,9 @@ export function TranscriptWindowBody({ inputs }: { inputs: TranscriptWindowInput
       break
     }
   }, [expandedKeysForRender, stagedExpansion])
-  return <TranscriptViewportContext value={transcriptScrollRef}><TranscriptBlockRestoreContext value={inputs.blockRestore}>{transcriptChildren}</TranscriptBlockRestoreContext></TranscriptViewportContext>
+  return (
+    <TranscriptViewportContext value={transcriptScrollRef}>
+      <TranscriptBlockRestoreContext value={inputs.blockRestore}>{transcriptChildren}</TranscriptBlockRestoreContext>
+    </TranscriptViewportContext>
+  )
 }

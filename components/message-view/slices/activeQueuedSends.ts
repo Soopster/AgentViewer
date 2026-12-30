@@ -12,14 +12,9 @@ export type UseActiveQueuedSendsGroupContext = {
 }
 
 export function useActiveQueuedSendsGroup(ctx: UseActiveQueuedSendsGroupContext) {
-  const {
-    queuedSends, composerQueueTargetKey, composerSessions, composerOwnerKey,
-  } = ctx
+  const { queuedSends, composerQueueTargetKey, composerSessions, composerOwnerKey } = ctx
 
-  const activeQueuedSends = useMemo(
-    () => selectComposerQueueTarget(queuedSends, composerQueueTargetKey),
-    [composerQueueTargetKey, queuedSends],
-  )
+  const activeQueuedSends = useMemo(() => selectComposerQueueTarget(queuedSends, composerQueueTargetKey), [composerQueueTargetKey, queuedSends])
   // Last message delivered INTO the running turn via native steering — shown
   // in the composer status line while the turn is still streaming.
   const [steeredNotice, setSteeredNotice] = useComposerSessionState<string | null>(composerSessions, composerOwnerKey, 'steeredNotice', null)

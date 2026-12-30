@@ -16,7 +16,7 @@ assert.equal(ansiHighlighterReady(), true)
 for (const appearance of ['dark', 'light'] as const) {
   const lines = ansiRuns(sample, appearance)!
   assert.ok(lines, 'highlighter produced runs')
-  const visible = lines.map(line => line.map(run => run.text).join('')).join('\n')
+  const visible = lines.map((line) => line.map((run) => run.text).join('')).join('\n')
   assert.equal(visible, stripAnsi(sample), `${appearance}: runs reassemble to the visible text`)
   assert.ok(!visible.includes('\x1b'), 'no escape survives')
 
@@ -26,7 +26,10 @@ for (const appearance of ['dark', 'light'] as const) {
   assert.equal(lines[0]![1]!.color, undefined, 'default-coloured text carries no colour of its own')
   const warn = lines[1]![0]!
   assert.ok(warn.bold && warn.underline, 'bold + underline flags survive')
-  assert.ok(lines[1]!.some(run => run.background), 'background colours survive')
+  assert.ok(
+    lines[1]!.some((run) => run.background),
+    'background colours survive',
+  )
   assert.ok(lines[2]![0]!.italic, 'italic survives and non-ASCII text is intact')
 }
 assert.notEqual(ansiRuns(sample, 'dark')![0]![0]!.color, ansiRuns(sample, 'light')![0]![0]!.color, 'the palette follows the appearance')

@@ -28,17 +28,32 @@ export type TranscriptWorker = {
 function createProcess(): TranscriptWorker {
   let ended = false
   const child = runtime.Bun.spawn([String(Reflect.get(process, 'execPath'))], {
-    env: { ...process.env, [TRANSCRIPT_PROCESS]: '1' }, stdin: 'ignore', stdout: 'ignore', stderr: 'ignore', serialization: 'advanced',
+    env: { ...process.env, [TRANSCRIPT_PROCESS]: '1' },
+    stdin: 'ignore',
+    stdout: 'ignore',
+    stderr: 'ignore',
+    serialization: 'advanced',
     ipc: (data: unknown) => {
       worker.onmessage?.({ data: openPartsFile(data) } as MessageEvent)
     },
-    onExit: () => { if (!ended) { ended = true; worker.onerror?.({ message: 'The transcript process ended' } as ErrorEvent) } },
+    onExit: () => {
+      if (!ended) {
+        ended = true
+        worker.onerror?.({ message: 'The transcript process ended' } as ErrorEvent)
+      }
+    },
   })
   child.unref()
   const worker: TranscriptWorker = {
-    onmessage: null, onerror: null,
-    postMessage: message => child.send(message),
-    terminate() { if (!ended) { ended = true; killProcessTree(child, 'SIGTERM') } },
+    onmessage: null,
+    onerror: null,
+    postMessage: (message) => child.send(message),
+    terminate() {
+      if (!ended) {
+        ended = true
+        killProcessTree(child, 'SIGTERM')
+      }
+    },
   }
   return worker
 }
@@ -53,7 +68,9 @@ function create(): TranscriptWorker {
 }
 
 let early: TranscriptWorker | undefined
-export function startTranscriptWorkerEarly(): void { early ??= create() }
+export function startTranscriptWorkerEarly(): void {
+  early ??= create()
+}
 
 /** The worker started early, once; after that a new one. */
 export function takeTranscriptWorker(): TranscriptWorker {
@@ -67,10 +84,15 @@ export async function runTranscriptProcess(): Promise<void> {
   // Not for the programs it runs.
   delete process.env[TRANSCRIPT_PROCESS]
   const scope = globalThis as unknown as { onmessage: ((event: { data: unknown }) => void) | null; postMessage(message: unknown): void }
-  scope.postMessage = message => { process.send!(message) }
+  scope.postMessage = (message) => {
+    process.send!(message)
+  }
   const early: unknown[] = []
   let loaded = false
-  process.on('message', data => { if (loaded) scope.onmessage?.({ data }); else early.push(data) })
+  process.on('message', (data) => {
+    if (loaded) scope.onmessage?.({ data })
+    else early.push(data)
+  })
   process.on('disconnect', () => process.exit(0))
   await import('./threadingWorker')
   loaded = true

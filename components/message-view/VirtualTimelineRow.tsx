@@ -5,7 +5,22 @@ import { TimelineMessageRow } from './TimelineMessageRow'
 import type { TimelineRow } from './types'
 
 export const VirtualTimelineRow = memo(function VirtualTimelineRow({
-  row, top, highlighted, forking, resumeTarget, bookmarked, streamMode, onMeasure, onForkFromMessage, onRewindFiles, onToggleResume, onToggleBookmark, onReusePrompt, onQuoteMessage, onReplyMessage, onEditFromMessage,
+  row,
+  top,
+  highlighted,
+  forking,
+  resumeTarget,
+  bookmarked,
+  streamMode,
+  onMeasure,
+  onForkFromMessage,
+  onRewindFiles,
+  onToggleResume,
+  onToggleBookmark,
+  onReusePrompt,
+  onQuoteMessage,
+  onReplyMessage,
+  onEditFromMessage,
 }: {
   row: TimelineRow
   top: number
@@ -66,7 +81,8 @@ export const VirtualTimelineRow = memo(function VirtualTimelineRow({
         onReusePrompt={onReusePrompt}
         onQuoteMessage={onQuoteMessage}
         onReplyMessage={onReplyMessage}
-        onEditFromMessage={onEditFromMessage} />
+        onEditFromMessage={onEditFromMessage}
+      />
     </div>
   )
 })

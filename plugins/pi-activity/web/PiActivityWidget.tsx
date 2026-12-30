@@ -55,9 +55,7 @@ export function PiActivityWidget() {
   const island = useActivitySource(webActivityFeed, 'pi-startup', piStartupActivity(snapshot))
   if (island) return null
 
-  const visible = snapshot.active
-    || snapshot.stage === 'error'
-    || (snapshot.stage === 'ready' && now - snapshot.updatedAt < READY_VISIBILITY_MS)
+  const visible = snapshot.active || snapshot.stage === 'error' || (snapshot.stage === 'ready' && now - snapshot.updatedAt < READY_VISIBILITY_MS)
   if (!visible) return null
 
   const StatusIcon = snapshot.active ? LoaderCircle : snapshot.stage === 'error' ? AlertCircle : CheckCircle2
@@ -90,9 +88,7 @@ export function PiActivityWidget() {
               </div>
             ))}
           </div>
-          <p className="text-[11px] leading-relaxed text-muted-foreground">
-            Raw npm output is still mirrored to the server terminal by Pi.
-          </p>
+          <p className="text-[11px] leading-relaxed text-muted-foreground">Raw npm output is still mirrored to the server terminal by Pi.</p>
         </PopoverContent>
       </Popover>
     </div>

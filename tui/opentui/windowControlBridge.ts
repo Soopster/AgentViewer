@@ -19,13 +19,28 @@ export type WindowBridge = {
 
 /** The menu actions a script may run: the ones that are one decision about one window. */
 export const SCRIPTABLE_WINDOW_ACTIONS: readonly WindowControlAction[] = [
-  'focus', 'zoom', 'fullscreen', 'float', 'tab', 'detach', 'split-columns', 'split-rows', 'close', 'close-others', 'equalize', 'undo',
+  'focus',
+  'zoom',
+  'fullscreen',
+  'float',
+  'tab',
+  'detach',
+  'split-columns',
+  'split-rows',
+  'close',
+  'close-others',
+  'equalize',
+  'undo',
 ]
 export const SCRIPTABLE_ARRANGEMENTS = ['two', 'main-stack', 'grid', 'grid-six', 'fill', 'fullscreen'] as const
 
 let bridge: WindowBridge | null = null
-export function registerWindowBridge(next: WindowBridge | null): void { bridge = next }
-export function getWindowBridge(): WindowBridge | null { return bridge }
+export function registerWindowBridge(next: WindowBridge | null): void {
+  bridge = next
+}
+export function getWindowBridge(): WindowBridge | null {
+  return bridge
+}
 
 /** A window by its number (`2`) or its key (`surface:terminal`). */
 export function resolveScriptedWindow(windows: readonly ScriptedWindow[], target: string): ScriptedWindow | null {

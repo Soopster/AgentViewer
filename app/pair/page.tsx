@@ -55,7 +55,8 @@ export default function PairPage() {
     let cancelled = false
     let redirectTimer: number | null = null
     fetch('/api/remote/handshake', {
-      method: 'POST', redirect: 'error',
+      method: 'POST',
+      redirect: 'error',
       headers: { Authorization: `Bearer ${token}` },
     })
       .then(async (res) => {
@@ -69,7 +70,9 @@ export default function PairPage() {
         if (cancelled) return
         setStatus('success')
         setMessage(body.scope === 'read-only' ? 'Paired read-only. Opening Brumby…' : 'Paired. Opening Brumby…')
-        redirectTimer = window.setTimeout(() => { if (!cancelled) router.replace('/') }, 700)
+        redirectTimer = window.setTimeout(() => {
+          if (!cancelled) router.replace('/')
+        }, 700)
       })
       .catch(() => {
         if (!cancelled) {
@@ -112,12 +115,8 @@ function PairShell({ status, message }: { status: Status; message: string }) {
             animation: status === 'pairing' ? 'brumby-pair-pulse 1.1s ease-in-out infinite' : 'none',
           }}
         />
-        <div style={{ fontFamily: DISPLAY, fontSize: 15, fontWeight: 600, marginBottom: 8 }}>
-          {status === 'error' ? 'Pairing failed' : 'Brumby'}
-        </div>
-        <div style={{ fontFamily: SANS, fontSize: 13, color: 'var(--text-2)', lineHeight: 1.5 }}>
-          {message}
-        </div>
+        <div style={{ fontFamily: DISPLAY, fontSize: 15, fontWeight: 600, marginBottom: 8 }}>{status === 'error' ? 'Pairing failed' : 'Brumby'}</div>
+        <div style={{ fontFamily: SANS, fontSize: 13, color: 'var(--text-2)', lineHeight: 1.5 }}>{message}</div>
       </div>
       <style>{`
         @keyframes brumby-pair-pulse {

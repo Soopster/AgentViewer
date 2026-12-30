@@ -11,30 +11,34 @@ export const manifest = {
   description: "Every agent turn's working-tree snapshot, restore, and the working diff as rejectable hunks.",
   renderers: ['web', 'tui'],
   stateVersion: 1,
-  surfaces: [{
-    id: 'checkpoints',
-    title: '⟲ Checkpoints',
-    // Checkpoints are the repository's, not a session's: one view of them.
-    pin: null,
-    single: true,
-    keys: 'window',
-    placements: ['overlay', 'window'],
-    windowLabel: 'Checkpoints & review in a window',
-    services: ['repository', 'checkpoints'],
-    // With Second Opinion on, its findings are shown on the turns and lines they are about.
-    optionalServices: ['notices', 'file-history', 'session', 'second-opinion'],
-  }],
-  commands: [{
-    id: 'checkpoints',
-    label: 'Checkpoints & review',
-    category: 'Session',
-    opens: 'checkpoints',
-    requires: 'repository',
-    scope: 'repository',
-    renderers: ['web', 'tui'],
-    tuiKey: { name: 'u', shift: true },
-    tuiKeyLabel: '⇧U',
-    sessionMenu: true,
-    keywords: ['checkpoint', 'snapshot', 'restore', 'undo', 'turn', 'review', 'hunk', 'commit'],
-  }],
+  surfaces: [
+    {
+      id: 'checkpoints',
+      title: '⟲ Checkpoints',
+      // Checkpoints are the repository's, not a session's: one view of them.
+      pin: null,
+      single: true,
+      keys: 'window',
+      placements: ['overlay', 'window'],
+      windowLabel: 'Checkpoints & review in a window',
+      services: ['repository', 'checkpoints'],
+      // With Second Opinion on, its findings are shown on the turns and lines they are about.
+      optionalServices: ['notices', 'file-history', 'session', 'second-opinion'],
+    },
+  ],
+  commands: [
+    {
+      id: 'checkpoints',
+      label: 'Checkpoints & review',
+      category: 'Session',
+      opens: 'checkpoints',
+      requires: 'repository',
+      scope: 'repository',
+      renderers: ['web', 'tui'],
+      tuiKey: { name: 'u', shift: true },
+      tuiKeyLabel: '⇧U',
+      sessionMenu: true,
+      keywords: ['checkpoint', 'snapshot', 'restore', 'undo', 'turn', 'review', 'hunk', 'commit'],
+    },
+  ],
 } as const satisfies PluginManifest

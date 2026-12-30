@@ -116,7 +116,7 @@ type WorkerResponse = (
   | { id: number; ok: true; subagentCards: TuiTranscriptCard[] }
   | { id: number; ok: true; sessionWindow: SessionMessageWindow }
   | { id: number; ok: true; sessionInfo: SessionInfo | null }
-  | SourceDelivery & {
+  | (SourceDelivery & {
       id: number
       ok: true
       info: SessionInfo | null
@@ -128,11 +128,11 @@ type WorkerResponse = (
       threadedPrefix: number
       cardsPrefix: number
       estimatedRetainedBytes?: number
-  externalWriter?: boolean
-  provisional?: boolean
+      externalWriter?: boolean
+      provisional?: boolean
       turnDurationLabels?: TurnDurationLabels
       turnDurationPatch?: TurnDurationPatch
-    }
+    })
   | {
       id: number
       ok: true
@@ -140,11 +140,18 @@ type WorkerResponse = (
       unchanged: true
       deliveryToken: number
       estimatedRetainedBytes?: number
-  externalWriter?: boolean
-  provisional?: boolean
+      externalWriter?: boolean
+      provisional?: boolean
     }
   | { id: number; ok: true; transcriptCards: TuiTranscriptCard[]; formatToken: number; turnDurationLabels?: TurnDurationLabels }
-  | { id: number; ok: true; densityCards: (TuiTranscriptCard | { sharedCardIndex: number; lines: TuiTranscriptCard['lines']; compactSummary: string })[]; formatToken: number; baseFormatToken: number; turnDurationLabels?: TurnDurationLabels }
+  | {
+      id: number
+      ok: true
+      densityCards: (TuiTranscriptCard | { sharedCardIndex: number; lines: TuiTranscriptCard['lines']; compactSummary: string })[]
+      formatToken: number
+      baseFormatToken: number
+      turnDurationLabels?: TurnDurationLabels
+    }
   | {
       id: number
       ok: true
@@ -170,7 +177,7 @@ subscribePluginEnablement(() => {
   pageFlights.clear()
   worker?.postMessage({ kind: 'plugin-settings', settings: readPluginSettings() })
 })
-onShellEditNote(note => worker?.postMessage({ kind: 'shell-edit', note }))
+onShellEditNote((note) => worker?.postMessage({ kind: 'shell-edit', note }))
 let requestCounter = 0
 const sessionBudget = mainTranscriptBudget
 let lastHeadroom = TRANSCRIPT_CACHE_BYTES
@@ -258,7 +265,10 @@ function touchLastDelivered(key: string, value: LastDeliveredDetail): void {
   lastDeliveredByKey.set(key, value)
 }
 
-function threadedPatchBounds(next: ThreadedMessage[], prev: ThreadedMessage[]): {
+function threadedPatchBounds(
+  next: ThreadedMessage[],
+  prev: ThreadedMessage[],
+): {
   prefix: number
   deleteCount: number
   patch: ThreadedMessage[]
@@ -269,10 +279,7 @@ function threadedPatchBounds(next: ThreadedMessage[], prev: ThreadedMessage[]): 
 
   let suffix = 0
   const suffixLimit = limit - prefix
-  while (
-    suffix < suffixLimit
-    && sameThreadedMessage(next[next.length - 1 - suffix], prev[prev.length - 1 - suffix])
-  ) suffix++
+  while (suffix < suffixLimit && sameThreadedMessage(next[next.length - 1 - suffix], prev[prev.length - 1 - suffix])) suffix++
 
   return {
     prefix,
@@ -332,22 +339,21 @@ function rememberTurnDurationLabels(
  *  deferTranscriptCardSearchText); each derives them on first read. */
 // Only unfiltered cards can carry a deferred tool marker. These have a
 // one-to-one correspondence with the source, including inside a patch.
-function deferSearchText(cards: TuiTranscriptCard[], threaded: ThreadedMessage[] | ThreadDocument, offset = 0, summaries?: SourceDelivery['toolSummaries']): TuiTranscriptCard[] {
+function deferSearchText(
+  cards: TuiTranscriptCard[],
+  threaded: ThreadedMessage[] | ThreadDocument,
+  offset = 0,
+  summaries?: SourceDelivery['toolSummaries'],
+): TuiTranscriptCard[] {
   for (let i = 0; i < cards.length; i++) {
     const card = cards[i]!
-    const source = 'deferredTool' in card
-      ? Array.isArray(threaded) ? threaded[offset + i] : threaded.toolSource(offset + i)
-      : undefined
+    const source = 'deferredTool' in card ? (Array.isArray(threaded) ? threaded[offset + i] : threaded.toolSource(offset + i)) : undefined
     deferTranscriptCardSearchText(card, source, summaries?.get(i))
   }
   return cards
 }
 
-function rememberCardsVariant(
-  cache: ThreadingClientCache,
-  key: string,
-  cards: TuiTranscriptCard[],
-): void {
+function rememberCardsVariant(cache: ThreadingClientCache, key: string, cards: TuiTranscriptCard[]): void {
   if (cache.cardsByVariant.has(key)) cache.cardsByVariant.delete(key)
   cache.cardsByVariant.set(key, cards)
   while (cache.cardsByVariant.size > CARD_VARIANT_CACHE_LIMIT) {
@@ -361,8 +367,12 @@ function touchThreadingCache(key: string, cache: ThreadingClientCache): void {
   if ((threadingCacheByKey.get(key)?.requestId ?? -1) > cache.requestId) return
   if (threadingCacheByKey.has(key)) threadingCacheByKey.delete(key)
   threadingCacheByKey.set(key, cache)
-  sessionBudget.touch(key, estimatesBySession.get(key) ?? lastDeliveredByKey.get(key)?.estimatedRetainedBytes
-    ?? cache.threadedMessages.length * 1024 + [...cache.cardsByVariant.values()].reduce((bytes, cards) => bytes + cards.length * 1024, 0))
+  sessionBudget.touch(
+    key,
+    estimatesBySession.get(key) ??
+      lastDeliveredByKey.get(key)?.estimatedRetainedBytes ??
+      cache.threadedMessages.length * 1024 + [...cache.cardsByVariant.values()].reduce((bytes, cards) => bytes + cards.length * 1024, 0),
+  )
   trimSessionBudget()
 }
 
@@ -376,7 +386,7 @@ const discarded = new DiscardedTranscripts()
 function trimSessionBudget() {
   const released = sessionBudget.trim()
   while (threadingCacheByKey.size > THREADING_CACHE_LIMIT) {
-    const oldestKey = [...threadingCacheByKey.keys()].find(key => !sessionBudget.isPinned(key))
+    const oldestKey = [...threadingCacheByKey.keys()].find((key) => !sessionBudget.isPinned(key))
     if (oldestKey === undefined) break
     sessionBudget.evictSession(oldestKey)
   }
@@ -423,10 +433,16 @@ export function retainTranscriptSession(session: Session): () => void {
 }
 
 /** For a TUI nobody is using: see releaseCompiledCode. */
-export function releaseTranscriptWorkerCode(): void { worker?.postMessage({ kind: 'release-code' }) }
-export function collectTranscriptWorker(): void { worker?.postMessage({ kind: 'collect' }) }
+export function releaseTranscriptWorkerCode(): void {
+  worker?.postMessage({ kind: 'release-code' })
+}
+export function collectTranscriptWorker(): void {
+  worker?.postMessage({ kind: 'collect' })
+}
 /** Every transcript kept only in case it is opened again. */
-export function dropUnshownTranscripts(): void { sessionBudget.trim(undefined, 0) }
+export function dropUnshownTranscripts(): void {
+  sessionBudget.trim(undefined, 0)
+}
 
 function ensureWorker(): TranscriptWorker {
   if (worker) return worker
@@ -445,16 +461,18 @@ function ensureWorker(): TranscriptWorker {
     }
     if (entry.kind === 'page' && 'page' in data) {
       const { rows, ...summary } = data.page
-      const ready = rows.some(row => row.packed) ? prepareBodyDecoder() : Promise.resolve()
-      void ready.then(() => {
-        const cards = rows.map(({ card, blocks, packed }) => {
-          if (packed) installPackedBody(card, packed)
-          return deferTranscriptCardSearchText(card, blocks, packed?.summary)
+      const ready = rows.some((row) => row.packed) ? prepareBodyDecoder() : Promise.resolve()
+      void ready
+        .then(() => {
+          const cards = rows.map(({ card, blocks, packed }) => {
+            if (packed) installPackedBody(card, packed)
+            return deferTranscriptCardSearchText(card, blocks, packed?.summary)
+          })
+          entry.resolve({ ...summary, cards })
+          // A cold display has no source lease to trigger eviction cleanup.
+          if (summary.cardCount >= 1024) scheduleHeapShrink()
         })
-        entry.resolve({ ...summary, cards })
-        // A cold display has no source lease to trigger eviction cleanup.
-        if (summary.cardCount >= 1024) scheduleHeapShrink()
-      }).catch(entry.reject)
+        .catch(entry.reject)
       return
     }
     if (entry.kind === 'detail' && 'unchanged' in data) {
@@ -464,24 +482,37 @@ function ensureWorker(): TranscriptWorker {
         return
       }
       touchLastDelivered(entry.sessionKey, { ...prev, requestId: data.id })
-      entry.resolve(withThreadDocument(withRawDocument({
-        info: data.info,
-        transcriptCards: prev.cards,
-        turnDurationLabels: turnDurationLabelsByCards.get(prev.cards),
-        externalWriter: data.externalWriter,
-        provisional: data.provisional,
-        estimatedRetainedBytes: prev.estimatedRetainedBytes,
-      }, prev.raw), prev.threaded))
+      entry.resolve(
+        withThreadDocument(
+          withRawDocument(
+            {
+              info: data.info,
+              transcriptCards: prev.cards,
+              turnDurationLabels: turnDurationLabelsByCards.get(prev.cards),
+              externalWriter: data.externalWriter,
+              provisional: data.provisional,
+              estimatedRetainedBytes: prev.estimatedRetainedBytes,
+            },
+            prev.raw,
+          ),
+          prev.threaded,
+        ),
+      )
     } else if (entry.kind === 'detail' && 'rawMessages' in data) {
-      const prev = entry.previousDelivery?.deliveryToken === data.baseDeliveryToken
-        ? entry.previousDelivery
-        : undefined
+      const prev = entry.previousDelivery?.deliveryToken === data.baseDeliveryToken ? entry.previousDelivery : undefined
       const variantMatches = prev?.cardsVariant === entry.cardsVariant
-      if (data.suffixOnly && (!variantMatches || !prev
-        || ![data.rawPrefix, data.threadedPrefix, data.cardsPrefix].every(Number.isInteger)
-        || data.rawPrefix < 0 || data.rawPrefix > prev.raw.length
-        || data.threadedPrefix < 0 || data.threadedPrefix > prev.threaded.length
-        || data.cardsPrefix < 0 || data.cardsPrefix > prev.cards.length)) {
+      if (
+        data.suffixOnly &&
+        (!variantMatches ||
+          !prev ||
+          ![data.rawPrefix, data.threadedPrefix, data.cardsPrefix].every(Number.isInteger) ||
+          data.rawPrefix < 0 ||
+          data.rawPrefix > prev.raw.length ||
+          data.threadedPrefix < 0 ||
+          data.threadedPrefix > prev.threaded.length ||
+          data.cardsPrefix < 0 ||
+          data.cardsPrefix > prev.cards.length)
+      ) {
         entry.reject(new Error('threading worker returned an unknown detail delta baseline'))
         return
       }
@@ -513,14 +544,22 @@ function ensureWorker(): TranscriptWorker {
         deliveryToken: data.deliveryToken,
         estimatedRetainedBytes,
       })
-      entry.resolve(withThreadDocument(withRawDocument({
-        info: data.info,
-        transcriptCards,
-        turnDurationLabels,
-        externalWriter: data.externalWriter,
-        provisional: data.provisional,
-        estimatedRetainedBytes,
-      }, raw), threadedMessages))
+      entry.resolve(
+        withThreadDocument(
+          withRawDocument(
+            {
+              info: data.info,
+              transcriptCards,
+              turnDurationLabels,
+              externalWriter: data.externalWriter,
+              provisional: data.provisional,
+              estimatedRetainedBytes,
+            },
+            raw,
+          ),
+          threadedMessages,
+        ),
+      )
     } else if (entry.kind === 'format' && 'transcriptCards' in data && 'formatToken' in data) {
       deferSearchText(data.transcriptCards, entry.threaded)
       rememberTurnDurationLabels(data.transcriptCards, data.turnDurationLabels, undefined, undefined)
@@ -532,32 +571,43 @@ function ensureWorker(): TranscriptWorker {
       entry.resolve(data.transcriptCards)
     } else if (entry.kind === 'format' && 'densityCards' in data) {
       const prev = entry.previousDelivery
-      if (!prev || prev.formatToken !== data.baseFormatToken || data.densityCards.some((card) => 'sharedCardIndex' in card && (!Number.isInteger(card.sharedCardIndex) || card.sharedCardIndex < 0 || card.sharedCardIndex >= prev.cards.length))) {
+      if (
+        !prev ||
+        prev.formatToken !== data.baseFormatToken ||
+        data.densityCards.some(
+          (card) =>
+            'sharedCardIndex' in card && (!Number.isInteger(card.sharedCardIndex) || card.sharedCardIndex < 0 || card.sharedCardIndex >= prev.cards.length),
+        )
+      ) {
         entry.reject(new Error('threading worker returned an unknown density delta baseline'))
         return
       }
-      const transcriptCards = data.densityCards.map((card, index) => 'sharedCardIndex' in card
-        ? withTranscriptCardPreview(prev.cards[card.sharedCardIndex], card.lines, card.compactSummary)
-        : deferTranscriptCardSearchText(card, entry.threaded[index]?.blocks))
+      const transcriptCards = data.densityCards.map((card, index) =>
+        'sharedCardIndex' in card
+          ? withTranscriptCardPreview(prev.cards[card.sharedCardIndex], card.lines, card.compactSummary)
+          : deferTranscriptCardSearchText(card, entry.threaded[index]?.blocks),
+      )
       rememberTurnDurationLabels(transcriptCards, data.turnDurationLabels, undefined, undefined)
       touchLastFormatted(entry.formatKey, { threaded: entry.threaded, cards: transcriptCards, formatToken: data.formatToken })
       entry.resolve(transcriptCards)
     } else if (entry.kind === 'format' && 'cardsPatch' in data) {
       const prev = entry.previousDelivery
       if (
-        !prev
-        || prev.formatToken !== data.baseFormatToken
-        || data.cardsPrefix < 0
-        || data.cardsDeleteCount < 0
-        || data.cardsPrefix + data.cardsDeleteCount > prev.cards.length
+        !prev ||
+        prev.formatToken !== data.baseFormatToken ||
+        data.cardsPrefix < 0 ||
+        data.cardsDeleteCount < 0 ||
+        data.cardsPrefix + data.cardsDeleteCount > prev.cards.length
       ) {
         entry.reject(new Error('threading worker returned an unknown format delta baseline'))
         return
       }
-      const transcriptCards = data.cardsDeleteCount === 0 && data.cardsPatch.length === 0 ? prev.cards : prev.cards.slice(0, data.cardsPrefix).concat(
-        deferSearchText(data.cardsPatch, entry.threaded, data.cardsPrefix),
-        prev.cards.slice(data.cardsPrefix + data.cardsDeleteCount),
-      )
+      const transcriptCards =
+        data.cardsDeleteCount === 0 && data.cardsPatch.length === 0
+          ? prev.cards
+          : prev.cards
+              .slice(0, data.cardsPrefix)
+              .concat(deferSearchText(data.cardsPatch, entry.threaded, data.cardsPrefix), prev.cards.slice(data.cardsPrefix + data.cardsDeleteCount))
       rememberTurnDurationLabels(transcriptCards, undefined, data.turnDurationPatch, prev.cards)
       touchLastFormatted(entry.formatKey, {
         threaded: entry.threaded,
@@ -588,9 +638,10 @@ function ensureWorker(): TranscriptWorker {
     }
   }
   w.onerror = (event) => {
-    const message = typeof event === 'object' && event && 'message' in event
-      ? String((event as { message?: unknown }).message ?? 'threading worker error')
-      : 'threading worker error'
+    const message =
+      typeof event === 'object' && event && 'message' in event
+        ? String((event as { message?: unknown }).message ?? 'threading worker error')
+        : 'threading worker error'
     const err = new Error(message)
     for (const entry of pending.values()) entry.reject(err)
     pending.clear()
@@ -631,11 +682,9 @@ export function readTuiSessionMetadataAsync(session: Session): Promise<TuiSessio
   // an unknown one as null, and only then does the main isolate read (and
   // resume) — so browsing sessions whose models are known starts no app-server
   // on the main isolate at all (~170MB).
-  return metadata.then((result) => (
-    result.currentModel !== null
-      ? result
-      : readTuiSessionMetadata(session).then(({ currentModel, contextUsage }) => ({ currentModel, contextUsage }))
-  ))
+  return metadata.then((result) =>
+    result.currentModel !== null ? result : readTuiSessionMetadata(session).then(({ currentModel, contextUsage }) => ({ currentModel, contextUsage })),
+  )
 }
 
 function readTuiSessionMetadataInWorker(session: Session): Promise<TuiSessionMetadataResult> {
@@ -652,18 +701,33 @@ function readTuiSessionMetadataInWorker(session: Session): Promise<TuiSessionMet
  * answers how many messages from before the newest compaction are showing (0: there was nothing that way);
  * this isolate is told which, because it counts the same rows.
  */
-export function loadTuiEarlierHistoryAsync(session: Session, direction: HistoryDirection = 'earlier'): Promise<{ added: number; view: HistoryView | undefined }> {
+export function loadTuiEarlierHistoryAsync(
+  session: Session,
+  direction: HistoryDirection = 'earlier',
+): Promise<{ added: number; view: HistoryView | undefined }> {
   forgetDisplayRanges(cacheKey(session))
   const id = ++requestCounter
   const w = ensureWorker()
   return new Promise((resolve, reject) => {
-    pending.set(id, { kind: 'earlier', resolve: loaded => { if (loaded.view) wantTuiEarlierHistory(session, loaded.view); resolve(loaded) }, reject })
+    pending.set(id, {
+      kind: 'earlier',
+      resolve: (loaded) => {
+        if (loaded.view) wantTuiEarlierHistory(session, loaded.view)
+        resolve(loaded)
+      },
+      reject,
+    })
     w.postMessage({ kind: 'earlier', id, session, direction })
   })
 }
 
 /** A bounded transcript window, answered from the transcript this worker already mapped (lib/sessionReadDelegate.ts). */
-export function readSessionMessagesInWorker(sessionId: string, params: MessageListParams, provider: AgentProvider, providerInstanceId?: string): Promise<SessionMessageWindow> {
+export function readSessionMessagesInWorker(
+  sessionId: string,
+  params: MessageListParams,
+  provider: AgentProvider,
+  providerInstanceId?: string,
+): Promise<SessionMessageWindow> {
   const id = ++requestCounter
   const w = ensureWorker()
   return new Promise<SessionMessageWindow>((resolve, reject) => {
@@ -721,10 +785,9 @@ export type TuiComposerAffordances = {
  */
 export function readTuiComposerAffordancesAsync(session: Session): Promise<TuiComposerAffordances> {
   if (session.provider !== 'opencode') {
-    return Promise.all([
-      readTuiSlashCommands(session.sessionId, session.provider),
-      readTuiComposerOptions(session.sessionId, session.provider),
-    ]).then(([commands, options]) => ({ commands, options }))
+    return Promise.all([readTuiSlashCommands(session.sessionId, session.provider), readTuiComposerOptions(session.sessionId, session.provider)]).then(
+      ([commands, options]) => ({ commands, options }),
+    )
   }
   const id = ++requestCounter
   const w = ensureWorker()
@@ -813,8 +876,14 @@ function chainSuperseded<R>(
   const { resolve, reject } = superseded
   const nextResolve = replacement.resolve
   const nextReject = replacement.reject
-  replacement.resolve = (value) => { nextResolve(value); resolve(value) }
-  replacement.reject = (error) => { nextReject(error); reject(error) }
+  replacement.resolve = (value) => {
+    nextResolve(value)
+    resolve(value)
+  }
+  replacement.reject = (error) => {
+    nextReject(error)
+    reject(error)
+  }
 }
 
 function dispatchDetail(request: DetailRequest): Promise<void> {
@@ -844,7 +913,10 @@ function dispatchDetail(request: DetailRequest): Promise<void> {
         request.resolve(payload)
         settle()
       },
-      reject: (error) => { request.reject(error); settle() },
+      reject: (error) => {
+        request.reject(error)
+        settle()
+      },
     })
     w.postMessage({
       kind: 'detail',
@@ -864,8 +936,14 @@ function dispatchWarm(request: WarmRequest): Promise<void> {
   return new Promise<void>((settle) => {
     pending.set(id, {
       kind: 'warm',
-      resolve: () => { request.resolve(); settle() },
-      reject: (error) => { request.reject(error); settle() },
+      resolve: () => {
+        request.resolve()
+        settle()
+      },
+      reject: (error) => {
+        request.reject(error)
+        settle()
+      },
     })
     w.postMessage({
       kind: 'warm',
@@ -923,9 +1001,10 @@ function dispatchFormat(request: FormatRequest): Promise<void> {
           settle()
           return
         }
-        const cacheEntry = existing && threadIdentity(existing.threadedMessages) === threadIdentity(threaded)
-          ? existing
-          : { requestId: id, threadedMessages: threaded, cardsByVariant: new Map<string, TuiTranscriptCard[]>() }
+        const cacheEntry =
+          existing && threadIdentity(existing.threadedMessages) === threadIdentity(threaded)
+            ? existing
+            : { requestId: id, threadedMessages: threaded, cardsByVariant: new Map<string, TuiTranscriptCard[]>() }
         cacheEntry.requestId = id
         rememberCardsVariant(cacheEntry, cardsVariant, transcriptCards)
         touchThreadingCache(key, cacheEntry)
@@ -947,21 +1026,23 @@ function dispatchFormat(request: FormatRequest): Promise<void> {
       },
     }
     pending.set(id, entry)
-    w.postMessage(patch && previousDelivery
-      ? {
-          kind: 'format',
-          id,
-          session,
-          threadedPrefix: patch.prefix,
-          threadedDeleteCount: patch.deleteCount,
-          threadedPatch: patch.patch,
-          previousFormatToken: previousDelivery.formatToken,
-          threadedBaseVariant,
-          density,
-          showToolCalls,
-          separateTurnDurations,
-        }
-      : { kind: 'format', id, session, threaded, density, showToolCalls, separateTurnDurations })
+    w.postMessage(
+      patch && previousDelivery
+        ? {
+            kind: 'format',
+            id,
+            session,
+            threadedPrefix: patch.prefix,
+            threadedDeleteCount: patch.deleteCount,
+            threadedPatch: patch.patch,
+            previousFormatToken: previousDelivery.formatToken,
+            threadedBaseVariant,
+            density,
+            showToolCalls,
+            separateTurnDurations,
+          }
+        : { kind: 'format', id, session, threaded, density, showToolCalls, separateTurnDurations },
+    )
   })
 }
 
@@ -1089,13 +1170,24 @@ export function getTranscriptCardsSync(
 export function readTuiSubagentTranscriptAsync(session: Session, agentId: string, density: TuiDensity, signal?: AbortSignal): Promise<TuiTranscriptCard[]> {
   const id = ++requestCounter
   const w = ensureWorker()
-  const abort = () => { const entry = pending.get(id); pending.delete(id); const error = new Error('Subagent read cancelled'); error.name = 'AbortError'; entry?.reject(error) }
+  const abort = () => {
+    const entry = pending.get(id)
+    pending.delete(id)
+    const error = new Error('Subagent read cancelled')
+    error.name = 'AbortError'
+    entry?.reject(error)
+  }
   return new Promise<TuiTranscriptCard[]>((resolve, reject) => {
     pending.set(id, { kind: 'subagent-transcript', resolve, reject })
-    if (signal?.aborted) { abort(); return }
+    if (signal?.aborted) {
+      abort()
+      return
+    }
     signal?.addEventListener('abort', abort, { once: true })
     w.postMessage({ kind: 'subagent-transcript', id, session, agentId, density })
-  }).finally(() => { signal?.removeEventListener('abort', abort) })
+  }).finally(() => {
+    signal?.removeEventListener('abort', abort)
+  })
 }
 
 type PageFlight = { id: number; owner: string; promise: Promise<TranscriptRange>; readers: number; settled: boolean }
@@ -1112,9 +1204,18 @@ function forgetDisplayRanges(owner: string) {
 export async function readTranscriptRange(query: PageQuery, signal?: AbortSignal): Promise<TranscriptRange> {
   signal?.throwIfAborted()
   const owner = sessionIdentityKey(query.session)
-  const key = JSON.stringify([owner, query.revision, query.generation,
-    query.density, query.showToolCalls, query.count, query.skip ?? 0, query.offset,
-    query.scrollback, query.knownDirectory])
+  const key = JSON.stringify([
+    owner,
+    query.revision,
+    query.generation,
+    query.density,
+    query.showToolCalls,
+    query.count,
+    query.skip ?? 0,
+    query.offset,
+    query.scrollback,
+    query.knownDirectory,
+  ])
   const w = ensureWorker()
   let flight = pageFlights.get(key)
   if (!flight) {

@@ -22,11 +22,21 @@ function DailySummarySurface({ services, theme, accent, width, height, placement
       onNotice={services.notices?.show ?? NO_NOTICES}
       onKeyHandlerReady={registerKeys}
       onDetach={detach}
-      onCopy={clipboard ? (text) => { void clipboard.write(text) } : undefined}
-      onSendToComposer={composer?.appendPrompt ? (text) => {
-        composer.appendPrompt!(text, STATUS_UPDATE_NOTICE)
-        if (placement === 'overlay') close()
-      } : undefined}
+      onCopy={
+        clipboard
+          ? (text) => {
+              void clipboard.write(text)
+            }
+          : undefined
+      }
+      onSendToComposer={
+        composer?.appendPrompt
+          ? (text) => {
+              composer.appendPrompt!(text, STATUS_UPDATE_NOTICE)
+              if (placement === 'overlay') close()
+            }
+          : undefined
+      }
     />
   )
 }

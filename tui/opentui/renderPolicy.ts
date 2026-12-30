@@ -1,15 +1,10 @@
 /** Terminal output pacing, separate from the strict 120 FPS CPU benchmark budget. */
-export function resolveRenderPolicy(
-  platform: string = process.platform,
-  env: Record<string, string | undefined> = process.env,
-) {
+export function resolveRenderPolicy(platform: string = process.platform, env: Record<string, string | undefined> = process.env) {
   // A Windows Terminal profile may run Linux under WSL. Terminal delivery is
   // still through the Windows host when it passes its session marker through.
   const windowsTerminal = platform === 'win32' || Boolean(env.WT_SESSION?.trim())
   const requested = Number(env.BRUMBY_TUI_MAX_FPS)
-  const maxFps = Number.isFinite(requested) && requested >= 10 && requested <= 240
-    ? requested
-    : windowsTerminal ? 60 : 120
+  const maxFps = Number.isFinite(requested) && requested >= 10 && requested <= 240 ? requested : windowsTerminal ? 60 : 120
   // Compacting rewrites each frame in JS and gives up the native writer thread; it is
   // worth it where the terminal's cost is per escape sequence (ConPTY), and opt-in elsewhere.
   const compactRequested = env.BRUMBY_COMPACT_OUTPUT

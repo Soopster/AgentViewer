@@ -19,7 +19,7 @@ export type Props = {
   session: Session | null
   targetMessageId?: string | null
   targetMessageRequestId?: number
-  projectView?: { key: string; sessionCount: number; providerMode: 'current' | 'all'}
+  projectView?: { key: string; sessionCount: number; providerMode: 'current' | 'all' }
   onFork?: (newSessionId: string, sourceSession?: Session) => void
   onDelete?: SessionDeleteCallback
   openTabs?: Session[]
@@ -31,10 +31,10 @@ export type Props = {
   /** Opens a session that isn't necessarily in the current sidebar/tab list — e.g. an OpenCode subagent's own real child session, deep-linked from an inline AgentCard's "Open session" action. */
   onOpenSession?: (session: Session) => void
   onNavigateSession?: import('@/lib/plugins/bookmarks').PluginSessionNavigation['open']
-  composerInsertRequest?: { requestId: number; text: string}  | null
+  composerInsertRequest?: { requestId: number; text: string } | null
   onComposerInsertConsumed?: (requestId: number) => void
   openCodeTodos?: OpenCodeTodo[]
-  codexPlan?: { plan: CodexPlanStep[]; explanation: string | null}
+  codexPlan?: { plan: CodexPlanStep[]; explanation: string | null }
   // Another Codex client currently owns this session's rollout writer lock —
   // the transcript is a stale cached snapshot until that client's turn ends.
   codexExternalWriter?: boolean
@@ -68,7 +68,7 @@ export type RewindPreview = {
 }
 export type RollbackPreview = {
   numTurns: number
-  turnsRemoved: Array<{ turnId: string; preview: string} >
+  turnsRemoved: Array<{ turnId: string; preview: string }>
 }
 export type FailedSend = {
   text: string
@@ -93,8 +93,7 @@ export type ComposerDraft = {
   text: string
   attachments: SendAttachment[]
 }
-export type MentionResult = { kind: 'file'; path: string; basename: string}  |
-{ kind: 'agent'; name: string; description?: string; mode?: string}
+export type MentionResult = { kind: 'file'; path: string; basename: string } | { kind: 'agent'; name: string; description?: string; mode?: string }
 export type TimelineRow = {
   key: string
   message: ThreadedMessage

@@ -32,7 +32,7 @@ function check(label: string, ok: boolean, detail = ''): void {
   console.log(`${ok ? 'PASS' : 'FAIL'} ${label}${detail ? ` — ${detail}` : ''}`)
 }
 async function subscribed(threadId: string): Promise<boolean> {
-  const { status } = await client.request('thread/unsubscribe', { threadId }) as { status?: string }
+  const { status } = (await client.request('thread/unsubscribe', { threadId })) as { status?: string }
   return status === 'unsubscribed'
 }
 
@@ -63,8 +63,10 @@ const after = await client.request('thread/read', { threadId: read, includeTurns
 check('the learning resume does not invalidate what it learned', knownCodexThreadModel(read, codexThreadActivityAt(after)) === model)
 await new Promise((resolve) => setTimeout(resolve, 800)) // the save is debounced
 const persisted = JSON.parse(readFileSync(path.join(process.cwd(), '.brumby-data', 'codex-thread-models.json'), 'utf8'))
-check('learned models persist for the next launch',
-  Object.entries(persisted.entries ?? {}).some(([key, entry]) => key.endsWith(`:${read}`) && (entry as { model?: string }).model === model))
+check(
+  'learned models persist for the next launch',
+  Object.entries(persisted.entries ?? {}).some(([key, entry]) => key.endsWith(`:${read}`) && (entry as { model?: string }).model === model),
+)
 
 // Prewarm holds only the latest idle thread.
 await prewarmCodexThread(prewarmA)

@@ -30,7 +30,7 @@ export async function GET(request: NextRequest) {
 
 /** POST { cwd, mutation } → { url }. */
 export async function POST(request: NextRequest) {
-  const body = await request.json().catch(() => ({})) as { cwd?: unknown; mutation?: GithubIssueMutation }
+  const body = (await request.json().catch(() => ({}))) as { cwd?: unknown; mutation?: GithubIssueMutation }
   const cwd = readGithubCwd(body.cwd)
   if (!cwd || !body.mutation || typeof body.mutation.action !== 'string') {
     return NextResponse.json({ error: 'Invalid request.' }, { status: 400 })

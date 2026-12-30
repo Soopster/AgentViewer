@@ -4,7 +4,17 @@ import { useEffect, useMemo, useRef, useCallback } from 'react'
 import { type TerminalReportedColors, setTerminalPaletteTheme, terminalPaletteTheme, type TuiTranscriptView } from '../../../theme'
 import { TERMINAL_PALETTE_MODE } from '../themes'
 import { useStableEvent } from '../../useStableEvent'
-import { writeTuiThemeFollow, writeTuiBorders, writeTuiTranscriptView, writeTuiCustomViews, readTuiCustomViews, writeTuiLightweightWindows, writeTuiThemeSync, readTuiSessionMetadata, runTuiSessionAction } from '../../../../lib/tui/service'
+import {
+  writeTuiThemeFollow,
+  writeTuiBorders,
+  writeTuiTranscriptView,
+  writeTuiCustomViews,
+  readTuiCustomViews,
+  writeTuiLightweightWindows,
+  writeTuiThemeSync,
+  readTuiSessionMetadata,
+  runTuiSessionAction,
+} from '../../../../lib/tui/service'
 import { setBorderTheme } from '../../borderThemes'
 import { viewMenuItems as buildViewMenuItems, viewMenuItemKey, type ViewMenuItem } from '../overlays/TranscriptViewMenuOverlay'
 import { type CustomView, newCustomViewId, VIEW_SPEC_BASES, CUSTOM_VIEW_NAME_MAX, builtinDraftId, isPluginViewId } from '../../../viewSpec'
@@ -32,7 +42,15 @@ import type { Later } from './later'
 
 export type ViewSettings = ReturnType<typeof useViewSettings>
 
-export function useViewSettings({ shell, selection, interaction, lifecycle, attention, reader, later }: {
+export function useViewSettings({
+  shell,
+  selection,
+  interaction,
+  lifecycle,
+  attention,
+  reader,
+  later,
+}: {
   shell: WorkspaceShell
   selection: SessionSelection
   interaction: InteractionState
@@ -42,37 +60,74 @@ export function useViewSettings({ shell, selection, interaction, lifecycle, atte
   later: Later
 }) {
   const {
-    workspaceContext, renderer, themeMode, setThemeFollowsTerminal, showBorders, setShowBorders,
-    setTerminalPaletteEpoch, themeFollowsTerminalRef, transcriptView, setTranscriptView, customViews, allCustomViews,
-    setCustomViews, customViewId, setCustomViewId, viewDraft, setViewDraft, activeCustomView, builtinViewEdits,
-    setBuiltinViewEdits, viewSpec, globalLightweightWindows, setLightweightWindows, engineeringLayout,
+    workspaceContext,
+    renderer,
+    themeMode,
+    setThemeFollowsTerminal,
+    showBorders,
+    setShowBorders,
+    setTerminalPaletteEpoch,
+    themeFollowsTerminalRef,
+    transcriptView,
+    setTranscriptView,
+    customViews,
+    allCustomViews,
+    setCustomViews,
+    customViewId,
+    setCustomViewId,
+    viewDraft,
+    setViewDraft,
+    activeCustomView,
+    builtinViewEdits,
+    setBuiltinViewEdits,
+    viewSpec,
+    globalLightweightWindows,
+    setLightweightWindows,
+    engineeringLayout,
   } = shell
+  const { setSidebarView, setSurfacePanelOpen, setSurfacePanel } = selection
   const {
-    setSidebarView, setSurfacePanelOpen, setSurfacePanel,
-  } = selection
-  const {
-    setError, setTranscriptViewMenuOpen, transcriptViewMenuIndexCell, setTranscriptViewMenuIndex,
-    setCommandPaletteOpen, commandPalette, setExitConfirmOpen, setExitCleanupInProgress, disabledPlugins,
-    setTaskPanelOpen, composerSessions, setQueuedComposerSends, queuedComposerSendsRef,
-    activeComposerTurnRequestIdRef, composerFastModeCell, setTuiEffort, setTuiCodexApprovalByKey,
-    setTuiCopilotPermissionModeByKey, setTuiCopilotContextTierByKey, tuiModelOverrideCell, setTuiModelOverride,
-    setModelPickerOpen, modelPicker, composerAbortRef, activeComposerSendCleanupRef, runningSessionsRef,
-    transcriptViewMenuOriginRef, currentThemeRef, exitConfirmOpenRef, exitInProgressRef,
+    setError,
+    setTranscriptViewMenuOpen,
+    transcriptViewMenuIndexCell,
+    setTranscriptViewMenuIndex,
+    setCommandPaletteOpen,
+    commandPalette,
+    setExitConfirmOpen,
+    setExitCleanupInProgress,
+    disabledPlugins,
+    setTaskPanelOpen,
+    composerSessions,
+    setQueuedComposerSends,
+    queuedComposerSendsRef,
+    activeComposerTurnRequestIdRef,
+    composerFastModeCell,
+    setTuiEffort,
+    setTuiCodexApprovalByKey,
+    setTuiCopilotPermissionModeByKey,
+    setTuiCopilotContextTierByKey,
+    tuiModelOverrideCell,
+    setTuiModelOverride,
+    setModelPickerOpen,
+    modelPicker,
+    composerAbortRef,
+    activeComposerSendCleanupRef,
+    runningSessionsRef,
+    transcriptViewMenuOriginRef,
+    currentThemeRef,
+    exitConfirmOpenRef,
+    exitInProgressRef,
   } = interaction
-  const {
-    selectedSession,
-  } = lifecycle
-  const {
-    composerTargetSession, composerTargetSessionRef, canUseChannelBridge, canUseIdeBridge,
-  } = attention
-  const {
-    applyTerminalThemeMode,
-  } = reader
+  const { selectedSession } = lifecycle
+  const { composerTargetSession, composerTargetSessionRef, canUseChannelBridge, canUseIdeBridge } = attention
+  const { applyTerminalThemeMode } = reader
 
   useEffect(() => {
     const onThemeMode = (mode: 'light' | 'dark') => applyTerminalThemeMode(mode)
     renderer.on('theme_mode', onThemeMode)
-    return () => { renderer.off('theme_mode', onThemeMode) }
+    return () => {
+      renderer.off('theme_mode', onThemeMode)
+    }
   }, [renderer])
 
   // With a listener attached the renderer re-reads the palette itself when the
@@ -83,7 +138,9 @@ export function useViewSettings({ shell, selection, interaction, lifecycle, atte
       setTerminalPaletteEpoch((epoch) => epoch + 1)
     }
     renderer.on('palette', onPalette)
-    return () => { renderer.off('palette', onPalette) }
+    return () => {
+      renderer.off('palette', onPalette)
+    }
   }, [renderer])
 
   // Asking costs a round of OSC queries, so it waits until the theme is used —
@@ -91,14 +148,17 @@ export function useViewSettings({ shell, selection, interaction, lifecycle, atte
   // caches the answer, so coming back to the theme does not ask again.
   useEffect(() => {
     if (themeMode !== TERMINAL_PALETTE_MODE) return
-    void renderer.getPalette({ size: 16 }).then((colors) => {
-      const built = terminalPaletteTheme(colors)
-      setTerminalPaletteTheme(built)
-      setTerminalPaletteEpoch((epoch) => epoch + 1)
-      if (!built) later.showNotice('info', 'This terminal did not report its colours; showing the dark theme instead')
-    }).catch(() => {
-      later.showNotice('info', 'This terminal did not report its colours; showing the dark theme instead')
-    })
+    void renderer
+      .getPalette({ size: 16 })
+      .then((colors) => {
+        const built = terminalPaletteTheme(colors)
+        setTerminalPaletteTheme(built)
+        setTerminalPaletteEpoch((epoch) => epoch + 1)
+        if (!built) later.showNotice('info', 'This terminal did not report its colours; showing the dark theme instead')
+      })
+      .catch(() => {
+        later.showNotice('info', 'This terminal did not report its colours; showing the dark theme instead')
+      })
   }, [renderer, themeMode])
 
   const toggleThemeFollowsTerminal = useStableEvent(() => {
@@ -119,7 +179,9 @@ export function useViewSettings({ shell, selection, interaction, lifecycle, atte
   // The view (or the View Studio's draft) chooses the border glyphs; 'none' is
   // carried by showBorders, so its boxes keep square glyphs painted as gutters.
   const viewBorderTheme = viewSpec.borderTheme === 'none' ? 'square' : viewSpec.borderTheme
-  useEffect(() => { setBorderTheme(viewBorderTheme, renderer.root) }, [viewBorderTheme, renderer])
+  useEffect(() => {
+    setBorderTheme(viewBorderTheme, renderer.root)
+  }, [viewBorderTheme, renderer])
 
   const toggleBorders = useStableEvent(() => {
     const next = !showBorders
@@ -134,7 +196,11 @@ export function useViewSettings({ shell, selection, interaction, lifecycle, atte
   const viewMenuItems = useMemo(() => buildViewMenuItems(allCustomViews), [allCustomViews])
   const editedBuiltinViews = useMemo(() => new Set(Object.keys(builtinViewEdits)), [builtinViewEdits])
   const viewMenuOriginRef = useRef<{ view: TuiTranscriptView; customId: string | null } | null>(null)
-  const currentViewMenuIndex = () => Math.max(viewMenuItems.findIndex((item) => item.key === viewMenuItemKey(transcriptView, customViewId)), 0)
+  const currentViewMenuIndex = () =>
+    Math.max(
+      viewMenuItems.findIndex((item) => item.key === viewMenuItemKey(transcriptView, customViewId)),
+      0,
+    )
   const openTranscriptViewMenu = useStableEvent(() => {
     transcriptViewMenuOriginRef.current = transcriptView
     viewMenuOriginRef.current = { view: transcriptView, customId: customViewId }
@@ -181,7 +247,9 @@ export function useViewSettings({ shell, selection, interaction, lifecycle, atte
   // ── View Studio ──
   // The draft is shown while the studio is open (provider.ts resolves it ahead
   // of the active custom view), with `transcriptView` following its base.
-  const viewStudioKeyHandlerRef = useRef<((key: { name: string; ctrl: boolean; shift: boolean; sequence: string; meta?: boolean }) => boolean | void) | null>(null)
+  const viewStudioKeyHandlerRef = useRef<((key: { name: string; ctrl: boolean; shift: boolean; sequence: string; meta?: boolean }) => boolean | void) | null>(
+    null,
+  )
   const viewStudioOriginRef = useRef<{ view: TuiTranscriptView; customId: string | null }>({ view: 'conversation', customId: null })
   // `edit` opens the view itself — a custom view, or a built-in (its edits are
   // kept apart and can be reset); otherwise a new custom view starts from it.
@@ -192,14 +260,29 @@ export function useViewSettings({ shell, selection, interaction, lifecycle, atte
     transcriptViewMenuOriginRef.current = null
     viewMenuOriginRef.current = null
     const picked = from && from.kind !== 'new' ? from : null
-    const source = picked ?? (activeCustomView ? { kind: 'custom' as const, key: '', view: activeCustomView } : { kind: 'builtin' as const, key: '', view: transcriptView })
+    const source =
+      picked ?? (activeCustomView ? { kind: 'custom' as const, key: '', view: activeCustomView } : { kind: 'builtin' as const, key: '', view: transcriptView })
     const id = newCustomViewId(customViews)
     const editable = source.kind === 'builtin' && VIEW_SPEC_BASES.includes(source.view)
-    const draft: CustomView = source.kind === 'custom'
-      ? edit ? { ...source.view, overrides: { ...source.view.overrides } } : { id, name: `${source.view.name} copy`.slice(0, CUSTOM_VIEW_NAME_MAX), base: source.view.base, overrides: { ...source.view.overrides } }
-      : edit && editable
-        ? { id: builtinDraftId(source.view), name: TRANSCRIPT_VIEW_LABELS[source.view], base: source.view, overrides: { ...builtinViewEdits[source.view] }, builtin: true }
-        : { id, name: picked ? `${TRANSCRIPT_VIEW_LABELS[source.view]} copy` : 'My view', base: editable ? source.view : 'stream', overrides: editable ? { ...builtinViewEdits[source.view] } : {} }
+    const draft: CustomView =
+      source.kind === 'custom'
+        ? edit
+          ? { ...source.view, overrides: { ...source.view.overrides } }
+          : { id, name: `${source.view.name} copy`.slice(0, CUSTOM_VIEW_NAME_MAX), base: source.view.base, overrides: { ...source.view.overrides } }
+        : edit && editable
+          ? {
+              id: builtinDraftId(source.view),
+              name: TRANSCRIPT_VIEW_LABELS[source.view],
+              base: source.view,
+              overrides: { ...builtinViewEdits[source.view] },
+              builtin: true,
+            }
+          : {
+              id,
+              name: picked ? `${TRANSCRIPT_VIEW_LABELS[source.view]} copy` : 'My view',
+              base: editable ? source.view : 'stream',
+              overrides: editable ? { ...builtinViewEdits[source.view] } : {},
+            }
     setViewDraft(draft)
     setTranscriptView(draft.base)
   })
@@ -234,12 +317,11 @@ export function useViewSettings({ shell, selection, interaction, lifecycle, atte
     const editing = viewDraft.builtin || fromPlugin || customViews.some((view) => view.id === viewDraft.id)
     const name = viewDraft.name.trim() || 'My view'
     const { builtin: _builtin, ...draftView } = viewDraft
-    const saved: CustomView = (asNew || fromPlugin) && editing
-      ? { ...draftView, id: newCustomViewId(customViews), name: `${name} copy`.slice(0, CUSTOM_VIEW_NAME_MAX) }
-      : { ...draftView, name }
-    const views = customViews.some((view) => view.id === saved.id)
-      ? customViews.map((view) => view.id === saved.id ? saved : view)
-      : [...customViews, saved]
+    const saved: CustomView =
+      (asNew || fromPlugin) && editing
+        ? { ...draftView, id: newCustomViewId(customViews), name: `${name} copy`.slice(0, CUSTOM_VIEW_NAME_MAX) }
+        : { ...draftView, name }
+    const views = customViews.some((view) => view.id === saved.id) ? customViews.map((view) => (view.id === saved.id ? saved : view)) : [...customViews, saved]
     setCustomViews(views)
     closeViewStudio(saved.base, saved.id)
     void Promise.all([writeTuiCustomViews({ views, activeId: saved.id }), writeTuiTranscriptView(saved.base)]).catch((err) => {
@@ -260,7 +342,10 @@ export function useViewSettings({ shell, selection, interaction, lifecycle, atte
       later.showNotice('info', `${viewDraft.name} is back to its defaults`, 2500)
       return
     }
-    if (isPluginViewId(viewDraft.id)) { later.showNotice('info', `"${viewDraft.name}" comes from a plugin; disable the plugin to remove it`, 3500); return }
+    if (isPluginViewId(viewDraft.id)) {
+      later.showNotice('info', `"${viewDraft.name}" comes from a plugin; disable the plugin to remove it`, 3500)
+      return
+    }
     const deleted = viewDraft
     const views = customViews.filter((view) => view.id !== deleted.id)
     setCustomViews(views)
@@ -283,26 +368,36 @@ export function useViewSettings({ shell, selection, interaction, lifecycle, atte
     const transcriptViewMenuIndex = transcriptViewMenuIndexCell.get()
     const item = viewMenuItems[transcriptViewMenuIndex]
     // `c` clones the highlighted view into a new one (`n` too, its older name).
-    if (sequence === 'c' || sequence === 'n') { openViewStudio(item && item.kind !== 'new' ? item : null, false); return true }
-    if (sequence === 'e' && (item?.kind === 'custom' || (item?.kind === 'builtin' && VIEW_SPEC_BASES.includes(item.view)))) { openViewStudio(item, true); return true }
+    if (sequence === 'c' || sequence === 'n') {
+      openViewStudio(item && item.kind !== 'new' ? item : null, false)
+      return true
+    }
+    if (sequence === 'e' && (item?.kind === 'custom' || (item?.kind === 'builtin' && VIEW_SPEC_BASES.includes(item.view)))) {
+      openViewStudio(item, true)
+      return true
+    }
     return false
   })
   useEffect(() => {
     let cancelled = false
-    void readTuiCustomViews().then(({ views, activeId, builtins }) => {
-      if (cancelled) return
-      // Read again on every workspace mount; an unchanged answer keeps its identity, so it re-renders nothing.
-      setCustomViews(current => JSON.stringify(current) === JSON.stringify(views) ? current : views)
-      setCustomViewId(activeId)
-      setBuiltinViewEdits(current => JSON.stringify(current) === JSON.stringify(builtins) ? current : builtins)
-    }).catch(() => {})
-    return () => { cancelled = true }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+    void readTuiCustomViews()
+      .then(({ views, activeId, builtins }) => {
+        if (cancelled) return
+        // Read again on every workspace mount; an unchanged answer keeps its identity, so it re-renders nothing.
+        setCustomViews((current) => (JSON.stringify(current) === JSON.stringify(views) ? current : views))
+        setCustomViewId(activeId)
+        setBuiltinViewEdits((current) => (JSON.stringify(current) === JSON.stringify(builtins) ? current : builtins))
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   // A view's "on entering" panel settings, applied when it is chosen (and while
   // the studio changes them, so the draft previews them too).
-  const activeViewKey = viewDraft ? `draft:${viewDraft.id}` : customViewId ?? transcriptView
+  const activeViewKey = viewDraft ? `draft:${viewDraft.id}` : (customViewId ?? transcriptView)
   useEffect(() => {
     if (viewSpec.sidebarView) setSidebarView(viewSpec.sidebarView)
     if (viewSpec.taskPanel) setTaskPanelOpen(viewSpec.taskPanel === 'open')
@@ -316,7 +411,7 @@ export function useViewSettings({ shell, selection, interaction, lifecycle, atte
         return existing ? { ...current, activeId: existing.id } : openSurfaceIn(current, kind)
       })
     }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeViewKey, viewSpec.sidebarView, viewSpec.taskPanel, viewSpec.sidePanel])
 
   // Lightweight windows apply to whichever view is chosen, like the old pane did.
@@ -324,21 +419,37 @@ export function useViewSettings({ shell, selection, interaction, lifecycle, atte
     const next = !globalLightweightWindows
     setLightweightWindows(next)
     later.showToggleOutcome('Lightweight windows', next)
-    if (!engineeringLayout.active) void writeTuiLightweightWindows(next).catch((err) => {
-      setError(err instanceof Error ? err.message : 'Failed to store lightweight windows')
-    })
+    if (!engineeringLayout.active)
+      void writeTuiLightweightWindows(next).catch((err) => {
+        setError(err instanceof Error ? err.message : 'Failed to store lightweight windows')
+      })
   })
 
   const persistTheme = useCallback(() => {
-    try { writeTuiThemeSync(currentThemeRef.current, themeFollowsTerminalRef.current) } catch { /* best-effort */ }
+    try {
+      writeTuiThemeSync(currentThemeRef.current, themeFollowsTerminalRef.current)
+    } catch {
+      /* best-effort */
+    }
   }, [])
 
-  const confirmExit = useStableEvent(() => runConfirmExit({
-    exitInProgressRef, setExitCleanupInProgress, setQueuedComposerSends, queuedComposerSendsRef,
-    workspaceContext, activeComposerSendCleanupRef, composerAbortRef,
-    activeComposerTurnRequestIdRef, composerTargetSessionRef, runningSessionsRef, composerSessions,
-    persistTheme, renderer,
-  }))
+  const confirmExit = useStableEvent(() =>
+    runConfirmExit({
+      exitInProgressRef,
+      setExitCleanupInProgress,
+      setQueuedComposerSends,
+      queuedComposerSendsRef,
+      workspaceContext,
+      activeComposerSendCleanupRef,
+      composerAbortRef,
+      activeComposerTurnRequestIdRef,
+      composerTargetSessionRef,
+      runningSessionsRef,
+      composerSessions,
+      persistTheme,
+      renderer,
+    }),
+  )
 
   const requestExit = useCallback(() => {
     setExitConfirmOpen(true)
@@ -352,10 +463,18 @@ export function useViewSettings({ shell, selection, interaction, lifecycle, atte
   // Open the composer settings overlay. Model metadata stays provider-owned;
   // the TUI only filters the reported effort levels to values each backend
   // accepts, then applies both settings to the next send.
-  const openModelPicker = useStableEvent(async () => openModelPickerAction({
-    composerTargetSession, selectedSession, showNotice: later.showNotice, modelPicker, setModelPickerOpen,
-    setTuiCopilotPermissionModeByKey, tuiModelOverride: tuiModelOverrideCell.get(), setTuiCopilotContextTierByKey,
-  }))
+  const openModelPicker = useStableEvent(async () =>
+    openModelPickerAction({
+      composerTargetSession,
+      selectedSession,
+      showNotice: later.showNotice,
+      modelPicker,
+      setModelPickerOpen,
+      setTuiCopilotPermissionModeByKey,
+      tuiModelOverride: tuiModelOverrideCell.get(),
+      setTuiCopilotContextTierByKey,
+    }),
+  )
 
   const applyModelPickerOption = useStableEvent((selectedOption?: ModelPickerOption) => {
     const picker = modelPicker.get()
@@ -385,8 +504,9 @@ export function useViewSettings({ shell, selection, interaction, lifecycle, atte
     }
     const needle = requested.toLowerCase()
     const listed = models.filter((m): m is { value: string; displayName?: string } => typeof m.value === 'string' && m.value.length > 0)
-    const found = listed.find((m) => m.value.toLowerCase() === needle || m.displayName?.toLowerCase() === needle)
-      ?? listed.find((m) => m.value.toLowerCase().includes(needle) || m.displayName?.toLowerCase().includes(needle))
+    const found =
+      listed.find((m) => m.value.toLowerCase() === needle || m.displayName?.toLowerCase() === needle) ??
+      listed.find((m) => m.value.toLowerCase().includes(needle) || m.displayName?.toLowerCase().includes(needle))
     // Claude resolves its own aliases (haiku, opus[1m], …), as its CLI does.
     const value = found?.value ?? (target.provider === 'claude' ? requested : null)
     if (!value) {
@@ -427,7 +547,7 @@ export function useViewSettings({ shell, selection, interaction, lifecycle, atte
   const applyModelPickerPermission = useStableEvent((value: string | undefined) => {
     const target = modelPicker.get().target ?? composerTargetSession ?? selectedSession
     if (!target || !value) return
-    if (target.provider === 'claude' && CLAUDE_PERMISSION_MODE_ORDER.some(mode => mode === value)) {
+    if (target.provider === 'claude' && CLAUDE_PERMISSION_MODE_ORDER.some((mode) => mode === value)) {
       later.setClaudeComposerPermissionMode(target, value as TuiPermissionMode)
     } else if (target.provider === 'codex' && (value === 'auto' || value === 'untrusted' || value === 'on-request' || value === 'never')) {
       setTuiCodexApprovalByKey((prev) => ({ ...prev, [sessionKey(target)]: value }))
@@ -437,7 +557,9 @@ export function useViewSettings({ shell, selection, interaction, lifecycle, atte
         void runTuiSessionAction(target, {
           action: 'setPermissionMode',
           permissionMode: value,
-        }).catch(() => { /* next send carries permissionMode */ })
+        }).catch(() => {
+          /* next send carries permissionMode */
+        })
       }
     }
     setModelPickerOpen(false)
@@ -455,30 +577,65 @@ export function useViewSettings({ shell, selection, interaction, lifecycle, atte
       ? [...COMMANDS, ...allCustomViews.map((view): PaletteCommand => ({ id: `view:${view.id}`, label: `View: ${view.name}`, key: '', category: 'View' }))]
       : COMMANDS
     const enabledCommands = disabledPlugins.size
-      ? withViews.filter((cmd) => { const plugin = getPluginCommand(cmd.id)?.pluginId; return !plugin || !disabledPlugins.has(plugin) })
+      ? withViews.filter((cmd) => {
+          const plugin = getPluginCommand(cmd.id)?.pluginId
+          return !plugin || !disabledPlugins.has(plugin)
+        })
       : withViews
-    const bridgeFiltered = canUseChannelBridge
-      ? enabledCommands
-      : enabledCommands.filter((cmd) => cmd.id !== 'channel-bridge')
-    return canUseIdeBridge
-      ? bridgeFiltered
-      : bridgeFiltered.filter((cmd) => cmd.id !== 'ide-bridge')
+    const bridgeFiltered = canUseChannelBridge ? enabledCommands : enabledCommands.filter((cmd) => cmd.id !== 'channel-bridge')
+    return canUseIdeBridge ? bridgeFiltered : bridgeFiltered.filter((cmd) => cmd.id !== 'ide-bridge')
   }, [canUseChannelBridge, canUseIdeBridge, disabledPlugins, allCustomViews])
 
-  useEffect(() => runExitConfirmOpenEffect({
-    currentThemeRef, themeMode,
-  }), [themeMode])
+  useEffect(
+    () =>
+      runExitConfirmOpenEffect({
+        currentThemeRef,
+        themeMode,
+      }),
+    [themeMode],
+  )
 
-  useEffect(() => runExitDelayEffect({
-    exitConfirmOpenRef, confirmExit, setExitConfirmOpen, persistTheme,
-  }), [confirmExit, persistTheme])
+  useEffect(
+    () =>
+      runExitDelayEffect({
+        exitConfirmOpenRef,
+        confirmExit,
+        setExitConfirmOpen,
+        persistTheme,
+      }),
+    [confirmExit, persistTheme],
+  )
 
   return {
-    toggleThemeFollowsTerminal, toggleBorders, viewMenuItems, editedBuiltinViews, viewMenuOriginRef,
-    openTranscriptViewMenu, closeTranscriptViewMenu, chooseTranscriptView, chooseCustomView, previewViewMenuItem,
-    viewStudioKeyHandlerRef, openViewStudio, changeViewDraft, saveViewDraft, discardViewDraft, deleteViewDraft,
-    chooseViewMenuItem, handleViewMenuKey, toggleLightweightWindows, confirmExit, requestExit, cancelExit,
-    openModelPicker, applyModelPickerOption, switchComposerModel, setFastMode, applyModelPickerEffort,
-    applyModelPickerPermission, closeCommandPalette, availablePaletteCommands,
+    toggleThemeFollowsTerminal,
+    toggleBorders,
+    viewMenuItems,
+    editedBuiltinViews,
+    viewMenuOriginRef,
+    openTranscriptViewMenu,
+    closeTranscriptViewMenu,
+    chooseTranscriptView,
+    chooseCustomView,
+    previewViewMenuItem,
+    viewStudioKeyHandlerRef,
+    openViewStudio,
+    changeViewDraft,
+    saveViewDraft,
+    discardViewDraft,
+    deleteViewDraft,
+    chooseViewMenuItem,
+    handleViewMenuKey,
+    toggleLightweightWindows,
+    confirmExit,
+    requestExit,
+    cancelExit,
+    openModelPicker,
+    applyModelPickerOption,
+    switchComposerModel,
+    setFastMode,
+    applyModelPickerEffort,
+    applyModelPickerPermission,
+    closeCommandPalette,
+    availablePaletteCommands,
   } as const
 }

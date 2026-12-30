@@ -23,15 +23,21 @@ export type TranscriptCardsContext = {
   liveTurnStartedAt: number | undefined
   latestBaseAndBridgeTimestamp: number
   density: TuiDensity
-  baseTaskContext: { activeForms: ReturnType<typeof buildTaskActiveForms>; taskRegistry: ReturnType<typeof buildTaskRegistry>; }
+  baseTaskContext: { activeForms: ReturnType<typeof buildTaskActiveForms>; taskRegistry: ReturnType<typeof buildTaskRegistry> }
 }
 
 const liveCard = createLiveCardFormatter((message) => `live:${message.uuid}`)
 
 export function runTranscriptCards(ctx: TranscriptCardsContext) {
   const {
-    liveTranscriptMessagesForSession, liveOverlay = liveTranscriptMessagesForSession, baseAndBridgeTranscriptCards, showToolCalls,
-    liveTurnStartedAt, latestBaseAndBridgeTimestamp, density, baseTaskContext,
+    liveTranscriptMessagesForSession,
+    liveOverlay = liveTranscriptMessagesForSession,
+    baseAndBridgeTranscriptCards,
+    showToolCalls,
+    liveTurnStartedAt,
+    latestBaseAndBridgeTimestamp,
+    density,
+    baseTaskContext,
   } = ctx
   const profileStart = CARD_PROFILE ? performance.now() : 0
   // No live overlay (the common case while browsing/scrubbing): return the
@@ -49,19 +55,26 @@ export function runTranscriptCards(ctx: TranscriptCardsContext) {
     }
     return baseAndBridgeTranscriptCards
   }
-  const visibleLiveMessages = liveTranscriptMessagesForSession.filter(message => message.blocks.some(block => block.type !== 'thinking' || hasReasoningContent(block)))
-  const liveMessages = showToolCalls
-    ? visibleLiveMessages
-    : stripToolCallBlocks(visibleLiveMessages)
+  const visibleLiveMessages = liveTranscriptMessagesForSession.filter((message) =>
+    message.blocks.some((block) => block.type !== 'thinking' || hasReasoningContent(block)),
+  )
+  const liveMessages = showToolCalls ? visibleLiveMessages : stripToolCallBlocks(visibleLiveMessages)
   const liveTimestampBase = liveTurnStartedAt ?? latestBaseAndBridgeTimestamp + 1
-  const liveCards = liveMessages.map((message, index) => liveCard(message, density, {
-    timestamp: message.timestamp || new Date(liveTimestampBase + index).toISOString(),
-    activeForms: baseTaskContext.activeForms,
-    taskRegistry: baseTaskContext.taskRegistry,
-  }))
+  const liveCards = liveMessages.map((message, index) =>
+    liveCard(message, density, {
+      timestamp: message.timestamp || new Date(liveTimestampBase + index).toISOString(),
+      activeForms: baseTaskContext.activeForms,
+      taskRegistry: baseTaskContext.taskRegistry,
+    }),
+  )
 
   // The provider's live sequence is already ordered, so nothing is sorted here.
-  const sortedCards = mergeLiveCards(baseAndBridgeTranscriptCards, liveCards, liveOverlay.map((message) => message.uuid), (_, index) => liveMessages[index]!.uuid)
+  const sortedCards = mergeLiveCards(
+    baseAndBridgeTranscriptCards,
+    liveCards,
+    liveOverlay.map((message) => message.uuid),
+    (_, index) => liveMessages[index]!.uuid,
+  )
 
   if (CARD_PROFILE) {
     logCardRecompute({
@@ -83,20 +96,13 @@ export type BaseTranscriptCardsContext = {
 }
 
 export function runBaseTranscriptCards(ctx: BaseTranscriptCardsContext) {
-  const {
-    transcriptSession, sessionDetail, density, showToolCalls,
-  } = ctx
+  const { transcriptSession, sessionDetail, density, showToolCalls } = ctx
   const profileStart = CARD_PROFILE ? performance.now() : 0
   if (!transcriptSession || !sessionDetail) return []
   let cards: TuiTranscriptCard[]
   let recomputed = 0
   const attachedCards = attachedTranscriptCardsForVariant(sessionDetail, density, showToolCalls)
-  const cachedSync = attachedCards ?? getTranscriptCardsSync(
-    transcriptSession,
-    threadDocument(sessionDetail),
-    density,
-    showToolCalls,
-  )
+  const cachedSync = attachedCards ?? getTranscriptCardsSync(transcriptSession, threadDocument(sessionDetail), density, showToolCalls)
   if (cachedSync) {
     cards = cachedSync
   } else if (threadDocument(sessionDetail).length > SYNC_FORMAT_CARD_LIMIT) {
@@ -105,9 +111,7 @@ export function runBaseTranscriptCards(ctx: BaseTranscriptCardsContext) {
     // worker and bumps workerCardCacheVersion when the cards are ready.
     cards = []
   } else {
-    const filtered = showToolCalls
-      ? sessionDetail.threadedMessages
-      : stripToolCallBlocks(sessionDetail.threadedMessages)
+    const filtered = showToolCalls ? sessionDetail.threadedMessages : stripToolCallBlocks(sessionDetail.threadedMessages)
     const activeForms = buildTaskActiveForms(filtered)
     const taskRegistry = buildTaskRegistry(filtered)
     const durations = computeTurnDurationsMs(filtered)

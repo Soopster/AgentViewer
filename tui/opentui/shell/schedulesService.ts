@@ -12,19 +12,31 @@ export const tuiSchedules: PluginSchedulesService = {
     return (await import('../../../lib/schedules/service')).listSchedulesWithRuns()
   },
   async setEnabled(id, enabled) {
-    if (isRemoteAttached()) { await post({ action: enabled ? 'resume' : 'pause', id }); return }
+    if (isRemoteAttached()) {
+      await post({ action: enabled ? 'resume' : 'pause', id })
+      return
+    }
     ;(await import('../../../lib/schedules/service')).setScheduleEnabled(id, enabled)
   },
   async runNow(id) {
-    if (isRemoteAttached()) { await post({ action: 'run-now', id }); return }
+    if (isRemoteAttached()) {
+      await post({ action: 'run-now', id })
+      return
+    }
     await (await import('../../../lib/schedules/engine')).runScheduleNow(id)
   },
   async create(schedule) {
-    if (isRemoteAttached()) { await post({ action: 'create', schedule }); return }
+    if (isRemoteAttached()) {
+      await post({ action: 'create', schedule })
+      return
+    }
     ;(await import('../../../lib/schedules/service')).createSchedule(schedule)
   },
   async remove(id) {
-    if (isRemoteAttached()) { await post({ action: 'delete', id }); return }
+    if (isRemoteAttached()) {
+      await post({ action: 'delete', id })
+      return
+    }
     ;(await import('../../../lib/schedules/service')).deleteSchedule(id)
   },
 }

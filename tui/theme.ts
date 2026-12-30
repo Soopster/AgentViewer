@@ -7,7 +7,23 @@ export type BuiltinTuiThemeMode = 'terminal-palette' | 'light' | 'dark'
 export type TuiThemeMode = string
 
 export type TuiDensity = 'comfortable' | 'balanced' | 'dense'
-export type TuiTranscriptView = 'quiet' | 'phone' | 'conversation' | 'full' | 'continue' | 'stream' | 'agents' | 'chat' | 'transcript' | 'scrollback' | 'codex' | 'claude-code' | 'antigravity' | 'copilot' | 'opencode' | 'engineering'
+export type TuiTranscriptView =
+  | 'quiet'
+  | 'phone'
+  | 'conversation'
+  | 'full'
+  | 'continue'
+  | 'stream'
+  | 'agents'
+  | 'chat'
+  | 'transcript'
+  | 'scrollback'
+  | 'codex'
+  | 'claude-code'
+  | 'antigravity'
+  | 'copilot'
+  | 'opencode'
+  | 'engineering'
 
 export type TuiThemePalette = {
   codeKeyword?: string
@@ -39,20 +55,11 @@ export type TuiThemePalette = {
 
 function mixHex(from: string, to: string, amount: number): string {
   const channel = (hex: string, offset: number) => Number.parseInt(hex.slice(offset, offset + 2), 16)
-  const mixed = [1, 3, 5].map((offset) => Math.round(
-    channel(from, offset) + (channel(to, offset) - channel(from, offset)) * amount,
-  ))
+  const mixed = [1, 3, 5].map((offset) => Math.round(channel(from, offset) + (channel(to, offset) - channel(from, offset)) * amount))
   return `#${mixed.map((value) => value.toString(16).padStart(2, '0')).join('')}`
 }
 
-function swatchTheme(
-  bg: string,
-  text: string,
-  muted: string,
-  accent: string,
-  warm: string,
-  light = false,
-): TuiThemePalette {
+function swatchTheme(bg: string, text: string, muted: string, accent: string, warm: string, light = false): TuiThemePalette {
   return {
     bg,
     surface: mixHex(bg, light ? '#ffffff' : text, light ? 0.5 : 0.04),
@@ -186,7 +193,7 @@ const pluginPalettes = new Map<string, () => TuiThemePalette>()
  */
 export function setPluginPalette(id: string, build: (() => TuiThemePalette) | null): void {
   let palette: TuiThemePalette | undefined
-  if (build) pluginPalettes.set(id, () => palette ??= build())
+  if (build) pluginPalettes.set(id, () => (palette ??= build()))
   else pluginPalettes.delete(id)
 }
 /** The full palette every generated theme derives from five swatches. */
@@ -197,11 +204,15 @@ export function paletteFromSwatches(bg: string, text: string, muted: string, acc
 export function getThemePalette(mode: TuiThemeMode): TuiThemePalette {
   switch (mode) {
     // Until the terminal answers there is nothing of its own to show.
-    case 'terminal-palette': return terminalTheme ?? DARK_THEME
-    case 'dark': return DARK_THEME
-    case 'light': return LIGHT_THEME
+    case 'terminal-palette':
+      return terminalTheme ?? DARK_THEME
+    case 'dark':
+      return DARK_THEME
+    case 'light':
+      return LIGHT_THEME
     // A plugin's theme, or the light default while its plugin is off or has not loaded yet.
-    default: return pluginPalettes.get(mode)?.() ?? LIGHT_THEME
+    default:
+      return pluginPalettes.get(mode)?.() ?? LIGHT_THEME
   }
 }
 

@@ -17,12 +17,19 @@ process.chdir(mkdtempSync(path.join(tmpdir(), 'brumby-coord-sidebar-smoke-')))
 const explorer = process.env.COORDINATOR_EXPLORER_SMOKE === '1'
 if (explorer) {
   mkdirSync('.brumby-data', { recursive: true })
-  writeFileSync('.brumby-data/tui.json', JSON.stringify({
-    transcriptView: 'conversation', builtinViewEdits: { conversation: { railStyle: 'explorer', railSections: 'top' } },
-  }))
+  writeFileSync(
+    '.brumby-data/tui.json',
+    JSON.stringify({
+      transcriptView: 'conversation',
+      builtinViewEdits: { conversation: { railStyle: 'explorer', railSections: 'top' } },
+    }),
+  )
 }
 // Completing a task reads the checkout's baseline, so the run needs a repo.
-for (const args of [['init', '-q'], ['-c', 'user.email=smoke@example.com', '-c', 'user.name=smoke', 'commit', '-q', '--allow-empty', '-m', 'init']]) {
+for (const args of [
+  ['init', '-q'],
+  ['-c', 'user.email=smoke@example.com', '-c', 'user.name=smoke', 'commit', '-q', '--allow-empty', '-m', 'init'],
+]) {
   execFileSync('git', args)
 }
 
@@ -34,12 +41,14 @@ const leadResult = await coordination.createExternalProtocolRun({
   participantName: 'Sidebar Lead',
   maxAgents: 3,
 })
-const nova = (await coordination.joinExternalProtocolRun({
-  runId: leadResult.participant.runId,
-  provider: 'claude',
-  cwd: process.cwd(),
-  participantName: 'Sidebar Nova',
-})).participant
+const nova = (
+  await coordination.joinExternalProtocolRun({
+    runId: leadResult.participant.runId,
+    provider: 'claude',
+    cwd: process.cwd(),
+    participantName: 'Sidebar Nova',
+  })
+).participant
 
 // A second run, already stopped: a finished run with nobody waiting starts folded to its heading.
 const finished = await coordination.createExternalProtocolRun({
@@ -55,7 +64,12 @@ const { default: OpenTuiApp } = await import('./App')
 
 const setup = await testRender(<OpenTuiApp />, { width: 120, height: 40, kittyKeyboard: true })
 // Only the rail's columns: the reader beside it previews the newest real session, whose text can name anything.
-const captureCharFrame = () => setup.captureCharFrame().split('\n').map((line) => line.slice(0, 42)).join('\n')
+const captureCharFrame = () =>
+  setup
+    .captureCharFrame()
+    .split('\n')
+    .map((line) => line.slice(0, 42))
+    .join('\n')
 
 await act(async () => {
   await new Promise((resolve) => setTimeout(resolve, 2500))
@@ -63,14 +77,21 @@ await act(async () => {
 
 const sharedFrame = setup.renderer.root.findDescendantById('session-rail')!
 const coordinatorTab = setup.renderer.root.findDescendantById(explorer ? 'rail-section:coordinator' : 'sidebar-tab:coordinator')!
-await act(async () => { await setup.mockMouse.click(coordinatorTab.x + 1, coordinatorTab.y) })
+await act(async () => {
+  await setup.mockMouse.click(coordinatorTab.x + 1, coordinatorTab.y)
+})
 await act(async () => {
   await setup.flush()
   await new Promise((resolve) => setTimeout(resolve, 250))
 })
 const coordinatorRows = setup.renderer.root.findDescendantById('coordinator-sidebar-rows')!
-if (setup.renderer.root.findDescendantById('session-rail') !== sharedFrame || !coordinatorRows || coordinatorRows.y + coordinatorRows.height > sharedFrame.y + sharedFrame.height - 1) {
-  console.error('Coordinator tab did not stay inside the shared sidebar border'); process.exit(1)
+if (
+  setup.renderer.root.findDescendantById('session-rail') !== sharedFrame ||
+  !coordinatorRows ||
+  coordinatorRows.y + coordinatorRows.height > sharedFrame.y + sharedFrame.height - 1
+) {
+  console.error('Coordinator tab did not stay inside the shared sidebar border')
+  process.exit(1)
 }
 let frame = captureCharFrame()
 if (!frame.includes('COORDINATOR')) {
@@ -90,12 +111,14 @@ if (!frame.includes('Sidebar Lead') || !frame.includes('Sidebar Nova')) {
 // signal, without waiting for the 30s reconciliation poll.
 let orion!: Awaited<ReturnType<typeof coordination.joinExternalProtocolRun>>['participant']
 await act(async () => {
-  orion = (await coordination.joinExternalProtocolRun({
-    runId: leadResult.participant.runId,
-    provider: 'pi',
-    cwd: process.cwd(),
-    participantName: 'Sidebar Orion',
-  })).participant
+  orion = (
+    await coordination.joinExternalProtocolRun({
+      runId: leadResult.participant.runId,
+      provider: 'pi',
+      cwd: process.cwd(),
+      participantName: 'Sidebar Orion',
+    })
+  ).participant
   await new Promise((resolve) => setTimeout(resolve, 100))
 })
 const pushDeadline = Date.now() + 1_000
@@ -106,7 +129,7 @@ while (Date.now() < pushDeadline && !captureCharFrame().includes('Sidebar Orion'
   })
 }
 frame = captureCharFrame()
-const roster = frame.split('\n').filter(line => /Sidebar (Lead|Nova|Orion)/.test(line))
+const roster = frame.split('\n').filter((line) => /Sidebar (Lead|Nova|Orion)/.test(line))
 if (roster.length !== 3 || !frame.includes(roster.join('\n'))) {
   console.error(`expected consecutive agent rows:\n${frame}`)
   process.exit(1)
@@ -117,11 +140,20 @@ if (!frame.includes('Sidebar Orion')) {
 }
 
 // j moves the selection off the lead row and onto the teammate row.
-act(() => { setup.mockInput.pressKey('j') })
-await act(async () => { await setup.flush() })
+act(() => {
+  setup.mockInput.pressKey('j')
+})
+await act(async () => {
+  await setup.flush()
+})
 frame = captureCharFrame()
 if (explorer) {
-  if (!frame.includes('│ │ CX Sidebar Lead ◆') || !frame.includes('│ │ ├─ CC Sidebar Nova') || !frame.includes('│ │ └─ PI Sidebar Orion') || !frame.includes('│ ▾ Coordinator')) {
+  if (
+    !frame.includes('│ │ CX Sidebar Lead ◆') ||
+    !frame.includes('│ │ ├─ CC Sidebar Nova') ||
+    !frame.includes('│ │ └─ PI Sidebar Orion') ||
+    !frame.includes('│ ▾ Coordinator')
+  ) {
     console.error(`Explorer guides, provider badges or run missing:\n${frame}`)
     process.exit(1)
   }
@@ -155,12 +187,12 @@ async function settle(until: (frame: string) => boolean, what: string) {
   return current
 }
 if (explorer) {
-  frame = await settle(f => /│ CC Sidebar Nova +!/.test(f) && /│ │ └─ PI Sidebar Orion.*✓/.test(f), 'missing explorer agent states')
+  frame = await settle((f) => /│ CC Sidebar Nova +!/.test(f) && /│ │ └─ PI Sidebar Orion.*✓/.test(f), 'missing explorer agent states')
   const rows = frame.split('\n')
-  const blocked = rows.find(line => line.includes('Sidebar Nova'))!
-  const done = rows.find(line => line.includes('Sidebar Orion'))!
-  const heading = rows.find(line => line.includes('NEEDS YOU'))
-  const date = rows.find(line => line.includes('▾ Today'))
+  const blocked = rows.find((line) => line.includes('Sidebar Nova'))!
+  const done = rows.find((line) => line.includes('Sidebar Orion'))!
+  const heading = rows.find((line) => line.includes('NEEDS YOU'))
+  const date = rows.find((line) => line.includes('▾ Today'))
   if (!heading || heading.indexOf('NEEDS YOU') !== date?.indexOf('▾') || blocked.indexOf('!') !== done.indexOf('✓')) {
     console.error(`Explorer status columns do not line up:\n${frame}`)
     process.exit(1)
@@ -169,8 +201,10 @@ if (explorer) {
   process.exit(0)
 }
 // State rides the agent's own row, after its name: glyph, then what it is about.
-frame = await settle((f) => f.includes('Sidebar Nova ! needs') && f.includes('Sidebar Orion ✓'),
-  'the rail did not mark a teammate waiting on the lead and one with an unreviewed result')
+frame = await settle(
+  (f) => f.includes('Sidebar Nova ! needs') && f.includes('Sidebar Orion ✓'),
+  'the rail did not mark a teammate waiting on the lead and one with an unreviewed result',
+)
 if (!/COORDINATOR · 2 runs─/.test(frame) || !/4 agents · !1 · ✓1/.test(frame)) {
   console.error(`the rail's title and bottom border did not count runs, blocked and unreviewed agents:\n${frame}`)
   process.exit(1)
@@ -178,14 +212,18 @@ if (!/COORDINATOR · 2 runs─/.test(frame) || !/4 agents · !1 · ✓1/.test(fr
 
 // f cycles all → blocked → working → done → idle → all. Filtering to
 // blocked keeps Nova (still selected) and drops Orion.
-act(() => { setup.mockInput.pressKey('f') })
+act(() => {
+  setup.mockInput.pressKey('f')
+})
 frame = await settle((f) => f.includes('Needs you ▾') && f.includes('1 of 4 agents'), 'f did not switch the rail to the blocked filter')
 if (!frame.includes('Sidebar Nova') || frame.includes('Sidebar Orion')) {
   console.error(`the blocked filter did not list exactly the blocked teammate:\n${frame}`)
   process.exit(1)
 }
 // Blocked counts stay in the header under any filter.
-act(() => { setup.mockInput.pressKey('f') })
+act(() => {
+  setup.mockInput.pressKey('f')
+})
 frame = await settle((f) => f.includes('Working ▾') && f.includes('0 of 4 agents'), 'f did not advance to the working filter')
 if (!frame.includes('!1')) {
   console.error(`a filter hid the count of agents waiting on the user:\n${frame}`)
@@ -193,15 +231,21 @@ if (!frame.includes('!1')) {
 }
 // Done: Nova's row is filtered out, so the selection must follow to Orion —
 // Enter must never open a row the list no longer shows.
-act(() => { setup.mockInput.pressKey('f') })
+act(() => {
+  setup.mockInput.pressKey('f')
+})
 frame = await settle((f) => f.includes('To review ▾') && f.includes('1 of 4 agents'), 'f did not advance to the done filter')
 if (!frame.includes('▎  └─ Sidebar Orion') || frame.includes('Sidebar Nova')) {
   console.error(`the done filter did not list and select the teammate with a result:\n${frame}`)
   process.exit(1)
 }
-act(() => { setup.mockInput.pressKey('f') })
+act(() => {
+  setup.mockInput.pressKey('f')
+})
 await settle((f) => f.includes('Idle ▾') && f.includes('1 of 4 agents'), 'f did not advance to the idle filter')
-act(() => { setup.mockInput.pressKey('f') })
+act(() => {
+  setup.mockInput.pressKey('f')
+})
 frame = await settle((f) => f.includes('All ▾') && f.includes(' 4 agents'), 'f did not wrap back to all')
 if (!frame.includes('Sidebar Nova') || !frame.includes('Sidebar Orion')) {
   console.error(`the all filter did not list every agent again:\n${frame}`)
@@ -231,14 +275,22 @@ if (frame.includes('Finished Lead') || !/▸ \S Finished smoke run/.test(frame))
 }
 {
   const heading = setup.renderer.root.findDescendantById(`sidebar:run:${finished.participant.runId}`)!
-  await act(async () => { await setup.mockMouse.click(heading.x + 2, heading.y) })
+  await act(async () => {
+    await setup.mockMouse.click(heading.x + 2, heading.y)
+  })
 }
 frame = await settle((f) => f.includes('Finished Lead') && /▾ \S Finished smoke run/.test(f), 'clicking a folded run did not open it')
-act(() => { setup.mockInput.pressKey('e') })
+act(() => {
+  setup.mockInput.pressKey('e')
+})
 frame = await settle((f) => !f.includes('Finished Lead'), 'e did not put the finished run back to folded')
-act(() => { setup.mockInput.pressKey('e') })
+act(() => {
+  setup.mockInput.pressKey('e')
+})
 frame = await settle((f) => f.includes('Finished Lead'), 'e did not open every folded run')
-act(() => { setup.mockInput.pressKey('e') })
+act(() => {
+  setup.mockInput.pressKey('e')
+})
 frame = await settle((f) => !f.includes('Finished Lead'), 'e did not restore the defaults')
 
 // Walk past NEEDS YOU, collapse the only bucket, then reach the stopped run by keyboard.
@@ -261,9 +313,9 @@ const stoppedKey = `run:${finished.participant.runId}`
 await navigate('g', 'needs:')
 await navigate('down', 'date:Today')
 await navigate('left', 'date:Today')
-await settle(f => f.includes('▸ Today') && !f.includes('Sidebar Lead'), 'left did not fold Today')
+await settle((f) => f.includes('▸ Today') && !f.includes('Sidebar Lead'), 'left did not fold Today')
 await navigate('return', 'date:Today')
-const stoppedFirst = getCoordinatorState().entries.find(row => row.type === 'run')?.key === stoppedKey
+const stoppedFirst = getCoordinatorState().entries.find((row) => row.type === 'run')?.key === stoppedKey
 await navigate('right', stoppedFirst ? stoppedKey : activeKey)
 if (!stoppedFirst) {
   await navigate('return', activeKey)
@@ -271,7 +323,7 @@ if (!stoppedFirst) {
 }
 await navigate('right', stoppedKey)
 await navigate('down', 'run-agent:')
-await settle(f => f.includes('▎  ◆ Finished Lead'), 'could not select the previously hidden lead')
+await settle((f) => f.includes('▎  ◆ Finished Lead'), 'could not select the previously hidden lead')
 await navigate('up', stoppedKey)
 await navigate('left', stoppedKey)
 await navigate(stoppedFirst ? 'j' : 'k', activeKey)
@@ -281,14 +333,27 @@ await navigate('left', activeKey)
 await navigate('k', stoppedFirst ? stoppedKey : 'date:Today')
 
 // / searches agents by name or task; Esc clears it and lists everyone again.
-act(() => { setup.mockInput.pressKey('/') })
-await act(async () => { await setup.flush() })
-await act(async () => { await setup.mockInput.typeText('orion') })
-frame = await settle((f) => f.includes('Sidebar Orion') && !f.includes('Sidebar Nova') && f.includes('1 of 4 agents'), 'search did not narrow the rail to the matching agent')
-act(() => { setup.mockInput.pressEscape() })
+act(() => {
+  setup.mockInput.pressKey('/')
+})
+await act(async () => {
+  await setup.flush()
+})
+await act(async () => {
+  await setup.mockInput.typeText('orion')
+})
+frame = await settle(
+  (f) => f.includes('Sidebar Orion') && !f.includes('Sidebar Nova') && f.includes('1 of 4 agents'),
+  'search did not narrow the rail to the matching agent',
+)
+act(() => {
+  setup.mockInput.pressEscape()
+})
 frame = await settle((f) => f.includes('Sidebar Nova') && f.includes('Sidebar Orion'), 'Esc did not clear the coordinator search')
 
-act(() => { setup.mockInput.pressKey('a') })
+act(() => {
+  setup.mockInput.pressKey('a')
+})
 await act(async () => {
   await setup.flush()
   await new Promise((resolve) => setTimeout(resolve, 100))

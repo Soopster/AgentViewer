@@ -24,23 +24,51 @@ mock.module('../lib/plugins/settingsFile', () => ({ readPluginSettingsFile: () =
 mock.module('../lib/sessionReads', () => ({
   readViewSessionInfo: async () => ({ cwd: '/fixture/repo', currentModel: 'source-model' }),
   listViewSessionMessages: async () => {
-    if (sourceReady) { const notify = sourceReady; sourceReady = undefined; notify(); await new Promise<void>(resolve => { releaseSource = resolve }) }
+    if (sourceReady) {
+      const notify = sourceReady
+      sourceReady = undefined
+      notify()
+      await new Promise<void>((resolve) => {
+        releaseSource = resolve
+      })
+    }
     return [{ type: 'user', message: { content: 'Fix the crash; preserve keyboard shortcuts.' } }]
   },
 }))
 mock.module('../lib/sessionBackend', () => ({
   createNewViewSession: async ({ provider }: { provider: string }) => ({ sessionId: `research-${++count}`, provider, cwd: '/fixture/repo', isPending: true }),
-  closeViewSession: async (id: string) => { closed.push(id) },
+  closeViewSession: async (id: string) => {
+    closed.push(id)
+  },
   streamViewSessionTurn: async (params: { provider: string; sessionId: string; signal: AbortSignal; body: Record<string, unknown> }) => {
     seen.push({ ...params, instance: scope.getStore() })
-    if (stream === 'wait') return new Response(new ReadableStream({ start(controller) { params.signal.addEventListener('abort', () => controller.close(), { once: true }) } }))
+    if (stream === 'wait')
+      return new Response(
+        new ReadableStream({
+          start(controller) {
+            params.signal.addEventListener('abort', () => controller.close(), { once: true })
+          },
+        }),
+      )
     if (stream === 'error') return new Response('event: error\ndata: {"error":"provider unavailable"}\n\n')
-    const reply = stream === 'malformed' ? 'No marked prompt' : 'Read the crash path.\n<improved-prompt>Fix the crash in input.ts. Verify the keyboard smoke.</improved-prompt>'
+    const reply =
+      stream === 'malformed'
+        ? 'No marked prompt'
+        : 'Read the crash path.\n<improved-prompt>Fix the crash in input.ts. Verify the keyboard smoke.</improved-prompt>'
     const payload = params.provider.includes('acp')
       ? { type: 'acp_message', message: { type: 'assistant', message: { content: [{ type: 'text', text: reply }] } } }
       : { type: 'mod_delta', delta: reply }
-    const bytes = new TextEncoder().encode(`event: turn-accepted\ndata: ${JSON.stringify({ sessionId: `${params.sessionId}-accepted` })}\n\ndata: ${JSON.stringify(payload)}\n\n`)
-    return new Response(new ReadableStream({ start(controller) { for (let i = 0; i < bytes.length; i += 7) controller.enqueue(bytes.slice(i, i + 7)); controller.close() } }))
+    const bytes = new TextEncoder().encode(
+      `event: turn-accepted\ndata: ${JSON.stringify({ sessionId: `${params.sessionId}-accepted` })}\n\ndata: ${JSON.stringify(payload)}\n\n`,
+    )
+    return new Response(
+      new ReadableStream({
+        start(controller) {
+          for (let i = 0; i < bytes.length; i += 7) controller.enqueue(bytes.slice(i, i + 7))
+          controller.close()
+        },
+      }),
+    )
   },
 }))
 const { researchBetterPrompt } = await import('../lib/promptResearch')
@@ -74,25 +102,36 @@ await assert.rejects(researchBetterPrompt({ provider: 'pi', sessionId: 'malforme
 stream = 'wait'
 const abort = new AbortController()
 const running = researchBetterPrompt({ provider: 'codex', providerInstanceId: 'work', sessionId: 'cancel' }, 'draft', abort.signal)
-for (let i = 0; i < 100 && !seen.at(-1)?.signal; i++) await new Promise(resolve => setTimeout(resolve, 1))
-await new Promise(resolve => setTimeout(resolve, 10))
+for (let i = 0; i < 100 && !seen.at(-1)?.signal; i++) await new Promise((resolve) => setTimeout(resolve, 1))
+await new Promise((resolve) => setTimeout(resolve, 10))
 const helperId = seen.at(-1)!.sessionId as string
 await scope.run('work', async () => {
   assert.equal(hasResearchToolPolicy('codex', helperId), true)
   assert.equal((await askPluginsAboutPermission('codex', helperId, { toolName: 'apply_patch' }))?.decision, 'deny')
   assert.equal((await askPluginsAboutPermission('codex', helperId, { toolName: 'read' }))?.decision, 'allow')
 })
-assert.equal(scope.run('personal', () => hasResearchToolPolicy('codex', helperId)), false)
+assert.equal(
+  scope.run('personal', () => hasResearchToolPolicy('codex', helperId)),
+  false,
+)
 abort.abort()
 await assert.rejects(running, { name: 'AbortError' })
 assert.ok(closed.includes(helperId))
-assert.equal(scope.run('work', () => hasResearchToolPolicy('codex', helperId)), false)
+assert.equal(
+  scope.run('work', () => hasResearchToolPolicy('codex', helperId)),
+  false,
+)
 // Same native source ID in two accounts may run independently; same account may not.
 stream = 'reply'
-const started = new Promise<void>(resolve => { sourceReady = resolve })
+const started = new Promise<void>((resolve) => {
+  sourceReady = resolve
+})
 const first = researchBetterPrompt({ provider: 'pi', providerInstanceId: 'work', sessionId: 'duplicate' }, 'draft', new AbortController().signal)
 await started
-await assert.rejects(researchBetterPrompt({ provider: 'pi', providerInstanceId: 'work', sessionId: 'duplicate' }, 'draft', new AbortController().signal), /already running/)
+await assert.rejects(
+  researchBetterPrompt({ provider: 'pi', providerInstanceId: 'work', sessionId: 'duplicate' }, 'draft', new AbortController().signal),
+  /already running/,
+)
 await researchBetterPrompt({ provider: 'pi', providerInstanceId: 'personal', sessionId: 'duplicate' }, 'draft', new AbortController().signal)
 releaseSource!()
 await first

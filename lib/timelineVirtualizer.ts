@@ -178,13 +178,10 @@ export function heldTimelineScrollAnchor<Row extends TimelineLayoutRow>(
   }
   if (!held || edge.offset <= 0 || !changed(rows[edge.index]!, held.index)) return held
   const next = edge.index + 1
-  return next < rows.length && layout.tops[next]! < top + height ? at(next) ?? held : held
+  return next < rows.length && layout.tops[next]! < top + height ? (at(next) ?? held) : held
 }
 
-export function computeTimelineScrollCompensation(
-  changes: readonly TimelineMeasurementChange[],
-  anchor: TimelineScrollAnchor | null,
-): number {
+export function computeTimelineScrollCompensation(changes: readonly TimelineMeasurementChange[], anchor: TimelineScrollAnchor | null): number {
   if (!anchor) return 0
 
   let scrollDelta = 0

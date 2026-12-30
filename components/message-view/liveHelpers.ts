@@ -5,7 +5,7 @@ import { useState } from 'react'
 export function formatLiveThinkingTokens(tokens: number): string {
   return tokens >= 1000 ? `${(tokens / 1000).toFixed(1)}k` : `${tokens}`
 }
-export function useLazyRef<T>(create: () => T): { current: T}  {
+export function useLazyRef<T>(create: () => T): { current: T } {
   const [ref] = useState(() => ({ current: create() }))
   return ref
 }

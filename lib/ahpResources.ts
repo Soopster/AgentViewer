@@ -1,20 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { watch, type FSWatcher } from 'node:fs'
-import {
-  constants,
-  copyFile,
-  cp,
-  lstat,
-  mkdir,
-  readFile,
-  readdir,
-  realpath,
-  rename,
-  rm,
-  stat,
-  unlink,
-  writeFile,
-} from 'node:fs/promises'
+import { constants, copyFile, cp, lstat, mkdir, readFile, readdir, realpath, rename, rm, stat, unlink, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { AhpErrorCodes, JsonRpcErrorCodes } from '@microsoft/agent-host-protocol'
@@ -126,9 +112,8 @@ async function resolveAllowedPath(
     throw new AhpResourceError(AhpErrorCodes.PermissionDenied, 'Resource is outside the AHP host roots')
   }
   try {
-    const canonical = options.followFinalSymlink === false
-      ? path.join(await realpath(path.dirname(requested)), path.basename(requested))
-      : await realpath(requested)
+    const canonical =
+      options.followFinalSymlink === false ? path.join(await realpath(path.dirname(requested)), path.basename(requested)) : await realpath(requested)
     if (!allowedRoots.some((root) => isWithin(root, canonical))) {
       throw new AhpResourceError(AhpErrorCodes.PermissionDenied, 'Resource resolves outside the AHP host roots')
     }
@@ -170,25 +155,27 @@ function mapFsError(error: unknown): AhpResourceError {
 
 function contentType(filePath: string): string | undefined {
   const extension = path.extname(filePath).toLowerCase()
-  return ({
-    '.css': 'text/css',
-    '.csv': 'text/csv',
-    '.gif': 'image/gif',
-    '.html': 'text/html',
-    '.jpeg': 'image/jpeg',
-    '.jpg': 'image/jpeg',
-    '.js': 'text/javascript',
-    '.json': 'application/json',
-    '.md': 'text/markdown',
-    '.pdf': 'application/pdf',
-    '.png': 'image/png',
-    '.svg': 'image/svg+xml',
-    '.ts': 'text/typescript',
-    '.tsx': 'text/typescript',
-    '.txt': 'text/plain',
-    '.webp': 'image/webp',
-    '.xml': 'application/xml',
-  } as Record<string, string>)[extension]
+  return (
+    {
+      '.css': 'text/css',
+      '.csv': 'text/csv',
+      '.gif': 'image/gif',
+      '.html': 'text/html',
+      '.jpeg': 'image/jpeg',
+      '.jpg': 'image/jpeg',
+      '.js': 'text/javascript',
+      '.json': 'application/json',
+      '.md': 'text/markdown',
+      '.pdf': 'application/pdf',
+      '.png': 'image/png',
+      '.svg': 'image/svg+xml',
+      '.ts': 'text/typescript',
+      '.tsx': 'text/typescript',
+      '.txt': 'text/plain',
+      '.webp': 'image/webp',
+      '.xml': 'application/xml',
+    } as Record<string, string>
+  )[extension]
 }
 
 function etag(size: number, mtimeMs: number): string {
@@ -200,10 +187,7 @@ function decodeData(params: Params): Buffer {
   const data = text(params.data)
   if (params.encoding === 'base64') {
     const normalized = data.replace(/\s/g, '')
-    if (
-      normalized.length % 4 !== 0
-      || !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(normalized)
-    ) {
+    if (normalized.length % 4 !== 0 || !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(normalized)) {
       throw new AhpResourceError(JsonRpcErrorCodes.InvalidParams, 'data is not valid base64')
     }
     return Buffer.from(normalized, 'base64')
@@ -215,7 +199,9 @@ function decodeData(params: Params): Buffer {
 async function withWriteQueue<T>(filePath: string, operation: () => Promise<T>): Promise<T> {
   const prior = writeQueues.get(filePath) ?? Promise.resolve()
   let release!: () => void
-  const current = new Promise<void>((resolve) => { release = resolve })
+  const current = new Promise<void>((resolve) => {
+    release = resolve
+  })
   const queued = prior.then(() => current)
   writeQueues.set(filePath, queued)
   await prior
@@ -237,7 +223,9 @@ async function assertNotAllowedRoot(roots: string[], filePath: string): Promise<
 async function resourceRead(access: AhpResourceAccess, params: Params): Promise<Record<string, unknown>> {
   requireRootChannel(params)
   const target = await access.authorize(params.uri, 'read')
-  const data = await readFile(target.canonical!).catch((error) => { throw mapFsError(error) })
+  const data = await readFile(target.canonical!).catch((error) => {
+    throw mapFsError(error)
+  })
   const encoding = params.encoding === 'utf-8' ? 'utf-8' : 'base64'
   return {
     data: data.toString(encoding === 'utf-8' ? 'utf8' : 'base64'),
@@ -249,7 +237,9 @@ async function resourceRead(access: AhpResourceAccess, params: Params): Promise<
 async function resourceList(access: AhpResourceAccess, params: Params): Promise<Record<string, unknown>> {
   requireRootChannel(params)
   const target = await access.authorize(params.uri, 'read')
-  const entries = await readdir(target.canonical!, { withFileTypes: true }).catch((error) => { throw mapFsError(error) })
+  const entries = await readdir(target.canonical!, { withFileTypes: true }).catch((error) => {
+    throw mapFsError(error)
+  })
   return {
     entries: entries
       .filter((entry) => entry.isFile() || entry.isDirectory())
@@ -262,7 +252,9 @@ async function resourceResolve(access: AhpResourceAccess, params: Params): Promi
   requireRootChannel(params)
   const follow = params.followSymlinks !== false
   const target = await access.authorize(params.uri, 'read', { followFinalSymlink: follow })
-  const info = await (follow ? stat(target.requested) : lstat(target.requested)).catch((error) => { throw mapFsError(error) })
+  const info = await (follow ? stat(target.requested) : lstat(target.requested)).catch((error) => {
+    throw mapFsError(error)
+  })
   const type = info.isSymbolicLink() ? 'symlink' : info.isDirectory() ? 'directory' : 'file'
   return {
     uri: pathToFileURL(follow ? target.canonical! : target.requested).href,
@@ -309,15 +301,12 @@ async function resourceWrite(access: AhpResourceAccess, params: Params): Promise
     if (position > existing.length) {
       throw new AhpResourceError(JsonRpcErrorCodes.InvalidParams, 'position exceeds the current file size')
     }
-    const next = mode === 'truncate'
-      ? Buffer.concat([existing.subarray(0, position), incoming])
-      : mode === 'append'
-        ? Buffer.concat([
-            existing.subarray(0, existing.length - position),
-            incoming,
-            existing.subarray(existing.length - position),
-          ])
-        : Buffer.concat([existing.subarray(0, position), incoming, existing.subarray(position)])
+    const next =
+      mode === 'truncate'
+        ? Buffer.concat([existing.subarray(0, position), incoming])
+        : mode === 'append'
+          ? Buffer.concat([existing.subarray(0, existing.length - position), incoming, existing.subarray(existing.length - position)])
+          : Buffer.concat([existing.subarray(0, position), incoming, existing.subarray(position)])
     await writeFile(target.requested, next, { flag: bool(params.createOnly) ? 'wx' : 'w' })
     return {}
   })
@@ -400,7 +389,10 @@ async function resourceMove(access: AhpResourceAccess, params: Params): Promise<
     if (sourceInfo.isDirectory() && isWithin(source.requested, destination.requested)) {
       throw new AhpResourceError(AhpErrorCodes.Conflict, 'A directory cannot be moved into itself')
     }
-    const destinationExists = await lstat(destination.requested).then(() => true, () => false)
+    const destinationExists = await lstat(destination.requested).then(
+      () => true,
+      () => false,
+    )
     if (destinationExists && bool(params.failIfExists)) {
       throw new AhpResourceError(AhpErrorCodes.AlreadyExists, 'Destination already exists')
     }
@@ -473,13 +465,10 @@ export class AhpResourceAccess {
   constructor(
     private readonly rootsSource: string[] | (() => Promise<string[]>),
     private readonly emitAction: EmitAction,
-  ) {
-  }
+  ) {}
 
   async allowedRoots(): Promise<string[]> {
-    const roots = typeof this.rootsSource === 'function'
-      ? await this.rootsSource()
-      : this.rootsSource
+    const roots = typeof this.rootsSource === 'function' ? await this.rootsSource() : this.rootsSource
     return canonicalAllowedRoots(roots)
   }
 
@@ -490,39 +479,37 @@ export class AhpResourceAccess {
   ): Promise<{ requested: string; canonical?: string }> {
     const roots = await this.allowedRoots()
     const target = await resolveAllowedPath(roots, uri, options)
-    const canonicalGrants = await Promise.all(this.grants.map(async (grant) => ({
-      ...grant,
-      root: await realpath(grant.root).catch(() => path.resolve(grant.root)),
-    })))
+    const canonicalGrants = await Promise.all(
+      this.grants.map(async (grant) => ({
+        ...grant,
+        root: await realpath(grant.root).catch(() => path.resolve(grant.root)),
+      })),
+    )
     const effective = target.canonical ?? target.requested
-    const allowed = canonicalGrants.some((grant) => (
-      isWithin(grant.root, effective) && (mode === 'read' ? grant.read : grant.write)
-    ))
+    const allowed = canonicalGrants.some((grant) => isWithin(grant.root, effective) && (mode === 'read' ? grant.read : grant.write))
     if (!allowed) {
-      throw new AhpResourceError(
-        AhpErrorCodes.PermissionDenied,
-        `The AHP client has not been granted ${mode} access to this resource`,
-        {
-          request: {
-            channel: 'ahp-root://',
-            uri: text(uri),
-            [mode]: true,
-          },
+      throw new AhpResourceError(AhpErrorCodes.PermissionDenied, `The AHP client has not been granted ${mode} access to this resource`, {
+        request: {
+          channel: 'ahp-root://',
+          uri: text(uri),
+          [mode]: true,
         },
-      )
+      })
     }
     return target
   }
 
   async handle(method: string, params: Params): Promise<Record<string, unknown>> {
     switch (method) {
-      case 'resourceRead': return resourceRead(this, params)
+      case 'resourceRead':
+        return resourceRead(this, params)
       case 'resourceWrite': {
         const result = await resourceWrite(this, params)
         await this.notifyKnownWatches(params.uri, 'updated')
         return result
       }
-      case 'resourceList': return resourceList(this, params)
+      case 'resourceList':
+        return resourceList(this, params)
       case 'resourceCopy': {
         const result = await resourceCopy(this, params)
         await this.notifyKnownWatches(params.destination, 'added')
@@ -539,14 +526,17 @@ export class AhpResourceAccess {
         await this.notifyKnownWatches(params.destination, 'added')
         return result
       }
-      case 'resourceResolve': return resourceResolve(this, params)
+      case 'resourceResolve':
+        return resourceResolve(this, params)
       case 'resourceMkdir': {
         const result = await resourceMkdir(this, params)
         await this.notifyKnownWatches(params.uri, 'added')
         return result
       }
-      case 'resourceRequest': return this.resourceRequest(params)
-      case 'createResourceWatch': return this.createResourceWatch(params)
+      case 'resourceRequest':
+        return this.resourceRequest(params)
+      case 'createResourceWatch':
+        return this.createResourceWatch(params)
       default:
         throw new AhpResourceError(JsonRpcErrorCodes.MethodNotFound, `Unsupported resource method: ${method}`)
     }
@@ -574,9 +564,7 @@ export class AhpResourceAccess {
     watchValue.subscribed = true
     try {
       watchValue.watcher = watch(watchValue.root, { recursive: watchValue.recursive }, (eventType, filename) => {
-        const changedPath = filename
-          ? path.resolve(watchValue.root, filename.toString())
-          : watchValue.root
+        const changedPath = filename ? path.resolve(watchValue.root, filename.toString()) : watchValue.root
         const relative = path.relative(watchValue.root, changedPath) || path.basename(changedPath)
         if (!matchesWatch(watchValue, relative)) return
         void lstat(changedPath).then(
@@ -644,11 +632,7 @@ export class AhpResourceAccess {
     return { channel }
   }
 
-  private queueWatchChange(
-    watchValue: ResourceWatch,
-    changedPath: string,
-    type: 'added' | 'updated' | 'deleted',
-  ): void {
+  private queueWatchChange(watchValue: ResourceWatch, changedPath: string, type: 'added' | 'updated' | 'deleted'): void {
     watchValue.pending.set(pathToFileURL(changedPath).href, type)
     if (watchValue.flushTimer) return
     watchValue.flushTimer = setTimeout(() => {
@@ -694,8 +678,7 @@ export class AhpResourceAccess {
     let changedPath: string
     try {
       const requested = path.resolve(requireFileUri(value))
-      changedPath = await realpath(requested).catch(async () =>
-        path.join(await nearestExistingParent(path.dirname(requested)), path.basename(requested)))
+      changedPath = await realpath(requested).catch(async () => path.join(await nearestExistingParent(path.dirname(requested)), path.basename(requested)))
     } catch {
       return
     }

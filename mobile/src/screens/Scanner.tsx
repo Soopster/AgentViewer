@@ -24,8 +24,12 @@ export function Scanner({ onLink, onClose }: { onLink: (link: string) => void; o
   const [found, setFound] = useState(false)
   const scanned = (text: string) => {
     if (found) return
-    try { parsePairingLink(text) } catch (reason) {
-      setProblem(/^(https?|brumby):/i.test(text) && reason instanceof Error && /HTTPS/.test(reason.message) ? reason.message : 'That is not a Brumby pairing code.')
+    try {
+      parsePairingLink(text)
+    } catch (reason) {
+      setProblem(
+        /^(https?|brumby):/i.test(text) && reason instanceof Error && /HTTPS/.test(reason.message) ? reason.message : 'That is not a Brumby pairing code.',
+      )
       return
     }
     setFound(true)
@@ -36,10 +40,22 @@ export function Scanner({ onLink, onClose }: { onLink: (link: string) => void; o
       <QrScanner active={!found} onScan={scanned} onState={setState} />
       <View layout={{ flex: 1, paddingTop: insets.top + 8, paddingHorizontal: 20, paddingBottom: insets.bottom + 16, justifyContent: 'space-between' }}>
         <GlassButton icon="close" label="Close" onPress={onClose} />
-        {state === 'scanning' ? <View layout={{ width: 250, height: 250, alignSelf: 'center', borderWidth: 3 }} style={{ borderColor: WHITE, cornerRadius: 36 }} /> : null}
+        {state === 'scanning' ? (
+          <View layout={{ width: 250, height: 250, alignSelf: 'center', borderWidth: 3 }} style={{ borderColor: WHITE, cornerRadius: 36 }} />
+        ) : null}
         <View layout={{ padding: 18, gap: 14 }} style={{ background: '#000000b8', cornerRadius: 26 }}>
-          <Text fontSize={16} fontWeight="medium" color={WHITE} textAlign="center">{(state === 'scanning' && problem) || HINT[state]}</Text>
-          {state === 'denied' ? <Button label="Open Settings" tone="primary" onPress={() => { Linking.openURL('app-settings:').catch(() => setProblem(null)) }} /> : null}
+          <Text fontSize={16} fontWeight="medium" color={WHITE} textAlign="center">
+            {(state === 'scanning' && problem) || HINT[state]}
+          </Text>
+          {state === 'denied' ? (
+            <Button
+              label="Open Settings"
+              tone="primary"
+              onPress={() => {
+                Linking.openURL('app-settings:').catch(() => setProblem(null))
+              }}
+            />
+          ) : null}
           {state === 'denied' || state === 'unavailable' ? <Button label="Paste a link" onPress={onClose} /> : null}
         </View>
       </View>

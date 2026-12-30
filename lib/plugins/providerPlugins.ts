@@ -19,7 +19,7 @@ export function providerPluginId(provider: string): string {
   return `${PREFIX}${provider}`
 }
 
-export const PROVIDER_PLUGINS: readonly ProviderPlugin[] = PROVIDER_IDS.map(providerId => ({
+export const PROVIDER_PLUGINS: readonly ProviderPlugin[] = PROVIDER_IDS.map((providerId) => ({
   id: providerPluginId(providerId),
   providerId,
   title: getProviderManifest(providerId).displayName,
@@ -27,7 +27,7 @@ export const PROVIDER_PLUGINS: readonly ProviderPlugin[] = PROVIDER_IDS.map(prov
 }))
 
 export function isProviderPluginId(id: string): boolean {
-  return PROVIDER_PLUGINS.some(plugin => plugin.id === id)
+  return PROVIDER_PLUGINS.some((plugin) => plugin.id === id)
 }
 
 export function isProviderEnabled(provider: string): boolean {
@@ -36,5 +36,5 @@ export function isProviderEnabled(provider: string): boolean {
 
 /** Settings that would leave no provider on are refused: the app would have nothing to open. */
 export function wouldDisableEveryProvider(disabled: ReadonlySet<string>): boolean {
-  return PROVIDER_PLUGINS.every(plugin => disabled.has(plugin.id))
+  return PROVIDER_PLUGINS.every((plugin) => disabled.has(plugin.id))
 }

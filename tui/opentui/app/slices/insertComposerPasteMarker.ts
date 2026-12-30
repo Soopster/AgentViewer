@@ -4,7 +4,7 @@ import { useDistinctState } from '../../useDistinctState'
 import type { RefObject } from 'react'
 import type { SetStateAction } from 'react'
 import type { Dispatch } from 'react'
-import React, { useRef,  } from 'react'
+import React, { useRef } from 'react'
 import { type TextareaRenderable } from '@opentui/core'
 import { useStableEvent } from '../../useStableEvent'
 import { type SendAttachment, type Session } from '../../../../lib/types'
@@ -25,7 +25,16 @@ export type UseInsertComposerPasteMarkerGroupContext = {
   setComposerPromptParts: React.Dispatch<React.SetStateAction<ComposerPromptPart[]>>
   showNotice: (tone: NoticeTone, text: string, durationMs?: number) => void
   composerDraft: string
-  prepareComposerSubmission: (visibleText: string, attachments: SendAttachment[], parts: ComposerPromptPart[]) => { visibleText: string; messageText: string; attachments: SendAttachment[]; promptParts: ({ id: string; kind: 'text'; marker: string; text: string; } | { id: string; kind: 'attachment'; marker: string; attachment: SendAttachment; })[]; }
+  prepareComposerSubmission: (
+    visibleText: string,
+    attachments: SendAttachment[],
+    parts: ComposerPromptPart[],
+  ) => {
+    visibleText: string
+    messageText: string
+    attachments: SendAttachment[]
+    promptParts: ({ id: string; kind: 'text'; marker: string; text: string } | { id: string; kind: 'attachment'; marker: string; attachment: SendAttachment })[]
+  }
   composerMentionAttachments: SendAttachment[]
   composerTargetSession: Session | null
   selectedSession: Session | null
@@ -33,30 +42,54 @@ export type UseInsertComposerPasteMarkerGroupContext = {
 
 export function useInsertComposerPasteMarkerGroup(ctx: UseInsertComposerPasteMarkerGroupContext) {
   const {
-    composerTextareaRef, ensureComposerPastePartTypeId, setComposerDraft,
-    composerDraftStorageKeyRef, writeWorkspaceDraft, setComposerHistoryOpen,
-    setComposerHistoryIndex, composerPromptParts, setComposerMentionAttachments,
-    setComposerPromptParts, showNotice, composerDraft, prepareComposerSubmission,
-    composerMentionAttachments, composerTargetSession, selectedSession,
+    composerTextareaRef,
+    ensureComposerPastePartTypeId,
+    setComposerDraft,
+    composerDraftStorageKeyRef,
+    writeWorkspaceDraft,
+    setComposerHistoryOpen,
+    setComposerHistoryIndex,
+    composerPromptParts,
+    setComposerMentionAttachments,
+    setComposerPromptParts,
+    showNotice,
+    composerDraft,
+    prepareComposerSubmission,
+    composerMentionAttachments,
+    composerTargetSession,
+    selectedSession,
   } = ctx
 
-  const insertComposerPasteMarker = useStableEvent((marker: string, partId: string) => runInsertComposerPasteMarker({
-    composerTextareaRef, ensureComposerPastePartTypeId, setComposerDraft,
-    composerDraftStorageKeyRef, writeWorkspaceDraft, setComposerHistoryOpen,
-    setComposerHistoryIndex,
-  }, marker, partId))
+  const insertComposerPasteMarker = useStableEvent((marker: string, partId: string) =>
+    runInsertComposerPasteMarker(
+      {
+        composerTextareaRef,
+        ensureComposerPastePartTypeId,
+        setComposerDraft,
+        composerDraftStorageKeyRef,
+        writeWorkspaceDraft,
+        setComposerHistoryOpen,
+        setComposerHistoryIndex,
+      },
+      marker,
+      partId,
+    ),
+  )
 
   const attachComposerAttachment = useStableEvent((attachment: SendAttachment, marker: string, noticeText: string) => {
     const id = attachment.id || `paste-${Date.now()}-${composerPromptParts.length}`
     const nextAttachment = { ...attachment, id, text: marker }
     insertComposerPasteMarker(marker, id)
     setComposerMentionAttachments((prev) => [...prev, nextAttachment])
-    setComposerPromptParts((prev) => [...prev, {
-      id,
-      kind: 'attachment',
-      marker,
-      attachment: nextAttachment,
-    }])
+    setComposerPromptParts((prev) => [
+      ...prev,
+      {
+        id,
+        kind: 'attachment',
+        marker,
+        attachment: nextAttachment,
+      },
+    ])
     showNotice('info', noticeText)
   })
 
@@ -64,31 +97,49 @@ export function useInsertComposerPasteMarkerGroup(ctx: UseInsertComposerPasteMar
     const visibleDraft = composerTextareaRef.current?.plainText ?? composerDraft
     const activeAttachments = prepareComposerSubmission(visibleDraft, composerMentionAttachments, composerPromptParts).attachments
     const marker = `[Image ${imageAttachmentCount(activeAttachments) + 1}]`
-    attachComposerAttachment({
-      id: `paste-${Date.now()}-${composerPromptParts.length}`,
-      type: 'blob',
-      mimeType: image.mimeType,
-      data: image.data,
-      displayName: image.displayName,
-    }, marker, `Attached ${image.displayName}`)
+    attachComposerAttachment(
+      {
+        id: `paste-${Date.now()}-${composerPromptParts.length}`,
+        type: 'blob',
+        mimeType: image.mimeType,
+        data: image.data,
+        displayName: image.displayName,
+      },
+      marker,
+      `Attached ${image.displayName}`,
+    )
   })
 
   const insertCompactPastedText = useStableEvent((text: string, marker: string) => {
     const id = `paste-text-${Date.now()}-${composerPromptParts.length}`
     insertComposerPasteMarker(marker, id)
-    setComposerPromptParts((prev) => [...prev, {
-      id,
-      kind: 'text',
-      marker,
-      text,
-    }])
+    setComposerPromptParts((prev) => [
+      ...prev,
+      {
+        id,
+        kind: 'text',
+        marker,
+        text,
+      },
+    ])
   })
 
-  const pasteFilePathToComposer = useStableEvent(async (text: string) => runPasteFilePathToComposer({
-    composerTargetSession, selectedSession, insertCompactPastedText, composerTextareaRef,
-    composerDraft, prepareComposerSubmission, composerMentionAttachments, composerPromptParts,
-    attachComposerAttachment,
-  }, text))
+  const pasteFilePathToComposer = useStableEvent(async (text: string) =>
+    runPasteFilePathToComposer(
+      {
+        composerTargetSession,
+        selectedSession,
+        insertCompactPastedText,
+        composerTextareaRef,
+        composerDraft,
+        prepareComposerSubmission,
+        composerMentionAttachments,
+        composerPromptParts,
+        attachComposerAttachment,
+      },
+      text,
+    ),
+  )
 
   const insertComposerTextAtCursor = useStableEvent((textToInsert: string) => {
     const renderable = composerTextareaRef.current
@@ -104,11 +155,17 @@ export function useInsertComposerPasteMarkerGroup(ctx: UseInsertComposerPasteMar
     setComposerHistoryIndex(0)
   })
 
-  const voiceStatusCell = useCell(''), setVoiceStatus = voiceStatusCell.set
+  const voiceStatusCell = useCell(''),
+    setVoiceStatus = voiceStatusCell.set
   const voiceJob = useRef<{ controller: AbortController; stop?: () => void } | null>(null)
 
   return {
-    attachComposerImage, insertCompactPastedText, pasteFilePathToComposer,
-    insertComposerTextAtCursor, voiceStatusCell, setVoiceStatus, voiceJob,
+    attachComposerImage,
+    insertCompactPastedText,
+    pasteFilePathToComposer,
+    insertComposerTextAtCursor,
+    voiceStatusCell,
+    setVoiceStatus,
+    voiceJob,
   }
 }

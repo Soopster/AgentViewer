@@ -21,18 +21,57 @@ function writeSession(configDir: string, cwd: string, padding: number): string {
   let parentUuid: string | null = null
   const row = (type: string, message: unknown, extra = {}) => {
     const uuid = randomUUID()
-    const line = JSON.stringify({ isSidechain: false, sessionId, cwd, userType: 'external', version: '2.1.0', parentUuid, type, uuid, timestamp: new Date(1_780_000_000_000 + lines.length * 1000).toISOString(), message, ...extra })
+    const line = JSON.stringify({
+      isSidechain: false,
+      sessionId,
+      cwd,
+      userType: 'external',
+      version: '2.1.0',
+      parentUuid,
+      type,
+      uuid,
+      timestamp: new Date(1_780_000_000_000 + lines.length * 1000).toISOString(),
+      message,
+      ...extra,
+    })
     parentUuid = uuid
     return line
   }
   const lines: string[] = []
   lines.push(row('user', { role: 'user', content: 'Fix it' }))
   lines.push(row('assistant', { id: 'm1', type: 'message', role: 'assistant', model: 'smoke', content: [{ type: 'text', text: 'Looking' }] }))
-  lines.push(row('assistant', { id: 'm2', type: 'message', role: 'assistant', model: 'smoke', content: [{ type: 'tool_use', id: 'fix', name: 'Bash', input: { command: 'python3 fix.py' } }] }))
-  lines.push(row('user', { role: 'user', content: [{ type: 'tool_result', tool_use_id: 'fix', content: 'done' }] }, {
-    toolUseResult: { stdout: 'done', stderr: '', bashEditDiff: { files: [{ filePath: `${cwd}/a.ts`, hunks: [{ oldStart: 1, newStart: 1, lines: ['-old', '+new'] }] }] } },
-  }))
-  while (lines.length < ROWS) lines.push(row('assistant', { id: `m${lines.length}`, type: 'message', role: 'assistant', model: 'smoke', content: [{ type: 'text', text: `Step ${lines.length}` }] }))
+  lines.push(
+    row('assistant', {
+      id: 'm2',
+      type: 'message',
+      role: 'assistant',
+      model: 'smoke',
+      content: [{ type: 'tool_use', id: 'fix', name: 'Bash', input: { command: 'python3 fix.py' } }],
+    }),
+  )
+  lines.push(
+    row(
+      'user',
+      { role: 'user', content: [{ type: 'tool_result', tool_use_id: 'fix', content: 'done' }] },
+      {
+        toolUseResult: {
+          stdout: 'done',
+          stderr: '',
+          bashEditDiff: { files: [{ filePath: `${cwd}/a.ts`, hunks: [{ oldStart: 1, newStart: 1, lines: ['-old', '+new'] }] }] },
+        },
+      },
+    ),
+  )
+  while (lines.length < ROWS)
+    lines.push(
+      row('assistant', {
+        id: `m${lines.length}`,
+        type: 'message',
+        role: 'assistant',
+        model: 'smoke',
+        content: [{ type: 'text', text: `Step ${lines.length}` }],
+      }),
+    )
   if (padding) lines.push(JSON.stringify({ type: 'file-history-snapshot', messageId: randomUUID(), snapshot: { pad: 'x'.repeat(padding) } }))
   const project = path.join(configDir, 'projects', cwd.replace(/[^a-zA-Z0-9]/g, '-'))
   mkdirSync(project, { recursive: true })
@@ -46,19 +85,28 @@ function makeLong(configDir: string, cwd: string, sessionId: string) {
   for (let i = 0; i < 40; i++) appendFileSync(path.join(configDir, 'projects', cwd.replace(/[^a-zA-Z0-9]/g, '-'), `${sessionId}.jsonl`), entry.repeat(10_000))
 }
 
-const withDiff = (messages: SessionMessage[]) => messages.flatMap((message, index) => {
-  const content = (message.message as ApiMessage).content
-  return Array.isArray(content) && content.some(block => (block as ToolResultBlock).fileChanges) ? [index] : []
-})
+const withDiff = (messages: SessionMessage[]) =>
+  messages.flatMap((message, index) => {
+    const content = (message.message as ApiMessage).content
+    return Array.isArray(content) && content.some((block) => (block as ToolResultBlock).fileChanges) ? [index] : []
+  })
 
 if (process.argv[2] !== 'child') {
   const directory = mkdtempSync(path.join(tmpdir(), 'diffs-follow-'))
   try {
     const config = path.join(directory, 'claude')
-    const ids = [writeSession(config, '/tmp/diffs-follow', 17_000_000), writeSession(config, '/tmp/diffs-follow', 17_000_000), writeSession(config, '/tmp/diffs-follow', 17_000_000), writeSession(config, '/tmp/diffs-follow', 0), writeSession(config, '/tmp/diffs-follow', 0)]
+    const ids = [
+      writeSession(config, '/tmp/diffs-follow', 17_000_000),
+      writeSession(config, '/tmp/diffs-follow', 17_000_000),
+      writeSession(config, '/tmp/diffs-follow', 17_000_000),
+      writeSession(config, '/tmp/diffs-follow', 0),
+      writeSession(config, '/tmp/diffs-follow', 0),
+    ]
     makeLong(config, '/tmp/diffs-follow', ids[4]!)
     const child = spawnSync(process.execPath, [fileURLToPath(import.meta.url), 'child', directory, ...ids], {
-      stdio: 'inherit', env: { ...process.env, CLAUDE_CONFIG_DIR: config }, timeout: 60_000,
+      stdio: 'inherit',
+      env: { ...process.env, CLAUDE_CONFIG_DIR: config },
+      timeout: 60_000,
     })
     assert.equal(child.status, 0, 'diffs follow smoke child failed')
     console.log('Diffs follow smoke passed')
@@ -76,23 +124,26 @@ if (process.argv[2] !== 'child') {
   type Frame = { offset: number; messages: SessionMessage[]; replace?: boolean; diffsFollow?: boolean }
   async function frames(sessionId: string, count: number | ((frame: Frame) => boolean)) {
     const abort = new AbortController()
-    const response = await GET(new Request('http://localhost/messages/events?provider=claude&tail=1', { signal: abort.signal }) as NextRequest,
-      { params: Promise.resolve({ sessionId }) })
+    const response = await GET(new Request('http://localhost/messages/events?provider=claude&tail=1', { signal: abort.signal }) as NextRequest, {
+      params: Promise.resolve({ sessionId }),
+    })
     const reader = response.body!.getReader()
     const decoder = new TextDecoder()
     const found: Frame[] = []
-    let text = '', finished = false
+    let text = '',
+      finished = false
     while (!finished) {
       const { value, done } = await reader.read()
       assert.ok(!done, 'the stream ended early')
       text += decoder.decode(value, { stream: true })
       const parts = text.split('\n\n')
       text = parts.pop()!
-      for (const part of parts) if (part.startsWith('event: messages')) {
-        const frame = JSON.parse(part.split('data: ')[1]!) as Frame
-        found.push(frame)
-        finished ||= typeof count === 'number' ? found.length >= count : count(frame)
-      }
+      for (const part of parts)
+        if (part.startsWith('event: messages')) {
+          const frame = JSON.parse(part.split('data: ')[1]!) as Frame
+          found.push(frame)
+          finished ||= typeof count === 'number' ? found.length >= count : count(frame)
+        }
     }
     abort.abort()
     await reader.cancel().catch(() => {})
@@ -117,8 +168,10 @@ if (process.argv[2] !== 'child') {
 
   // One that was only passed is shown from what was kept of it, and still gets its diffs.
   enablePreparedWindows('smoke')
-  const evict = () => { for (let i = 0; i < MAPPED_MESSAGE_CACHE_MAX; i++) writeMappedMessagesCache(`other-${i}`, '1', []) }
-  const passing = async () => (await listViewSessionMessageWindow(passed, { ...tail, diffsMayFollow: true }, 'claude'))
+  const evict = () => {
+    for (let i = 0; i < MAPPED_MESSAGE_CACHE_MAX; i++) writeMappedMessagesCache(`other-${i}`, '1', [])
+  }
+  const passing = async () => await listViewSessionMessageWindow(passed, { ...tail, diffsMayFollow: true }, 'claude')
   assert.deepEqual(withDiff((await frames(passed, 1))[0]!.messages), [])
   const before = await passing()
   evict()
@@ -138,19 +191,44 @@ if (process.argv[2] !== 'child') {
   // An agent at work in a long session: its diffs wait for the end of the turn, by when more rows
   // have followed than an ordinary read sends again. The reader still gets every one.
   const file = path.join(process.env.CLAUDE_CONFIG_DIR!, 'projects', '-tmp-diffs-follow', `${growing}.jsonl`)
-  let parentUuid = readFileSync(file, 'utf8').split('\n').slice(0, ROWS).map(line => JSON.parse(line).uuid).at(-1)
+  let parentUuid = readFileSync(file, 'utf8')
+    .split('\n')
+    .slice(0, ROWS)
+    .map((line) => JSON.parse(line).uuid)
+    .at(-1)
   const append = (type: string, message: unknown, extra = {}) => {
     const uuid = randomUUID()
-    appendFileSync(file, `${JSON.stringify({ isSidechain: false, sessionId: growing, cwd: '/tmp/diffs-follow', userType: 'external', version: '2.1.0', parentUuid, type, uuid, timestamp: new Date().toISOString(), message, ...extra })}\n`)
+    appendFileSync(
+      file,
+      `${JSON.stringify({ isSidechain: false, sessionId: growing, cwd: '/tmp/diffs-follow', userType: 'external', version: '2.1.0', parentUuid, type, uuid, timestamp: new Date().toISOString(), message, ...extra })}\n`,
+    )
     parentUuid = uuid
   }
   const call = (id: string) => {
-    append('assistant', { id: `m-${id}`, type: 'message', role: 'assistant', model: 'smoke', content: [{ type: 'tool_use', id, name: 'Bash', input: { command: 'python3 fix.py' } }] })
-    append('user', { role: 'user', content: [{ type: 'tool_result', tool_use_id: id, content: 'done' }] }, {
-      toolUseResult: { stdout: 'done', stderr: '', bashEditDiff: { files: [{ filePath: '/tmp/a.ts', hunks: [{ oldStart: 1, newStart: 1, lines: ['-old', '+new'] }] }] } } })
+    append('assistant', {
+      id: `m-${id}`,
+      type: 'message',
+      role: 'assistant',
+      model: 'smoke',
+      content: [{ type: 'tool_use', id, name: 'Bash', input: { command: 'python3 fix.py' } }],
+    })
+    append(
+      'user',
+      { role: 'user', content: [{ type: 'tool_result', tool_use_id: id, content: 'done' }] },
+      {
+        toolUseResult: {
+          stdout: 'done',
+          stderr: '',
+          bashEditDiff: { files: [{ filePath: '/tmp/a.ts', hunks: [{ oldStart: 1, newStart: 1, lines: ['-old', '+new'] }] }] },
+        },
+      },
+    )
   }
-  let rows: SessionMessage[] = [], step = 0, mostWaiting = 0, ended = 0
-  await frames(growing, frame => {
+  let rows: SessionMessage[] = [],
+    step = 0,
+    mostWaiting = 0,
+    ended = 0
+  await frames(growing, (frame) => {
     rows = [...rows.slice(0, frame.offset), ...frame.messages]
     mostWaiting = Math.max(mostWaiting, (rows.length - ROWS) / 2 + 1 - withDiff(rows).length)
     // Only once its own diffs are there: from then on a lookup has to wait.
@@ -158,7 +236,7 @@ if (process.argv[2] !== 'child') {
       for (let i = 0; i < 7; i++) call(`later-${step++}`)
       if (step === CALLS) append('assistant', { id: 'end', type: 'message', role: 'assistant', model: 'smoke', content: [{ type: 'text', text: 'Done' }] })
     }
-    return withDiff(rows).length === CALLS + 1 || rows.length > ROWS + CALLS * 2 && ++ended > 1
+    return withDiff(rows).length === CALLS + 1 || (rows.length > ROWS + CALLS * 2 && ++ended > 1)
   })
   assert.equal(rows.length, ROWS + CALLS * 2 + 1)
   assert.ok(mostWaiting * 2 > 20, 'the lookups did not wait, so this shows nothing')

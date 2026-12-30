@@ -12,10 +12,16 @@ const folder = realpathSync(mkdtempSync('/tmp/avh-'))
 const cfg = path.join(folder, 'config')
 const linked = path.join(folder, 'linked')
 const env = {
-  ...process.env, XDG_CONFIG_HOME: cfg, XDG_STATE_HOME: path.join(folder, 'state'),
-  XDG_DATA_HOME: path.join(folder, 'data'), XDG_CACHE_HOME: path.join(folder, 'cache'),
-  HERDR_CONFIG_PATH: path.join(cfg, 'herdr', 'config.toml'), HERDR_SOCKET_PATH: undefined, HERDR_CLIENT_SOCKET_PATH: undefined,
-  PATH: `${folder}:${process.env.PATH}`, BRUMBY_HERDR_ROOT: folder,
+  ...process.env,
+  XDG_CONFIG_HOME: cfg,
+  XDG_STATE_HOME: path.join(folder, 'state'),
+  XDG_DATA_HOME: path.join(folder, 'data'),
+  XDG_CACHE_HOME: path.join(folder, 'cache'),
+  HERDR_CONFIG_PATH: path.join(cfg, 'herdr', 'config.toml'),
+  HERDR_SOCKET_PATH: undefined,
+  HERDR_CLIENT_SOCKET_PATH: undefined,
+  PATH: `${folder}:${process.env.PATH}`,
+  BRUMBY_HERDR_ROOT: folder,
 }
 const receipt = path.join(folder, 'launcher-receipt')
 const servers: ChildProcess[] = []
@@ -35,7 +41,7 @@ async function until<T>(read: () => T | Promise<T>, description = 'Herdr operati
   for (let attempt = 0; attempt < 100; attempt += 1) {
     const result = await read()
     if (result) return result
-    await new Promise(resolve => setTimeout(resolve, 30))
+    await new Promise((resolve) => setTimeout(resolve, 30))
   }
   throw new Error(`${description} did not settle`)
 }
@@ -52,14 +58,26 @@ try {
     await until(() => herdr(name, 'status', 'server', '--json').running)
     const { root_pane } = herdr(name, 'workspace', 'create', '--cwd', name === 'alpha' ? folder : linked, '--label', `Worktree ${name}`)
     herdr(name, 'pane', 'report-agent', root_pane.pane_id, '--source', 'fixture', '--agent', 'codex', '--state', name === 'alpha' ? 'blocked' : 'idle')
-    herdr(name, 'pane', 'report-agent-session', root_pane.pane_id, '--source', 'herdr:codex', '--agent', 'codex',
-      '--agent-session-id', name === 'alpha' ? sessionId : secondSession, '--session-start-source', 'startup')
+    herdr(
+      name,
+      'pane',
+      'report-agent-session',
+      root_pane.pane_id,
+      '--source',
+      'herdr:codex',
+      '--agent',
+      'codex',
+      '--agent-session-id',
+      name === 'alpha' ? sessionId : secondSession,
+      '--session-start-source',
+      'startup',
+    )
   }
   Object.assign(process.env, { XDG_CONFIG_HOME: cfg, HERDR_CONFIG_PATH: env.HERDR_CONFIG_PATH })
   const cli = createHerdrCli()
   const sessions = await cli.sessions()
-  const alpha = sessions.find(session => session.name === 'alpha')!
-  const beta = sessions.find(session => session.name === 'beta')!
+  const alpha = sessions.find((session) => session.name === 'alpha')!
+  const beta = sessions.find((session) => session.name === 'beta')!
   assert.notEqual(alpha.endpoint, beta.endpoint)
   const [first] = await cli.agents(alpha.endpoint)
   const [second] = await cli.agents(beta.endpoint)
@@ -78,11 +96,11 @@ try {
   const overlay = await until(() => {
     const { panes } = herdr('alpha', 'pane', 'list')
     return panes.find((pane: { pane_id: string }) => pane.pane_id !== first.pane)
-  }, 'Native plugin overlay').catch(error => {
+  }, 'Native plugin overlay').catch((error) => {
     console.error(herdr('alpha', 'plugin', 'log', 'list', '--plugin', 'brumby.herdr'))
     throw error
   })
-  const launchedIntent = await until(() => existsSync(receipt) ? readFileSync(receipt, 'utf8').trim() : '', 'Native launcher receipt').catch(error => {
+  const launchedIntent = await until(() => (existsSync(receipt) ? readFileSync(receipt, 'utf8').trim() : ''), 'Native launcher receipt').catch((error) => {
     console.error(herdrText('alpha', 'pane', 'read', overlay.pane_id, '--format', 'text'))
     throw error
   })
@@ -106,16 +124,23 @@ try {
     },
     streamViewSessionTurn: async ({ sessionId }: { sessionId: string }) => {
       seenTurns.push(sessionId)
-      return new Promise(resolve => { leadRelease = () => resolve(new Response('')) })
+      return new Promise((resolve) => {
+        leadRelease = () => resolve(new Response(''))
+      })
     },
     readViewSessionRunning: () => ({ running: false, pendingPermissions: [] }),
   }))
   const { POST } = await import('../app/api/plugins/herdr/route')
   const { readPluginSettingsFile, writePluginSettingsFile } = await import('../lib/plugins/settingsFile')
   const { withPluginEnabled } = await import('../lib/plugins/enablement')
-  const post = (payload: unknown, url = 'http://localhost/api/plugins/herdr') => POST(new Request(url, {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload),
-  }))
+  const post = (payload: unknown, url = 'http://localhost/api/plugins/herdr') =>
+    POST(
+      new Request(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      }),
+    )
   assert.equal((await post({ action: 'sessions' })).status, 403)
   writePluginSettingsFile(withPluginEnabled(readPluginSettingsFile(), 'herdr', true))
   const repository = await post({ action: 'repository', target: second })
@@ -128,7 +153,9 @@ try {
   assert.equal(detail.conversations.length, 2)
   const conversation: HerdrConversation = detail.conversations.find((option: HerdrConversation) => option.providerInstanceId === 'work')
   const launch = {
-    target: first, conversation, requestId: crypto.randomUUID(),
+    target: first,
+    conversation,
+    requestId: crypto.randomUUID(),
     params: { provider: 'codex', providerInstanceId: 'work', baseCwd: folder, prompt: 'Create an isolated fixture team' },
   }
   assert.equal((await post({ action: 'launch', launch: { ...launch, params: { ...launch.params, baseCwd: checkout } } })).status, 409)
@@ -155,10 +182,16 @@ try {
   execFileSync('herdr', ['--session', 'beta', 'server', 'stop'], { env, stdio: 'pipe', timeout: 4000 })
   await assert.rejects(() => cli.agents(beta.endpoint), /Start the selected Herdr session/)
   assert.equal((await cli.agents(alpha.endpoint))[0].terminal, first.terminal)
-  console.log('Herdr companion smoke passed (live Herdr sockets, named sessions, native launcher, qualified discovery and Coordinator replay with a scripted provider)')
+  console.log(
+    'Herdr companion smoke passed (live Herdr sockets, named sessions, native launcher, qualified discovery and Coordinator replay with a scripted provider)',
+  )
 } finally {
   for (const name of ['alpha', 'beta']) {
-    try { execFileSync('herdr', ['--session', name, 'server', 'stop'], { env, stdio: 'ignore', timeout: 2500 }) } catch { /* fixture already stopped */ }
+    try {
+      execFileSync('herdr', ['--session', name, 'server', 'stop'], { env, stdio: 'ignore', timeout: 2500 })
+    } catch {
+      /* fixture already stopped */
+    }
   }
   for (const server of servers) server.kill()
   process.chdir(checkout)

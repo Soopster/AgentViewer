@@ -6,7 +6,10 @@ import path from 'node:path'
 // scope, and then every transcript opened stays reachable: 2GB of heap after this walk, against 250MB. Nothing on
 // screen shows it, and it has come back once.
 const run = spawnSync(process.execPath, [path.join(import.meta.dirname, 'inputPerf.tsx')], {
-  cwd: path.join(import.meta.dirname, '../..'), encoding: 'utf8', timeout: 110_000, maxBuffer: 64 * 1024 * 1024,
+  cwd: path.join(import.meta.dirname, '../..'),
+  encoding: 'utf8',
+  timeout: 110_000,
+  maxBuffer: 64 * 1024 * 1024,
   env: { ...process.env, INPUT_FIXTURE_DISTINCT: '1', INPUT_MEMORY: '1', INPUT_SCENARIO: 'sidebar-walk' },
 })
 const line = run.stdout?.match(/MEMORY (\{.*\})/)?.[1]

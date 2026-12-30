@@ -14,7 +14,12 @@ type WithNested = TuiTranscriptCard & { agentToolCards?: readonly TuiTranscriptC
 
 function turnTitle(card: TuiTranscriptCard): string {
   const text = card.lines.map((line) => line.text).find((value) => value.trim()) ?? 'prompt'
-  return text.replace(/^(prompt|you|user)\s*[:·-]?\s*/i, '').replace(/\s+/g, ' ').trim() || 'prompt'
+  return (
+    text
+      .replace(/^(prompt|you|user)\s*[:·-]?\s*/i, '')
+      .replace(/\s+/g, ' ')
+      .trim() || 'prompt'
+  )
 }
 
 /** One entry per prompt that was followed by edits, newest first. Edits before the first prompt belong to "earlier". */
@@ -48,7 +53,15 @@ export function touchedTurns(cards: readonly TuiTranscriptCard[]): TouchedTurn[]
 export function touchedRows(turns: readonly TouchedTurn[]): TouchedRow[] {
   return turns.flatMap((turn): TouchedRow[] => [
     { kind: 'turn', key: `turn:${turn.key}`, title: turn.title, fileCount: turn.files.length, added: turn.added, removed: turn.removed },
-    ...turn.files.map((file): TouchedRow => ({ kind: 'file', key: `file:${turn.key}:${file.path}`, path: file.path, added: file.added, removed: file.removed, surviving: file.surviving, edits: file.edits })),
+    ...turn.files.map((file): TouchedRow => ({
+      kind: 'file',
+      key: `file:${turn.key}:${file.path}`,
+      path: file.path,
+      added: file.added,
+      removed: file.removed,
+      surviving: file.surviving,
+      edits: file.edits,
+    })),
   ])
 }
 
@@ -71,7 +84,10 @@ export function touchedTurnsFromProvenance(edits: readonly PersistedFileEditReco
     const prompt = edit.prompt ? oneLine(edit.prompt) : ''
     const key = prompt || 'earlier'
     let turn = turns.get(key)
-    if (!turn) { turn = { title: prompt || 'earlier', at: edit.timestampMs ?? 0, files: new Map() }; turns.set(key, turn) }
+    if (!turn) {
+      turn = { title: prompt || 'earlier', at: edit.timestampMs ?? 0, files: new Map() }
+      turns.set(key, turn)
+    }
     const file = turn.files.get(edit.filePath) ?? { path: edit.filePath, added: 0, removed: 0, edits: 0, surviving: surviving.get(edit.filePath) }
     file.added += edit.addedLines.length
     file.edits = (file.edits ?? 0) + 1

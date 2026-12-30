@@ -42,9 +42,15 @@ export type PluginCommandModule = {
 }
 
 export function decodePluginCommandInput(value: unknown): PluginCommandInput | undefined {
-  const slash = (value && typeof value === 'object' ? value as { slash?: unknown } : {}).slash
+  const slash = (value && typeof value === 'object' ? (value as { slash?: unknown }) : {}).slash
   if (!slash || typeof slash !== 'object') return undefined
   const raw = slash as Record<string, unknown>
-  return typeof raw.name === 'string' && /^[a-z][a-z0-9-]*$/.test(raw.name) && typeof raw.arguments === 'string' && raw.arguments.length <= 80_000 && typeof raw.draft === 'string' && raw.draft.length <= 80_000
-    ? Object.freeze({ slash: Object.freeze({ name: raw.name, arguments: raw.arguments, draft: raw.draft }) }) : undefined
+  return typeof raw.name === 'string' &&
+    /^[a-z][a-z0-9-]*$/.test(raw.name) &&
+    typeof raw.arguments === 'string' &&
+    raw.arguments.length <= 80_000 &&
+    typeof raw.draft === 'string' &&
+    raw.draft.length <= 80_000
+    ? Object.freeze({ slash: Object.freeze({ name: raw.name, arguments: raw.arguments, draft: raw.draft }) })
+    : undefined
 }

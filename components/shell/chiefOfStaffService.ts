@@ -8,6 +8,14 @@ async function json<T>(response: Response): Promise<T> {
 
 export const webChiefOfStaff: PluginChiefOfStaffService = {
   read: async (cwd, signal) => json(await fetch(`/api/chief-of-staff?cwd=${encodeURIComponent(cwd)}`, { signal })),
-  start: async params => json(await fetch('/api/chief-of-staff', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(params) })),
-  saveRules: async (cwd, rules) => json(await fetch('/api/chief-of-staff', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'save-rules', cwd, rules }) })),
+  start: async (params) =>
+    json(await fetch('/api/chief-of-staff', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(params) })),
+  saveRules: async (cwd, rules) =>
+    json(
+      await fetch('/api/chief-of-staff', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'save-rules', cwd, rules }),
+      }),
+    ),
 }

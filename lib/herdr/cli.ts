@@ -7,13 +7,26 @@ import { herdrStates, type HerdrAgent, type HerdrTarget } from './types'
 
 const exec = promisify(execFile)
 const text = z.string()
-const sessionListing = z.object({ sessions: z.array(z.object({
-  name: text, default: z.boolean(), running: z.boolean(), socket_path: text,
-})) })
+const sessionListing = z.object({
+  sessions: z.array(
+    z.object({
+      name: text,
+      default: z.boolean(),
+      running: z.boolean(),
+      socket_path: text,
+    }),
+  ),
+})
 const identity = z.object({ pane_id: text, terminal_id: text })
 const agentSchema = identity.extend({
-  workspace_id: text, name: text.optional(), title: text.optional(), display_agent: text.optional(),
-  agent: text.optional(), cwd: text.optional(), foreground_cwd: text.optional(), agent_status: text,
+  workspace_id: text,
+  name: text.optional(),
+  title: text.optional(),
+  display_agent: text.optional(),
+  agent: text.optional(),
+  cwd: text.optional(),
+  foreground_cwd: text.optional(),
+  agent_status: text,
   agent_session: z.object({ kind: text, agent: text, value: text }).optional(),
 })
 type Agent = z.infer<typeof agentSchema>
@@ -42,35 +55,51 @@ export function createHerdrCli(binary = process.env.HERDR_BIN_PATH || 'herdr') {
       signal?.throwIfAborted()
       const failure = error as { code?: string; stdout?: string; stderr?: string }
       if (failure.code === 'ENOENT') throw new Error('Install Herdr 0.9.5 or later to connect.')
-      const json = [failure.stdout, failure.stderr].find(value => value?.trim().startsWith('{'))
+      const json = [failure.stdout, failure.stderr].find((value) => value?.trim().startsWith('{'))
       if (!json) throw new Error('Herdr did not respond. Check the selected session and Herdr version.')
       output = json
     }
     if (!output.trim()) throw new Error('Herdr returned an empty response.')
     const parsed = JSON.parse(output)
-    if (parsed.error) throw new Error(parsed.error.code === 'server_not_running' ? 'Start the selected Herdr session to connect.' : `Herdr request failed (${parsed.error.code ?? 'unknown error'}).`)
+    if (parsed.error)
+      throw new Error(
+        parsed.error.code === 'server_not_running'
+          ? 'Start the selected Herdr session to connect.'
+          : `Herdr request failed (${parsed.error.code ?? 'unknown error'}).`,
+      )
     return parsed.result ?? parsed
   }
 
   async function discover(signal?: AbortSignal) {
     const listing = sessionListing.parse(await call(['session', 'list', '--json'], undefined, signal))
-    return listing.sessions.filter(entry => isAbsolute(entry.socket_path)).map(entry => ({
-      endpoint: endpointId(entry.socket_path), name: entry.name, running: entry.running, socket: entry.socket_path,
-    }))
+    return listing.sessions
+      .filter((entry) => isAbsolute(entry.socket_path))
+      .map((entry) => ({
+        endpoint: endpointId(entry.socket_path),
+        name: entry.name,
+        running: entry.running,
+        socket: entry.socket_path,
+      }))
   }
   async function connection(endpoint: string, signal?: AbortSignal) {
-    const entry = (await discover(signal)).find(session => session.endpoint === endpoint)
+    const entry = (await discover(signal)).find((session) => session.endpoint === endpoint)
     if (!entry) throw new Error('The selected Herdr session is unavailable.')
     if (!entry.running) throw new Error('Start the selected Herdr session to connect.')
     return entry.socket
   }
   function mapAgent(endpoint: string, agent: Agent, workspace = agent.workspace_id): HerdrAgent {
     const cwd = agent.foreground_cwd ?? agent.cwd
-    const state = herdrStates.find(value => value === agent.agent_status) ?? 'unknown'
+    const state = herdrStates.find((value) => value === agent.agent_status) ?? 'unknown'
     return {
-      endpoint, pane: agent.pane_id, terminal: agent.terminal_id, workspace: terminalText(workspace), state,
+      endpoint,
+      pane: agent.pane_id,
+      terminal: agent.terminal_id,
+      workspace: terminalText(workspace),
+      state,
       title: terminalText(agent.name || agent.title || agent.display_agent || agent.agent || (cwd ? basename(cwd) : agent.pane_id)),
-      kind: agent.agent, cwd, session: agent.agent_session,
+      kind: agent.agent,
+      cwd,
+      session: agent.agent_session,
     }
   }
   async function resolve(target: HerdrTarget, socket: string, signal?: AbortSignal) {
@@ -85,11 +114,13 @@ export function createHerdrCli(binary = process.env.HERDR_BIN_PATH || 'herdr') {
     async agents(endpoint: string, signal?: AbortSignal) {
       const socket = await connection(endpoint, signal)
       const [agents, workspaces] = await Promise.all([
-        call(['agent', 'list'], socket, signal).then(value => z.object({ agents: z.array(agentSchema) }).parse(value).agents),
-        call(['workspace', 'list'], socket, signal).then(value => z.object({ workspaces: z.array(z.object({ workspace_id: text, label: text })) }).parse(value).workspaces),
+        call(['agent', 'list'], socket, signal).then((value) => z.object({ agents: z.array(agentSchema) }).parse(value).agents),
+        call(['workspace', 'list'], socket, signal).then(
+          (value) => z.object({ workspaces: z.array(z.object({ workspace_id: text, label: text })) }).parse(value).workspaces,
+        ),
       ])
-      const labels = new Map(workspaces.map(workspace => [workspace.workspace_id, workspace.label]))
-      return agents.map(agent => mapAgent(endpoint, agent, labels.get(agent.workspace_id)))
+      const labels = new Map(workspaces.map((workspace) => [workspace.workspace_id, workspace.label]))
+      return agents.map((agent) => mapAgent(endpoint, agent, labels.get(agent.workspace_id)))
     },
     async resolve(target: HerdrTarget, signal?: AbortSignal) {
       return resolve(target, await connection(target.endpoint, signal), signal)

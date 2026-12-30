@@ -4,20 +4,31 @@ import { existsSync } from 'node:fs'
 import { build } from 'esbuild'
 import { chromium } from 'playwright-core'
 
-const { outputFiles } = await build({ entryPoints: ['scripts/webSlashCommandsBrowserFixture.tsx'], bundle: true, write: false, platform: 'browser', jsx: 'automatic', logLevel: 'silent' })
+const { outputFiles } = await build({
+  entryPoints: ['scripts/webSlashCommandsBrowserFixture.tsx'],
+  bundle: true,
+  write: false,
+  platform: 'browser',
+  jsx: 'automatic',
+  logLevel: 'silent',
+})
 const chrome = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
-const browser = await chromium.launch({ headless: true, executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE ?? (existsSync(chrome) ? chrome : undefined) })
+const browser = await chromium.launch({
+  headless: true,
+  executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE ?? (existsSync(chrome) ? chrome : undefined),
+})
 try {
   const page = await browser.newPage()
-  await page.route('http://fixture.test/', route => route.fulfill({ contentType: 'text/html', body: '<!doctype html><div id="root"></div>' }))
+  await page.route('http://fixture.test/', (route) => route.fulfill({ contentType: 'text/html', body: '<!doctype html><div id="root"></div>' }))
   await page.goto('http://fixture.test/')
   await page.addScriptTag({ content: outputFiles[0].text })
-  const click = name => page.getByRole('button', { name, exact: true }).click()
-  const asked = count => page.waitForFunction(count => window.__requests.length === count, count).then(() => page.evaluate(() => window.__requests.at(-1).url))
+  const click = (name) => page.getByRole('button', { name, exact: true }).click()
+  const asked = (count) =>
+    page.waitForFunction((count) => window.__requests.length === count, count).then(() => page.evaluate(() => window.__requests.at(-1).url))
   const answer = (index, body, status) => page.evaluate(({ index, body, status }) => window.__requests[index].resolve(body, status), { index, body, status })
-  const shows = text => page.waitForFunction(text => document.querySelector('output').textContent === text, text)
-  const settle = () => page.evaluate(() => new Promise(resolve => setTimeout(resolve, 50)))
-  const list = (...names) => names.map(command => ({ command, description: '' }))
+  const shows = (text) => page.waitForFunction((text) => document.querySelector('output').textContent === text, text)
+  const settle = () => page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 50)))
+  const list = (...names) => names.map((command) => ({ command, description: '' }))
 
   await click('A')
   assert.match(await asked(1), /\/a\/commands\?provider=claude&known=1$/, 'opening a session asked for the whole list')

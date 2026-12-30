@@ -3,21 +3,14 @@
 // confirms no orphaned subprocess survives closeViewSession.
 import assert from 'node:assert/strict'
 import { execSync } from 'node:child_process'
-import {
-  closeViewSession,
-  createNewViewSession,
-  listViewSessionMessageWindow,
-  streamViewSessionTurn,
-} from '../lib/sessionBackend'
+import { closeViewSession, createNewViewSession, listViewSessionMessageWindow, streamViewSessionTurn } from '../lib/sessionBackend'
 
 function psCount(pattern: string): number {
   try {
     // Exclude this harness's own process tree — its argv contains the
     // provider id (e.g. "codex-acp") as a CLI arg, which self-matches a
     // naive pattern search and produces false-positive "orphan" counts.
-    const out = execSync(
-      `ps aux | grep -F '${pattern}' | grep -v grep | grep -v 'acpSessionBackendSmoke'`,
-    ).toString().trim()
+    const out = execSync(`ps aux | grep -F '${pattern}' | grep -v grep | grep -v 'acpSessionBackendSmoke'`).toString().trim()
     return out ? out.split('\n').length : 0
   } catch {
     return 0
@@ -61,21 +54,14 @@ async function runProviderSmoke(provider: 'claude-acp' | 'codex-acp'): Promise<v
     if (chunk.includes('acp_message')) sawAnyMessage = true
   })
 
-  await Promise.race([
-    readPromise,
-    new Promise((resolve) => setTimeout(resolve, 45_000)),
-  ])
+  await Promise.race([readPromise, new Promise((resolve) => setTimeout(resolve, 45_000))])
   controller.abort()
 
   assert.ok(sawTurnAccepted, `expected turn-accepted event, got: ${raw.slice(0, 500)}`)
   assert.ok(sawAnyMessage, `expected at least one acp_message event, got: ${raw.slice(0, 500)}`)
   console.log('turn streamed ok, sawAnyMessage =', sawAnyMessage)
 
-  const window = await listViewSessionMessageWindow(
-    created.sessionId,
-    { offset: 0, limit: 1000 },
-    provider,
-  )
+  const window = await listViewSessionMessageWindow(created.sessionId, { offset: 0, limit: 1000 }, provider)
   assert.ok(window.messages.length > 0, 'expected buffered messages via listViewSessionMessageWindow')
   console.log('message window length', window.messages.length)
 

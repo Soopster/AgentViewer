@@ -29,14 +29,38 @@ export function readCoordinatorCapabilities(provider: AgentProvider, cwd?: strin
     const adapter = await getSessionAdapter(provider)
     if (!adapter.readProviderModels) return { provider, providerInstanceId, instances, status: 'unsupported', models: [], checkedAt: new Date().toISOString() }
     const models = await withTimeout(adapter.readProviderModels(cwd), PROVIDER_MODEL_DISCOVERY_TIMEOUT_MS, `${provider} coordinator model discovery`)
-    return { provider, providerInstanceId, instances, status: models.length ? 'available' : 'unavailable', models, checkedAt: new Date().toISOString(), ...(!models.length ? { error: 'Provider returned no advertised models. Refresh after checking provider configuration.' } : {}) }
-  }).catch((): CoordinatorCapabilities => ({ provider, providerInstanceId, status: 'unavailable', models: [], checkedAt: new Date().toISOString(), error: 'Provider catalog is unavailable. Check provider configuration and refresh.' }))
-    .finally(() => { if (pending.get(key) === read) pending.delete(key) })
+    return {
+      provider,
+      providerInstanceId,
+      instances,
+      status: models.length ? 'available' : 'unavailable',
+      models,
+      checkedAt: new Date().toISOString(),
+      ...(!models.length ? { error: 'Provider returned no advertised models. Refresh after checking provider configuration.' } : {}),
+    }
+  })
+    .catch((): CoordinatorCapabilities => ({
+      provider,
+      providerInstanceId,
+      status: 'unavailable',
+      models: [],
+      checkedAt: new Date().toISOString(),
+      error: 'Provider catalog is unavailable. Check provider configuration and refresh.',
+    }))
+    .finally(() => {
+      if (pending.get(key) === read) pending.delete(key)
+    })
   pending.set(key, read)
   return read
 }
 
-export async function validateCoordinatorSelection(provider: AgentProvider, cwd: string, model?: string, effort?: string, providerInstanceId?: string): Promise<void> {
+export async function validateCoordinatorSelection(
+  provider: AgentProvider,
+  cwd: string,
+  model?: string,
+  effort?: string,
+  providerInstanceId?: string,
+): Promise<void> {
   if (!model && !effort) return
   const catalog = await readCoordinatorCapabilities(provider, cwd, providerInstanceId)
   // Some providers lack a read-only catalog (Pi/ACP). Their own dispatcher
@@ -44,18 +68,22 @@ export async function validateCoordinatorSelection(provider: AgentProvider, cwd:
   // would make capability discovery a mutation.
   if (catalog.status === 'unsupported') return
   if (catalog.status !== 'available') throw new Error(catalog.error)
-  const selected = model ? catalog.models.find(entry => entry.value === model) : undefined
+  const selected = model ? catalog.models.find((entry) => entry.value === model) : undefined
   if (model && !selected) throw new Error(`Model ${model} is not advertised by ${provider}. Refresh the Coordinator model catalog.`)
   if (!effort) return
   const candidates = selected ? [selected] : catalog.models
-  if (candidates.every(entry => entry.supportsEffort === false || (entry.supportedEffortLevels && !entry.supportedEffortLevels.some(level => level === effort)))) {
+  if (
+    candidates.every(
+      (entry) => entry.supportsEffort === false || (entry.supportedEffortLevels && !entry.supportedEffortLevels.some((level) => level === effort)),
+    )
+  ) {
     throw new Error(`Effort ${effort} is not advertised for ${model ?? provider}. Refresh the Coordinator model catalog.`)
   }
 }
 
 /** Public configuration metadata only; never include environment or executable. */
 export async function readCoordinatorProviderInstances() {
-  return (await listProviderInstanceSummaries()).filter(instance => isCoordinatorProvider(instance.provider))
+  return (await listProviderInstanceSummaries()).filter((instance) => isCoordinatorProvider(instance.provider))
 }
 
 /**
@@ -65,7 +93,7 @@ export async function readCoordinatorProviderInstances() {
  */
 export async function readCoordinatorStaffing(): Promise<CoordinatorStaffingChoice[]> {
   return (await listProviderInstances())
-    .filter(instance => isCoordinatorProvider(instance.provider))
-    .filter(instance => instance.provider !== 'acp' || Boolean(instance.executable || (instance.isDefault && process.env[CUSTOM_ACP_COMMAND_ENV]?.trim())))
-    .map(instance => ({ provider: instance.provider, providerInstanceId: instance.id, label: instance.displayName, isDefault: instance.isDefault }))
+    .filter((instance) => isCoordinatorProvider(instance.provider))
+    .filter((instance) => instance.provider !== 'acp' || Boolean(instance.executable || (instance.isDefault && process.env[CUSTOM_ACP_COMMAND_ENV]?.trim())))
+    .map((instance) => ({ provider: instance.provider, providerInstanceId: instance.id, label: instance.displayName, isDefault: instance.isDefault }))
 }

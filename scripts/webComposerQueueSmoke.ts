@@ -1,20 +1,11 @@
 import assert from 'node:assert/strict'
 
-import {
-  WebComposerQueueStore,
-  type WebComposerQueueAsyncStore,
-  type WebComposerQueueExclusive,
-  type WebComposerQueueSnapshot,
-} from '../lib/webComposerQueue'
+import { WebComposerQueueStore, type WebComposerQueueAsyncStore, type WebComposerQueueExclusive, type WebComposerQueueSnapshot } from '../lib/webComposerQueue'
 
 type Entry = { id: string; text: string; large?: boolean }
 
-const isEntry = (value: unknown): value is Entry => Boolean(
-  value
-  && typeof value === 'object'
-  && typeof (value as Partial<Entry>).id === 'string'
-  && typeof (value as Partial<Entry>).text === 'string',
-)
+const isEntry = (value: unknown): value is Entry =>
+  Boolean(value && typeof value === 'object' && typeof (value as Partial<Entry>).id === 'string' && typeof (value as Partial<Entry>).text === 'string')
 
 class MemoryStorage {
   readonly values = new Map<string, string>()
@@ -55,7 +46,9 @@ function sharedExclusive(): WebComposerQueueExclusive {
   return async (name, task) => {
     const previous = tails.get(name) ?? Promise.resolve()
     let release!: () => void
-    const current = new Promise<void>((resolve) => { release = resolve })
+    const current = new Promise<void>((resolve) => {
+      release = resolve
+    })
     const tail = previous.then(() => current)
     tails.set(name, tail)
     await previous
@@ -141,7 +134,10 @@ const delayedStore = new WebComposerQueueStore<Entry>({
   getEntryId: (entry) => entry.id,
   localStorage: new MemoryStorage(),
   asyncStore: {
-    read: () => new Promise((resolve) => { releaseStaleRead = resolve }),
+    read: () =>
+      new Promise((resolve) => {
+        releaseStaleRead = resolve
+      }),
     write: async () => {},
   },
   now: () => now + 10,
@@ -159,8 +155,12 @@ const failedStore = new WebComposerQueueStore<Entry>({
   getEntryId: (entry) => entry.id,
   localStorage: quotaStorage,
   asyncStore: {
-    read: async () => { throw new Error('unavailable') },
-    write: async () => { throw new Error('unavailable') },
+    read: async () => {
+      throw new Error('unavailable')
+    },
+    write: async () => {
+      throw new Error('unavailable')
+    },
   },
   now: () => now,
   origin: 'smoke-failed',
@@ -224,10 +224,7 @@ const tabB = new WebComposerQueueStore<Entry>({
 })
 tabA.hydrateSync()
 tabB.hydrateSync()
-const claims = await Promise.all([
-  tabA.claim('codex:shared-session', 'shared-first'),
-  tabB.claim('codex:shared-session', 'shared-first'),
-])
+const claims = await Promise.all([tabA.claim('codex:shared-session', 'shared-first'), tabB.claim('codex:shared-session', 'shared-first')])
 assert.equal(claims.filter((claim) => claim.claimed).length, 1, 'two tabs must produce exactly one queue consumer')
 assert.deepEqual(sharedAsync.read()?.entries, [queuedForTwoTabs[1]])
 assert.deepEqual(claims.find((claim) => !claim.claimed)?.entries, [queuedForTwoTabs[1]])

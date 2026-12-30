@@ -25,26 +25,29 @@ export type UseThemeGroupContext = {
 }
 
 export function useThemeGroup(ctx: UseThemeGroupContext) {
-  const {
-    themeMode, terminalPaletteEpoch, renderer, density, focusMode, fullscreenMode, railVisible,
-    focusedPane, selectedSessionKey, sessions,
-  } = ctx
+  const { themeMode, terminalPaletteEpoch, renderer, density, focusMode, fullscreenMode, railVisible, focusedPane, selectedSessionKey, sessions } = ctx
 
   // The epoch is what changes the terminal theme's colours.
   const palette = useMemo(() => getThemePalette(themeMode), [themeMode, terminalPaletteEpoch])
-  const proseTheme = useMemo(() => ctx.neutralEmphasis
-    ? { ...palette, markdownStrong: palette.text, markdownCode: palette.cyan, markdownHeading: palette.text }
-    : ctx.terminalText ? { ...palette, markdownStrong: palette.amber, markdownCode: palette.violet, markdownHeading: palette.cyan } : palette, [palette, ctx.terminalText, ctx.neutralEmphasis])
-  const theme = useMemo(() => ctx.terminalCode ? { ...proseTheme, codeKeyword: palette.green, codeString: palette.amber, codeNumber: palette.cyan } : proseTheme, [proseTheme, palette, ctx.terminalCode])
+  const proseTheme = useMemo(
+    () =>
+      ctx.neutralEmphasis
+        ? { ...palette, markdownStrong: palette.text, markdownCode: palette.cyan, markdownHeading: palette.text }
+        : ctx.terminalText
+          ? { ...palette, markdownStrong: palette.amber, markdownCode: palette.violet, markdownHeading: palette.cyan }
+          : palette,
+    [palette, ctx.terminalText, ctx.neutralEmphasis],
+  )
+  const theme = useMemo(
+    () => (ctx.terminalCode ? { ...proseTheme, codeKeyword: palette.green, codeString: palette.amber, codeNumber: palette.cyan } : proseTheme),
+    [proseTheme, palette, ctx.terminalCode],
+  )
   const composerSyntaxStyle = useMemo(() => buildComposerSyntaxStyle(theme, renderer.nativeScene), [theme, renderer])
   const densityState = useMemo(() => densityConfig(density), [density])
   const presentationFocusMode = focusMode || fullscreenMode
   const showRail = railVisible && !fullscreenMode
   const effectiveFocus: PaneFocus = showRail ? focusedPane : 'messages'
-  const selectedIndex = useMemo(
-    () => resolveSelectedSessionIndex(selectedSessionKey, sessions, sessionKey),
-    [selectedSessionKey, sessions],
-  )
+  const selectedIndex = useMemo(() => resolveSelectedSessionIndex(selectedSessionKey, sessions, sessionKey), [selectedSessionKey, sessions])
   // Latest sessions list keyed for ref-time lookups. refreshSelectedSessionDetail
   // receives identity-stable SKELETON sessions ({sessionId, provider} — see
   // selectedSessionTarget), so it must resolve list-level metadata like
@@ -54,7 +57,13 @@ export function useThemeGroup(ctx: UseThemeGroupContext) {
   const sessionsByKeyRef = useRef(new Map<string, Session>())
 
   return {
-    theme, composerSyntaxStyle, densityState, presentationFocusMode, showRail, effectiveFocus,
-    selectedIndex, sessionsByKeyRef,
+    theme,
+    composerSyntaxStyle,
+    densityState,
+    presentationFocusMode,
+    showRail,
+    effectiveFocus,
+    selectedIndex,
+    sessionsByKeyRef,
   }
 }

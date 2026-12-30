@@ -14,14 +14,16 @@ export function buildGitFileTree(entries: GitStatusEntry[], expandedDirs: Set<st
 // Sorting and path splitting depend only on status, not on which folders
 // are open. Reuse that structure for cursor follow and directory toggles.
 export function prepareGitFileTree(entries: GitStatusEntry[]) {
-
   // Use @pierre/trees for correct tree-aware sorting (dirs before files per level,
   // consistent with the web GitPopover). Map from path → sort index.
   const filePaths = entries.map((e) => e.path)
   const sortedFilePaths = filePaths.length ? sortTreePaths(filePaths) : []
 
   // Build the nested dir/file structure in sorted order.
-  interface DirData { subdirs: Map<string, DirData>; files: GitStatusEntry[] }
+  interface DirData {
+    subdirs: Map<string, DirData>
+    files: GitStatusEntry[]
+  }
   const root: DirData = { subdirs: new Map(), files: [] }
   const entryByPath = new Map(entries.map((e) => [e.path, e]))
 
@@ -37,7 +39,6 @@ export function prepareGitFileTree(entries: GitStatusEntry[]) {
     }
     cur.files.push(entry)
   }
-
 
   // Walk a chain of single-subdir/no-file dirs, collecting paths for display flattening.
   // e.g. tui/ → opentui/ (no files, one subdir) → returns chainPath='tui/opentui', chainDir=opentui's DirData

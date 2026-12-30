@@ -39,15 +39,17 @@ export function buildDiffProgress(rows: readonly ReviewRow[], filePaths?: readon
     if (!path) continue
     if (row.tone === 'file') {
       const marker = { index, path, text: row.text ?? path, kind: 'file' as const }
-      markers.push(marker); fileMarkers.push(marker)
+      markers.push(marker)
+      fileMarkers.push(marker)
     } else if (row.tone === 'hunk') {
       const marker = { index, path, text: row.text ?? '', kind: 'hunk' as const }
       markers.push(marker)
       const hunks = hunksByFile.get(path) ?? []
-      hunks.push(marker); hunksByFile.set(path, hunks)
+      hunks.push(marker)
+      hunksByFile.set(path, hunks)
     }
   }
-  const uniquePaths = filePaths?.length ? [...new Set(filePaths)] : [...new Set(fileMarkers.map(marker => marker.path))]
+  const uniquePaths = filePaths?.length ? [...new Set(filePaths)] : [...new Set(fileMarkers.map((marker) => marker.path))]
   const indexByPath = new Map(uniquePaths.map((path, index) => [path, index] as const))
   return (index: number) => {
     const file = lastMarker(fileMarkers, index)

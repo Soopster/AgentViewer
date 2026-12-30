@@ -28,14 +28,22 @@ function FilesSurface({ services, theme, syntaxStyle, width, height, placement, 
       // Choosing a folder for the host is all a picker does: no break-out, no editing.
       onDetach={picker ? undefined : detach}
       onSelectDirectory={picker?.choose}
-      onEditPath={picker || !openFile ? undefined : (path) => {
-        // A full-screen overlay would hide the editor it opens.
-        if (placement === 'overlay') close()
-        openFile.open(path)
-      }}
-      onInsertPath={picker || !composer?.insertText ? undefined : (path) => {
-        composer.insertText!(`@${path} `)
-      }}
+      onEditPath={
+        picker || !openFile
+          ? undefined
+          : (path) => {
+              // A full-screen overlay would hide the editor it opens.
+              if (placement === 'overlay') close()
+              openFile.open(path)
+            }
+      }
+      onInsertPath={
+        picker || !composer?.insertText
+          ? undefined
+          : (path) => {
+              composer.insertText!(`@${path} `)
+            }
+      }
     />
   )
 }

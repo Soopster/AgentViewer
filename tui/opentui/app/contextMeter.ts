@@ -18,12 +18,7 @@ function renderContextBar(totalTokens: number, maxTokens: number, percentage: nu
 // Segmented context gauge: the filled portion takes the threshold color (green →
 // amber → red), the track stays dim, and the numbers read muted — so context
 // pressure registers as a glanceable color, not a number you have to parse.
-export function contextBarSegments(
-  totalTokens: number,
-  maxTokens: number,
-  percentage: number,
-  theme: TuiThemePalette,
-  barWidth = 18): InlineTextSegment[] {
+export function contextBarSegments(totalTokens: number, maxTokens: number, percentage: number, theme: TuiThemePalette, barWidth = 18): InlineTextSegment[] {
   const pct = Math.max(0, Math.min(100, Math.round(percentage)))
   const filled = Math.round((pct / 100) * barWidth)
   const fillColor = contextBarColor(pct, theme)
@@ -55,13 +50,9 @@ export function formatLiveOutputTokens(n: number): string {
   return String(n)
 }
 export function formatTuiComposerIdleHint(baseHint: string, historyCount: number): string {
-  const cleaned = baseHint
-    .replace(/\s*·\s*(?:↑↓|⌃P\/⌃N|\^P\/\^N|\^R|⌃R)\s+(?:search\s+)?history(?:\s*\(\d+\))?/g, '')
-    .trim()
+  const cleaned = baseHint.replace(/\s*·\s*(?:↑↓|⌃P\/⌃N|\^P\/\^N|\^R|⌃R)\s+(?:search\s+)?history(?:\s*\(\d+\))?/g, '').trim()
   const withSettings = cleaned.replace('⏎ send', '⏎ send · ⌥M settings')
-  const historyHint = historyCount > 0
-    ? `⌃P/⌃N history (${historyCount})`
-    : '⌃P/⌃N history'
+  const historyHint = historyCount > 0 ? `⌃P/⌃N history (${historyCount})` : '⌃P/⌃N history'
   return `${withSettings} · ${historyHint}`
 }
 // Columns the composer dock's bottom border keeps for its own stats when it

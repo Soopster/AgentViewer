@@ -16,9 +16,7 @@ export type UseFloatingItemGroupContext = {
 }
 
 export function useFloatingItemGroup(ctx: UseFloatingItemGroupContext) {
-  const {
-    floatingKey, windowItemFor, liveWindowStacks, windowItems, splitPinnedKeys, selectedSessionKey,
-  } = ctx
+  const { floatingKey, windowItemFor, liveWindowStacks, windowItems, splitPinnedKeys, selectedSessionKey } = ctx
 
   const floatingItem: WindowItem | null = floatingKey ? windowItemFor(floatingKey) : null
   const windowStackFor = (key: string) => stackOf(liveWindowStacks, key)
@@ -35,11 +33,19 @@ export function useFloatingItemGroup(ctx: UseFloatingItemGroupContext) {
   // pipeline (card window, view modes, every reader key); the rest are drawn
   // as panes. Selection follows focus, so that is the window in use.
   const lastFocusedSplitPaneRef = useRef(0)
-  const selectedWindowIndex = floatingItem?.kind === 'session' && sessionKey(floatingItem.session) === selectedSessionKey ? FLOATING_PANE_INDEX
-    : windowItems.findIndex(item => item.kind === 'session' && sessionKey(item.session) === selectedSessionKey)
+  const selectedWindowIndex =
+    floatingItem?.kind === 'session' && sessionKey(floatingItem.session) === selectedSessionKey
+      ? FLOATING_PANE_INDEX
+      : windowItems.findIndex((item) => item.kind === 'session' && sessionKey(item.session) === selectedSessionKey)
 
   return {
-    floatingItem, windowStackFor, windowItemKey, pinIndexOfWindow, splitPaneSessions,
-    visibleWindowSurfaces, lastFocusedSplitPaneRef, selectedWindowIndex,
+    floatingItem,
+    windowStackFor,
+    windowItemKey,
+    pinIndexOfWindow,
+    splitPaneSessions,
+    visibleWindowSurfaces,
+    lastFocusedSplitPaneRef,
+    selectedWindowIndex,
   }
 }

@@ -40,11 +40,7 @@ assert.equal(
 )
 
 const anchor = findTimelineScrollAnchor(rows, layout, layout.tops[7] + 12)
-assert.deepEqual(
-  anchor,
-  { index: 7, key: 'row-7', offset: 12 },
-  'anchor should identify the row occupying scrollTop and preserve its in-row offset',
-)
+assert.deepEqual(anchor, { index: 7, key: 'row-7', offset: 12 }, 'anchor should identify the row occupying scrollTop and preserve its in-row offset')
 
 const changes = [
   { index: 1, previousHeight: 100, nextHeight: 180 },
@@ -52,11 +48,7 @@ const changes = [
   { index: 10, previousHeight: 125, nextHeight: 20 },
 ]
 
-assert.equal(
-  computeTimelineScrollCompensation(changes, anchor),
-  80,
-  'only changes strictly above the anchor row should compensate scrollTop',
-)
+assert.equal(computeTimelineScrollCompensation(changes, anchor), 80, 'only changes strictly above the anchor row should compensate scrollTop')
 
 const virtualWindow = getVirtualTimelineWindow({
   layout,
@@ -116,22 +108,52 @@ assert.equal(scrollTopBeforeClamp({ scrollTop: 700, scrollHeight: 1500, clientHe
 
 // The rows changed: a, above the reader, grew without being mounted; b is at the top edge.
 {
-  const layoutOf = (...sizes) => buildTimelineRowLayout(sizes.map(([key, height]) => ({ key, height })), new Map(), row => row.height)
-  const before = [['a', 100], ['b', 300], ['c', 200], ['d', 900]]
+  const layoutOf = (...sizes) =>
+    buildTimelineRowLayout(
+      sizes.map(([key, height]) => ({ key, height })),
+      new Map(),
+      (row) => row.height,
+    )
+  const before = [
+    ['a', 100],
+    ['b', 300],
+    ['c', 200],
+    ['d', 900],
+  ]
   const shown = { rows: before.map(([key]) => ({ key })), layout: layoutOf(...before) }
   const view = { top: 250, height: 600 }
   const after = layoutOf(['a', 700], ['b', 300], ['c', 200], ['d', 900])
   let names = []
   const place = (layout, changed) => {
-    const anchor = heldTimelineScrollAnchor(shown, layout, view, changed, index => names.at(index))
+    const anchor = heldTimelineScrollAnchor(shown, layout, view, changed, (index) => names.at(index))
     return anchor && [anchor.key, layout.tops[anchor.index] + anchor.offset]
   }
-  assert.deepEqual(place(after, () => false), ['b', 850], 'the row being read moved')
-  assert.deepEqual(place(after, row => row.key === 'b'), ['c', 850], 'a row about to grow across the edge would push the rest down')
-  assert.deepEqual(place(layoutOf(['a', 700], ['c', 200], ['d', 900]), () => false), ['c', 550], 'a merged row left nothing to hold')
+  assert.deepEqual(
+    place(after, () => false),
+    ['b', 850],
+    'the row being read moved',
+  )
+  assert.deepEqual(
+    place(after, (row) => row.key === 'b'),
+    ['c', 850],
+    'a row about to grow across the edge would push the rest down',
+  )
+  assert.deepEqual(
+    place(layoutOf(['a', 700], ['c', 200], ['d', 900]), () => false),
+    ['c', 550],
+    'a merged row left nothing to hold',
+  )
   names = ['a', 'n', 'm', 'c']
-  assert.deepEqual(place(layoutOf(['a', 700], ['n', 400], ['m', 400], ['c', 200]), () => false), ['n', 700], 'what took the place of the row at the edge was passed over')
-  assert.equal(place(layoutOf(['x', 100]), () => false), null, 'another transcript was scrolled to')
+  assert.deepEqual(
+    place(layoutOf(['a', 700], ['n', 400], ['m', 400], ['c', 200]), () => false),
+    ['n', 700],
+    'what took the place of the row at the edge was passed over',
+  )
+  assert.equal(
+    place(layoutOf(['x', 100]), () => false),
+    null,
+    'another transcript was scrolled to',
+  )
 }
 
 console.log('timeline virtualizer checks passed')

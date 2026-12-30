@@ -24,14 +24,17 @@ export const AGENT_BLAME_SETUPS: readonly AgentBlameSetup[] = [
     file: 'init.lua',
     snippet: [
       "vim.lsp.config('agent_blame', {",
-      `  cmd = { ${COMMAND.map(part => `'${part}'`).join(', ')} },`,
+      `  cmd = { ${COMMAND.map((part) => `'${part}'`).join(', ')} },`,
       "  root_markers = { '.git' },",
       '})',
       "vim.lsp.enable('agent_blame')",
       '-- Code lenses: refresh them as you move between buffers.',
       "vim.api.nvim_create_autocmd({ 'BufEnter', 'BufWritePost' }, { callback = function() vim.lsp.codelens.refresh({ bufnr = 0 }) end })",
     ].join('\n'),
-    notes: ['K shows the hover; lenses appear above each run of agent-written lines.', 'With no filetypes listed it attaches to every buffer in a git repository.'],
+    notes: [
+      'K shows the hover; lenses appear above each run of agent-written lines.',
+      'With no filetypes listed it attaches to every buffer in a git repository.',
+    ],
   },
   {
     id: 'helix',
@@ -46,7 +49,10 @@ export const AGENT_BLAME_SETUPS: readonly AgentBlameSetup[] = [
       'name = "typescript"',
       'language-servers = ["typescript-language-server", "agent-blame"]',
     ].join('\n'),
-    notes: ['Add "agent-blame" to each language you want it in, after that language\'s own server.', 'Helix shows hovers from every server; it has no code lenses.'],
+    notes: [
+      'Add "agent-blame" to each language you want it in, after that language\'s own server.',
+      'Helix shows hovers from every server; it has no code lenses.',
+    ],
   },
   {
     id: 'sublime',
@@ -57,7 +63,7 @@ export const AGENT_BLAME_SETUPS: readonly AgentBlameSetup[] = [
       '  "clients": {',
       '    "agent-blame": {',
       '      "enabled": true,',
-      `      "command": [${COMMAND.map(part => `"${part}"`).join(', ')}],`,
+      `      "command": [${COMMAND.map((part) => `"${part}"`).join(', ')}],`,
       '      "selector": "source | text.html.markdown"',
       '    }',
       '  }',
@@ -69,11 +75,7 @@ export const AGENT_BLAME_SETUPS: readonly AgentBlameSetup[] = [
     id: 'jetbrains',
     editor: 'JetBrains IDEs (LSP4IJ plugin)',
     file: 'Settings → Languages & Frameworks → Language Servers → +',
-    snippet: [
-      'Name:     Agent blame',
-      `Command:  ${COMMAND.join(' ')}`,
-      'Mappings: File name patterns → *',
-    ].join('\n'),
+    snippet: ['Name:     Agent blame', `Command:  ${COMMAND.join(' ')}`, 'Mappings: File name patterns → *'].join('\n'),
     notes: ['Needs the free LSP4IJ plugin from the Marketplace.', 'Hovers and code lenses both show.'],
   },
   {
@@ -82,9 +84,9 @@ export const AGENT_BLAME_SETUPS: readonly AgentBlameSetup[] = [
     file: 'a terminal',
     snippet: ['npx -y @soopster/brumby lsp install code', '# or: … lsp install cursor   … lsp install windsurf'].join('\n'),
     notes: [
-      'Installs the Agent blame extension with the editor\'s own command-line tool, then reload the window.',
+      "Installs the Agent blame extension with the editor's own command-line tool, then reload the window.",
       'Hovers and code lenses both show. Settings are under "Agent blame".',
-      'Without the editor\'s CLI, `… lsp install vsix` writes the .vsix to install from the Extensions view.',
+      "Without the editor's CLI, `… lsp install vsix` writes the .vsix to install from the Extensions view.",
     ],
   },
 ]

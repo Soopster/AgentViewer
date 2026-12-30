@@ -6,16 +6,16 @@ import { rawDocument, type RawDocument } from './rawTranscript'
 
 // Root and split readers reconcile the same live turn. Let the lookup go
 // when the last live overlay settles, even if the transcript stays open.
-const indexes = new WeakMap<ThreadDocument, {
-  raw: WeakRef<RawDocument>
-  baseline?: number | null
-  index: WeakRef<ComposerHistory>
-}>()
+const indexes = new WeakMap<
+  ThreadDocument,
+  {
+    raw: WeakRef<RawDocument>
+    baseline?: number | null
+    index: WeakRef<ComposerHistory>
+  }
+>()
 
-export function getComposerHistoryIndex(
-  detail: { rawMessages: SessionMessage[]; threadedMessages: ThreadedMessage[] },
-  baseline?: number | null,
-) {
+export function getComposerHistoryIndex(detail: { rawMessages: SessionMessage[]; threadedMessages: ThreadedMessage[] }, baseline?: number | null) {
   const thread = threadDocument(detail)
   const source = rawDocument(detail)
   const cached = indexes.get(thread)
@@ -45,6 +45,6 @@ function pagedHistory(thread: ThreadDocument, recent: Set<string>): ComposerHist
   }
   return {
     lookup,
-    recentUsers: Array.from(thread.matchingRows(recent)).filter(row => row.role === 'user' && recent.has(row.uuid)),
+    recentUsers: Array.from(thread.matchingRows(recent)).filter((row) => row.role === 'user' && recent.has(row.uuid)),
   }
 }

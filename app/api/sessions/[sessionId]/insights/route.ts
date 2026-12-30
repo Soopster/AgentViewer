@@ -5,13 +5,7 @@ import { runStructuredQuery } from '@/lib/oneShotLlm'
 import { buildThreadedMessages } from '@/lib/threading'
 import { computeAnalytics } from '@/lib/analytics'
 import { computeHealthReport } from '@/lib/healthScore'
-import {
-  buildCoachAggregate,
-  buildCoachPrompt,
-  COACH_INSIGHTS_OUTPUT_SCHEMA,
-  parseCoachInsightValue,
-  parseCoachInsights,
-} from '@/lib/coachInsights'
+import { buildCoachAggregate, buildCoachPrompt, COACH_INSIGHTS_OUTPUT_SCHEMA, parseCoachInsightValue, parseCoachInsights } from '@/lib/coachInsights'
 
 export const maxDuration = 3600
 
@@ -19,10 +13,7 @@ export const maxDuration = 3600
 // over a small aggregate, not a reasoning-heavy job.
 const DEFAULT_COACH_MODEL = 'claude-haiku-4-5'
 
-export async function POST(
-  request: NextRequest,
-  { params }: { params: Promise<{ sessionId: string }> },
-) {
+export async function POST(request: NextRequest, { params }: { params: Promise<{ sessionId: string }> }) {
   const { sessionId } = await params
   const body = await request.json().catch(() => ({}))
   const provider = isAgentProvider(body?.provider) ? body.provider : undefined
@@ -48,15 +39,10 @@ export async function POST(
       model,
       signal: request.signal,
     })
-    const insights = result.structuredOutput === undefined
-      ? parseCoachInsights(result.text)
-      : parseCoachInsightValue(result.structuredOutput)
+    const insights = result.structuredOutput === undefined ? parseCoachInsights(result.text) : parseCoachInsightValue(result.structuredOutput)
 
     if (insights.length === 0) {
-      return NextResponse.json(
-        { error: 'The coaching model returned no usable insights. Try again.', aggregate },
-        { status: 502 },
-      )
+      return NextResponse.json({ error: 'The coaching model returned no usable insights. Try again.', aggregate }, { status: 502 })
     }
 
     return NextResponse.json({ sessionId, model, aggregate, insights })

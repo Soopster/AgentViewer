@@ -14,13 +14,15 @@ export type TranscriptWindowActions = {
 const windows = new Set<TranscriptWindowActions>()
 export function registerTranscriptWindow(actions: TranscriptWindowActions): () => void {
   windows.add(actions)
-  return () => { windows.delete(actions) }
+  return () => {
+    windows.delete(actions)
+  }
 }
 
 /** The window holding a card, preferring the selected one when two show the same session. */
 function windowWith(cardKey: string): TranscriptWindowActions | undefined {
-  const holding = [...windows].filter(window => window.has(cardKey))
-  return holding.find(window => window.selected()) ?? holding[0]
+  const holding = [...windows].filter((window) => window.has(cardKey))
+  return holding.find((window) => window.selected()) ?? holding[0]
 }
 
 export function jumpToCardInWindow(cardKey: string): void {
@@ -29,7 +31,7 @@ export function jumpToCardInWindow(cardKey: string): void {
 
 /** False when no window is showing a transcript. */
 export function openSelectedWindowOutline(): boolean {
-  const target = [...windows].find(window => window.selected())
+  const target = [...windows].find((window) => window.selected())
   target?.openOutline()
   return Boolean(target)
 }
@@ -38,7 +40,9 @@ type SubagentOpener = (parent: Session, activity: SubagentActivity) => void
 let subagentOpener: SubagentOpener | null = null
 export function registerSubagentRowOpener(opener: SubagentOpener): () => void {
   subagentOpener = opener
-  return () => { if (subagentOpener === opener) subagentOpener = null }
+  return () => {
+    if (subagentOpener === opener) subagentOpener = null
+  }
 }
 export function openSubagent(parent: Session, activity: SubagentActivity): void {
   subagentOpener?.(parent, activity)

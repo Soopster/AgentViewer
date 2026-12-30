@@ -19,7 +19,7 @@ type Usage = { input_tokens?: number; output_tokens?: number; cache_read_input_t
 type Block = { type?: string; name?: string; id?: string; input?: Record<string, unknown>; tool_use_id?: string; is_error?: boolean }
 type Row = { type?: string; message?: unknown; timestamp?: string; parent_tool_use_id?: string | null }
 
-const lineCount = (value: unknown) => typeof value === 'string' && value ? value.replace(/\n$/, '').split('\n').length : 0
+const lineCount = (value: unknown) => (typeof value === 'string' && value ? value.replace(/\n$/, '').split('\n').length : 0)
 
 export function computeSessionStripStats(messages: ReadonlyArray<Row>): SessionStripStats {
   // One API reply may arrive as several rows repeating its usage; the last one per id counts.
@@ -30,17 +30,24 @@ export function computeSessionStripStats(messages: ReadonlyArray<Row>): SessionS
   let activeMs = 0
   let turnStart: number | null = null
   let turnEnd = 0
-  const endTurn = () => { if (turnStart !== null) activeMs += Math.max(0, turnEnd - turnStart) }
+  const endTurn = () => {
+    if (turnStart !== null) activeMs += Math.max(0, turnEnd - turnStart)
+  }
   for (const row of messages) {
     const api = row.message as { id?: unknown; usage?: Usage; content?: unknown } | undefined
-    const blocks = Array.isArray(api?.content) ? api.content as Block[] : []
+    const blocks = Array.isArray(api?.content) ? (api.content as Block[]) : []
     const subagent = Boolean(row.parent_tool_use_id)
     const at = row.timestamp ? Date.parse(row.timestamp) : NaN
-    const prompt = row.type === 'user' && !subagent
-      && (typeof api?.content === 'string' || (blocks.some(block => block.type === 'text') && !blocks.some(block => block.type === 'tool_result')))
+    const prompt =
+      row.type === 'user' &&
+      !subagent &&
+      (typeof api?.content === 'string' || (blocks.some((block) => block.type === 'text') && !blocks.some((block) => block.type === 'tool_result')))
     if (!Number.isNaN(at)) {
-      if (prompt) { endTurn(); turnStart = at; turnEnd = at }
-      else if (turnStart !== null) turnEnd = Math.max(turnEnd, at)
+      if (prompt) {
+        endTurn()
+        turnStart = at
+        turnEnd = at
+      } else if (turnStart !== null) turnEnd = Math.max(turnEnd, at)
     }
     if (row.type === 'assistant' && api?.usage) {
       usageById.set(api.id ?? row, api.usage)
@@ -66,7 +73,9 @@ export function computeSessionStripStats(messages: ReadonlyArray<Row>): SessionS
     }
   }
   endTurn()
-  let read = 0, cached = 0, all = 0
+  let read = 0,
+    cached = 0,
+    all = 0
   for (const usage of usageById.values()) {
     const hits = usage.cache_read_input_tokens ?? 0
     const writes = usage.cache_creation_input_tokens ?? 0
@@ -74,8 +83,13 @@ export function computeSessionStripStats(messages: ReadonlyArray<Row>): SessionS
     cached += hits + writes
     all += (usage.input_tokens ?? 0) + hits + writes
   }
-  let added = 0, removed = 0
-  for (const [id, edit] of edits) if (!failed.has(id)) { added += edit.added; removed += edit.removed }
+  let added = 0,
+    removed = 0
+  for (const [id, edit] of edits)
+    if (!failed.has(id)) {
+      added += edit.added
+      removed += edit.removed
+    }
   return {
     lastTokens,
     cacheHitRatio: cached > 0 && all > 0 ? read / all : null,
@@ -87,7 +101,7 @@ export function computeSessionStripStats(messages: ReadonlyArray<Row>): SessionS
 export type StripTone = 'dim' | 'good' | 'warn' | 'bad'
 export type StripStatEntry = { text: string; tone: StripTone; part: ComposerStripPart; urgent?: boolean; tightest?: boolean }
 
-const shortTokens = (n: number) => n >= 1_000_000 ? `${(n / 1_000_000).toFixed(1)}M` : n >= 1000 ? `${(n / 1000).toFixed(1)}k` : String(n)
+const shortTokens = (n: number) => (n >= 1_000_000 ? `${(n / 1_000_000).toFixed(1)}M` : n >= 1000 ? `${(n / 1000).toFixed(1)}k` : String(n))
 
 export function stripDurationText(ms: number): string {
   const seconds = Math.round(ms / 1000)
@@ -113,41 +127,49 @@ export function limitPercent(utilization: number): number {
 
 /** One entry per plan window that has not reset; from 75% a window is urgent and always shown. */
 export function stripLimitEntries(windows: ReadonlyArray<{ label: string; utilization: number; resetsAt: number | null }>, now = Date.now()): StripStatEntry[] {
-  const live = windows.filter(window => window.resetsAt === null || window.resetsAt > now)
-  const top = Math.max(...live.map(window => window.utilization))
+  const live = windows.filter((window) => window.resetsAt === null || window.resetsAt > now)
+  const top = Math.max(...live.map((window) => window.utilization))
   let marked = false
-  return live.map(window => {
+  return live.map((window) => {
     const pct = limitPercent(window.utilization)
     const tightest = !marked && window.utilization === top
     marked ||= tightest
     return {
       text: `limit:${window.label} ${pct}%${window.resetsAt === null ? '' : ` ↻${formatLimitReset(window.resetsAt, now)}`}`,
-      tone: pct >= 90 ? 'bad' : pct >= 75 ? 'warn' : 'dim', part: 'limit', urgent: pct >= 75, tightest,
+      tone: pct >= 90 ? 'bad' : pct >= 75 ? 'warn' : 'dim',
+      part: 'limit',
+      urgent: pct >= 75,
+      tightest,
     }
   })
 }
 
 /** The live plan window closest to its limit. */
-export function tightestPlanLimit(limits: { windows: ReadonlyArray<{ label: string; utilization: number; resetsAt: number | null }> } | null, now = Date.now()): { label: string; percent: number } | undefined {
-  const live = limits?.windows.filter(window => window.resetsAt === null || window.resetsAt > now) ?? []
-  const top = live.reduce<(typeof live)[number] | undefined>((best, window) => !best || window.utilization > best.utilization ? window : best, undefined)
+export function tightestPlanLimit(
+  limits: { windows: ReadonlyArray<{ label: string; utilization: number; resetsAt: number | null }> } | null,
+  now = Date.now(),
+): { label: string; percent: number } | undefined {
+  const live = limits?.windows.filter((window) => window.resetsAt === null || window.resetsAt > now) ?? []
+  const top = live.reduce<(typeof live)[number] | undefined>((best, window) => (!best || window.utilization > best.utilization ? window : best), undefined)
   return top ? { label: top.label, percent: limitPercent(top.utilization) } : undefined
 }
 
 /** The pull request in two words: its number and the thing that matters most about it. */
 export function stripPrEntry(pr: PrActionable & { number: number }): StripStatEntry {
   const { tone, parts } = summarizePrStatus(pr)
-  const word = parts.find(part => !part.startsWith('Stack ') && part !== 'Checks passed') ?? parts[parts.length - 1]!
+  const word = parts.find((part) => !part.startsWith('Stack ') && part !== 'Checks passed') ?? parts[parts.length - 1]!
   return {
     text: `PR #${pr.number} ${word.startsWith('Conflicts') ? 'Conflicts' : word}`,
-    tone: tone === 'danger' ? 'bad' : tone === 'warning' ? 'warn' : tone === 'success' ? 'good' : 'dim', part: 'pr',
+    tone: tone === 'danger' ? 'bad' : tone === 'warning' ? 'warn' : tone === 'success' ? 'good' : 'dim',
+    part: 'pr',
   }
 }
 
 export function stripStatEntries(stats: SessionStripStats | null): StripStatEntry[] {
   if (!stats) return []
   const entries: StripStatEntry[] = []
-  if (stats.lastTokens) entries.push({ text: `tokens:↑${shortTokens(stats.lastTokens.input)} ↓${shortTokens(stats.lastTokens.output)}`, tone: 'dim', part: 'tokens' })
+  if (stats.lastTokens)
+    entries.push({ text: `tokens:↑${shortTokens(stats.lastTokens.input)} ↓${shortTokens(stats.lastTokens.output)}`, tone: 'dim', part: 'tokens' })
   if (stats.cacheHitRatio !== null) entries.push({ text: `cache:${Math.round(stats.cacheHitRatio * 100)}% hit`, tone: 'dim', part: 'cache' })
   if (stats.lines) entries.push({ text: `lines:~+${stats.lines.added} -${stats.lines.removed}`, tone: 'dim', part: 'lines' })
   if (stats.activeMs !== null) entries.push({ text: `active:${stripDurationText(stats.activeMs)}`, tone: 'dim', part: 'duration' })

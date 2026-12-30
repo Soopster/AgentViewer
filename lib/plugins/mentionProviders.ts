@@ -18,23 +18,37 @@ const providers = new Map<string, MentionProvider>()
 
 export function registerMentionProvider(provider: MentionProvider): () => void {
   providers.set(provider.id, provider)
-  return () => { if (providers.get(provider.id) === provider) providers.delete(provider.id) }
+  return () => {
+    if (providers.get(provider.id) === provider) providers.delete(provider.id)
+  }
 }
 
-const clean = (value: unknown, max: number) => typeof value === 'string' ? value.replace(/[\u0000-\u001f\u007f\s]+/g, ' ').trim().slice(0, max) : ''
+const clean = (value: unknown, max: number) =>
+  typeof value === 'string'
+    ? value
+        .replace(/[\u0000-\u001f\u007f\s]+/g, ' ')
+        .trim()
+        .slice(0, max)
+    : ''
 
 /** Every provider's matches for the query, a failing provider contributing none. */
 export async function searchMentionProviders(query: string): Promise<PluginMentionResult[]> {
   if (!providers.size) return []
-  const settled = await Promise.all([...providers.values()].map(async (provider) => {
-    try {
-      return (await provider.search(query)).slice(0, MENTION_RESULTS_PER_PROVIDER).flatMap((entry): PluginMentionResult[] => {
-        const name = clean(entry?.name, 60)
-        const insert = clean(entry?.insert ?? entry?.name, 80).replace(/\s/g, '-')
-        return name && insert ? [{ kind: 'plugin', provider: provider.id, name, ...(clean(entry.detail, 120) ? { detail: clean(entry.detail, 120) } : {}), insert }] : []
-      })
-    } catch { return [] }
-  }))
+  const settled = await Promise.all(
+    [...providers.values()].map(async (provider) => {
+      try {
+        return (await provider.search(query)).slice(0, MENTION_RESULTS_PER_PROVIDER).flatMap((entry): PluginMentionResult[] => {
+          const name = clean(entry?.name, 60)
+          const insert = clean(entry?.insert ?? entry?.name, 80).replace(/\s/g, '-')
+          return name && insert
+            ? [{ kind: 'plugin', provider: provider.id, name, ...(clean(entry.detail, 120) ? { detail: clean(entry.detail, 120) } : {}), insert }]
+            : []
+        })
+      } catch {
+        return []
+      }
+    }),
+  )
   return settled.flat()
 }
 
@@ -63,7 +77,11 @@ export function syncMentionsFrom(manifests: readonly PluginManifest[]): void {
     if (!manifest.mentions?.length || !isPluginEnabled(manifest.id)) continue
     for (const spec of manifest.mentions) wanted.set(`${manifest.id}.${spec.id}`, spec)
   }
-  for (const [id, entry] of declared) if (!wanted.has(id)) { entry.unregister(); declared.delete(id) }
+  for (const [id, entry] of declared)
+    if (!wanted.has(id)) {
+      entry.unregister()
+      declared.delete(id)
+    }
   for (const [id, spec] of wanted) {
     if (declared.get(id)?.spec === spec) continue
     declared.get(id)?.unregister()

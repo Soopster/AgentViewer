@@ -8,7 +8,9 @@ export function usePresentationInterest() {
     const token = Symbol('presentation')
     leases.current.add(token)
     setCount(leases.current.size)
-    return () => { if (leases.current.delete(token)) setCount(leases.current.size) }
+    return () => {
+      if (leases.current.delete(token)) setCount(leases.current.size)
+    }
   }, [])
   return { count, acquire }
 }

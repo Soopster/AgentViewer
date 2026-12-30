@@ -45,18 +45,30 @@ try {
   await writeFile(join(cwd, 'sub', 'alpha.ts'), 'const needle = 1\n', 'utf8')
 
   const posixResults = await searchEditorProject(cwd, 'needle', {
-    regex: false, matchCase: false, wholeWord: false, platform: 'darwin',
+    regex: false,
+    matchCase: false,
+    wholeWord: false,
+    platform: 'darwin',
   })
-  assert.deepEqual(posixResults.map((result) => result.path), ['sub/alpha.ts'])
+  assert.deepEqual(
+    posixResults.map((result) => result.path),
+    ['sub/alpha.ts'],
+  )
 
   // Both backends report a dialect the editor does not use on Windows: ripgrep
   // echoes the './' it was handed as '.\', and git always emits '/'. A buffer's
   // path there comes from `win32.relative`, so it is 'sub\alpha.ts' — anything
   // else fails to deduplicate against the open buffer and displays wrong.
   const windowsResults = await searchEditorProject(cwd, 'needle', {
-    regex: false, matchCase: false, wholeWord: false, platform: 'win32',
+    regex: false,
+    matchCase: false,
+    wholeWord: false,
+    platform: 'win32',
   })
-  assert.deepEqual(windowsResults.map((result) => result.path), ['sub\\alpha.ts'])
+  assert.deepEqual(
+    windowsResults.map((result) => result.path),
+    ['sub\\alpha.ts'],
+  )
   assert.equal(normalizeEditorFilePath('C:\\root', 'sub/alpha.ts', win32).path, windowsResults[0]!.path)
 
   // --- Degrading when no backend exists ----------------------------------
@@ -114,13 +126,26 @@ try {
     process.env.PATH = gitOnlyBin
     try {
       const gitWindows = await searchEditorProject(cwd, 'needle', {
-        regex: false, matchCase: false, wholeWord: false, platform: 'win32',
+        regex: false,
+        matchCase: false,
+        wholeWord: false,
+        platform: 'win32',
       })
-      assert.deepEqual(gitWindows.map((result) => result.path), ['sub\\alpha.ts'], 'git grep reports "/" even on Windows')
+      assert.deepEqual(
+        gitWindows.map((result) => result.path),
+        ['sub\\alpha.ts'],
+        'git grep reports "/" even on Windows',
+      )
       const gitPosix = await searchEditorProject(cwd, 'needle', {
-        regex: false, matchCase: false, wholeWord: false, platform: 'darwin',
+        regex: false,
+        matchCase: false,
+        wholeWord: false,
+        platform: 'darwin',
       })
-      assert.deepEqual(gitPosix.map((result) => result.path), ['sub/alpha.ts'])
+      assert.deepEqual(
+        gitPosix.map((result) => result.path),
+        ['sub/alpha.ts'],
+      )
     } finally {
       if (realPathForGit === undefined) delete process.env.PATH
       else process.env.PATH = realPathForGit

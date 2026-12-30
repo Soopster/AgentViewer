@@ -17,9 +17,7 @@ type MentionFilterRequest = {
   /** Prefix joined to an entry's relative path to reach its frecency key. */
   frecencyPrefix?: string
 }
-type MentionFilterResponse =
-  | { id: number; ok: true; matches: ComposerMentionFileEntry[] }
-  | { id: number; ok: false; error: string }
+type MentionFilterResponse = { id: number; ok: true; matches: ComposerMentionFileEntry[] } | { id: number; ok: false; error: string }
 
 declare const self: {
   onmessage: ((event: MessageEvent<MentionFilterRequest>) => void) | null

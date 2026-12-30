@@ -14,12 +14,7 @@ import { fmtCost } from './analytics'
 import type { HealthReport } from './healthScore'
 import { archetypeLabel, penaltyLabel } from './healthScore'
 
-export type CoachKind =
-  | 'prompt_maturity'
-  | 'context_setup'
-  | 'workflow_hygiene'
-  | 'tool_reliability'
-  | 'cost_hygiene'
+export type CoachKind = 'prompt_maturity' | 'context_setup' | 'workflow_hygiene' | 'tool_reliability' | 'cost_hygiene'
 
 type CoachTemplate = { kind: CoachKind; title: string; focus: string }
 
@@ -183,7 +178,9 @@ export function buildCoachPrompt(aggregate: CoachAggregate, templates: CoachTemp
   const lines: string[] = []
   lines.push('You are generating opt-in coaching recommendations for a single AI coding-agent session.')
   lines.push('Use ONLY the deterministic aggregate JSON supplied below.')
-  lines.push('You have NO access to the raw transcript, prompts, file contents, or code. Do not invent or infer specifics you cannot derive from the aggregate.')
+  lines.push(
+    'You have NO access to the raw transcript, prompts, file contents, or code. Do not invent or infer specifics you cannot derive from the aggregate.',
+  )
   lines.push('Do not recalculate, override, or dispute the supplied health score, grade, or penalties — treat them as ground truth.')
   lines.push('Be concrete and actionable. If the data for a template looks healthy, say so briefly rather than inventing problems.')
   lines.push('')
@@ -233,9 +230,7 @@ export const COACH_INSIGHTS_OUTPUT_SCHEMA: Record<string, unknown> = {
   },
 }
 
-const KIND_TITLES: Record<CoachKind, string> = Object.fromEntries(
-  COACH_TEMPLATES.map((t) => [t.kind, t.title]),
-) as Record<CoachKind, string>
+const KIND_TITLES: Record<CoachKind, string> = Object.fromEntries(COACH_TEMPLATES.map((t) => [t.kind, t.title])) as Record<CoachKind, string>
 
 const VALID_KINDS = new Set<string>(COACH_TEMPLATES.map((t) => t.kind))
 
@@ -275,7 +270,10 @@ export function parseCoachInsightValue(parsed: unknown): CoachInsight[] {
     const summary = typeof obj.summary === 'string' ? obj.summary.trim() : ''
     if (!summary) continue
     const recommendations = Array.isArray(obj.recommendations)
-      ? obj.recommendations.filter((r): r is string => typeof r === 'string' && r.trim().length > 0).map((r) => r.trim()).slice(0, 4)
+      ? obj.recommendations
+          .filter((r): r is string => typeof r === 'string' && r.trim().length > 0)
+          .map((r) => r.trim())
+          .slice(0, 4)
       : []
     out.push({ kind: kind as CoachKind, title: KIND_TITLES[kind as CoachKind], summary, recommendations })
   }

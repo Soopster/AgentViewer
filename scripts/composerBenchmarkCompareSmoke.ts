@@ -1,10 +1,6 @@
 import assert from 'node:assert/strict'
 
-import {
-  compareComposerBenchmarks,
-  parseComposerBenchmarkSummaries,
-  type ComposerBenchmarkSummary,
-} from '../lib/composerBenchmarkComparison'
+import { compareComposerBenchmarks, parseComposerBenchmarkSummaries, type ComposerBenchmarkSummary } from '../lib/composerBenchmarkComparison'
 
 const brumby: ComposerBenchmarkSummary = {
   type: 'summary',

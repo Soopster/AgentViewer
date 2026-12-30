@@ -26,18 +26,23 @@ function resolveEditablePath(cwd: string, path: string): string {
 // end-of-file change in every diff — read HEAD content verbatim instead.
 function readHeadContent(cwd: string, path: string): Promise<string | null> {
   return new Promise((done) => {
-    execFile('git', ['show', `HEAD:${path.split(sep).join('/')}`], {
-      cwd,
-      encoding: 'buffer',
-      maxBuffer: MAX_EDITABLE_BYTES,
-    }, (err, stdout) => {
-      if (err) {
-        done(null)
-        return
-      }
-      const buffer = Buffer.isBuffer(stdout) ? stdout : Buffer.from(String(stdout ?? ''), 'utf-8')
-      done(buffer.includes(0) ? null : buffer.toString('utf-8'))
-    })
+    execFile(
+      'git',
+      ['show', `HEAD:${path.split(sep).join('/')}`],
+      {
+        cwd,
+        encoding: 'buffer',
+        maxBuffer: MAX_EDITABLE_BYTES,
+      },
+      (err, stdout) => {
+        if (err) {
+          done(null)
+          return
+        }
+        const buffer = Buffer.isBuffer(stdout) ? stdout : Buffer.from(String(stdout ?? ''), 'utf-8')
+        done(buffer.includes(0) ? null : buffer.toString('utf-8'))
+      },
+    )
   })
 }
 
@@ -76,7 +81,7 @@ type SaveRequestBody = {
 
 export async function POST(request: NextRequest) {
   try {
-    const body = await request.json() as SaveRequestBody
+    const body = (await request.json()) as SaveRequestBody
     if (typeof body.content !== 'string' || typeof body.expectedSha256 !== 'string') {
       return NextResponse.json({ error: 'content and expectedSha256 are required' }, { status: 400 })
     }

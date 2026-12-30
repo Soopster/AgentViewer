@@ -16,7 +16,7 @@ export type UseComposerMentionVisibleCountGroupContext = {
   presentationHidesComposer: boolean
   composerWindowOpen: boolean
   composerActive: boolean
-  composerMentionCell: Cell<{ start: number; query: string; } | null>
+  composerMentionCell: Cell<{ start: number; query: string } | null>
   composerHistoryOpenCell: Cell<boolean>
   composerStashOpenCell: Cell<boolean>
   speakingSubagentIds: string
@@ -28,23 +28,51 @@ export type UseComposerMentionVisibleCountGroupContext = {
 
 export function useComposerMentionVisibleCountGroup(ctx: UseComposerMentionVisibleCountGroupContext) {
   const {
-    composerMentionResultsCell, composerSlashCell, sentHistoryCell, composerStashCell, composerRewindItemsCell,
-    presentationHidesComposer, composerWindowOpen, composerActive, composerMentionCell,
-    composerHistoryOpenCell, composerStashOpenCell, speakingSubagentIds,
-    liveToolActivitiesCell, composerActivitySessionKey, selectedSessionIdentity, composerSendState,
+    composerMentionResultsCell,
+    composerSlashCell,
+    sentHistoryCell,
+    composerStashCell,
+    composerRewindItemsCell,
+    presentationHidesComposer,
+    composerWindowOpen,
+    composerActive,
+    composerMentionCell,
+    composerHistoryOpenCell,
+    composerStashOpenCell,
+    speakingSubagentIds,
+    liveToolActivitiesCell,
+    composerActivitySessionKey,
+    selectedSessionIdentity,
+    composerSendState,
   } = ctx
 
   /** Rows the open list takes. What is in it, and which entry is lit, is the list's own to draw. */
-  const composerListRows = useDerived([composerMentionCell, composerMentionResultsCell, composerSlashCell, composerHistoryOpenCell, composerStashOpenCell, composerStashCell, composerRewindItemsCell, sentHistoryCell], () => {
-    if (!composerActive) return 0
-    const rows = (count: number, most: number) => count > 0 ? Math.min(count, most) + 3 : 0
-    const mention = composerMentionCell.get(), history = composerHistoryOpenCell.get(), stash = composerStashOpenCell.get()
-    return (mention ? rows(composerMentionResultsCell.get().length, 5) : 0)
-      || (!mention && !history && !stash && rows(composerSlashCell.get().commands.length, 5))
-      || (!mention && history && rows(sentHistoryCell.get().length, 6))
-      || (!mention && stash && rows(composerStashCell.get().length, 6))
-      || rows(composerRewindItemsCell.get()?.length ?? 0, 6)
-  })
+  const composerListRows = useDerived(
+    [
+      composerMentionCell,
+      composerMentionResultsCell,
+      composerSlashCell,
+      composerHistoryOpenCell,
+      composerStashOpenCell,
+      composerStashCell,
+      composerRewindItemsCell,
+      sentHistoryCell,
+    ],
+    () => {
+      if (!composerActive) return 0
+      const rows = (count: number, most: number) => (count > 0 ? Math.min(count, most) + 3 : 0)
+      const mention = composerMentionCell.get(),
+        history = composerHistoryOpenCell.get(),
+        stash = composerStashOpenCell.get()
+      return (
+        (mention ? rows(composerMentionResultsCell.get().length, 5) : 0) ||
+        (!mention && !history && !stash && rows(composerSlashCell.get().commands.length, 5)) ||
+        (!mention && history && rows(sentHistoryCell.get().length, 6)) ||
+        (!mention && stash && rows(composerStashCell.get().length, 6)) ||
+        rows(composerRewindItemsCell.get()?.length ?? 0, 6)
+      )
+    },
+  )
   const composerPopoverHeight = presentationHidesComposer || composerWindowOpen ? 0 : composerListRows
   // Status indicators (requesting spinner, subagent tail, live-prompt
   // suggestion, composer status, auto-targeting note) render as siblings
@@ -52,15 +80,20 @@ export function useComposerMentionVisibleCountGroup(ctx: UseComposerMentionVisib
   // visible — we must subtract them from mainContentHeight so the transcript
   // shrinks instead of pushing the composer off-screen.
   const hasSubagentTail = speakingSubagentIds.length > 0
-  const activeRunningToolCountCell = useDerivedCell([liveToolActivitiesCell], () => liveToolActivitiesCell.get().reduce((n, a) => (a.status === 'running' ? n + 1 : n), 0), [])
-  const composerActivityVisible = Boolean(
-    composerActivitySessionKey
-    && selectedSessionIdentity === composerActivitySessionKey,
+  const activeRunningToolCountCell = useDerivedCell(
+    [liveToolActivitiesCell],
+    () => liveToolActivitiesCell.get().reduce((n, a) => (a.status === 'running' ? n + 1 : n), 0),
+    [],
   )
+  const composerActivityVisible = Boolean(composerActivitySessionKey && selectedSessionIdentity === composerActivitySessionKey)
   const visibleComposerSending = composerActivityVisible && composerSendState === 'sending'
 
   return {
-    composerListRows, composerPopoverHeight, hasSubagentTail,
-    activeRunningToolCountCell, composerActivityVisible, visibleComposerSending,
+    composerListRows,
+    composerPopoverHeight,
+    hasSubagentTail,
+    activeRunningToolCountCell,
+    composerActivityVisible,
+    visibleComposerSending,
   }
 }

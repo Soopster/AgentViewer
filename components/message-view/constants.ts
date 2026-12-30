@@ -40,7 +40,7 @@ export function writePersistedSentHistory(entries: string[]): void {
     // best-effort; quota or privacy mode
   }
 }
-export const TRANSCRIPT_FILTERS: Array<{ key: TranscriptFilter; label: string} > = [
+export const TRANSCRIPT_FILTERS: Array<{ key: TranscriptFilter; label: string }> = [
   { key: 'all', label: 'All' },
   { key: 'user', label: 'User' },
   { key: 'assistant', label: 'Agent' },
@@ -96,4 +96,14 @@ export const TIMELINE_TARGET_TOP_GUTTER_PX = 72
 export const SPINNER_FRAMES = ['⣾', '⣽', '⣻', '⢿', '⡿', '⣟', '⣯', '⣷']
 export const COMPOSER_DRAFT_STORAGE_PREFIX = 'brumby:composerDraft:v1:'
 export const COMPOSER_QUEUE_LOCAL_INLINE_LIMIT = 256 * 1024
-export const SEND_ATTACHMENT_TYPES = new Set<SendAttachment['type']>(['file', 'directory', 'selection', 'image', 'mention', 'skill', 'blob', 'agent', 'extension_context'])
+export const SEND_ATTACHMENT_TYPES = new Set<SendAttachment['type']>([
+  'file',
+  'directory',
+  'selection',
+  'image',
+  'mention',
+  'skill',
+  'blob',
+  'agent',
+  'extension_context',
+])

@@ -24,7 +24,9 @@ async function call(path: string, init: RequestInit = {}): Promise<RemoteAccessV
 }
 
 export const tuiRemoteAccess: PluginRemoteAccessService = {
-  get daemonUrl() { return daemonUrl() },
+  get daemonUrl() {
+    return daemonUrl()
+  },
   read: (signal) => call('/api/remote-access', { signal }),
   act: (request, signal) => call('/api/remote-access', { method: 'POST', body: JSON.stringify(request), signal }),
 }

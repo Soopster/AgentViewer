@@ -3,7 +3,7 @@ import type { Session } from '../../lib/types'
 import { BroadcastDeliveryError } from './windowBroadcast'
 
 const bunTestSpecifier = 'bun:test'
-const { mock } = await import(bunTestSpecifier) as { mock: { module(specifier: string, factory: () => unknown): void } }
+const { mock } = (await import(bunTestSpecifier)) as { mock: { module(specifier: string, factory: () => unknown): void } }
 let running = false
 let delivered = true
 let unknown = false
@@ -12,7 +12,7 @@ let streamCalls = 0
 let steerCalls = 0
 const session: Session = { sessionId: 'old-session', provider: 'codex', providerInstanceId: 'second-account', cwd: '/project', lastModified: 1 }
 mock.module('../../lib/tui/service', () => ({
-  listTuiRunningSessions: async () => running ? [{ sessionId: session.sessionId, provider: session.provider }] : [],
+  listTuiRunningSessions: async () => (running ? [{ sessionId: session.sessionId, provider: session.provider }] : []),
   runTuiSessionAction: async (target: Session, body: Record<string, unknown>) => {
     steerCalls += 1
     assert.equal(target.providerInstanceId, 'second-account')

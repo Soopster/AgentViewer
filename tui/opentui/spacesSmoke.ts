@@ -27,7 +27,9 @@ await Promise.resolve()
 assert.deepEqual(observedCounts, [1])
 unsubscribe()
 let left = 0
-runtime.beforeLeave = () => { left++ }
+runtime.beforeLeave = () => {
+  left++
+}
 const second = controller.addWorkspace(firstSpace.id)!
 assert.equal(left, 1)
 assert.equal(controller.activeWorkspace()?.id, second.id)
@@ -60,22 +62,24 @@ assert.notEqual(a, b)
 assert.equal(addProcess({ name: 'server', cwd: root, command: 'echo fixture', ownerId: second.id }), b)
 const liveA = addProcess({ name: 'live-a', cwd: root, command: `"${process.execPath}" -e "setInterval(function(){},30000)"`, ownerId: first.id })
 const liveB = addProcess({ name: 'live-b', cwd: root, command: `"${process.execPath}" -e "setInterval(function(){},30000)"`, ownerId: second.id })
-startProcess(liveA); startProcess(liveB)
-await new Promise(resolve => setTimeout(resolve, 70))
-const secondPid = getProcesses().find(process => process.id === liveB)!.pid!
+startProcess(liveA)
+startProcess(liveB)
+await new Promise((resolve) => setTimeout(resolve, 70))
+const secondPid = getProcesses().find((process) => process.id === liveB)!.pid!
 assert.doesNotThrow(() => process.kill(secondPid, 0))
 controller.activate(firstSpace.id, second.id)
 assert.doesNotThrow(() => process.kill(secondPid, 0), 'switching keeps background processes alive')
 closeWorkspaceResources(first.id)
 assert.doesNotThrow(() => process.kill(secondPid, 0), 'closing a different workspace cannot stop this process')
-assert.equal(getProcesses().find(process => process.id === b)?.status, 'idle')
+assert.equal(getProcesses().find((process) => process.id === b)?.status, 'idle')
 assert.throws(() => addProcess({ name: 'late', command: 'echo late', cwd: root, ownerId: first.id }))
 controller.close(second.id)
 controller.close(first.id)
 assert.equal(controller.activeSpace()?.workspaces.length, 1)
 assert.equal(controller.activeWorkspace()?.values.workspaceLaunched, false)
 // Keep a last-good generation when the main file is corrupt.
-controller.flush(); controller.flush()
+controller.flush()
+controller.flush()
 writeFileSync(controller.file, '{broken')
 assert.ok(new SpacesController(root).getSnapshot().spaces.length)
 writeFileSync(`${controller.file}.bak`, '{also broken')

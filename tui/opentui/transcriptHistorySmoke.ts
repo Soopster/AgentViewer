@@ -9,7 +9,10 @@ import { buildDisplayRows } from './transcriptDisplay'
 
 const session = { sessionId: 'long', provider: 'codex', providerInstanceId: 'test' } as Session
 const message = (i: number): SessionMessage => ({
-  session_id: session.sessionId, type: 'user', uuid: 'id-' + i, parent_tool_use_id: null,
+  session_id: session.sessionId,
+  type: 'user',
+  uuid: 'id-' + i,
+  parent_tool_use_id: null,
   message: { role: 'user', content: i % 5 ? 'row ' + i : 'repeated prompt' },
 })
 const count = Number(process.env.TUI_HISTORY_MESSAGES ?? 10_003)
@@ -20,21 +23,32 @@ let rewrite = false
 let stall = false
 let reads = 0
 const local = await import('../../lib/sessionReads')
-mock.module('../../lib/sessionReads', () => ({ ...local, readViewSessionInfo: async () => null,
+mock.module('../../lib/sessionReads', () => ({
+  ...local,
+  readViewSessionInfo: async () => null,
   listViewSessionMessageWindow: async (_: string, params: MessageListParams) => windowForParams(source, params),
 }))
 const transport = await import('../../lib/tui/remote')
-mock.module('../../lib/tui/remote', () => ({ ...transport, isRemoteAttached: () => remote,
+mock.module('../../lib/tui/remote', () => ({
+  ...transport,
+  isRemoteAttached: () => remote,
   remoteJson: async (path: string) => {
     const url = new URL(path, 'http://localhost')
     if (!url.pathname.endsWith('/messages')) return { info: null }
     const q = url.searchParams
     assert.equal(q.get('providerInstanceId'), 'test')
     const offset = Number(q.get('offset'))
-    if (offset && rewrite) { source = source.slice(7); rewrite = false }
+    if (offset && rewrite) {
+      source = source.slice(7)
+      rewrite = false
+    }
     reads++
-    const page = windowForParams(source, { offset, limit: Math.min(Number(q.get('limit')), 2000),
-      tail: q.get('tail') === '1', expectUuid: q.get('expectUuid') ?? undefined })
+    const page = windowForParams(source, {
+      offset,
+      limit: Math.min(Number(q.get('limit')), 2000),
+      tail: q.get('tail') === '1',
+      expectUuid: q.get('expectUuid') ?? undefined,
+    })
     return { ...page, externalWriter: true, messages: stall && offset ? [] : page.messages }
   },
 }))
@@ -58,8 +72,15 @@ stall = true
 await assert.rejects(readTuiSessionDetailSource(session), /history/i)
 stall = false
 const cache = new TranscriptPages()
-const query = { session, density: 'balanced' as const, revision: 1, generation: 0, count: 127,
-  scrollback: { showThinking: true, showSubagents: true }, showToolCalls: true }
+const query = {
+  session,
+  density: 'balanced' as const,
+  revision: 1,
+  generation: 0,
+  count: 127,
+  scrollback: { showThinking: true, showSubagents: true },
+  showToolCalls: true,
+}
 const build = async () => buildDisplayRows(await check(), query)
 const first = await cache.read('v1', query, build)
 assert.equal(first.total, source.length)

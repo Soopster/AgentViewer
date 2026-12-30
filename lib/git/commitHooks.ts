@@ -7,7 +7,9 @@ const quote = (value: string) => "'" + value.replace(/'/g, "'\\''") + "'"
 export async function createCommitHookGuards(directory: string, originalHooks: string, expectedIndex: string): Promise<void> {
   await mkdir(directory, { mode: 0o700 })
   const guard = join(directory, 'guard.cjs')
-  await writeFile(guard, `const { spawnSync } = require('node:child_process');
+  await writeFile(
+    guard,
+    `const { spawnSync } = require('node:child_process');
 const { createHash } = require('node:crypto');
 const name = process.argv[2];
 const result = spawnSync('git', ['-c', ${JSON.stringify('core.hooksPath=' + originalHooks)}, 'hook', 'run', '--ignore-missing', name, '--', ...process.argv.slice(3)], { stdio: 'inherit', env: process.env });
@@ -20,8 +22,12 @@ if (['pre-commit', 'prepare-commit-msg', 'commit-msg'].includes(name)) {
     process.exit(1);
   }
 }
-`, { mode: 0o600 })
+`,
+    { mode: 0o600 },
+  )
   for (const hook of ['pre-commit', 'prepare-commit-msg', 'commit-msg', 'post-commit', 'post-rewrite']) {
-    await writeFile(join(/* turbopackIgnore: true */ directory, hook), `#!/bin/sh\nexec ${quote(process.execPath)} ${quote(guard)} ${quote(hook)} "$@"\n`, { mode: 0o700 })
+    await writeFile(join(/* turbopackIgnore: true */ directory, hook), `#!/bin/sh\nexec ${quote(process.execPath)} ${quote(guard)} ${quote(hook)} "$@"\n`, {
+      mode: 0o700,
+    })
   }
 }

@@ -20,7 +20,7 @@ import type { SessionDiagnosticSection } from '../../lib/types'
 process.chdir(mkdtempSync(path.join(tmpdir(), 'brumby-diagnostics-smoke-')))
 
 const bunTestSpecifier = 'bun:test'
-const { mock } = await import(bunTestSpecifier) as {
+const { mock } = (await import(bunTestSpecifier)) as {
   mock: { module(specifier: string, factory: () => unknown): void }
 }
 
@@ -81,11 +81,14 @@ mock.module('../../lib/tui/service', () => ({
   prewarmTuiSession: async () => {},
   readTuiSessionDiagnostics: async () => {
     if (compactionStatus === 'pending' && ++compactionReads > 1) compactionStatus = 'completed'
-    const sections = provider === 'claude' ? SECTIONS : [
-      { id: 'context', title: 'CONTEXT', items: ['12 / 120 tokens'], compaction: { busy: compactionStatus === 'pending', status: compactionStatus } },
-      { id: 'mcp', title: 'MCP', items: ['documents · cached', 'issues · connected'] },
-      ...SECTIONS,
-    ]
+    const sections =
+      provider === 'claude'
+        ? SECTIONS
+        : [
+            { id: 'context', title: 'CONTEXT', items: ['12 / 120 tokens'], compaction: { busy: compactionStatus === 'pending', status: compactionStatus } },
+            { id: 'mcp', title: 'MCP', items: ['documents · cached', 'issues · connected'] },
+            ...SECTIONS,
+          ]
     return { sections, currentModel: null }
   },
   runTuiSessionAction: async (_session: unknown, body: { action: string }) => {
@@ -110,11 +113,15 @@ const fail = (message: string): never => {
 
 try {
   await settle(2500)
-  act(() => { setup.mockInput.pressEnter() })
+  act(() => {
+    setup.mockInput.pressEnter()
+  })
   await settle(500)
 
   // ⇧D opens diagnostics.
-  act(() => { setup.mockInput.pressKey('d', { shift: true }) })
+  act(() => {
+    setup.mockInput.pressKey('d', { shift: true })
+  })
   await settle(600)
   if (!setup.captureCharFrame().includes('DIAGNOSTICS')) fail('⇧D did not open the diagnostics panel')
   // OpenTUI 0.6 frames are asynchronous, so a fixed sleep can capture the frame
@@ -126,21 +133,31 @@ try {
 
   if (provider !== 'claude') {
     if (!setup.captureCharFrame().includes('12 / 120 tokens')) fail('missing context data')
-    act(() => { setup.mockInput.pressKey('/') })
+    act(() => {
+      setup.mockInput.pressKey('/')
+    })
     await settle()
-    await act(async () => { await setup.mockInput.typeText('documents') })
+    await act(async () => {
+      await setup.mockInput.typeText('documents')
+    })
     await settle()
-    act(() => { setup.mockInput.pressEnter() })
+    act(() => {
+      setup.mockInput.pressEnter()
+    })
     await settle()
     const filtered = setup.captureCharFrame()
     if (!filtered.includes('documents · cached') || filtered.includes('issues · connected')) fail('MCP filter did not update')
-    act(() => { setup.mockInput.pressKey('c') })
+    act(() => {
+      setup.mockInput.pressKey('c')
+    })
     await settle()
     if (!setup.captureCharFrame().includes('Compaction requested')) fail('missing accepted status')
-    act(() => { setup.mockInput.pressKey('c') })
+    act(() => {
+      setup.mockInput.pressKey('c')
+    })
     await settle(2300)
     await act(async () => {
-      await setup.waitForFrame(frame => frame.includes('Compaction completed'))
+      await setup.waitForFrame((frame) => frame.includes('Compaction completed'))
     })
     if (compactionActions !== 1) fail('duplicate compaction')
   }
@@ -156,7 +173,9 @@ try {
 
   // ── scrolling reaches the last section ───────────────────────────────────
   for (let i = 0; i < 12 && !setup.captureCharFrame().includes(TAIL_MARKER); i += 1) {
-    act(() => { setup.mockInput.pressKey('d', { ctrl: true }) })
+    act(() => {
+      setup.mockInput.pressKey('d', { ctrl: true })
+    })
     await settle(90)
   }
   if (!setup.captureCharFrame().includes(TAIL_MARKER)) {
@@ -165,7 +184,9 @@ try {
 
   // ── and back up ──────────────────────────────────────────────────────────
   for (let i = 0; i < 12 && !setup.captureCharFrame().includes('COMMANDS'); i += 1) {
-    act(() => { setup.mockInput.pressKey('u', { ctrl: true }) })
+    act(() => {
+      setup.mockInput.pressKey('u', { ctrl: true })
+    })
     await settle(90)
   }
   if (!setup.captureCharFrame().includes('COMMANDS')) fail('⌃u did not scroll back to the first section')
@@ -176,8 +197,13 @@ try {
   // on top of the one the adapter applies and announces.
   let sawLastRule = false
   for (let i = 0; i < 12 && !sawLastRule; i += 1) {
-    if (setup.captureCharFrame().includes('Bash(cmd19)')) { sawLastRule = true; break }
-    act(() => { setup.mockInput.pressKey('d', { ctrl: true }) })
+    if (setup.captureCharFrame().includes('Bash(cmd19)')) {
+      sawLastRule = true
+      break
+    }
+    act(() => {
+      setup.mockInput.pressKey('d', { ctrl: true })
+    })
     await settle(90)
   }
   if (!sawLastRule) fail('the 20th rule of a section was never rendered — a section is still capped')
@@ -186,7 +212,9 @@ try {
   // Joined with a separator, a field starts wherever the one before it ends, so
   // `Bash(cmd9)` and `Bash(cmd19)` put the next field in different columns.
   const sourceColumns = new Set(
-    setup.captureCharFrame().split('\n')
+    setup
+      .captureCharFrame()
+      .split('\n')
       .filter((line) => line.includes('Bash(cmd'))
       .map((line) => line.indexOf('localSettings')),
   )
@@ -205,5 +233,7 @@ try {
 
   console.log('Diagnostics panel smoke passed (scrolls to the last section, renders full sections, aligns their fields, advertises its keys)')
 } finally {
-  act(() => { setup.renderer.destroy() })
+  act(() => {
+    setup.renderer.destroy()
+  })
 }

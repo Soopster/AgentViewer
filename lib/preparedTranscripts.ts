@@ -28,7 +28,9 @@ export async function readPreparedTranscript(key: PreparedKey): Promise<Uint8Arr
     // The oldest by this date go first.
     void utimes(file, new Date(), new Date()).catch(() => {})
     return bytes
-  } catch { return null }
+  } catch {
+    return null
+  }
 }
 
 /** For a reader that takes a file part by part, so that a long one is never in memory twice. */
@@ -40,8 +42,12 @@ export async function openPreparedTranscript<T>(key: PreparedKey, read: (file: F
       const answer = await read(handle, file)
       void utimes(file, new Date(), new Date()).catch(() => {})
       return answer
-    } finally { await handle.close() }
-  } catch { return null }
+    } finally {
+      await handle.close()
+    }
+  } catch {
+    return null
+  }
 }
 
 let writes = 0
@@ -62,11 +68,13 @@ export async function writePreparedTranscript(key: PreparedKey, bytes: Uint8Arra
 
 async function files() {
   const names = await readdir(DIRECTORY).catch(() => [] as string[])
-  const found = await Promise.all(names.map(async (name) => {
-    const file = path.join(DIRECTORY, name)
-    const info = await stat(file).catch(() => null)
-    return info ? [{ file, size: info.size, used: info.mtimeMs }] : []
-  }))
+  const found = await Promise.all(
+    names.map(async (name) => {
+      const file = path.join(DIRECTORY, name)
+      const info = await stat(file).catch(() => null)
+      return info ? [{ file, size: info.size, used: info.mtimeMs }] : []
+    }),
+  )
   return found.flat().sort((a, b) => b.used - a.used)
 }
 
@@ -84,5 +92,5 @@ export async function forgetPreparedTranscripts(sessionId?: string): Promise<voi
   if (sessionId === undefined) return rm(DIRECTORY, { recursive: true, force: true })
   const prefix = sessionPrefix(sessionId)
   const names = await readdir(DIRECTORY).catch(() => [] as string[])
-  await Promise.all(names.filter(name => name.startsWith(prefix)).map(name => rm(path.join(DIRECTORY, name), { force: true })))
+  await Promise.all(names.filter((name) => name.startsWith(prefix)).map((name) => rm(path.join(DIRECTORY, name), { force: true })))
 }

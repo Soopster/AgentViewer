@@ -5,7 +5,16 @@ import { useIndexedMessageSearch } from './command-palette/useIndexedMessageSear
 import { usePaletteActions } from './command-palette/paletteActions'
 
 import { type CommandPaletteProps, type PaletteItem, type IndexedMessageItem } from './command-palette/types'
-import { MESSAGE_SEARCH_RESULT_LIMIT, sessionTabKey, indexPaletteSessions, rankPaletteSessions, sessionFromPersistedRecord, bestScore, highlightTermsForQuery, highlightedSnippetParts } from './command-palette/searchModel'
+import {
+  MESSAGE_SEARCH_RESULT_LIMIT,
+  sessionTabKey,
+  indexPaletteSessions,
+  rankPaletteSessions,
+  sessionFromPersistedRecord,
+  bestScore,
+  highlightTermsForQuery,
+  highlightedSnippetParts,
+} from './command-palette/searchModel'
 import { providerStyle, providerIconLabel, messageTypeLabel, formatMessageMatchTime } from './command-palette/presentation'
 
 import { useDeferredValue, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
@@ -78,7 +87,33 @@ export default function CommandPalette({
   onOpenPlugins,
   spacesCommands,
 }: CommandPaletteProps) {
-  const props = { selectedSession, selectedProject, provider, providerInstanceId, providerInstances, scopeMode, scopeProjectName, includeWorktrees, messagePaneCollapsed, messageViewMaximized, messageViewFullscreen, canMaximizeMessageView, canOpenGit, onChangeProvider, onChangeScope, onToggleWorktrees, onToggleMessagePane, rightPanelOpen, rightPanelAvailability, onToggleRightPanel, onOpenRightPanelSurface, onToggleMessageViewMaximized, onEnterMessageViewFullscreen, onOpenPlugins, spacesCommands }
+  const props = {
+    selectedSession,
+    selectedProject,
+    provider,
+    providerInstanceId,
+    providerInstances,
+    scopeMode,
+    scopeProjectName,
+    includeWorktrees,
+    messagePaneCollapsed,
+    messageViewMaximized,
+    messageViewFullscreen,
+    canMaximizeMessageView,
+    canOpenGit,
+    onChangeProvider,
+    onChangeScope,
+    onToggleWorktrees,
+    onToggleMessagePane,
+    rightPanelOpen,
+    rightPanelAvailability,
+    onToggleRightPanel,
+    onOpenRightPanelSurface,
+    onToggleMessageViewMaximized,
+    onEnterMessageViewFullscreen,
+    onOpenPlugins,
+    spacesCommands,
+  }
   const [query, setQuery] = useState('')
   const [activeId, setActiveId] = useState<string | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
@@ -92,8 +127,12 @@ export default function CommandPalette({
   const deferredQuery = useDeferredValue(query)
   const normalizedQuery = deferredQuery.trim().toLowerCase()
   const { indexedResults, indexedLoading, indexRebuild, rebuildSearchIndex } = useIndexedMessageSearch({
-    open, query: deferredQuery, includeWorktrees, scopeMode,
-    selectedProjectDir: selectedProject?.dir, selectedSessionCwd: selectedSession?.cwd,
+    open,
+    query: deferredQuery,
+    includeWorktrees,
+    scopeMode,
+    selectedProjectDir: selectedProject?.dir,
+    selectedSessionCwd: selectedSession?.cwd,
   })
 
   useEffect(() => {
@@ -106,18 +145,22 @@ export default function CommandPalette({
 
   const catalog = useMemo(() => indexPaletteSessions(sessions), [sessions])
   const ranked = useMemo(() => rankPaletteSessions(catalog, normalizedQuery), [catalog, normalizedQuery])
-  const projectItems = useMemo(() => ranked.projects.map(({ dir, label, sessions, score }) => ({
-    id: `project:${dir}`,
-    label,
-    description: dir === '—' ? 'Unknown project path' : dir,
-    icon: <FolderOpen size={16} />,
-    shortcut: String(sessions.length),
-    active: sameProjectPath(selectedProject?.dir, dir),
-    group: 'projects' as const,
-    keywords: [label, dir],
-    score,
-    run: () => onSelectProject(dir, label, sessions),
-  })), [onSelectProject, ranked, selectedProject?.dir])
+  const projectItems = useMemo(
+    () =>
+      ranked.projects.map(({ dir, label, sessions, score }) => ({
+        id: `project:${dir}`,
+        label,
+        description: dir === '—' ? 'Unknown project path' : dir,
+        icon: <FolderOpen size={16} />,
+        shortcut: String(sessions.length),
+        active: sameProjectPath(selectedProject?.dir, dir),
+        group: 'projects' as const,
+        keywords: [label, dir],
+        score,
+        run: () => onSelectProject(dir, label, sessions),
+      })),
+    [onSelectProject, ranked, selectedProject?.dir],
+  )
 
   const sessionItems = useMemo(() => {
     const selectedKey = selectedSession && sessionTabKey(selectedSession)
@@ -150,8 +193,7 @@ export default function CommandPalette({
         const project = result.session.cwd ? pathBasename(result.session.cwd) || result.session.cwd : 'No project'
         return result.matches.map((match, matchIndex) => {
           const matchTime = formatMessageMatchTime(match.timestampMs)
-          const metaParts = [messageTypeLabel(match.type), project, matchTime]
-            .filter((part): part is string => Boolean(part))
+          const metaParts = [messageTypeLabel(match.type), project, matchTime].filter((part): part is string => Boolean(part))
           const meta = metaParts.join(' · ')
           return {
             id: `message:${result.session.key}:${match.messageKey}`,
@@ -176,41 +218,46 @@ export default function CommandPalette({
       .slice(0, MESSAGE_SEARCH_RESULT_LIMIT)
   }, [deferredQuery, indexedResults, normalizedQuery.length, onSelectSession, selectedSession])
 
-  const themeItems = useMemo(() => THEME_GROUPS.map((group) => {
-    const items = group.themes
-      .map((themeName) => {
-        const meta = THEME_META[themeName]
-        const score = normalizedQuery
-          ? bestScore([meta.label, themeName, meta.category, 'theme'], normalizedQuery)
-          : 0
-        return {
-          id: `theme:${themeName}`,
-          label: meta.label,
-          description: `${group.label} theme`,
-          icon: meta.icon,
-          shortcut: theme === themeName ? 'Active' : undefined,
-          active: theme === themeName,
-          group: 'themes' as const,
-          keywords: [meta.label, themeName, meta.category, 'theme'],
-          score,
-          run: () => {
-            applyTheme(themeName)
-          },
-        }
-      })
-      .filter((item) => normalizedQuery ? item.score >= 0 : true)
-      .sort((a, b) => b.score - a.score || a.label.localeCompare(b.label))
+  const themeItems = useMemo(
+    () =>
+      THEME_GROUPS.map((group) => {
+        const items = group.themes
+          .map((themeName) => {
+            const meta = THEME_META[themeName]
+            const score = normalizedQuery ? bestScore([meta.label, themeName, meta.category, 'theme'], normalizedQuery) : 0
+            return {
+              id: `theme:${themeName}`,
+              label: meta.label,
+              description: `${group.label} theme`,
+              icon: meta.icon,
+              shortcut: theme === themeName ? 'Active' : undefined,
+              active: theme === themeName,
+              group: 'themes' as const,
+              keywords: [meta.label, themeName, meta.category, 'theme'],
+              score,
+              run: () => {
+                applyTheme(themeName)
+              },
+            }
+          })
+          .filter((item) => (normalizedQuery ? item.score >= 0 : true))
+          .sort((a, b) => b.score - a.score || a.label.localeCompare(b.label))
 
-    return { ...group, items }
-  }).filter((group) => group.items.length > 0), [normalizedQuery, theme])
+        return { ...group, items }
+      }).filter((group) => group.items.length > 0),
+    [normalizedQuery, theme],
+  )
 
   const filteredActions = useMemo(
     // What is named as asked comes before what only lists the word: Enter runs the first one.
-    () => normalizedQuery
-      ? actions.filter((item) => item.keywords.join(' ').toLowerCase().includes(normalizedQuery) || item.label.toLowerCase().includes(normalizedQuery))
-        .map((item) => ({ item, named: bestScore([item.label], normalizedQuery) }))
-        .sort((a, b) => b.named - a.named).map(({ item }) => item)
-      : actions,
+    () =>
+      normalizedQuery
+        ? actions
+            .filter((item) => item.keywords.join(' ').toLowerCase().includes(normalizedQuery) || item.label.toLowerCase().includes(normalizedQuery))
+            .map((item) => ({ item, named: bestScore([item.label], normalizedQuery) }))
+            .sort((a, b) => b.named - a.named)
+            .map(({ item }) => item)
+        : actions,
     [actions, normalizedQuery],
   )
 
@@ -275,9 +322,7 @@ export default function CommandPalette({
     if (visibleItems.length === 0) return
     const currentId = activeIdRef.current
     const currentIndex = currentId ? visibleItems.findIndex((item) => item.id === currentId) : -1
-    const nextIndex = currentIndex < 0
-      ? 0
-      : Math.max(0, Math.min(visibleItems.length - 1, currentIndex + delta))
+    const nextIndex = currentIndex < 0 ? 0 : Math.max(0, Math.min(visibleItems.length - 1, currentIndex + delta))
     const nextId = visibleItems[nextIndex]?.id ?? null
     activeIdRef.current = nextId
     lastKeyboardMoveAtRef.current = Date.now()
@@ -300,7 +345,7 @@ export default function CommandPalette({
   function activateFromPointer(id: string, event: React.PointerEvent<HTMLButtonElement>) {
     if (event.type === 'pointerenter' && Date.now() - lastKeyboardMoveAtRef.current < 250) return
     activeIdRef.current = id
-    setActiveId((current) => current === id ? current : id)
+    setActiveId((current) => (current === id ? current : id))
   }
 
   const hasResults = visibleItems.length > 0
@@ -314,9 +359,7 @@ export default function CommandPalette({
           style={{ padding: '14px 16px' }}
         >
           <div className="min-w-0">
-            <div className="font-sans text-[12px] font-semibold text-[var(--text)]">
-              Command Palette
-            </div>
+            <div className="font-sans text-[12px] font-semibold text-[var(--text)]">Command Palette</div>
             <div className="mt-1 truncate font-mono text-[11px] text-[var(--text-3)]">
               Search sessions, projects, message text, providers, and view controls.
             </div>
@@ -360,29 +403,23 @@ export default function CommandPalette({
           {filteredActions.length > 0 && (
             <CommandGroup heading="Actions">
               {filteredActions.map((item) => (
-                  <CommandItem
-                    ref={captureItemRef(item.id)}
-                    key={item.id}
-                    active={item.id === activeId}
-                    onPointerEnter={(event) => activateFromPointer(item.id, event)}
-                    onPointerMove={(event) => activateFromPointer(item.id, event)}
-                    onClick={() => runItem(item)}
-                    title={item.description}
-                  >
-                    <span className="flex size-6 shrink-0 items-center justify-center text-[var(--cyan)]">
-                      {item.icon}
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate font-medium text-[13px] text-[var(--text)]">{item.label}</span>
-                      <span className="block truncate font-mono text-[11px] text-[var(--text-3)]">{item.description}</span>
-                    </span>
-                    {item.active ? (
-                      <ActiveDot />
-                    ) : item.shortcut ? (
-                      <ShortcutChip value={item.shortcut} />
-                    ) : null}
-                  </CommandItem>
-                ))}
+                <CommandItem
+                  ref={captureItemRef(item.id)}
+                  key={item.id}
+                  active={item.id === activeId}
+                  onPointerEnter={(event) => activateFromPointer(item.id, event)}
+                  onPointerMove={(event) => activateFromPointer(item.id, event)}
+                  onClick={() => runItem(item)}
+                  title={item.description}
+                >
+                  <span className="flex size-6 shrink-0 items-center justify-center text-[var(--cyan)]">{item.icon}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-medium text-[13px] text-[var(--text)]">{item.label}</span>
+                    <span className="block truncate font-mono text-[11px] text-[var(--text-3)]">{item.description}</span>
+                  </span>
+                  {item.active ? <ActiveDot /> : item.shortcut ? <ShortcutChip value={item.shortcut} /> : null}
+                </CommandItem>
+              ))}
             </CommandGroup>
           )}
 
@@ -400,9 +437,7 @@ export default function CommandPalette({
                     onClick={() => runItem(item)}
                     title={item.description}
                   >
-                    <span className="flex size-6 shrink-0 items-center justify-center text-[var(--violet)]">
-                      {item.icon}
-                    </span>
+                    <span className="flex size-6 shrink-0 items-center justify-center text-[var(--violet)]">{item.icon}</span>
                     <span className="min-w-0 flex-1">
                       <span className="block truncate font-medium text-[13px] text-[var(--text)]">{item.label}</span>
                       <span className="block truncate font-mono text-[11px] text-[var(--text-3)]">{item.description}</span>
@@ -440,7 +475,9 @@ export default function CommandPalette({
                       </span>
                       <span className="min-w-0 flex-1">
                         <span className="block truncate font-medium text-[13px] text-[var(--text)]">{item.label}</span>
-                        <span className="block truncate font-mono text-[11px] text-[var(--text-3)]">{item.description} · {provider}</span>
+                        <span className="block truncate font-mono text-[11px] text-[var(--text-3)]">
+                          {item.description} · {provider}
+                        </span>
                       </span>
                       <PaletteMetaChip title={item.shortcut}>{item.shortcut}</PaletteMetaChip>
                     </CommandItem>
@@ -454,9 +491,7 @@ export default function CommandPalette({
             <>
               <CommandSeparator />
               <CommandGroup heading="Messages">
-                <div className="px-3 py-3 font-mono text-[11px] text-[var(--text-3)]">
-                  Searching indexed messages...
-                </div>
+                <div className="px-3 py-3 font-mono text-[11px] text-[var(--text-3)]">Searching indexed messages...</div>
               </CommandGroup>
             </>
           )}
@@ -487,9 +522,7 @@ export default function CommandPalette({
                       <span className="min-w-0 flex-1">
                         <span className="flex min-w-0 items-center gap-2">
                           <span className="truncate font-medium text-[13px] text-[var(--text)]">{item.label}</span>
-                          <span className="max-w-[45%] shrink-0 truncate font-mono text-[10px] text-[var(--text-3)]">
-                            {item.meta}
-                          </span>
+                          <span className="max-w-[45%] shrink-0 truncate font-mono text-[10px] text-[var(--text-3)]">{item.meta}</span>
                         </span>
                         <span
                           className="mt-0.5 block font-mono text-[11px] leading-[1.45] text-[var(--text-3)]"
@@ -500,17 +533,19 @@ export default function CommandPalette({
                             WebkitLineClamp: 2,
                           }}
                         >
-                          {item.snippetParts.map((part, index) => part.highlight ? (
-                            <mark
-                              key={`${item.id}:hit:${index}`}
-                              className="rounded-[3px] px-0.5 text-[var(--text)]"
-                              style={{ background: 'color-mix(in_srgb,var(--cyan)_24%,transparent)' }}
-                            >
-                              {part.text}
-                            </mark>
-                          ) : (
-                            <span key={`${item.id}:text:${index}`}>{part.text}</span>
-                          ))}
+                          {item.snippetParts.map((part, index) =>
+                            part.highlight ? (
+                              <mark
+                                key={`${item.id}:hit:${index}`}
+                                className="rounded-[3px] px-0.5 text-[var(--text)]"
+                                style={{ background: 'color-mix(in_srgb,var(--cyan)_24%,transparent)' }}
+                              >
+                                {part.text}
+                              </mark>
+                            ) : (
+                              <span key={`${item.id}:text:${index}`}>{part.text}</span>
+                            ),
+                          )}
                         </span>
                       </span>
                       <PaletteMetaChip title={`${item.matchCount} matches in this session`}>{item.matchCount}</PaletteMetaChip>
@@ -536,18 +571,12 @@ export default function CommandPalette({
                       onClick={() => runItem(item)}
                       title={item.description}
                     >
-                      <span className="inline-flex size-6 shrink-0 items-center justify-center text-[var(--cyan)]">
-                        {item.icon}
-                      </span>
+                      <span className="inline-flex size-6 shrink-0 items-center justify-center text-[var(--cyan)]">{item.icon}</span>
                       <span className="min-w-0 flex-1">
                         <span className="block truncate font-medium text-[13px] text-[var(--text)]">{item.label}</span>
                         <span className="block truncate font-mono text-[11px] text-[var(--text-3)]">{item.description}</span>
                       </span>
-                      {item.active ? (
-                        <ActiveDot />
-                      ) : item.shortcut ? (
-                        <ShortcutChip value={item.shortcut} />
-                      ) : null}
+                      {item.active ? <ActiveDot /> : item.shortcut ? <ShortcutChip value={item.shortcut} /> : null}
                     </CommandItem>
                   ))}
                 </CommandGroup>

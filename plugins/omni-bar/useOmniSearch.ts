@@ -17,14 +17,21 @@ export function useOmniSearch(overview: PluginShellOverview | undefined, query: 
     const timer = setTimeout(() => {
       const load = latest.current ? remoteRows(latest.current, query, limit) : null
       void load?.().then(
-        rows => { if (live) setFetched({ query, rows, failed: false }) },
-        () => { if (live) setFetched({ query, rows: [], failed: true }) },
+        (rows) => {
+          if (live) setFetched({ query, rows, failed: false })
+        },
+        () => {
+          if (live) setFetched({ query, rows: [], failed: true })
+        },
       )
     }, FETCH_DELAY_MS)
-    return () => { live = false; clearTimeout(timer) }
+    return () => {
+      live = false
+      clearTimeout(timer)
+    }
   }, [query, needsFetch, limit])
   if (!overview) return { rows: [], empty: '' }
   const answer = fetched?.query === query ? fetched : null
-  const rows = needsFetch ? answer?.rows ?? [] : localRows(overview, query, limit)
+  const rows = needsFetch ? (answer?.rows ?? []) : localRows(overview, query, limit)
   return { rows, empty: emptySearchText(overview, query, needsFetch && !answer ? 'loading' : answer?.failed ? 'failed' : 'done') }
 }

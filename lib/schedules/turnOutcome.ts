@@ -11,16 +11,30 @@ export async function drainTurnStream(body: ReadableStream<Uint8Array> | null | 
   let event = ''
   let failure: string | null = null
   const read = (line: string) => {
-    if (line.startsWith('event:')) { event = line.slice(6).trim(); return }
-    if (line === '') { event = ''; return }
+    if (line.startsWith('event:')) {
+      event = line.slice(6).trim()
+      return
+    }
+    if (line === '') {
+      event = ''
+      return
+    }
     if (onSession && (event === 'session' || event === 'turn-accepted') && line.startsWith('data:')) {
       let id: unknown
-      try { id = JSON.parse(line.slice(5)).sessionId } catch { return }
+      try {
+        id = JSON.parse(line.slice(5)).sessionId
+      } catch {
+        return
+      }
       if (typeof id === 'string' && id) onSession(id)
     }
     if (event !== 'error' || !line.startsWith('data:') || failure !== null) return
     const data = line.slice(5).trim()
-    try { failure = String((JSON.parse(data) as { error?: unknown }).error ?? data) } catch { failure = data }
+    try {
+      failure = String((JSON.parse(data) as { error?: unknown }).error ?? data)
+    } catch {
+      failure = data
+    }
   }
   try {
     for (;;) {

@@ -63,14 +63,24 @@ try {
 
   // Status and diff now name the spaced file the same way.
   const data = await fetchGitData(root, runGitCommand)
-  const statusPaths = data.status.map(entry => entry.path).sort()
+  const statusPaths = data.status.map((entry) => entry.path).sort()
   const { stdout: patch } = await git('diff')
-  const diffNames = parsePatchFiles(patch).flatMap(parsed => parsed.files.map(file => file.name)).sort()
+  const diffNames = parsePatchFiles(patch)
+    .flatMap((parsed) => parsed.files.map((file) => file.name))
+    .sort()
   check(JSON.stringify(statusPaths) === JSON.stringify(diffNames), `status ${JSON.stringify(statusPaths)} vs diff ${JSON.stringify(diffNames)}`)
 
   setup = await testRender(
-    <GitPopover cwd={root} theme={DARK_THEME} width={130} height={30} onClose={() => {}}
-      onKeyHandlerReady={(handler) => { handleKey = handler }} />,
+    <GitPopover
+      cwd={root}
+      theme={DARK_THEME}
+      width={130}
+      height={30}
+      onClose={() => {}}
+      onKeyHandlerReady={(handler) => {
+        handleKey = handler
+      }}
+    />,
     { width: 130, height: 30 },
   )
   await flush(800)
@@ -78,26 +88,38 @@ try {
   const selectedFile = () => {
     const frame = setup!.captureCharFrame().split('\n')
     const spans = setup!.captureSpans().lines
-    const rowOf = (name: string) => frame.findIndex(line => line.slice(0, 42).includes(name))
-    const alpha = rowOf('a file.ts'), zeta = rowOf('zeta.ts')
+    const rowOf = (name: string) => frame.findIndex((line) => line.slice(0, 42).includes(name))
+    const alpha = rowOf('a file.ts'),
+      zeta = rowOf('zeta.ts')
     check(alpha >= 0 && zeta >= 0, `file list rows missing:\n${frame.join('\n')}`)
     const marked = (row: number) => frame[row]!.slice(0, 42).includes('▎')
     if (marked(alpha) !== marked(zeta)) return marked(alpha) ? 'alpha' : 'zeta'
-    const bgOf = (row: number) => (spans[row]?.spans ?? []).find(span => /file\.ts|zeta\.ts/.test(span.text))?.bg.toInts().join(',')
+    const bgOf = (row: number) =>
+      (spans[row]?.spans ?? [])
+        .find((span) => /file\.ts|zeta\.ts/.test(span.text))
+        ?.bg.toInts()
+        .join(',')
     const base = bgOf(zeta + 1 < frame.length ? zeta + 1 : alpha - 1)
     return bgOf(alpha) !== base ? 'alpha' : bgOf(zeta) !== base ? 'zeta' : 'none'
   }
   check(selectedFile() === 'alpha', `the first file is not selected on open:\n${setup!.captureCharFrame()}`)
   // Focus the diff and walk the cursor down one row at a time into the second file. The list must
   // switch while the first file's header is still at the top (the cursor is a screen below it).
-  await act(async () => { handleKey?.(press('tab', '\t')) })
+  await act(async () => {
+    handleKey?.(press('tab', '\t'))
+  })
   await flush(200)
   let switchedAt = -1
   for (let step = 1; step <= 200; step += 1) {
-    await act(async () => { handleKey?.(press('j')) })
+    await act(async () => {
+      handleKey?.(press('j'))
+    })
     await flush(0)
-    await new Promise(resolve => setTimeout(resolve, VELOCITY_RESET_MS + 10))
-    if (selectedFile() === 'zeta') { switchedAt = step; break }
+    await new Promise((resolve) => setTimeout(resolve, VELOCITY_RESET_MS + 10))
+    if (selectedFile() === 'zeta') {
+      switchedAt = step
+      break
+    }
   }
   check(switchedAt > 0, 'walking the diff cursor into the second file never selected it in the file list')
   // One row per press (presses are spaced past the key-repeat acceleration). The first file is its
@@ -106,7 +128,10 @@ try {
   check(switchedAt <= 86, `the file list switched only after ${switchedAt} presses: it lags the diff cursor`)
   console.log(`git diff follow smoke: ok (switched at step ${switchedAt})`)
 } finally {
-  if (setup) await act(async () => { setup!.renderer.destroy() })
+  if (setup)
+    await act(async () => {
+      setup!.renderer.destroy()
+    })
   await rm(root, { recursive: true, force: true })
   await rm(reviewDir, { recursive: true, force: true })
 }

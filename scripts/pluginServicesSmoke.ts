@@ -5,16 +5,32 @@ import { spawnSync } from 'node:child_process'
 import { createPluginServices, type ServiceWorker } from '../lib/plugins/services/client'
 import type { ServiceReply, ServiceRequest } from '../lib/plugins/services/host'
 
-const tick = () => new Promise(resolve => setTimeout(resolve, 5))
-let started = 0, ended = 0
+const tick = () => new Promise((resolve) => setTimeout(resolve, 5))
+let started = 0,
+  ended = 0
 let worker!: ServiceWorker
 let asked: ServiceRequest[] = []
 const service = createPluginServices(() => {
   started++
-  worker = { onmessage: null, onerror: null, postMessage: message => { asked.push(message as ServiceRequest) }, terminate: () => { ended++ }, ref() {}, unref() {} }
+  worker = {
+    onmessage: null,
+    onerror: null,
+    postMessage: (message) => {
+      asked.push(message as ServiceRequest)
+    },
+    terminate: () => {
+      ended++
+    },
+    ref() {},
+    unref() {},
+  }
   return worker
 }, 30)
-const call = (at: number) => { const request = asked[at]; assert(request && 'service' in request); return request }
+const call = (at: number) => {
+  const request = asked[at]
+  assert(request && 'service' in request)
+  return request
+}
 const reply = (answer: ServiceReply) => worker.onmessage!({ data: answer } as MessageEvent)
 
 const plans = service('pstack')
@@ -34,7 +50,11 @@ asked = []
 const controllers = [new AbortController(), new AbortController(), new AbortController()]
 const reads = controllers.map((controller, at) => service('mattSkills').readMattSkills(`/${at}`, controller.signal))
 const slow = plans.savePstackRole('/a', 'role', 'line')
-assert.deepEqual(asked.map(each => 'args' in each && each.args[0]), ['/0', '/a'], 'a read was not queued, or a write waited for one')
+assert.deepEqual(
+  asked.map((each) => 'args' in each && each.args[0]),
+  ['/0', '/a'],
+  'a read was not queued, or a write waited for one',
+)
 assert.deepEqual(call(0).args[1], { $abortSignal: true })
 controllers[1]!.abort(new Error('scrolled past'))
 await assert.rejects(reads[1]!, /scrolled past/)
@@ -56,7 +76,7 @@ assert.equal(started, 2)
 reply({ id: call(0).id, value: 3 })
 assert.equal(await again, 3)
 const before = ended
-await new Promise(resolve => setTimeout(resolve, 60))
+await new Promise((resolve) => setTimeout(resolve, 60))
 assert.equal(ended, before + 1, 'an idle worker was kept')
 await tick()
 
@@ -67,8 +87,12 @@ await assert.rejects(pluginService('panels').act({ panel: 'language', action: 'n
 
 // The web's, as a process of its own, under both runtimes: the server is Node, and a smoke that imports a route is Bun.
 // The timer is the server: the process does not keep its caller alive.
-const webCall = "setTimeout(() => {}, 25_000); import('./lib/plugins/services/web').then(async ({ pluginService }) => { const answer = await pluginService('mattSkills').readMattSkills(process.cwd()); console.log(answer ? 'answered' : 'nothing'); process.exit(0) })"
-for (const [program, args] of [['bun', ['-e', webCall]], ['node', ['--import', 'tsx', '-e', webCall]]] as const) {
+const webCall =
+  "setTimeout(() => {}, 25_000); import('./lib/plugins/services/web').then(async ({ pluginService }) => { const answer = await pluginService('mattSkills').readMattSkills(process.cwd()); console.log(answer ? 'answered' : 'nothing'); process.exit(0) })"
+for (const [program, args] of [
+  ['bun', ['-e', webCall]],
+  ['node', ['--import', 'tsx', '-e', webCall]],
+] as const) {
   const { stdout, stderr } = spawnSync(program, args, { encoding: 'utf8', timeout: 30_000 })
   assert.match(stdout, /answered/, `${program}: ${stderr}`)
 }

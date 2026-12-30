@@ -6,4 +6,8 @@ import { PanelView } from '@/components/shell/sdkPanel'
 
 const SemanticSearch = (props: WebPluginViewProps) => <PanelView {...props} panel="semantic-search" />
 
-export const module: PluginViewModule<WebPluginView> = { apiVersion: PLUGIN_API_VERSION, pluginId: 'semantic-search', views: { 'semantic-search': SemanticSearch } }
+export const module: PluginViewModule<WebPluginView> = {
+  apiVersion: PLUGIN_API_VERSION,
+  pluginId: 'semantic-search',
+  views: { 'semantic-search': SemanticSearch },
+}

@@ -53,15 +53,23 @@ export function classifyGhFailure(result: GhResult): GhUnavailableReason | null 
 
 export function ghUnavailableMessage(reason: GhUnavailableReason): string {
   switch (reason) {
-    case 'missing': return 'GitHub CLI (gh) is not installed.'
-    case 'unauthenticated': return 'Run gh auth login to use GitHub features.'
-    case 'rate-limited': return 'GitHub rate limit reached; try again shortly.'
-    case 'no-remote': return 'No GitHub repository found for this project.'
+    case 'missing':
+      return 'GitHub CLI (gh) is not installed.'
+    case 'unauthenticated':
+      return 'Run gh auth login to use GitHub features.'
+    case 'rate-limited':
+      return 'GitHub rate limit reached; try again shortly.'
+    case 'no-remote':
+      return 'No GitHub repository found for this project.'
   }
 }
 
 export function parseJson<T>(text: string, fallback: T): T {
-  try { return JSON.parse(text) as T } catch { return fallback }
+  try {
+    return JSON.parse(text) as T
+  } catch {
+    return fallback
+  }
 }
 
 /** The error a failed `gh` call becomes: the classified reason, else its scrubbed stderr, else `fallback`. */

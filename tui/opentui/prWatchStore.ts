@@ -13,7 +13,7 @@ const keyOf = (session: Session) => `${session.providerInstanceId ?? session.pro
 
 function entryFor(session: Session): Entry {
   let entry = entries.get(keyOf(session))
-  if (!entry) entries.set(keyOf(session), entry = { watching: false, listeners: new Set(), timer: null, session })
+  if (!entry) entries.set(keyOf(session), (entry = { watching: false, listeners: new Set(), timer: null, session }))
   return entry
 }
 
@@ -23,15 +23,25 @@ function publish(entry: Entry, watching: boolean) {
   for (const listener of entry.listeners) listener()
 }
 
-const refresh = (entry: Entry) => { void readTuiPrWatching(entry.session).then(value => publish(entry, value)).catch(() => {}) }
+const refresh = (entry: Entry) => {
+  void readTuiPrWatching(entry.session)
+    .then((value) => publish(entry, value))
+    .catch(() => {})
+}
 
 function subscribe(session: Session, listener: () => void): () => void {
   const entry = entryFor(session)
   entry.listeners.add(listener)
-  if (!entry.timer) { refresh(entry); entry.timer = setInterval(() => refresh(entry), REFRESH_MS) }
+  if (!entry.timer) {
+    refresh(entry)
+    entry.timer = setInterval(() => refresh(entry), REFRESH_MS)
+  }
   return () => {
     entry.listeners.delete(listener)
-    if (!entry.listeners.size && entry.timer) { clearInterval(entry.timer); entry.timer = null }
+    if (!entry.listeners.size && entry.timer) {
+      clearInterval(entry.timer)
+      entry.timer = null
+    }
     if (!entry.listeners.size && !entry.watching && entries.get(keyOf(session)) === entry) entries.delete(keyOf(session))
   }
 }
@@ -42,7 +52,7 @@ export function usePrWatching(session: Session): boolean {
   const key = keyOf(session)
   const linked = !!session.inbox?.linkedPr
   // eslint-disable-next-line react-hooks/exhaustive-deps -- a listing hands out a new object for the same session
-  const subscriber = useCallback((listener: () => void) => linked ? subscribe(session, listener) : () => {}, [key, linked])
+  const subscriber = useCallback((listener: () => void) => (linked ? subscribe(session, listener) : () => {}), [key, linked])
   return useSyncExternalStore(subscriber, () => peekPrWatching(session))
 }
 

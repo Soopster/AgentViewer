@@ -12,8 +12,11 @@ function promptText(content: unknown): string {
   if (typeof content === 'string') return content.trim()
   if (!Array.isArray(content)) return ''
   return content
-    .flatMap((block) => (block && typeof block === 'object' && (block as { type?: unknown }).type === 'text'
-      && typeof (block as { text?: unknown }).text === 'string' ? [(block as { text: string }).text] : []))
+    .flatMap((block) =>
+      block && typeof block === 'object' && (block as { type?: unknown }).type === 'text' && typeof (block as { text?: unknown }).text === 'string'
+        ? [(block as { text: string }).text]
+        : [],
+    )
     .join('\n\n')
     .trim()
 }

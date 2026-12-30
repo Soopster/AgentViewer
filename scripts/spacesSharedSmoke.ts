@@ -9,16 +9,17 @@ import { SpacesController } from '../tui/opentui/spacesStore'
 import { mergeSpacesState, parseSpacesState, spacesFile, type SpacesState } from '../lib/spaces/state'
 
 const root = mkdtempSync(path.join(tmpdir(), 'brumby-spaces-shared-'))
-const other = path.join(root, 'other-project'); mkdirSync(other)
+const other = path.join(root, 'other-project')
+mkdirSync(other)
 process.chdir(root)
 const route = await import('../app/api/spaces/route')
 const post = async (body: unknown) => {
   const response = await route.POST(new Request('http://localhost/api/spaces', { method: 'POST', body: JSON.stringify(body) }) as never)
-  return { status: response.status, body: await response.json() as any }
+  return { status: response.status, body: (await response.json()) as any }
 }
 const get = async () => (await (await route.GET()).json()) as any
 const disk = (): SpacesState => parseSpacesState(readFileSync(spacesFile(root), 'utf8'))!
-const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
 // A first launch that never wrote, then the Web's first read made the file: one space, the TUI's.
 const tui = new SpacesController(root)
@@ -35,7 +36,10 @@ const added = await post({ action: 'add-space', cwd: other })
 assert.equal(added.status, 200)
 const otherSpaceId = added.body.result.spaceId as string
 await tui.checkDisk()
-assert.deepEqual(tui.getSnapshot().spaces.map(space => space.id), [home.id, otherSpaceId])
+assert.deepEqual(
+  tui.getSnapshot().spaces.map((space) => space.id),
+  [home.id, otherSpaceId],
+)
 assert.equal(tui.activeWorkspace()?.id, first.id, 'a Web change never moves the TUI')
 
 // Unsaved TUI changes and a Web change to the same workspace both survive the TUI's save.
@@ -44,7 +48,16 @@ runtime.get('draft:claude:a', '', true)
 runtime.set('draft:claude:a', 'typed in the terminal')
 tui.rename(home.id, 'Home')
 const tabs = [{ sessionId: 's1', provider: 'claude', cwd: root }]
-assert.equal((await post({ action: 'set-web', workspaceId: first.id, web: { tabs, pinned: ['claude:s1'], location: { kind: 'session', key: 'claude:s1' }, scope: 'project' } })).status, 200)
+assert.equal(
+  (
+    await post({
+      action: 'set-web',
+      workspaceId: first.id,
+      web: { tabs, pinned: ['claude:s1'], location: { kind: 'session', key: 'claude:s1' }, scope: 'project' },
+    })
+  ).status,
+  200,
+)
 assert.equal((await post({ action: 'rename', id: otherSpaceId, name: 'Other' })).status, 200)
 tui.flush()
 const saved = disk()
@@ -74,7 +87,11 @@ tui.activate(home.id, first.id)
 tui.flush()
 assert.equal((await post({ action: 'move', id: second.id, delta: -1 })).status, 200)
 await tui.checkDisk()
-assert.deepEqual(tui.getSnapshot().spaces[0]!.workspaces.map(workspace => workspace.id), [second.id, first.id], 'a Web reorder reaches the TUI')
+assert.deepEqual(
+  tui.getSnapshot().spaces[0]!.workspaces.map((workspace) => workspace.id),
+  [second.id, first.id],
+  'a Web reorder reaches the TUI',
+)
 assert.equal(runtime.get('draft:claude:a', '', true), 'second draft')
 
 // Closing the TUI's active workspace on the Web moves the TUI to its neighbour.
@@ -83,7 +100,7 @@ await tui.checkDisk()
 assert.equal(tui.activeWorkspace()?.id, second.id)
 assert.equal(runtime.disposed, true)
 tui.flush()
-assert.ok(!disk().spaces[0]!.workspaces.some(workspace => workspace.id === first.id), 'the TUI does not resurrect a workspace the Web closed')
+assert.ok(!disk().spaces[0]!.workspaces.some((workspace) => workspace.id === first.id), 'the TUI does not resurrect a workspace the Web closed')
 
 // The Web cannot write anything but its own keys, and refuses a file it cannot read.
 assert.equal((await post({ action: 'set-web', workspaceId: second.id, web: { tabs: 'nope' } })).status, 400)
@@ -96,10 +113,31 @@ assert.equal(readFileSync(spacesFile(root), 'utf8'), '{broken', 'an unreadable f
 assert.ok((await get()).warning, 'the Web says the file could not be read')
 
 // The merge itself: removals on either side win, additions from both are kept.
-const base: SpacesState = { version: 1, activeSpaceId: 'a', spaces: [{ id: 'a', name: 'A', cwd: '/a', activeWorkspaceId: 'a1', workspaces: [{ id: 'a1', name: '1', values: {} }, { id: 'a2', name: '2', values: {} }] }] }
-const mine = structuredClone(base); mine.spaces[0]!.workspaces.push({ id: 'a3', name: '3', values: { x: 1 } })
-const theirs = structuredClone(base); theirs.spaces[0]!.workspaces.splice(1, 1); theirs.spaces[0]!.workspaces.unshift({ id: 'a0', name: '0', values: {} })
-assert.deepEqual(mergeSpacesState(base, mine, theirs).spaces[0]!.workspaces.map(workspace => workspace.id), ['a0', 'a1', 'a3'])
+const base: SpacesState = {
+  version: 1,
+  activeSpaceId: 'a',
+  spaces: [
+    {
+      id: 'a',
+      name: 'A',
+      cwd: '/a',
+      activeWorkspaceId: 'a1',
+      workspaces: [
+        { id: 'a1', name: '1', values: {} },
+        { id: 'a2', name: '2', values: {} },
+      ],
+    },
+  ],
+}
+const mine = structuredClone(base)
+mine.spaces[0]!.workspaces.push({ id: 'a3', name: '3', values: { x: 1 } })
+const theirs = structuredClone(base)
+theirs.spaces[0]!.workspaces.splice(1, 1)
+theirs.spaces[0]!.workspaces.unshift({ id: 'a0', name: '0', values: {} })
+assert.deepEqual(
+  mergeSpacesState(base, mine, theirs).spaces[0]!.workspaces.map((workspace) => workspace.id),
+  ['a0', 'a1', 'a3'],
+)
 
 console.log('spacesSharedSmoke: ok (first launch, Web add/rename/move/close, unsaved TUI changes, timed save, Web-only keys, unreadable file, merge)')
 process.exit(0)

@@ -5,7 +5,11 @@ import type { PluginServices } from './table'
 
 type Name = keyof PluginServices
 type Job = { request: Extract<ServiceRequest, { service: Name }>; finish: (reply: ServiceReply) => void; cancelled: boolean }
-type Remote<T> = { [K in keyof T as T[K] extends (...args: never[]) => unknown ? K : never]: T[K] extends (...args: infer A) => infer R ? (...args: [...A, signal?: AbortSignal]) => Promise<Awaited<R>> : never }
+type Remote<T> = {
+  [K in keyof T as T[K] extends (...args: never[]) => unknown ? K : never]: T[K] extends (...args: infer A) => infer R
+    ? (...args: [...A, signal?: AbortSignal]) => Promise<Awaited<R>>
+    : never
+}
 
 /** What a service remembers between two reads goes with its worker. */
 const IDLE_MS = 15_000
@@ -26,12 +30,18 @@ export function createPluginServices(start: () => ServiceWorker, idleMs = IDLE_M
   const active = new Map<string, Job>()
   const queues = new Map<string, Job[]>()
 
-  const stop = () => { worker?.terminate(); worker = undefined }
+  const stop = () => {
+    worker?.terminate()
+    worker = undefined
+  }
   const idleStop = createIdleStop(stop, idleMs)
 
   function fail(message: string) {
     stop()
-    for (const [name, job] of [...active]) { active.delete(name); job.finish({ id: job.request.id, error: { name: 'Error', message } }) }
+    for (const [name, job] of [...active]) {
+      active.delete(name)
+      job.finish({ id: job.request.id, error: { name: 'Error', message } })
+    }
     for (const name of [...queues.keys()]) dispatch(name)
   }
 
@@ -47,7 +57,12 @@ export function createPluginServices(start: () => ServiceWorker, idleMs = IDLE_M
       job.finish(data)
       dispatch(name)
     }
-    current.onerror = event => { if (current === worker) { event.preventDefault(); fail(event.message) } }
+    current.onerror = (event) => {
+      if (current === worker) {
+        event.preventDefault()
+        fail(event.message)
+      }
+    }
     return current
   }
 
@@ -64,28 +79,41 @@ export function createPluginServices(start: () => ServiceWorker, idleMs = IDLE_M
         const current = ensureWorker()
         current.ref()
         current.postMessage(job.request)
-      } catch (error) { fail(String(error)) }
+      } catch (error) {
+        fail(String(error))
+      }
     }
     if (!queue?.length) queues.delete(name)
-    if (!active.size) { idleStop.idle(); worker?.unref() }
+    if (!active.size) {
+      idleStop.idle()
+      worker?.unref()
+    }
   }
 
   function call(service: Name, method: string, args: unknown[]): Promise<unknown> {
     const signal = args.find((arg): arg is AbortSignal => arg instanceof AbortSignal)
     return new Promise((resolve, reject) => {
-      if (signal?.aborted) { reject(signal.reason); return }
-      const id = ++counter, name = signal ? `${service}.${method}` : `${id}`
+      if (signal?.aborted) {
+        reject(signal.reason)
+        return
+      }
+      const id = ++counter,
+        name = signal ? `${service}.${method}` : `${id}`
       const abort = () => {
         job.cancelled = true
         if (active.get(name) === job) worker?.postMessage({ id, abort: true } satisfies ServiceRequest)
         reject(signal?.reason)
       }
       const job: Job = {
-        request: { id, service, method, args: args.map(arg => arg instanceof AbortSignal ? { $abortSignal: true } : arg) }, cancelled: false,
+        request: { id, service, method, args: args.map((arg) => (arg instanceof AbortSignal ? { $abortSignal: true } : arg)) },
+        cancelled: false,
         finish(reply) {
           signal?.removeEventListener('abort', abort)
           if (job.cancelled) return
-          if ('error' in reply) reject(Object.assign(new Error(reply.error.message), { name: reply.error.name, ...(reply.error.code === undefined ? {} : { code: reply.error.code }) }))
+          if ('error' in reply)
+            reject(
+              Object.assign(new Error(reply.error.message), { name: reply.error.name, ...(reply.error.code === undefined ? {} : { code: reply.error.code }) }),
+            )
           else resolve(reply.value)
         },
       }
@@ -99,9 +127,12 @@ export function createPluginServices(start: () => ServiceWorker, idleMs = IDLE_M
 
   /** A plugin's service, run out of the app. Arguments and answers are copied, so neither may hold a function other than an AbortSignal. */
   return function pluginService<K extends Name>(name: K): Remote<PluginServices[K]> {
-    return new Proxy({}, {
-      // Not a promise, though it is often returned from an async function.
-      get: (_, method) => method === 'then' || typeof method !== 'string' ? undefined : (...args: unknown[]) => call(name, method, args),
-    }) as Remote<PluginServices[K]>
+    return new Proxy(
+      {},
+      {
+        // Not a promise, though it is often returned from an async function.
+        get: (_, method) => (method === 'then' || typeof method !== 'string' ? undefined : (...args: unknown[]) => call(name, method, args)),
+      },
+    ) as Remote<PluginServices[K]>
   }
 }

@@ -1,12 +1,14 @@
-import {
-  createSdkMcpServer,
-  tool,
-  type HookCallback,
-  type HookEvent,
-  type StopHookInput,
-} from '@anthropic-ai/claude-agent-sdk'
+import { createSdkMcpServer, tool, type HookCallback, type HookEvent, type StopHookInput } from '@anthropic-ai/claude-agent-sdk'
 import { z } from 'zod'
-import { reviewReadShape, reviewApplyShape, reviewReloadShape, reviewReadDescription, reviewApplyDescription, reviewReloadDescription, reviewReadProjection } from '../bin/brumby-review-tools.mjs'
+import {
+  reviewReadShape,
+  reviewApplyShape,
+  reviewReloadShape,
+  reviewReadDescription,
+  reviewApplyDescription,
+  reviewReloadDescription,
+  reviewReadProjection,
+} from '../bin/brumby-review-tools.mjs'
 import type { ReviewOperation } from './review/types'
 import { setMessageBookmark } from './messageBookmarks'
 import { searchPersistedSessions } from './sessionPersistence'
@@ -25,11 +27,7 @@ export type ClaudeBrumbyContext = {
 }
 
 /** Report each distinct init-time plugin failure once per Claude process. */
-export function reportClaudePluginLoadFailures(
-  sessionId: string,
-  message: unknown,
-  reported: Set<string>,
-): number {
+export function reportClaudePluginLoadFailures(sessionId: string, message: unknown, reported: Set<string>): number {
   let count = 0
   for (const failure of claudePluginLoadFailures(message)) {
     const key = JSON.stringify(failure)
@@ -50,8 +48,8 @@ export function reportClaudePluginLoadFailures(
 export function reportClaudeLostWrites(sessionId: string, message: unknown): boolean {
   const record = message as Record<string, unknown> | null
   if (record?.type !== 'system' || record.subtype !== 'session_writes_lost') return false
-  const affected = Array.isArray(record.transcript_session_ids) && typeof record.transcript_session_ids[0] === 'string'
-    ? record.transcript_session_ids[0] : sessionId
+  const affected =
+    Array.isArray(record.transcript_session_ids) && typeof record.transcript_session_ids[0] === 'string' ? record.transcript_session_ids[0] : sessionId
   postBrumbyAttention({ sessionId: affected, provider: 'claude', title: 'Claude could not save this session', detail: lostWritesText(record) })
   return true
 }
@@ -82,14 +80,7 @@ function textResult(value: unknown) {
 }
 
 function providerValue(value: string | undefined): AgentProvider | 'all' | undefined {
-  return value === 'claude'
-    || value === 'codex'
-    || value === 'opencode'
-    || value === 'copilot'
-    || value === 'pi'
-    || value === 'all'
-    ? value
-    : undefined
+  return value === 'claude' || value === 'codex' || value === 'opencode' || value === 'copilot' || value === 'pi' || value === 'all' ? value : undefined
 }
 
 // The review store parses patches with @pierre/diffs, which no turn needs until a review tool runs.
@@ -101,21 +92,50 @@ function createBrumbyMcpServer(context: ClaudeBrumbyContext) {
     version: '1.0.0',
     instructions: 'Tools for searching Brumby session history, bookmarking important transcript messages, and explicitly requesting human attention.',
     tools: [
-      tool('review_read', reviewReadDescription, reviewReadShape, async input => {
-        const cwd = input.cwd ?? context.getCwd() ?? process.cwd()
-        const { listReviews, readReview } = await reviewStore()
-        return textResult(input.source ? reviewReadProjection(await readReview(cwd, input.source), input.include_content) : { reviews: await listReviews(cwd) })
-      }, { annotations: { readOnlyHint: true } }),
-      tool('review_apply', reviewApplyDescription, reviewApplyShape, async input => textResult(reviewReadProjection(await (await reviewStore()).mutateReview({
-        cwd: input.cwd ?? context.getCwd() ?? process.cwd(), source: input.source, requestId: input.request_id,
-        operation: { ...input.operation, ...(['note', 'reply'].includes(input.operation.type) ? { author: 'agent' } : {}) } as ReviewOperation,
-      })))),
-      tool('review_reload', reviewReloadDescription, reviewReloadShape, async input => textResult(reviewReadProjection(await (await import('./review/refresh')).refreshReview({
-        cwd: input.cwd ?? context.getCwd() ?? process.cwd(), source: input.source, viewId: input.view_id, requestId: input.request_id,
-      })))),
+      tool(
+        'review_read',
+        reviewReadDescription,
+        reviewReadShape,
+        async (input) => {
+          const cwd = input.cwd ?? context.getCwd() ?? process.cwd()
+          const { listReviews, readReview } = await reviewStore()
+          return textResult(
+            input.source ? reviewReadProjection(await readReview(cwd, input.source), input.include_content) : { reviews: await listReviews(cwd) },
+          )
+        },
+        { annotations: { readOnlyHint: true } },
+      ),
+      tool('review_apply', reviewApplyDescription, reviewApplyShape, async (input) =>
+        textResult(
+          reviewReadProjection(
+            await (
+              await reviewStore()
+            ).mutateReview({
+              cwd: input.cwd ?? context.getCwd() ?? process.cwd(),
+              source: input.source,
+              requestId: input.request_id,
+              operation: { ...input.operation, ...(['note', 'reply'].includes(input.operation.type) ? { author: 'agent' } : {}) } as ReviewOperation,
+            }),
+          ),
+        ),
+      ),
+      tool('review_reload', reviewReloadDescription, reviewReloadShape, async (input) =>
+        textResult(
+          reviewReadProjection(
+            await (
+              await import('./review/refresh')
+            ).refreshReview({
+              cwd: input.cwd ?? context.getCwd() ?? process.cwd(),
+              source: input.source,
+              viewId: input.view_id,
+              requestId: input.request_id,
+            }),
+          ),
+        ),
+      ),
       tool(
         'search_sessions',
-        'Search Brumby\'s persistent cross-provider session index. Returns session IDs and the best matching transcript snippets.',
+        "Search Brumby's persistent cross-provider session index. Returns session IDs and the best matching transcript snippets.",
         {
           query: z.string().min(1).describe('Text to search for'),
           limit: z.number().int().min(1).max(20).optional(),
@@ -179,7 +199,7 @@ function createBrumbyMcpServer(context: ClaudeBrumbyContext) {
       ),
       tool(
         'post_attention',
-        'Post an item to Brumby\'s human attention inbox for this or another session.',
+        "Post an item to Brumby's human attention inbox for this or another session.",
         {
           title: z.string().min(1).max(160),
           detail: z.string().max(1000).optional(),
@@ -188,12 +208,14 @@ function createBrumbyMcpServer(context: ClaudeBrumbyContext) {
         async ({ title, detail, session_id }) => {
           const targetSessionId = session_id ?? context.getSessionId()
           if (!targetSessionId) throw new Error('session_id is required before the current session has been initialized')
-          return textResult(postBrumbyAttention({
-            sessionId: targetSessionId,
-            provider: 'claude',
-            title,
-            detail,
-          }))
+          return textResult(
+            postBrumbyAttention({
+              sessionId: targetSessionId,
+              provider: 'claude',
+              title,
+              detail,
+            }),
+          )
         },
         { searchHint: 'notify the human through the Brumby attention inbox' },
       ),
@@ -252,20 +274,19 @@ function createStopHook(context: ClaudeBrumbyContext): HookCallback {
 function createLifecycleHook(context: ClaudeBrumbyContext): HookCallback {
   return async (input) => {
     const record = input as unknown as Record<string, unknown>
-    const sessionId = typeof record.session_id === 'string' && record.session_id
-      ? record.session_id
-      : context.getSessionId()
+    const sessionId = typeof record.session_id === 'string' && record.session_id ? record.session_id : context.getSessionId()
     if (!sessionId) return { continue: true }
     if (input.hook_event_name === 'SubagentStart' || input.hook_event_name === 'SubagentStop') {
       const previous = readWaitingSessionObservation(sessionId)
       const id = input.agent_id
-      const siblings = (previous?.backgroundTasks ?? []).filter(task => task.id !== id)
-      const child = input.hook_event_name === 'SubagentStart'
-        ? [{ id, type: 'agent', status: 'running', description: input.agent_type }]
-        : (input.background_tasks ?? []).map(task => ({ id: task.id, type: task.type, status: task.status, description: task.description }))
-      const tasks = [...new Map([...siblings, ...child].map(task => [task.id, task])).values()]
+      const siblings = (previous?.backgroundTasks ?? []).filter((task) => task.id !== id)
+      const child =
+        input.hook_event_name === 'SubagentStart'
+          ? [{ id, type: 'agent', status: 'running', description: input.agent_type }]
+          : (input.background_tasks ?? []).map((task) => ({ id: task.id, type: task.type, status: task.status, description: task.description }))
+      const tasks = [...new Map([...siblings, ...child].map((task) => [task.id, task])).values()]
       const wakeups = input.hook_event_name === 'SubagentStop' ? normalizeSessionCrons(input) : []
-      const crons = [...new Map([...(previous?.sessionCrons ?? []), ...wakeups].map(cron => [cron.id, cron])).values()]
+      const crons = [...new Map([...(previous?.sessionCrons ?? []), ...wakeups].map((cron) => [cron.id, cron])).values()]
       setWaitingSession({ sessionId, provider: 'claude', backgroundTasks: tasks, sessionCrons: crons })
       await recordCoordinatorBackgroundObservation(sessionId)
       return { continue: true }
@@ -273,10 +294,12 @@ function createLifecycleHook(context: ClaudeBrumbyContext): HookCallback {
 
     // Foreground/lifecycle activity clears the UI waiting marker. It does not
     // clear the authoritative child-work observation or its durable gate.
-    if (input.hook_event_name === 'SessionStart'
-      || input.hook_event_name === 'SessionEnd'
-      || input.hook_event_name === 'TaskCreated'
-      || input.hook_event_name === 'TaskCompleted') {
+    if (
+      input.hook_event_name === 'SessionStart' ||
+      input.hook_event_name === 'SessionEnd' ||
+      input.hook_event_name === 'TaskCreated' ||
+      input.hook_event_name === 'TaskCompleted'
+    ) {
       clearWaitingSession(sessionId)
     }
     if (input.hook_event_name === 'StopFailure') {
@@ -294,9 +317,7 @@ function createLifecycleHook(context: ClaudeBrumbyContext): HookCallback {
 function createObservabilityHook(context: ClaudeBrumbyContext): HookCallback {
   return async (input, toolUseId) => {
     const record = input as unknown as Record<string, unknown>
-    const sessionId = typeof record.session_id === 'string' && record.session_id
-      ? record.session_id
-      : context.getSessionId()
+    const sessionId = typeof record.session_id === 'string' && record.session_id ? record.session_id : context.getSessionId()
     if (sessionId) {
       // Persistence is serialized per session by appendClaudeHookEvent, but it
       // must not hold up Claude's hook lifecycle. Readers still await the
@@ -309,14 +330,38 @@ function createObservabilityHook(context: ClaudeBrumbyContext): HookCallback {
 }
 
 const OBSERVED_HOOK_EVENTS: HookEvent[] = [
-  'PreToolUse', 'PostToolUse', 'PostToolUseFailure', 'PostToolBatch',
-  'Notification', 'UserPromptSubmit', 'UserPromptExpansion', 'SessionStart',
-  'SessionEnd', 'Stop', 'StopFailure', 'SubagentStart', 'SubagentStop',
-  'PreCompact', 'PostCompact', 'PreModelSwitch', 'PostModelSwitch',
-  'PermissionRequest', 'PermissionDenied', 'Setup',
-  'TeammateIdle', 'TaskCreated', 'TaskCompleted', 'Elicitation', 'ElicitationResult',
-  'ConfigChange', 'WorktreeCreate', 'WorktreeRemove', 'InstructionsLoaded',
-  'CwdChanged', 'FileChanged', 'DirectoryAdded',
+  'PreToolUse',
+  'PostToolUse',
+  'PostToolUseFailure',
+  'PostToolBatch',
+  'Notification',
+  'UserPromptSubmit',
+  'UserPromptExpansion',
+  'SessionStart',
+  'SessionEnd',
+  'Stop',
+  'StopFailure',
+  'SubagentStart',
+  'SubagentStop',
+  'PreCompact',
+  'PostCompact',
+  'PreModelSwitch',
+  'PostModelSwitch',
+  'PermissionRequest',
+  'PermissionDenied',
+  'Setup',
+  'TeammateIdle',
+  'TaskCreated',
+  'TaskCompleted',
+  'Elicitation',
+  'ElicitationResult',
+  'ConfigChange',
+  'WorktreeCreate',
+  'WorktreeRemove',
+  'InstructionsLoaded',
+  'CwdChanged',
+  'FileChanged',
+  'DirectoryAdded',
 ]
 
 export function createClaudeBrumbyQueryExtensions(context: ClaudeBrumbyContext) {
@@ -325,7 +370,7 @@ export function createClaudeBrumbyQueryExtensions(context: ClaudeBrumbyContext) 
   const hooks = Object.fromEntries(OBSERVED_HOOK_EVENTS.map((event) => [event, [{ hooks: [observability] }]]))
   return {
     mcpServers: {
-      'brumby': createBrumbyMcpServer(context),
+      brumby: createBrumbyMcpServer(context),
     },
     hooks: {
       ...hooks,

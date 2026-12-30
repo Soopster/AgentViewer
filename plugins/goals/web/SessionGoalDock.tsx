@@ -6,11 +6,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { CircleCheck, Pause, Pencil, Play, Target, Trash2, X } from 'lucide-react'
 import type { ComposerAccessoryProps } from '../../../lib/plugins/composer'
 import type { Session } from '@/lib/types'
-import {
-  SESSION_GOAL_STATUS_LABEL,
-  SESSION_GOAL_STATUS_TONE,
-  type SessionGoal,
-} from '@/lib/sessionGoals'
+import { SESSION_GOAL_STATUS_LABEL, SESSION_GOAL_STATUS_TONE, type SessionGoal } from '@/lib/sessionGoals'
 
 /**
  * Session goal controls for the composer.
@@ -123,29 +119,33 @@ export function SessionGoalDock({ session, draft, disabled, onStart, signal, vis
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [open, busy])
 
-  const patch = useCallback(async (body: Record<string, unknown>) => {
-    const current = sessionRef.current
-    if (!current) return
-    setBusy(true)
-    setError(null)
-    try {
-      const response = await fetch(goalUrl(current), {
-        method: 'PATCH', signal,
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...goalBody(current), ...body }),
-      })
-      const data = await response.json().catch(() => ({})) as { goal?: SessionGoal; error?: string }
-      if (signal.aborted) return
-      if (!response.ok) throw new Error(data.error ?? `Goal update failed (${response.status})`)
-      if (data.goal) setGoal(data.goal)
-      return data.goal
-    } catch (err) {
-      if (!signal.aborted) setError(err instanceof Error ? err.message : 'Goal update failed')
-      return undefined
-    } finally {
-      if (!signal.aborted) setBusy(false)
-    }
-  }, [signal])
+  const patch = useCallback(
+    async (body: Record<string, unknown>) => {
+      const current = sessionRef.current
+      if (!current) return
+      setBusy(true)
+      setError(null)
+      try {
+        const response = await fetch(goalUrl(current), {
+          method: 'PATCH',
+          signal,
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ...goalBody(current), ...body }),
+        })
+        const data = (await response.json().catch(() => ({}))) as { goal?: SessionGoal; error?: string }
+        if (signal.aborted) return
+        if (!response.ok) throw new Error(data.error ?? `Goal update failed (${response.status})`)
+        if (data.goal) setGoal(data.goal)
+        return data.goal
+      } catch (err) {
+        if (!signal.aborted) setError(err instanceof Error ? err.message : 'Goal update failed')
+        return undefined
+      } finally {
+        if (!signal.aborted) setBusy(false)
+      }
+    },
+    [signal],
+  )
 
   const start = useCallback(async () => {
     const current = sessionRef.current
@@ -160,7 +160,8 @@ export function SessionGoalDock({ session, draft, disabled, onStart, signal, vis
     setError(null)
     try {
       const response = await fetch(goalUrl(current), {
-        method: 'POST', signal,
+        method: 'POST',
+        signal,
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           ...goalBody(current),
@@ -168,7 +169,7 @@ export function SessionGoalDock({ session, draft, disabled, onStart, signal, vis
           tokenBudget: parsedBudget && Number.isFinite(parsedBudget) && parsedBudget > 0 ? parsedBudget : null,
         }),
       })
-      const data = await response.json().catch(() => ({})) as { goal?: SessionGoal; error?: string }
+      const data = (await response.json().catch(() => ({}))) as { goal?: SessionGoal; error?: string }
       if (signal.aborted) return
       if (!response.ok || !data.goal) throw new Error(data.error ?? `Goal start failed (${response.status})`)
       setGoal(data.goal)
@@ -188,13 +189,14 @@ export function SessionGoalDock({ session, draft, disabled, onStart, signal, vis
     setError(null)
     try {
       const response = await fetch(goalUrl(current), {
-        method: 'DELETE', signal,
+        method: 'DELETE',
+        signal,
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(goalBody(current)),
       })
       if (signal.aborted) return
       if (!response.ok) {
-        const data = await response.json().catch(() => ({})) as { error?: string }
+        const data = (await response.json().catch(() => ({}))) as { error?: string }
         throw new Error(data.error ?? `Goal clear failed (${response.status})`)
       }
       setGoal(null)
@@ -206,18 +208,23 @@ export function SessionGoalDock({ session, draft, disabled, onStart, signal, vis
     }
   }, [signal])
 
-  const openEditor = useCallback((current: SessionGoal | null) => {
-    setObjective(current?.objective ?? draft.trim())
-    setBudget(current?.tokenBudget ? String(current.tokenBudget) : '')
-    setError(null)
-    setOpen(true)
-  }, [draft])
+  const openEditor = useCallback(
+    (current: SessionGoal | null) => {
+      setObjective(current?.objective ?? draft.trim())
+      setBudget(current?.tokenBudget ? String(current.tokenBudget) : '')
+      setError(null)
+      setOpen(true)
+    },
+    [draft],
+  )
 
   const handledRequest = useRef({ request: 0, signal })
   useEffect(() => {
     if (!openRequest || (handledRequest.current.request === openRequest && handledRequest.current.signal === signal)) return
     handledRequest.current = { request: openRequest, signal }
-    void refresh().then(next => { if (!signal.aborted) openEditor(next) })
+    void refresh().then((next) => {
+      if (!signal.aborted) openEditor(next)
+    })
   }, [openRequest, signal, refresh, openEditor])
   useEffect(() => report({ rows: goal || draft.trim() || open ? 1 : 0, modal: open, summary: goal?.objective ?? null }), [report, goal, draft, open])
 
@@ -273,18 +280,36 @@ export function SessionGoalDock({ session, draft, disabled, onStart, signal, vis
           </span>
           <span style={{ flex: 1 }} />
           {goal.status === 'active' ? (
-            <GoalIconButton title="Pause goal" disabled={busy} onClick={() => { void patch({ status: 'paused' }) }}>
+            <GoalIconButton
+              title="Pause goal"
+              disabled={busy}
+              onClick={() => {
+                void patch({ status: 'paused' })
+              }}
+            >
               <Pause size={13} />
             </GoalIconButton>
           ) : goal.status !== 'complete' ? (
-            <GoalIconButton title="Resume goal" disabled={busy} onClick={() => { void patch({ status: 'active' }) }}>
+            <GoalIconButton
+              title="Resume goal"
+              disabled={busy}
+              onClick={() => {
+                void patch({ status: 'active' })
+              }}
+            >
               <Play size={13} />
             </GoalIconButton>
           ) : null}
           <GoalIconButton title="Edit goal" disabled={busy} onClick={() => openEditor(goal)}>
             <Pencil size={13} />
           </GoalIconButton>
-          <GoalIconButton title="Clear goal" disabled={busy} onClick={() => { void clear() }}>
+          <GoalIconButton
+            title="Clear goal"
+            disabled={busy}
+            onClick={() => {
+              void clear()
+            }}
+          >
             <Trash2 size={13} />
           </GoalIconButton>
         </>
@@ -350,7 +375,9 @@ export function SessionGoalDock({ session, draft, disabled, onStart, signal, vis
             background: 'rgba(0,0,0,0.45)',
             padding: 20,
           }}
-          onMouseDown={(event) => { if (event.target === event.currentTarget && !busy) setOpen(false) }}
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget && !busy) setOpen(false)
+          }}
         >
           <div
             style={{
@@ -378,9 +405,7 @@ export function SessionGoalDock({ session, draft, disabled, onStart, signal, vis
               </GoalIconButton>
             </div>
             <label style={{ display: 'grid', gap: 5 }}>
-              <span style={{ fontFamily: mono, fontSize: 10, color: 'var(--text-3)' }}>
-                Objective — what does done look like?
-              </span>
+              <span style={{ fontFamily: mono, fontSize: 10, color: 'var(--text-3)' }}>Objective — what does done look like?</span>
               <textarea
                 autoFocus
                 value={objective}
@@ -404,9 +429,7 @@ export function SessionGoalDock({ session, draft, disabled, onStart, signal, vis
               />
             </label>
             <label style={{ display: 'grid', gap: 5 }}>
-              <span style={{ fontFamily: mono, fontSize: 10, color: 'var(--text-3)' }}>
-                Token budget (optional)
-              </span>
+              <span style={{ fontFamily: mono, fontSize: 10, color: 'var(--text-3)' }}>Token budget (optional)</span>
               <input
                 value={budget}
                 onChange={(event) => setBudget(event.target.value.replace(/[^0-9]/g, ''))}
@@ -427,18 +450,22 @@ export function SessionGoalDock({ session, draft, disabled, onStart, signal, vis
               />
             </label>
             <p style={{ margin: 0, fontFamily: sans, fontSize: 11.5, lineHeight: 1.5, color: 'var(--text-3)' }}>
-              After every turn a cheap auditor checks progress. It keeps the session going on its own, and pauses when
-              the goal is done, blocked, or out of budget. Interrupting a turn pauses the goal.
+              After every turn a cheap auditor checks progress. It keeps the session going on its own, and pauses when the goal is done, blocked, or out of
+              budget. Interrupting a turn pauses the goal.
             </p>
             {error ? (
-              <p role="alert" style={{ margin: 0, fontFamily: sans, fontSize: 12, color: TONE_VAR.error }}>{error}</p>
+              <p role="alert" style={{ margin: 0, fontFamily: sans, fontSize: 12, color: TONE_VAR.error }}>
+                {error}
+              </p>
             ) : null}
             <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', alignItems: 'center' }}>
               {goal ? (
                 <button
                   type="button"
                   disabled={busy}
-                  onClick={() => { void clear() }}
+                  onClick={() => {
+                    void clear()
+                  }}
                   style={dialogButtonStyle(busy, true)}
                 >
                   <Trash2 size={13} data-icon="inline-start" /> DELETE
@@ -452,15 +479,33 @@ export function SessionGoalDock({ session, draft, disabled, onStart, signal, vis
                 type="button"
                 disabled={busy || !objective.trim()}
                 onClick={() => {
-                  if (!goal) { void start(); return }
+                  if (!goal) {
+                    void start()
+                    return
+                  }
                   void patch({
                     objective: objective.trim(),
                     tokenBudget: budget.trim() ? Number.parseInt(budget, 10) : null,
-                  }).then((updated) => { if (updated) setOpen(false) })
+                  }).then((updated) => {
+                    if (updated) setOpen(false)
+                  })
                 }}
-                style={{ ...dialogButtonStyle(busy || !objective.trim(), false), background: 'var(--cyan)', color: 'var(--surface)', borderColor: 'transparent' }}
+                style={{
+                  ...dialogButtonStyle(busy || !objective.trim(), false),
+                  background: 'var(--cyan)',
+                  color: 'var(--surface)',
+                  borderColor: 'transparent',
+                }}
               >
-                {goal ? <><CircleCheck size={13} data-icon="inline-start" /> SAVE</> : <><Target size={13} data-icon="inline-start" /> START</>}
+                {goal ? (
+                  <>
+                    <CircleCheck size={13} data-icon="inline-start" /> SAVE
+                  </>
+                ) : (
+                  <>
+                    <Target size={13} data-icon="inline-start" /> START
+                  </>
+                )}
               </button>
             </div>
           </div>
@@ -470,14 +515,7 @@ export function SessionGoalDock({ session, draft, disabled, onStart, signal, vis
   )
 }
 
-function GoalIconButton({
-  title, disabled, onClick, children,
-}: {
-  title: string
-  disabled?: boolean
-  onClick: () => void
-  children: React.ReactNode
-}) {
+function GoalIconButton({ title, disabled, onClick, children }: { title: string; disabled?: boolean; onClick: () => void; children: React.ReactNode }) {
   return (
     <button
       type="button"

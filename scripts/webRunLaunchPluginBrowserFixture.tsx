@@ -24,7 +24,8 @@ function Fixture() {
   const session = useMemo<Session>(() => ({ sessionId: 'same', provider: 'claude', providerInstanceId: account, cwd }), [account, cwd])
   const launch = useMemo(() => {
     const adapter = createWebRunLaunchService()
-    return { defaults: { provider: 'claude' as const, providerInstanceId: account, model: `model-${account}`, effort: 'high' },
+    return {
+      defaults: { provider: 'claude' as const, providerInstanceId: account, model: `model-${account}`, effort: 'high' },
       async start(...args: Parameters<typeof adapter.start>) {
         const result = await adapter.start(...args)
         completed.push({ aborted: Boolean(args[1]?.aborted) })
@@ -32,27 +33,58 @@ function Fixture() {
       },
     }
   }, [account])
-  const services = useMemo<WebPluginServices>(() => ({ 'run-launch': launch, repository: { cwd, sessionId: 'same' }, session: { session },
-    coordination: { provider: 'claude', selectedSession: session, openSession: value => opened.push(value), sessionsChanged() {} },
-  }), [launch, cwd, session])
-  const host = open && <PluginSurfaceHost ownerId="run-launch-fixture" surfaceId={mode === 'embedded' ? 'coordination' : 'new-workflow'}
-    placement={placement} sessionKey={null} cwd={cwd} services={services} onClose={close} />
-  return <div style={{ height: '100vh', display: 'flex', flexDirection: 'column' }}>
-    <div style={{ position: 'relative', zIndex: 200 }}>
-      <button onClick={() => setOpen(true)}>Open launch</button>
-      <button onClick={close}>Hide launch</button>
-      <button onClick={() => setAccount(value => value === 'work' ? 'personal' : 'work')}>Switch account</button>
-      <button onClick={() => setCwd(value => value === '/fixture/one' ? '/fixture/two' : '/fixture/one')}>Switch repository</button>
-      <button onClick={() => setPlacement(value => value === 'overlay' ? 'window' : 'overlay')}>Move placement</button>
-      <button onClick={() => applyPluginSettings(withPluginEnabled(readPluginSettings(), 'coordination', disabled))}>{disabled ? 'Enable coordination' : 'Disable coordination'}</button>
-      <button onClick={() => setMode('command')}>Use command host</button>
-      <button onClick={() => setMode('embedded')}>Use embedded</button>
-      <button onClick={() => setMode('chat')}>Use chat</button>
-      <button onClick={() => dispatchPluginCommand('coord-start')}>Dispatch start</button>
+  const services = useMemo<WebPluginServices>(
+    () => ({
+      'run-launch': launch,
+      repository: { cwd, sessionId: 'same' },
+      session: { session },
+      coordination: { provider: 'claude', selectedSession: session, openSession: (value) => opened.push(value), sessionsChanged() {} },
+    }),
+    [launch, cwd, session],
+  )
+  const host = open && (
+    <PluginSurfaceHost
+      ownerId="run-launch-fixture"
+      surfaceId={mode === 'embedded' ? 'coordination' : 'new-workflow'}
+      placement={placement}
+      sessionKey={null}
+      cwd={cwd}
+      services={services}
+      onClose={close}
+    />
+  )
+  return (
+    <div style={{ height: '100vh', display: 'flex', flexDirection: 'column' }}>
+      <div style={{ position: 'relative', zIndex: 200 }}>
+        <button onClick={() => setOpen(true)}>Open launch</button>
+        <button onClick={close}>Hide launch</button>
+        <button onClick={() => setAccount((value) => (value === 'work' ? 'personal' : 'work'))}>Switch account</button>
+        <button onClick={() => setCwd((value) => (value === '/fixture/one' ? '/fixture/two' : '/fixture/one'))}>Switch repository</button>
+        <button onClick={() => setPlacement((value) => (value === 'overlay' ? 'window' : 'overlay'))}>Move placement</button>
+        <button onClick={() => applyPluginSettings(withPluginEnabled(readPluginSettings(), 'coordination', disabled))}>
+          {disabled ? 'Enable coordination' : 'Disable coordination'}
+        </button>
+        <button onClick={() => setMode('command')}>Use command host</button>
+        <button onClick={() => setMode('embedded')}>Use embedded</button>
+        <button onClick={() => setMode('chat')}>Use chat</button>
+        <button onClick={() => dispatchPluginCommand('coord-start')}>Dispatch start</button>
+      </div>
+      {mode === 'command' ? (
+        <ApplicationPluginHost sessions={[session]} selectedSession={session} cwd={cwd} />
+      ) : mode === 'chat' ? (
+        <div style={{ flex: 1, display: 'flex', minHeight: 0 }}>
+          <MessageView messages={[]} loading={false} session={session} hideCoordinator />
+        </div>
+      ) : placement === 'window' ? (
+        <section style={{ width: 1300, height: 950 }}>{host}</section>
+      ) : (
+        host
+      )}
     </div>
-    {mode === 'command' ? <ApplicationPluginHost sessions={[session]} selectedSession={session} cwd={cwd} />
-      : mode === 'chat' ? <div style={{ flex: 1, display: 'flex', minHeight: 0 }}><MessageView messages={[]} loading={false} session={session} hideCoordinator /></div>
-      : placement === 'window' ? <section style={{ width: 1300, height: 950 }}>{host}</section> : host}
-  </div>
+  )
 }
-createRoot(document.getElementById('root')!).render(<StrictMode><Fixture /></StrictMode>)
+createRoot(document.getElementById('root')!).render(
+  <StrictMode>
+    <Fixture />
+  </StrictMode>,
+)

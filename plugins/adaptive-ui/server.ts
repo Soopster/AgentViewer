@@ -29,20 +29,40 @@ function currentRules(): ReturnType<typeof effectiveRules> {
 function ensureWatching(): void {
   const dir = recipesDir()
   if (watcher && watchedDir === dir) return
-  watcher?.close(); watcher = null; watchedDir = dir
+  watcher?.close()
+  watcher = null
+  watchedDir = dir
   try {
-    watcher = watch(dir, () => { rulesMemo = null; if (debounce) clearTimeout(debounce); debounce = setTimeout(() => { debounce = null; clearPluginToolCardCache() }, 200); debounce.unref?.() })
+    watcher = watch(dir, () => {
+      rulesMemo = null
+      if (debounce) clearTimeout(debounce)
+      debounce = setTimeout(() => {
+        debounce = null
+        clearPluginToolCardCache()
+      }, 200)
+      debounce.unref?.()
+    })
     watcher.unref?.()
-    watcher.on('error', () => { watcher?.close(); watcher = null })
-  } catch { /* the directory does not exist yet: it is watched again on the next call, once a rule has been written */ }
+    watcher.on('error', () => {
+      watcher?.close()
+      watcher = null
+    })
+  } catch {
+    /* the directory does not exist yet: it is watched again on the next call, once a rule has been written */
+  }
 }
 
 /** A reload disposes the behavior host: stop watching and drop pending work so a fresh host starts clean. */
 function closeRecipeWatcher(): void {
   counted.clear()
   rulesMemo = null
-  if (debounce) { clearTimeout(debounce); debounce = null }
-  watcher?.close(); watcher = null; watchedDir = ''
+  if (debounce) {
+    clearTimeout(debounce)
+    debounce = null
+  }
+  watcher?.close()
+  watcher = null
+  watchedDir = ''
 }
 
 /**
@@ -65,7 +85,10 @@ export const behavior: PluginBehaviorModule = {
   pluginId: 'adaptive-ui',
   toolCard({ target, tool, result }) {
     ensureWatching()
-    const context = { tool: { name: tool.name, input: tool.input }, ...(result ? { result: { text: result.text, isError: result.isError, ...(result.json !== undefined ? { json: result.json } : {}) } } : {}) }
+    const context = {
+      tool: { name: tool.name, input: tool.input },
+      ...(result ? { result: { text: result.text, isError: result.isError, ...(result.json !== undefined ? { json: result.json } : {}) } } : {}),
+    }
     const native = hasNativeToolCard(tool.name)
     let best: ReturnType<typeof effectiveRules>['rules'][number] | null = null
     for (const rule of currentRules().rules) {
@@ -85,9 +108,20 @@ export const behavior: PluginBehaviorModule = {
     const preview = draft ? renderCardRule(draft, context) : null
     // Nothing draws this specially: remember its shape, and a redacted sample once the call has finished.
     if (!native && result && firstSighting(target.sessionId, tool.id)) {
-      const inputKeys = Object.keys(tool.input ?? {}).filter(key => /^[A-Za-z0-9_-]{1,64}$/.test(key)).sort().slice(0, 24)
+      const inputKeys = Object.keys(tool.input ?? {})
+        .filter((key) => /^[A-Za-z0-9_-]{1,64}$/.test(key))
+        .sort()
+        .slice(0, 24)
       const server = mcpServerOf(tool.name)
-      recordShape({ tool: tool.name, ...(server ? { mcpServer: server } : {}), inputKeys, sample: { input: redactForSample(tool.input) as Record<string, unknown>, result: { text: result.json !== undefined ? redactResultJson(result.json) : redactResultText(result.text), isError: result.isError } } })
+      recordShape({
+        tool: tool.name,
+        ...(server ? { mcpServer: server } : {}),
+        inputKeys,
+        sample: {
+          input: redactForSample(tool.input) as Record<string, unknown>,
+          result: { text: result.json !== undefined ? redactResultJson(result.json) : redactResultText(result.text), isError: result.isError },
+        },
+      })
     }
     return draft && preview ? { title: preview.title, blocks: preview.blocks, tone: preview.tone, draft: true, ref: draft.id } : null
   },

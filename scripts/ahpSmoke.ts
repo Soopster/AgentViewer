@@ -86,12 +86,16 @@ const deniedBeforeGrant = await request(200, 'resourceRead', {
 assert.equal(deniedBeforeGrant.error.code, -32009)
 assert.equal(deniedBeforeGrant.error.data.request.uri, readmeUri)
 assert.equal(deniedBeforeGrant.error.data.request.read, true)
-assert.ok((await request(201, 'resourceRequest', {
-  channel: 'ahp-root://',
-  uri: workspaceUri,
-  read: true,
-  write: true,
-})).result)
+assert.ok(
+  (
+    await request(201, 'resourceRequest', {
+      channel: 'ahp-root://',
+      uri: workspaceUri,
+      read: true,
+      write: true,
+    })
+  ).result,
+)
 
 const rootListing = await request(21, 'resourceList', { channel: 'ahp-root://', uri: workspaceUri })
 assert.ok(rootListing.result, JSON.stringify(rootListing.error))
@@ -136,20 +140,30 @@ const edited = await request(29, 'resourceRead', {
   encoding: 'utf-8',
 })
 assert.equal(edited.result.data, 'alpha+-omega')
-assert.equal((await request(219, 'resourceWrite', {
-  channel: 'ahp-root://',
-  uri: resourceFileUri,
-  data: 'stale',
-  encoding: 'utf-8',
-  ifMatch: firstVersion.result.etag,
-})).error.code, -32011)
-assert.equal((await request(220, 'resourceWrite', {
-  channel: 'ahp-root://',
-  uri: resourceFileUri,
-  data: 'duplicate',
-  encoding: 'utf-8',
-  createOnly: true,
-})).error.code, -32010)
+assert.equal(
+  (
+    await request(219, 'resourceWrite', {
+      channel: 'ahp-root://',
+      uri: resourceFileUri,
+      data: 'stale',
+      encoding: 'utf-8',
+      ifMatch: firstVersion.result.etag,
+    })
+  ).error.code,
+  -32011,
+)
+assert.equal(
+  (
+    await request(220, 'resourceWrite', {
+      channel: 'ahp-root://',
+      uri: resourceFileUri,
+      data: 'duplicate',
+      encoding: 'utf-8',
+      createOnly: true,
+    })
+  ).error.code,
+  -32010,
+)
 
 const createdWatch = await request(202, 'createResourceWatch', {
   channel: 'ahp-root://',
@@ -173,10 +187,9 @@ await request(204, 'resourceWrite', {
 const watchAction = await new Promise<Frame>((resolve, reject) => {
   const deadline = Date.now() + 3_000
   const poll = () => {
-    const found = frames.find((frame) =>
-      frame.method === 'action'
-      && frame.params.channel === watchChannel
-      && frame.params.action.type === 'resourceWatch/changed')
+    const found = frames.find(
+      (frame) => frame.method === 'action' && frame.params.channel === watchChannel && frame.params.action.type === 'resourceWatch/changed',
+    )
     if (found) return resolve(found)
     if (Date.now() >= deadline) return reject(new Error('resource watch action timed out'))
     setTimeout(poll, 20)
@@ -193,14 +206,19 @@ const releasedWatch = await request(205, 'subscribe', { channel: watchChannel })
 assert.equal(releasedWatch.error.code, -32008)
 
 const terminalChannel = 'ahp-terminal:/smoke'
-assert.equal((await request(206, 'createTerminal', {
-  channel: terminalChannel,
-  claim: { kind: 'client', clientId: 'smoke-client' },
-  name: 'AHP smoke shell',
-  cwd: workspaceUri,
-  cols: 100,
-  rows: 28,
-})).result, null)
+assert.equal(
+  (
+    await request(206, 'createTerminal', {
+      channel: terminalChannel,
+      claim: { kind: 'client', clientId: 'smoke-client' },
+      name: 'AHP smoke shell',
+      cwd: workspaceUri,
+      cols: 100,
+      rows: 28,
+    })
+  ).result,
+  null,
+)
 const terminalSubscription = await request(207, 'subscribe', { channel: terminalChannel })
 assert.equal(terminalSubscription.result.snapshot.resource, terminalChannel)
 assert.equal(terminalSubscription.result.snapshot.state.title, 'AHP smoke shell')
@@ -227,11 +245,13 @@ await connection.handle({
 const terminalOutput = await new Promise<Frame>((resolve, reject) => {
   const deadline = Date.now() + 3_000
   const poll = () => {
-    const found = frames.find((frame) =>
-      frame.method === 'action'
-      && frame.params.channel === terminalChannel
-      && frame.params.action.type === 'terminal/data'
-      && frame.params.action.data.includes('AHP_TERMINAL_OK'))
+    const found = frames.find(
+      (frame) =>
+        frame.method === 'action' &&
+        frame.params.channel === terminalChannel &&
+        frame.params.action.type === 'terminal/data' &&
+        frame.params.action.data.includes('AHP_TERMINAL_OK'),
+    )
     if (found) return resolve(found)
     if (Date.now() >= deadline) return reject(new Error('terminal output action timed out'))
     setTimeout(poll, 20)
@@ -251,10 +271,9 @@ await connection.handle({
 await new Promise<Frame>((resolve, reject) => {
   const deadline = Date.now() + 3_000
   const poll = () => {
-    const found = frames.find((frame) =>
-      frame.method === 'action'
-      && frame.params.channel === terminalChannel
-      && frame.params.action.type === 'terminal/exited')
+    const found = frames.find(
+      (frame) => frame.method === 'action' && frame.params.channel === terminalChannel && frame.params.action.type === 'terminal/exited',
+    )
     if (found) return resolve(found)
     if (Date.now() >= deadline) return reject(new Error('terminal exit action timed out'))
     setTimeout(poll, 20)
@@ -268,21 +287,36 @@ assert.equal((await request(208, 'disposeTerminal', { channel: terminalChannel }
 const missingTerminal = await request(209, 'subscribe', { channel: terminalChannel })
 assert.equal(missingTerminal.error.code, -32008)
 
-assert.equal((await request(30, 'resourceCopy', {
-  channel: 'ahp-root://',
-  source: resourceFileUri,
-  destination: copiedFileUri,
-})).result != null, true)
-assert.equal((await request(31, 'resourceMove', {
-  channel: 'ahp-root://',
-  source: copiedFileUri,
-  destination: movedFileUri,
-})).result != null, true)
-assert.equal((await request(32, 'resourceDelete', {
-  channel: 'ahp-root://',
-  uri: resourcesUri,
-  recursive: true,
-})).result != null, true)
+assert.equal(
+  (
+    await request(30, 'resourceCopy', {
+      channel: 'ahp-root://',
+      source: resourceFileUri,
+      destination: copiedFileUri,
+    })
+  ).result != null,
+  true,
+)
+assert.equal(
+  (
+    await request(31, 'resourceMove', {
+      channel: 'ahp-root://',
+      source: copiedFileUri,
+      destination: movedFileUri,
+    })
+  ).result != null,
+  true,
+)
+assert.equal(
+  (
+    await request(32, 'resourceDelete', {
+      channel: 'ahp-root://',
+      uri: resourcesUri,
+      recursive: true,
+    })
+  ).result != null,
+  true,
+)
 const deniedOutside = await request(33, 'resourceRead', {
   channel: 'ahp-root://',
   uri: new URL('file:///etc/passwd').href,
@@ -350,8 +384,7 @@ await legacyConnection.handle({
   },
 })
 assert.equal(legacyFrames.find((frame) => frame.id === 219)?.result.protocolVersion, '0.9.0')
-const legacyChatSnapshot = legacyFrames.find((frame) => frame.id === 219)
-  ?.result.snapshots.find((snapshot: Frame) => snapshot.resource === chatChannel)
+const legacyChatSnapshot = legacyFrames.find((frame) => frame.id === 219)?.result.snapshots.find((snapshot: Frame) => snapshot.resource === chatChannel)
 assert.ok(legacyChatSnapshot, 'the older baseline still gets its initial snapshots')
 await legacyConnection.handle({
   jsonrpc: '2.0',
@@ -396,34 +429,64 @@ const resolvedConfig = await request(211, 'resolveSessionConfig', {
   config: { maxAgents: 3 },
 })
 assert.equal(resolvedConfig.result.values.maxAgents, 3)
-assert.deepEqual((await request(212, 'sessionConfigCompletions', {
-  channel: 'ahp-root://',
-  property: 'objective',
-  query: 'verify',
-})).result.items, [])
-assert.deepEqual((await request(213, 'completions', {
-  channel: chatChannel,
-  kind: 'userMessage',
-  text: '@worker',
-  offset: 7,
-})).result.items, [])
+assert.deepEqual(
+  (
+    await request(212, 'sessionConfigCompletions', {
+      channel: 'ahp-root://',
+      property: 'objective',
+      query: 'verify',
+    })
+  ).result.items,
+  [],
+)
+assert.deepEqual(
+  (
+    await request(213, 'completions', {
+      channel: chatChannel,
+      kind: 'userMessage',
+      text: '@worker',
+      offset: 7,
+    })
+  ).result.items,
+  [],
+)
 assert.deepEqual((await request(214, 'fetchTurns', { channel: chatChannel })).result, {})
-assert.equal((await request(215, 'authenticate', {
-  channel: 'ahp-root://',
-  resource: 'unadvertised',
-  token: 'test-token',
-})).error.code, -32602)
-assert.equal((await request(216, 'createChat', {
-  channel: sessionChannel,
-  chat: 'ahp-chat:/unsupported',
-})).error.code, -32601)
-assert.equal((await request(217, 'disposeChat', {
-  channel: chatChannel,
-})).error.code, -32601)
-assert.equal((await request(218, 'invokeChangesetOperation', {
-  channel: 'ahp-changeset:/unsupported',
-  operationId: 'unsupported',
-})).error.code, -32601)
+assert.equal(
+  (
+    await request(215, 'authenticate', {
+      channel: 'ahp-root://',
+      resource: 'unadvertised',
+      token: 'test-token',
+    })
+  ).error.code,
+  -32602,
+)
+assert.equal(
+  (
+    await request(216, 'createChat', {
+      channel: sessionChannel,
+      chat: 'ahp-chat:/unsupported',
+    })
+  ).error.code,
+  -32601,
+)
+assert.equal(
+  (
+    await request(217, 'disposeChat', {
+      channel: chatChannel,
+    })
+  ).error.code,
+  -32601,
+)
+assert.equal(
+  (
+    await request(218, 'invokeChangesetOperation', {
+      channel: 'ahp-changeset:/unsupported',
+      operationId: 'unsupported',
+    })
+  ).error.code,
+  -32601,
+)
 
 const seqBeforeAction = frames
   .filter((frame) => frame.method === 'action')
@@ -438,9 +501,7 @@ await connection.handle({
     action: { type: 'session/titleChanged', title: 'optimistic title' },
   },
 })
-const rejected = frames
-  .filter((frame) => frame.method === 'action')
-  .find((frame) => frame.params.origin?.clientSeq === 7)
+const rejected = frames.filter((frame) => frame.method === 'action').find((frame) => frame.params.origin?.clientSeq === 7)
 assert.equal(rejected?.params.channel, sessionChannel)
 assert.equal(rejected?.params.origin.clientId, 'smoke-client')
 assert.match(rejected?.params.rejectionReason ?? '', /not writable/)
@@ -468,12 +529,7 @@ assert.equal(reconnected?.result.type, 'replay')
 assert.ok(reconnected?.result.actions.slice(1).every((action: Frame) => !action.origin))
 assert.equal(reconnected?.result.actions[0].origin.clientSeq, 7)
 
-const persistedClients = path.join(
-  testCwd,
-  '.brumby-data',
-  'agent-coordination',
-  'ahp-clients.json',
-)
+const persistedClients = path.join(testCwd, '.brumby-data', 'agent-coordination', 'ahp-clients.json')
 assert.equal(statSync(persistedClients).mode & 0o077, 0)
 
 // A restarted host has durable protocol negotiation state but no in-memory
@@ -509,9 +565,7 @@ await restartedConnection.handle({
 })
 const afterUnsubscribe = restartedFrames.find((frame) => frame.id === 11)
 assert.equal(
-  afterUnsubscribe?.result.snapshot.state.activeClients.some(
-    (client: Frame) => client.clientId === 'smoke-client',
-  ),
+  afterUnsubscribe?.result.snapshot.state.activeClients.some((client: Frame) => client.clientId === 'smoke-client'),
   false,
 )
 
@@ -527,9 +581,7 @@ const referenceServerLoop = (async () => {
   for (;;) {
     const frame = await referenceServerTransport.recv()
     if (!frame) return
-    const message = frame.kind === 'parsed'
-      ? frame.message
-      : JSON.parse(frame.kind === 'text' ? frame.text : Buffer.from(frame.data).toString('utf8'))
+    const message = frame.kind === 'parsed' ? frame.message : JSON.parse(frame.kind === 'text' ? frame.text : Buffer.from(frame.data).toString('utf8'))
     await referenceConnection.handle(message)
   }
 })()
@@ -544,10 +596,7 @@ assert.equal(referenceInitialized.protocolVersion, '1.0.0')
 assert.equal(referenceInitialized.snapshots[0]?.resource, 'ahp-root://')
 const referenceSession = await referenceClient.subscribe(sessionChannel)
 assert.equal(referenceSession.result.snapshot?.resource, sessionChannel)
-assert.deepEqual(
-  (referenceSession.result.snapshot as Frame).state.workingDirectories,
-  [sessionWorkingDirectoryUri],
-)
+assert.deepEqual((referenceSession.result.snapshot as Frame).state.workingDirectories, [sessionWorkingDirectoryUri])
 await referenceClient.resourceRequest({ uri: workspaceUri, read: true })
 const referenceRead = await referenceClient.resourceRead({ uri: readmeUri, encoding: 'utf-8' as never })
 assert.equal(referenceRead.data, 'AHP smoke\n')
@@ -563,29 +612,38 @@ let framedOutput = ''
 let framedError = ''
 framed.stdout.setEncoding('utf8')
 framed.stderr.setEncoding('utf8')
-framed.stdout.on('data', (chunk) => { framedOutput += chunk })
-framed.stderr.on('data', (chunk) => { framedError += chunk })
-framed.stdin.end(`${JSON.stringify({
-  jsonrpc: '2.0',
-  id: 9,
-  method: 'initialize',
-  params: {
-    channel: 'ahp-root://',
-    protocolVersions: ['0.9.0'],
-    clientId: 'framed-smoke',
-    initialSubscriptions: ['ahp-root://'],
-  },
-})}\n${JSON.stringify({
-  jsonrpc: '2.0',
-  id: 10,
-  method: 'listSessions',
-  params: { channel: 'ahp-root://', limit: 10 },
-})}\n`)
+framed.stdout.on('data', (chunk) => {
+  framedOutput += chunk
+})
+framed.stderr.on('data', (chunk) => {
+  framedError += chunk
+})
+framed.stdin.end(
+  `${JSON.stringify({
+    jsonrpc: '2.0',
+    id: 9,
+    method: 'initialize',
+    params: {
+      channel: 'ahp-root://',
+      protocolVersions: ['0.9.0'],
+      clientId: 'framed-smoke',
+      initialSubscriptions: ['ahp-root://'],
+    },
+  })}\n${JSON.stringify({
+    jsonrpc: '2.0',
+    id: 10,
+    method: 'listSessions',
+    params: { channel: 'ahp-root://', limit: 10 },
+  })}\n`,
+)
 // `exit` can precede the final stdout read; `close` waits for the stdio pipes
 // to drain so a valid final JSON-RPC frame is never parsed as truncated.
 const framedExit = await new Promise<number | null>((resolve) => framed.once('close', resolve))
 assert.equal(framedExit, 0, framedError)
-const framedResponses = framedOutput.trim().split('\n').map((line) => JSON.parse(line))
+const framedResponses = framedOutput
+  .trim()
+  .split('\n')
+  .map((line) => JSON.parse(line))
 const framedResponse = framedResponses.find((frame) => frame.id === 9)
 assert.equal(framedResponse?.result.protocolVersion, '0.9.0')
 assert.ok(framedResponses.find((frame) => frame.id === 10)?.result.items.length >= 1)
@@ -600,13 +658,8 @@ await new Promise<void>((resolve, reject) => {
 const probeAddress = portProbe.address()
 assert.ok(probeAddress && typeof probeAddress === 'object')
 const websocketPort = probeAddress.port
-await new Promise<void>((resolve, reject) => portProbe.close((error) => error ? reject(error) : resolve()))
-const websocketHost = spawn(process.execPath, [
-  'run',
-  path.join(repoRoot, 'bin/brumby-ahp.ts'),
-  '--ws',
-  `127.0.0.1:${websocketPort}`,
-], {
+await new Promise<void>((resolve, reject) => portProbe.close((error) => (error ? reject(error) : resolve())))
+const websocketHost = spawn(process.execPath, ['run', path.join(repoRoot, 'bin/brumby-ahp.ts'), '--ws', `127.0.0.1:${websocketPort}`], {
   cwd: testCwd,
   stdio: ['ignore', 'ignore', 'pipe'],
 })
@@ -692,8 +745,7 @@ if (schemaDirectory) {
     // origin, and resource-watch pattern `items` are string arrays. Normalize
     // those definitions before validating the host's wire fixtures.
     if (schema.$defs?.ActionEnvelope?.required) {
-      schema.$defs.ActionEnvelope.required = schema.$defs.ActionEnvelope.required
-        .filter((field: string) => field !== 'origin')
+      schema.$defs.ActionEnvelope.required = schema.$defs.ActionEnvelope.required.filter((field: string) => field !== 'origin')
     }
     for (const definition of ['CreateResourceWatchParams', 'ResourceWatchState']) {
       const watchShape = schema.$defs?.[definition]
@@ -707,8 +759,7 @@ if (schemaDirectory) {
         }
       }
     }
-    const watchChanges = schema.$defs?.ResourceWatchChangedAction
-      ?.properties?.changes?.properties?.items
+    const watchChanges = schema.$defs?.ResourceWatchChangedAction?.properties?.changes?.properties?.items
     if (watchChanges?.type === 'string') {
       schema.$defs.ResourceWatchChangedAction.properties.changes.properties.items = {
         type: 'array',

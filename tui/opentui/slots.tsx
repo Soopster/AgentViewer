@@ -76,24 +76,22 @@ function notify(name: SlotName) {
  * a no-op. Contributions render in ascending `order`, ties broken by `id` so
  * the order two modules register in cannot change what the user sees.
  */
-export function registerSlot<Name extends SlotName>(
-  name: Name,
-  contribution: Contribution<Name>,
-): () => void {
+export function registerSlot<Name extends SlotName>(name: Name, contribution: Contribution<Name>): () => void {
   const list = contributions.get(name) ?? []
   if (list.some((entry) => entry.id === contribution.id)) {
     throw new Error(`slot ${name} already has a contribution with id ${contribution.id}`)
   }
-  const next = [...list, contribution as AnyContribution].sort(
-    (a, b) => a.order - b.order || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
-  )
+  const next = [...list, contribution as AnyContribution].sort((a, b) => a.order - b.order || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
   contributions.set(name, next)
   notify(name)
   let removed = false
   return () => {
     if (removed) return
     removed = true
-    contributions.set(name, (contributions.get(name) ?? []).filter((entry) => entry.id !== contribution.id))
+    contributions.set(
+      name,
+      (contributions.get(name) ?? []).filter((entry) => entry.id !== contribution.id),
+    )
     notify(name)
   }
 }
@@ -114,7 +112,9 @@ function subscribe(name: SlotName, listener: () => void): () => void {
   const set = listeners.get(name) ?? new Set()
   set.add(listener)
   listeners.set(name, set)
-  return () => { set.delete(listener) }
+  return () => {
+    set.delete(listener)
+  }
 }
 
 /**
@@ -130,10 +130,7 @@ function slotPropsEqual(a: Record<string, unknown>, b: Record<string, unknown>):
 }
 
 const SlotEntry = memo(
-  function SlotEntry({ render, entryProps }: {
-    render: (props: never) => ReactNode
-    entryProps: Record<string, unknown>
-  }) {
+  function SlotEntry({ render, entryProps }: { render: (props: never) => ReactNode; entryProps: Record<string, unknown> }) {
     return <>{(render as (props: Record<string, unknown>) => ReactNode)(entryProps)}</>
   },
   (prev, next) => prev.render === next.render && slotPropsEqual(prev.entryProps, next.entryProps),

@@ -1,9 +1,6 @@
 import assert from 'node:assert/strict'
 import { extractPendingPermission } from '../lib/permissions'
-import {
-  getServerMemoryDiagnostics,
-  runViewSessionAction,
-} from '../lib/sessionBackend'
+import { getServerMemoryDiagnostics, runViewSessionAction } from '../lib/sessionBackend'
 import { createPiUiBridge } from '../lib/piExtensionUi'
 
 const sessionId = 'pi-ui-smoke-session'
@@ -28,7 +25,10 @@ const selected = bridge({
 })
 const selectPrompt = newestPrompt()
 assert.equal(selectPrompt.provider, 'pi')
-assert.deepEqual(selectPrompt.questions?.[0]?.options.map((option) => option.value), ['Minimal', 'Complete'])
+assert.deepEqual(
+  selectPrompt.questions?.[0]?.options.map((option) => option.value),
+  ['Minimal', 'Complete'],
+)
 await runViewSessionAction({
   sessionId,
   provider: 'pi',
@@ -64,7 +64,10 @@ const confirmed = bridge({
   message: 'This action can be cancelled.',
 })
 const confirmPrompt = newestPrompt()
-assert.deepEqual(confirmPrompt.questions?.[0]?.options.map((option) => option.value), ['true', 'false'])
+assert.deepEqual(
+  confirmPrompt.questions?.[0]?.options.map((option) => option.value),
+  ['true', 'false'],
+)
 await runViewSessionAction({
   sessionId,
   provider: 'pi',

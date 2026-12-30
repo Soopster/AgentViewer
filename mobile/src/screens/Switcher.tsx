@@ -32,11 +32,14 @@ export function useOthers(machine: Machine, current: string): readonly Other[] {
   const { running, machine: watched } = useStore(activity)
   return useMemo(() => {
     if (list.machine !== machine.id || (!isCollapsed && !isInspectorVisible)) return []
-    const rank = (session: Session) => { const asks = watched === machine.id ? running?.get(sessionKey(session)) : undefined; return asks?.length ? 0 : asks ? 1 : 2 }
+    const rank = (session: Session) => {
+      const asks = watched === machine.id ? running?.get(sessionKey(session)) : undefined
+      return asks?.length ? 0 : asks ? 1 : 2
+    }
     return (list.sessions ?? [])
-      .filter(session => sessionKey(session) !== current && !session.inbox?.settledAt)
-      .map(session => ({ session, rank: rank(session) }))
-      .filter(held => roomy || held.rank < 2)
+      .filter((session) => sessionKey(session) !== current && !session.inbox?.settledAt)
+      .map((session) => ({ session, rank: rank(session) }))
+      .filter((held) => roomy || held.rank < 2)
       .sort((a, b) => a.rank - b.rank)
       .slice(0, MOST)
   }, [list, running, watched, machine.id, current, roomy, isCollapsed, isInspectorVisible])
@@ -61,17 +64,31 @@ export function Switcher({ machine, others }: { machine: Machine; others: readon
         <ScrollViewContent layout={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16 }}>
           {others.map(({ session, rank }) => (
             <Pressable
-              key={sessionKey(session)} label={sessionTitle(session)} value={rank === 0 ? 'Needs you' : rank === 1 ? 'Working' : ''}
-              onPress={() => go(session)} onHold={() => setActing(session)}
-              layout={{ height, maxWidth: 190, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 0 }} style={{ background: theme.card, cornerRadius: height / 2 }}
+              key={sessionKey(session)}
+              label={sessionTitle(session)}
+              value={rank === 0 ? 'Needs you' : rank === 1 ? 'Working' : ''}
+              onPress={() => go(session)}
+              onHold={() => setActing(session)}
+              layout={{ height, maxWidth: 190, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 0 }}
+              style={{ background: theme.card, cornerRadius: height / 2 }}
             >
-              {rank === 0 ? <Icon name="alert" size={15} color={theme.warn} /> : rank === 1 ? <View layout={{ width: 8, height: 8 }} style={{ background: theme.good, cornerRadius: 4 }} /> : <Icon name={providerIcon(session.provider)} size={15} color={theme.muted} />}
-              <Text chrome fontSize={14} fontWeight="medium" color={theme.text} numberOfLines={1} iosRenderer="core-text" layout={{ flexShrink: 1 }}>{sessionTitle(session)}</Text>
+              {rank === 0 ? (
+                <Icon name="alert" size={15} color={theme.warn} />
+              ) : rank === 1 ? (
+                <View layout={{ width: 8, height: 8 }} style={{ background: theme.good, cornerRadius: 4 }} />
+              ) : (
+                <Icon name={providerIcon(session.provider)} size={15} color={theme.muted} />
+              )}
+              <Text chrome fontSize={14} fontWeight="medium" color={theme.text} numberOfLines={1} iosRenderer="core-text" layout={{ flexShrink: 1 }}>
+                {sessionTitle(session)}
+              </Text>
             </Pressable>
           ))}
         </ScrollViewContent>
       </ScrollView>
-      {acting ? <SessionMenu machine={machine.id} client={clientFor(machine)} canAct={machine.scope === 'full'} session={acting} onClose={() => setActing(null)} /> : null}
+      {acting ? (
+        <SessionMenu machine={machine.id} client={clientFor(machine)} canAct={machine.scope === 'full'} session={acting} onClose={() => setActing(null)} />
+      ) : null}
     </>
   )
 }

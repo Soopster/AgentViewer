@@ -27,7 +27,9 @@ export async function GET(request: NextRequest) {
         clearInterval(heartbeat)
         unsubscribe()
         request.signal.removeEventListener('abort', close)
-        try { controller.close() } catch {}
+        try {
+          controller.close()
+        } catch {}
       }
       // Null desiredSize means the consumer errored; <= 0 means it is not
       // draining. Progress clears the timer, so a slow reader is fine and only
@@ -43,12 +45,16 @@ export async function GET(request: NextRequest) {
             stalledSince ??= Date.now()
             if (Date.now() - stalledSince >= STALLED_SUBSCRIBER_MS) close()
           }
-        } catch { close() }
+        } catch {
+          close()
+        }
       }
       const unsubscribe = subscribeProtocolRunChanges((runId) => {
         enqueue(`data: ${JSON.stringify({ runId })}\n\n`)
       })
-      const heartbeat = setInterval(() => { enqueue(': heartbeat\n\n') }, 15_000)
+      const heartbeat = setInterval(() => {
+        enqueue(': heartbeat\n\n')
+      }, 15_000)
       heartbeat.unref?.()
       request.signal.addEventListener('abort', close, { once: true })
       enqueue(': connected\n\n')

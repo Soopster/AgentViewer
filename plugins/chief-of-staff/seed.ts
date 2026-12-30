@@ -8,7 +8,10 @@ const listeners = new Set<(request: string) => void>()
 export function seedChiefOfStaffRequest(request: string): void {
   const text = request.trim()
   if (!text) return
-  if (listeners.size) { pending = null; for (const listener of listeners) listener(text) } else pending = text
+  if (listeners.size) {
+    pending = null
+    for (const listener of listeners) listener(text)
+  } else pending = text
 }
 
 export function takeChiefOfStaffRequest(): string | null {
@@ -19,5 +22,7 @@ export function takeChiefOfStaffRequest(): string | null {
 
 export function subscribeChiefOfStaffRequest(listener: (request: string) => void): () => void {
   listeners.add(listener)
-  return () => { listeners.delete(listener) }
+  return () => {
+    listeners.delete(listener)
+  }
 }

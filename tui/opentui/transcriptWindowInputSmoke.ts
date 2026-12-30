@@ -2,10 +2,29 @@ import assert from 'node:assert/strict'
 import { transcriptWindowCommand, isTranscriptLocalKey } from './transcriptWindowInput'
 import type { ShortcutKeyEvent } from './shortcutKeys'
 
-const key = (sequence: string, modifiers: Partial<ShortcutKeyEvent> = {}): ShortcutKeyEvent => ({ name: sequence, sequence, ctrl: false, meta: false, shift: false, option: false, ...modifiers })
-const context = { selected: true, hasSession: true, searchMatches: true, fleetPaging: false,
-  scrollback: false, pageRows: 21, cardPageRows: 16, primaryFrame: true, scrollStep: () => 3, insightJumps: true as boolean }
-const command = (sequence: string, options: Partial<typeof context> = {}, modifiers: Partial<ShortcutKeyEvent> = {}) => transcriptWindowCommand(key(sequence, modifiers), { ...context, ...options })
+const key = (sequence: string, modifiers: Partial<ShortcutKeyEvent> = {}): ShortcutKeyEvent => ({
+  name: sequence,
+  sequence,
+  ctrl: false,
+  meta: false,
+  shift: false,
+  option: false,
+  ...modifiers,
+})
+const context = {
+  selected: true,
+  hasSession: true,
+  searchMatches: true,
+  fleetPaging: false,
+  scrollback: false,
+  pageRows: 21,
+  cardPageRows: 16,
+  primaryFrame: true,
+  scrollStep: () => 3,
+  insightJumps: true as boolean,
+}
+const command = (sequence: string, options: Partial<typeof context> = {}, modifiers: Partial<ShortcutKeyEvent> = {}) =>
+  transcriptWindowCommand(key(sequence, modifiers), { ...context, ...options })
 assert.deepEqual(command('j'), { type: 'moveCursor', delta: 1 })
 assert.deepEqual(command('j', { scrollback: true }), { type: 'scroll', rows: 3 })
 assert.deepEqual(command('u', {}, { ctrl: true }), { type: 'moveCursor', delta: -16 })

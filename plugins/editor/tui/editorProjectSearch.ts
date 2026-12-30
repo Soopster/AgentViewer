@@ -57,8 +57,12 @@ function runCommand(command: string, args: string[], cwd: string, signal?: Abort
     let stderr = ''
     child.stdout.setEncoding('utf8')
     child.stderr.setEncoding('utf8')
-    child.stdout.on('data', (chunk: string) => { stdout += chunk })
-    child.stderr.on('data', (chunk: string) => { stderr += chunk })
+    child.stdout.on('data', (chunk: string) => {
+      stdout += chunk
+    })
+    child.stderr.on('data', (chunk: string) => {
+      stderr += chunk
+    })
     const abort = () => child.kill()
     signal?.addEventListener('abort', abort, { once: true })
     child.once('error', (error) => {
@@ -78,7 +82,11 @@ function parseRipgrepJson(output: string, limit: number, platform: NodeJS.Platfo
   for (const line of output.split('\n')) {
     if (!line || results.length >= limit) continue
     let event: unknown
-    try { event = JSON.parse(line) } catch { continue }
+    try {
+      event = JSON.parse(line)
+    } catch {
+      continue
+    }
     if (!event || typeof event !== 'object') continue
     const record = event as { type?: string; data?: Record<string, unknown> }
     if (record.type !== 'match' || !record.data) continue
@@ -86,8 +94,7 @@ function parseRipgrepJson(output: string, limit: number, platform: NodeJS.Platfo
     const lines = record.data.lines as { text?: unknown } | undefined
     const submatches = record.data.submatches
     const lineNumber = record.data.line_number
-    if (typeof path?.text !== 'string' || typeof lines?.text !== 'string'
-      || typeof lineNumber !== 'number' || !Array.isArray(submatches)) continue
+    if (typeof path?.text !== 'string' || typeof lines?.text !== 'string' || typeof lineNumber !== 'number' || !Array.isArray(submatches)) continue
     const preview = lines.text.replace(/[\r\n]+$/, '')
     for (const rawMatch of submatches) {
       if (results.length >= limit || !rawMatch || typeof rawMatch !== 'object') break
@@ -121,10 +128,7 @@ function escapeRegExp(value: string): string {
 
 function advanceUnicodeOffset(value: string, offset: number): number {
   const first = value.charCodeAt(offset)
-  return first >= 0xD800 && first <= 0xDBFF
-    && value.charCodeAt(offset + 1) >= 0xDC00 && value.charCodeAt(offset + 1) <= 0xDFFF
-    ? offset + 2
-    : offset + 1
+  return first >= 0xd800 && first <= 0xdbff && value.charCodeAt(offset + 1) >= 0xdc00 && value.charCodeAt(offset + 1) <= 0xdfff ? offset + 2 : offset + 1
 }
 
 export function searchEditorBuffers(
@@ -160,22 +164,22 @@ export function searchEditorBuffers(
   return results
 }
 
-export async function searchEditorProject(
-  cwd: string,
-  query: string,
-  options: EditorProjectSearchOptions,
-): Promise<EditorProjectSearchResult[]> {
+export async function searchEditorProject(cwd: string, query: string, options: EditorProjectSearchOptions): Promise<EditorProjectSearchResult[]> {
   if (!query) return []
   const limit = options.limit ?? 500
   const platform = options.platform ?? process.platform
   const rgArgs = [
     '--json',
-    '--color', 'never',
-    '--glob', '!.git/**',
+    '--color',
+    'never',
+    '--glob',
+    '!.git/**',
     ...(options.regex ? [] : ['--fixed-strings']),
     ...(options.matchCase ? ['--case-sensitive'] : ['--ignore-case']),
     ...(options.wholeWord ? ['--word-regexp'] : []),
-    '--', query, '.',
+    '--',
+    query,
+    '.',
   ]
   try {
     const result = await runCommand('rg', rgArgs, cwd, options.signal)

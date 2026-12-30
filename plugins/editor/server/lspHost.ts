@@ -5,11 +5,27 @@
 // LSP's UTF-16 units, which is what a browser string index already is.
 import { isAbsolute, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { EditorLspClient, getEditorLspServerSpecs, resolveLspWorkspaceRoot, type EditorCodeAction, type EditorCompletion, type EditorDiagnostic, type EditorLocation, type EditorLspStatus, type EditorPosition, type EditorTextEdit, type EditorWorkspaceEdit } from '../tui/editorLsp'
+import {
+  EditorLspClient,
+  getEditorLspServerSpecs,
+  resolveLspWorkspaceRoot,
+  type EditorCodeAction,
+  type EditorCompletion,
+  type EditorDiagnostic,
+  type EditorLocation,
+  type EditorLspStatus,
+  type EditorPosition,
+  type EditorTextEdit,
+  type EditorWorkspaceEdit,
+} from '../tui/editorLsp'
 import { detectCodeFiletypeFromPath } from '../../../lib/codeLanguages'
 
 type Entry = {
-  client: EditorLspClient; status: EditorLspStatus | null; diagnostics: EditorDiagnostic[]; usedAt: number; started: Promise<boolean>
+  client: EditorLspClient
+  status: EditorLspStatus | null
+  diagnostics: EditorDiagnostic[]
+  usedAt: number
+  started: Promise<boolean>
   /** The last code actions offered, applied by index. */
   actions: EditorCodeAction[]
   /** Set only while a code action's command runs: the edits the server asks the client to apply. */
@@ -20,7 +36,11 @@ const store = globalThis as typeof globalThis & { __brumbyWebLsp?: Map<string, E
 const documents = (store.__brumbyWebLsp ??= new Map())
 // A buffer nobody has touched for a while gives its server back (the session pool reaps the process).
 store.__brumbyWebLspReaper ??= setInterval(() => {
-  for (const [key, entry] of documents) if (Date.now() - entry.usedAt > IDLE_MS) { entry.client.stop(); documents.delete(key) }
+  for (const [key, entry] of documents)
+    if (Date.now() - entry.usedAt > IDLE_MS) {
+      entry.client.stop()
+      documents.delete(key)
+    }
 }, 60_000)
 store.__brumbyWebLspReaper.unref?.()
 
@@ -45,23 +65,39 @@ export async function openLspDocument(cwd: string, path: string, text: string): 
   const { root, file } = target(cwd, path)
   const key = keyOf(cwd, path)
   const existing = documents.get(key)
-  if (existing) { existing.usedAt = Date.now(); existing.client.change(text); return { status: existing.status } }
+  if (existing) {
+    existing.usedAt = Date.now()
+    existing.client.change(text)
+    return { status: existing.status }
+  }
   const filetype = detectCodeFiletypeFromPath(path) ?? 'plaintext'
   const client = new EditorLspClient(resolveLspWorkspaceRoot(filetype, file, root), filetype, file, getEditorLspServerSpecs(filetype, root))
   const entry: Entry = { client, status: null, diagnostics: [], usedAt: Date.now(), started: Promise.resolve(false), actions: [], capturing: null }
-  client.onStatus(status => { entry.status = status })
-  client.onDiagnostics(next => { entry.diagnostics = next })
+  client.onStatus((status) => {
+    entry.status = status
+  })
+  client.onDiagnostics((next) => {
+    entry.diagnostics = next
+  })
   // A server pushing an edit would change files behind the browser's buffers: refused, except while a
   // code action the user chose runs its command, when the edit is captured and handed to the browser.
-  client.onWorkspaceEdit(async edit => { if (!entry.capturing) return false; entry.capturing.push(edit); return true })
+  client.onWorkspaceEdit(async (edit) => {
+    if (!entry.capturing) return false
+    entry.capturing.push(edit)
+    return true
+  })
   documents.set(key, entry)
   entry.started = client.start(text)
-  await Promise.race([entry.started, new Promise(done => setTimeout(done, 1500))])
+  await Promise.race([entry.started, new Promise((done) => setTimeout(done, 1500))])
   return { status: entry.status }
 }
 
-export function changeLspDocument(cwd: string, path: string, text: string): void { entryOf(cwd, path).client.change(text) }
-export function savedLspDocument(cwd: string, path: string, text: string): void { entryOf(cwd, path).client.saved(text) }
+export function changeLspDocument(cwd: string, path: string, text: string): void {
+  entryOf(cwd, path).client.change(text)
+}
+export function savedLspDocument(cwd: string, path: string, text: string): void {
+  entryOf(cwd, path).client.saved(text)
+}
 export function lspDocumentState(cwd: string, path: string): { status: EditorLspStatus | null; diagnostics: EditorDiagnostic[] } {
   const entry = entryOf(cwd, path)
   // The server's raw diagnostic stays here, for code actions; the browser needs the flattened fields.
@@ -78,7 +114,9 @@ export async function lspCompletion(cwd: string, path: string, position: EditorP
   // The raw item is the server's own object, kept for resolve; the browser does not need it.
   return items.slice(0, 200).map((item: EditorCompletion) => ({ ...item, rawItem: undefined }))
 }
-export async function lspHover(cwd: string, path: string, position: EditorPosition) { return entryOf(cwd, path).client.hover(position) }
+export async function lspHover(cwd: string, path: string, position: EditorPosition) {
+  return entryOf(cwd, path).client.hover(position)
+}
 
 /** Definitions as workspace-relative paths; one outside the workspace keeps its absolute path and says so. */
 export async function lspDefinition(cwd: string, path: string, position: EditorPosition) {
@@ -92,7 +130,9 @@ export async function lspDefinition(cwd: string, path: string, position: EditorP
 }
 
 /** How many buffers hold a server: a test's proof that closing releases one. */
-export function openLspDocumentCount(): number { return documents.size }
+export function openLspDocumentCount(): number {
+  return documents.size
+}
 
 /** A workspace edit as the browser applies it: workspace-relative paths; edits outside the workspace are named, not applied. */
 export type BrowserWorkspaceEdit = { changes: { path: string; edits: EditorTextEdit[] }[]; outside: string[] }
@@ -100,12 +140,16 @@ function toBrowserEdit(cwd: string, edits: readonly (EditorWorkspaceEdit | null 
   const root = resolve(cwd)
   const changes = new Map<string, EditorTextEdit[]>()
   const outside: string[] = []
-  for (const edit of edits) for (const change of edit?.changes ?? []) {
-    const absolute = change.uri.startsWith('file:') ? fileURLToPath(change.uri) : change.uri
-    if (!absolute.startsWith(root + sep)) { outside.push(absolute); continue }
-    const path = relative(root, absolute).split(sep).join('/')
-    changes.set(path, [...(changes.get(path) ?? []), ...change.edits])
-  }
+  for (const edit of edits)
+    for (const change of edit?.changes ?? []) {
+      const absolute = change.uri.startsWith('file:') ? fileURLToPath(change.uri) : change.uri
+      if (!absolute.startsWith(root + sep)) {
+        outside.push(absolute)
+        continue
+      }
+      const path = relative(root, absolute).split(sep).join('/')
+      changes.set(path, [...(changes.get(path) ?? []), ...change.edits])
+    }
   return { changes: [...changes].map(([path, list]) => ({ path, edits: list })), outside }
 }
 
@@ -118,7 +162,12 @@ export async function lspCodeActions(cwd: string, path: string, range: { start: 
   const entry = entryOf(cwd, path)
   const touching = entry.diagnostics.filter((d: EditorDiagnostic) => d.line <= range.end.line && d.endLine >= range.start.line)
   entry.actions = await entry.client.codeActions(range, touching)
-  return entry.actions.map((action: EditorCodeAction, index: number) => ({ index, title: action.title, kind: action.kind, preferred: Boolean(action.preferred) }))
+  return entry.actions.map((action: EditorCodeAction, index: number) => ({
+    index,
+    title: action.title,
+    kind: action.kind,
+    preferred: Boolean(action.preferred),
+  }))
 }
 
 export async function lspApplyCodeAction(cwd: string, path: string, index: number): Promise<BrowserWorkspaceEdit> {
@@ -128,7 +177,12 @@ export async function lspApplyCodeAction(cwd: string, path: string, index: numbe
   const edits: (EditorWorkspaceEdit | undefined)[] = [action.edit]
   if (action.command) {
     entry.capturing = []
-    try { await entry.client.executeCommand(action.command); edits.push(...entry.capturing) } finally { entry.capturing = null }
+    try {
+      await entry.client.executeCommand(action.command)
+      edits.push(...entry.capturing)
+    } finally {
+      entry.capturing = null
+    }
   }
   return toBrowserEdit(cwd, edits)
 }

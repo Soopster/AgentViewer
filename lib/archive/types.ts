@@ -42,29 +42,73 @@ type Placed = {
   controls?: string[]
 }
 
-export type ArchiveBlock = Placed & (
+export type ArchiveBlock = Placed &
   /** The headline cards; `strong` marks the one the page is about. */
-  | { kind: 'tiles'; tiles: { label: string; value: string; detail?: string; tone?: ArchiveTone; strong?: boolean }[] }
-  /** A time series: columns per label, one stacked segment per series. */
-  | { kind: 'chart'; title: string; unit: ArchiveUnit; labels: string[]; series: { name: string; color: number; values: number[] }[]; tones?: (ArchiveTone | undefined)[]; max?: number; caption?: string; empty?: string }
-  /** Parts of a whole, as tiles sized by share with a ranked list beside them. */
-  | { kind: 'treemap'; title: string; items: { label: string; value: number; text: string; share: number; color: number; /** The control choice that narrows the report to this item. */ pick?: { control: string; value: string } }[]; empty?: string }
-  /** One bar divided into its parts. */
-  | { kind: 'split'; title: string; parts: { label: string; value: number; tone?: ArchiveTone }[]; empty?: string }
-  /** A numbered list of sessions. */
-  | { kind: 'ranked'; title: string; rows: { pill: string; label: string; sub: string; middle?: string; value: string; ref?: ArchiveRef }[]; empty?: string }
-  | { kind: 'bars'; title: string; rows: { label: string; value: number; text: string; detail?: string; tone?: ArchiveTone; color?: number; ref?: ArchiveRef; /** Segments of the bar, summing to `value`. */ parts?: { label: string; value: number; color: number }[] }[]; footer?: { text: string; tone?: ArchiveTone }; empty?: string }
-  | { kind: 'table'; title: string; columns: { label: string; align?: 'right'; grow?: boolean }[]; rows: { cells: string[]; ref?: ArchiveRef; tone?: ArchiveTone }[]; empty?: string }
-  /** Days as a contribution calendar: one column per week, Monday first; -1 pads. */
-  | { kind: 'calendar'; title: string; weeks: number[][]; months: { column: number; label: string }[]; days: string[][]; unit: ArchiveUnit }
-  /** Hour-of-week intensity: one row per weekday, 24 columns. */
-  | { kind: 'heatmap'; title: string; noun: string; rowLabels: string[]; values: number[][] }
-  | { kind: 'note'; text: string; tone?: ArchiveTone }
-  /** Rows that open to show what is under them. */
-  | { kind: 'groups'; title: string; rows: ArchiveGroupRow[]; empty?: string }
-  /** Model-written prose, as plain lines of Markdown. */
-  | { kind: 'prose'; title: string; text: string }
-)
+  (
+    | { kind: 'tiles'; tiles: { label: string; value: string; detail?: string; tone?: ArchiveTone; strong?: boolean }[] }
+    /** A time series: columns per label, one stacked segment per series. */
+    | {
+        kind: 'chart'
+        title: string
+        unit: ArchiveUnit
+        labels: string[]
+        series: { name: string; color: number; values: number[] }[]
+        tones?: (ArchiveTone | undefined)[]
+        max?: number
+        caption?: string
+        empty?: string
+      }
+    /** Parts of a whole, as tiles sized by share with a ranked list beside them. */
+    | {
+        kind: 'treemap'
+        title: string
+        items: {
+          label: string
+          value: number
+          text: string
+          share: number
+          color: number
+          /** The control choice that narrows the report to this item. */ pick?: { control: string; value: string }
+        }[]
+        empty?: string
+      }
+    /** One bar divided into its parts. */
+    | { kind: 'split'; title: string; parts: { label: string; value: number; tone?: ArchiveTone }[]; empty?: string }
+    /** A numbered list of sessions. */
+    | { kind: 'ranked'; title: string; rows: { pill: string; label: string; sub: string; middle?: string; value: string; ref?: ArchiveRef }[]; empty?: string }
+    | {
+        kind: 'bars'
+        title: string
+        rows: {
+          label: string
+          value: number
+          text: string
+          detail?: string
+          tone?: ArchiveTone
+          color?: number
+          ref?: ArchiveRef
+          /** Segments of the bar, summing to `value`. */ parts?: { label: string; value: number; color: number }[]
+        }[]
+        footer?: { text: string; tone?: ArchiveTone }
+        empty?: string
+      }
+    | {
+        kind: 'table'
+        title: string
+        columns: { label: string; align?: 'right'; grow?: boolean }[]
+        rows: { cells: string[]; ref?: ArchiveRef; tone?: ArchiveTone }[]
+        empty?: string
+      }
+    /** Days as a contribution calendar: one column per week, Monday first; -1 pads. */
+    | { kind: 'calendar'; title: string; weeks: number[][]; months: { column: number; label: string }[]; days: string[][]; unit: ArchiveUnit }
+    /** Hour-of-week intensity: one row per weekday, 24 columns. */
+    | { kind: 'heatmap'; title: string; noun: string; rowLabels: string[]; values: number[][] }
+    | { kind: 'note'; text: string; tone?: ArchiveTone }
+    /** Rows that open to show what is under them. */
+    | { kind: 'groups'; title: string; rows: ArchiveGroupRow[]; empty?: string }
+    /** Model-written prose, as plain lines of Markdown. */
+    | { kind: 'prose'; title: string; text: string }
+  )
 
 export type ArchiveGroupRow = {
   id: string
@@ -142,7 +186,12 @@ export type ToolCategory = 'Read' | 'Edit' | 'Write' | 'Bash' | 'Grep' | 'Glob' 
 export type ArchiveToolUse = { calls: number; errors: number; empty: number; repeats: number; recovered: number; abandoned: number }
 export type ArchiveSequenceStep = { tool: string; status: 'ok' | 'error' | 'empty' | 'open'; uuid: string; input: string; ms: number }
 export type ArchiveSequence = { tool: string; steps: ArchiveSequenceStep[]; ending: 'recovered' | 'abandoned' | 'open' | 'unknown' }
-export type ArchiveVitals = { /** The transcript stops on a tool call that never answered. */ orphan?: boolean; toolMs: number; slowest: { name: string; ms: number; uuid: string } | null; subagents: number }
+export type ArchiveVitals = {
+  /** The transcript stops on a tool call that never answered. */ orphan?: boolean
+  toolMs: number
+  slowest: { name: string; ms: number; uuid: string } | null
+  subagents: number
+}
 
 /** What one session did on one local day. */
 export type ArchiveDay = {
@@ -190,7 +239,16 @@ export type ArchiveRecord = {
   vitals: ArchiveVitals
   skills: Record<string, number>
   turns: ArchiveTurn[]
-  health: { score: number | null; grade: string; basis: string[]; outcome: string; archetype: string; penalties: Record<string, number>; compactions: number; midTaskCompactions: number }
+  health: {
+    score: number | null
+    grade: string
+    basis: string[]
+    outcome: string
+    archetype: string
+    penalties: Record<string, number>
+    compactions: number
+    midTaskCompactions: number
+  }
   friction: ArchiveFriction[]
   edits: ArchiveEdit[]
   secrets: ArchiveSecret[]

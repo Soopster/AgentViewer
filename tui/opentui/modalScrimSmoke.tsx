@@ -17,8 +17,12 @@ const { getThemePalette } = await import('../theme')
 const { default: OpenTuiApp } = await import('./App')
 const setup = await testRender(<OpenTuiApp />, { width: 120, height: 40, kittyKeyboard: true })
 const settle = async (ms = 300) => {
-  await act(async () => { await new Promise((resolve) => setTimeout(resolve, ms)) })
-  await act(async () => { await setup.flush() })
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, ms))
+  })
+  await act(async () => {
+    await setup.flush()
+  })
 }
 const fail = (message: string): never => {
   console.error(message)
@@ -26,12 +30,15 @@ const fail = (message: string): never => {
 }
 
 type Cell = { text: string; fg: [number, number, number]; bg: [number, number, number] }
-const cells = (): Cell[][] => setup.captureSpans().lines.map((line) => line.spans.flatMap((span) => {
-  const [fr, fg, fb] = span.fg.toInts()
-  const [br, bg, bb] = span.bg.toInts()
-  const cell: Cell = { text: span.text, fg: [fr, fg, fb], bg: [br, bg, bb] }
-  return Array.from({ length: span.width }, () => cell)
-}))
+const cells = (): Cell[][] =>
+  setup.captureSpans().lines.map((line) =>
+    line.spans.flatMap((span) => {
+      const [fr, fg, fb] = span.fg.toInts()
+      const [br, bg, bb] = span.bg.toInts()
+      const cell: Cell = { text: span.text, fg: [fr, fg, fb], bg: [br, bg, bb] }
+      return Array.from({ length: span.width }, () => cell)
+    }),
+  )
 const light = ([r, g, b]: [number, number, number]) => r + g + b
 const saturation = ([r, g, b]: [number, number, number]) => (Math.max(r, g, b) - Math.min(r, g, b)) / Math.max(r, g, b, 1)
 const hex = (rgb: [number, number, number]) => `#${rgb.map((value) => value.toString(16).padStart(2, '0')).join('')}`
@@ -39,11 +46,18 @@ const hex = (rgb: [number, number, number]) => `#${rgb.map((value) => value.toSt
 await settle(2500)
 // A plugin surface marked `scrim` turns the same scrim on, so it must be mounted above it.
 // It was mounted at the plugin overlay layer beneath, and the whole panel read as disabled.
-act(() => { setup.mockInput.pressKey('?') })
+act(() => {
+  setup.mockInput.pressKey('?')
+})
 await settle(400)
-for (const ch of 'latest features and how to use them') act(() => { setup.mockInput.pressKey(ch) })
+for (const ch of 'latest features and how to use them')
+  act(() => {
+    setup.mockInput.pressKey(ch)
+  })
 await settle(300)
-act(() => { setup.mockInput.pressEnter() })
+act(() => {
+  setup.mockInput.pressEnter()
+})
 await settle(1500)
 const guideFrame = setup.captureCharFrame()
 // The guide's entries change with every feature; the start of its footer does not.
@@ -55,26 +69,36 @@ if (!guideFrameBox) fail('the plugin overlay frame did not mount with its id')
 if ((guideFrameBox?.zIndex ?? 0) <= MODAL_SCRIM_Z_INDEX) {
   fail(`a modal plugin surface renders at z-index ${guideFrameBox?.zIndex}, at or below the modal scrim's ${MODAL_SCRIM_Z_INDEX}`)
 }
-act(() => { setup.mockInput.pressEscape() })
+act(() => {
+  setup.mockInput.pressEscape()
+})
 await settle(600)
 
 // Teammates (⌃K t) turns the scrim on too, and its host wraps it in a frame
 // that can be detached; at the plugin layer that frame put the panel under the scrim.
-act(() => { setup.mockInput.pressKey('k', { ctrl: true }) })
+act(() => {
+  setup.mockInput.pressKey('k', { ctrl: true })
+})
 await settle(150)
-act(() => { setup.mockInput.pressKey('t') })
+act(() => {
+  setup.mockInput.pressKey('t')
+})
 await settle(1200)
 const teammatesFrame = setup.renderer.root.findDescendantById('plugin-overlay-frame:teammates')
 if (!teammatesFrame) fail(`⌃K t did not open Teammates in a detachable frame:\n${setup.captureCharFrame()}`)
 if ((teammatesFrame?.zIndex ?? 0) <= MODAL_SCRIM_Z_INDEX) {
   fail(`Teammates renders at z-index ${teammatesFrame?.zIndex}, at or below the modal scrim's ${MODAL_SCRIM_Z_INDEX}`)
 }
-act(() => { setup.mockInput.pressEscape() })
+act(() => {
+  setup.mockInput.pressEscape()
+})
 await settle(600)
 
 const before = cells()
 // ⇧F opens the worktree task modal, which sits in the middle of the screen.
-act(() => { setup.mockInput.pressKey('F', { shift: true }) })
+act(() => {
+  setup.mockInput.pressKey('F', { shift: true })
+})
 await settle(600)
 const frame = setup.captureCharFrame()
 if (!frame.includes('New worktree task')) fail(`⇧F did not open the worktree modal:\n${frame}`)

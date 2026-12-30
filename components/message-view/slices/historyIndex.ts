@@ -6,14 +6,12 @@ import { useChannelBridge } from '../../useChannelBridge'
 import { type MentionResult } from '../types'
 
 export type UseHistoryIndexGroupContext = {
-  projectView: { key: string; sessionCount: number; providerMode: 'current' | 'all'; } | undefined
+  projectView: { key: string; sessionCount: number; providerMode: 'current' | 'all' } | undefined
   session: Session | null
 }
 
 export function useHistoryIndexGroup(ctx: UseHistoryIndexGroupContext) {
-  const {
-    projectView, session,
-  } = ctx
+  const { projectView, session } = ctx
 
   const [historyIndex, setHistoryIndex] = useState(-1)
   const draftBeforeHistoryRef = useRef<{ text: string; cursorPos: number }>({ text: '', cursorPos: 0 })
@@ -35,9 +33,20 @@ export function useHistoryIndexGroup(ctx: UseHistoryIndexGroupContext) {
   const channelBridgeRef = useRef(channelBridge)
 
   return {
-    historyIndex, setHistoryIndex, draftBeforeHistoryRef, mentionQuery, setMentionQuery,
-    mentionResults, setMentionResults, mentionActiveIndex, setMentionActiveIndex, mentionAbortRef,
-    mentionItemRefs, canUseChannelBridge, channelBridge, channelBridgeRef,
+    historyIndex,
+    setHistoryIndex,
+    draftBeforeHistoryRef,
+    mentionQuery,
+    setMentionQuery,
+    mentionResults,
+    setMentionResults,
+    mentionActiveIndex,
+    setMentionActiveIndex,
+    mentionAbortRef,
+    mentionItemRefs,
+    canUseChannelBridge,
+    channelBridge,
+    channelBridgeRef,
     acquireChannelBridgeView: channelPresentation.acquire,
   }
 }

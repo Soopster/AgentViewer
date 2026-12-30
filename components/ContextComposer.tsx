@@ -1,7 +1,15 @@
 'use client'
 
 import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type CSSProperties, type Ref, type KeyboardEvent, type ClipboardEvent } from 'react'
-import { CONTEXT_CLIPBOARD_TYPE, contextRecord, contextReferences, encodeContextText, readComposerContext, restoreContextAttachments, readableContextText } from '@/lib/composerContext'
+import {
+  CONTEXT_CLIPBOARD_TYPE,
+  contextRecord,
+  contextReferences,
+  encodeContextText,
+  readComposerContext,
+  restoreContextAttachments,
+  readableContextText,
+} from '@/lib/composerContext'
 import type { SendAttachment } from '@/lib/types'
 
 export type ContextComposerHandle = {
@@ -29,7 +37,12 @@ function offsetAt(root: Node, target: Node, offset: number): number {
   function walk(node: Node) {
     if (found) return
     if (node === target) {
-      total += node.nodeType === 3 ? offset : Array.from(node.childNodes).slice(0, offset).reduce((n, child) => n + nodeText(child).length, 0)
+      total +=
+        node.nodeType === 3
+          ? offset
+          : Array.from(node.childNodes)
+              .slice(0, offset)
+              .reduce((n, child) => n + nodeText(child).length, 0)
       found = true
     } else if (node.contains(target)) Array.from(node.childNodes).forEach(walk)
     else total += nodeText(node).length
@@ -84,7 +97,9 @@ export default function ContextComposer({ ref, value, attachments, onAttachments
   const historyIndex = useRef(0)
   const [inspected, setInspected] = useState<string | null>(null)
   const attachmentRef = useRef(attachments)
-  useLayoutEffect(() => { attachmentRef.current = attachments }, [attachments])
+  useLayoutEffect(() => {
+    attachmentRef.current = attachments
+  }, [attachments])
 
   function selection() {
     const selected = window.getSelection()
@@ -106,7 +121,9 @@ export default function ContextComposer({ ref, value, attachments, onAttachments
     selected?.addRange(range)
   }
   useEffect(() => {
-    const capture = () => { selection() }
+    const capture = () => {
+      selection()
+    }
     document.addEventListener('selectionchange', capture)
     return () => document.removeEventListener('selectionchange', capture)
   }, [])
@@ -117,7 +134,7 @@ export default function ContextComposer({ ref, value, attachments, onAttachments
     const saved = selection()
     const fragment = document.createDocumentFragment()
     let cursor = 0
-    const byId = new Map(attachmentRef.current.map(a => [a.id, a]))
+    const byId = new Map(attachmentRef.current.map((a) => [a.id, a]))
     for (const token of contextReferences(text)) {
       fragment.append(document.createTextNode(text.slice(cursor, token.start)))
       const chip = document.createElement('span')
@@ -164,13 +181,27 @@ export default function ContextComposer({ ref, value, attachments, onAttachments
     publish(next, selected.start + text.length)
   }
   useImperativeHandle(ref, () => ({
-    get value() { return root.current ? nodeText(root.current) : value },
-    set value(next: string) { paint(next) },
-    get selectionStart() { return selection().start },
-    get selectionEnd() { return selection().end },
-    get scrollHeight() { return root.current?.scrollHeight || 66 },
-    get style() { return root.current!.style },
-    focus() { root.current?.focus() },
+    get value() {
+      return root.current ? nodeText(root.current) : value
+    },
+    set value(next: string) {
+      paint(next)
+    },
+    get selectionStart() {
+      return selection().start
+    },
+    get selectionEnd() {
+      return selection().end
+    },
+    get scrollHeight() {
+      return root.current?.scrollHeight || 66
+    },
+    get style() {
+      return root.current!.style
+    },
+    focus() {
+      root.current?.focus()
+    },
     setSelectionRange: select,
   }))
   useLayoutEffect(() => {
@@ -182,16 +213,21 @@ export default function ContextComposer({ ref, value, attachments, onAttachments
     }
   }, [value, attachments]) // DOM synchronization, not derived React state.
 
-  const inspectedAttachment = attachments.find(a => a.id === inspected)
+  const inspectedAttachment = attachments.find((a) => a.id === inspected)
   function copy(event: ClipboardEvent<HTMLDivElement>, cut: boolean) {
     const { start, end } = selection()
     if (start === end) return
     const text = nodeText(root.current!).slice(start, end)
-    const ids = new Set(contextReferences(text).map(r => r.id))
+    const ids = new Set(contextReferences(text).map((r) => r.id))
     event.preventDefault()
-    const records = attachments.filter(a => ids.has(a.id!)).flatMap(a => { const r = contextRecord(a); return r ? [r] : [] })
+    const records = attachments
+      .filter((a) => ids.has(a.id!))
+      .flatMap((a) => {
+        const r = contextRecord(a)
+        return r ? [r] : []
+      })
     event.clipboardData.setData('text/plain', encodeContextText(text, records))
-    const payload = JSON.stringify({ version: 1, text, attachments: attachments.filter(a => ids.has(a.id!)) })
+    const payload = JSON.stringify({ version: 1, text, attachments: attachments.filter((a) => ids.has(a.id!)) })
     event.clipboardData.setData(CONTEXT_CLIPBOARD_TYPE, payload)
     // OS clipboards can discard custom MIME types between browser windows.
     // Standard HTML carries the same versioned fragment without active markup.
@@ -201,75 +237,137 @@ export default function ContextComposer({ ref, value, attachments, onAttachments
     event.clipboardData.setData('text/html', fragment.outerHTML)
     if (cut) replaceSelection('')
   }
-  return <>
-    <div {...props} ref={root} role="textbox" aria-label="Message" aria-multiline="true" contentEditable suppressContentEditableWarning
-      data-placeholder={props.placeholder} className={`${props.className || ''} brumby-context-editor`}
-      onBlur={() => { selection(); props.onBlur?.() }}
-      onCompositionStart={() => { composing.current = true; props.onCompositionStart?.() }}
-      onCompositionEnd={() => { composing.current = false; props.onCompositionEnd?.(); const text = nodeText(root.current!); publish(text, selection().end) }}
-      onInput={() => { if (!composing.current) {
-        // Deleting the last character leaves a bare <br>, which would read as a line and hide the placeholder.
-        const only = root.current!.childNodes.length === 1 ? root.current!.firstChild : null
-        if (only instanceof HTMLBRElement && !only.hasAttribute('data-caret-end')) root.current!.replaceChildren()
-        const text = nodeText(root.current!); publish(text, selection().end) } }}
-      onKeyUp={() => onCaretChange(nodeText(root.current!), selection().end)}
-      onMouseUp={() => onCaretChange(nodeText(root.current!), selection().end)}
-      onClick={event => { const chip = (event.target as HTMLElement).closest<HTMLElement>('[data-context-id]'); if (chip) setInspected(chip.dataset.contextId!) }}
-      onCopy={event => copy(event, false)} onCut={event => copy(event, true)}
-      onPaste={event => {
-        const html = event.clipboardData.getData('text/html')
-        const htmlPayload = html && html.length <= 16_000_000
-          ? new DOMParser().parseFromString(html, 'text/html').querySelector<HTMLElement>('[data-brumby-context]')?.dataset.brumbyContext : undefined
-        const plain = readComposerContext(event.clipboardData.getData('text/plain'))
-        const plainPayload = plain.records.length ? JSON.stringify({ version: 1, text: plain.text, attachments: restoreContextAttachments(plain.records) }) : undefined
-        const raw = event.clipboardData.getData(CONTEXT_CLIPBOARD_TYPE) || htmlPayload || plainPayload
-        if (raw && raw.length <= 16_000_000) {
-          try {
-            const fragment = JSON.parse(raw)
-            if (fragment.version === 1 && typeof fragment.text === 'string' && Array.isArray(fragment.attachments) && fragment.attachments.length <= 100) {
-              const incoming = (fragment.attachments as SendAttachment[]).filter(a => a && contextRecord(a))
-              let text = fragment.text
-              const imported = incoming.map(a => {
-                const id = crypto.randomUUID()
-                text = text.replace(new RegExp(`[a-z]{2,8}-context://${a.id}\\)`, 'g'), `brumby-context://${id})`)
-                return { ...a, id }
-              })
-              event.preventDefault()
-              onAttachments(imported)
-              replaceSelection(text)
-              return
+  return (
+    <>
+      <div
+        {...props}
+        ref={root}
+        role="textbox"
+        aria-label="Message"
+        aria-multiline="true"
+        contentEditable
+        suppressContentEditableWarning
+        data-placeholder={props.placeholder}
+        className={`${props.className || ''} brumby-context-editor`}
+        onBlur={() => {
+          selection()
+          props.onBlur?.()
+        }}
+        onCompositionStart={() => {
+          composing.current = true
+          props.onCompositionStart?.()
+        }}
+        onCompositionEnd={() => {
+          composing.current = false
+          props.onCompositionEnd?.()
+          const text = nodeText(root.current!)
+          publish(text, selection().end)
+        }}
+        onInput={() => {
+          if (!composing.current) {
+            // Deleting the last character leaves a bare <br>, which would read as a line and hide the placeholder.
+            const only = root.current!.childNodes.length === 1 ? root.current!.firstChild : null
+            if (only instanceof HTMLBRElement && !only.hasAttribute('data-caret-end')) root.current!.replaceChildren()
+            const text = nodeText(root.current!)
+            publish(text, selection().end)
+          }
+        }}
+        onKeyUp={() => onCaretChange(nodeText(root.current!), selection().end)}
+        onMouseUp={() => onCaretChange(nodeText(root.current!), selection().end)}
+        onClick={(event) => {
+          const chip = (event.target as HTMLElement).closest<HTMLElement>('[data-context-id]')
+          if (chip) setInspected(chip.dataset.contextId!)
+        }}
+        onCopy={(event) => copy(event, false)}
+        onCut={(event) => copy(event, true)}
+        onPaste={(event) => {
+          const html = event.clipboardData.getData('text/html')
+          const htmlPayload =
+            html && html.length <= 16_000_000
+              ? new DOMParser().parseFromString(html, 'text/html').querySelector<HTMLElement>('[data-brumby-context]')?.dataset.brumbyContext
+              : undefined
+          const plain = readComposerContext(event.clipboardData.getData('text/plain'))
+          const plainPayload = plain.records.length
+            ? JSON.stringify({ version: 1, text: plain.text, attachments: restoreContextAttachments(plain.records) })
+            : undefined
+          const raw = event.clipboardData.getData(CONTEXT_CLIPBOARD_TYPE) || htmlPayload || plainPayload
+          if (raw && raw.length <= 16_000_000) {
+            try {
+              const fragment = JSON.parse(raw)
+              if (fragment.version === 1 && typeof fragment.text === 'string' && Array.isArray(fragment.attachments) && fragment.attachments.length <= 100) {
+                const incoming = (fragment.attachments as SendAttachment[]).filter((a) => a && contextRecord(a))
+                let text = fragment.text
+                const imported = incoming.map((a) => {
+                  const id = crypto.randomUUID()
+                  text = text.replace(new RegExp(`[a-z]{2,8}-context://${a.id}\\)`, 'g'), `brumby-context://${id})`)
+                  return { ...a, id }
+                })
+                event.preventDefault()
+                onAttachments(imported)
+                replaceSelection(text)
+                return
+              }
+            } catch {
+              /* Fall back to plain text. */
             }
-          } catch { /* Fall back to plain text. */ }
-        }
-        onPaste(event)
-        if (!event.defaultPrevented) { event.preventDefault(); replaceSelection(event.clipboardData.getData('text/plain')) }
-      }}
-      onKeyDown={event => {
-        if (composing.current || event.nativeEvent.isComposing) return
-        const chip = (event.target as HTMLElement).closest<HTMLElement>('[data-context-id]')
-        if (chip && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); setInspected(chip.dataset.contextId!); return }
-        if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'z') {
-          event.preventDefault()
-          historyIndex.current = Math.max(0, Math.min(history.current.length - 1, historyIndex.current + (event.shiftKey ? 1 : -1)))
-          const text = history.current[historyIndex.current]
-          paint(text); select(text.length, text.length); publish(text, text.length, false); return
-        }
-        onKeyDown(event)
-        if (event.defaultPrevented) return
-        if (event.key === 'Enter') { event.preventDefault(); replaceSelection('\n'); return }
-        if (event.key === 'Backspace' || event.key === 'Delete') {
-          const selected = selection()
-          if (selected.start !== selected.end) return
-          const token = contextReferences(nodeText(root.current!)).find(r => event.key === 'Backspace' ? r.end === selected.start : r.start === selected.start)
-          if (token) { event.preventDefault(); select(token.start, token.end); replaceSelection('') }
-        }
-      }} />
-    {inspected && <div className="brumby-context-details" role="region" aria-label="Context details">
-      <button type="button" onClick={() => setInspected(null)} aria-label="Close context details">Close</button>
-      <strong>{inspectedAttachment?.displayName || 'Context unavailable'}</strong>
-      {inspectedAttachment?.path && <div>{inspectedAttachment.path}</div>}
-      {inspectedAttachment?.data && inspectedAttachment.mimeType?.startsWith('image/') && <img alt={inspectedAttachment.displayName || 'Attached image'} src={`data:${inspectedAttachment.mimeType};base64,${inspectedAttachment.data}`} />}
-      <pre>{inspectedAttachment?.text || (!inspectedAttachment ? 'Remove this reference or attach its context again.' : '')}</pre>
-    </div>}
-  </>
+          }
+          onPaste(event)
+          if (!event.defaultPrevented) {
+            event.preventDefault()
+            replaceSelection(event.clipboardData.getData('text/plain'))
+          }
+        }}
+        onKeyDown={(event) => {
+          if (composing.current || event.nativeEvent.isComposing) return
+          const chip = (event.target as HTMLElement).closest<HTMLElement>('[data-context-id]')
+          if (chip && (event.key === 'Enter' || event.key === ' ')) {
+            event.preventDefault()
+            setInspected(chip.dataset.contextId!)
+            return
+          }
+          if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'z') {
+            event.preventDefault()
+            historyIndex.current = Math.max(0, Math.min(history.current.length - 1, historyIndex.current + (event.shiftKey ? 1 : -1)))
+            const text = history.current[historyIndex.current]
+            paint(text)
+            select(text.length, text.length)
+            publish(text, text.length, false)
+            return
+          }
+          onKeyDown(event)
+          if (event.defaultPrevented) return
+          if (event.key === 'Enter') {
+            event.preventDefault()
+            replaceSelection('\n')
+            return
+          }
+          if (event.key === 'Backspace' || event.key === 'Delete') {
+            const selected = selection()
+            if (selected.start !== selected.end) return
+            const token = contextReferences(nodeText(root.current!)).find((r) =>
+              event.key === 'Backspace' ? r.end === selected.start : r.start === selected.start,
+            )
+            if (token) {
+              event.preventDefault()
+              select(token.start, token.end)
+              replaceSelection('')
+            }
+          }
+        }}
+      />
+      {inspected && (
+        <div className="brumby-context-details" role="region" aria-label="Context details">
+          <button type="button" onClick={() => setInspected(null)} aria-label="Close context details">
+            Close
+          </button>
+          <strong>{inspectedAttachment?.displayName || 'Context unavailable'}</strong>
+          {inspectedAttachment?.path && <div>{inspectedAttachment.path}</div>}
+          {inspectedAttachment?.data && inspectedAttachment.mimeType?.startsWith('image/') && (
+            <img alt={inspectedAttachment.displayName || 'Attached image'} src={`data:${inspectedAttachment.mimeType};base64,${inspectedAttachment.data}`} />
+          )}
+          <pre>{inspectedAttachment?.text || (!inspectedAttachment ? 'Remove this reference or attach its context again.' : '')}</pre>
+        </div>
+      )}
+    </>
+  )
 }

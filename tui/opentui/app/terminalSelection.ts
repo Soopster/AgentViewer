@@ -1,4 +1,3 @@
-
 export type TerminalSelectionCopyDestination = 'none' | 'osc52' | 'host'
 
 export function terminalSelectionCopyDestination(options: {

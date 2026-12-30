@@ -2,10 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { isAgentProvider } from '@/lib/provider'
 import { getSessionBookmarks, setMessageBookmark } from '@/lib/messageBookmarks'
 
-export async function GET(
-  request: NextRequest,
-  { params }: { params: Promise<{ sessionId: string }> },
-) {
+export async function GET(request: NextRequest, { params }: { params: Promise<{ sessionId: string }> }) {
   const { sessionId } = await params
   const { searchParams } = new URL(request.url)
   const providerParam = searchParams.get('provider')
@@ -25,10 +22,7 @@ export async function GET(
   }
 }
 
-export async function POST(
-  request: NextRequest,
-  { params }: { params: Promise<{ sessionId: string }> },
-) {
+export async function POST(request: NextRequest, { params }: { params: Promise<{ sessionId: string }> }) {
   const { sessionId } = await params
   const body = await request.json().catch(() => ({}))
   const provider = isAgentProvider(body?.provider) ? body.provider : undefined

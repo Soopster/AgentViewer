@@ -38,8 +38,7 @@ function state(): WorkerState {
 }
 
 const WORKER_TIMEOUT_MS = 10_000
-const WORKER_DISABLED = process.env.BRUMBY_DISABLE_SQLITE_WORKER === '1'
-  || Boolean((process.versions as Record<string, string | undefined>).bun)
+const WORKER_DISABLED = process.env.BRUMBY_DISABLE_SQLITE_WORKER === '1' || Boolean((process.versions as Record<string, string | undefined>).bun)
 
 async function ensureWorker(dbFile: string): Promise<NodeWorker | null> {
   const s = state()
@@ -48,7 +47,7 @@ async function ensureWorker(dbFile: string): Promise<NodeWorker | null> {
   try {
     // eval-dynamic-import for the same reason as node:sqlite: avoid Turbopack
     // externalizing the node: builtin into a broken require shim inside ESM.
-    const { Worker } = await (0, eval)('import("node:worker_threads")') as typeof import('node:worker_threads')
+    const { Worker } = (await (0, eval)('import("node:worker_threads")')) as typeof import('node:worker_threads')
     const workerPath = path.join(/* turbopackIgnore: true */ process.cwd(), 'lib', 'sqliteReadWorker.mjs')
     const worker = new Worker(workerPath, { workerData: { dbFile } })
 
@@ -92,12 +91,7 @@ async function ensureWorker(dbFile: string): Promise<NodeWorker | null> {
  * unavailable, times out, or errors — so behavior is identical with or without
  * the worker, only the event-loop-blocking differs.
  */
-export async function runReadRows(
-  dbFile: string,
-  sql: string,
-  params: unknown[],
-  fallback: () => Row[],
-): Promise<Row[]> {
+export async function runReadRows(dbFile: string, sql: string, params: unknown[], fallback: () => Row[]): Promise<Row[]> {
   const worker = await ensureWorker(dbFile)
   if (!worker) return fallback()
   const s = state()
@@ -109,7 +103,7 @@ export async function runReadRows(
         reject(new Error('sqlite worker timeout'))
       }, WORKER_TIMEOUT_MS)
       if (typeof timer === 'object' && timer && 'unref' in timer) {
-        (timer as { unref: () => void }).unref()
+        ;(timer as { unref: () => void }).unref()
       }
       s.pending.set(id, { resolve, reject, timer })
       worker.postMessage({ id, sql, params })

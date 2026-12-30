@@ -10,7 +10,11 @@ export function requestArchiveScan(full: boolean): void {
   const next = startWorker('lib/archive/scanWorker')
   worker = next
   progress = { running: true, done: 0, total: 0, finishedAt: null, errors: 0 }
-  const finish = (status: ArchiveScanStatus) => { progress = status; worker = null; next.terminate() }
+  const finish = (status: ArchiveScanStatus) => {
+    progress = status
+    worker = null
+    next.terminate()
+  }
   next.onmessage = (event: MessageEvent<ArchiveScanStatus>) => {
     if (event.data.running) progress = event.data
     else finish(event.data)

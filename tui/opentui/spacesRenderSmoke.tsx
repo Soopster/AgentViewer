@@ -21,43 +21,77 @@ execFileSync('git', ['add', '.'])
 execFileSync('git', ['-c', 'user.name=Smoke', '-c', 'user.email=smoke@example.test', 'commit', '-qm', 'fixture'])
 
 const bunTestSpecifier = 'bun:test'
-const { mock } = await import(bunTestSpecifier) as { mock: { module(specifier: string, factory: () => unknown): void } }
+const { mock } = (await import(bunTestSpecifier)) as { mock: { module(specifier: string, factory: () => unknown): void } }
 
 const NAMES = ['alpha', 'bravo', 'charlie', 'delta', 'echo', 'foxtrot']
 const SESSIONS: Session[] = NAMES.map((name, index) => ({
-  sessionId: `win-${name}`, provider: 'claude', cwd: CWD, summary: `Win ${name}`, firstPrompt: `Win ${name}`, lastModified: 1_700_000_000_000 - index * 1000,
+  sessionId: `win-${name}`,
+  provider: 'claude',
+  cwd: CWD,
+  summary: `Win ${name}`,
+  firstPrompt: `Win ${name}`,
+  lastModified: 1_700_000_000_000 - index * 1000,
 }))
 const broadcastSends: Array<{ session: Session; body: Record<string, unknown> }> = []
 const failedWindowSessions = new Set<string>()
 const brumbyNotes: Array<{ id: string; sessionId: string; provider: 'claude'; title: string; createdAt: number }> = []
 const marker = (session: Session | string) => `${(typeof session === 'string' ? session : session.sessionId).toUpperCase()}-BODY`
 const card = (session: Session): TuiTranscriptCard => ({
-  key: `${session.sessionId}-card`, role: 'assistant', provider: 'claude', label: 'Assistant', category: 'conversation', autoFold: false,
-  compactSummary: marker(session), lines: [{ text: marker(session), tone: failedWindowSessions.has(session.sessionId) ? 'result_error' : 'default' }], expandedLines: [{ text: marker(session), tone: 'default' }],
-  searchText: marker(session), searchHaystackLower: marker(session).toLowerCase(),
+  key: `${session.sessionId}-card`,
+  role: 'assistant',
+  provider: 'claude',
+  label: 'Assistant',
+  category: 'conversation',
+  autoFold: false,
+  compactSummary: marker(session),
+  lines: [{ text: marker(session), tone: failedWindowSessions.has(session.sessionId) ? 'result_error' : 'default' }],
+  expandedLines: [{ text: marker(session), tone: 'default' }],
+  searchText: marker(session),
+  searchHaystackLower: marker(session).toLowerCase(),
 })
 // Bravo's history is longer than a pane loads (80 cards), with one needle near the start.
 const plainCard = (session: Session, index: number, text: string): TuiTranscriptCard => ({
-  ...card(session), key: `${session.sessionId}-card-${index}`, compactSummary: text,
-  lines: [{ text, tone: 'default' }], expandedLines: [{ text, tone: 'default' }], searchText: text, searchHaystackLower: text.toLowerCase(),
+  ...card(session),
+  key: `${session.sessionId}-card-${index}`,
+  compactSummary: text,
+  lines: [{ text, tone: 'default' }],
+  expandedLines: [{ text, tone: 'default' }],
+  searchText: text,
+  searchHaystackLower: text.toLowerCase(),
 })
-const cardsFor = (session: Session): TuiTranscriptCard[] => session.sessionId !== 'win-bravo'
-  ? [card(session)]
-  : [...Array.from({ length: 120 }, (_, index) => plainCard(session, index, index === 5 ? 'NEEDLE-IN-BRAVO' : `bravo line ${index}`)), card(session)]
+const cardsFor = (session: Session): TuiTranscriptCard[] =>
+  session.sessionId !== 'win-bravo'
+    ? [card(session)]
+    : [...Array.from({ length: 120 }, (_, index) => plainCard(session, index, index === 5 ? 'NEEDLE-IN-BRAVO' : `bravo line ${index}`)), card(session)]
 const detailFor = (session: Session) => ({
   info: { sessionId: session.sessionId, provider: 'claude' as const, cwd: CWD },
-  rawMessages: [], threadedMessages: [], transcriptCards: cardsFor(session),
-  transcriptCardsDensity: 'balanced' as const, transcriptCardsShowToolCalls: true, contextUsage: null,
+  rawMessages: [],
+  threadedMessages: [],
+  transcriptCards: cardsFor(session),
+  transcriptCardsDensity: 'balanced' as const,
+  transcriptCardsShowToolCalls: true,
+  contextUsage: null,
 })
 let holdList: Promise<void> | undefined
 let heldReads = 0
 const detailClient = await import('./sessionDetailWorkerClient')
-mock.module('./sessionDetailWorkerClient', () => ({ ...detailClient, readTuiSessionsAsync: async () => {
-  if (holdList) { heldReads++; await holdList }
-  return SESSIONS.map((session) => ({ ...session }))
-}, readTuiSessionDetailAsync: async (session: Session) => detailFor(session) }))
+mock.module('./sessionDetailWorkerClient', () => ({
+  ...detailClient,
+  readTuiSessionsAsync: async () => {
+    if (holdList) {
+      heldReads++
+      await holdList
+    }
+    return SESSIONS.map((session) => ({ ...session }))
+  },
+  readTuiSessionDetailAsync: async (session: Session) => detailFor(session),
+}))
 const threadingClient = await import('./threadingWorkerClient')
-mock.module('./threadingWorkerClient', () => ({ ...threadingClient, getTranscriptCardsSync: (session: Session) => cardsFor(session), formatTranscriptCardsAsync: async (session: Session) => cardsFor(session) }))
+mock.module('./threadingWorkerClient', () => ({
+  ...threadingClient,
+  getTranscriptCardsSync: (session: Session) => cardsFor(session),
+  formatTranscriptCardsAsync: async (session: Session) => cardsFor(session),
+}))
 const metadataClient = await import('./metadataWorkerClient')
 mock.module('./metadataWorkerClient', () => ({ ...metadataClient, readTuiSessionMetadataAsync: async () => ({ currentModel: null, contextUsage: null }) }))
 const service = await import('../../lib/tui/service')
@@ -77,26 +111,55 @@ mock.module('../../lib/tui/service', () => ({
 
 const store = await import('./spacesStore')
 let controller: InstanceType<typeof store.SpacesController> | null = null
-mock.module('./spacesStore', () => ({ ...store, SpacesController: class extends store.SpacesController { constructor() { super(); controller = this } } }))
+mock.module('./spacesStore', () => ({
+  ...store,
+  SpacesController: class extends store.SpacesController {
+    constructor() {
+      super()
+      controller = this
+    }
+  },
+}))
 const { default: OpenTuiApp } = await import('./App')
 const setup = await testRender(<OpenTuiApp />, { width: 180, height: 42, kittyKeyboard: true })
-const settle = async (ms = 140) => { await act(async () => { await setup.flush(); await new Promise(resolve => setTimeout(resolve, ms)) }) }
-const fail = (message: string): never => { console.error(`${message}\n${setup.captureCharFrame()}`); process.exit(1) }
-const check = (value: unknown, message: string) => { if (!value) fail(message) }
+const settle = async (ms = 140) => {
+  await act(async () => {
+    await setup.flush()
+    await new Promise((resolve) => setTimeout(resolve, ms))
+  })
+}
+const fail = (message: string): never => {
+  console.error(`${message}\n${setup.captureCharFrame()}`)
+  process.exit(1)
+}
+const check = (value: unknown, message: string) => {
+  if (!value) fail(message)
+}
 const waitFor = async (label: string, test: () => boolean) => {
   const deadline = Date.now() + 8000
-  while (Date.now() < deadline) { if (test()) return; await settle(80) }
+  while (Date.now() < deadline) {
+    if (test()) return
+    await settle(80)
+  }
   fail(`Timed out: ${label}`)
 }
 const click = async (id: string) => {
   const node = setup.renderer.root.findDescendantById(id)
   if (!node) fail(`Missing control ${id}`)
-  await act(async () => { await setup.mockMouse.click(node!.x + 1, node!.y) })
+  await act(async () => {
+    await setup.mockMouse.click(node!.x + 1, node!.y)
+  })
   await settle()
 }
 const chord = async (key: string) => {
-  await act(async () => { setup.mockInput.pressKey('b', { ctrl: true }) }); await settle(60)
-  await act(async () => { setup.mockInput.pressKey(key) }); await settle()
+  await act(async () => {
+    setup.mockInput.pressKey('b', { ctrl: true })
+  })
+  await settle(60)
+  await act(async () => {
+    setup.mockInput.pressKey(key)
+  })
+  await settle()
 }
 await settle(1700)
 check(controller, 'controller not installed')
@@ -104,17 +167,29 @@ const ctl = controller!
 const first = ctl.activeWorkspace()!
 let syncSaves = 0
 const flush = ctl.flush.bind(ctl)
-ctl.flush = () => { syncSaves++; flush() }
+ctl.flush = () => {
+  syncSaves++
+  flush()
+}
 const space = ctl.activeSpace()!
-await act(async () => { setup.mockInput.pressEnter() })
+await act(async () => {
+  setup.mockInput.pressEnter()
+})
 await waitFor('initial transcript', () => setup.captureCharFrame().includes(marker('win-alpha')))
 // A pane and draft survive switching away and back.
-await act(async () => { ctl.runtime(first).set('openTabSessions', SESSIONS.slice(0, 2)) }); await settle(100)
+await act(async () => {
+  ctl.runtime(first).set('openTabSessions', SESSIONS.slice(0, 2))
+})
+await settle(100)
 await chord('%')
 await waitFor('split pane', () => !!setup.renderer.root.findDescendantById('split-pane:0'))
-await act(async () => { setup.mockInput.pressKey('o', { ctrl: true }) })
+await act(async () => {
+  setup.mockInput.pressKey('o', { ctrl: true })
+})
 await settle(100)
-await act(async () => { await setup.mockInput.pasteBracketedText('FIRST SPACE DRAFT') })
+await act(async () => {
+  await setup.mockInput.pasteBracketedText('FIRST SPACE DRAFT')
+})
 await settle(150)
 await click('workspace-add')
 const second = ctl.activeWorkspace()!
@@ -124,11 +199,19 @@ await waitFor('project launcher', () => !!setup.renderer.root.findDescendantById
 check(!setup.renderer.root.findDescendantById('split-pane:0'), 'new workspace inherited old panes')
 await click('workspace-launcher:open-session')
 await waitFor('same session in second workspace', () => setup.captureCharFrame().includes(marker('win-alpha')))
-await act(async () => { setup.mockInput.pressKey('o', { ctrl: true }) }); await settle(100)
-await act(async () => { await setup.mockInput.pasteBracketedText('SECOND SPACE DRAFT') }); await settle(150)
+await act(async () => {
+  setup.mockInput.pressKey('o', { ctrl: true })
+})
+await settle(100)
+await act(async () => {
+  await setup.mockInput.pasteBracketedText('SECOND SPACE DRAFT')
+})
+await settle(150)
 const beforeSwitch = syncSaves
 let releaseList!: () => void
-holdList = new Promise(resolve => { releaseList = resolve })
+holdList = new Promise((resolve) => {
+  releaseList = resolve
+})
 await click(`workspace-tab:${first.id}`)
 await waitFor('first layout restored', () => !!setup.renderer.root.findDescendantById('split-pane:0'))
 await waitFor('background list refresh', () => heldReads > 0)
@@ -137,27 +220,44 @@ check(syncSaves === beforeSwitch, 'switching workspaces synchronously saved the 
 check(ctl.runtime(first).values.get('composerDraft') === 'FIRST SPACE DRAFT', 'first draft was lost or shared')
 check(ctl.runtime(second).values.get('composerDraft') === 'SECOND SPACE DRAFT', 'second draft was overwritten')
 // A late completion is isolated to the originating runtime.
-await act(async () => { ctl.runtime(second).set('searchQuery', 'inactive-only') })
+await act(async () => {
+  ctl.runtime(second).set('searchQuery', 'inactive-only')
+})
 check(ctl.runtime(first).values.get('searchQuery') !== 'inactive-only', 'inactive state leaked')
 await chord('S')
 await waitFor('spaces switcher', () => !!setup.renderer.root.findDescendantById('spaces-manager'))
 holdList = undefined
 releaseList()
-await act(async () => { setup.mockInput.pressEscape() }); await settle(100)
+await act(async () => {
+  setup.mockInput.pressEscape()
+})
+await settle(100)
 // Confirm closure before discarding a draft; cancellation is harmless.
 await click(`workspace-close:${first.id}`)
 await waitFor('close confirmation', () => setup.captureCharFrame().includes('Discard drafts'))
-await act(async () => { setup.mockInput.pressEscape() }); await settle(100)
+await act(async () => {
+  setup.mockInput.pressEscape()
+})
+await settle(100)
 check(ctl.activeWorkspace()?.id === first.id, 'cancel close changed active workspace')
-await act(async () => { setup.mockInput.pressEscape() }); await settle(100)
+await act(async () => {
+  setup.mockInput.pressEscape()
+})
+await settle(100)
 // Force a cold revisit as well as the warm one above.
 const { mainTranscriptBudget } = await import('./sessionCacheBudget')
 // Different spaces may use the same project without sharing their workspace.
-await act(async () => { ctl.addSpace(CWD, 'Other project') }); await settle(1400)
+await act(async () => {
+  ctl.addSpace(CWD, 'Other project')
+})
+await settle(1400)
 await waitFor('new space launcher', () => !!setup.renderer.root.findDescendantById('workspace-launcher'))
 check(ctl.activeSpace()?.name === 'Other project', 'space did not change')
 mainTranscriptBudget.evictSession('claude:win-alpha')
-await act(async () => { ctl.activate(space.id, first.id) }); await settle(1400)
+await act(async () => {
+  ctl.activate(space.id, first.id)
+})
+await settle(1400)
 await waitFor('reader after eviction', () => setup.captureCharFrame().includes(marker('win-alpha')))
 await waitFor('previous space layout', () => !!setup.renderer.root.findDescendantById('split-pane:0'))
 // With two spaces the rail lists them under a heading, and a rule closes the list off from the search below.
@@ -171,7 +271,7 @@ await waitFor('previous space layout', () => !!setup.renderer.root.findDescendan
 {
   const lines = setup.captureCharFrame().split('\n')
   const row = (id: string) => lines[setup.renderer.root.findDescendantById(`space:${id}`)!.y]!
-  const other = ctl.getSnapshot().spaces.find(entry => entry.id !== space.id)!
+  const other = ctl.getSnapshot().spaces.find((entry) => entry.id !== space.id)!
   check(row(space.id).includes('▸ '), 'the current space is not marked')
   check(!row(other.id).includes('▸'), 'a space you are not in is marked current')
 }
@@ -184,34 +284,64 @@ check(setup.renderer.root.findDescendantById('composer-backdrop:0'), 'the compos
   const num = (setup.renderer as any).hitTest(add.x + 1, add.y)
   check(num === add.num || [...(add.getChildren?.() ?? [])].some((child: any) => child.num === num), 'the composer backdrop covers the spaces rail')
   const outside = (setup.renderer as any).hitTest(rail.x + rail.width + 2, rail.y)
-  const walk = (node: any): any => { if (node.num === outside) return node; for (const child of node.getChildren?.() ?? []) { const found = walk(child); if (found) return found } return null }
+  const walk = (node: any): any => {
+    if (node.num === outside) return node
+    for (const child of node.getChildren?.() ?? []) {
+      const found = walk(child)
+      if (found) return found
+    }
+    return null
+  }
   check(String(walk(setup.renderer.root)?.id ?? '').startsWith('composer-backdrop:'), 'the backdrop no longer covers the rest of the screen')
 }
 await click('spaces-add')
 await waitFor('new space prompt', () => setup.captureCharFrame().includes('New space · project directory'))
 // Tab browses for the folder in the Files picker, as a new session's Folder does; Esc there returns to the prompt.
-await act(async () => { setup.mockInput.pressTab() }); await settle(200)
+await act(async () => {
+  setup.mockInput.pressTab()
+})
+await settle(200)
 await waitFor('folder picker', () => setup.captureCharFrame().includes(' Choose ') && !setup.renderer.root.findDescendantById('spaces-manager'))
-await act(async () => { setup.mockInput.pressEscape() }); await settle(200)
+await act(async () => {
+  setup.mockInput.pressEscape()
+})
+await settle(200)
 await waitFor('back to the new space prompt', () => setup.captureCharFrame().includes('New space · project directory'))
 // Choosing a folder (o: this folder) reopens the prompt filled in with it.
 await click('spaces-manager:browse')
 await waitFor('folder picker again', () => setup.captureCharFrame().includes(' Choose '))
-await act(async () => { setup.mockInput.pressKey('o') }); await settle(200)
+await act(async () => {
+  setup.mockInput.pressKey('o')
+})
+await settle(200)
 await waitFor('prompt with the chosen folder', () => setup.captureCharFrame().includes('New space · project directory'))
-{ const value = (setup.renderer.root.findDescendantById('spaces-manager:edit') as any)?.value; check(value === CWD || value === realpathSync(CWD), `the chosen folder did not fill the new space prompt: ${value}`) }
-await act(async () => { setup.mockInput.pressEscape() }); await settle(100)
-await act(async () => { setup.mockInput.pressEscape() }); await settle(100)
+{
+  const value = (setup.renderer.root.findDescendantById('spaces-manager:edit') as any)?.value
+  check(value === CWD || value === realpathSync(CWD), `the chosen folder did not fill the new space prompt: ${value}`)
+}
+await act(async () => {
+  setup.mockInput.pressEscape()
+})
+await settle(100)
+await act(async () => {
+  setup.mockInput.pressEscape()
+})
+await settle(100)
 check(!setup.renderer.root.findDescendantById('spaces-manager'), 'the spaces manager did not close')
 await click('spaces-menu')
 await waitFor('spaces list', () => setup.captureCharFrame().includes('Spaces and workspaces'))
-await act(async () => { setup.mockInput.pressEscape() }); await settle(100)
+await act(async () => {
+  setup.mockInput.pressEscape()
+})
+await settle(100)
 // Two spaces that would read the same are told apart.
 {
   const { spaceLabels } = await import('./SpacesNavigation')
   const labels = spaceLabels([
-    { id: 'a', name: 'app', cwd: '/work/app' }, { id: 'b', name: 'app', cwd: '/work/app' },
-    { id: 'c', name: 'api', cwd: '/one/api' }, { id: 'd', name: 'api', cwd: '/two/api' },
+    { id: 'a', name: 'app', cwd: '/work/app' },
+    { id: 'b', name: 'app', cwd: '/work/app' },
+    { id: 'c', name: 'api', cwd: '/one/api' },
+    { id: 'd', name: 'api', cwd: '/two/api' },
     { id: 'e', name: 'solo', cwd: '/x/solo' },
   ])
   check(labels.get('a') === 'app 1' && labels.get('b') === 'app 2', `same folder spaces are not numbered: ${[...labels]}`)
@@ -222,7 +352,10 @@ ctl.flush()
 const restored = new store.SpacesController(CWD)
 check(restored.getSnapshot().spaces.length === 2, 'spaces did not persist')
 check(restored.activeWorkspace()?.id === first.id, 'active workspace did not persist')
-await act(async () => { setup.resize(80, 24) }); await settle(200)
+await act(async () => {
+  setup.resize(80, 24)
+})
+await settle(200)
 check(setup.renderer.root.findDescendantById('workspace-tabs'), 'workspace navigation vanished on a small terminal')
 // Disabling navigation preserves the active layout and survives a restart.
 const activeBeforeToggle = ctl.activeWorkspace()!.id

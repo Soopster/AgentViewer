@@ -2,7 +2,8 @@ import { PLUGIN_API_VERSION } from '../../lib/plugins/types'
 import type { PluginCommandModule } from '../../lib/plugins/commands'
 
 export const commands: PluginCommandModule = {
-  apiVersion: PLUGIN_API_VERSION, pluginId: 'bridges',
+  apiVersion: PLUGIN_API_VERSION,
+  pluginId: 'bridges',
   handlers: {
     'toggle-channel-route': ({ signal, services }) => {
       signal.throwIfAborted()

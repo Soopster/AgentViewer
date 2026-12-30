@@ -41,7 +41,9 @@ try {
       width={120}
       height={40}
       onClose={() => {}}
-      onKeyHandlerReady={(handler) => { handleKey = handler }}
+      onKeyHandlerReady={(handler) => {
+        handleKey = handler
+      }}
     />,
     { width: 120, height: 40 },
   )
@@ -60,13 +62,17 @@ try {
       frame = setup.captureCharFrame()
     }
     // Clicking the flattened directory row toggles it just like h/l.
-    await act(async () => { await setup.mockMouse.click(8, 8) })
+    await act(async () => {
+      await setup.mockMouse.click(8, 8)
+    })
     await flushEffects(setup)
     frame = setup.captureCharFrame()
     if (modifiedFileRows(frame).length !== 0) {
       throw new Error(`Expected mouse click to collapse the file tree:\n${frame}`)
     }
-    await act(async () => { await setup.mockMouse.click(8, 8) })
+    await act(async () => {
+      await setup.mockMouse.click(8, 8)
+    })
     await flushEffects(setup)
     frame = setup.captureCharFrame()
     if (modifiedFileRows(frame).length !== 1) {

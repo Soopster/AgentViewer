@@ -7,5 +7,5 @@ import { compactStableFingerprint } from './compactFingerprint'
  * the first file of every patch one key, and a card could be drawn with another edit's lines.
  */
 export function patchFiles(patch: string): FileDiffMetadata[] {
-  return parsePatchFiles(patch, { cacheKeyPrefix: compactStableFingerprint(patch) }).flatMap(entry => entry.files)
+  return parsePatchFiles(patch, { cacheKeyPrefix: compactStableFingerprint(patch) }).flatMap((entry) => entry.files)
 }

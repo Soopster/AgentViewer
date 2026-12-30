@@ -21,7 +21,7 @@ process.chdir(mkdtempSync(path.join(tmpdir(), 'brumby-question-smoke-')))
 // mocker is resolved at runtime and typed locally — same pattern metricsLogger
 // uses for Bun-only APIs.
 const bunTestSpecifier = 'bun:test'
-const { mock } = await import(bunTestSpecifier) as {
+const { mock } = (await import(bunTestSpecifier)) as {
   mock: { module(specifier: string, factory: () => unknown): void }
 }
 
@@ -58,20 +58,24 @@ const QUESTIONS = [
   },
 ]
 
-const RUNNING = [{
-  sessionId: SESSION_ID,
-  provider: 'claude' as const,
-  pendingPrompts: [{
-    requestId: 'question-smoke-request',
+const RUNNING = [
+  {
     sessionId: SESSION_ID,
-    toolName: 'AskUserQuestion',
-    supportsQuestionOutcomes: Boolean(outcomeMode && outcomeMode !== 'older'),
-    input: { questions: QUESTIONS },
-  }],
-  pendingPermissions: [],
-}]
+    provider: 'claude' as const,
+    pendingPrompts: [
+      {
+        requestId: 'question-smoke-request',
+        sessionId: SESSION_ID,
+        toolName: 'AskUserQuestion',
+        supportsQuestionOutcomes: Boolean(outcomeMode && outcomeMode !== 'older'),
+        input: { questions: QUESTIONS },
+      },
+    ],
+    pendingPermissions: [],
+  },
+]
 
-const EMPTY_DETAIL ={ info: null, rawMessages: [], threadedMessages: [], contextUsage: null }
+const EMPTY_DETAIL = { info: null, rawMessages: [], threadedMessages: [], contextUsage: null }
 
 // The sidebar/reader read through worker clients, so they are mocked
 // separately from the main-thread service (mocks do not cross worker threads).
@@ -138,15 +142,30 @@ try {
   if (outcomeMode) {
     if (outcomeMode === 'replied_in_chat') {
       assert.match(frame, /r reply/)
-      await act(async () => { setup.mockInput.pressKey('r'); await setup.flush() })
+      await act(async () => {
+        setup.mockInput.pressKey('r')
+        await setup.flush()
+      })
       assert.match(setup.captureCharFrame(), /Reply:/)
-      await act(async () => { await setup.mockInput.typeText('Use a simpler approach'); await setup.flush() })
+      await act(async () => {
+        await setup.mockInput.typeText('Use a simpler approach')
+        await setup.flush()
+      })
       assert.match(setup.captureCharFrame(), /Use a simpler approach/)
-      await act(async () => { setup.mockInput.pressEnter(); await setup.flush() })
+      await act(async () => {
+        setup.mockInput.pressEnter()
+        await setup.flush()
+      })
     } else if (outcomeMode === 'dismissed') {
-      await act(async () => { setup.mockInput.pressKey('d'); await setup.flush() })
+      await act(async () => {
+        setup.mockInput.pressKey('d')
+        await setup.flush()
+      })
     } else {
-      await act(async () => { setup.mockInput.pressEscape(); await setup.flush() })
+      await act(async () => {
+        setup.mockInput.pressEscape()
+        await setup.flush()
+      })
     }
     assert.equal(actions.length, 1)
     assert.equal(actions[0]!.action, outcomeMode === 'older' ? 'respondPermission' : 'respondQuestion')

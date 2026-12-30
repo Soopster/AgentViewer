@@ -71,7 +71,11 @@ async function until(check: () => boolean, what: string) {
 
 // Hydration: a descendant's pending ask belongs to the chat; an unrelated session's does not.
 await until(() => Boolean(snapshot), 'hydrated snapshot')
-assert.deepEqual(snapshot!.permissions.map((entry) => entry.id), ['perm-child'], 'hydration must include the child\'s ask and only it')
+assert.deepEqual(
+  snapshot!.permissions.map((entry) => entry.id),
+  ['perm-child'],
+  "hydration must include the child's ask and only it",
+)
 
 await until(() => streams.size > 0, 'event stream connected')
 emit('session.created', { info: { id: 'child-live', parentID: 'session-a', title: 'subagent' } })
@@ -82,17 +86,22 @@ await until(() => received.some((event) => event.id === 'perm-live'), 'a live ch
 emit('permission.asked', permission('perm-late', 'grandchild-d'))
 await until(() => received.some((event) => event.id === 'perm-late'), 'a grandchild ask forwarded after an ancestry lookup')
 
-assert.ok(!received.some((event) => event.type === 'message.part.updated'), 'a child\'s own messages must not enter the chat\'s stream')
-const mirrored = getOpenCodeSessionSnapshot('session-a')?.permissions.map((entry) => `${entry.id}@${entry.sessionID}`).sort()
-assert.deepEqual(mirrored, ['perm-child@child-b', 'perm-late@grandchild-d', 'perm-live@child-live'],
-  'the chat\'s snapshot must hold every pending descendant ask, keyed by the session that asked')
+assert.ok(!received.some((event) => event.type === 'message.part.updated'), "a child's own messages must not enter the chat's stream")
+const mirrored = getOpenCodeSessionSnapshot('session-a')
+  ?.permissions.map((entry) => `${entry.id}@${entry.sessionID}`)
+  .sort()
+assert.deepEqual(
+  mirrored,
+  ['perm-child@child-b', 'perm-late@grandchild-d', 'perm-live@child-live'],
+  "the chat's snapshot must hold every pending descendant ask, keyed by the session that asked",
+)
 
 // Answered in the child, cleared in the chat.
 emit('permission.replied', { sessionID: 'child-live', requestID: 'perm-live', reply: 'once' })
 await until(() => !getOpenCodeSessionSnapshot('session-a')?.permissions.some((entry) => entry.id === 'perm-live'), 'a reply clears the mirrored ask')
 // A deleted child's asks can never be answered.
 emit('session.deleted', { info: { id: 'grandchild-d', parentID: 'child-live' } })
-await until(() => !getOpenCodeSessionSnapshot('session-a')?.permissions.some((entry) => entry.id === 'perm-late'), 'a deleted child\'s ask is dropped')
+await until(() => !getOpenCodeSessionSnapshot('session-a')?.permissions.some((entry) => entry.id === 'perm-late'), "a deleted child's ask is dropped")
 
 subscription.close()
 void pump

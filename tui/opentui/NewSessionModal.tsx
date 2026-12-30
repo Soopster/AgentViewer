@@ -72,34 +72,51 @@ export function NewSessionModal({
   const title = useTuiPopupTitle('New agent session', 'new-session')
   const [row, setRow] = useState<Row>('folder')
 
-  const handleKey = useCallback((key: NewSessionKeyEvent) => {
-    if (busy) return
-    if (key.name === 'escape' || key.sequence === 'q') { onClose(); return }
-    if (key.name === 'return') { onCreate(); return }
-    if (key.sequence === ' ' || key.name === 'space') { onToggleScratch?.(); return }
-    if (key.sequence === 'b') { onBrowseFolder(); return }
-    if (key.name === 'up' || key.sequence === 'k') {
-      setRow((current) => ROWS[Math.max(0, ROWS.indexOf(current) - 1)]!)
-      return
-    }
-    if (key.name === 'down' || key.sequence === 'j') {
-      setRow((current) => ROWS[Math.min(ROWS.length - 1, ROWS.indexOf(current) + 1)]!)
-      return
-    }
-    if (key.name === 'left' || key.sequence === 'h') {
-      if (row === 'provider') onCycleProvider(-1)
-      else if (row === 'scratch') onToggleScratch?.()
-      return
-    }
-    if (key.name === 'right' || key.sequence === 'l') {
-      if (row === 'provider') onCycleProvider(1)
-      else if (row === 'scratch') onToggleScratch?.()
-      else onBrowseFolder()
-      return
-    }
-  }, [busy, onBrowseFolder, onClose, onCreate, onCycleProvider, onToggleScratch, row])
+  const handleKey = useCallback(
+    (key: NewSessionKeyEvent) => {
+      if (busy) return
+      if (key.name === 'escape' || key.sequence === 'q') {
+        onClose()
+        return
+      }
+      if (key.name === 'return') {
+        onCreate()
+        return
+      }
+      if (key.sequence === ' ' || key.name === 'space') {
+        onToggleScratch?.()
+        return
+      }
+      if (key.sequence === 'b') {
+        onBrowseFolder()
+        return
+      }
+      if (key.name === 'up' || key.sequence === 'k') {
+        setRow((current) => ROWS[Math.max(0, ROWS.indexOf(current) - 1)]!)
+        return
+      }
+      if (key.name === 'down' || key.sequence === 'j') {
+        setRow((current) => ROWS[Math.min(ROWS.length - 1, ROWS.indexOf(current) + 1)]!)
+        return
+      }
+      if (key.name === 'left' || key.sequence === 'h') {
+        if (row === 'provider') onCycleProvider(-1)
+        else if (row === 'scratch') onToggleScratch?.()
+        return
+      }
+      if (key.name === 'right' || key.sequence === 'l') {
+        if (row === 'provider') onCycleProvider(1)
+        else if (row === 'scratch') onToggleScratch?.()
+        else onBrowseFolder()
+        return
+      }
+    },
+    [busy, onBrowseFolder, onClose, onCreate, onCycleProvider, onToggleScratch, row],
+  )
 
-  useEffect(() => { onKeyHandlerReady(handleKey) }, [handleKey, onKeyHandlerReady])
+  useEffect(() => {
+    onKeyHandlerReady(handleKey)
+  }, [handleKey, onKeyHandlerReady])
 
   const popW = Math.min(Math.max(48, width - 8), 72)
   const popH = 10
@@ -109,8 +126,18 @@ export function NewSessionModal({
   const renderRow = (which: Row, label: string, value: string, hint: string) => {
     const active = row === which
     return (
-      <box height={1} flexDirection="row" paddingX={1} backgroundColor={active ? theme.surface3 : undefined}
-        {...rowMouse({ index: ROWS.indexOf(which), selected: active, select: () => setRow(which), activate: () => handleKey(keyFromLabel(which === 'folder' ? 'b' : which === 'provider' ? '→' : 'space')! as never) })}>
+      <box
+        height={1}
+        flexDirection="row"
+        paddingX={1}
+        backgroundColor={active ? theme.surface3 : undefined}
+        {...rowMouse({
+          index: ROWS.indexOf(which),
+          selected: active,
+          select: () => setRow(which),
+          activate: () => handleKey(keyFromLabel(which === 'folder' ? 'b' : which === 'provider' ? '→' : 'space')! as never),
+        })}
+      >
         <SpanText wrapMode="none">
           <span fg={active ? theme.cyan : theme.dim}>{`${active ? '›' : ' '} `}</span>
           <span fg={active ? theme.text : theme.muted}>{label.padEnd(labelW)}</span>
@@ -146,7 +173,11 @@ export function NewSessionModal({
       {renderRow('scratch', 'Scratch', scratch ? 'on — no repository' : 'off', 'space toggle')}
       <box flexGrow={1} />
       <box height={1} paddingX={1} backgroundColor={theme.surface2}>
-        {busy ? <Spinner label="Creating and loading session…" fg={theme.amber} frames={NEW_SESSION_LOADING_FRAMES} /> : <KeyHints hint="↑/↓ move · enter create · esc cancel" theme={theme} fg={theme.muted} onKey={handleKey as never} />}
+        {busy ? (
+          <Spinner label="Creating and loading session…" fg={theme.amber} frames={NEW_SESSION_LOADING_FRAMES} />
+        ) : (
+          <KeyHints hint="↑/↓ move · enter create · esc cancel" theme={theme} fg={theme.muted} onKey={handleKey as never} />
+        )}
       </box>
     </box>
   )

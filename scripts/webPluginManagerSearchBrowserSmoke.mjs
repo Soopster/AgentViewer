@@ -11,19 +11,36 @@ const directory = await mkdtemp(path.join(tmpdir(), 'plugin-manager-search-'))
 let browser, server
 try {
   const bundle = path.join(directory, 'fixture.js')
-  await build({ entryPoints: ['scripts/webPluginManagerSearchBrowserFixture.tsx'], bundle: true, platform: 'browser', format: 'esm', jsx: 'automatic', outfile: bundle, logLevel: 'silent', define: { 'process.env': JSON.stringify({ NODE_ENV: 'development' }), 'process.browser': 'true' } })
+  await build({
+    entryPoints: ['scripts/webPluginManagerSearchBrowserFixture.tsx'],
+    bundle: true,
+    platform: 'browser',
+    format: 'esm',
+    jsx: 'automatic',
+    outfile: bundle,
+    logLevel: 'silent',
+    define: { 'process.env': JSON.stringify({ NODE_ENV: 'development' }), 'process.browser': 'true' },
+  })
   const script = await readFile(bundle)
   server = createServer((request, response) => {
     response.setHeader('Content-Type', request.url === '/fixture.js' ? 'text/javascript' : 'text/html')
-    response.end(request.url === '/fixture.js' ? script : '<!doctype html><html><style>:root{--surface:#151519;--surface-2:#202026;--border:#35353f;--border-2:#484851;--text:#ededf3;--text-2:#aaaab8;--violet:#b097ff}body{background:#0c0c10;color:var(--text);font:14px system-ui}button,input{font:inherit}</style><div id="root"></div><script type="module" src="/fixture.js"></script></html>')
+    response.end(
+      request.url === '/fixture.js'
+        ? script
+        : '<!doctype html><html><style>:root{--surface:#151519;--surface-2:#202026;--border:#35353f;--border-2:#484851;--text:#ededf3;--text-2:#aaaab8;--violet:#b097ff}body{background:#0c0c10;color:var(--text);font:14px system-ui}button,input{font:inherit}</style><div id="root"></div><script type="module" src="/fixture.js"></script></html>',
+    )
   })
-  await new Promise((resolve, reject) => { server.once('error', reject); server.listen(0, '127.0.0.1', resolve) })
+  await new Promise((resolve, reject) => {
+    server.once('error', reject)
+    server.listen(0, '127.0.0.1', resolve)
+  })
   const chrome = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
   browser = await chromium.launch({ headless: true, executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE ?? (existsSync(chrome) ? chrome : undefined) })
   const page = await browser.newPage({ viewport: { width: 1000, height: 760 } })
-  const errors = [], mutations = []
-  page.on('pageerror', error => errors.push(error.message))
-  await page.route('**/api/plugins', route => {
+  const errors = [],
+    mutations = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  await page.route('**/api/plugins', (route) => {
     const body = route.request().postDataJSON()
     mutations.push(body)
     return route.fulfill({ json: { version: 1, disabled: body.enabled ? [] : [body.id] } })
@@ -34,11 +51,15 @@ try {
   const dialog = page.getByRole('dialog', { name: 'Plugins', exact: true })
   const search = dialog.getByRole('searchbox', { name: 'Search plugins' })
   await search.waitFor()
-  assert.equal(await search.evaluate(node => node === document.activeElement), true)
+  assert.equal(await search.evaluate((node) => node === document.activeElement), true)
   const titles = await dialog.locator('[data-plugin-row] label').allTextContents()
   for (const group of await dialog.locator('[data-plugin-category] + ul').all()) {
     const groupTitles = await group.locator('[data-plugin-row] label').allTextContents()
-    assert.deepEqual(groupTitles, [...groupTitles].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' })), 'plugins are alphabetical within their category')
+    assert.deepEqual(
+      groupTitles,
+      [...groupTitles].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' })),
+      'plugins are alphabetical within their category',
+    )
   }
   await search.fill('TOGGLE activity island')
   assert.equal(await dialog.locator('[data-plugin-row]').count(), 1)
@@ -75,7 +96,7 @@ try {
   assert.equal(await dialog.locator('[data-plugin-row]').count(), 0)
   await page.keyboard.press('Escape')
   await dialog.waitFor({ state: 'detached' })
-  assert.equal(await trigger.evaluate(node => node === document.activeElement), true)
+  assert.equal(await trigger.evaluate((node) => node === document.activeElement), true)
   await trigger.click()
   await search.waitFor()
   assert.equal(await search.inputValue(), '', 'new manager opens with a fresh query')
@@ -90,11 +111,14 @@ try {
   const alerts = page.getByRole('dialog', { name: 'Session alerts', exact: true })
   await alerts.waitFor()
   await alerts.getByRole('button', { name: 'Close', exact: true }).click()
-  assert.deepEqual(mutations, [{ id: 'dynamic-island', enabled: false }, { id: 'dynamic-island', enabled: true }])
+  assert.deepEqual(mutations, [
+    { id: 'dynamic-island', enabled: false },
+    { id: 'dynamic-island', enabled: true },
+  ])
   assert.deepEqual(errors, [])
   console.log('Web plugin manager: PASS (category order, focus, filtering, toggles, narrow layout, and opening a plugin)')
 } finally {
   await browser?.close()
-  if (server) await new Promise(resolve => server.close(resolve))
+  if (server) await new Promise((resolve) => server.close(resolve))
   await rm(directory, { recursive: true, force: true })
 }

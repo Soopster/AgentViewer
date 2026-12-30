@@ -11,12 +11,13 @@ const file = () => path.join(/* turbopackIgnore: true */ process.cwd(), '.brumby
 
 function parse(text: string): Marks {
   const parsed: unknown = JSON.parse(text)
-  return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed as Marks : {}
+  return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? (parsed as Marks) : {}
 }
 
 async function readAll(filename: string): Promise<Marks> {
-  try { return parse(await readFile(filename, 'utf8')) }
-  catch (error) {
+  try {
+    return parse(await readFile(filename, 'utf8'))
+  } catch (error) {
     if (error instanceof SyntaxError || (error as NodeJS.ErrnoException).code === 'ENOENT') return {}
     throw error
   }
@@ -33,7 +34,9 @@ export async function readLastSeen(key: string): Promise<LastSeen | null> {
   try {
     const entry = (await readAll(filename))[key]
     return entry && typeof entry.cardKey === 'string' && typeof entry.at === 'number' ? entry : null
-  } catch { return null }
+  } catch {
+    return null
+  }
 }
 
 function merge(all: Marks, key: string, entry: LastSeen): boolean {
@@ -71,7 +74,9 @@ export function writeLastSeen(key: string, entry: LastSeen): Promise<void> {
   return writes
 }
 
-export function flushLastSeen(): Promise<void> { return writes }
+export function flushLastSeen(): Promise<void> {
+  return writes
+}
 
 // process.exit cannot wait for promises. Only a forced teardown or an active
 // pane still mounted at exit needs synchronous I/O.
@@ -79,8 +84,9 @@ export function saveLastSeenAtExit(key: string, entry: LastSeen): void {
   const filename = file()
   try {
     let all: Marks
-    try { all = parse(readFileSync(filename, 'utf8')) }
-    catch (error) {
+    try {
+      all = parse(readFileSync(filename, 'utf8'))
+    } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== 'ENOENT') return
       all = {}
     }
@@ -89,5 +95,7 @@ export function saveLastSeenAtExit(key: string, entry: LastSeen): void {
     const temporary = filename + '.' + process.pid + '.exit.tmp'
     writeFileSync(temporary, JSON.stringify(all), 'utf8')
     renameSync(temporary, filename)
-  } catch { /* best effort */ }
+  } catch {
+    /* best effort */
+  }
 }

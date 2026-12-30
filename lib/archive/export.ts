@@ -18,9 +18,13 @@ const fence = (text: string, language = '') => {
   while (text.includes(ticks)) ticks += '`'
   return `${ticks}${language}\n${text.replace(/\n+$/, '')}\n${ticks}`
 }
-const bounded = (text: string) => text.length > MAX_TOOL_CHARS ? `${text.slice(0, MAX_TOOL_CHARS)}\n… ${text.length - MAX_TOOL_CHARS} more characters` : text
-const resultText = (content: unknown): string => typeof content === 'string' ? content
-  : Array.isArray(content) ? content.map((part) => typeof (part as { text?: unknown })?.text === 'string' ? (part as { text: string }).text : '').join('\n') : ''
+const bounded = (text: string) => (text.length > MAX_TOOL_CHARS ? `${text.slice(0, MAX_TOOL_CHARS)}\n… ${text.length - MAX_TOOL_CHARS} more characters` : text)
+const resultText = (content: unknown): string =>
+  typeof content === 'string'
+    ? content
+    : Array.isArray(content)
+      ? content.map((part) => (typeof (part as { text?: unknown })?.text === 'string' ? (part as { text: string }).text : '')).join('\n')
+      : ''
 
 function messageMarkdown(message: ThreadedMessage, includeTools: boolean): string {
   const parts: string[] = []
@@ -38,7 +42,11 @@ function messageMarkdown(message: ThreadedMessage, includeTools: boolean): strin
   return parts.filter(Boolean).join('\n\n')
 }
 
-export function sessionMarkdown(title: string, request: Pick<ArchiveExportRequest, 'provider' | 'sessionId' | 'includeTools'>, messages: SessionMessage[]): string {
+export function sessionMarkdown(
+  title: string,
+  request: Pick<ArchiveExportRequest, 'provider' | 'sessionId' | 'includeTools'>,
+  messages: SessionMessage[],
+): string {
   const out = [`# ${title}`, '', `${request.provider} session \`${request.sessionId}\``]
   let lastRole = ''
   for (const message of buildThreadedMessages(messages)) {
@@ -52,15 +60,22 @@ export function sessionMarkdown(title: string, request: Pick<ArchiveExportReques
   return `${out.join('\n')}\n`
 }
 
-const slug = (title: string) => title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'session'
+const slug = (title: string) =>
+  title
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 60) || 'session'
 
 export async function exportSession(request: ArchiveExportRequest, options: { cwd?: string; messages?: SessionMessage[] } = {}): Promise<ArchiveExportResult> {
-  const messages = options.messages ?? await listViewSessionMessages(request.sessionId, { offset: 0, limit: 100_000 }, request.provider, request.providerInstanceId)
+  const messages =
+    options.messages ?? (await listViewSessionMessages(request.sessionId, { offset: 0, limit: 100_000 }, request.provider, request.providerInstanceId))
   if (!messages.length) throw new Error('This session has no messages to export.')
   const title = request.title?.trim() || request.sessionId
-  const raw = request.format === 'html'
-    ? exportSessionToHtml({ sessionId: request.sessionId, provider: request.provider, summary: title, lastModified: Date.now() } as Session, messages)
-    : sessionMarkdown(title, request, messages)
+  const raw =
+    request.format === 'html'
+      ? exportSessionToHtml({ sessionId: request.sessionId, provider: request.provider, summary: title, lastModified: Date.now() } as Session, messages)
+      : sessionMarkdown(title, request, messages)
   const { text: content, count: redacted } = redactText(raw)
   if (request.target === 'text') return { location: null, content, redacted }
   const name = `${slug(title)}-${request.sessionId.slice(0, 8)}.${request.format === 'html' ? 'html' : 'md'}`
@@ -76,7 +91,14 @@ export async function exportSession(request: ArchiveExportRequest, options: { cw
     const file = path.join(/* turbopackIgnore: true */ directory, name)
     await writeFile(file, content, { mode: 0o600 })
     // Secret (unlisted) by default: `gh gist create` publishes publicly only with --public.
-    const result = await runGh(directory, ['gist', 'create', file, '--desc', 'Brumby session export', ...(request.target === 'gist-public' ? ['--public'] : [])])
+    const result = await runGh(directory, [
+      'gist',
+      'create',
+      file,
+      '--desc',
+      'Brumby session export',
+      ...(request.target === 'gist-public' ? ['--public'] : []),
+    ])
     const location = result.stdout.trim().split('\n').at(-1) ?? ''
     if (result.code !== 0 || !location.startsWith('https://')) throw new Error(result.stderr.trim() || 'gh could not create the gist')
     return { location, content: null, redacted }

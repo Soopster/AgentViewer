@@ -3,12 +3,20 @@ import type { PluginMultiplayerService } from '../plugins/multiplayer'
 
 // In process: the TUI writes the same files the daemon serves, so a terminal
 // and a browser or phone on that daemon see each other. One identity per process.
-let name = (() => { try { return os.userInfo().username } catch { return 'terminal' } })()
+let name = (() => {
+  try {
+    return os.userInfo().username
+  } catch {
+    return 'terminal'
+  }
+})()
 const clientId = `tui-${os.hostname()}-${process.pid}`
 
 export const tuiMultiplayer: PluginMultiplayerService = {
   self: () => ({ clientId, name, kind: 'tui' }),
-  setName: (next) => { if (next.trim()) name = next.trim().slice(0, 60) },
+  setName: (next) => {
+    if (next.trim()) name = next.trim().slice(0, 60)
+  },
   async heartbeat(sessionKey, leaving) {
     const { heartbeat } = await import('./store')
     return heartbeat({ clientId, name, kind: 'tui', device: null, sessionKey }, leaving)

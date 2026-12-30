@@ -8,8 +8,7 @@ export const behavior: PluginBehaviorModule = {
   pluginId: 'composer-context',
   beforeTurn({ body }) {
     try {
-      const attachments = Array.isArray(body.attachments)
-        ? body.attachments.filter((a): a is SendAttachment => !!a && typeof a === 'object') : []
+      const attachments = Array.isArray(body.attachments) ? body.attachments.filter((a): a is SendAttachment => !!a && typeof a === 'object') : []
       const projected = projectComposerContext(String(body.message ?? ''), attachments)
       return { action: 'patch', body: { message: projected.text, attachments: projected.attachments } }
     } catch (error) {

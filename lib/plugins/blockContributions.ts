@@ -18,7 +18,10 @@ export function syncBlocksFrom(manifests: readonly PluginManifest[]): void {
     for (const spec of manifest.blocks) wanted.set(`${manifest.id}.${spec.kind}`, { spec, pluginId: manifest.id })
   }
   for (const [id, entry] of registered) {
-    if (!wanted.has(id)) { entry.unregister(); registered.delete(id) }
+    if (!wanted.has(id)) {
+      entry.unregister()
+      registered.delete(id)
+    }
   }
   for (const [id, { spec, pluginId }] of wanted) {
     if (registered.get(id)?.spec === spec) continue

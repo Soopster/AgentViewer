@@ -48,8 +48,8 @@ declare global {
   // eslint-disable-next-line no-var
   var __brumbyCopilotLiveTranscripts: Map<string, CopilotLiveTranscriptEntry> | undefined
 }
-export const copilotLiveTranscripts = globalThis.__brumbyCopilotLiveTranscripts
-  ?? (globalThis.__brumbyCopilotLiveTranscripts = new Map<string, CopilotLiveTranscriptEntry>())
+export const copilotLiveTranscripts =
+  globalThis.__brumbyCopilotLiveTranscripts ?? (globalThis.__brumbyCopilotLiveTranscripts = new Map<string, CopilotLiveTranscriptEntry>())
 
 export function getCopilotLiveTranscriptEntry(sessionId: string): CopilotLiveTranscriptEntry {
   let entry = copilotLiveTranscripts.get(sessionId)
@@ -84,7 +84,7 @@ export function scheduleCopilotLiveTranscriptCleanup(sessionId: string): void {
     copilotLiveTranscripts.delete(sessionId)
   }, COPILOT_LIVE_TRANSCRIPT_TTL_MS)
   if (typeof entry.timer === 'object' && entry.timer && 'unref' in entry.timer) {
-    (entry.timer as { unref: () => void }).unref()
+    ;(entry.timer as { unref: () => void }).unref()
   }
 }
 
@@ -182,12 +182,14 @@ export function getCopilotLiveTranscriptEvents(sessionId: string): CopilotSessio
 
 export function copilotLiveTranscriptSignature(events: CopilotSessionEvent[]): string {
   if (events.length === 0) return ''
-  return events.map((event) => {
-    if (event.type === 'assistant.message') {
-      return `${event.type}:${event.data.messageId}:${event.data.content.length}:${event.data.content.slice(-64)}`
-    }
-    return `${event.type}:${event.id}`
-  }).join('|')
+  return events
+    .map((event) => {
+      if (event.type === 'assistant.message') {
+        return `${event.type}:${event.data.messageId}:${event.data.content.length}:${event.data.content.slice(-64)}`
+      }
+      return `${event.type}:${event.id}`
+    })
+    .join('|')
 }
 
 export function mergeCopilotSessionEvents(persisted: CopilotSessionEvent[], live: CopilotSessionEvent[]): CopilotSessionEvent[] {
@@ -198,9 +200,7 @@ export function mergeCopilotSessionEvents(persisted: CopilotSessionEvent[], live
 export function filterCopilotLiveEvents(persisted: CopilotSessionEvent[], live: CopilotSessionEvent[]): CopilotSessionEvent[] {
   const persistedIds = new Set(persisted.map((event) => event.id))
   const persistedAssistantIds = new Set(
-    persisted
-      .filter((event): event is CopilotAssistantMessageEvent => event.type === 'assistant.message')
-      .map((event) => event.data.messageId),
+    persisted.filter((event): event is CopilotAssistantMessageEvent => event.type === 'assistant.message').map((event) => event.data.messageId),
   )
   const filtered: CopilotSessionEvent[] = []
   for (const event of live) {
@@ -217,10 +217,7 @@ export function sessionMessageIdentity(message: SessionMessage): string {
 
 export function markLiveSessionMessages(messages: SessionMessage[], liveKeys: Set<string>): SessionMessage[] {
   if (liveKeys.size === 0) return messages
-  return messages.map((message) => liveKeys.has(sessionMessageIdentity(message))
-    ? { ...message, ephemeral: true }
-    : message
-  )
+  return messages.map((message) => (liveKeys.has(sessionMessageIdentity(message)) ? { ...message, ephemeral: true } : message))
 }
 
 export type PiLiveTranscriptEntry = {
@@ -235,8 +232,7 @@ declare global {
   // eslint-disable-next-line no-var
   var __brumbyPiLiveTranscripts: Map<string, PiLiveTranscriptEntry> | undefined
 }
-export const piLiveTranscripts = globalThis.__brumbyPiLiveTranscripts
-  ?? (globalThis.__brumbyPiLiveTranscripts = new Map<string, PiLiveTranscriptEntry>())
+export const piLiveTranscripts = globalThis.__brumbyPiLiveTranscripts ?? (globalThis.__brumbyPiLiveTranscripts = new Map<string, PiLiveTranscriptEntry>())
 
 export function getPiLiveTranscriptEntry(sessionId: string): PiLiveTranscriptEntry {
   let entry = piLiveTranscripts.get(sessionId)
@@ -270,7 +266,7 @@ export function schedulePiLiveTranscriptCleanup(sessionId: string): void {
     piLiveTranscripts.delete(sessionId)
   }, PI_LIVE_TRANSCRIPT_TTL_MS)
   if (typeof entry.timer === 'object' && entry.timer && 'unref' in entry.timer) {
-    (entry.timer as { unref: () => void }).unref()
+    ;(entry.timer as { unref: () => void }).unref()
   }
 }
 
@@ -325,17 +321,21 @@ export function recordPiLiveBashMessage(
     fullOutputPath?: string
   },
 ): void {
-  recordPiLiveMessage(sessionId, {
-    role: 'bashExecution',
-    command: params.command,
-    output: params.output,
-    exitCode: params.exitCode,
-    cancelled: params.cancelled ?? false,
-    truncated: params.truncated ?? false,
-    fullOutputPath: params.fullOutputPath,
-    timestamp: Date.now(),
-    excludeFromContext: params.excludeFromContext,
-  } as unknown as PiAgentMessage, `bash:${params.command}`)
+  recordPiLiveMessage(
+    sessionId,
+    {
+      role: 'bashExecution',
+      command: params.command,
+      output: params.output,
+      exitCode: params.exitCode,
+      cancelled: params.cancelled ?? false,
+      truncated: params.truncated ?? false,
+      fullOutputPath: params.fullOutputPath,
+      timestamp: Date.now(),
+      excludeFromContext: params.excludeFromContext,
+    } as unknown as PiAgentMessage,
+    `bash:${params.command}`,
+  )
 }
 
 export function recordPiLiveTranscriptEvent(sessionId: string, event: PiAgentEvent): void {
@@ -380,10 +380,12 @@ export function getPiLiveTranscriptMessages(sessionId: string, persisted: PiAgen
 
 export function piLiveTranscriptSignature(messages: PiAgentMessage[]): string {
   if (messages.length === 0) return ''
-  return messages.map((message) => {
-    const record = message as unknown as Record<string, unknown>
-    const role = typeof record.role === 'string' ? record.role : ''
-    const timestamp = typeof record.timestamp === 'number' ? record.timestamp : ''
-    return `${role}:${timestamp}:${piAgentMessageFingerprint(message)}`
-  }).join('|')
+  return messages
+    .map((message) => {
+      const record = message as unknown as Record<string, unknown>
+      const role = typeof record.role === 'string' ? record.role : ''
+      const timestamp = typeof record.timestamp === 'number' ? record.timestamp : ''
+      return `${role}:${timestamp}:${piAgentMessageFingerprint(message)}`
+    })
+    .join('|')
 }

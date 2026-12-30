@@ -14,20 +14,34 @@ const directory = await mkdtemp(path.join(tmpdir(), 'web-feature-guide-'))
 let browser, server
 try {
   const bundle = path.join(directory, 'fixture.js')
-  await build({ entryPoints: ['scripts/webFeatureGuideBrowserFixture.tsx'], bundle: true, splitting: true, format: 'esm', outdir: directory, entryNames: 'fixture', platform: 'browser', jsx: 'automatic', logLevel: 'silent',
-    alias: { '@': process.cwd() }, define: { 'process.env.NODE_ENV': '"production"' } })
+  await build({
+    entryPoints: ['scripts/webFeatureGuideBrowserFixture.tsx'],
+    bundle: true,
+    splitting: true,
+    format: 'esm',
+    outdir: directory,
+    entryNames: 'fixture',
+    platform: 'browser',
+    jsx: 'automatic',
+    logLevel: 'silent',
+    alias: { '@': process.cwd() },
+    define: { 'process.env.NODE_ENV': '"production"' },
+  })
   server = createServer(async (request, response) => {
     const file = request.url === '/' ? null : path.join(directory, path.basename(request.url))
     response.setHeader('Content-Type', file ? 'text/javascript' : 'text/html')
     response.end(file ? await readFile(file).catch(() => '') : '<!doctype html><div id="root"></div><script type="module" src="/fixture.js"></script>')
   })
-  await new Promise((resolve, reject) => { server.once('error', reject); server.listen(0, '127.0.0.1', resolve) })
+  await new Promise((resolve, reject) => {
+    server.once('error', reject)
+    server.listen(0, '127.0.0.1', resolve)
+  })
   const chrome = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
   browser = await chromium.launch({ headless: true, executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE ?? (existsSync(chrome) ? chrome : undefined) })
   const page = await browser.newPage({ viewport: { width: 1400, height: 900 } })
   const errors = []
-  page.on('pageerror', error => errors.push(error.message))
-  await page.route('**/api/**', route => route.fulfill({ json: { active: null, held: [], digest: null } }))
+  page.on('pageerror', (error) => errors.push(error.message))
+  await page.route('**/api/**', (route) => route.fulfill({ json: { active: null, held: [], digest: null } }))
   await page.goto(`http://127.0.0.1:${server.address().port}`)
   await page.getByRole('button', { name: 'Open guide' }).waitFor()
 

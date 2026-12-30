@@ -29,7 +29,10 @@ const STYLE_CODES = [1, 2, 3, 4] // Bold, dim, italic, underline: the low attrib
 function cellStyle(fg: Uint16Array, bg: Uint16Array, attributes: number): string | null {
   if (attributes >>> STYLE_CODES.length) return null
   const codes = [0, ...STYLE_CODES.filter((_, bit) => attributes & (1 << bit))]
-  for (const [[r, g, b, a], base] of [[fg, 38], [bg, 48]] as const) {
+  for (const [[r, g, b, a], base] of [
+    [fg, 38],
+    [bg, 48],
+  ] as const) {
     if (a === 0) codes.push(base + 1)
     else if (a === 255 && Math.max(r!, g!, b!) <= 255) codes.push(base, 2, r!, g!, b!)
     else return null
@@ -104,7 +107,7 @@ function layoutSpans(spans: readonly CellSpan[], width: number): Array<Omit<Scre
 
 /** What `read` gives, looked at again every beat: the component re-renders only when it is a different value. */
 export function useBeatValue<T extends string | number | boolean>(periodMs: number, active: boolean, read: () => T): T {
-  const subscribe = useCallback((listener: () => void) => active ? subscribeAnimationBeat(periodMs, listener) : () => {}, [periodMs, active])
+  const subscribe = useCallback((listener: () => void) => (active ? subscribeAnimationBeat(periodMs, listener) : () => {}), [periodMs, active])
   return useSyncExternalStore(subscribe, read, read)
 }
 
@@ -113,7 +116,15 @@ export function useBeatValue<T extends string | number | boolean>(periodMs: numb
  * they share: text takes no paint hook of its own. `read` is asked for the current look on every beat
  * and by every real frame. Neither React nor the scene hears about a step.
  */
-export function LiveCells({ read, periodMs, active, width, left = 0, onBeat, selectable = false }: {
+export function LiveCells({
+  read,
+  periodMs,
+  active,
+  width,
+  left = 0,
+  onBeat,
+  selectable = false,
+}: {
   read: () => readonly CellSpan[]
   periodMs: number
   active: boolean
@@ -142,18 +153,26 @@ export function LiveCells({ read, periodMs, active, width, left = 0, onBeat, sel
   const paint = useCallback(function (this: Renderable, buffer: OptimizedBuffer) {
     painted.current = { owner: this.num, x: this.screenX, y: this.screenY }
     let run: { x: number; text: string; fg: RGBA; attributes: number } | undefined
-    const draw = () => { if (run) buffer.drawText(run.text, run.x, this.screenY, run.fg, undefined, run.attributes) }
+    const draw = () => {
+      if (run) buffer.drawText(run.text, run.x, this.screenY, run.fg, undefined, run.attributes)
+    }
     for (const { offset, glyph, fg, attributes } of look()) {
       if (run && run.fg === fg && run.attributes === attributes) run.text += glyph
-      else { draw(); run = { x: this.screenX + offset, text: glyph, fg, attributes } }
+      else {
+        draw()
+        run = { x: this.screenX + offset, text: glyph, fg, attributes }
+      }
     }
     draw()
   }, [])
-  const attach = useCallback((node: BoxRenderable | null) => {
-    if (!node || !selectable) return
-    node.selectable = true
-    node.shouldStartSelection = () => true
-  }, [selectable])
+  const attach = useCallback(
+    (node: BoxRenderable | null) => {
+      if (!node || !selectable) return
+      node.selectable = true
+      node.shouldStartSelection = () => true
+    },
+    [selectable],
+  )
   return width < 1 ? null : <box ref={attach} position="absolute" left={left} top={0} width={width} height={1} renderAfter={paint} />
 }
 
@@ -164,7 +183,12 @@ export type CellFrame = { text: string; fg: string }
 export const glyphFrames = (glyphs: readonly string[], fg: string): CellFrame[] => glyphs.map((text) => ({ text, fg }))
 
 /** `LiveCells` that steps through `frames`, over a `<text>` that starts with the first. `width` cuts a run the text under it cuts. */
-export function AnimatedCells({ frames, periodMs, width = Infinity, ...rest }: {
+export function AnimatedCells({
+  frames,
+  periodMs,
+  width = Infinity,
+  ...rest
+}: {
   frames: readonly CellFrame[]
   periodMs: number
   active: boolean
@@ -181,7 +205,16 @@ export function AnimatedCells({ frames, periodMs, width = Infinity, ...rest }: {
  * A clock's `LiveCells`, over the `text` it was drawn as. A time that takes more or fewer cells moves
  * what is after it, so it waits for its owner to lay it out again (`useBeatValue` on its length).
  */
-export function ClockCells({ text, read, fg, bold, active, left = 0, width = Infinity, selectable }: {
+export function ClockCells({
+  text,
+  read,
+  fg,
+  bold,
+  active,
+  left = 0,
+  width = Infinity,
+  selectable,
+}: {
   text: string
   read: () => string
   fg: string
@@ -203,5 +236,9 @@ export function ClockCells({ text, read, fg, bold, active, left = 0, width = Inf
 
 /** The box a text and the cells moving over it share. */
 export function CellHost({ id, children }: { id?: string; children: ReactNode }) {
-  return <box id={id} flexDirection="column">{children}</box>
+  return (
+    <box id={id} flexDirection="column">
+      {children}
+    </box>
+  )
 }

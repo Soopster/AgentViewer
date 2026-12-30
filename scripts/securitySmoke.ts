@@ -19,9 +19,13 @@ try {
   const { proxy } = await import('../proxy')
   const tls = localPeerHeaders('https')
   const pairing = await mintPairing({ scope: 'read-only' })
-  const redeem = (headers: Record<string, string>) => POST(new NextRequest('https://av.test/api/remote/handshake', {
-    method: 'POST', headers: { ...headers, authorization: `Bearer ${pairing.token}` },
-  }))
+  const redeem = (headers: Record<string, string>) =>
+    POST(
+      new NextRequest('https://av.test/api/remote/handshake', {
+        method: 'POST',
+        headers: { ...headers, authorization: `Bearer ${pairing.token}` },
+      }),
+    )
   assert.equal((await redeem({ 'x-forwarded-proto': 'https' })).status, 403)
   const response = await redeem(tls)
   assert.equal(response.status, 200)
@@ -46,7 +50,7 @@ try {
   const view = { enabled: true, pairing, sessions: [], endpoints: [lan], defaultId: lan.id, port: 3000 }
   assert.equal(remotePairingUrl(view), null)
   process.env.BRUMBY_REMOTE_ORIGIN = 'https://av.test:8443'
-  assert.ok(remotePairingUrl({ ...view, ...await listAdvertisedEndpoints([lan]) })?.startsWith('https://av.test:8443/pair#'))
+  assert.ok(remotePairingUrl({ ...view, ...(await listAdvertisedEndpoints([lan])) })?.startsWith('https://av.test:8443/pair#'))
   process.env.BRUMBY_REMOTE_ORIGIN = insecure
   await assert.rejects(listAdvertisedEndpoints(), /HTTPS/)
 
@@ -58,7 +62,7 @@ try {
   assert.notEqual(first, await policy())
   const headers = (await config.headers!())[0]!.headers
   for (const key of ['X-Content-Type-Options', 'Referrer-Policy', 'X-Frame-Options', 'Permissions-Policy']) {
-    assert.ok(headers.some(header => header.key === key))
+    assert.ok(headers.some((header) => header.key === key))
   }
   console.log('Security checks passed: HTTPS, one-time pairing, device scope, revocation, CSP and headers')
 } finally {

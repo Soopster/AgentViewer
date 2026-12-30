@@ -51,7 +51,12 @@ type Props = {
 // Mirror the web buildDiffContext / Edit-card context block.
 function buildDiffContext(oldStr: string, newStr: string): string {
   const block = (prefix: string, text: string) =>
-    text === '' ? `${prefix} ` : text.split('\n').map((line) => `${prefix} ${line}`).join('\n')
+    text === ''
+      ? `${prefix} `
+      : text
+          .split('\n')
+          .map((line) => `${prefix} ${line}`)
+          .join('\n')
   return ['--- original', block('-', oldStr), '+++ updated', block('+', newStr)].join('\n')
 }
 
@@ -93,10 +98,14 @@ function toolSummary(name: string, args: Record<string, unknown>): string {
 
 function statusLabel(status: IdeBridgeStatus, claudeConnected: boolean): string {
   switch (status) {
-    case 'connected': return claudeConnected ? 'host up · claude connected' : 'host up · waiting for claude'
-    case 'connecting': return 'connecting…'
-    case 'error': return 'host unreachable — retrying'
-    default: return 'idle'
+    case 'connected':
+      return claudeConnected ? 'host up · claude connected' : 'host up · waiting for claude'
+    case 'connecting':
+      return 'connecting…'
+    case 'error':
+      return 'host unreachable — retrying'
+    default:
+      return 'idle'
   }
 }
 
@@ -122,10 +131,7 @@ function computeLineDiffRows(oldText: string, newText: string, maxRows: number):
   while (prefix < maxPrefix && oldLines[prefix] === newLines[prefix]) prefix += 1
 
   let suffix = 0
-  while (
-    suffix < maxPrefix - prefix &&
-    oldLines[oldLines.length - 1 - suffix] === newLines[newLines.length - 1 - suffix]
-  ) suffix += 1
+  while (suffix < maxPrefix - prefix && oldLines[oldLines.length - 1 - suffix] === newLines[newLines.length - 1 - suffix]) suffix += 1
 
   const removed = oldLines.slice(prefix, oldLines.length - suffix)
   const added = newLines.slice(prefix, newLines.length - suffix)
@@ -233,7 +239,10 @@ export function IdeBridgePopover({
       let target: Extract<LogEntry, { kind: 'diff' }> | null = null
       for (let i = entries.length - 1; i >= 0; i -= 1) {
         const entry = entries[i]
-        if (entry.kind === 'diff' && !entry.resolved) { target = entry; break }
+        if (entry.kind === 'diff' && !entry.resolved) {
+          target = entry
+          break
+        }
       }
       if (!target) {
         onNotice('info', 'No pending diff from the IDE session')
@@ -259,11 +268,20 @@ export function IdeBridgePopover({
     let target: Extract<LogEntry, { kind: 'diff' }> | null = null
     for (let i = entries.length - 1; i >= 0; i -= 1) {
       const entry = entries[i]
-      if (entry.kind === 'diff' && !entry.resolved) { target = entry; break }
+      if (entry.kind === 'diff' && !entry.resolved) {
+        target = entry
+        break
+      }
     }
-    if (!target) { onNotice('info', 'No pending diff to comment on'); return }
+    if (!target) {
+      onNotice('info', 'No pending diff to comment on')
+      return
+    }
     const text = draft.trim()
-    if (!text) { onNotice('info', 'Type a comment first, then ^S to send it'); return }
+    if (!text) {
+      onNotice('info', 'Type a comment first, then ^S to send it')
+      return
+    }
     const newLineCount = Math.max(target.request.new_file_contents.split('\n').length, 1)
     onSendComment(
       buildDiffCommentComposerPrompt({
@@ -278,18 +296,47 @@ export function IdeBridgePopover({
     onNotice('info', 'Comment sent to the composer')
   }, [draft, entries, onNotice, onSendComment])
 
-  const handleKey = useCallback((key: IdeBridgeKeyEvent) => {
-    if (key.name === 'escape') { onClose(); return }
-    if (key.ctrl && (key.name === 'r' || key.sequence === '\x12')) { onToggleRoute(); return }
-    if (key.ctrl && key.name === 's') { sendComment(); return }
-    if (key.name === 'return') { void send(); return }
-    if (key.name === 'backspace' || key.name === 'delete') { setDraft((d) => d.slice(0, -1)); return }
-    if (key.ctrl && key.name === 'y') { void answerLatestDiff('accept'); return }
-    if (key.ctrl && key.name === 'n') { void answerLatestDiff('reject'); return }
-    if (isPrintable(key)) { setDraft((d) => d + key.sequence); return }
-  }, [answerLatestDiff, onClose, onToggleRoute, send, sendComment])
+  const handleKey = useCallback(
+    (key: IdeBridgeKeyEvent) => {
+      if (key.name === 'escape') {
+        onClose()
+        return
+      }
+      if (key.ctrl && (key.name === 'r' || key.sequence === '\x12')) {
+        onToggleRoute()
+        return
+      }
+      if (key.ctrl && key.name === 's') {
+        sendComment()
+        return
+      }
+      if (key.name === 'return') {
+        void send()
+        return
+      }
+      if (key.name === 'backspace' || key.name === 'delete') {
+        setDraft((d) => d.slice(0, -1))
+        return
+      }
+      if (key.ctrl && key.name === 'y') {
+        void answerLatestDiff('accept')
+        return
+      }
+      if (key.ctrl && key.name === 'n') {
+        void answerLatestDiff('reject')
+        return
+      }
+      if (isPrintable(key)) {
+        setDraft((d) => d + key.sequence)
+        return
+      }
+    },
+    [answerLatestDiff, onClose, onToggleRoute, send, sendComment],
+  )
 
-  useEffect(() => { onKeyHandlerReady(handleKey) }, [handleKey, onKeyHandlerReady])
+  useEffect(() => {
+    onKeyHandlerReady(handleKey)
+  }, [handleKey, onKeyHandlerReady])
 
   const hasPendingDiff = entries.some((e) => e.kind === 'diff' && !e.resolved)
 
@@ -310,19 +357,25 @@ export function IdeBridgePopover({
       {...(docked ? {} : { border: true, borderStyle: 'single' as const, borderColor: theme.border2 })}
       backgroundColor={theme.surface}
       flexDirection="column"
-      title={docked ? undefined : " IDE bridge "}
+      title={docked ? undefined : ' IDE bridge '}
       titleColor={accentColor}
       titleAlignment="left"
     >
       {!docked && onDetach ? <PopoverDetachButton theme={theme} onPress={onDetach} /> : null}
       <box height={headerH} paddingX={1} border={['bottom']} borderStyle="single" borderColor={theme.border} flexDirection="column">
         <box flexDirection="row" alignItems="center">
-          <text fg={statusColor(status, claudeConnected, theme)} wrapMode="none">{statusLabel(status, claudeConnected)}</text>
-          <text fg={theme.dim} wrapMode="none">{'  '}{config.baseUrl.replace(/^https?:\/\//, '')}</text>
+          <text fg={statusColor(status, claudeConnected, theme)} wrapMode="none">
+            {statusLabel(status, claudeConnected)}
+          </text>
+          <text fg={theme.dim} wrapMode="none">
+            {'  '}
+            {config.baseUrl.replace(/^https?:\/\//, '')}
+          </text>
           <box flexGrow={1} />
-          <KeyHints theme={theme} hint={hasPendingDiff
-              ? `^Y accept · ^N reject${onSendComment ? ' · ^S comment' : ''} · esc close`
-              : 'enter @mention · esc close'} />
+          <KeyHints
+            theme={theme}
+            hint={hasPendingDiff ? `^Y accept · ^N reject${onSendComment ? ' · ^S comment' : ''} · esc close` : 'enter @mention · esc close'}
+          />
         </box>
         <box flexDirection="row" alignItems="center">
           <text fg={routeComposer ? accentColor : theme.dim} wrapMode="none">
@@ -344,29 +397,26 @@ export function IdeBridgePopover({
         <box paddingX={1} paddingTop={1} paddingBottom={1} flexDirection="column" gap={1}>
           {entries.length === 0 ? (
             <text fg={theme.dim} wrapMode="word" width={innerW}>
-              brumby is hosting a Claude Code IDE endpoint (start it with `bun run channels/brumby-ide.ts`,
-              then launch `claude` in the same shell with the printed CLAUDE_CODE_SSE_PORT / ENABLE_IDE_INTEGRATION
-              exports). The session's IDE tool calls and diffs appear here. Type `path/to/file.ts:10-20` below to push
-              an @mention.
+              brumby is hosting a Claude Code IDE endpoint (start it with `bun run channels/brumby-ide.ts`, then launch `claude` in the same shell with the
+              printed CLAUDE_CODE_SSE_PORT / ENABLE_IDE_INTEGRATION exports). The session's IDE tool calls and diffs appear here. Type `path/to/file.ts:10-20`
+              below to push an @mention.
             </text>
           ) : (
             entries.map((entry) => {
               if (entry.kind === 'lifecycle') {
-                const label = entry.event === 'disconnected'
-                  ? 'claude disconnected'
-                  : entry.event === 'connected'
-                  ? 'claude connected'
-                  : 'session initialized'
-                return (
-                  <text key={entry.id} fg={theme.dim} wrapMode="none">{`— ${label} —`}</text>
-                )
+                const label = entry.event === 'disconnected' ? 'claude disconnected' : entry.event === 'connected' ? 'claude connected' : 'session initialized'
+                return <text key={entry.id} fg={theme.dim} wrapMode="none">{`— ${label} —`}</text>
               }
 
               if (entry.kind === 'mention') {
                 return (
                   <box key={entry.id} flexDirection="row">
-                    <text fg={accentColor} wrapMode="none">{'@ '}</text>
-                    <text fg={theme.text} wrapMode="word" width={innerW - 2}>{entry.label}</text>
+                    <text fg={accentColor} wrapMode="none">
+                      {'@ '}
+                    </text>
+                    <text fg={theme.text} wrapMode="word" width={innerW - 2}>
+                      {entry.label}
+                    </text>
                   </box>
                 )
               }
@@ -374,7 +424,9 @@ export function IdeBridgePopover({
               if (entry.kind === 'tool') {
                 return (
                   <box key={entry.id} flexDirection="row">
-                    <text fg={accentColor} wrapMode="none">{entry.name}</text>
+                    <text fg={accentColor} wrapMode="none">
+                      {entry.name}
+                    </text>
                     {entry.summary ? <text fg={theme.muted} wrapMode="word" width={innerW - entry.name.length - 1}>{` ${entry.summary}`}</text> : null}
                   </box>
                 )
@@ -388,8 +440,13 @@ export function IdeBridgePopover({
               return (
                 <box key={entry.id} flexDirection="column" border borderStyle="single" borderColor={resolved ? accentColor : theme.border2} paddingX={1}>
                   <box flexDirection="row" alignItems="center">
-                    <text fg={accentColor} wrapMode="none">{entry.request.tab_name}</text>
-                    <text fg={theme.dim} wrapMode="none"> proposes a change</text>
+                    <text fg={accentColor} wrapMode="none">
+                      {entry.request.tab_name}
+                    </text>
+                    <text fg={theme.dim} wrapMode="none">
+                      {' '}
+                      proposes a change
+                    </text>
                   </box>
                   <text fg={theme.muted} wrapMode="word" width={innerW - 4}>
                     {`${shortPath(entry.request.new_file_path)} · ${lineCount} line${lineCount === 1 ? '' : 's'}`}
@@ -406,7 +463,10 @@ export function IdeBridgePopover({
                         </text>
                       ))}
                       {diff.truncated > 0 ? (
-                        <text fg={theme.dim} wrapMode="none">{`  … ${diff.truncated} more line${diff.truncated === 1 ? '' : 's'} — full diff in the web review`}</text>
+                        <text
+                          fg={theme.dim}
+                          wrapMode="none"
+                        >{`  … ${diff.truncated} more line${diff.truncated === 1 ? '' : 's'} — full diff in the web review`}</text>
                       ) : null}
                     </box>
                   ) : null}
@@ -423,8 +483,12 @@ export function IdeBridgePopover({
       </scrollbox>
 
       <box height={footerH} paddingX={1} border={['top']} borderStyle="single" borderColor={theme.border} flexDirection="row" alignItems="center">
-        <text fg={theme.dim} wrapMode="none">{'> '}</text>
-        <text fg={theme.text} wrapMode="word" width={innerW - 2}>{withCursor(draft)}</text>
+        <text fg={theme.dim} wrapMode="none">
+          {'> '}
+        </text>
+        <text fg={theme.text} wrapMode="word" width={innerW - 2}>
+          {withCursor(draft)}
+        </text>
       </box>
     </box>
   )

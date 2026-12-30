@@ -65,10 +65,12 @@ function makeMessage(index: number): SessionMessage {
         type: 'assistant',
         message: {
           role: 'assistant',
-          content: [{
-            type: 'text',
-            text: `I inspected module ${index}. The hot path repeats normalization and search indexing for every visible card.`,
-          }],
+          content: [
+            {
+              type: 'text',
+              text: `I inspected module ${index}. The hot path repeats normalization and search indexing for every visible card.`,
+            },
+          ],
           usage: {
             input_tokens: 800 + index,
             output_tokens: 120 + (index % 80),
@@ -84,9 +86,7 @@ function makeMessage(index: number): SessionMessage {
           type: 'tool_use',
           id: toolId,
           name: index % 10 === 2 ? 'Read' : 'Bash',
-          input: index % 10 === 2
-            ? { file_path: `tui/example-${index % 17}.ts`, offset: 1, limit: 120 }
-            : { command: `rg -n "sample-${index}" tui lib` },
+          input: index % 10 === 2 ? { file_path: `tui/example-${index % 17}.ts`, offset: 1, limit: 120 } : { command: `rg -n "sample-${index}" tui lib` },
         },
       ]
       return {
@@ -101,11 +101,13 @@ function makeMessage(index: number): SessionMessage {
         type: 'user',
         message: {
           role: 'user',
-          content: [{
-            type: 'tool_result',
-            tool_use_id: `tool-${index - 1}`,
-            content: `tui/example-${index % 17}.ts:${index}: representative output\n${'result '.repeat(8)}`,
-          }],
+          content: [
+            {
+              type: 'tool_result',
+              tool_use_id: `tool-${index - 1}`,
+              content: `tui/example-${index % 17}.ts:${index}: representative output\n${'result '.repeat(8)}`,
+            },
+          ],
         },
       }
     default:
@@ -114,13 +116,16 @@ function makeMessage(index: number): SessionMessage {
         type: 'assistant',
         message: {
           role: 'assistant',
-          content: [{
-            type: 'thinking',
-            thinking: `Compare the current result with the previous sample and retain stable ordering for ${index}.`,
-          }, {
-            type: 'text',
-            text: `The result for sample ${index} is stable.\n\n- preserves ordering\n- keeps tool output paired\n- avoids layout changes`,
-          }],
+          content: [
+            {
+              type: 'thinking',
+              thinking: `Compare the current result with the previous sample and retain stable ordering for ${index}.`,
+            },
+            {
+              type: 'text',
+              text: `The result for sample ${index} is stable.\n\n- preserves ordering\n- keeps tool output paired\n- avoids layout changes`,
+            },
+          ],
         },
       }
   }
@@ -150,7 +155,10 @@ function percentile(values: number[], quantile: number): number {
   return sorted[index] ?? 0
 }
 
-function executeScenario(rawMessages: SessionMessage[], splitPanes: number): {
+function executeScenario(
+  rawMessages: SessionMessage[],
+  splitPanes: number,
+): {
   durationMs: number
   threadingDurationMs: number
   formattingDurationMs: number
@@ -167,9 +175,7 @@ function executeScenario(rawMessages: SessionMessage[], splitPanes: number): {
     // Split panes render bounded transcript tails. Offset each view slightly so
     // the benchmark exercises distinct array identities like separate sessions.
     const tailLength = Math.min(threaded.length, 2_000 + view * 137)
-    const viewMessages = view === 0
-      ? threaded
-      : threaded.slice(Math.max(0, threaded.length - tailLength))
+    const viewMessages = view === 0 ? threaded : threaded.slice(Math.max(0, threaded.length - tailLength))
     const cards = formatTranscriptCards(viewMessages)
     renderedViews.push(cards)
     checksum += cards.length
@@ -257,10 +263,7 @@ function runScenario(scenario: Scenario) {
   const rawMessages = Array.from({ length: scenario.messageCount }, (_, index) => makeMessage(index))
   const warmups = warmupCount(scenario.messageCount)
   for (let run = 0; run < warmups; run += 1) executeScenario(rawMessages, scenario.splitPanes)
-  const samples = Array.from(
-    { length: iterationCount(scenario.messageCount) },
-    () => runSample(rawMessages, scenario.splitPanes),
-  )
+  const samples = Array.from({ length: iterationCount(scenario.messageCount) }, () => runSample(rawMessages, scenario.splitPanes))
   return summarize(scenario, samples)
 }
 
@@ -281,23 +284,19 @@ function main() {
     return
   }
 
-  const messageCounts = process.env.TUI_PERF_MESSAGES
-    ?.split(',')
+  const messageCounts = process.env.TUI_PERF_MESSAGES?.split(',')
     .map((value) => Number.parseInt(value.trim(), 10))
     .filter((value) => Number.isFinite(value) && value > 0)
   const counts = messageCounts?.length ? messageCounts : DEFAULT_MESSAGE_COUNTS
   const gcAvailable = forceGc()
-  const scenarios = counts.flatMap((messageCount) => (
-    SPLIT_PANE_COUNTS.map((splitPanes) => ({ messageCount, splitPanes }))
-  ))
+  const scenarios = counts.flatMap((messageCount) => SPLIT_PANE_COUNTS.map((splitPanes) => ({ messageCount, splitPanes })))
 
   const scriptPath = fileURLToPath(import.meta.url)
   const results = scenarios.map((scenario) => {
-    const childResult = spawnSync(
-      process.execPath,
-      ['--expose-gc', 'run', scriptPath, `--scenario=${scenario.messageCount},${scenario.splitPanes}`],
-      { encoding: 'utf8', env: process.env },
-    )
+    const childResult = spawnSync(process.execPath, ['--expose-gc', 'run', scriptPath, `--scenario=${scenario.messageCount},${scenario.splitPanes}`], {
+      encoding: 'utf8',
+      env: process.env,
+    })
     if (childResult.status !== 0) {
       throw new Error(`Scenario ${scenario.messageCount}/${scenario.splitPanes} failed: ${childResult.stderr}`)
     }

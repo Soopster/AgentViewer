@@ -14,7 +14,12 @@ import { LEGACY_SESSION_PROVIDER } from '@/lib/extensions/providers/catalog'
 
 export type SessionMenuState = { session: Session; x: number; y: number }
 
-export function SessionContextMenu({ menu, onClose, onOpen, onRename }: {
+export function SessionContextMenu({
+  menu,
+  onClose,
+  onOpen,
+  onRename,
+}: {
   menu: SessionMenuState
   onClose: () => void
   onOpen: (session: Session) => void
@@ -27,7 +32,10 @@ export function SessionContextMenu({ menu, onClose, onOpen, onRename }: {
     }
     window.addEventListener('mousedown', close)
     window.addEventListener('keydown', close)
-    return () => { window.removeEventListener('mousedown', close); window.removeEventListener('keydown', close) }
+    return () => {
+      window.removeEventListener('mousedown', close)
+      window.removeEventListener('keydown', close)
+    }
   }, [onClose])
   const { session } = menu
   useDisabledPlugins()
@@ -35,12 +43,26 @@ export function SessionContextMenu({ menu, onClose, onOpen, onRename }: {
   // command then runs in its view, which resolves the target itself. A repository command (`sessionMenu`) is not
   // offered here: the app host runs those against the folder in view, which is the old one until the open settles.
   const pluginItems = listPluginCommands('web')
-    .filter(command => !command.webDashboard && !command.webReader && isPluginEnabled(command.pluginId)
-      && (!command.providers || command.providers.includes(session.provider ?? LEGACY_SESSION_PROVIDER))
-      && command.requires === 'session' && (command.webToolbarLabel || command.sessionMenu))
-    .map(command => ({ label: command.webToolbarLabel ?? command.label, run: () => { onOpen(session); dispatchPluginCommandWhenShown(command.id, session) } }))
+    .filter(
+      (command) =>
+        !command.webDashboard &&
+        !command.webReader &&
+        isPluginEnabled(command.pluginId) &&
+        (!command.providers || command.providers.includes(session.provider ?? LEGACY_SESSION_PROVIDER)) &&
+        command.requires === 'session' &&
+        (command.webToolbarLabel || command.sessionMenu),
+    )
+    .map((command) => ({
+      label: command.webToolbarLabel ?? command.label,
+      run: () => {
+        onOpen(session)
+        dispatchPluginCommandWhenShown(command.id, session)
+      },
+    }))
   const inbox = currentSessionInbox(session)
-  const copy = (text: string) => { void navigator.clipboard?.writeText(text).catch(() => {}) }
+  const copy = (text: string) => {
+    void navigator.clipboard?.writeText(text).catch(() => {})
+  }
   // The same command the TUI's menu copies.
   const command = getContinueInCliCommand(session.provider ?? 'claude', session.sessionId, session.cwd)
   const items: Array<{ label: string; run: () => void } | null> = [
@@ -58,22 +80,65 @@ export function SessionContextMenu({ menu, onClose, onOpen, onRename }: {
   ]
   const top = Math.min(menu.y, (typeof window === 'undefined' ? 800 : window.innerHeight) - 24 * items.length - 40)
   return (
-    <div ref={ref} role="menu" data-testid="session-context-menu" style={{
-      position: 'fixed', top, left: menu.x, zIndex: 90, minWidth: 210, padding: '6px 0',
-      background: 'var(--surface-2)', border: '1px solid var(--border)', borderRadius: 8, boxShadow: '0 6px 28px rgba(0,0,0,0.4)',
-    }}>
-      <div style={{ padding: '2px 14px 6px', fontSize: 11, color: 'var(--text-3)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 260 }}>
+    <div
+      ref={ref}
+      role="menu"
+      data-testid="session-context-menu"
+      style={{
+        position: 'fixed',
+        top,
+        left: menu.x,
+        zIndex: 90,
+        minWidth: 210,
+        padding: '6px 0',
+        background: 'var(--surface-2)',
+        border: '1px solid var(--border)',
+        borderRadius: 8,
+        boxShadow: '0 6px 28px rgba(0,0,0,0.4)',
+      }}
+    >
+      <div
+        style={{
+          padding: '2px 14px 6px',
+          fontSize: 11,
+          color: 'var(--text-3)',
+          overflow: 'hidden',
+          textOverflow: 'ellipsis',
+          whiteSpace: 'nowrap',
+          maxWidth: 260,
+        }}
+      >
         {getSessionTitle(session) || session.sessionId.slice(0, 12)}
       </div>
-      {items.map((item, index) => item === null
-        ? <div key={`sep-${index}`} style={{ height: 1, background: 'var(--border)', margin: '4px 0' }} />
-        : (
-          <button key={item.label} type="button" role="menuitem" className="brumby-hover-control"
-            onClick={() => { item.run(); onClose() }}
-            style={{ display: 'block', width: '100%', padding: '5px 14px', background: 'transparent', border: 0, textAlign: 'left', cursor: 'pointer', fontSize: 12, color: 'var(--text-2)' }}>
+      {items.map((item, index) =>
+        item === null ? (
+          <div key={`sep-${index}`} style={{ height: 1, background: 'var(--border)', margin: '4px 0' }} />
+        ) : (
+          <button
+            key={item.label}
+            type="button"
+            role="menuitem"
+            className="brumby-hover-control"
+            onClick={() => {
+              item.run()
+              onClose()
+            }}
+            style={{
+              display: 'block',
+              width: '100%',
+              padding: '5px 14px',
+              background: 'transparent',
+              border: 0,
+              textAlign: 'left',
+              cursor: 'pointer',
+              fontSize: 12,
+              color: 'var(--text-2)',
+            }}
+          >
             {item.label}
           </button>
-        ))}
+        ),
+      )}
     </div>
   )
 }

@@ -27,9 +27,9 @@ function wrapCopilotError(error: unknown): Error {
   if (/ENOENT|spawn|not found|@github\/copilot/i.test(detail)) {
     return new Error(
       `Failed to start GitHub Copilot CLI. Options:\n` +
-      `  • Set COPILOT_CLI_URL to a protocol-4 Copilot server (e.g. COPILOT_CLI_URL=tcp://localhost:3000)\n` +
-      `  • Set COPILOT_CLI_PATH to a protocol-4 Copilot CLI binary\n` +
-      `Original error: ${detail}`,
+        `  • Set COPILOT_CLI_URL to a protocol-4 Copilot server (e.g. COPILOT_CLI_URL=tcp://localhost:3000)\n` +
+        `  • Set COPILOT_CLI_PATH to a protocol-4 Copilot CLI binary\n` +
+        `Original error: ${detail}`,
     )
   }
   return new Error(`GitHub Copilot provider unavailable. ${detail}`)
@@ -83,9 +83,17 @@ function createClientOptions(): CopilotClientOptions {
   if (cliUrl) {
     const endpoint = new URL(cliUrl.includes('://') ? cliUrl : `tcp://${cliUrl}`)
     const port = Number(endpoint.port || (endpoint.protocol === 'http:' ? 80 : 0))
-    if (!['tcp:', 'http:'].includes(endpoint.protocol) || !endpoint.hostname || port < 1 || port > 65535
-      || (endpoint.pathname && endpoint.pathname !== '/') || endpoint.username || endpoint.password
-      || endpoint.search || endpoint.hash) {
+    if (
+      !['tcp:', 'http:'].includes(endpoint.protocol) ||
+      !endpoint.hostname ||
+      port < 1 ||
+      port > 65535 ||
+      (endpoint.pathname && endpoint.pathname !== '/') ||
+      endpoint.username ||
+      endpoint.password ||
+      endpoint.search ||
+      endpoint.hash
+    ) {
       throw new Error('COPILOT_CLI_URL must identify a plaintext Copilot TCP host and port')
     }
     runtime = RuntimeConnection.forTcp(endpoint.hostname.replace(/^\[(.*)\]$/, '$1'), port)
@@ -147,7 +155,10 @@ export function copilotSessionConfigOverrides(sessionId?: string): SessionOption
   if (excludedAgents) {
     overrides.agents = {
       ...overrides.agents,
-      excludedBuiltinAgents: excludedAgents.split(',').map((name) => name.trim()).filter(Boolean),
+      excludedBuiltinAgents: excludedAgents
+        .split(',')
+        .map((name) => name.trim())
+        .filter(Boolean),
     }
   }
 
@@ -163,7 +174,10 @@ export function copilotSessionConfigOverrides(sessionId?: string): SessionOption
   if (additionalDirectories) {
     overrides.filesystem = {
       ...overrides.filesystem,
-      additionalDirectories: additionalDirectories.split(',').map((dir) => dir.trim()).filter(Boolean),
+      additionalDirectories: additionalDirectories
+        .split(',')
+        .map((dir) => dir.trim())
+        .filter(Boolean),
     }
   }
 
@@ -217,16 +231,15 @@ declare global {
   var __brumbyCopilotLastStopReason: Map<string, string> | undefined
 }
 
-const copilotPermissionHandlers = globalThis.__brumbyCopilotPermissionHandlers
-  ?? (globalThis.__brumbyCopilotPermissionHandlers = new Map<string, PermissionHandler>())
-const copilotElicitationHandlers = globalThis.__brumbyCopilotElicitationHandlers
-  ?? (globalThis.__brumbyCopilotElicitationHandlers = new Map<string, ElicitationHandler>())
+const copilotPermissionHandlers =
+  globalThis.__brumbyCopilotPermissionHandlers ?? (globalThis.__brumbyCopilotPermissionHandlers = new Map<string, PermissionHandler>())
+const copilotElicitationHandlers =
+  globalThis.__brumbyCopilotElicitationHandlers ?? (globalThis.__brumbyCopilotElicitationHandlers = new Map<string, ElicitationHandler>())
 // AgentStop fires once per turn when the top-level agent reaches a natural
 // terminal stop (not aborted, not blocked by a rejected tool) — a definitive
 // completion signal the event stream's turn_end doesn't distinguish from an
 // interrupted/errored end. Last reason per session, surfaced in diagnostics.
-const copilotLastStopReason = globalThis.__brumbyCopilotLastStopReason
-  ?? (globalThis.__brumbyCopilotLastStopReason = new Map<string, string>())
+const copilotLastStopReason = globalThis.__brumbyCopilotLastStopReason ?? (globalThis.__brumbyCopilotLastStopReason = new Map<string, string>())
 
 export function getCopilotLastStopReason(sessionId: string): string | undefined {
   return copilotLastStopReason.get(sessionId)
@@ -253,10 +266,7 @@ export function clearCopilotElicitationHandler(sessionId: string): void {
  * native steering mode; the default `enqueue` would start a separate run after
  * the current one and duplicate Brumby's own durable follow-up queue.
  */
-export async function steerCopilotSession(
-  session: Pick<CopilotSession, 'send'>,
-  text: string,
-): Promise<string> {
+export async function steerCopilotSession(session: Pick<CopilotSession, 'send'>, text: string): Promise<string> {
   return session.send({ prompt: text, mode: 'immediate' })
 }
 
@@ -310,11 +320,7 @@ function copilotRewindUnavailableMessage(reason: string | undefined): string {
 }
 
 /** Preview or apply Copilot's native conversation-and-files rewind. */
-export async function rewindCopilotSessionFiles(
-  session: CopilotRewindSession,
-  eventId: string,
-  dryRun: boolean,
-): Promise<CopilotFileRewindResult> {
+export async function rewindCopilotSessionFiles(session: CopilotRewindSession, eventId: string, dryRun: boolean): Promise<CopilotFileRewindResult> {
   const preview = await session.rpc.history.previewRewind({ eventId })
   const filesChanged = preview.files.map((file) => file.path)
   if (!preview.available) {
@@ -390,9 +396,7 @@ async function resumeCopilotSession(sessionId: string): Promise<CopilotSession> 
       },
       github: { ...defaults.github, telemetryEnabled: false },
       events: { streaming: true },
-      ...(hasResearchToolPolicy('copilot', sessionId)
-        ? { tools: { ...defaults.tools, availableTools: [...RESEARCH_FILE_TOOLS] } }
-        : {}),
+      ...(hasResearchToolPolicy('copilot', sessionId) ? { tools: { ...defaults.tools, availableTools: [...RESEARCH_FILE_TOOLS] } } : {}),
     })
   } catch (error) {
     throw wrapCopilotError(error)
@@ -407,10 +411,9 @@ async function resumeCopilotSession(sessionId: string): Promise<CopilotSession> 
 // session's native `on()` API per turn. Evicted after TTL to bound memory.
 const COPILOT_SESSION_TTL_MS = 5 * 60 * 1000
 const COPILOT_SESSION_POOL_MAX = 8
-const copilotSessionPool = globalThis.__brumbyCopilotSessionPool
-  ?? (globalThis.__brumbyCopilotSessionPool = new Map<string, CopilotPoolEntry>())
-const copilotSessionInflight = globalThis.__brumbyCopilotSessionInflight
-  ?? (globalThis.__brumbyCopilotSessionInflight = new Map<string, Promise<CopilotSession>>())
+const copilotSessionPool = globalThis.__brumbyCopilotSessionPool ?? (globalThis.__brumbyCopilotSessionPool = new Map<string, CopilotPoolEntry>())
+const copilotSessionInflight =
+  globalThis.__brumbyCopilotSessionInflight ?? (globalThis.__brumbyCopilotSessionInflight = new Map<string, Promise<CopilotSession>>())
 
 /** Number of warm Copilot sessions currently pooled. Diagnostics only. */
 export function copilotPoolSize(): number {
@@ -473,7 +476,7 @@ function scheduleCopilotEviction(sessionId: string): void {
     await current.session.disconnect().catch(() => {})
   }, COPILOT_SESSION_TTL_MS)
   if (typeof entry.timer === 'object' && entry.timer && 'unref' in entry.timer) {
-    (entry.timer as { unref: () => void }).unref()
+    ;(entry.timer as { unref: () => void }).unref()
   }
 }
 
@@ -547,7 +550,12 @@ export async function refreshCopilotBackgroundTasks(sessionId: string, session: 
     sessionId,
     provider: 'copilot',
     // Same vocabulary as Claude's summaries, so one classifier reads both.
-    backgroundTasks: live.map((task) => ({ id: task.id, type: task.type === 'agent' ? 'subagent' : task.type, status: task.status, description: task.description })),
+    backgroundTasks: live.map((task) => ({
+      id: task.id,
+      type: task.type === 'agent' ? 'subagent' : task.type,
+      status: task.status,
+      description: task.description,
+    })),
     sessionCrons: [],
   })
   await (await import('./agentCoordination')).recordCoordinatorBackgroundObservation(sessionId)

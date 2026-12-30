@@ -15,9 +15,15 @@ function memoryStorage(initial: ChannelBridgeOutboxEntry[] = []): ChannelBridgeO
 } {
   let entries = structuredClone(initial)
   return {
-    async load() { return structuredClone(entries) },
-    async save(next) { entries = structuredClone(next) },
-    snapshot() { return structuredClone(entries) },
+    async load() {
+      return structuredClone(entries)
+    },
+    async save(next) {
+      entries = structuredClone(next)
+    },
+    snapshot() {
+      return structuredClone(entries)
+    },
   }
 }
 
@@ -65,13 +71,19 @@ assert.deepEqual(
 )
 
 const failed = await flushChannelBridgeOutbox(storage, config, 'claude-session-a', {
-  deliver: async () => { throw new Error('bridge offline') },
+  deliver: async () => {
+    throw new Error('bridge offline')
+  },
 })
 assert.equal(failed.delivered.length, 0)
 assert.match(failed.error?.message ?? '', /bridge offline/)
 assert.deepEqual(
   storage.snapshot().map((entry) => [entry.messageId, entry.attempts]),
-  [['message-a', 1], ['message-b', 0], ['message-c', 0]],
+  [
+    ['message-a', 1],
+    ['message-b', 0],
+    ['message-c', 0],
+  ],
   'a failed head delivery must remain durable and block later messages for that target',
 )
 
@@ -88,7 +100,10 @@ const replayed = await flushChannelBridgeOutbox(storage, config, 'claude-session
   },
 })
 assert.deepEqual(deliveredIds, ['message-a', 'message-b'])
-assert.deepEqual(replayed.delivered.map((delivery) => delivery.entry.messageId), ['message-a', 'message-b'])
+assert.deepEqual(
+  replayed.delivered.map((delivery) => delivery.entry.messageId),
+  ['message-a', 'message-b'],
+)
 assert.deepEqual(
   storage.snapshot().map((entry) => entry.messageId),
   ['message-c'],
@@ -98,27 +113,39 @@ assert.deepEqual(
 const nativeSessionId = 'shared-native-session'
 const personalOwner = 'claude@personal:shared-native-session'
 const workOwner = 'claude@work:shared-native-session'
-const scopedEntry = (messageId: string, ownerKey?: string) => createChannelBridgeOutboxEntry({
-  config, targetSessionId: nativeSessionId, ownerKey, messageId, text: messageId,
-  createdAt: '2026-11-13T00:00:00.000Z',
-})
+const scopedEntry = (messageId: string, ownerKey?: string) =>
+  createChannelBridgeOutboxEntry({
+    config,
+    targetSessionId: nativeSessionId,
+    ownerKey,
+    messageId,
+    text: messageId,
+    createdAt: '2026-11-13T00:00:00.000Z',
+  })
 const legacy = scopedEntry('legacy-message')
 const personal = scopedEntry('personal-message', personalOwner)
 const work = scopedEntry('work-message', workOwner)
 assert.deepEqual(
-  sanitizeChannelBridgeOutbox([personal, { ...personal, messageId: 'invalid-owner', ownerKey: 1 }]).map(entry => [entry.messageId, entry.ownerKey]),
+  sanitizeChannelBridgeOutbox([personal, { ...personal, messageId: 'invalid-owner', ownerKey: 1 }]).map((entry) => [entry.messageId, entry.ownerKey]),
   [['personal-message', personalOwner]],
   'stored owners survive parsing and malformed owner fields are rejected',
 )
 const ownedStorage = memoryStorage([legacy, personal, work])
 const failedPersonal = await flushChannelBridgeOutbox(ownedStorage, config, nativeSessionId, {
   ownerKey: personalOwner,
-  deliver: async () => { throw new Error('personal bridge offline') },
+  deliver: async () => {
+    throw new Error('personal bridge offline')
+  },
 })
 assert.equal(failedPersonal.delivered.length, 0)
-assert.deepEqual(ownedStorage.snapshot().map(entry => [entry.messageId, entry.attempts]), [
-  ['legacy-message', 0], ['personal-message', 1], ['work-message', 0],
-])
+assert.deepEqual(
+  ownedStorage.snapshot().map((entry) => [entry.messageId, entry.attempts]),
+  [
+    ['legacy-message', 0],
+    ['personal-message', 1],
+    ['work-message', 0],
+  ],
+)
 
 const deliverOwned = (ownerKey?: string) => async (_config: typeof config, entry: ChannelBridgeOutboxEntry) => {
   assert.equal(entry.ownerKey, ownerKey)
@@ -126,17 +153,31 @@ const deliverOwned = (ownerKey?: string) => async (_config: typeof config, entry
   return { message_id: entry.messageId, chat_id: 'assigned-chat', status: 'accepted' as const, target_session_id: entry.targetSessionId }
 }
 const workReplay = await flushChannelBridgeOutbox(ownedStorage, config, nativeSessionId, {
-  ownerKey: workOwner, deliver: deliverOwned(workOwner),
+  ownerKey: workOwner,
+  deliver: deliverOwned(workOwner),
 })
-assert.deepEqual(workReplay.delivered.map(delivery => delivery.entry.messageId), ['work-message'])
-assert.deepEqual(ownedStorage.snapshot().map(entry => entry.messageId), ['legacy-message', 'personal-message'],
-  'a scoped replay cannot consume legacy rows or another account sharing the native id')
+assert.deepEqual(
+  workReplay.delivered.map((delivery) => delivery.entry.messageId),
+  ['work-message'],
+)
+assert.deepEqual(
+  ownedStorage.snapshot().map((entry) => entry.messageId),
+  ['legacy-message', 'personal-message'],
+  'a scoped replay cannot consume legacy rows or another account sharing the native id',
+)
 const legacyReplay = await flushChannelBridgeOutbox(ownedStorage, config, nativeSessionId, { deliver: deliverOwned() })
-assert.deepEqual(legacyReplay.delivered.map(delivery => delivery.entry.messageId), ['legacy-message'])
-assert.deepEqual(ownedStorage.snapshot().map(entry => entry.messageId), ['personal-message'],
-  'legacy callers continue replaying unscoped rows but cannot consume scoped rows')
+assert.deepEqual(
+  legacyReplay.delivered.map((delivery) => delivery.entry.messageId),
+  ['legacy-message'],
+)
+assert.deepEqual(
+  ownedStorage.snapshot().map((entry) => entry.messageId),
+  ['personal-message'],
+  'legacy callers continue replaying unscoped rows but cannot consume scoped rows',
+)
 const personalReplay = await flushChannelBridgeOutbox(ownedStorage, config, nativeSessionId, {
-  ownerKey: personalOwner, deliver: deliverOwned(personalOwner),
+  ownerKey: personalOwner,
+  deliver: deliverOwned(personalOwner),
 })
 assert.equal(personalReplay.delivered[0].entry.attempts, 2)
 assert.equal(ownedStorage.snapshot().length, 0)
@@ -152,13 +193,25 @@ globalThis.fetch = (async (_input: RequestInfo | URL, init?: RequestInit) => {
 }) as typeof fetch
 try {
   const sent = await sendDurableChannelMessage(immediateStorage, config, {
-    targetSessionId: nativeSessionId, ownerKey: personalOwner, text: 'new personal prompt', messageId: 'personal-immediate',
+    targetSessionId: nativeSessionId,
+    ownerKey: personalOwner,
+    text: 'new personal prompt',
+    messageId: 'personal-immediate',
   })
   assert.equal(sent.queued, false)
   assert.equal(sent.entry.ownerKey, personalOwner)
-  assert.deepEqual(sentBodies.map(body => [body.message_id, body.target_session_id]), [['personal-immediate', nativeSessionId]])
+  assert.deepEqual(
+    sentBodies.map((body) => [body.message_id, body.target_session_id]),
+    [['personal-immediate', nativeSessionId]],
+  )
   assert.equal('ownerKey' in sentBodies[0], false, 'owner keys are local replay fences, not native bridge payloads')
-  assert.deepEqual(immediateStorage.snapshot().map(entry => [entry.messageId, entry.attempts]), [['legacy-message', 0], ['work-message', 0]])
+  assert.deepEqual(
+    immediateStorage.snapshot().map((entry) => [entry.messageId, entry.attempts]),
+    [
+      ['legacy-message', 0],
+      ['work-message', 0],
+    ],
+  )
 } finally {
   globalThis.fetch = originalFetch
 }

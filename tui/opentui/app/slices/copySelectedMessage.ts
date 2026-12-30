@@ -37,7 +37,7 @@ function layoutHistoryKey(snapshot: { layout: unknown }): string {
 }
 
 export type UseCopySelectedMessageGroupContext = {
-  terminalSelectionRef: React.RefObject<{ text: string; capturedAt: number; } | null>
+  terminalSelectionRef: React.RefObject<{ text: string; capturedAt: number } | null>
   renderer: CliRenderer
   showNotice: (tone: NoticeTone, text: string, durationMs?: number) => void
   readCursorIndex: () => number
@@ -61,7 +61,7 @@ export type UseCopySelectedMessageGroupContext = {
   selectedSessionKeyRef: React.RefObject<string | null>
   transcriptIndexByKey: TranscriptIndexLookup
   revealInOtherWorkspace: (session: Session, arrival?: SessionArrival) => boolean
-  pendingBookmarkCursorRef: React.RefObject<{ sessionKey: string; uuid: string; } | null>
+  pendingBookmarkCursorRef: React.RefObject<{ sessionKey: string; uuid: string } | null>
   setFocusedPane: React.Dispatch<React.SetStateAction<PaneFocus>>
   selectTabSession: (session: Session) => void
   selectedSession: Session | null
@@ -81,7 +81,7 @@ export type UseCopySelectedMessageGroupContext = {
   popoverTabs: string[]
   activePopoverTab: string | null
   windowStacks: WindowStack[]
-  floatingWindow: { key: string; rect: FloatingRect; slot: number; } | null
+  floatingWindow: { key: string; rect: FloatingRect; slot: number } | null
   windowSurfaceMeta: Record<string, SurfaceMeta>
   selectedSessionKey: string | null
   windowZoom: number | 'reader' | null
@@ -120,7 +120,7 @@ export type UseCopySelectedMessageGroupContext = {
   setPopoverTabs: React.Dispatch<React.SetStateAction<string[]>>
   setActivePopoverTab: React.Dispatch<React.SetStateAction<string | null>>
   setWindowStacks: React.Dispatch<React.SetStateAction<WindowStack[]>>
-  setFloatingWindow: React.Dispatch<React.SetStateAction<{ key: string; rect: FloatingRect; slot: number; } | null>>
+  setFloatingWindow: React.Dispatch<React.SetStateAction<{ key: string; rect: FloatingRect; slot: number } | null>>
   setWindowSurfaceMeta: React.Dispatch<React.SetStateAction<Record<string, SurfaceMeta>>>
   setWindowZoom: React.Dispatch<React.SetStateAction<number | 'reader' | null>>
   setFullscreenMode: React.Dispatch<React.SetStateAction<boolean>>
@@ -134,49 +134,152 @@ export type UseCopySelectedMessageGroupContext = {
 
 export function useCopySelectedMessageGroup(ctx: UseCopySelectedMessageGroupContext) {
   const {
-    terminalSelectionRef, renderer, showNotice, readCursorIndex, visibleTranscriptCards,
-    composerTextareaRef, composerDraft, applyComposerSnapshot, composerMentionAttachments,
-    composerPromptParts, setComposerActive, selectedSessionTarget, bookmarkKeysCell,
-    setBookmarkKeys, readerTitle, jumpToTranscriptIndex,
-    canUseChannelBridge, setRouteComposerToBridge, canUseIdeBridge,
-    setRouteComposerToIde, insertComposerTextAtCursor, selectedSessionKeyRef, transcriptIndexByKey,
-    pendingBookmarkCursorRef, setFocusedPane, selectTabSession, revealInOtherWorkspace, selectedSession, sessionDetail,
-    splitArrangement, splitOrientation, splitReaderLast, splitReaderShare, splitSecondaryShare,
-    splitBottomShare, splitWeights, reconciledSplitTree, splitPaneCount, splitPinnedKeys,
-    windowSurfaces, windowOrder, popoverTabs, activePopoverTab, windowStacks, floatingWindow,
-    windowSurfaceMeta, selectedSessionKey, windowZoom, fullscreenMode, windowPresentation,
-    coordinatorWorkspaceRunId, coordinatorWorkspace, openTabSessions, splitFocusIndex,
-    surfacePanel, surfacePanelOpen, windowResizeGroupRef, windowResizeCheckpointRef,
-    setCoordinatorWorkspace, setCoordinatorWorkspaceRunId, liveWindowStacks, floatingKey,
-    workspaceContext, setWindowSurfacePeek, setOpenTabSessions, setWorkspaceHasSession,
-    setWorkspaceReaderSession, setSelectedSessionKey, setSplitPinnedKeys, setSplitPaneCount,
-    setWindowSplitTree, setSplitArrangement, setSplitOrientation, setSplitReaderLast,
-    setSplitReaderShare, setSplitSecondaryShare, setSplitBottomShare, setSplitWeights,
-    setWindowSurfaces, setWindowOrder, setPopoverTabs, setActivePopoverTab, setWindowStacks,
-    setFloatingWindow, setWindowSurfaceMeta, setWindowZoom, setFullscreenMode, setSplitFocusIndex,
-    setSurfacePanel, setSurfacePanelOpen, setSurfacePanelFocused, setError, setWindowPresentation,
+    terminalSelectionRef,
+    renderer,
+    showNotice,
+    readCursorIndex,
+    visibleTranscriptCards,
+    composerTextareaRef,
+    composerDraft,
+    applyComposerSnapshot,
+    composerMentionAttachments,
+    composerPromptParts,
+    setComposerActive,
+    selectedSessionTarget,
+    bookmarkKeysCell,
+    setBookmarkKeys,
+    readerTitle,
+    jumpToTranscriptIndex,
+    canUseChannelBridge,
+    setRouteComposerToBridge,
+    canUseIdeBridge,
+    setRouteComposerToIde,
+    insertComposerTextAtCursor,
+    selectedSessionKeyRef,
+    transcriptIndexByKey,
+    pendingBookmarkCursorRef,
+    setFocusedPane,
+    selectTabSession,
+    revealInOtherWorkspace,
+    selectedSession,
+    sessionDetail,
+    splitArrangement,
+    splitOrientation,
+    splitReaderLast,
+    splitReaderShare,
+    splitSecondaryShare,
+    splitBottomShare,
+    splitWeights,
+    reconciledSplitTree,
+    splitPaneCount,
+    splitPinnedKeys,
+    windowSurfaces,
+    windowOrder,
+    popoverTabs,
+    activePopoverTab,
+    windowStacks,
+    floatingWindow,
+    windowSurfaceMeta,
+    selectedSessionKey,
+    windowZoom,
+    fullscreenMode,
+    windowPresentation,
+    coordinatorWorkspaceRunId,
+    coordinatorWorkspace,
+    openTabSessions,
+    splitFocusIndex,
+    surfacePanel,
+    surfacePanelOpen,
+    windowResizeGroupRef,
+    windowResizeCheckpointRef,
+    setCoordinatorWorkspace,
+    setCoordinatorWorkspaceRunId,
+    liveWindowStacks,
+    floatingKey,
+    workspaceContext,
+    setWindowSurfacePeek,
+    setOpenTabSessions,
+    setWorkspaceHasSession,
+    setWorkspaceReaderSession,
+    setSelectedSessionKey,
+    setSplitPinnedKeys,
+    setSplitPaneCount,
+    setWindowSplitTree,
+    setSplitArrangement,
+    setSplitOrientation,
+    setSplitReaderLast,
+    setSplitReaderShare,
+    setSplitSecondaryShare,
+    setSplitBottomShare,
+    setSplitWeights,
+    setWindowSurfaces,
+    setWindowOrder,
+    setPopoverTabs,
+    setActivePopoverTab,
+    setWindowStacks,
+    setFloatingWindow,
+    setWindowSurfaceMeta,
+    setWindowZoom,
+    setFullscreenMode,
+    setSplitFocusIndex,
+    setSurfacePanel,
+    setSurfacePanelOpen,
+    setSurfacePanelFocused,
+    setError,
+    setWindowPresentation,
   } = ctx
 
-  const copySelectedMessage = useStableEvent(async (cardOverride?: TuiTranscriptCard) => runCopySelectedMessage({
-    terminalSelectionRef, renderer, showNotice, readCursorIndex, visibleTranscriptCards,
-  }, cardOverride))
+  const copySelectedMessage = useStableEvent(async (cardOverride?: TuiTranscriptCard) =>
+    runCopySelectedMessage(
+      {
+        terminalSelectionRef,
+        renderer,
+        showNotice,
+        readCursorIndex,
+        visibleTranscriptCards,
+      },
+      cardOverride,
+    ),
+  )
 
-  const replySelectedMessage = useStableEvent((cardOverride?: TuiTranscriptCard) => runReplySelectedMessage({
-    readCursorIndex, visibleTranscriptCards, showNotice, composerTextareaRef, composerDraft,
-    applyComposerSnapshot, composerMentionAttachments, composerPromptParts, setComposerActive,
-  }, cardOverride))
+  const replySelectedMessage = useStableEvent((cardOverride?: TuiTranscriptCard) =>
+    runReplySelectedMessage(
+      {
+        readCursorIndex,
+        visibleTranscriptCards,
+        showNotice,
+        composerTextareaRef,
+        composerDraft,
+        applyComposerSnapshot,
+        composerMentionAttachments,
+        composerPromptParts,
+        setComposerActive,
+      },
+      cardOverride,
+    ),
+  )
 
   // Toggle a bookmark on the card under the transcript cursor.
-  const toggleBookmarkForCursor = useStableEvent(async () => runToggleBookmarkForCursor({
-    selectedSessionTarget, showNotice, readCursorIndex, visibleTranscriptCards, bookmarkKeysCell,
-    setBookmarkKeys, readerTitle,
-  }))
+  const toggleBookmarkForCursor = useStableEvent(async () =>
+    runToggleBookmarkForCursor({
+      selectedSessionTarget,
+      showNotice,
+      readCursorIndex,
+      visibleTranscriptCards,
+      bookmarkKeysCell,
+      setBookmarkKeys,
+      readerTitle,
+    }),
+  )
 
   // Jump to the next/previous bookmarked card in the active session.
   const jumpToBookmark = useStableEvent((direction: 1 | -1) => {
     if (visibleTranscriptCards.length === 0) return
     const marks = bookmarkKeysCell.get()
-    if (marks.size === 0) { showNotice('info', 'No bookmarks in this session'); return }
+    if (marks.size === 0) {
+      showNotice('info', 'No bookmarks in this session')
+      return
+    }
     const cursorIndex = readCursorIndex()
     const start = cursorIndex >= 0 ? cursorIndex : 0
     const count = visibleTranscriptCards.length
@@ -236,27 +339,42 @@ export function useCopySelectedMessageGroup(ctx: UseCopySelectedMessageGroupCont
   // Show a session where it is open: here, or in the workspace that has it. One open nowhere
   // becomes a tab here. False when another workspace took it, which then finishes `arrival`.
   const goToSession = useStableEvent((ref: PluginSessionRef, arrival: SessionArrival = {}): boolean => {
-    const targetSession = { ...ref.createdSession, sessionId: ref.sessionId, provider: ref.provider, ...(ref.providerInstanceId ? { providerInstanceId: ref.providerInstanceId } : {}) } as Session
+    const targetSession = {
+      ...ref.createdSession,
+      sessionId: ref.sessionId,
+      provider: ref.provider,
+      ...(ref.providerInstanceId ? { providerInstanceId: ref.providerInstanceId } : {}),
+    } as Session
     const targetKey = sessionKey(targetSession)
     const selected = targetKey === selectedSessionKeyRef.current
     if (!selected && revealInOtherWorkspace(targetSession, arrival)) return false
     if (arrival.messageUuid) landOnMessage(targetKey, arrival.messageUuid)
-    if (selected) { setFocusedPane('messages'); return true }
-    setOpenTabSessions(current => current.some(tab => sessionKey(tab) === targetKey)
-      ? current : [...current, targetSession])
+    if (selected) {
+      setFocusedPane('messages')
+      return true
+    }
+    setOpenTabSessions((current) => (current.some((tab) => sessionKey(tab) === targetKey) ? current : [...current, targetSession]))
     selectTabSession(targetSession)
     setFocusedPane('messages')
     return true
   })
   // Plugins reach it as the `session-navigation` service.
-  const openSessionAtMessage = useStableEvent((ref: PluginSessionRef, uuid?: string) => { goToSession(ref, { messageUuid: uuid }) })
+  const openSessionAtMessage = useStableEvent((ref: PluginSessionRef, uuid?: string) => {
+    goToSession(ref, { messageUuid: uuid })
+  })
 
   const copyCliCommand = useStableEvent(async () => {
     const session = selectedSession
-    if (!session) { showNotice('error', 'No session selected'); return }
+    if (!session) {
+      showNotice('error', 'No session selected')
+      return
+    }
     const cwd = sessionDetail?.info?.cwd ?? session.cwd
     const cmd = getContinueInCliCommand(session.provider ?? 'claude', session.sessionId, cwd)
-    if (!cmd) { showNotice('error', `No CLI resume command for ${session.provider}`); return }
+    if (!cmd) {
+      showNotice('error', `No CLI resume command for ${session.provider}`)
+      return
+    }
     try {
       await writeClipboard(cmd, renderer)
       showNotice('info', `Copied: ${cmd}`)
@@ -269,13 +387,28 @@ export function useCopySelectedMessageGroup(ctx: UseCopySelectedMessageGroupCont
   // startup hydration and terminal resizes must never fill the undo stack.
   const captureWindowLayout = useStableEvent(() => ({
     layout: {
-      arrangement: splitArrangement, orientation: splitOrientation,
-      readerLast: splitReaderLast, readerShare: splitReaderShare,
-      secondaryShare: splitSecondaryShare, bottomShare: splitBottomShare, weights: splitWeights,
+      arrangement: splitArrangement,
+      orientation: splitOrientation,
+      readerLast: splitReaderLast,
+      readerShare: splitReaderShare,
+      secondaryShare: splitSecondaryShare,
+      bottomShare: splitBottomShare,
+      weights: splitWeights,
       splitTree: reconciledSplitTree,
-      count: splitPaneCount, panes: [...splitPinnedKeys], surfaces: [...windowSurfaces], order: [...windowOrder],
-      popoverTabs: [...popoverTabs], activePopoverTab, stacks: windowStacks.map((stack) => [...stack]), floating: floatingWindow, surfaceMeta: { ...windowSurfaceMeta },
-      primaryOpen: false, reader: selectedSessionKey, zoom: windowZoom, fullscreen: fullscreenMode, presentation: windowPresentation,
+      count: splitPaneCount,
+      panes: [...splitPinnedKeys],
+      surfaces: [...windowSurfaces],
+      order: [...windowOrder],
+      popoverTabs: [...popoverTabs],
+      activePopoverTab,
+      stacks: windowStacks.map((stack) => [...stack]),
+      floating: floatingWindow,
+      surfaceMeta: { ...windowSurfaceMeta },
+      primaryOpen: false,
+      reader: selectedSessionKey,
+      zoom: windowZoom,
+      fullscreen: fullscreenMode,
+      presentation: windowPresentation,
       coordinatorRunId: coordinatorWorkspaceRunId,
     },
     reader: selectedSession,
@@ -286,9 +419,7 @@ export function useCopySelectedMessageGroup(ctx: UseCopySelectedMessageGroupCont
     panel: surfacePanel,
     panelOpen: surfacePanelOpen,
   }))
-  const windowHistoryCell = useWorkspaceCell('windowHistory', () => new WindowHistory<ReturnType<typeof captureWindowLayout>>(
-    layoutHistoryKey,
-  ), false)
+  const windowHistoryCell = useWorkspaceCell('windowHistory', () => new WindowHistory<ReturnType<typeof captureWindowLayout>>(layoutHistoryKey), false)
   const checkpointWindowLayout = useStableEvent(() => {
     const windowHistory = windowHistoryCell.get()
     if (windowResizeGroupRef.current) {
@@ -298,24 +429,67 @@ export function useCopySelectedMessageGroup(ctx: UseCopySelectedMessageGroupCont
     windowHistory.checkpoint(captureWindowLayout())
   })
   const restoreWindowSnapshot = useStableEvent((previous: ReturnType<typeof captureWindowLayout>) => {
-    runRestoreWindowSnapshot({
-    captureWindowLayout, setCoordinatorWorkspace, setCoordinatorWorkspaceRunId, windowSurfaces,
-    liveWindowStacks, floatingKey, surfacePanel, workspaceContext, setWindowSurfacePeek,
-    setOpenTabSessions, selectedSessionKey, setWorkspaceHasSession, setWorkspaceReaderSession,
-    setSelectedSessionKey, setSplitPinnedKeys, setSplitPaneCount, setWindowSplitTree,
-    setSplitArrangement, setSplitOrientation, setSplitReaderLast, setSplitReaderShare,
-    setSplitSecondaryShare, setSplitBottomShare, setSplitWeights, setWindowSurfaces,
-    setWindowOrder, setPopoverTabs, setActivePopoverTab, setWindowStacks, setFloatingWindow,
-    setWindowSurfaceMeta, setWindowZoom, setFullscreenMode, setSplitFocusIndex, setSurfacePanel,
-    setSurfacePanelOpen, setSurfacePanelFocused, setError,
-  }, previous)
+    runRestoreWindowSnapshot(
+      {
+        captureWindowLayout,
+        setCoordinatorWorkspace,
+        setCoordinatorWorkspaceRunId,
+        windowSurfaces,
+        liveWindowStacks,
+        floatingKey,
+        surfacePanel,
+        workspaceContext,
+        setWindowSurfacePeek,
+        setOpenTabSessions,
+        selectedSessionKey,
+        setWorkspaceHasSession,
+        setWorkspaceReaderSession,
+        setSelectedSessionKey,
+        setSplitPinnedKeys,
+        setSplitPaneCount,
+        setWindowSplitTree,
+        setSplitArrangement,
+        setSplitOrientation,
+        setSplitReaderLast,
+        setSplitReaderShare,
+        setSplitSecondaryShare,
+        setSplitBottomShare,
+        setSplitWeights,
+        setWindowSurfaces,
+        setWindowOrder,
+        setPopoverTabs,
+        setActivePopoverTab,
+        setWindowStacks,
+        setFloatingWindow,
+        setWindowSurfaceMeta,
+        setWindowZoom,
+        setFullscreenMode,
+        setSplitFocusIndex,
+        setSurfacePanel,
+        setSurfacePanelOpen,
+        setSurfacePanelFocused,
+        setError,
+      },
+      previous,
+    )
     setWindowPresentation(previous.layout.presentation ?? null)
   })
 
   return {
-    copySelectedMessage, replySelectedMessage, toggleBookmarkForCursor, jumpToBookmark,
+    copySelectedMessage,
+    replySelectedMessage,
+    toggleBookmarkForCursor,
+    jumpToBookmark,
     toggleComposerBridgeRoute,
-    toggleComposerIdeRoute, insertComposerPromptText, openSessionAtMessage, goToSession, landOnMessage, copyCliCommand,
-    captureWindowLayout, windowHistoryCell, checkpointWindowLayout, restoreWindowSnapshot,
+    toggleComposerIdeRoute,
+    insertComposerPromptText,
+    openSessionAtMessage,
+    goToSession,
+    landOnMessage,
+    copyCliCommand,
+    captureWindowLayout,
+    windowHistoryCell,
+    checkpointWindowLayout,
+    restoreWindowSnapshot,
   }
 }

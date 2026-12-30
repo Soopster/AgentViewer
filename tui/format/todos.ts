@@ -29,13 +29,14 @@ function readTodoItems(input: Record<string, unknown>): NormalizedTodo[] {
     }
     const record = todo as Record<string, unknown>
     const raw = typeof record.status === 'string' ? record.status.toLowerCase() : ''
-    const status: TodoStatus = raw === 'completed' || raw === 'done'
-      ? 'completed'
-      : raw === 'in_progress' || raw === 'running' || raw === 'active'
-        ? 'in_progress'
-        : raw === 'pending' || raw === 'todo'
-          ? 'pending'
-          : 'other'
+    const status: TodoStatus =
+      raw === 'completed' || raw === 'done'
+        ? 'completed'
+        : raw === 'in_progress' || raw === 'running' || raw === 'active'
+          ? 'in_progress'
+          : raw === 'pending' || raw === 'todo'
+            ? 'pending'
+            : 'other'
     return {
       status,
       content: typeof record.content === 'string' ? record.content : '',
@@ -78,7 +79,7 @@ export function formatTodoChecklist(input: Record<string, unknown>): TuiTranscri
 export function formatTodoSubtitle(input: Record<string, unknown>): string | null {
   const counts = formatTodoCounts(input)
   const active = readTodoItems(input).find((item) => item.status === 'in_progress')
-  const label = active ? (active.activeForm.trim() || active.content.trim()) : ''
+  const label = active ? active.activeForm.trim() || active.content.trim() : ''
   if (!label) return counts
   return `${TODO_GLYPH.in_progress} ${compactOneLine(label, 72)}${counts ? ` · ${counts}` : ''}`
 }

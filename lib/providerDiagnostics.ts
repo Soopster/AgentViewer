@@ -4,7 +4,7 @@ declare global {
   // eslint-disable-next-line no-var
   var __brumbyProviderDiagnostics: Map<string, () => Record<string, number>> | undefined
 }
-const readers = globalThis.__brumbyProviderDiagnostics ??= new Map()
+const readers = (globalThis.__brumbyProviderDiagnostics ??= new Map())
 
 export function registerProviderDiagnostics(id: string, read: () => Record<string, number>): void {
   readers.set(id, read)
@@ -13,7 +13,11 @@ export function registerProviderDiagnostics(id: string, read: () => Record<strin
 export function readProviderDiagnostics(): Record<string, number> {
   const result: Record<string, number> = {}
   for (const read of readers.values()) {
-    try { Object.assign(result, read()) } catch { /* a provider still initializing cannot block other counters */ }
+    try {
+      Object.assign(result, read())
+    } catch {
+      /* a provider still initializing cannot block other counters */
+    }
   }
   return result
 }

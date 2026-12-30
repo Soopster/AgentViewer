@@ -22,7 +22,7 @@ export async function GET(request: NextRequest) {
 
 /** POST { cwd, id, action } — rerun or cancel. */
 export async function POST(request: NextRequest) {
-  const body = await request.json().catch(() => ({})) as { cwd?: unknown; id?: unknown; action?: unknown }
+  const body = (await request.json().catch(() => ({}))) as { cwd?: unknown; id?: unknown; action?: unknown }
   const cwd = readGithubCwd(body.cwd)
   if (!cwd || typeof body.id !== 'number' || !ACTIONS.has(body.action as GithubRunAction)) {
     return NextResponse.json({ error: 'Invalid request.' }, { status: 400 })

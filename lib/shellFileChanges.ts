@@ -10,8 +10,8 @@ export type ShellFileChange = { path: string; kind: 'create' | 'update' | 'delet
 export type ShellFileChanges = { files: ShellFileChange[]; more?: number }
 
 const record = (value: unknown): Record<string, unknown> =>
-  value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {}
-const count = (value: unknown) => typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : null
+  value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : {}
+const count = (value: unknown) => (typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : null)
 
 function readFile(value: unknown): ShellFileChange | null {
   const file = record(value)
@@ -25,16 +25,23 @@ function readFile(value: unknown): ShellFileChange | null {
   for (const entry of file.hunks) {
     const hunk = record(entry)
     const starts = [hunk.oldStart, hunk.newStart].map(count)
-    if (starts.includes(null) || !Array.isArray(hunk.lines) || !hunk.lines.every(line => typeof line === 'string')) return null
+    if (starts.includes(null) || !Array.isArray(hunk.lines) || !hunk.lines.every((line) => typeof line === 'string')) return null
     // Counted here, not copied: a header that disagrees with its body does not parse.
     let before = 0
     let after = 0
     for (const line of hunk.lines as string[]) {
-      if (line.startsWith('+')) { after += 1; added += 1 }
-      else if (line.startsWith('-')) { before += 1; removed += 1 }
-      else if (!line.startsWith('\\')) { before += 1; after += 1 }
+      if (line.startsWith('+')) {
+        after += 1
+        added += 1
+      } else if (line.startsWith('-')) {
+        before += 1
+        removed += 1
+      } else if (!line.startsWith('\\')) {
+        before += 1
+        after += 1
+      }
     }
-    body.push(`@@ -${before ? starts[0] : 0},${before} +${after ? starts[1] : 0},${after} @@`, ...hunk.lines as string[])
+    body.push(`@@ -${before ? starts[0] : 0},${before} +${after ? starts[1] : 0},${after} @@`, ...(hunk.lines as string[]))
   }
   if (!body.length) return null
   const diff = [

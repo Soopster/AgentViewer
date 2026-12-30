@@ -5,7 +5,10 @@ export function createWebHandoffService(fetcher: typeof fetch = (...args) => fet
   return {
     async switchProvider(request, signal) {
       const response = await fetcher('/api/conversations', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(request), signal,
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(request),
+        signal,
       })
       const data = await response.json()
       if (!response.ok) throw new Error(data.error || 'Switch failed')

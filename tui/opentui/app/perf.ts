@@ -10,8 +10,7 @@ import { TUI_FRAME_BUDGET_MS } from '../performanceBudget'
 // once per second, appends a summary line: commits observed, how many blew the
 // 120fps (8.33ms) budget, and the slowest. Zero runtime cost unless enabled.
 export const PERF_LOG = process.env.BRUMBY_PERF === '1'
-export const PERF_LOG_PATH = process.env.BRUMBY_PERF_LOG
-  ?? join(process.cwd(), '.brumby-data', 'tui-perf.log')
+export const PERF_LOG_PATH = process.env.BRUMBY_PERF_LOG ?? join(process.cwd(), '.brumby-data', 'tui-perf.log')
 // Either sink wants a render-start stamp; check both so enabling just
 // BRUMBY_TUI_METRICS (without BRUMBY_PERF) still times frames.
 export const FRAME_TIMING_NEEDED = PERF_LOG || tuiMetricsEnabled()
@@ -31,7 +30,7 @@ export function recordFramePerf(durationMs: number): void {
     // Keep the canary out of the frame it measures. A synchronous append here
     // created its own once-per-second outlier, especially on slower disks and
     // Windows antivirus-scanned worktrees.
-    appendFile(PERF_LOG_PATH, line, () => { })
+    appendFile(PERF_LOG_PATH, line, () => {})
     perfWindow.frames = 0
     perfWindow.slow = 0
     perfWindow.maxDur = 0

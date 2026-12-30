@@ -20,9 +20,12 @@ export function skillPackLibrary(id: string, envVar: string) {
   const list = (): string[] => {
     try {
       return readdirSync(skillsDir(), { withFileTypes: true })
-        .filter(entry => entry.isDirectory() && existsSync(skillFile(entry.name)))
-        .map(entry => entry.name).sort()
-    } catch { return [] }
+        .filter((entry) => entry.isDirectory() && existsSync(skillFile(entry.name)))
+        .map((entry) => entry.name)
+        .sort()
+    } catch {
+      return []
+    }
   }
   return { dir, libraryDir, skillsDir, skillFile, list }
 }

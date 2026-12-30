@@ -17,10 +17,19 @@ const id = (n: number, m = 0) => `${String(n).padStart(8, '0')}-0000-4000-8000-$
 const file = (n: number) => join(store, `${id(n)}.jsonl`)
 // Session n is one hour after session n - 1, its messages one second apart.
 const sent = (n: number, m: number) => START + n * 3_600_000 + m * 1_000
-const line = (n: number, m: number) => JSON.stringify({
-  type: 'user', uuid: id(n, m + 1), parentUuid: m ? id(n, m) : null, sessionId: id(n), cwd: project, isSidechain: false,
-  userType: 'external', version: '2.1.0', timestamp: new Date(sent(n, m)).toISOString(), message: { role: 'user', content: `Prompt ${n}.${m}` },
-}) + '\n'
+const line = (n: number, m: number) =>
+  JSON.stringify({
+    type: 'user',
+    uuid: id(n, m + 1),
+    parentUuid: m ? id(n, m) : null,
+    sessionId: id(n),
+    cwd: project,
+    isSidechain: false,
+    userType: 'external',
+    version: '2.1.0',
+    timestamp: new Date(sent(n, m)).toISOString(),
+    message: { role: 'user', content: `Prompt ${n}.${m}` },
+  }) + '\n'
 const write = (n: number, from: number, to: number, append = false) => {
   const text = Array.from({ length: to - from }, (_, i) => line(n, from + i)).join('')
   if (append) appendFileSync(file(n), text)
@@ -37,13 +46,17 @@ const params = { dir: project, includeWorktrees: false, provider: 'claude' as co
 
 const first = await readProjectFeed({ ...params, cursors: {} })
 assert.equal(first.sessions?.length, SESSIONS)
-const expected = Array.from({ length: SESSIONS }, (_, i) => i + 1).flatMap(n => {
-  const total = n === SESSIONS ? 260 : 150
-  return Array.from({ length: total }, (_, m) => ({ uuid: id(n, m + 1), at: sent(n, m) })).slice(-200)
-}).sort((a, b) => b.at - a.at).slice(0, PROJECT_FEED_MESSAGES).map(message => message.uuid)
-assert.deepEqual(first.messages.map(message => message.uuid).sort(), [...expected].sort(), 'the newest messages of the project, at most 200 from one session')
+const expected = Array.from({ length: SESSIONS }, (_, i) => i + 1)
+  .flatMap((n) => {
+    const total = n === SESSIONS ? 260 : 150
+    return Array.from({ length: total }, (_, m) => ({ uuid: id(n, m + 1), at: sent(n, m) })).slice(-200)
+  })
+  .sort((a, b) => b.at - a.at)
+  .slice(0, PROJECT_FEED_MESSAGES)
+  .map((message) => message.uuid)
+assert.deepEqual(first.messages.map((message) => message.uuid).sort(), [...expected].sort(), 'the newest messages of the project, at most 200 from one session')
 assert.equal(Object.keys(first.cursors).length, SESSIONS)
-assert.ok(Object.values(first.cursors).filter(cursor => cursor.count === null).length >= 4, 'sessions older than all of those are not read')
+assert.ok(Object.values(first.cursors).filter((cursor) => cursor.count === null).length >= 4, 'sessions older than all of those are not read')
 assert.equal(first.cursors[`claude:${id(SESSIONS)}`]?.count, 260, 'a cursor counts from the start of the conversation')
 
 const known = { cursors: first.cursors, sessionsKey: first.sessionsKey }
@@ -52,7 +65,10 @@ assert.deepEqual([idle.messages, idle.cursors, idle.sessions], [[], {}, undefine
 
 /** Past the few seconds a session list is reused for. */
 const now = Date.now
-const later = () => { const base = now() + 60 * 60_000 * ++hours; Date.now = () => base }
+const later = () => {
+  const base = now() + 60 * 60_000 * ++hours
+  Date.now = () => base
+}
 let hours = 0
 
 later()

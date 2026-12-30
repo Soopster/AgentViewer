@@ -14,19 +14,23 @@ async function load(): Promise<FocusState> {
   try {
     const parsed = JSON.parse(await readFile(/* turbopackIgnore: true */ file(), 'utf8')) as Partial<FocusState>
     return { active: parsed.active ?? null, held: Array.isArray(parsed.held) ? parsed.held : [], last: parsed.last ?? null }
-  } catch { return EMPTY }
+  } catch {
+    return EMPTY
+  }
 }
 
 let chain: Promise<unknown> = Promise.resolve()
 function update(change: (state: FocusState) => FocusState): Promise<FocusState> {
-  const next = chain.catch(() => {}).then(async () => {
-    const state = settle(change(settle(await load())))
-    await mkdir(path.dirname(file()), { recursive: true })
-    const temporary = `${file()}.${randomUUID()}.tmp`
-    await writeFile(temporary, JSON.stringify(state), { encoding: 'utf8', mode: 0o600 })
-    await rename(temporary, file())
-    return state
-  })
+  const next = chain
+    .catch(() => {})
+    .then(async () => {
+      const state = settle(change(settle(await load())))
+      await mkdir(path.dirname(file()), { recursive: true })
+      const temporary = `${file()}.${randomUUID()}.tmp`
+      await writeFile(temporary, JSON.stringify(state), { encoding: 'utf8', mode: 0o600 })
+      await rename(temporary, file())
+      return state
+    })
   chain = next
   return next
 }
@@ -38,26 +42,34 @@ function settle(state: FocusState, now = Date.now()): FocusState {
 }
 
 export const nativeFocus: FocusService = {
-  async read() { return settle(await load()) },
+  async read() {
+    return settle(await load())
+  },
   start(minutes) {
     const span = Math.min(FOCUS_MAX_MINUTES, Math.max(FOCUS_MIN_MINUTES, Math.round(minutes)))
     const now = Date.now()
     // Restarting a running block extends it and keeps what it already held.
-    return update(state => ({ active: { startedAt: state.active?.startedAt ?? now, endsAt: now + span * 60_000 }, held: state.active ? state.held : [], last: state.last }))
+    return update((state) => ({
+      active: { startedAt: state.active?.startedAt ?? now, endsAt: now + span * 60_000 },
+      held: state.active ? state.held : [],
+      last: state.last,
+    }))
   },
   end() {
-    return update(state => state.active ? { active: null, held: [], last: { ...state.active, endedAt: Date.now(), held: state.held } } : state)
+    return update((state) => (state.active ? { active: null, held: [], last: { ...state.active, endedAt: Date.now(), held: state.held } } : state))
   },
   async hold(items) {
     if (!items.length) return
-    await update(state => {
+    await update((state) => {
       if (!state.active) return state
-      const known = new Set(state.held.map(item => item.id))
-      const added = items.filter(item => !known.has(item.id))
+      const known = new Set(state.held.map((item) => item.id))
+      const added = items.filter((item) => !known.has(item.id))
       return { ...state, held: [...state.held, ...added].slice(-FOCUS_HELD_LIMIT) }
     })
   },
-  clearDigest() { return update(state => ({ ...state, last: null })) },
+  clearDigest() {
+    return update((state) => ({ ...state, last: null }))
+  },
 }
 
 export const focusHeldItem = (input: Omit<FocusHeldItem, 'id' | 'at'>): FocusHeldItem => ({ id: randomUUID(), at: Date.now(), ...input })

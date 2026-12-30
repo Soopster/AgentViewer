@@ -11,30 +11,54 @@ const directory = await mkdtemp(path.join(tmpdir(), 'web-task-plugin-'))
 let browser, server
 try {
   const bundle = path.join(directory, 'fixture.js')
-  await build({ entryPoints: ['scripts/webPluginCommandsBrowserFixture.tsx'], bundle: true, format: 'esm', platform: 'browser', jsx: 'automatic', outfile: bundle, logLevel: 'silent', loader: { '.wasm': 'file' },
+  await build({
+    entryPoints: ['scripts/webPluginCommandsBrowserFixture.tsx'],
+    bundle: true,
+    format: 'esm',
+    platform: 'browser',
+    jsx: 'automatic',
+    outfile: bundle,
+    logLevel: 'silent',
+    loader: { '.wasm': 'file' },
     define: { 'process.env': JSON.stringify({ NODE_ENV: 'development' }), 'process.browser': 'true' },
   })
   const script = await readFile(bundle)
   const css = (await readFile('app/globals.css', 'utf8')).replace(/^@import[^;]+;/gm, '').replace(/@font-face\s*\{[^}]*\}/g, '')
   server = createServer((request, response) => {
     response.setHeader('Content-Type', request.url === '/fixture.js' ? 'text/javascript' : 'text/html')
-    response.end(request.url === '/fixture.js' ? script : `<!doctype html><html data-theme="dark"><style>${css}</style><div id="root"></div><script type="module" src="/fixture.js"></script></html>`)
+    response.end(
+      request.url === '/fixture.js'
+        ? script
+        : `<!doctype html><html data-theme="dark"><style>${css}</style><div id="root"></div><script type="module" src="/fixture.js"></script></html>`,
+    )
   })
-  await new Promise((resolve, reject) => { server.once('error', reject); server.listen(0, '127.0.0.1', resolve) })
+  await new Promise((resolve, reject) => {
+    server.once('error', reject)
+    server.listen(0, '127.0.0.1', resolve)
+  })
   const chrome = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
   browser = await chromium.launch({ headless: true, executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE ?? (existsSync(chrome) ? chrome : undefined) })
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } })
   page.setDefaultTimeout(15000)
-  const errors = [], stops = []
-  let releaseStop, held = false
-  page.on('pageerror', error => { errors.push(error.message); console.error(error.stack) })
-  await page.route('**/api/**', async route => {
-    const request = route.request(), url = new URL(request.url())
+  const errors = [],
+    stops = []
+  let releaseStop,
+    held = false
+  page.on('pageerror', (error) => {
+    errors.push(error.message)
+    console.error(error.stack)
+  })
+  await page.route('**/api/**', async (route) => {
+    const request = route.request(),
+      url = new URL(request.url())
     if (url.pathname.endsWith('/actions') && request.method() === 'POST') {
       const body = request.postDataJSON()
       if (body.action === 'stopTask') {
         stops.push(body)
-        if (held) await new Promise(resolve => { releaseStop = resolve })
+        if (held)
+          await new Promise((resolve) => {
+            releaseStop = resolve
+          })
         return route.fulfill({ json: { result: { stopped: body.providerInstanceId === 'personal' } } }).catch(() => {})
       }
     }
@@ -82,17 +106,18 @@ try {
   await rail.getByText('Task personal', { exact: true }).waitFor()
   assert.equal(await rail.getByRole('button', { name: 'Stop task #task-1', exact: true }).count(), 0, 'project feed remains read-only')
   assert.deepEqual(errors, [])
-  console.log('Web task plugin: PASS (real MessageView, reader geometry, close/open/toggle, empty state, account-bound stop, late response, local error, disable/re-enable and read-only project)')
-
+  console.log(
+    'Web task plugin: PASS (real MessageView, reader geometry, close/open/toggle, empty state, account-bound stop, late response, local error, disable/re-enable and read-only project)',
+  )
 } finally {
   await browser?.close()
-  if (server) await new Promise(resolve => server.close(resolve))
+  if (server) await new Promise((resolve) => server.close(resolve))
   await rm(directory, { recursive: true, force: true })
 }
 async function eventually(predicate) {
   for (let attempt = 0; attempt < 100; attempt++) {
     if (predicate()) return
-    await new Promise(resolve => setTimeout(resolve, 50))
+    await new Promise((resolve) => setTimeout(resolve, 50))
   }
   assert.ok(predicate(), 'condition did not settle')
 }

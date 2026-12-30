@@ -59,7 +59,7 @@ export const ProjectGroup = memo(function ProjectGroup({
 }) {
   const [collapsed, setCollapsed] = useState(defaultCollapsed)
   const [collapsedDates, setCollapsedDates] = useState<ReadonlySet<string>>(() => new Set())
-  const dated = useMemo(() => dateGroups ? splitSidebarDates(sessions, sessionActivityMs) : null, [dateGroups, sessions])
+  const dated = useMemo(() => (dateGroups ? splitSidebarDates(sessions, sessionActivityMs) : null), [dateGroups, sessions])
   const [hovered, setHovered] = useState(false)
   const isProjectSelected = sameProjectPath(selectedProject, projectKey)
   const hasSelected = isProjectSelected || sessions.some((s) => sessionTabKey(s) === selectedId)
@@ -68,11 +68,11 @@ export const ProjectGroup = memo(function ProjectGroup({
     if (!scrollToSessionKey) return
     if (sessions.some((session) => sessionTabKey(session) === scrollToSessionKey)) {
       setCollapsed(false)
-      const bucket = dated?.find(group => group.items.some(session => sessionTabKey(session) === scrollToSessionKey))
+      const bucket = dated?.find((group) => group.items.some((session) => sessionTabKey(session) === scrollToSessionKey))
       if (bucket) {
         const key = `${projectKey}:date:${bucket.label}`
         const foldedByDefault = isDateBucketCollapsedByDefault(bucket.label)
-        setCollapsedDates(current => {
+        setCollapsedDates((current) => {
           if (current.has(key) === foldedByDefault) return current
           const next = new Set(current)
           if (foldedByDefault) next.add(key)
@@ -83,12 +83,13 @@ export const ProjectGroup = memo(function ProjectGroup({
     }
   }, [dated, projectKey, scrollToSessionKey, sessions])
 
-  const toggleDate = (key: string) => setCollapsedDates((current) => {
-    const next = new Set(current)
-    if (next.has(key)) next.delete(key)
-    else next.add(key)
-    return next
-  })
+  const toggleDate = (key: string) =>
+    setCollapsedDates((current) => {
+      const next = new Set(current)
+      if (next.has(key)) next.delete(key)
+      else next.add(key)
+      return next
+    })
 
   const renderSessions = (items: Session[]) => (
     <SessionBatches items={items} sessionKey={sessionTabKey} revealKey={scrollToSessionKey}>
@@ -113,33 +114,49 @@ export const ProjectGroup = memo(function ProjectGroup({
     return (
       <div>
         <div className={`brumby-project-header brumby-explorer-folder ${isProjectSelected ? 'brumby-selected' : ''}`}>
-          <button type="button" aria-label={`${collapsed ? 'Expand' : 'Collapse'} ${name}`} aria-expanded={!collapsed}
-            onClick={() => setCollapsed((value) => !value)} className="flex shrink-0 cursor-pointer items-center gap-1">
+          <button
+            type="button"
+            aria-label={`${collapsed ? 'Expand' : 'Collapse'} ${name}`}
+            aria-expanded={!collapsed}
+            onClick={() => setCollapsed((value) => !value)}
+            className="flex shrink-0 cursor-pointer items-center gap-1"
+          >
             <ExplorerChevron collapsed={collapsed} />
             {onSelectProject && <ExplorerFolderIcon collapsed={collapsed} />}
           </button>
-          <span onClick={() => onSelectProject ? onSelectProject(projectKey, name, sessions) : setCollapsed((value) => !value)}
+          <span
+            onClick={() => (onSelectProject ? onSelectProject(projectKey, name, sessions) : setCollapsed((value) => !value))}
             title={`${name} · ${sessions.length} session${sessions.length === 1 ? '' : 's'}`}
-            className="brumby-explorer-name min-w-0 flex-1 truncate" style={tone ? { fontWeight: 600 } : undefined}>
+            className="brumby-explorer-name min-w-0 flex-1 truncate"
+            style={tone ? { fontWeight: 600 } : undefined}
+          >
             {name}
           </span>
         </div>
         {!collapsed && (
           <div className="brumby-explorer-branch">
-            {dated ? dated.map((bucket) => {
-              const bucketKey = `${projectKey}:date:${bucket.label}`
-              const folded = collapsedDates.has(bucketKey) !== isDateBucketCollapsedByDefault(bucket.label)
-              return (
-                <div key={bucketKey}>
-                  <button type="button" aria-expanded={!folded} data-date-group={bucket.label} onClick={() => toggleDate(bucketKey)}
-                    title={`${bucket.items.length} session${bucket.items.length === 1 ? '' : 's'}`} className="brumby-explorer-date">
-                    <ExplorerChevron collapsed={folded} />
-                    {bucket.label}
-                  </button>
-                  {!folded && <div className="brumby-explorer-branch brumby-explorer-branch-date">{renderSessions(bucket.items)}</div>}
-                </div>
-              )
-            }) : renderSessions(sessions)}
+            {dated
+              ? dated.map((bucket) => {
+                  const bucketKey = `${projectKey}:date:${bucket.label}`
+                  const folded = collapsedDates.has(bucketKey) !== isDateBucketCollapsedByDefault(bucket.label)
+                  return (
+                    <div key={bucketKey}>
+                      <button
+                        type="button"
+                        aria-expanded={!folded}
+                        data-date-group={bucket.label}
+                        onClick={() => toggleDate(bucketKey)}
+                        title={`${bucket.items.length} session${bucket.items.length === 1 ? '' : 's'}`}
+                        className="brumby-explorer-date"
+                      >
+                        <ExplorerChevron collapsed={folded} />
+                        {bucket.label}
+                      </button>
+                      {!folded && <div className="brumby-explorer-branch brumby-explorer-branch-date">{renderSessions(bucket.items)}</div>}
+                    </div>
+                  )
+                })
+              : renderSessions(sessions)}
           </div>
         )}
       </div>
@@ -167,14 +184,14 @@ export const ProjectGroup = memo(function ProjectGroup({
       >
         {/* Chevron: collapses/expands */}
         <span
-          onClick={() => setCollapsed(v => !v)}
+          onClick={() => setCollapsed((v) => !v)}
           style={{ color: 'var(--text-3)', fontSize: 10, flexShrink: 0, cursor: 'pointer', padding: '2px 4px 2px 0' }}
         >
           {collapsed ? '▶' : '▼'}
         </span>
         {/* Name: loads project consolidated view */}
         <span
-          onClick={() => onSelectProject ? onSelectProject(projectKey, name, sessions) : setCollapsed(v => !v)}
+          onClick={() => (onSelectProject ? onSelectProject(projectKey, name, sessions) : setCollapsed((v) => !v))}
           className="brumby-project-name"
           style={{
             fontSize: 12,
@@ -207,23 +224,27 @@ export const ProjectGroup = memo(function ProjectGroup({
       </div>
 
       {/* Sessions, by day when they span more than one */}
-      {!collapsed && dated && dated.map((bucket) => {
-        const bucketKey = `${projectKey}:date:${bucket.label}`
-        // This month and Older start folded, as in the TUI; a click flips the default.
-        const folded = collapsedDates.has(bucketKey) !== isDateBucketCollapsedByDefault(bucket.label)
-        return (
-          <div key={bucketKey}>
-            <div onClick={() => toggleDate(bucketKey)}
-              data-date-group={bucket.label}
-              style={{ display: 'flex', gap: 6, padding: '4px 16px 4px 26px', fontSize: 11, color: 'var(--text-3)', cursor: 'pointer', userSelect: 'none' }}>
-              <span style={{ fontSize: 9 }}>{folded ? '▶' : '▼'}</span>
-              <span>{bucket.label}</span>
-              <span style={{ marginLeft: 'auto' }}>{bucket.items.length}</span>
+      {!collapsed &&
+        dated &&
+        dated.map((bucket) => {
+          const bucketKey = `${projectKey}:date:${bucket.label}`
+          // This month and Older start folded, as in the TUI; a click flips the default.
+          const folded = collapsedDates.has(bucketKey) !== isDateBucketCollapsedByDefault(bucket.label)
+          return (
+            <div key={bucketKey}>
+              <div
+                onClick={() => toggleDate(bucketKey)}
+                data-date-group={bucket.label}
+                style={{ display: 'flex', gap: 6, padding: '4px 16px 4px 26px', fontSize: 11, color: 'var(--text-3)', cursor: 'pointer', userSelect: 'none' }}
+              >
+                <span style={{ fontSize: 9 }}>{folded ? '▶' : '▼'}</span>
+                <span>{bucket.label}</span>
+                <span style={{ marginLeft: 'auto' }}>{bucket.items.length}</span>
+              </div>
+              {folded ? null : renderSessions(bucket.items)}
             </div>
-            {folded ? null : renderSessions(bucket.items)}
-          </div>
-        )
-      })}
+          )
+        })}
       {!collapsed && !dated && renderSessions(sessions)}
     </div>
   )

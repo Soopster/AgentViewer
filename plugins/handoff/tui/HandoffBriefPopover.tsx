@@ -55,13 +55,17 @@ export function HandoffBriefPopover({
 
   const cwd = detail?.info?.cwd ?? session?.cwd ?? null
   const title = briefTitle(session, detail)
-  const briefMarkdown = useMemo(() => buildHandoffBriefMarkdown({
-    session,
-    detail,
-    git: gitData,
-    gitError,
-    bookmarkIds,
-  }), [bookmarkIds, detail, gitData, gitError, session])
+  const briefMarkdown = useMemo(
+    () =>
+      buildHandoffBriefMarkdown({
+        session,
+        detail,
+        git: gitData,
+        gitError,
+        bookmarkIds,
+      }),
+    [bookmarkIds, detail, gitData, gitError, session],
+  )
 
   const readGitRef = useRef(readGit)
   readGitRef.current = readGit
@@ -79,7 +83,8 @@ export function HandoffBriefPopover({
 
     setGitLoading(true)
     setGitError(null)
-    void readGitRef.current(cwd, controller.signal)
+    void readGitRef
+      .current(cwd, controller.signal)
       .then((data) => {
         if (cancelled) return
         setGitData(data)
@@ -99,18 +104,38 @@ export function HandoffBriefPopover({
     }
   }, [cwd])
 
-  const handleKey = useCallback((key: HandoffBriefKeyEvent) => {
-    if (key.name === 'escape') { onClose(); return }
-    if (key.name === 'j' || key.name === 'down') { scrollRef.current?.scrollBy(1); return }
-    if (key.name === 'k' || key.name === 'up') { scrollRef.current?.scrollBy(-1); return }
-    if (key.name === 'd') { scrollRef.current?.scrollBy(10); return }
-    if (key.name === 'u') { scrollRef.current?.scrollBy(-10); return }
-    if (key.sequence === 'c' || key.sequence === 'C') {
-      void onCopy(briefMarkdown)
-    }
-  }, [briefMarkdown, onClose, onCopy])
+  const handleKey = useCallback(
+    (key: HandoffBriefKeyEvent) => {
+      if (key.name === 'escape') {
+        onClose()
+        return
+      }
+      if (key.name === 'j' || key.name === 'down') {
+        scrollRef.current?.scrollBy(1)
+        return
+      }
+      if (key.name === 'k' || key.name === 'up') {
+        scrollRef.current?.scrollBy(-1)
+        return
+      }
+      if (key.name === 'd') {
+        scrollRef.current?.scrollBy(10)
+        return
+      }
+      if (key.name === 'u') {
+        scrollRef.current?.scrollBy(-10)
+        return
+      }
+      if (key.sequence === 'c' || key.sequence === 'C') {
+        void onCopy(briefMarkdown)
+      }
+    },
+    [briefMarkdown, onClose, onCopy],
+  )
 
-  useEffect(() => { onKeyHandlerReady(handleKey) }, [handleKey, onKeyHandlerReady])
+  useEffect(() => {
+    onKeyHandlerReady(handleKey)
+  }, [handleKey, onKeyHandlerReady])
 
   const frame = popoverFrameCells(docked)
   const popW = docked ? width : Math.min(width - 4, 120)
@@ -120,11 +145,7 @@ export function HandoffBriefPopover({
   const bodyH = Math.max(popH - headerH - footerH - frame, 8)
   const popTop = Math.floor((height - popH) / 2)
   const popLeft = Math.floor((width - popW) / 2)
-  const sessionLine = [
-    session?.provider ?? detail?.info?.provider ?? 'claude',
-    title,
-    cwd ? cwd : null,
-  ].filter(Boolean).join(' · ')
+  const sessionLine = [session?.provider ?? detail?.info?.provider ?? 'claude', title, cwd ? cwd : null].filter(Boolean).join(' · ')
 
   return (
     <box
@@ -133,7 +154,7 @@ export function HandoffBriefPopover({
       {...(docked ? {} : { border: true, borderStyle: 'single' as const, borderColor: theme.border2 })}
       backgroundColor={theme.surface}
       flexDirection="column"
-      title={docked ? undefined : " Handoff brief "}
+      title={docked ? undefined : ' Handoff brief '}
       titleColor={theme.cyan}
       titleAlignment="left"
     >

@@ -8,8 +8,11 @@ import { applyPluginSettings, type PluginSettings } from '../../lib/plugins/enab
 import type { PrepareRequest } from './threadingWorker'
 import type { ThumbnailRequest } from './thumbnail'
 
-export type HelperJob = { name: BulkReadName; input: unknown } | { name: 'prepare'; input: PrepareRequest; settings: PluginSettings }
-  | { name: 'thumbnail'; input: ThumbnailRequest } | { name: 'clipboard'; input: null }
+export type HelperJob =
+  | { name: BulkReadName; input: unknown }
+  | { name: 'prepare'; input: PrepareRequest; settings: PluginSettings }
+  | { name: 'thumbnail'; input: ThumbnailRequest }
+  | { name: 'clipboard'; input: null }
 
 async function run(job: HelperJob): Promise<unknown> {
   if (job.name === 'thumbnail') return (await import('./thumbnail')).makeThumbnail(job.input)

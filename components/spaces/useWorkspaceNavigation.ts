@@ -44,7 +44,13 @@ function brumbyLocation(location: WebWorkspaceLocation): BrumbyLocation {
  * Returns `reveal`: a session another workspace has as a tab is shown there. True when it was
  * found, and then `arrive` runs once that workspace's own tabs are back. `within` names the workspace to show it in.
  */
-export function useWorkspaceNavigation({ spaces, navigation, restore, scope, setScope }: {
+export function useWorkspaceNavigation({
+  spaces,
+  navigation,
+  restore,
+  scope,
+  setScope,
+}: {
   spaces: SpacesModel
   navigation: BrumbyNavigationState
   restore: (tabs: Session[], pinned: string[], location: BrumbyLocation) => void
@@ -70,7 +76,9 @@ export function useWorkspaceNavigation({ spaces, navigation, restore, scope, set
     clearTimeout(entry.timer)
     pending.current = null
     lastSaved.current.set(entry.id, JSON.stringify(entry.web))
-    void saveWeb(entry.id, entry.web).catch(() => { lastSaved.current.delete(entry.id) })
+    void saveWeb(entry.id, entry.web).catch(() => {
+      lastSaved.current.delete(entry.id)
+    })
   }
 
   // Switching workspace: save what is pending for the one being left, then show the new one's.
@@ -93,7 +101,13 @@ export function useWorkspaceNavigation({ spaces, navigation, restore, scope, set
     if (!workspaceId || restoredFor.current !== workspaceId || navigation === staleNavigation.current) return
     const web: WebWorkspaceState = { tabs: navigation.tabs.map(tabOf), pinned: navigation.pinned, location: locationOf(navigation), scope }
     const text = JSON.stringify(web)
-    if (lastSaved.current.get(workspaceId) === text) { if (pending.current?.id === workspaceId) { clearTimeout(pending.current.timer); pending.current = null } return }
+    if (lastSaved.current.get(workspaceId) === text) {
+      if (pending.current?.id === workspaceId) {
+        clearTimeout(pending.current.timer)
+        pending.current = null
+      }
+      return
+    }
     if (pending.current && pending.current.id !== workspaceId) flush.current()
     if (pending.current) clearTimeout(pending.current.timer)
     pending.current = { id: workspaceId, web, timer: setTimeout(() => flush.current(), SAVE_DELAY_MS) }
@@ -102,17 +116,23 @@ export function useWorkspaceNavigation({ spaces, navigation, restore, scope, set
   useEffect(() => {
     const leave = () => flush.current()
     window.addEventListener('pagehide', leave)
-    return () => { window.removeEventListener('pagehide', leave); leave() }
+    return () => {
+      window.removeEventListener('pagehide', leave)
+      leave()
+    }
   }, [])
 
   return useCallback((session: SessionIdentity, arrive: () => void, within?: string): boolean => {
-    const { spaces: { spaces: all, activeSpace, activeWorkspace, workspacesEnabled, activate }, navigation: { tabs } } = latest.current
+    const {
+      spaces: { spaces: all, activeSpace, activeWorkspace, workspacesEnabled, activate },
+      navigation: { tabs },
+    } = latest.current
     const key = sessionIdentityKey(session)
-    const open = (sessions: readonly SessionIdentity[]) => sessions.some(tab => sessionIdentityKey(tab) === key)
+    const open = (sessions: readonly SessionIdentity[]) => sessions.some((tab) => sessionIdentityKey(tab) === key)
     if (within ? within === activeWorkspace?.id : !workspacesEnabled || open(tabs)) return false
     // This Space's workspaces first.
     for (const space of [...all].sort((a, b) => Number(b.id === activeSpace?.id) - Number(a.id === activeSpace?.id))) {
-      const holder = space.workspaces.find(workspace => within ? workspace.id === within : workspace.id !== activeWorkspace?.id && open(workspace.web.tabs))
+      const holder = space.workspaces.find((workspace) => (within ? workspace.id === within : workspace.id !== activeWorkspace?.id && open(workspace.web.tabs)))
       if (!holder) continue
       arrival.current = { id: holder.id, arrive }
       activate(space.id, holder.id)

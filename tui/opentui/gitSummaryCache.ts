@@ -39,7 +39,9 @@ const listeners = new Set<() => void>()
 /** Told whenever a read lands, so a surface showing `peekGitSummaryCached` can repaint without polling. */
 export function subscribeGitSummary(listener: () => void): () => void {
   listeners.add(listener)
-  return () => { listeners.delete(listener) }
+  return () => {
+    listeners.delete(listener)
+  }
 }
 
 function evictOldest() {
@@ -72,7 +74,9 @@ export function readGitSummaryCached(cwd: string, options?: { force?: boolean; m
       return summary
     })
     .catch(() => entry.summary)
-    .finally(() => { entry.inFlight = null })
+    .finally(() => {
+      entry.inFlight = null
+    })
   entry.inFlight = read
   entries.delete(cwd)
   entries.set(cwd, entry)

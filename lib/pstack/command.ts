@@ -3,7 +3,8 @@ import { parsePackCommand, type PackCommand } from '../skillPacks/command'
 
 export const PSTACK_CONTEXT_TAG = 'pstack_context'
 export const PSTACK_DEFAULT_SKILL = 'poteto-mode'
-export const PSTACK_USAGE = 'Usage: /pstack <task>, or /pstack /<skill> <task> (for example /pstack /interrogate this branch). The pstack panel lists the skills.'
+export const PSTACK_USAGE =
+  'Usage: /pstack <task>, or /pstack /<skill> <task> (for example /pstack /interrogate this branch). The pstack panel lists the skills.'
 
 export type PstackCommand = PackCommand
 

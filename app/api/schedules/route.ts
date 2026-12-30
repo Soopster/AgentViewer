@@ -1,13 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { ensureScheduleEngine, runScheduleNow } from '@/lib/schedules/engine'
-import {
-  createSchedule,
-  deleteSchedule,
-  listSchedulesWithRuns,
-  setScheduleEnabled,
-  updateSchedule,
-  type ScheduleInput,
-} from '@/lib/schedules/service'
+import { createSchedule, deleteSchedule, listSchedulesWithRuns, setScheduleEnabled, updateSchedule, type ScheduleInput } from '@/lib/schedules/service'
 
 // Schedules fire from the process that holds the lease; the first request here
 // starts this process's engine so a daemon with no TUI still fires.
@@ -21,7 +14,7 @@ type Body = { action?: string; id?: string; schedule?: ScheduleInput; patch?: Pa
 
 export async function POST(request: NextRequest) {
   ensureScheduleEngine()
-  const body = await request.json().catch(() => null) as Body | null
+  const body = (await request.json().catch(() => null)) as Body | null
   if (!body?.action) return NextResponse.json({ error: 'action is required' }, { status: 400 })
   try {
     if (body.action === 'create') {

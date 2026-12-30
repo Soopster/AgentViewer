@@ -129,16 +129,46 @@ function toolKindOf(name: string): ToolKind {
   const n = name.trim().toLowerCase().replace(/[-\s]/g, '_')
   if (['bash', 'shell', 'local_shell', 'powershell', 'run_in_terminal', 'command', 'command_execution'].includes(n)) return 'execute'
   if (['read', 'read_file', 'open_file', 'view_file', 'cat', 'ls', 'list_dir', 'fs_read'].includes(n)) return 'read'
-  if ([
-    'grep', 'grep_search', 'search', 'semantic_search', 'find', 'find_text', 'rg',
-    'glob', 'find_files', 'file_search', 'websearch', 'web_search', 'toolsearch', 'tool_search',
-  ].includes(n)) return 'search'
+  if (
+    [
+      'grep',
+      'grep_search',
+      'search',
+      'semantic_search',
+      'find',
+      'find_text',
+      'rg',
+      'glob',
+      'find_files',
+      'file_search',
+      'websearch',
+      'web_search',
+      'toolsearch',
+      'tool_search',
+    ].includes(n)
+  )
+    return 'search'
   if (['webfetch', 'web_fetch'].includes(n)) return 'fetch'
-  if ([
-    'edit', 'str_replace_editor', 'replace_string_in_file', 'insert_edit_into_file', 'update_file',
-    'multi_edit', 'multiedit', 'write', 'write_file', 'create_file',
-    'notebook_edit', 'notebookedit', 'todowrite', 'todo_write', 'todo',
-  ].includes(n)) return 'edit'
+  if (
+    [
+      'edit',
+      'str_replace_editor',
+      'replace_string_in_file',
+      'insert_edit_into_file',
+      'update_file',
+      'multi_edit',
+      'multiedit',
+      'write',
+      'write_file',
+      'create_file',
+      'notebook_edit',
+      'notebookedit',
+      'todowrite',
+      'todo_write',
+      'todo',
+    ].includes(n)
+  )
+    return 'edit'
   if (['agent', 'task', 'subtask', 'task_create', 'taskcreate'].includes(n)) return 'think'
   return 'other'
 }
@@ -325,12 +355,7 @@ async function declineQuestion(state: AcpSessionState, permission: PendingPermis
  * rather than hanging forever. Everything else maps onto ACP's
  * session/request_permission with allow-once/allow-always/reject.
  */
-async function resolvePermission(
-  state: AcpSessionState,
-  client: AgentContext,
-  permission: PendingPermission,
-  supportsFormElicitation: boolean,
-): Promise<void> {
+async function resolvePermission(state: AcpSessionState, client: AgentContext, permission: PendingPermission, supportsFormElicitation: boolean): Promise<void> {
   if (permission.questions?.length) {
     const questions = permission.questions
     if (supportsFormElicitation) {
@@ -387,9 +412,8 @@ async function resolvePermission(
   } catch {
     outcome = { outcome: 'cancelled' }
   }
-  const behavior: 'once' | 'always' | 'reject' = outcome.outcome === 'cancelled'
-    ? 'reject'
-    : outcome.optionId === 'allow-always' ? 'always' : outcome.optionId === 'allow-once' ? 'once' : 'reject'
+  const behavior: 'once' | 'always' | 'reject' =
+    outcome.outcome === 'cancelled' ? 'reject' : outcome.optionId === 'allow-always' ? 'always' : outcome.optionId === 'allow-once' ? 'once' : 'reject'
   await runViewSessionAction({
     sessionId: state.providerSessionId,
     provider: state.provider,
@@ -427,13 +451,7 @@ async function fetchAllMessages(sessionId: string, provider: AgentProvider): Pro
   return window.messages
 }
 
-function newSessionState(input: {
-  sessionId: string
-  provider: AgentProvider
-  cwd: string
-  offset?: number
-  isPending?: boolean
-}): AcpSessionState {
+function newSessionState(input: { sessionId: string; provider: AgentProvider; cwd: string; offset?: number; isPending?: boolean }): AcpSessionState {
   return {
     sessionId: input.sessionId,
     provider: input.provider,
@@ -457,34 +475,38 @@ function assertAbsoluteSessionPaths(cwd: string, additionalDirectories: string[]
 }
 
 function claudeMcpServers(servers: McpServer[]): Record<string, unknown> {
-  return Object.fromEntries(servers.map((server) => {
-    if ('type' in server && server.type === 'acp') {
-      throw RequestError.invalidParams('The unstable ACP-over-ACP MCP transport is not supported')
-    }
-    if ('type' in server && (server.type === 'http' || server.type === 'sse')) {
-      return [server.name, {
-        type: server.type,
-        url: server.url,
-        headers: Object.fromEntries(server.headers.map((header) => [header.name, header.value])),
-      }]
-    }
-    if (!isAbsolute(server.command)) {
-      throw RequestError.invalidParams(`ACP MCP stdio command must be an absolute path: ${server.command}`)
-    }
-    return [server.name, {
-      type: 'stdio',
-      command: server.command,
-      args: server.args,
-      env: Object.fromEntries(server.env.map((entry) => [entry.name, entry.value])),
-    }]
-  }))
+  return Object.fromEntries(
+    servers.map((server) => {
+      if ('type' in server && server.type === 'acp') {
+        throw RequestError.invalidParams('The unstable ACP-over-ACP MCP transport is not supported')
+      }
+      if ('type' in server && (server.type === 'http' || server.type === 'sse')) {
+        return [
+          server.name,
+          {
+            type: server.type,
+            url: server.url,
+            headers: Object.fromEntries(server.headers.map((header) => [header.name, header.value])),
+          },
+        ]
+      }
+      if (!isAbsolute(server.command)) {
+        throw RequestError.invalidParams(`ACP MCP stdio command must be an absolute path: ${server.command}`)
+      }
+      return [
+        server.name,
+        {
+          type: 'stdio',
+          command: server.command,
+          args: server.args,
+          env: Object.fromEntries(server.env.map((entry) => [entry.name, entry.value])),
+        },
+      ]
+    }),
+  )
 }
 
-async function applySessionSetup(
-  state: AcpSessionState,
-  additionalDirectories: string[],
-  mcpServers: McpServer[],
-): Promise<void> {
+async function applySessionSetup(state: AcpSessionState, additionalDirectories: string[], mcpServers: McpServer[]): Promise<void> {
   assertAbsoluteSessionPaths(state.cwd, additionalDirectories)
   if (!mcpServers.length) return
   if (state.provider !== 'claude') {
@@ -508,9 +530,7 @@ function parseSessionCursor(cursor: string | null | undefined): number {
 function isoTimestamp(value: unknown): string | undefined {
   if (value === undefined || value === null) return undefined
   const numeric = typeof value === 'number' ? value : Number(value)
-  const date = Number.isFinite(numeric)
-    ? new Date(numeric < 10_000_000_000 ? numeric * 1000 : numeric)
-    : new Date(String(value))
+  const date = Number.isFinite(numeric) ? new Date(numeric < 10_000_000_000 ? numeric * 1000 : numeric) : new Date(String(value))
   return Number.isNaN(date.getTime()) ? undefined : date.toISOString()
 }
 

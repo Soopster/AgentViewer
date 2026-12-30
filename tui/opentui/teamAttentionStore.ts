@@ -27,7 +27,9 @@ export function getTeamAttention(): TeamAttention {
 
 export function subscribeTeamAttention(listener: () => void): () => void {
   listeners.add(listener)
-  return () => { listeners.delete(listener) }
+  return () => {
+    listeners.delete(listener)
+  }
 }
 
 /** One read: summaries minus this client's reviewed markers, keyed like the TUI's sessionKey. */
@@ -42,7 +44,10 @@ export async function refreshTeamAttention(): Promise<void> {
     const mark = teamAttentionMark(summary, reviewed)
     if (mark) next.set(sessionIdentityKey(summary), mark)
   }
-  const nextSignature = [...next].map(([key, mark]) => `${key}=${mark.waiting}/${mark.finished}`).sort().join('|')
+  const nextSignature = [...next]
+    .map(([key, mark]) => `${key}=${mark.waiting}/${mark.finished}`)
+    .sort()
+    .join('|')
   if (nextSignature === signature) return
   signature = nextSignature
   marks = next
@@ -52,7 +57,9 @@ export async function refreshTeamAttention(): Promise<void> {
 /** Start polling; returns the stop. The root owns the only feed. */
 export function startTeamAttentionFeed(): () => void {
   void refreshTeamAttention()
-  const timer = setInterval(() => { void refreshTeamAttention() }, POLL_MS)
+  const timer = setInterval(() => {
+    void refreshTeamAttention()
+  }, POLL_MS)
   return () => clearInterval(timer)
 }
 

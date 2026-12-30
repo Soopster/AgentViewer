@@ -55,7 +55,9 @@ export function initTelemetry(): void {
       const h = monitorEventLoopDelay({ resolution: 20 })
       h.enable()
       s.loopDelay = h
-    } catch { /* not supported — other telemetry still works */ }
+    } catch {
+      /* not supported — other telemetry still works */
+    }
   }
   if (!s.gcObserver) {
     try {
@@ -71,7 +73,9 @@ export function initTelemetry(): void {
       })
       obs.observe({ entryTypes: ['gc'] })
       s.gcObserver = obs
-    } catch { /* gc timing unavailable */ }
+    } catch {
+      /* gc timing unavailable */
+    }
   }
 }
 
@@ -176,21 +180,36 @@ export function captureCpuProfile(durationMs: number): Promise<string> {
       return
     }
     const cleanup = () => {
-      try { session.disconnect() } catch { /* already gone */ }
+      try {
+        session.disconnect()
+      } catch {
+        /* already gone */
+      }
     }
     session.post('Profiler.enable', (enableErr) => {
-      if (enableErr) { cleanup(); reject(enableErr); return }
+      if (enableErr) {
+        cleanup()
+        reject(enableErr)
+        return
+      }
       session.post('Profiler.start', (startErr) => {
-        if (startErr) { cleanup(); reject(startErr); return }
+        if (startErr) {
+          cleanup()
+          reject(startErr)
+          return
+        }
         const timer = setTimeout(() => {
           session.post('Profiler.stop', (stopErr, result) => {
             cleanup()
-            if (stopErr) { reject(stopErr); return }
+            if (stopErr) {
+              reject(stopErr)
+              return
+            }
             resolve(JSON.stringify(result.profile))
           })
         }, durationMs)
         if (typeof timer === 'object' && timer && 'unref' in timer) {
-          (timer as { unref: () => void }).unref()
+          ;(timer as { unref: () => void }).unref()
         }
       })
     })

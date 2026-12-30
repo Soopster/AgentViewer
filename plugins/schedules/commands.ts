@@ -10,9 +10,15 @@ export const commands: PluginCommandModule = {
     create: async ({ target, input, services }) => {
       const notices = services.notices!
       const session = target.session
-      if (!session) { notices.show('error', '/schedule needs a session'); return }
+      if (!session) {
+        notices.show('error', '/schedule needs a session')
+        return
+      }
       const parsed = parseScheduleSlash(input?.slash.arguments ?? '')
-      if ('error' in parsed) { notices.show('error', parsed.error); return }
+      if ('error' in parsed) {
+        notices.show('error', parsed.error)
+        return
+      }
       try {
         await services.schedules!.create({
           name: parsed.prompt.slice(0, 40),

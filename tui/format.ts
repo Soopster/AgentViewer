@@ -4,26 +4,53 @@ import { isScratchDir, SCRATCH_PROJECT_LABEL } from '../lib/scratchPaths'
 import { hasExpandedToolFormatter, formatRegisteredToolExpanded, formatRegisteredToolPreview } from './format/registry'
 import { formatGithubTool } from './format/github'
 import { formatBeadsTool } from './format/beads'
-import { summarizeKind, normalizeUnifiedDiff, previewDiff, previewFileChange, shellFileChangeHeader, shellFileChangeNotes, synthesizeEditDiff } from './format/diffs'
+import {
+  summarizeKind,
+  normalizeUnifiedDiff,
+  previewDiff,
+  previewFileChange,
+  shellFileChangeHeader,
+  shellFileChangeNotes,
+  synthesizeEditDiff,
+} from './format/diffs'
 import { extractMarkdownContent, extractCodeBlocksFromBlocks } from './format/code'
 import { formatAskUserQuestionTool } from './format/questions'
 import { formatTodoCounts, formatTodoChecklist, formatTodoSubtitle } from './format/todos'
-import type {
-  TuiTranscriptLineTone, TuiTranscriptCardLine, TuiTranscriptCard, TuiTranscriptCardCategory, ToolTiming,
-} from './format/types'
+import type { TuiTranscriptLineTone, TuiTranscriptCardLine, TuiTranscriptCard, TuiTranscriptCardCategory, ToolTiming } from './format/types'
 import {
-  MAX_PREVIEW_CHARS, MAX_BLOCK_LINES, MAX_CARD_LINES,
-  sanitizeLine, formatTimestamp, truncateLine, compactLines, previewJson, line, compactOneLine,
+  MAX_PREVIEW_CHARS,
+  MAX_BLOCK_LINES,
+  MAX_CARD_LINES,
+  sanitizeLine,
+  formatTimestamp,
+  truncateLine,
+  compactLines,
+  previewJson,
+  line,
+  compactOneLine,
 } from './format/text'
 import {
-  type McpToolId, mcpToolIdForThread, normalizeToolThreadForTui, canonicalToolName, toolInputRecord, toolStringParam,
-  extractResultText, resultTextOf, readSummaryOf, resultRawTextOf,
+  type McpToolId,
+  mcpToolIdForThread,
+  normalizeToolThreadForTui,
+  canonicalToolName,
+  toolInputRecord,
+  toolStringParam,
+  extractResultText,
+  resultTextOf,
+  readSummaryOf,
+  resultRawTextOf,
 } from './format/tools'
 import { coordinatorCall, formatCoordinatorTool, coordinatorBriefLines, coordinatorMailLines } from './format/coordinator'
 import { textLinesForProtocolAwareBlock, isAgentProtocolText } from './format/protocol'
 import {
-  TASK_TOOL_NAMES, OPENCODE_TASK_TOOL_NAMES, type TaskActiveForms,
-  buildTaskActiveForms, buildTranscriptTaskContext, formatTaskTool, formatOpenCodeTaskTool,
+  TASK_TOOL_NAMES,
+  OPENCODE_TASK_TOOL_NAMES,
+  type TaskActiveForms,
+  buildTaskActiveForms,
+  buildTranscriptTaskContext,
+  formatTaskTool,
+  formatOpenCodeTaskTool,
 } from './format/tasks'
 
 import { inlineImageBlock } from '../lib/imageContent'
@@ -53,12 +80,14 @@ import type { ShellFileChanges } from '../lib/shellFileChanges'
 import { fileEditStatsFromToolCalls, type FileEditStat } from '../lib/turnEditStats'
 
 export type {
-  TuiTranscriptLineTone, TuiTranscriptCardLine, TuiTranscriptCardCategory,
-  TuiTranscriptCodeBlock, TuiTranscriptCard, ToolTiming,
+  TuiTranscriptLineTone,
+  TuiTranscriptCardLine,
+  TuiTranscriptCardCategory,
+  TuiTranscriptCodeBlock,
+  TuiTranscriptCard,
+  ToolTiming,
 } from './format/types'
-export {
-  buildTaskActiveForms, buildTranscriptTaskContext, type TaskActiveForms, type TranscriptTaskContext,
-} from './format/tasks'
+export { buildTaskActiveForms, buildTranscriptTaskContext, type TaskActiveForms, type TranscriptTaskContext } from './format/tasks'
 export { textNeedsTuiMermaid, ensureTuiMermaidRenderer } from './format/mermaid'
 export { blocksNeedTuiAnsi, ensureTuiAnsiHighlighter } from './format/ansi'
 import { attachTuiAnsiRuns } from './format/ansi'
@@ -104,7 +133,7 @@ function extractAgentResultText(content: string | ContentBlock[] | null | undefi
   if (typeof content === 'string') return content.trim() || null
   const parts = content
     .filter((b) => b.type === 'text' && typeof (b as { text?: unknown }).text === 'string')
-    .map((b) => ((b as { text: string }).text).trim())
+    .map((b) => (b as { text: string }).text.trim())
     .filter((t) => t.length > 0)
   return parts.length > 0 ? parts.join('\n\n') : null
 }
@@ -112,7 +141,11 @@ function extractAgentResultText(content: string | ContentBlock[] | null | undefi
 function parseAgentResultJson(content: string | ContentBlock[] | null | undefined): Record<string, unknown> | null {
   const raw = extractAgentResultText(content)
   if (!raw) return null
-  try { return JSON.parse(raw) } catch { return null }
+  try {
+    return JSON.parse(raw)
+  } catch {
+    return null
+  }
 }
 
 function formatAgentStatsSummary(parsed: Record<string, unknown> | null): string {
@@ -140,11 +173,7 @@ function readSummaryStatusText(thread: ToolThread): string {
   const summary = readSummaryOf(thread)
   const range = summary ? formatClaudeReadRange(summary) : null
   const kind = summary ? formatClaudeReadKind(summary) : null
-  const parts = [
-    range,
-    kind,
-    summary?.truncatedByTokenCap ? 'partial: token cap' : null,
-  ].filter(Boolean)
+  const parts = [range, kind, summary?.truncatedByTokenCap ? 'partial: token cap' : null].filter(Boolean)
   return parts.length > 0 ? parts.join(' · ') : 'OK'
 }
 
@@ -158,9 +187,7 @@ function withClaudeRuntimeSuffix(text: string, payload: SystemMessagePayload): s
 }
 
 function informationalLines(payload: SystemMessagePayload, cut: boolean): TuiTranscriptCardLine[] {
-  const text = typeof payload.content === 'string' && payload.content.trim()
-    ? payload.content.replace(/\s+/g, ' ').trim()
-    : 'informational'
+  const text = typeof payload.content === 'string' && payload.content.trim() ? payload.content.replace(/\s+/g, ' ').trim() : 'informational'
   const stopped = payload.prevent_continuation === true ? ' · stopped' : ''
   const kind = payload.level === 'warning' ? 'result_error' : payload.level === 'suggestion' ? 'result_ok' : 'system'
   return [line(`${cut ? truncateLine(text) : text}${stopped}`, kind)]
@@ -176,9 +203,8 @@ function claudeRuntimeDetailCardLines(payload: SystemMessagePayload): TuiTranscr
 
 function claudeHookAdditionalContextLines(payload: SystemMessagePayload): TuiTranscriptCardLine[] {
   const direct = typeof payload.additionalContext === 'string' ? payload.additionalContext.trim() : ''
-  const hookOutput = payload.hookSpecificOutput && typeof payload.hookSpecificOutput === 'object'
-    ? payload.hookSpecificOutput as Record<string, unknown>
-    : null
+  const hookOutput =
+    payload.hookSpecificOutput && typeof payload.hookSpecificOutput === 'object' ? (payload.hookSpecificOutput as Record<string, unknown>) : null
   const nested = typeof hookOutput?.additionalContext === 'string' ? hookOutput.additionalContext.trim() : ''
   const additionalContext = direct || nested
   if (!additionalContext) return []
@@ -187,10 +213,7 @@ function claudeHookAdditionalContextLines(payload: SystemMessagePayload): TuiTra
     .map((s) => s.trimEnd())
     .filter((s) => s.length > 0)
     .slice(0, 4)
-  return [
-    line('  additional context:', 'system'),
-    ...lines.map((entry) => line(`    ${truncateLine(entry)}`, 'dim')),
-  ]
+  return [line('  additional context:', 'system'), ...lines.map((entry) => line(`    ${truncateLine(entry)}`, 'dim'))]
 }
 
 const TOOLSEARCH_NAME_PATTERN = /"name"\s*:\s*"([A-Za-z0-9_./:-]+)"/g
@@ -201,7 +224,11 @@ function formatToolSearchQuery(query: string): string {
   const trimmed = query.trim()
   if (!trimmed) return '(empty)'
   if (trimmed.startsWith('select:')) {
-    const names = trimmed.slice('select:'.length).split(',').map((n) => n.trim()).filter(Boolean)
+    const names = trimmed
+      .slice('select:'.length)
+      .split(',')
+      .map((n) => n.trim())
+      .filter(Boolean)
     if (names.length === 0) return 'select (empty)'
     if (names.length === 1) return `select ${names[0]}`
     return `select ${names[0]} +${names.length - 1}`
@@ -228,9 +255,7 @@ function formatToolSearchTool(thread: ToolThread, expanded: boolean): TuiTranscr
   const raw = resultTextOf(thread)
   const names = parseToolSearchNames(raw)
 
-  const lines: TuiTranscriptCardLine[] = [
-    line(`tool ToolSearch: ${queryLabel}`, 'tool'),
-  ]
+  const lines: TuiTranscriptCardLine[] = [line(`tool ToolSearch: ${queryLabel}`, 'tool')]
   if (!result) return lines
   if (isError) {
     lines.push(line('✗ ERROR', 'result_error'))
@@ -275,9 +300,7 @@ function parseBashResultMeta(raw: string): { outputLineCount: number; exitCode: 
     }
     // Unanchored at the start, so the pattern is retried from every `(` in the
     // line; it can only match a line ending in `)`.
-    const parenExitMatch = trimmed.charCodeAt(trimmed.length - 1) === 41
-      ? trimmed.match(/\(exit\s+(-?\d+)\)$/i)
-      : null
+    const parenExitMatch = trimmed.charCodeAt(trimmed.length - 1) === 41 ? trimmed.match(/\(exit\s+(-?\d+)\)$/i) : null
     if (parenExitMatch?.[1]) {
       exitCode = Number(parenExitMatch[1])
       const withoutExit = trimmed.replace(/\s*\(exit\s+-?\d+\)$/i, '').trim()
@@ -310,7 +333,7 @@ function resultLineCount(thread: ToolThread): number {
 }
 
 function githubToolLines(thread: ToolThread, expanded: boolean): TuiTranscriptCardLine[] | null {
-  const command = thread.toolUse.name === 'Bash' ? toolStringParam(toolInputRecord(thread), ['command', 'cmd', 'script']) ?? undefined : undefined
+  const command = thread.toolUse.name === 'Bash' ? (toolStringParam(toolInputRecord(thread), ['command', 'cmd', 'script']) ?? undefined) : undefined
   // Not sanitized here: gh's tables are tab-separated, and the parser scrubs what it keeps.
   return formatGithubTool(thread, expanded, command, resultRawTextOf(thread) ?? '')
 }
@@ -362,11 +385,7 @@ function previewTool(thread: ToolThread, activeForms?: TaskActiveForms, taskRegi
     const raw = resultTextOf(normalizedThread) ?? ''
     const meta = parseBashResultMeta(raw)
     const failed = isError || (meta.exitCode != null && meta.exitCode !== 0)
-    const status = normalizedThread.result
-      ? meta.exitCode != null && meta.exitCode !== 0
-        ? `exit ${meta.exitCode}`
-        : isError ? 'ERROR' : 'OK'
-      : 'running'
+    const status = normalizedThread.result ? (meta.exitCode != null && meta.exitCode !== 0 ? `exit ${meta.exitCode}` : isError ? 'ERROR' : 'OK') : 'running'
     const details = [
       meta.outputLineCount > 0 ? `${meta.outputLineCount} line${meta.outputLineCount === 1 ? '' : 's'}` : '',
       checkDigest(command, raw, meta.exitCode),
@@ -375,7 +394,10 @@ function previewTool(thread: ToolThread, activeForms?: TaskActiveForms, taskRegi
     const changes = normalizedThread.result?.fileChanges
     return [
       changes ? shellFileChangeHeader(changes) : line(`tool Bash: $ ${compactOneLine(command, 400)}`, 'tool'),
-      line(`${failed ? '✗' : normalizedThread.result ? '✓' : '…'} ${status}${details.length ? ` · ${details.join(' · ')}` : ''}`, failed ? 'result_error' : (meta.durationMs ?? 0) >= SLOW_TOOL_MS ? 'system' : normalizedThread.result ? 'result_ok' : 'dim'),
+      line(
+        `${failed ? '✗' : normalizedThread.result ? '✓' : '…'} ${status}${details.length ? ` · ${details.join(' · ')}` : ''}`,
+        failed ? 'result_error' : (meta.durationMs ?? 0) >= SLOW_TOOL_MS ? 'system' : normalizedThread.result ? 'result_ok' : 'dim',
+      ),
     ]
   }
 
@@ -384,7 +406,10 @@ function previewTool(thread: ToolThread, activeForms?: TaskActiveForms, taskRegi
     const subtitle = formatTodoSubtitle(input)
     return [
       line(`tool TodoWrite: ${todos.length} todo${todos.length === 1 ? '' : 's'}`, 'tool'),
-      line(subtitle ?? (normalizedThread.result ? '✓ updated' : 'pending'), normalizedThread.result?.is_error ? 'result_error' : normalizedThread.result ? 'result_ok' : 'dim'),
+      line(
+        subtitle ?? (normalizedThread.result ? '✓ updated' : 'pending'),
+        normalizedThread.result?.is_error ? 'result_error' : normalizedThread.result ? 'result_ok' : 'dim',
+      ),
     ]
   }
 
@@ -394,9 +419,7 @@ function previewTool(thread: ToolThread, activeForms?: TaskActiveForms, taskRegi
     const isError = normalizedThread.result?.is_error === true
     const parsed = parseAgentResultJson(normalizedThread.result?.content)
     const resultText = extractAgentResultText(normalizedThread.result?.content)
-    const previewText = resultText
-      ? truncateLine(resultText.split('\n').find((l) => l.trim()) ?? resultText)
-      : normalizedThread.result ? 'done' : 'running…'
+    const previewText = resultText ? truncateLine(resultText.split('\n').find((l) => l.trim()) ?? resultText) : normalizedThread.result ? 'done' : 'running…'
     const stats = formatAgentStatsSummary(parsed)
     const lines: TuiTranscriptCardLine[] = [
       line(`agent ${description}${subagentType ? ` [${subagentType}]` : ''}`, 'tool'),
@@ -412,11 +435,7 @@ function previewTool(thread: ToolThread, activeForms?: TaskActiveForms, taskRegi
     return [
       line(`agent switch: ${name}`, 'tool'),
       line(
-        normalizedThread.result?.is_error
-          ? '✗ ERROR'
-          : normalizedThread.result
-            ? `✓ ${status}`
-            : `… ${status}`,
+        normalizedThread.result?.is_error ? '✗ ERROR' : normalizedThread.result ? `✓ ${status}` : `… ${status}`,
         normalizedThread.result?.is_error ? 'result_error' : normalizedThread.result ? 'result_ok' : 'dim',
       ),
     ]
@@ -443,9 +462,7 @@ function previewTool(thread: ToolThread, activeForms?: TaskActiveForms, taskRegi
       if (typeof input.new_string === 'string') addedLines = countNonBlankLines(input.new_string)
     }
 
-    const summary = toolName === 'Write'
-      ? `+${addedLines} lines`
-      : `-${removedLines} +${addedLines} lines`
+    const summary = toolName === 'Write' ? `+${addedLines} lines` : `-${removedLines} +${addedLines} lines`
 
     return [
       line(`tool ${toolName}${filePath ? `: ${filePath}` : ''}`, 'tool'),
@@ -460,9 +477,7 @@ function previewTool(thread: ToolThread, activeForms?: TaskActiveForms, taskRegi
     const filePath = typeof input.file_path === 'string' ? pathBasename(input.file_path) : ''
     const pages = typeof input.pages === 'string' && input.pages.trim() ? ` pages ${input.pages.trim()}` : ''
     const isError = normalizedThread.result?.is_error === true
-    const resultText = normalizedThread.result
-      ? isError ? 'ERROR' : readSummaryStatusText(normalizedThread)
-      : 'pending'
+    const resultText = normalizedThread.result ? (isError ? 'ERROR' : readSummaryStatusText(normalizedThread)) : 'pending'
     return [
       line(`tool Read${filePath ? `: ${filePath}` : ''}${pages}`, 'tool'),
       line(`${isError ? '✗' : normalizedThread.result ? '✓' : '…'} ${resultText}`, isError ? 'result_error' : normalizedThread.result ? 'result_ok' : 'dim'),
@@ -475,10 +490,10 @@ function previewTool(thread: ToolThread, activeForms?: TaskActiveForms, taskRegi
     const isError = normalizedThread.result?.is_error === true
     return [
       line(`tool ${toolName}: ${compactOneLine(target, 400)}`, 'tool'),
-      line(normalizedThread.result
-        ? `${isError ? '✗ ERROR' : '✓ OK'}${count > 1 ? ` · ${count} lines` : ''}`
-        : '… pending',
-      isError ? 'result_error' : normalizedThread.result ? 'result_ok' : 'dim'),
+      line(
+        normalizedThread.result ? `${isError ? '✗ ERROR' : '✓ OK'}${count > 1 ? ` · ${count} lines` : ''}` : '… pending',
+        isError ? 'result_error' : normalizedThread.result ? 'result_ok' : 'dim',
+      ),
     ]
   }
 
@@ -497,35 +512,32 @@ function previewTool(thread: ToolThread, activeForms?: TaskActiveForms, taskRegi
     const header = summary ? `${label}: ${truncateLine(summary, remaining)}` : label
     return [
       line(header, 'tool'),
-      line(
-        `${isError ? '✗' : normalizedThread.result ? '✓' : '…'} ${resultPreview}`,
-        isError ? 'result_error' : normalizedThread.result ? 'result_ok' : 'dim',
-      ),
+      line(`${isError ? '✗' : normalizedThread.result ? '✓' : '…'} ${resultPreview}`, isError ? 'result_error' : normalizedThread.result ? 'result_ok' : 'dim'),
     ]
   }
 
-  const target = typeof input.file_path === 'string'
-    ? pathBasename(input.file_path)
-    : typeof input.path === 'string'
-    ? pathBasename(input.path)
-    : typeof input.command === 'string'
-    ? input.command
-    : typeof input.pattern === 'string'
-    ? input.pattern
-    : previewJson(normalizedThread.toolUse.input)
+  const target =
+    typeof input.file_path === 'string'
+      ? pathBasename(input.file_path)
+      : typeof input.path === 'string'
+        ? pathBasename(input.path)
+        : typeof input.command === 'string'
+          ? input.command
+          : typeof input.pattern === 'string'
+            ? input.pattern
+            : previewJson(normalizedThread.toolUse.input)
 
-  const resultText = typeof normalizedThread.result?.content === 'string'
-    ? truncateLine(normalizedThread.result.content.trim())
-    : normalizedThread.result
-    ? truncateLine(extractResultText(normalizedThread.result.content)) || 'structured result'
-    : 'pending'
+  const resultText =
+    typeof normalizedThread.result?.content === 'string'
+      ? truncateLine(normalizedThread.result.content.trim())
+      : normalizedThread.result
+        ? truncateLine(extractResultText(normalizedThread.result.content)) || 'structured result'
+        : 'pending'
 
   return [
     line(`tool ${toolName}${target ? `: ${target}` : ''}`, 'tool'),
     line(
-      normalizedThread.result
-        ? `result ${normalizedThread.result.is_error ? 'error' : 'ok'}: ${resultText || 'empty'}`
-        : '… pending',
+      normalizedThread.result ? `result ${normalizedThread.result.is_error ? 'error' : 'ok'}: ${resultText || 'empty'}` : '… pending',
       normalizedThread.result?.is_error ? 'result_error' : normalizedThread.result ? 'result_ok' : 'dim',
     ),
   ]
@@ -534,8 +546,10 @@ function previewTool(thread: ToolThread, activeForms?: TaskActiveForms, taskRegi
 function mcpAppLines(block: ThreadedBlock): TuiTranscriptCardLine[] {
   if (block.type !== 'tool_thread' || !block.toolUse.mcp?.app) return []
   const app = block.toolUse.mcp.app
-  return [line(`MCP App (${app.preferredModelDisplayMode}): ${sanitizeLine(app.resourceUri)}`, 'muted'),
-    line('Open this tool in the web app for its interactive preview.', 'dim')]
+  return [
+    line(`MCP App (${app.preferredModelDisplayMode}): ${sanitizeLine(app.resourceUri)}`, 'muted'),
+    line('Open this tool in the web app for its interactive preview.', 'dim'),
+  ]
 }
 
 function toolResultProvenanceLines(block: ThreadedBlock): TuiTranscriptCardLine[] {
@@ -547,14 +561,15 @@ function toolResultProvenanceLines(block: ThreadedBlock): TuiTranscriptCardLine[
 // Most blocks have no extra rows. Keep the formatter's own array in that case.
 function withBlockExtras(block: ThreadedBlock, content: TuiTranscriptCardLine[]): TuiTranscriptCardLine[] {
   if (block.type !== 'tool_thread' && block.type !== 'claude_system') return content
-  const links = block.type === 'tool_thread'
-    ? mcpResourceLinks(block.result?.resourceLinks, Array.isArray(block.result?.content) ? block.result.content : [])
-    : mcpResourceLinks(block.payload.resource_links)
+  const links =
+    block.type === 'tool_thread'
+      ? mcpResourceLinks(block.result?.resourceLinks, Array.isArray(block.result?.content) ? block.result.content : [])
+      : mcpResourceLinks(block.payload.resource_links)
   if (block.type === 'tool_thread' && (block.toolUse.mcp?.app || block.result?.tool_result_meta?.rewritten_by_plugin === true)) {
     content = [...content, ...mcpAppLines(block), ...toolResultProvenanceLines(block)]
   }
   if (!links.length) return content
-  return [...content, ...links.map(link => line(`artifact: ${sanitizeLine(link.title || link.name)} — ${link.uri}`, 'muted'))]
+  return [...content, ...links.map((link) => line(`artifact: ${sanitizeLine(link.title || link.name)} — ${link.uri}`, 'muted'))]
 }
 
 function formatBlock(block: ThreadedBlock, activeForms?: TaskActiveForms, taskRegistry?: TaskRegistry): TuiTranscriptCardLine[] {
@@ -571,19 +586,16 @@ function formatBlockContent(block: ThreadedBlock, activeForms?: TaskActiveForms,
       if (block.subagentActivity) return [subagentLine(block)]
       const protocolLines = textLinesForProtocolAwareBlock(block.text, false)
       if (protocolLines) return protocolLines
-      return block.text.trim()
-        ? compactLines(readableContextText(block.text).trim()).map((entry) => line(entry))
-        : []
+      return block.text.trim() ? compactLines(readableContextText(block.text).trim()).map((entry) => line(entry)) : []
     }
     case 'thinking':
       if (!hasReasoningContent(block)) return []
       // An empty thinking block carries no information — emitting a bare
       // "thinking" placeholder just painted noise rows (Stream view especially).
       // The expanded formatter already returns [] for this case.
-      if (block.reasoning) return [line(reasoningLabel(block), 'thinking'), ...(block.thinking.trim() ? [line(truncateLine(latestReasoningSummary(block.thinking)), 'dim')] : [])]
-      return block.thinking.trim()
-        ? [line(`thinking: ${truncateLine(block.thinking.trim().split('\n')[0])}`, 'thinking')]
-        : []
+      if (block.reasoning)
+        return [line(reasoningLabel(block), 'thinking'), ...(block.thinking.trim() ? [line(truncateLine(latestReasoningSummary(block.thinking)), 'dim')] : [])]
+      return block.thinking.trim() ? [line(`thinking: ${truncateLine(block.thinking.trim().split('\n')[0])}`, 'thinking')] : []
     case 'tool_thread':
       if (block.toolUse.pluginCard) return pluginToolCardLines(block, false)
       return withDraftCardLine(previewTool(block, activeForms, taskRegistry), block)
@@ -603,33 +615,42 @@ function formatBlockContent(block: ThreadedBlock, activeForms?: TaskActiveForms,
     // rather than cut to its first line.
     case 'local_command_stdout':
       return block.stdout.trim()
-        ? sanitizeLine(block.stdout).trim().split('\n').map((l) => line(truncateLine(l.trimEnd()), 'dim'))
+        ? sanitizeLine(block.stdout)
+            .trim()
+            .split('\n')
+            .map((l) => line(truncateLine(l.trimEnd()), 'dim'))
         : [line('❯', 'dim')]
     case 'bash_input':
       return [line(`! ${truncateLine(block.command)}`, 'tool')]
     case 'bash_output': {
       const output = (block.stdout || block.stderr).trim()
       return output
-        ? sanitizeLine(output).split('\n').map((l) => line(truncateLine(l.trimEnd()), 'dim'))
+        ? sanitizeLine(output)
+            .split('\n')
+            .map((l) => line(truncateLine(l.trimEnd()), 'dim'))
         : [line('(no output)', 'dim')]
     }
     case 'claude_system': {
-      { const pluginCard = (block.payload as { pluginCard?: PluginToolCard }).pluginCard; if (pluginCard) return pluginSystemCardLines(pluginCard, false) }
+      {
+        const pluginCard = (block.payload as { pluginCard?: PluginToolCard }).pluginCard
+        if (pluginCard) return pluginSystemCardLines(pluginCard, false)
+      }
       const subagentType = typeof block.payload.subagent_type === 'string' ? block.payload.subagent_type : ''
       const subagentPrefix = subagentType ? `[${subagentType}] ` : ''
       const errorCode = typeof block.payload.error === 'string' ? block.payload.error : ''
       if (errorCode) {
         const apiStatus = typeof block.payload.api_error_status === 'number' ? block.payload.api_error_status : null
-        const label = errorCode === 'model_not_found'
-          ? 'model not available'
-          : errorCode.replace(/_/g, ' ')
+        const label = errorCode === 'model_not_found' ? 'model not available' : errorCode.replace(/_/g, ' ')
         const suffix = apiStatus != null ? ` (HTTP ${apiStatus})` : ''
         return [line(`● ${label}${suffix}`, 'result_error')]
       }
       if (block.subtype === 'task_started' || block.subtype === 'task_progress' || block.subtype === 'task_updated' || block.subtype === 'task_notification') {
-        const text = typeof block.payload.summary === 'string' ? block.payload.summary
-          : typeof block.payload.description === 'string' ? block.payload.description
-          : 'task running'
+        const text =
+          typeof block.payload.summary === 'string'
+            ? block.payload.summary
+            : typeof block.payload.description === 'string'
+              ? block.payload.description
+              : 'task running'
         const taskEndCause = claudeTaskEndCause(block.payload)
         // Leads rather than trails, so truncating a long summary cannot cut it.
         const cause = taskEndCause ? `stopped (${taskEndCause}) · ` : ''
@@ -642,8 +663,12 @@ function formatBlockContent(block: ThreadedBlock, activeForms?: TaskActiveForms,
       }
       if (block.subtype === 'hook_progress') {
         const name = typeof block.payload.hook_name === 'string' ? block.payload.hook_name : 'hook'
-        const output = typeof block.payload.output === 'string' && block.payload.output ? block.payload.output
-          : typeof block.payload.stdout === 'string' ? block.payload.stdout : ''
+        const output =
+          typeof block.payload.output === 'string' && block.payload.output
+            ? block.payload.output
+            : typeof block.payload.stdout === 'string'
+              ? block.payload.stdout
+              : ''
         return [line(withClaudeRuntimeSuffix(`hook ${name}${output ? ` · ${truncateLine(output)}` : ''}`, block.payload), 'system')]
       }
       if (block.subtype === 'hook_response') {
@@ -655,9 +680,12 @@ function formatBlockContent(block: ThreadedBlock, activeForms?: TaskActiveForms,
         ]
       }
       if (block.subtype === 'memory_recall') {
-        const memories = Array.isArray(block.payload.memories) ? block.payload.memories as Array<Record<string, unknown>> : []
+        const memories = Array.isArray(block.payload.memories) ? (block.payload.memories as Array<Record<string, unknown>>) : []
         const mode = typeof block.payload.mode === 'string' ? block.payload.mode : ''
-        const head = line(withClaudeRuntimeSuffix(`memory ${mode || 'recall'}: ${memories.length} file${memories.length === 1 ? '' : 's'}`, block.payload), 'system')
+        const head = line(
+          withClaudeRuntimeSuffix(`memory ${mode || 'recall'}: ${memories.length} file${memories.length === 1 ? '' : 's'}`, block.payload),
+          'system',
+        )
         const previews = memories.slice(0, 2).map((m) => {
           const path = typeof m.path === 'string' ? m.path : ''
           const scope = typeof m.scope === 'string' ? m.scope : ''
@@ -666,22 +694,31 @@ function formatBlockContent(block: ThreadedBlock, activeForms?: TaskActiveForms,
         return [head, ...previews]
       }
       if (block.subtype === 'rate_limit_event') {
-        const info = typeof block.payload.rate_limit_info === 'object' && block.payload.rate_limit_info !== null
-          ? block.payload.rate_limit_info as Record<string, unknown>
-          : null
+        const info =
+          typeof block.payload.rate_limit_info === 'object' && block.payload.rate_limit_info !== null
+            ? (block.payload.rate_limit_info as Record<string, unknown>)
+            : null
         const status = typeof info?.status === 'string' ? info.status : 'updated'
         const utilization = typeof info?.utilization === 'number' ? ` · ${Math.round(info.utilization * 100)}%` : ''
-        return [line(`rate limit ${status}${utilization}${typeof info?.overageEnabled === 'boolean' ? ` · extra usage ${info.overageEnabled ? 'enabled' : 'disabled'}` : ''}`, status === 'rejected' ? 'result_error' : 'system')]
+        return [
+          line(
+            `rate limit ${status}${utilization}${typeof info?.overageEnabled === 'boolean' ? ` · extra usage ${info.overageEnabled ? 'enabled' : 'disabled'}` : ''}`,
+            status === 'rejected' ? 'result_error' : 'system',
+          ),
+        ]
       }
       if (block.subtype === 'prompt_suggestion' && typeof block.payload.suggestion === 'string') {
         return [line(`suggestion: ${truncateLine(block.payload.suggestion)}`, 'result_ok')]
       }
       if (block.subtype === 'auth_status') {
-        const text = typeof block.payload.error === 'string'
-          ? block.payload.error
-          : typeof block.payload.content === 'string' && block.payload.content.trim()
-          ? block.payload.content
-          : block.payload.isAuthenticating === true ? 'authenticating' : 'auth status'
+        const text =
+          typeof block.payload.error === 'string'
+            ? block.payload.error
+            : typeof block.payload.content === 'string' && block.payload.content.trim()
+              ? block.payload.content
+              : block.payload.isAuthenticating === true
+                ? 'authenticating'
+                : 'auth status'
         return [line(`auth: ${truncateLine(text)}`, typeof block.payload.error === 'string' ? 'result_error' : 'system')]
       }
       if (block.subtype === 'permission_denied') {
@@ -738,9 +775,7 @@ function formatBlockContent(block: ThreadedBlock, activeForms?: TaskActiveForms,
 export function formatTranscriptLines(messages: ThreadedMessage[]): string[] {
   const activeForms = buildTaskActiveForms(messages)
   const lines = messages.flatMap((message) => {
-    const role = message.role === 'assistant'
-      ? getAssistantLabel(message.provider)
-      : message.role.toUpperCase()
+    const role = message.role === 'assistant' ? getAssistantLabel(message.provider) : message.role.toUpperCase()
     const header = `${role}${message.timestamp ? ` ${formatTimestamp(message.timestamp)}` : ''}`
     const body = message.blocks.flatMap((b) => formatBlock(b, activeForms))
     return [header, ...body.map((entry) => `  ${entry.text}`), '']
@@ -785,12 +820,7 @@ function formatDayLabel(parsed: Date | null): string | undefined {
 
 const TOOL_ROW_MAX_CHARS = 400
 
-function compactPreviewLines(
-  lines: TuiTranscriptCardLine[],
-  limit: number,
-  emptyText: string,
-  emptyTone: TuiTranscriptLineTone,
-): TuiTranscriptCardLine[] {
+function compactPreviewLines(lines: TuiTranscriptCardLine[], limit: number, emptyText: string, emptyTone: TuiTranscriptLineTone): TuiTranscriptCardLine[] {
   const visible: TuiTranscriptCardLine[] = []
   let count = 0
   for (const entry of lines) {
@@ -822,7 +852,8 @@ function compactMermaidLines(lines: TuiTranscriptCardLine[]): TuiTranscriptCardL
   if (diagramIndex === -1) return compactCardLines(lines, 'balanced')
 
   const sourceIndex = lines.findIndex((entry) => entry.text === '[source: mermaid]')
-  const intro = lines.slice(0, diagramIndex)
+  const intro = lines
+    .slice(0, diagramIndex)
     .map((entry) => ({
       text: truncateLine(entry.text.trim()),
       tone: entry.tone,
@@ -832,10 +863,7 @@ function compactMermaidLines(lines: TuiTranscriptCardLine[]): TuiTranscriptCardL
 
   const diagramEnd = sourceIndex > diagramIndex ? sourceIndex : lines.length
   const diagramLineCount = Math.max(diagramEnd - diagramIndex - 1, 0)
-  return [
-    ...intro,
-    line(`Mermaid diagram · ${diagramLineCount} rendered line${diagramLineCount === 1 ? '' : 's'} · source below · e expand`, 'muted'),
-  ]
+  return [...intro, line(`Mermaid diagram · ${diagramLineCount} rendered line${diagramLineCount === 1 ? '' : 's'} · source below · e expand`, 'muted')]
 }
 
 function fmtTokens(n: number): string {
@@ -846,10 +874,7 @@ function fmtTokens(n: number): string {
 
 function formatUsageSummary(message: ThreadedMessage): string | undefined {
   if (!message.usage) return undefined
-  const parts = [
-    `${fmtTokens(message.usage.input_tokens)}↑`,
-    `${fmtTokens(message.usage.output_tokens)}↓`,
-  ]
+  const parts = [`${fmtTokens(message.usage.input_tokens)}↑`, `${fmtTokens(message.usage.output_tokens)}↓`]
   const cacheRead = message.usage.cache_read_input_tokens ?? 0
   if (cacheRead > 0) parts.push(`⚡${fmtTokens(cacheRead)}`)
   return parts.join(' ')
@@ -892,21 +917,11 @@ function analyzeCardBlocks(message: ThreadedMessage): CardBlockAnalysis {
     // A `!command` and a local slash command's output are what the user asked
     // to see — the native CLIs print them inline — so they are conversation,
     // not operational chrome folded behind `e` like the agent's own tool calls.
-    hasOperationalBlock ||= block.type === 'task_notification'
-      || block.type === 'system_reminder'
-      || block.type === 'slash_command'
-      || block.type === 'claude_system'
+    hasOperationalBlock ||=
+      block.type === 'task_notification' || block.type === 'system_reminder' || block.type === 'slash_command' || block.type === 'claude_system'
   }
 
-  const category = message.role === 'system'
-    ? 'system'
-    : hasDiff
-    ? 'diff'
-    : hasInsight
-    ? 'insight'
-    : hasOperationalBlock
-    ? 'technical'
-    : 'conversation'
+  const category = message.role === 'system' ? 'system' : hasDiff ? 'diff' : hasInsight ? 'insight' : hasOperationalBlock ? 'technical' : 'conversation'
   return { category, hasSyntheticEdit, pending }
 }
 
@@ -939,7 +954,9 @@ function canDeferTool(blocks: ThreadedBlock[]): boolean {
 // Keep the message envelope when its blocks live on a source page.
 type ToolSource = ThreadedBlock[] | Pick<ThreadedMessage, 'blocks'>
 const deferredTools = new WeakMap<TuiTranscriptCard, ToolSource>()
-function sourceBlocks(source: ToolSource) { return Array.isArray(source) ? source : source.blocks }
+function sourceBlocks(source: ToolSource) {
+  return Array.isArray(source) ? source : source.blocks
+}
 
 // The built-in formatter was selected when the card was created. A plugin
 // registered later must not change either the search result or the output.
@@ -959,14 +976,28 @@ function expandTool(card: TuiTranscriptCard) {
 }
 
 const DEFERRED_LINES: PropertyDescriptor = {
-  configurable: true, enumerable: true,
-  get(this: TuiTranscriptCard) { expandTool(this); return this.expandedLines },
-  set(this: TuiTranscriptCard, lines) { expandTool(this); this.expandedLines = lines },
+  configurable: true,
+  enumerable: true,
+  get(this: TuiTranscriptCard) {
+    expandTool(this)
+    return this.expandedLines
+  },
+  set(this: TuiTranscriptCard, lines) {
+    expandTool(this)
+    this.expandedLines = lines
+  },
 }
 const DEFERRED_CODE: PropertyDescriptor = {
-  configurable: true, enumerable: true,
-  get(this: TuiTranscriptCard) { expandTool(this); return this.codeBlocks },
-  set(this: TuiTranscriptCard, value) { expandTool(this); this.codeBlocks = value },
+  configurable: true,
+  enumerable: true,
+  get(this: TuiTranscriptCard) {
+    expandTool(this)
+    return this.codeBlocks
+  },
+  set(this: TuiTranscriptCard, value) {
+    expandTool(this)
+    this.codeBlocks = value
+  },
 }
 
 function installToolExpansion(card: WireCard, blocks: ToolSource) {
@@ -1020,10 +1051,10 @@ const toolSummaries = new WeakMap<TuiTranscriptCard, ToolSummary>()
 
 export function summarizeToolLines(lines: TuiTranscriptCardLine[]): ToolSummary {
   return {
-    header: lines.find(line => line.tone === 'tool') ?? lines[0],
+    header: lines.find((line) => line.tone === 'tool') ?? lines[0],
     singleHeader: lines[0]?.tone === 'tool' && !lines.some((line, i) => i > 0 && (line.tone === 'tool' || line.tone === 'thinking')),
-    error: lines.some(line => line.tone === 'result_error'),
-    warning: lines.some(line => line.tone === 'system'),
+    error: lines.some((line) => line.tone === 'result_error'),
+    warning: lines.some((line) => line.tone === 'system'),
   }
 }
 
@@ -1050,8 +1081,12 @@ function cacheSearchValue(card: TuiTranscriptCard, key: 'searchText' | 'searchHa
 }
 
 const DEFERRED_SEARCH_TEXT: PropertyDescriptor = {
-  get(this: TuiTranscriptCard) { return cacheSearchValue(this, 'searchText', transcriptSearchText(this)) },
-  set(this: TuiTranscriptCard, value: string) { cacheSearchValue(this, 'searchText', value) },
+  get(this: TuiTranscriptCard) {
+    return cacheSearchValue(this, 'searchText', transcriptSearchText(this))
+  },
+  set(this: TuiTranscriptCard, value: string) {
+    cacheSearchValue(this, 'searchText', value)
+  },
   enumerable: true,
   configurable: true,
 }
@@ -1060,7 +1095,9 @@ const DEFERRED_SEARCH_HAYSTACK: PropertyDescriptor = {
     // The reader owns the short-lived lowercase cache.
     return cardSearchHaystack(this.label, transcriptSearchText(this))
   },
-  set(this: TuiTranscriptCard, value: string) { cacheSearchValue(this, 'searchHaystackLower', value) },
+  set(this: TuiTranscriptCard, value: string) {
+    cacheSearchValue(this, 'searchHaystackLower', value)
+  },
   enumerable: true,
   configurable: true,
 }
@@ -1102,14 +1139,24 @@ export function withTranscriptCardPreview(card: TuiTranscriptCard, lines: TuiTra
   return deferTranscriptCardSearchText(copy as unknown as TuiTranscriptCard, blocks)
 }
 
-export function formatTranscriptCard(message: ThreadedMessage, density: TuiDensity = 'balanced', activeForms?: TaskActiveForms, taskRegistry?: TaskRegistry, durationMs?: number, deferSearchText = false): TuiTranscriptCard {
+export function formatTranscriptCard(
+  message: ThreadedMessage,
+  density: TuiDensity = 'balanced',
+  activeForms?: TaskActiveForms,
+  taskRegistry?: TaskRegistry,
+  durationMs?: number,
+  deferSearchText = false,
+): TuiTranscriptCard {
   // Older Codex snapshots encoded attachments as text. Strip those payloads
   // before formatting/searching and carry previews separately from prose.
   const images: string[] = []
-  const cleanText = (text: string): string => !text.includes('data:image/') ? text : text.replace(/(?:\[image\]\s*)?data:(image\/[a-zA-Z0-9.+-]+);base64,([A-Za-z0-9+/=]+)/g, (_match, mime: string, data: string) => {
-    images.push(`data:${mime};base64,${data.replace(/\s/g, '')}`)
-    return '[image attachment]'
-  })
+  const cleanText = (text: string): string =>
+    !text.includes('data:image/')
+      ? text
+      : text.replace(/(?:\[image\]\s*)?data:(image\/[a-zA-Z0-9.+-]+);base64,([A-Za-z0-9+/=]+)/g, (_match, mime: string, data: string) => {
+          images.push(`data:${mime};base64,${data.replace(/\s/g, '')}`)
+          return '[image attachment]'
+        })
   const collectImage = (block: unknown): void => {
     const image = inlineImageBlock(block)
     if (image?.source) images.push(`data:${image.source.media_type};base64,${image.source.data.replace(/\s/g, '')}`)
@@ -1124,9 +1171,12 @@ export function formatTranscriptCard(message: ThreadedMessage, density: TuiDensi
     let content: ContentBlock[] | undefined
     for (const [index, block] of result.content.entries()) {
       collectImage(block)
-      const next = block.type === 'tool_result' ? cleanResult(block as ToolResultBlock)
-        : block.type === 'text' && typeof block.text === 'string' && block.text.includes('data:image/')
-        ? { ...block, text: cleanText(block.text) } : block
+      const next =
+        block.type === 'tool_result'
+          ? cleanResult(block as ToolResultBlock)
+          : block.type === 'text' && typeof block.text === 'string' && block.text.includes('data:image/')
+            ? { ...block, text: cleanText(block.text) }
+            : block
       if (next !== block) (content ??= result.content.slice())[index] = next
     }
     return content ? { ...result, content } : result
@@ -1149,55 +1199,57 @@ export function formatTranscriptCard(message: ThreadedMessage, density: TuiDensi
   // SDK notifications arrive as injected user or system messages. Draw them
   // outside tool groups without creating a new user turn or prompt marker.
   if (contentKind === 'notification') message = { ...message, role: 'assistant' }
-  const baseLabel = message.role === 'assistant'
-    ? getAssistantLabel(message.provider)
-    : message.role.toUpperCase()
+  const baseLabel = message.role === 'assistant' ? getAssistantLabel(message.provider) : message.role.toUpperCase()
   const originKind = message.origin?.kind ?? ''
   const isSubagent = originKind.startsWith('subagent:')
   // Origin kind carries the spawn chain (`subagent:parent/child`); repeat the
   // arrow per nesting level for depth-2+ agents.
   const subagentDepth = isSubagent ? originKind.slice('subagent:'.length).split('/').length : 0
   const isPeerSend = message.origin?.subkind === 'peer-send-message'
-  const subagentLabel = isSubagent
-    ? `${baseLabel} ${'↪'.repeat(Math.min(Math.max(subagentDepth, 1), 3))} sub`
-    : isPeerSend ? `${baseLabel} ⇄ peer` : baseLabel
-  const taskSuffix = isSubagent && message.taskDescription
-    ? ` · task: ${truncateLine(message.taskDescription, 48)}`
-    : ''
-  const requestSuffix = message.requestId
-    ? ` · req:${message.requestId.slice(0, 10)}`
-    : ''
+  const subagentLabel = isSubagent ? `${baseLabel} ${'↪'.repeat(Math.min(Math.max(subagentDepth, 1), 3))} sub` : isPeerSend ? `${baseLabel} ⇄ peer` : baseLabel
+  const taskSuffix = isSubagent && message.taskDescription ? ` · task: ${truncateLine(message.taskDescription, 48)}` : ''
+  const requestSuffix = message.requestId ? ` · req:${message.requestId.slice(0, 10)}` : ''
   const label = `${subagentLabel}${taskSuffix}${requestSuffix}`
   const previewLines: TuiTranscriptCardLine[] = []
   for (const block of message.blocks) previewLines.push(...formatBlock(block, activeForms, taskRegistry))
   const deferTool = deferSearchText && !cleaned && canDeferTool(message.blocks)
-  const { processedLines: expandedLines, codeBlocks, hasMermaidDiagrams } = deferTool
+  const {
+    processedLines: expandedLines,
+    codeBlocks,
+    hasMermaidDiagrams,
+  } = deferTool
     ? { processedLines: [], codeBlocks: [], hasMermaidDiagrams: false }
     : extractCodeBlocksFromBlocks(message.blocks, (block) => formatBlockExpanded(block, activeForms, taskRegistry))
   if (!deferTool) attachTuiAnsiRuns(expandedLines, message.blocks)
   const parsedTimestamp = message.timestamp ? new Date(message.timestamp) : null
   const blockAnalysis = analyzeCardBlocks(message)
-  const asyncQuestions = message.blocks.some(block => block.type === 'tool_thread' && block.toolUse.input.asyncUserInput === true)
-  const subagentsOnly = message.blocks.length > 0 && message.blocks.every(block => block.type === 'text' && block.subagentActivity)
+  const asyncQuestions = message.blocks.some((block) => block.type === 'tool_thread' && block.toolUse.input.asyncUserInput === true)
+  const subagentsOnly = message.blocks.length > 0 && message.blocks.every((block) => block.type === 'text' && block.subagentActivity)
   // Drawn as plain rows: as a tool card each record would get a header of its own and be folded.
   const category = asyncQuestions || subagentsOnly || contentKind === 'notification' ? 'conversation' : blockAnalysis.category
-  const reasoningOnly = message.blocks.length > 0 && message.blocks.every(block => block.type === 'thinking' && block.reasoning)
+  const reasoningOnly = message.blocks.length > 0 && message.blocks.every((block) => block.type === 'thinking' && block.reasoning)
   const autoFold = reasoningOnly || (category !== 'conversation' && category !== 'insight')
   const previewSourceLines = previewLines
-  const collapsedLines = reasoningOnly && previewSourceLines.length === 0 ? [] : asyncQuestions ? expandedLines : hasMermaidDiagrams
-    ? compactMermaidLines(expandedLines)
-    : autoFold
-    ? compactAutoFoldLines(previewSourceLines)
-    : compactCardLines(previewSourceLines, density)
+  const collapsedLines =
+    reasoningOnly && previewSourceLines.length === 0
+      ? []
+      : asyncQuestions
+        ? expandedLines
+        : hasMermaidDiagrams
+          ? compactMermaidLines(expandedLines)
+          : autoFold
+            ? compactAutoFoldLines(previewSourceLines)
+            : compactCardLines(previewSourceLines, density)
   const compactSummary = collapsedLines.map((entry) => entry.text).join(' · ')
 
   const searchText = deferSearchText ? '' : cardSearchText(expandedLines)
   return {
     ...(deferTool ? { deferredTool: true as const } : {}),
     toolNames: toolNamesOf(message.blocks),
-    ...(message.provider === 'codex' && message.blocks.length === 1 && message.blocks[0].type === 'tool_thread'
-      ? codexCommandForCard(message.blocks[0]) : {}),
-    asyncQuestions: asyncQuestions ? message.blocks.flatMap(block => block.type === 'tool_thread' ? readAsyncQuestions(block.toolUse.input) : []) : undefined,
+    ...(message.provider === 'codex' && message.blocks.length === 1 && message.blocks[0].type === 'tool_thread' ? codexCommandForCard(message.blocks[0]) : {}),
+    asyncQuestions: asyncQuestions
+      ? message.blocks.flatMap((block) => (block.type === 'tool_thread' ? readAsyncQuestions(block.toolUse.input) : []))
+      : undefined,
     images: images.length ? [...new Set(images)] : undefined,
     key: message.uuid,
     role: message.role,
@@ -1221,16 +1273,17 @@ export function formatTranscriptCard(message: ThreadedMessage, density: TuiDensi
     searchHaystackLower: deferSearchText ? '' : cardSearchHaystack(label, searchText),
     codeBlocks: codeBlocks.length > 0 ? codeBlocks : undefined,
     editDiff: blockAnalysis.hasSyntheticEdit ? synthesizeEditDiff(message) : undefined,
-    markdownContent: !asyncQuestions && !subagentsOnly && (category === 'conversation' || category === 'insight')
-      ? extractMarkdownContent(message.blocks)
-      : undefined,
+    markdownContent:
+      !asyncQuestions && !subagentsOnly && (category === 'conversation' || category === 'insight') ? extractMarkdownContent(message.blocks) : undefined,
     hasMermaidDiagrams,
     subagentDepth: subagentDepth > 0 ? subagentDepth : undefined,
     resumeReason: message.resumeReason,
-    pending: !asyncQuestions && blockAnalysis.pending || undefined,
+    pending: (!asyncQuestions && blockAnalysis.pending) || undefined,
     fileEdits: cardFileEdits(message),
     toolTimings: cardToolTimings(message),
-    ...(subagentsOnly ? { subagents: message.blocks.flatMap(block => block.type === 'text' && block.subagentActivity ? [block.subagentActivity] : []) } : {}),
+    ...(subagentsOnly
+      ? { subagents: message.blocks.flatMap((block) => (block.type === 'text' && block.subagentActivity ? [block.subagentActivity] : [])) }
+      : {}),
   }
 }
 
@@ -1255,7 +1308,12 @@ function cardToolTimings(message: ThreadedMessage): ToolTiming[] | undefined {
  * script. Decode it and keep the command's first line, so one notice is one row.
  */
 export function tidyTaskSummary(text: string): string {
-  const decoded = text.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&')
+  const decoded = text
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&amp;/g, '&')
   const quoted = /^([\s\S]*?")([^"]*)("[^"]*)$/.exec(decoded)
   if (!quoted) return decoded.includes('\n') ? `${decoded.split('\n')[0]!.trimEnd()}…` : decoded
   const lines = quoted[2]!.split('\n')
@@ -1278,7 +1336,13 @@ function cardFileEdits(message: ThreadedMessage): FileEditStat[] | undefined {
 // turn duration. Only the collapsed conversation preview depends on density;
 // share the expanded lines/code data between variants instead of rebuilding
 // and retaining another copy of that content.
-export function reformatTranscriptCardDensity(message: ThreadedMessage, density: TuiDensity, previous: TuiTranscriptCard, activeForms?: TaskActiveForms, taskRegistry?: TaskRegistry): TuiTranscriptCard {
+export function reformatTranscriptCardDensity(
+  message: ThreadedMessage,
+  density: TuiDensity,
+  previous: TuiTranscriptCard,
+  activeForms?: TaskActiveForms,
+  taskRegistry?: TaskRegistry,
+): TuiTranscriptCard {
   if (previous.images?.length) {
     const reformatted = formatTranscriptCard(message, density, activeForms, taskRegistry)
     return { ...previous, lines: reformatted.lines, compactSummary: reformatted.compactSummary }
@@ -1311,9 +1375,9 @@ export function retimeTranscriptCard(previous: TuiTranscriptCard, durationMs?: n
 export function formatTranscriptCards(messages: ThreadedMessage[], density: TuiDensity = 'balanced'): TuiTranscriptCard[] {
   const { activeForms, taskRegistry } = buildTranscriptTaskContext(messages)
   const durations = computeTurnDurationsMs(messages)
-  return messages.map((message) => deferTranscriptCardSearchText(
-    formatTranscriptCard(message, density, activeForms, taskRegistry, durations.get(message.uuid), true), message.blocks,
-  ))
+  return messages.map((message) =>
+    deferTranscriptCardSearchText(formatTranscriptCard(message, density, activeForms, taskRegistry, durations.get(message.uuid), true), message.blocks),
+  )
 }
 
 export function formatSessionLabel(session: Session): string {
@@ -1340,14 +1404,22 @@ function formatBlockExpanded(block: ThreadedBlock, activeForms?: TaskActiveForms
   return withBlockExtras(block, formatBlockExpandedContent(block, activeForms, taskRegistry))
 }
 
-function formatBlockExpandedContent(block: ThreadedBlock, activeForms?: TaskActiveForms, taskRegistry?: TaskRegistry, builtInOnly = false): TuiTranscriptCardLine[] {
+function formatBlockExpandedContent(
+  block: ThreadedBlock,
+  activeForms?: TaskActiveForms,
+  taskRegistry?: TaskRegistry,
+  builtInOnly = false,
+): TuiTranscriptCardLine[] {
   switch (block.type) {
     case 'text': {
       if (block.subagentActivity) return [subagentLine(block)]
       const protocolLines = textLinesForProtocolAwareBlock(block.text, true)
       if (protocolLines) return protocolLines
       return block.text.trim()
-        ? sanitizeLine(readableContextText(block.text)).trim().split('\n').map((l) => line(l.trimEnd()))
+        ? sanitizeLine(readableContextText(block.text))
+            .trim()
+            .split('\n')
+            .map((l) => line(l.trimEnd()))
         : []
     }
 
@@ -1355,10 +1427,13 @@ function formatBlockExpandedContent(block: ThreadedBlock, activeForms?: TaskActi
       if (!hasReasoningContent(block)) return []
       const content = thinkingTranscriptText(block)
       if (!content) return block.reasoning ? [line(reasoningLabel(block), 'thinking')] : []
-      return [...(block.reasoning ? [line(reasoningLabel(block), 'thinking')] : []), ...content
-        .split('\n')
-        .map((ln) => line(ln.trim(), 'thinking'))
-        .filter((entry) => entry.text.length > 0)]
+      return [
+        ...(block.reasoning ? [line(reasoningLabel(block), 'thinking')] : []),
+        ...content
+          .split('\n')
+          .map((ln) => line(ln.trim(), 'thinking'))
+          .filter((entry) => entry.text.length > 0),
+      ]
     }
 
     case 'plugin_block':
@@ -1401,9 +1476,7 @@ function formatBlockExpandedContent(block: ThreadedBlock, activeForms?: TaskActi
           changes?: Array<{ path?: string; kind?: unknown; diff?: string }>
         }
         const changes = fcInput.changes ?? []
-        const result: TuiTranscriptCardLine[] = [
-          line(`tool FileChange: ${changes.length} file change${changes.length === 1 ? '' : 's'}`, 'tool'),
-        ]
+        const result: TuiTranscriptCardLine[] = [line(`tool FileChange: ${changes.length} file change${changes.length === 1 ? '' : 's'}`, 'tool')]
         for (const [idx, change] of changes.entries()) {
           const filePath = typeof change.path === 'string' && change.path.trim() ? change.path : 'unknown file'
           const kind = summarizeKind(change.kind)
@@ -1424,13 +1497,13 @@ function formatBlockExpandedContent(block: ThreadedBlock, activeForms?: TaskActi
         const header = line(`agent ${description}${subagentType ? ` [${subagentType}]` : ''}`, 'tool')
         if (!normalizedBlock.result) return [header, line('running…', 'dim')]
         const resultLines = resultText
-          ? sanitizeLine(resultText).split('\n').map((l) => l.trimEnd()).filter((l) => l.length > 0).map((l) => line(l, 'agent'))
+          ? sanitizeLine(resultText)
+              .split('\n')
+              .map((l) => l.trimEnd())
+              .filter((l) => l.length > 0)
+              .map((l) => line(l, 'agent'))
           : [line(isError ? '✗ ERROR' : '✓ done', isError ? 'result_error' : 'result_ok')]
-        return [
-          header,
-          ...resultLines,
-          ...(stats ? [line(stats, 'dim')] : []),
-        ]
+        return [header, ...resultLines, ...(stats ? [line(stats, 'dim')] : [])]
       }
 
       if (toolName === 'AgentSwitch') {
@@ -1438,7 +1511,10 @@ function formatBlockExpandedContent(block: ThreadedBlock, activeForms?: TaskActi
         const status = toolStringParam(input, ['status']) ?? (normalizedBlock.result ? 'completed' : 'pending')
         return [
           line(`agent switch: ${name}`, 'tool'),
-          line(normalizedBlock.result?.is_error ? '✗ ERROR' : `✓ ${status}`, normalizedBlock.result?.is_error ? 'result_error' : normalizedBlock.result ? 'result_ok' : 'dim'),
+          line(
+            normalizedBlock.result?.is_error ? '✗ ERROR' : `✓ ${status}`,
+            normalizedBlock.result?.is_error ? 'result_error' : normalizedBlock.result ? 'result_ok' : 'dim',
+          ),
         ]
       }
 
@@ -1453,16 +1529,24 @@ function formatBlockExpandedContent(block: ThreadedBlock, activeForms?: TaskActi
         if (!normalizedBlock.result) return [...lines, line('… running', 'dim')]
         const content = resultRawTextOf(normalizedBlock)
         const meta = parseBashResultMeta(content ?? '')
-        const output = sanitizeLine(content ?? '').split('\n')
+        const output = sanitizeLine(content ?? '')
+          .split('\n')
           .map((entry) => entry.trimEnd())
           // The exit code and duration are the status line's, not something the command printed.
           .filter((entry) => entry.length > 0 && !BASH_META_LINE.test(entry) && entry !== 'No output recorded.')
         if (isError || (meta.exitCode != null && meta.exitCode !== 0)) {
-          lines.push(line([
-            meta.exitCode != null && meta.exitCode !== 0 ? `✗ exit ${meta.exitCode}` : '✗ ERROR',
-            meta.durationMs != null ? formatDurationMs(meta.durationMs) : '',
-            output.length === 0 ? 'no output' : '',
-          ].filter(Boolean).join(' · '), 'result_error'))
+          lines.push(
+            line(
+              [
+                meta.exitCode != null && meta.exitCode !== 0 ? `✗ exit ${meta.exitCode}` : '✗ ERROR',
+                meta.durationMs != null ? formatDurationMs(meta.durationMs) : '',
+                output.length === 0 ? 'no output' : '',
+              ]
+                .filter(Boolean)
+                .join(' · '),
+              'result_error',
+            ),
+          )
         } else lines.push(line(BASH_OK_LINE, 'result_ok'))
         for (const entry of output) lines.push(changes ? { ...line(truncateLine(entry), 'muted'), belowDiff: true } : line(truncateLine(entry), 'muted'))
         return lines
@@ -1471,9 +1555,7 @@ function formatBlockExpandedContent(block: ThreadedBlock, activeForms?: TaskActi
       if (toolName === 'TodoWrite') {
         const counts = formatTodoCounts(input)
         const todos = Array.isArray(input.todos) ? input.todos : []
-        const lines: TuiTranscriptCardLine[] = [
-          line(`tool TodoWrite: ${todos.length} todo${todos.length === 1 ? '' : 's'}`, 'tool'),
-        ]
+        const lines: TuiTranscriptCardLine[] = [line(`tool TodoWrite: ${todos.length} todo${todos.length === 1 ? '' : 's'}`, 'tool')]
         if (counts) lines.push(line(counts, 'muted'))
         lines.push(...formatTodoChecklist(input))
         return lines
@@ -1483,10 +1565,7 @@ function formatBlockExpandedContent(block: ThreadedBlock, activeForms?: TaskActi
         const filePath = typeof input.file_path === 'string' ? input.file_path : ''
         const isError = normalizedBlock.result?.is_error === true
         // Diff content is handled via card.editDiff → <diff> component; only emit header + status here
-        return [
-          line(`tool ${toolName}${filePath ? `: ${filePath}` : ''}`, 'tool'),
-          line(isError ? '✗ ERROR' : '✓ OK', isError ? 'result_error' : 'result_ok'),
-        ]
+        return [line(`tool ${toolName}${filePath ? `: ${filePath}` : ''}`, 'tool'), line(isError ? '✗ ERROR' : '✓ OK', isError ? 'result_error' : 'result_ok')]
       }
 
       if (toolName === 'Read') {
@@ -1494,9 +1573,7 @@ function formatBlockExpandedContent(block: ThreadedBlock, activeForms?: TaskActi
         const pages = typeof input.pages === 'string' && input.pages.trim() ? ` pages ${input.pages.trim()}` : ''
         const isError = normalizedBlock.result?.is_error === true
         const summary = readSummaryOf(normalizedBlock)
-        const lines: TuiTranscriptCardLine[] = [
-          line(`tool Read${filePath ? `: ${filePath}` : ''}${pages}`, 'tool'),
-        ]
+        const lines: TuiTranscriptCardLine[] = [line(`tool Read${filePath ? `: ${filePath}` : ''}${pages}`, 'tool')]
         if (!normalizedBlock.result) return lines
         lines.push(line(isError ? '✗ ERROR' : `✓ ${summary ? readSummaryStatusText(normalizedBlock) : 'OK'}`, isError ? 'result_error' : 'result_ok'))
         if (summary) {
@@ -1530,7 +1607,10 @@ function formatBlockExpandedContent(block: ThreadedBlock, activeForms?: TaskActi
           if (typeof value === 'string') {
             const trimmed = value.trim()
             if (!trimmed) continue
-            const valueLines = sanitizeLine(trimmed).split('\n').map((l) => l.trimEnd()).filter((l) => l.length > 0)
+            const valueLines = sanitizeLine(trimmed)
+              .split('\n')
+              .map((l) => l.trimEnd())
+              .filter((l) => l.length > 0)
             if (valueLines.length <= 1 && (valueLines[0]?.length ?? 0) + key.length + 2 <= MAX_PREVIEW_CHARS) {
               lines.push(line(`${key}: ${valueLines[0] ?? ''}`, 'dim'))
             } else {
@@ -1556,7 +1636,9 @@ function formatBlockExpandedContent(block: ThreadedBlock, activeForms?: TaskActi
         // Result text is emitted unfiltered (no line cap, fences left in) so
         // extractCodeBlocksFromBlocks can lift fenced code into TUI code blocks.
         if (resultText) {
-          const resultLines = sanitizeLine(resultText).split('\n').map((l) => l.trimEnd())
+          const resultLines = sanitizeLine(resultText)
+            .split('\n')
+            .map((l) => l.trimEnd())
           for (const l of resultLines) {
             if (l.length === 0) continue
             lines.push(line(l, 'muted'))
@@ -1565,25 +1647,25 @@ function formatBlockExpandedContent(block: ThreadedBlock, activeForms?: TaskActi
         return lines
       }
 
-      const target = typeof input.file_path === 'string'
-        ? input.file_path
-        : typeof input.path === 'string'
-        ? input.path
-        : typeof input.command === 'string'
-        ? input.command
-        : typeof input.pattern === 'string'
-        ? input.pattern
-        : ''
+      const target =
+        typeof input.file_path === 'string'
+          ? input.file_path
+          : typeof input.path === 'string'
+            ? input.path
+            : typeof input.command === 'string'
+              ? input.command
+              : typeof input.pattern === 'string'
+                ? input.pattern
+                : ''
 
-      const toolLines: TuiTranscriptCardLine[] = [
-        line(`tool ${toolName}${target ? `: ${target}` : ''}`, 'tool'),
-      ]
+      const toolLines: TuiTranscriptCardLine[] = [line(`tool ${toolName}${target ? `: ${target}` : ''}`, 'tool')]
       const isError = normalizedBlock.result?.is_error === true
-      const content = typeof normalizedBlock.result?.content === 'string'
-        ? sanitizeLine(normalizedBlock.result.content).trim()
-        : Array.isArray(normalizedBlock.result?.content)
-        ? sanitizeLine(extractResultText(normalizedBlock.result.content)).trim() || null
-        : null
+      const content =
+        typeof normalizedBlock.result?.content === 'string'
+          ? sanitizeLine(normalizedBlock.result.content).trim()
+          : Array.isArray(normalizedBlock.result?.content)
+            ? sanitizeLine(extractResultText(normalizedBlock.result.content)).trim() || null
+            : null
 
       if (content) {
         toolLines.push(line(isError ? '✗ ERROR' : '✓ OK', isError ? 'result_error' : 'result_ok'))
@@ -1612,31 +1694,45 @@ function formatBlockExpandedContent(block: ThreadedBlock, activeForms?: TaskActi
       return [line(truncateLine(`/${block.command.replace(/^\/+/, '')} ${block.args}`.trim()), 'tool')]
     case 'local_command_stdout':
       return block.stdout.trim()
-        ? sanitizeLine(block.stdout).trim().split('\n').map((l) => line(l.trimEnd(), 'dim'))
+        ? sanitizeLine(block.stdout)
+            .trim()
+            .split('\n')
+            .map((l) => line(l.trimEnd(), 'dim'))
         : []
     case 'bash_input':
       return [line(`! ${sanitizeLine(block.command).trim()}`, 'tool')]
     case 'bash_output': {
       const lines: TuiTranscriptCardLine[] = []
       if (block.stdout.trim()) {
-        lines.push(...sanitizeLine(block.stdout).trim().split('\n').map((l) => line(l.trimEnd(), 'dim')))
+        lines.push(
+          ...sanitizeLine(block.stdout)
+            .trim()
+            .split('\n')
+            .map((l) => line(l.trimEnd(), 'dim')),
+        )
       }
       if (block.stderr.trim()) {
-        lines.push(...sanitizeLine(block.stderr).trim().split('\n').map((l) => line(l.trimEnd(), 'result_error')))
+        lines.push(
+          ...sanitizeLine(block.stderr)
+            .trim()
+            .split('\n')
+            .map((l) => line(l.trimEnd(), 'result_error')),
+        )
       }
       return lines.length > 0 ? lines : [line('(no output)', 'dim')]
     }
     case 'claude_system': {
-      { const pluginCard = (block.payload as { pluginCard?: PluginToolCard }).pluginCard; if (pluginCard) return pluginSystemCardLines(pluginCard, true) }
+      {
+        const pluginCard = (block.payload as { pluginCard?: PluginToolCard }).pluginCard
+        if (pluginCard) return pluginSystemCardLines(pluginCard, true)
+      }
       const errorCode = typeof block.payload.error === 'string' ? block.payload.error : ''
       if (errorCode) {
         const apiStatus = typeof block.payload.api_error_status === 'number' ? block.payload.api_error_status : null
-        const label = errorCode === 'model_not_found'
-          ? 'Model not available — pick a different model'
-          : errorCode.replace(/_/g, ' ')
+        const label = errorCode === 'model_not_found' ? 'Model not available — pick a different model' : errorCode.replace(/_/g, ' ')
         const lines: TuiTranscriptCardLine[] = [line(`● ${label}`, 'result_error')]
         if (apiStatus != null) lines.push(line(`  HTTP ${apiStatus}`, 'dim'))
-        const errs = Array.isArray(block.payload.errors) ? block.payload.errors as unknown[] : null
+        const errs = Array.isArray(block.payload.errors) ? (block.payload.errors as unknown[]) : null
         if (errs) {
           for (const e of errs.slice(0, 3)) {
             if (typeof e === 'string' && e.trim()) lines.push(line(`  ${truncateLine(e.trim())}`, 'dim'))
@@ -1646,24 +1742,12 @@ function formatBlockExpandedContent(block: ThreadedBlock, activeForms?: TaskActi
       }
       if (block.subtype === 'task_progress' || block.subtype === 'task_updated') {
         const p = block.payload
-        const patch = typeof p.patch === 'object' && p.patch !== null
-          ? p.patch as Record<string, unknown>
-          : null
+        const patch = typeof p.patch === 'object' && p.patch !== null ? (p.patch as Record<string, unknown>) : null
         const summary = typeof p.summary === 'string' ? p.summary : null
-        const description = typeof p.description === 'string'
-          ? p.description
-          : typeof patch?.description === 'string'
-          ? patch.description
-          : null
-        const status = typeof p.status === 'string'
-          ? p.status
-          : typeof patch?.status === 'string'
-          ? patch.status
-          : null
+        const description = typeof p.description === 'string' ? p.description : typeof patch?.description === 'string' ? patch.description : null
+        const status = typeof p.status === 'string' ? p.status : typeof patch?.status === 'string' ? patch.status : null
         const lastTool = typeof p.last_tool_name === 'string' ? p.last_tool_name : null
-        const lines: TuiTranscriptCardLine[] = [
-          line(`● ${summary ?? description ?? status ?? 'task running'}`, 'thinking'),
-        ]
+        const lines: TuiTranscriptCardLine[] = [line(`● ${summary ?? description ?? status ?? 'task running'}`, 'thinking')]
         if (status && status !== summary && status !== description) {
           lines.push(line(`  status: ${status}`, 'dim'))
         }
@@ -1684,18 +1768,17 @@ function formatBlockExpandedContent(block: ThreadedBlock, activeForms?: TaskActi
         return [...lines, ...claudeRuntimeDetailCardLines(block.payload)]
       }
       if (block.subtype === 'task_started' || block.subtype === 'task_notification') {
-        const text = typeof block.payload.summary === 'string' ? block.payload.summary
-          : typeof block.payload.description === 'string' ? block.payload.description
-          : typeof block.payload.content === 'string' ? block.payload.content
-          : 'task'
+        const text =
+          typeof block.payload.summary === 'string'
+            ? block.payload.summary
+            : typeof block.payload.description === 'string'
+              ? block.payload.description
+              : typeof block.payload.content === 'string'
+                ? block.payload.content
+                : 'task'
         const taskEndCause = claudeTaskEndCause(block.payload)
-        const status = typeof block.payload.status === 'string'
-          ? ` · ${block.payload.status}${taskEndCause ? ` (${taskEndCause})` : ''}`
-          : ''
-        return [
-          line(`● ${text}${status}`, 'thinking'),
-          ...claudeRuntimeDetailCardLines(block.payload),
-        ]
+        const status = typeof block.payload.status === 'string' ? ` · ${block.payload.status}${taskEndCause ? ` (${taskEndCause})` : ''}` : ''
+        return [line(`● ${text}${status}`, 'thinking'), ...claudeRuntimeDetailCardLines(block.payload)]
       }
       if (block.subtype === 'model_refusal_no_fallback') {
         const model = typeof block.payload.original_model === 'string' ? block.payload.original_model : 'model'
@@ -1719,15 +1802,13 @@ function formatBlockExpandedContent(block: ThreadedBlock, activeForms?: TaskActi
       if (block.subtype === 'conversation_reset') {
         const next = typeof block.payload.new_conversation_id === 'string' ? block.payload.new_conversation_id : ''
         const trigger = typeof block.payload.trigger === 'string' ? block.payload.trigger.replace(/_/g, ' ') : ''
-        return [
-          line(`conversation reset${trigger ? ` (${trigger})` : ''}`, 'system'),
-          ...(next ? [line(`  continuing as ${next}`, 'dim')] : []),
-        ]
+        return [line(`conversation reset${trigger ? ` (${trigger})` : ''}`, 'system'), ...(next ? [line(`  continuing as ${next}`, 'dim')] : [])]
       }
       if (block.subtype === 'rate_limit_event') {
-        const info = typeof block.payload.rate_limit_info === 'object' && block.payload.rate_limit_info !== null
-          ? block.payload.rate_limit_info as Record<string, unknown>
-          : null
+        const info =
+          typeof block.payload.rate_limit_info === 'object' && block.payload.rate_limit_info !== null
+            ? (block.payload.rate_limit_info as Record<string, unknown>)
+            : null
         const lines: TuiTranscriptCardLine[] = [
           line(`rate limit ${typeof info?.status === 'string' ? info.status : 'updated'}`, info?.status === 'rejected' ? 'result_error' : 'system'),
         ]
@@ -1742,9 +1823,7 @@ function formatBlockExpandedContent(block: ThreadedBlock, activeForms?: TaskActi
         return [line('prompt suggestion', 'result_ok'), line(`  ${truncateLine(block.payload.suggestion)}`, 'dim')]
       }
       if (block.subtype === 'auth_status') {
-        const output = Array.isArray(block.payload.output)
-          ? block.payload.output.filter((entry): entry is string => typeof entry === 'string')
-          : []
+        const output = Array.isArray(block.payload.output) ? block.payload.output.filter((entry): entry is string => typeof entry === 'string') : []
         const content = typeof block.payload.content === 'string' ? block.payload.content : ''
         const error = typeof block.payload.error === 'string' ? block.payload.error : ''
         return [
@@ -1765,7 +1844,7 @@ function formatBlockExpandedContent(block: ThreadedBlock, activeForms?: TaskActi
         return [line(`notice: ${block.payload.text}`, 'system')]
       }
       if (block.subtype === 'memory_recall') {
-        const memories = Array.isArray(block.payload.memories) ? block.payload.memories as Array<Record<string, unknown>> : []
+        const memories = Array.isArray(block.payload.memories) ? (block.payload.memories as Array<Record<string, unknown>>) : []
         const mode = typeof block.payload.mode === 'string' ? block.payload.mode : 'recall'
         return [
           line(`memory ${mode}: ${memories.length} file${memories.length === 1 ? '' : 's'}`, 'system'),
@@ -1789,17 +1868,12 @@ function formatBlockExpandedContent(block: ThreadedBlock, activeForms?: TaskActi
         if (status != null) lines.push(line(`  HTTP ${status}`, 'dim'))
         // A first-byte timeout retries with error_status null (SDK 0.3.261);
         // name the cause rather than showing a retry with no reason.
-        const noResponse = block.payload.no_response && typeof block.payload.no_response === 'object'
-          ? block.payload.no_response as { waited_ms?: unknown }
-          : null
+        const noResponse =
+          block.payload.no_response && typeof block.payload.no_response === 'object' ? (block.payload.no_response as { waited_ms?: unknown }) : null
         if (noResponse) {
-          lines.push(line(typeof noResponse.waited_ms === 'number'
-            ? `  no response in ${(noResponse.waited_ms / 1000).toFixed(1)}s`
-            : '  no response', 'dim'))
+          lines.push(line(typeof noResponse.waited_ms === 'number' ? `  no response in ${(noResponse.waited_ms / 1000).toFixed(1)}s` : '  no response', 'dim'))
         }
-        const err = block.payload.error && typeof block.payload.error === 'object'
-          ? block.payload.error as Record<string, unknown>
-          : null
+        const err = block.payload.error && typeof block.payload.error === 'object' ? (block.payload.error as Record<string, unknown>) : null
         if (typeof err?.message === 'string') lines.push(line(`  ${truncateLine(err.message)}`, 'dim'))
         return lines
       }
@@ -1811,7 +1885,11 @@ function formatBlockExpandedContent(block: ThreadedBlock, activeForms?: TaskActi
         const text = typeof block.payload.content === 'string' ? block.payload.content : ''
         if (!text.trim()) return [line('local command output', 'system')]
         const lines: TuiTranscriptCardLine[] = [line('local command output', 'system')]
-        for (const l of sanitizeLine(text).split('\n').map((s) => s.trimEnd()).filter((s) => s.length > 0).slice(0, MAX_BLOCK_LINES)) {
+        for (const l of sanitizeLine(text)
+          .split('\n')
+          .map((s) => s.trimEnd())
+          .filter((s) => s.length > 0)
+          .slice(0, MAX_BLOCK_LINES)) {
           lines.push(line(`  ${truncateLine(l)}`, 'dim'))
         }
         return lines
@@ -1821,17 +1899,13 @@ function formatBlockExpandedContent(block: ThreadedBlock, activeForms?: TaskActi
         const stopReason = typeof block.payload.stop_reason === 'string' ? block.payload.stop_reason : ''
         const isRefusal = stopReason === 'refusal'
         const isError = isRefusal || (resultSubtype && resultSubtype !== 'success')
-        const head = isRefusal
-          ? 'run refused'
-          : isError
-          ? `run ended: ${resultSubtype.replace(/_/g, ' ')}`
-          : 'run completed'
+        const head = isRefusal ? 'run refused' : isError ? `run ended: ${resultSubtype.replace(/_/g, ' ')}` : 'run completed'
         const lines: TuiTranscriptCardLine[] = [line(head, isError ? 'result_error' : 'result_ok')]
         if (typeof block.payload.num_turns === 'number') lines.push(line(`  ${block.payload.num_turns} turn${block.payload.num_turns === 1 ? '' : 's'}`, 'dim'))
         if (typeof block.payload.duration_ms === 'number') lines.push(line(`  ${(block.payload.duration_ms / 1000).toFixed(1)}s`, 'dim'))
         if (typeof block.payload.total_cost_usd === 'number') lines.push(line(`  $${block.payload.total_cost_usd.toFixed(4)}`, 'dim'))
         if (stopReason) lines.push(line(`  stop: ${stopReason}`, isRefusal ? 'result_error' : 'dim'))
-        const errors = Array.isArray(block.payload.errors) ? block.payload.errors as unknown[] : []
+        const errors = Array.isArray(block.payload.errors) ? (block.payload.errors as unknown[]) : []
         for (const e of errors.slice(0, 3)) {
           if (typeof e === 'string' && e.trim()) lines.push(line(`  ${truncateLine(e.trim())}`, 'result_error'))
         }
@@ -1839,10 +1913,7 @@ function formatBlockExpandedContent(block: ThreadedBlock, activeForms?: TaskActi
         if (startupFailureHint) lines.push(line(`  fix: ${truncateLine(startupFailureHint)}`, 'system'))
         return lines
       }
-      return [
-        line(withClaudeRuntimeSuffix(`system ${block.subtype}`, block.payload), 'system'),
-        ...claudeRuntimeDetailCardLines(block.payload),
-      ]
+      return [line(withClaudeRuntimeSuffix(`system ${block.subtype}`, block.payload), 'system'), ...claudeRuntimeDetailCardLines(block.payload)]
     }
     case 'image':
       return [line('image attachment', 'muted')]
@@ -1856,9 +1927,7 @@ export function formatMessageExpanded(messages: ThreadedMessage[], messageUuid: 
   if (!message) return []
   const activeForms = buildTaskActiveForms(messages)
   const taskRegistry = buildTaskRegistry(messages)
-  return message.blocks
-    .flatMap((b) => formatBlockExpanded(b, activeForms, taskRegistry))
-    .filter((ln) => ln.text.trim().length > 0)
+  return message.blocks.flatMap((b) => formatBlockExpanded(b, activeForms, taskRegistry)).filter((ln) => ln.text.trim().length > 0)
 }
 
 /**
@@ -1870,16 +1939,14 @@ export function formatMessageExpanded(messages: ThreadedMessage[], messageUuid: 
 export function formatTranscriptExpandedText(messages: ThreadedMessage[]): string {
   const activeForms = buildTaskActiveForms(messages)
   const taskRegistry = buildTaskRegistry(messages)
-  return messages.map((message) => {
-    const role = message.role === 'assistant'
-      ? getAssistantLabel(message.provider)
-      : message.role.toUpperCase()
-    const header = `── ${role}${message.timestamp ? ` · ${message.timestamp}` : ''}`
-    const body = message.blocks
-      .flatMap((b) => formatBlockExpanded(b, activeForms, taskRegistry))
-      .map((ln) => ln.text)
-    return [header, ...body, ''].join('\n')
-  }).join('\n')
+  return messages
+    .map((message) => {
+      const role = message.role === 'assistant' ? getAssistantLabel(message.provider) : message.role.toUpperCase()
+      const header = `── ${role}${message.timestamp ? ` · ${message.timestamp}` : ''}`
+      const body = message.blocks.flatMap((b) => formatBlockExpanded(b, activeForms, taskRegistry)).map((ln) => ln.text)
+      return [header, ...body, ''].join('\n')
+    })
+    .join('\n')
 }
 
 export function formatSessionMeta(session: Session, info: SessionInfo | null): string[] {
@@ -1888,12 +1955,7 @@ export function formatSessionMeta(session: Session, info: SessionInfo | null): s
   const model = info?.currentModel ?? 'unknown'
   const tag = info?.tag ?? session.tag ?? 'none'
 
-  return [
-    truncateLine(title),
-    truncateLine(`project: ${project}`),
-    truncateLine(`model: ${model}`),
-    truncateLine(`tag: ${tag}`),
-  ]
+  return [truncateLine(title), truncateLine(`project: ${project}`), truncateLine(`model: ${model}`), truncateLine(`tag: ${tag}`)]
 }
 
 function codexCommandForCard(block: ToolThread): Pick<TuiTranscriptCard, 'commandText' | 'commandActions'> {
@@ -1901,9 +1963,10 @@ function codexCommandForCard(block: ToolThread): Pick<TuiTranscriptCard, 'comman
   const { command, commandActions } = toolInputRecord(block)
   return {
     commandText: typeof command === 'string' ? sanitizeLine(command).replace(/\n/g, ' ').trim() : undefined,
-    commandActions: Array.isArray(commandActions)
-      && commandActions.every(action => action && typeof action === 'object' && typeof action.type === 'string')
-      ? commandActions : undefined,
+    commandActions:
+      Array.isArray(commandActions) && commandActions.every((action) => action && typeof action === 'object' && typeof action.type === 'string')
+        ? commandActions
+        : undefined,
   }
 }
 
@@ -1929,16 +1992,24 @@ function withDraftCardLine(lines: TuiTranscriptCardLine[], block: Extract<Thread
 function pluginSystemCardLines(card: PluginToolCard, expanded: boolean): TuiTranscriptCardLine[] {
   const bodyTone: TuiTranscriptLineTone = card.tone === 'error' ? 'result_error' : card.tone === 'success' ? 'result_ok' : 'dim'
   const source = expanded && card.blocks?.length ? cardBlockLines(card.blocks) : card.lines
-  return [line(truncateLine(sanitizeLine(card.title)), 'system'), ...(expanded ? source : card.lines.slice(0, 1)).map(text => line(truncateLine(sanitizeLine(text)), bodyTone))]
+  return [
+    line(truncateLine(sanitizeLine(card.title)), 'system'),
+    ...(expanded ? source : card.lines.slice(0, 1)).map((text) => line(truncateLine(sanitizeLine(text)), bodyTone)),
+  ]
 }
 
 function pluginToolCardLines(block: Extract<ThreadedBlock, { type: 'tool_thread' }>, expanded: boolean): TuiTranscriptCardLine[] {
   const card = block.toolUse.pluginCard!
   const bodyTone: TuiTranscriptLineTone = card.tone === 'error' ? 'result_error' : card.tone === 'success' ? 'result_ok' : 'dim'
   const source = expanded && card.blocks?.length ? cardBlockLines(card.blocks) : card.lines
-  const body = (expanded ? source : card.lines.slice(0, 1)).map(text => line(truncateLine(sanitizeLine(text)), bodyTone))
+  const body = (expanded ? source : card.lines.slice(0, 1)).map((text) => line(truncateLine(sanitizeLine(text)), bodyTone))
   const failed = block.result?.is_error ? [line('tool call failed', 'result_error')] : []
-  const raw = expanded && block.result ? (resultRawTextOf(block) ?? '').split('\n').slice(0, 100)
-    .map(text => line(truncateLine(sanitizeLine(text)), bodyTone)) : []
+  const raw =
+    expanded && block.result
+      ? (resultRawTextOf(block) ?? '')
+          .split('\n')
+          .slice(0, 100)
+          .map((text) => line(truncateLine(sanitizeLine(text)), bodyTone))
+      : []
   return [line(`tool ${truncateLine(card.title)}`, 'tool'), ...body, ...failed, ...raw]
 }

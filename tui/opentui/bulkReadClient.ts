@@ -13,7 +13,11 @@ export const BULK_READ_HELPER = 'BRUMBY_TUI_BULK_READ_HELPER'
 
 type Child = { send(value: BulkReadRequest): void; kill(): void; unref(): void }
 type Options = {
-  env: NodeJS.ProcessEnv; stdin: 'ignore'; stdout: 'ignore'; stderr: 'ignore'; serialization: 'advanced'
+  env: NodeJS.ProcessEnv
+  stdin: 'ignore'
+  stdout: 'ignore'
+  stderr: 'ignore'
+  serialization: 'advanced'
   ipc: (reply: BulkReadReply) => void
   onExit: () => void
 }
@@ -32,14 +36,23 @@ function command(): string[] {
  */
 const PASS_ENV = { BUN_JSC_miniVMHeapGrowthFactor: '2', BUN_JSC_numberOfGCMarkers: '4' }
 
-const queue = createBulkReadQueue<HelperJob>(({ reply, exit }) => {
-  const child = runtime!.spawn(command(), {
-    env: { ...process.env, ...PASS_ENV, [BULK_READ_HELPER]: '1' }, stdin: 'ignore', stdout: 'ignore', stderr: 'ignore', serialization: 'advanced',
-    ipc: reply, onExit: exit,
-  })
-  child.unref()
-  return { send: request => child.send(request), stop: () => child.kill() }
-}, ({ name, input }) => name === 'prepare' ? input.session.sessionId : name === 'thumbnail' || name === 'clipboard' ? undefined : (input as { sessionId?: string }).sessionId)
+const queue = createBulkReadQueue<HelperJob>(
+  ({ reply, exit }) => {
+    const child = runtime!.spawn(command(), {
+      env: { ...process.env, ...PASS_ENV, [BULK_READ_HELPER]: '1' },
+      stdin: 'ignore',
+      stdout: 'ignore',
+      stderr: 'ignore',
+      serialization: 'advanced',
+      ipc: reply,
+      onExit: exit,
+    })
+    child.unref()
+    return { send: (request) => child.send(request), stop: () => child.kill() }
+  },
+  ({ name, input }) =>
+    name === 'prepare' ? input.session.sessionId : name === 'thumbnail' || name === 'clipboard' ? undefined : (input as { sessionId?: string }).sessionId,
+)
 
 const available = Boolean(runtime) && process.env.BRUMBY_TUI_BULK_READS !== '0' && process.env[BULK_READ_HELPER] !== '1'
 export function installBulkReadHelper(): void {

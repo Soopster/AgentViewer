@@ -36,9 +36,10 @@ export function commandHooksFilePath(): string {
 }
 
 export function parseCommandHooks(value: unknown): CoordinatorCommandHook[] {
-  const list = value && typeof value === 'object' && Array.isArray((value as Record<string, unknown>).commands)
-    ? (value as Record<string, unknown>).commands as unknown[]
-    : []
+  const list =
+    value && typeof value === 'object' && Array.isArray((value as Record<string, unknown>).commands)
+      ? ((value as Record<string, unknown>).commands as unknown[])
+      : []
   const hooks: CoordinatorCommandHook[] = []
   for (const entry of list) {
     if (!entry || typeof entry !== 'object') continue
@@ -70,7 +71,12 @@ export function commandHookMatches(hook: CoordinatorCommandHook, payload: Coordi
  * Run one hook to completion or its timeout. Resolves either way: a hook is an
  * observer, and a broken one must never reach Coordinator correctness.
  */
-export function runCommandHook(hook: CoordinatorCommandHook, payload: CoordinatorHookPayload, repoRoot: string, timeoutMs = COMMAND_HOOK_TIMEOUT_MS): Promise<void> {
+export function runCommandHook(
+  hook: CoordinatorCommandHook,
+  payload: CoordinatorHookPayload,
+  repoRoot: string,
+  timeoutMs = COMMAND_HOOK_TIMEOUT_MS,
+): Promise<void> {
   return new Promise((resolve) => {
     let child
     try {
@@ -91,7 +97,10 @@ export function runCommandHook(hook: CoordinatorCommandHook, payload: Coordinato
       return
     }
     const timer = setTimeout(() => killProcessTree(child, 'SIGKILL'), timeoutMs)
-    const done = () => { clearTimeout(timer); resolve() }
+    const done = () => {
+      clearTimeout(timer)
+      resolve()
+    }
     child.on('error', done)
     child.on('exit', done)
     // A hook that never reads stdin closes the pipe; that is not a failure.
@@ -101,6 +110,6 @@ export function runCommandHook(hook: CoordinatorCommandHook, payload: Coordinato
 }
 
 export async function dispatchCommandHooks(payload: CoordinatorHookPayload, repoRoot: string, hooks?: CoordinatorCommandHook[]): Promise<void> {
-  const matching = (hooks ?? await readCommandHooks()).filter((hook) => commandHookMatches(hook, payload, repoRoot))
+  const matching = (hooks ?? (await readCommandHooks())).filter((hook) => commandHookMatches(hook, payload, repoRoot))
   await Promise.all(matching.map((hook) => runCommandHook(hook, payload, repoRoot)))
 }

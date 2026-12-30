@@ -3,8 +3,13 @@ import { existsSync, readFileSync } from 'node:fs'
 import { build } from 'esbuild'
 import { chromium } from 'playwright-core'
 
-const { outputFiles: [script] } = await build({
-  stdin: { resolveDir: process.cwd(), loader: 'tsx', contents: `
+const {
+  outputFiles: [script],
+} = await build({
+  stdin: {
+    resolveDir: process.cwd(),
+    loader: 'tsx',
+    contents: `
     import { useState } from 'react'
     import { createRoot } from 'react-dom/client'
     import { ApplicationPluginHost } from './components/shell/ApplicationPluginHost'
@@ -44,23 +49,37 @@ const { outputFiles: [script] } = await build({
       </>
     }
     createRoot(document.getElementById('root')).render(<Fixture />)
-  ` },
-  bundle: true, write: false, outfile: 'fixture.js', format: 'esm', platform: 'browser', jsx: 'automatic',
-  define: { 'process.env': JSON.stringify({ NODE_ENV: 'production' }), 'process.browser': 'true' }, loader: { '.wasm': 'dataurl', '.css': 'empty' },
+  `,
+  },
+  bundle: true,
+  write: false,
+  outfile: 'fixture.js',
+  format: 'esm',
+  platform: 'browser',
+  jsx: 'automatic',
+  define: { 'process.env': JSON.stringify({ NODE_ENV: 'production' }), 'process.browser': 'true' },
+  loader: { '.wasm': 'dataurl', '.css': 'empty' },
 })
 const style = readFileSync('app/globals.css', 'utf8').replace(/^@import[^;]+;/gm, '')
 const chrome = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
-const browser = await chromium.launch({ headless: true, executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE ?? (existsSync(chrome) ? chrome : undefined) })
+const browser = await chromium.launch({
+  headless: true,
+  executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE ?? (existsSync(chrome) ? chrome : undefined),
+})
 try {
   const page = await browser.newPage({ viewport: { width: 840, height: 640 } })
   page.setDefaultTimeout(8_000)
   const errors = []
-  page.on('pageerror', error => { errors.push(error.message); console.error(error.stack ?? error.message) })
+  page.on('pageerror', (error) => {
+    errors.push(error.message)
+    console.error(error.stack ?? error.message)
+  })
   let pet = null
   let reads = 0
-  await page.route('https://tamagotchi.test/**', async route => {
+  await page.route('https://tamagotchi.test/**', async (route) => {
     const pathname = new URL(route.request().url()).pathname
-    if (pathname === '/') return route.fulfill({ contentType: 'text/html', body: `<style>${style}</style><div id="root"></div><script type="module" src="/fixture.js"></script>` })
+    if (pathname === '/')
+      return route.fulfill({ contentType: 'text/html', body: `<style>${style}</style><div id="root"></div><script type="module" src="/fixture.js"></script>` })
     if (pathname === '/fixture.js') return route.fulfill({ contentType: 'text/javascript', body: script.text })
     if (pathname === '/api/sessions/running') return route.fulfill({ json: { running: [{ provider: 'codex', sessionId: 'fixture' }] } })
     if (pathname !== '/api/tamagotchi') return route.fulfill({ json: {} })
@@ -72,11 +91,15 @@ try {
       if (action === 'hatch') pet = { profileSeed: 94 << 8, hatchedAt: at, xp: 0, nextFeedAt: 0, nextPlayAt: 0, lastReaction: { kind: 'hatch', at } }
       else if (action === 'pat') pet = { ...pet, lastPatAt: at }
       else if (action === 'mute' || action === 'unmute') pet = { ...pet, muted: action === 'mute' }
-      else pet = {
-        ...pet, xp: pet.xp + 2, [action === 'feed' ? 'nextFeedAt' : 'nextPlayAt']: at + 300_000, lastReaction: { kind: action, at },
-        traits: { company: 2, curiosity: 1, craft: 1, grit: 0, bond: (pet.traits?.bond ?? 0) + 1 },
-        lastCheck: { kind: 'pass', check: 'test', at },
-      }
+      else
+        pet = {
+          ...pet,
+          xp: pet.xp + 2,
+          [action === 'feed' ? 'nextFeedAt' : 'nextPlayAt']: at + 300_000,
+          lastReaction: { kind: action, at },
+          traits: { company: 2, curiosity: 1, craft: 1, grit: 0, bond: (pet.traits?.bond ?? 0) + 1 },
+          lastCheck: { kind: 'pass', check: 'test', at },
+        }
     }
     return route.fulfill({ json: { pet } })
   })
@@ -90,8 +113,7 @@ try {
     const petBox = await footerPet.boundingBox()
     const branchBox = await branch.boundingBox()
     assert(petBox && branchBox)
-    assert(petBox.x >= branchBox.x + branchBox.width || petBox.y >= branchBox.y + branchBox.height,
-      `the companion takes its own space at ${width}px`)
+    assert(petBox.x >= branchBox.x + branchBox.width || petBox.y >= branchBox.y + branchBox.height, `the companion takes its own space at ${width}px`)
     assert(petBox.x + petBox.width <= width, `the companion fits the ${width}px viewport`)
     await branch.click()
   }
@@ -124,7 +146,7 @@ try {
   await dialog.getByRole('button', { name: 'Back to care' }).click()
   const sprite = dialog.locator('pre')
   const frame = await sprite.textContent()
-  await page.waitForFunction(previous => document.querySelector('[role="dialog"] pre').textContent !== previous, frame)
+  await page.waitForFunction((previous) => document.querySelector('[role="dialog"] pre').textContent !== previous, frame)
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.waitForFunction(() => document.querySelector('[role="dialog"] pre').dataset.frame === '0')
   await page.waitForTimeout(850)

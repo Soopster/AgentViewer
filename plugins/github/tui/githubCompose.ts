@@ -4,11 +4,7 @@
 
 export type ComposeKey = { name: string; ctrl: boolean; shift: boolean; meta?: boolean; sequence: string }
 
-export type ComposeResult =
-  | { kind: 'edit'; value: string }
-  | { kind: 'submit' }
-  | { kind: 'cancel' }
-  | { kind: 'ignore' }
+export type ComposeResult = { kind: 'edit'; value: string } | { kind: 'submit' } | { kind: 'cancel' } | { kind: 'ignore' }
 
 const MAX_LENGTH = 20_000
 
@@ -16,7 +12,10 @@ const MAX_LENGTH = 20_000
 function printable(sequence: string): string | null {
   if (!sequence) return null
   // eslint-disable-next-line no-control-regex
-  const cleaned = sequence.replace(/\u001b\[200~|\u001b\[201~/g, '').replace(/\r\n?/g, '\n').replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, '')
+  const cleaned = sequence
+    .replace(/\u001b\[200~|\u001b\[201~/g, '')
+    .replace(/\r\n?/g, '\n')
+    .replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, '')
   return cleaned.length > 0 ? cleaned : null
 }
 
@@ -44,7 +43,10 @@ export function applyComposeKey(value: string, key: ComposeKey): ComposeResult {
 export function composeView(value: string, width: number, rows: number): string[] {
   const lines: string[] = []
   for (const line of `${value}▏`.split('\n')) {
-    if (line.length <= width) { lines.push(line); continue }
+    if (line.length <= width) {
+      lines.push(line)
+      continue
+    }
     for (let at = 0; at < line.length; at += width) lines.push(line.slice(at, at + width))
   }
   return lines.slice(-rows)

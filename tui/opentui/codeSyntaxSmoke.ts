@@ -14,21 +14,34 @@ registerExtraTreeSitterParsers()
 const style = buildSyntaxStyle(theme, { resourceContext: new ResourceContext({ objectCapacity: 1024, renderCellsMax: 65536 }) })
 const colour = (scope: string) => rgbToHex(style.getStyle(scope)!.fg!)
 const card = (tool: string, output: string[]): TuiTranscriptCard => {
-  const lines: TuiTranscriptCardLine[] = [{ text: tool, tone: 'tool' }, ...output.map(text => ({ text, tone: 'result_ok' as const }))]
-  return { key: tool, role: 'assistant', label: 'x', category: 'technical', autoFold: true, compactSummary: '', lines, expandedLines: lines, searchText: '', searchHaystackLower: '' }
+  const lines: TuiTranscriptCardLine[] = [{ text: tool, tone: 'tool' }, ...output.map((text) => ({ text, tone: 'result_ok' as const }))]
+  return {
+    key: tool,
+    role: 'assistant',
+    label: 'x',
+    category: 'technical',
+    autoFold: true,
+    compactSummary: '',
+    lines,
+    expandedLines: lines,
+    searchText: '',
+    searchHaystackLower: '',
+  }
 }
 async function settled(owner: TuiTranscriptCard, draw: () => unknown) {
   draw()
-  for (let i = 0; i < 200 && !codeSyntaxVersion(owner); i++) await new Promise(resolve => setTimeout(resolve, 20))
+  for (let i = 0; i < 200 && !codeSyntaxVersion(owner); i++) await new Promise((resolve) => setTimeout(resolve, 20))
   assert.equal(codeSyntaxVersion(owner), 1, `${owner.key}: one parse, one redraw`)
 }
 const coloursOf = (held: TuiTranscriptCard, row: number) => highlightToolOutput(held, held.expandedLines[row + 1]!, theme, style)!
-const at = (segments: ReturnType<typeof coloursOf>, word: string) => segments.find(segment => segment.text.includes(word))?.fg
+const at = (segments: ReturnType<typeof coloursOf>, word: string) => segments.find((segment) => segment.text.includes(word))?.fg
 
 // Two equal lines, one of them inside a template string. A line drawn from a copy still finds its text.
 const read = card('tool Read: a.ts', ['1→const x = 1', '1→const y = `', '1→const x = 1', '1→`'])
 let told = 0
-const stop = subscribeCodeSyntax(() => { told += 1 })
+const stop = subscribeCodeSyntax(() => {
+  told += 1
+})
 await settled(read, () => coloursOf(read, 0))
 stop()
 assert.equal(told, 1)
@@ -36,11 +49,17 @@ assert.equal(at(coloursOf(read, 0), 'const'), colour('keyword'))
 assert.equal(at(coloursOf(read, 2), 'const'), colour('string'), 'equal lines are told apart')
 assert.equal(coloursOf(read, 0)[0]!.text, '1→')
 assert.equal(at(highlightToolOutput(read, { text: '1→const x = 1', tone: 'muted' }, theme, style)!, 'const'), colour('keyword'))
-for (let row = 0; row < 4; row++) assert.equal(coloursOf(read, row).map(segment => segment.text).join(''), read.expandedLines[row + 1]!.text)
+for (let row = 0; row < 4; row++)
+  assert.equal(
+    coloursOf(read, row)
+      .map((segment) => segment.text)
+      .join(''),
+    read.expandedLines[row + 1]!.text,
+  )
 
 // A comment left open in one hit does not colour the next, and every hit has its own language.
 const search = card('tool Grep: x', ['a.ts:1:/* open', 'b.ts:2:const b = 1', 'c.yaml:3:key: "value"', 'no hit here'])
-assert.equal(codeSyntaxVersion(search), 0, 'a card is not told of another card\'s parse')
+assert.equal(codeSyntaxVersion(search), 0, "a card is not told of another card's parse")
 await settled(search, () => coloursOf(search, 0))
 assert.equal(at(coloursOf(search, 0), 'open'), colour('comment'))
 assert.equal(at(coloursOf(search, 1), 'const'), colour('keyword'))
@@ -55,10 +74,16 @@ assert.equal(at(coloursOf(build, 1), 'two'), colour('string'), 'a block spanning
 assert.equal(at(coloursOf(build, 3), 'return'), colour('keyword.return') ?? colour('keyword'))
 
 // A diff: the removed line closes the string on the old side only, and the next hunk starts clean.
-const rows = ([
-  ['hunk', '@@'], ['context', 'const a = `', 1, 1], ['deletion', '`', 2], ['context', 'const b = 1', 3, 2],
-  ['hunk', '@@'], ['addition', 'const c = 2', undefined, 9],
-] as const).map(([tone, text, oldLine, newLine], index): TuiPierreDiffRow => ({ key: String(index), tone, text, oldLine, newLine, filePath: 'a.ts' }))
+const rows = (
+  [
+    ['hunk', '@@'],
+    ['context', 'const a = `', 1, 1],
+    ['deletion', '`', 2],
+    ['context', 'const b = 1', 3, 2],
+    ['hunk', '@@'],
+    ['addition', 'const c = 2', undefined, 9],
+  ] as const
+).map(([tone, text, oldLine, newLine], index): TuiPierreDiffRow => ({ key: String(index), tone, text, oldLine, newLine, filePath: 'a.ts' }))
 const view: TuiPierreDiffView = { rows, splitRows: [] }
 const diff = { ...card('diff', []), category: 'diff' as const }
 const side = (which: 'old' | 'new', line: number, text: string) => highlightDiffCode(diff, view, text, { path: 'a.ts', side: which, line }, theme, style)!
@@ -69,7 +94,10 @@ assert.equal(at(side('new', 9, 'const c = 2'), 'const'), colour('keyword'), 'hun
 assert.equal(highlightDiffCode(diff, view, 'x', { path: 'photo.png', side: 'new', line: 1 }, theme, style), null)
 
 // Drawing a row costs that row, however long the file: 40 rows of 20,000 lines, ten times over.
-const long = card('tool Read: long.ts', Array.from({ length: 20_000 }, (_, row) => `${row + 1}→export const value${row} = "text ${row}" // note`))
+const long = card(
+  'tool Read: long.ts',
+  Array.from({ length: 20_000 }, (_, row) => `${row + 1}→export const value${row} = "text ${row}" // note`),
+)
 await settled(long, () => coloursOf(long, 0))
 const start = performance.now()
 for (let pass = 0; pass < 10; pass++) for (let row = 0; row < 40; row++) coloursOf(long, row * 400)

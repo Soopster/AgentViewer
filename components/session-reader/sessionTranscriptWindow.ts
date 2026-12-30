@@ -22,20 +22,18 @@ export function emptySessionTranscript(): SessionTranscriptWindow {
 
 function keepUnchanged(previous: SessionMessage[], incoming: SessionMessage[]): SessionMessage[] {
   if (!previous.length) return incoming
-  const shown = new Map(previous.map(message => [sessionMessageWindowKey(message), message]))
-  return incoming.map(message => {
+  const shown = new Map(previous.map((message) => [sessionMessageWindowKey(message), message]))
+  return incoming.map((message) => {
     const prior = shown.get(sessionMessageWindowKey(message))
     return prior && sessionMessageWindowSignature(prior) === sessionMessageWindowSignature(message) ? prior : message
   })
 }
 
-export function applySessionTranscriptWindow(
-  previous: SessionTranscriptWindow, payload: MessageStreamPayload, session: Session,
-): SessionTranscriptWindow {
+export function applySessionTranscriptWindow(previous: SessionTranscriptWindow, payload: MessageStreamPayload, session: Session): SessionTranscriptWindow {
   if (payload.sessionId && payload.sessionId !== session.sessionId) return previous
   if (payload.provider && payload.provider !== (session.provider ?? 'claude')) return previous
   const incoming = Array.isArray(payload.messages)
-    ? payload.messages.map(message => message.providerInstanceId ? message : { ...message, providerInstanceId: session.providerInstanceId })
+    ? payload.messages.map((message) => (message.providerInstanceId ? message : { ...message, providerInstanceId: session.providerInstanceId }))
     : []
   const offset = numericOffset(payload.offset, Math.max(0, previous.count - incoming.length))
   const nextOffset = offset + incoming.length
@@ -44,17 +42,15 @@ export function applySessionTranscriptWindow(
   const externalWriter = session.provider === 'codex' ? payload.externalWriter === true : previous.externalWriter
   let next: SessionTranscriptWindow
   if (!incoming.length) {
-    next = replace
-      ? { messages: [], count: total, fullTranscript: false, externalWriter }
-      : { ...previous, externalWriter }
+    next = replace ? { messages: [], count: total, fullTranscript: false, externalWriter } : { ...previous, externalWriter }
   } else {
     const count = replace ? nextOffset : Math.max(previous.count, nextOffset)
     const fullTranscript = !replace && previous.fullTranscript
     // A replacement over what is already shown (a revisited session) keeps the
     // unchanged objects, so their rows do not render again.
-    let messages = replace ? keepUnchanged(previous.messages, incoming)
-      : mergeOrderedSessionMessageWindow(previous.messages, incoming, { offset, previousTotal: previous.count })
-        ?? mergeMessages(previous.messages, incoming)
+    let messages = replace
+      ? keepUnchanged(previous.messages, incoming)
+      : (mergeOrderedSessionMessageWindow(previous.messages, incoming, { offset, previousTotal: previous.count }) ?? mergeMessages(previous.messages, incoming))
     if (!fullTranscript && messages.length > SINGLE_SESSION_MESSAGE_MEMORY_LIMIT) {
       messages = messages.slice(-SINGLE_SESSION_MESSAGE_MEMORY_LIMIT)
     }
@@ -62,7 +58,11 @@ export function applySessionTranscriptWindow(
     const cursorUuid = count === nextOffset ? messages.at(-MESSAGE_POLL_BACKFILL)?.uuid : undefined
     next = { messages, count, cursorUuid, fullTranscript, externalWriter }
   }
-  return next.messages === previous.messages && next.count === previous.count
-    && next.cursorUuid === previous.cursorUuid && next.fullTranscript === previous.fullTranscript
-    && next.externalWriter === previous.externalWriter ? previous : next
+  return next.messages === previous.messages &&
+    next.count === previous.count &&
+    next.cursorUuid === previous.cursorUuid &&
+    next.fullTranscript === previous.fullTranscript &&
+    next.externalWriter === previous.externalWriter
+    ? previous
+    : next
 }

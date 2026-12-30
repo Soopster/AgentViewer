@@ -12,10 +12,17 @@ const publish = (next: ShellUsage | null) => {
 
 export const shellUsageStore = {
   get: () => current,
-  subscribe: (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener) } },
+  subscribe: (listener: () => void) => {
+    listeners.add(listener)
+    return () => {
+      listeners.delete(listener)
+    }
+  },
   publish,
   /** Withdraws a view's reading, leaving another view's alone. */
-  clear: (sessionKey: string) => { if (current?.sessionKey === sessionKey) publish(null) },
+  clear: (sessionKey: string) => {
+    if (current?.sessionKey === sessionKey) publish(null)
+  },
 }
 
 const stoppers = new Map<string, () => void>()
@@ -23,7 +30,9 @@ const stoppers = new Map<string, () => void>()
 export const shellStopStore = {
   register(sessionKey: string, stop: () => void) {
     stoppers.set(sessionKey, stop)
-    return () => { if (stoppers.get(sessionKey) === stop) stoppers.delete(sessionKey) }
+    return () => {
+      if (stoppers.get(sessionKey) === stop) stoppers.delete(sessionKey)
+    }
   },
   /** False when no open transcript has this session. */
   run(sessionKey: string): boolean {

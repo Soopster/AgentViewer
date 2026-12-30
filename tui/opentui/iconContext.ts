@@ -40,16 +40,26 @@ export type TuiIcons = {
 const iconsCache = new Map<ViewIconSet, TuiIcons>()
 export function tuiIcons(set: ViewIconSet): TuiIcons {
   let icons = iconsCache.get(set)
-  if (!icons) iconsCache.set(set, icons = {
-    set, nerd: set !== 'standard',
-    g: glyph => tuiGlyph(set, glyph),
-    icon: (name, fallback) => tuiIcon(set, name, fallback),
-    tree: open => tuiTreeMarker(set, open),
-    file: (name, kind = 'file', open = false) => { const glyph = tuiFileIcon(set, name, kind, open); return glyph ? `${glyph} ` : '' },
-    status: letter => tuiGitStatusIcon(set, letter),
-    lead: line => tuiLeadingGlyph(set, line),
-  })
+  if (!icons)
+    iconsCache.set(
+      set,
+      (icons = {
+        set,
+        nerd: set !== 'standard',
+        g: (glyph) => tuiGlyph(set, glyph),
+        icon: (name, fallback) => tuiIcon(set, name, fallback),
+        tree: (open) => tuiTreeMarker(set, open),
+        file: (name, kind = 'file', open = false) => {
+          const glyph = tuiFileIcon(set, name, kind, open)
+          return glyph ? `${glyph} ` : ''
+        },
+        status: (letter) => tuiGitStatusIcon(set, letter),
+        lead: (line) => tuiLeadingGlyph(set, line),
+      }),
+    )
   return icons
 }
 /** The icon helpers for the surface's own icon set (popups and plugin views get the popup set). */
-export function useTuiIcons(): TuiIcons { return tuiIcons(useTuiIconSet()) }
+export function useTuiIcons(): TuiIcons {
+  return tuiIcons(useTuiIconSet())
+}

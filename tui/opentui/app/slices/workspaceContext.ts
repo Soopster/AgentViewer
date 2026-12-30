@@ -15,18 +15,28 @@ export function useWorkspaceContextGroup() {
   const toggleWorkspaces = () => {
     const next = !workspacesEnabled
     workspaceContext.controller.setWorkspacesEnabled(next)
-    if (!next) { setSpacesMenuOpen(false); setWorkspaceLaunched(true) }
+    if (!next) {
+      setSpacesMenuOpen(false)
+      setWorkspaceLaunched(true)
+    }
     toast.info(`Workspaces ${next ? 'enabled' : 'disabled'}`)
   }
   const [workspaceLaunched, setWorkspaceLaunched] = useWorkspaceState('workspaceLaunched', false)
   const [workspaceHasSession, setWorkspaceHasSession] = useWorkspaceState('workspaceHasSession', false)
-  const spacesMenuOpenCell = useCell(false), setSpacesMenuOpen = spacesMenuOpenCell.set
-  const spacesMenuSelectionCell = useCell<string | undefined>(), setSpacesMenuSelection = spacesMenuSelectionCell.set
-  const spacesCloseIdCell = useCell<string | undefined>(), setSpacesCloseId = spacesCloseIdCell.set
-  const spacesQuickSwitchCell = useCell(false), setSpacesQuickSwitch = spacesQuickSwitchCell.set
+  const spacesMenuOpenCell = useCell(false),
+    setSpacesMenuOpen = spacesMenuOpenCell.set
+  const spacesMenuSelectionCell = useCell<string | undefined>(),
+    setSpacesMenuSelection = spacesMenuSelectionCell.set
+  const spacesCloseIdCell = useCell<string | undefined>(),
+    setSpacesCloseId = spacesCloseIdCell.set
+  const spacesQuickSwitchCell = useCell(false),
+    setSpacesQuickSwitch = spacesQuickSwitchCell.set
   const spacesKeyRef = useRef<((key: { name: string; sequence: string; ctrl: boolean; shift: boolean }) => boolean) | null>(null)
   const openSpaces = (id?: string, close = false, quickSwitch = false) => {
-    if (!workspacesEnabled && !quickSwitch) { toast.info('Enable workspaces with Ctrl+B, Shift+W'); return }
+    if (!workspacesEnabled && !quickSwitch) {
+      toast.info('Enable workspaces with Ctrl+B, Shift+W')
+      return
+    }
     setSpacesMenuSelection(id)
     setSpacesCloseId(close ? id : undefined)
     setSpacesQuickSwitch(quickSwitch)
@@ -41,7 +51,9 @@ export function useWorkspaceContextGroup() {
   const draftKey = (key: string) => workspaceStorageKey(workspaceId, key)
   const readWorkspaceDraft = (key: string) => {
     const value = workspaceContext.runtime.values.get(`draft:${key}`)
-    return typeof value === 'string' ? value : readComposerDraft(draftKey(key)) || (workspaceContext.runtime.values.get('legacyInitialWorkspace') === true ? readComposerDraft(key) : '')
+    return typeof value === 'string'
+      ? value
+      : readComposerDraft(draftKey(key)) || (workspaceContext.runtime.values.get('legacyInitialWorkspace') === true ? readComposerDraft(key) : '')
   }
   const writeWorkspaceDraft = (key: string, text: string) => {
     workspaceContext.runtime.persistent.add(`draft:${key}`)
@@ -59,11 +71,34 @@ export function useWorkspaceContextGroup() {
   }
 
   return {
-    workspaceContext, workspaceId, workspaceCwd, spacesState, workspacesEnabled, toggleWorkspaces,
-    workspaceLaunched, setWorkspaceLaunched, workspaceHasSession, setWorkspaceHasSession,
-    spacesMenuOpenCell, setSpacesMenuOpen, spacesMenuSelectionCell, spacesCloseIdCell, spacesQuickSwitchCell, spacesKeyRef,
-    openSpaces, allProjects, setAllProjects, readWorkspaceDraft, writeWorkspaceDraft,
-    readWorkspaceDraftParts, writeWorkspaceDraftParts, includeWorktrees, setIncludeWorktrees, sidebarTag, setSidebarTag,
-    liftAcrossSpaces, setLiftAcrossSpaces,
+    workspaceContext,
+    workspaceId,
+    workspaceCwd,
+    spacesState,
+    workspacesEnabled,
+    toggleWorkspaces,
+    workspaceLaunched,
+    setWorkspaceLaunched,
+    workspaceHasSession,
+    setWorkspaceHasSession,
+    spacesMenuOpenCell,
+    setSpacesMenuOpen,
+    spacesMenuSelectionCell,
+    spacesCloseIdCell,
+    spacesQuickSwitchCell,
+    spacesKeyRef,
+    openSpaces,
+    allProjects,
+    setAllProjects,
+    readWorkspaceDraft,
+    writeWorkspaceDraft,
+    readWorkspaceDraftParts,
+    writeWorkspaceDraftParts,
+    includeWorktrees,
+    setIncludeWorktrees,
+    sidebarTag,
+    setSidebarTag,
+    liftAcrossSpaces,
+    setLiftAcrossSpaces,
   }
 }

@@ -35,35 +35,27 @@ export function installReactProductionBuild(): boolean {
   if (!bun) return false
   bun.plugin({
     name: 'brumby-react-production',
-    setup(build: {
-      onLoad(options: { filter: RegExp }, callback: (args: { path: string }) => { contents: string; loader: 'js' } | undefined): void
-    }) {
-      build.onLoad(
-        { filter: /[\\/]node_modules[\\/](react|react-reconciler|scheduler)[\\/](index|jsx-runtime|jsx-dev-runtime|constants)\.js$/ },
-        (args) => {
-          const parts = args.path.split(/[\\/]/)
-          const entry = `${parts[parts.length - 2]}/${parts[parts.length - 1]}`
-          const dir = path.dirname(args.path)
-          const isDevRuntime = entry === 'react/jsx-dev-runtime.js'
-          const target = isDevRuntime ? 'cjs/react-jsx-runtime.production.js' : REACT_ENTRIES[entry]
-          if (!target) return undefined
-          // Plugin contents are loaded as ES modules, so re-export the
-          // production build's own keys rather than assigning module.exports.
-          const file = path.join(dir, target)
-          const keys = Object.keys(require(file) as object).filter((key) => key !== 'default' && /^[A-Za-z_$][\w$]*$/.test(key))
-          const lines = [
-            `import production from ${JSON.stringify(file)};`,
-            ...keys.map((key) => `export const ${key} = production.${key};`),
-          ]
-          if (isDevRuntime) {
-            lines.push('export function jsxDEV(type, config, maybeKey) { return production.jsx(type, config, maybeKey); }')
-            lines.push(`export default { ...production, jsxDEV };`)
-          } else {
-            lines.push('export default production;')
-          }
-          return { loader: 'js', contents: lines.join('\n') }
-        },
-      )
+    setup(build: { onLoad(options: { filter: RegExp }, callback: (args: { path: string }) => { contents: string; loader: 'js' } | undefined): void }) {
+      build.onLoad({ filter: /[\\/]node_modules[\\/](react|react-reconciler|scheduler)[\\/](index|jsx-runtime|jsx-dev-runtime|constants)\.js$/ }, (args) => {
+        const parts = args.path.split(/[\\/]/)
+        const entry = `${parts[parts.length - 2]}/${parts[parts.length - 1]}`
+        const dir = path.dirname(args.path)
+        const isDevRuntime = entry === 'react/jsx-dev-runtime.js'
+        const target = isDevRuntime ? 'cjs/react-jsx-runtime.production.js' : REACT_ENTRIES[entry]
+        if (!target) return undefined
+        // Plugin contents are loaded as ES modules, so re-export the
+        // production build's own keys rather than assigning module.exports.
+        const file = path.join(dir, target)
+        const keys = Object.keys(require(file) as object).filter((key) => key !== 'default' && /^[A-Za-z_$][\w$]*$/.test(key))
+        const lines = [`import production from ${JSON.stringify(file)};`, ...keys.map((key) => `export const ${key} = production.${key};`)]
+        if (isDevRuntime) {
+          lines.push('export function jsxDEV(type, config, maybeKey) { return production.jsx(type, config, maybeKey); }')
+          lines.push(`export default { ...production, jsxDEV };`)
+        } else {
+          lines.push('export default production;')
+        }
+        return { loader: 'js', contents: lines.join('\n') }
+      })
     },
   })
   return true

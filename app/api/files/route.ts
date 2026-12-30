@@ -12,9 +12,41 @@ const MAX_DIRECTORY_ENTRIES = 2_000
 const MAX_PREVIEW_BYTES = 512 * 1024
 const MAX_SEARCH_RESULTS = 30
 const TEXT_EXTENSIONS = new Set([
-  '.c', '.cc', '.cpp', '.css', '.csv', '.env', '.go', '.h', '.hpp', '.html', '.ini', '.java', '.js', '.json',
-  '.jsx', '.log', '.lua', '.md', '.mjs', '.py', '.rb', '.rs', '.scss', '.sh', '.sql', '.svg', '.toml', '.ts',
-  '.tsx', '.txt', '.vue', '.xml', '.yaml', '.yml', '.zsh',
+  '.c',
+  '.cc',
+  '.cpp',
+  '.css',
+  '.csv',
+  '.env',
+  '.go',
+  '.h',
+  '.hpp',
+  '.html',
+  '.ini',
+  '.java',
+  '.js',
+  '.json',
+  '.jsx',
+  '.log',
+  '.lua',
+  '.md',
+  '.mjs',
+  '.py',
+  '.rb',
+  '.rs',
+  '.scss',
+  '.sh',
+  '.sql',
+  '.svg',
+  '.toml',
+  '.ts',
+  '.tsx',
+  '.txt',
+  '.vue',
+  '.xml',
+  '.yaml',
+  '.yml',
+  '.zsh',
 ])
 
 type FileEntry = {
@@ -29,26 +61,26 @@ async function readDirectory(path: string, showHidden: boolean): Promise<{ entri
   const dirents = await readdir(path, { withFileTypes: true })
   const visible = showHidden ? dirents : dirents.filter((entry) => !entry.name.startsWith('.'))
   const sliced = visible.slice(0, MAX_DIRECTORY_ENTRIES)
-  const entries = await Promise.all(sliced.map(async (entry): Promise<FileEntry> => {
-    const entryPath = join(path, entry.name)
-    const info = await stat(entryPath).catch(() => null)
-    return {
-      name: entry.name,
-      path: entryPath,
-      kind: entry.isDirectory() ? 'directory' : entry.isFile() ? 'file' : entry.isSymbolicLink() ? 'symlink' : 'other',
-      size: info?.size ?? 0,
-      modified: info?.mtimeMs ?? 0,
-    }
-  }))
+  const entries = await Promise.all(
+    sliced.map(async (entry): Promise<FileEntry> => {
+      const entryPath = join(path, entry.name)
+      const info = await stat(entryPath).catch(() => null)
+      return {
+        name: entry.name,
+        path: entryPath,
+        kind: entry.isDirectory() ? 'directory' : entry.isFile() ? 'file' : entry.isSymbolicLink() ? 'symlink' : 'other',
+        size: info?.size ?? 0,
+        modified: info?.mtimeMs ?? 0,
+      }
+    }),
+  )
   return { entries, truncated: visible.length > sliced.length }
 }
 
 function requestedPath(request: NextRequest): string {
   const raw = request.nextUrl.searchParams.get('path')?.trim()
   if (!raw || raw.includes('\0')) throw new Error('A valid path is required')
-  return isAbsolute(raw)
-    ? resolve(/* turbopackIgnore: true */ raw)
-    : resolve(/* turbopackIgnore: true */ process.cwd(), raw)
+  return isAbsolute(raw) ? resolve(/* turbopackIgnore: true */ raw) : resolve(/* turbopackIgnore: true */ process.cwd(), raw)
 }
 
 export async function GET(request: NextRequest) {
@@ -77,7 +109,7 @@ export async function GET(request: NextRequest) {
         provider: 'claude',
         body: { action: 'readFile', path, maxBytes: MAX_PREVIEW_BYTES, encoding: 'utf-8' },
       })
-      const file = result.file && typeof result.file === 'object' ? result.file as Record<string, unknown> : null
+      const file = result.file && typeof result.file === 'object' ? (result.file as Record<string, unknown>) : null
       if (file && typeof file.contents === 'string') {
         return Response.json({
           kind: 'text',

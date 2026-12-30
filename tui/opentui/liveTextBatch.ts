@@ -18,7 +18,7 @@ export function createLiveTextBatch(publish: Publish, intervalMs: number) {
   // A timed flush shows what the view's reveal setting allows; a structural or final flush shows everything.
   const reveal = (message: ThreadedMessage): ThreadedMessage => ({
     ...message,
-    blocks: message.blocks.map(block => block.type === 'text' ? { ...block, text: revealedText(block.text) } : block),
+    blocks: message.blocks.map((block) => (block.type === 'text' ? { ...block, text: revealedText(block.text) } : block)),
   })
   const flushWith = (partial: boolean) => {
     pace.cancel()
@@ -26,12 +26,12 @@ export function createLiveTextBatch(publish: Publish, intervalMs: number) {
     const messages = [...pending.values()]
     if (partial) {
       const shown = messages.map(reveal)
-      if (shown.every(message => message.blocks.every(block => block.type !== 'text' || !block.text))) return
-      publish(previous => shown.reduce(upsertThreadedMessage, previous))
+      if (shown.every((message) => message.blocks.every((block) => block.type !== 'text' || !block.text))) return
+      publish((previous) => shown.reduce(upsertThreadedMessage, previous))
       return
     }
     pending.clear()
-    publish(previous => messages.reduce(upsertThreadedMessage, previous))
+    publish((previous) => messages.reduce(upsertThreadedMessage, previous))
   }
   const pace = createDeltaPace(() => flushWith(true), intervalMs)
   const flush = () => flushWith(false)

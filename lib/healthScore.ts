@@ -63,31 +63,27 @@ export type HealthReport = {
 
 const RECENCY_WINDOW_MS = 10 * 60 * 1000
 
-const GIVE_UP_PATTERNS = [
-  "i'm unable to",
-  "i can't proceed",
-  "i don't have access",
-  'i cannot proceed',
-  'i am unable to',
-]
+const GIVE_UP_PATTERNS = ["i'm unable to", "i can't proceed", "i don't have access", 'i cannot proceed', 'i am unable to']
 
 // Context window sizes by model prefix (longest prefix wins). Unknown models
 // yield no pressure penalty, so we deliberately err toward the larger window to
 // avoid penalizing long sessions on models we can't size.
-const CONTEXT_WINDOW_SIZES: Array<[string, number]> = ([
-  ['claude-opus-4', 1_000_000],
-  ['claude-sonnet-4', 200_000],
-  ['claude-haiku-4', 200_000],
-  ['claude-3-5-sonnet', 200_000],
-  ['claude-3-opus', 200_000],
-  ['claude-3-haiku', 200_000],
-  ['gpt-4o-mini', 128_000],
-  ['gpt-4o', 128_000],
-  ['gemini-2.5-pro', 1_000_000],
-  ['gemini-2.5-flash', 1_000_000],
-  ['gemini-2.0-flash', 1_000_000],
-  ['gemini', 1_000_000],
-] as Array<[string, number]>).sort((a, b) => b[0].length - a[0].length)
+const CONTEXT_WINDOW_SIZES: Array<[string, number]> = (
+  [
+    ['claude-opus-4', 1_000_000],
+    ['claude-sonnet-4', 200_000],
+    ['claude-haiku-4', 200_000],
+    ['claude-3-5-sonnet', 200_000],
+    ['claude-3-opus', 200_000],
+    ['claude-3-haiku', 200_000],
+    ['gpt-4o-mini', 128_000],
+    ['gpt-4o', 128_000],
+    ['gemini-2.5-pro', 1_000_000],
+    ['gemini-2.5-flash', 1_000_000],
+    ['gemini-2.0-flash', 1_000_000],
+    ['gemini', 1_000_000],
+  ] as Array<[string, number]>
+).sort((a, b) => b[0].length - a[0].length)
 
 // ── Extraction from threaded messages ──────────────────────────────────────────
 
@@ -403,11 +399,25 @@ type HeuristicSignals = {
 const CODE_FENCE_RE = /```[\s\S]*?```/g
 const SPACE_RE = /\s+/g
 const BULLET_RE = /^\s*(?:[-*+]|\d+\.)\s+\S+/m
-const FILE_REF_RE = /(?:^|[\s"'`])(?:\.{0,2}\/)?[a-z0-9_.-]+(?:\/[a-z0-9_. -]+)+|[a-z0-9_.-]+\.(?:go|ts|tsx|js|jsx|py|rs|java|kt|rb|php|cs|cpp|c|h|hpp|sql|svelte|vue|css|scss|html|json|ya?ml|toml|md|sh|zsh|bash)/i
+const FILE_REF_RE =
+  /(?:^|[\s"'`])(?:\.{0,2}\/)?[a-z0-9_.-]+(?:\/[a-z0-9_. -]+)+|[a-z0-9_.-]+\.(?:go|ts|tsx|js|jsx|py|rs|java|kt|rb|php|cs|cpp|c|h|hpp|sql|svelte|vue|css|scss|html|json|ya?ml|toml|md|sh|zsh|bash)/i
 
 const CONTROL_PROMPTS = new Set([
-  'yes', 'y', 'no', 'n', 'ok', 'okay', 'continue', 'go ahead', 'proceed',
-  'do it', 'done', 'thanks', 'thank you', 'please continue', 'keep going',
+  'yes',
+  'y',
+  'no',
+  'n',
+  'ok',
+  'okay',
+  'continue',
+  'go ahead',
+  'proceed',
+  'do it',
+  'done',
+  'thanks',
+  'thank you',
+  'please continue',
+  'keep going',
 ])
 
 type PromptInfo = {
@@ -483,16 +493,46 @@ function hasFileRef(content: string): boolean {
 
 function hasCodeAction(text: string): boolean {
   return containsAnyWord(text, [
-    'implement', 'fix', 'debug', 'refactor', 'update', 'change', 'add',
-    'remove', 'create', 'write', 'test', 'lint', 'compile', 'build', 'wire',
+    'implement',
+    'fix',
+    'debug',
+    'refactor',
+    'update',
+    'change',
+    'add',
+    'remove',
+    'create',
+    'write',
+    'test',
+    'lint',
+    'compile',
+    'build',
+    'wire',
   ])
 }
 
 function hasCodeObject(text: string): boolean {
   return containsAnyWord(text, [
-    'code', 'codebase', 'repo', 'repository', 'app', 'backend', 'frontend',
-    'api', 'endpoint', 'component', 'function', 'class', 'module', 'package',
-    'schema', 'migration', 'test', 'tests', 'bug', 'error',
+    'code',
+    'codebase',
+    'repo',
+    'repository',
+    'app',
+    'backend',
+    'frontend',
+    'api',
+    'endpoint',
+    'component',
+    'function',
+    'class',
+    'module',
+    'package',
+    'schema',
+    'migration',
+    'test',
+    'tests',
+    'bug',
+    'error',
   ])
 }
 
@@ -501,10 +541,7 @@ function isCodeTask(prompts: PromptInfo[]): boolean {
     const text = p.normalized
     if (hasFileRef(p.content) && hasCodeAction(text)) return true
     if (hasCodeAction(text) && hasCodeObject(text)) return true
-    if (
-      text.includes('failing test') || text.includes('stack trace') ||
-      text.includes('build error') || text.includes('compile error')
-    ) return true
+    if (text.includes('failing test') || text.includes('stack trace') || text.includes('build error') || text.includes('compile error')) return true
   }
   return false
 }
@@ -549,9 +586,26 @@ function countShortStartPrompts(prompts: PromptInfo[]): number {
 
 function hasConstraintLanguage(text: string): boolean {
   return containsAnyWord(text, [
-    'must', 'never', 'only', 'preserve', 'keep', 'avoid', 'require', 'requires',
-    'constraint', 'constraints', 'acceptance', 'criteria', 'success', 'expected',
-    'output', 'format', 'verify', 'validation', 'test', 'tests',
+    'must',
+    'never',
+    'only',
+    'preserve',
+    'keep',
+    'avoid',
+    'require',
+    'requires',
+    'constraint',
+    'constraints',
+    'acceptance',
+    'criteria',
+    'success',
+    'expected',
+    'output',
+    'format',
+    'verify',
+    'validation',
+    'test',
+    'tests',
   ])
 }
 
@@ -698,7 +752,7 @@ function hasRunawayToolLoop(calls: ToolCallRow[]): boolean {
     if (failures >= 6) return true
     const counts = new Map<string, number>()
     for (let i = end - 11; i <= end; i += 1) {
-      const kind = classes[i] ??= commandClass(calls[i]!)
+      const kind = (classes[i] ??= commandClass(calls[i]!))
       const count = (counts.get(kind) ?? 0) + 1
       if (count >= 10) return true
       counts.set(kind, count)
@@ -788,13 +842,7 @@ type ScoreInput = {
 }
 
 function hasPromptQualitySignals(s: HeuristicSignals): boolean {
-  return (
-    s.shortPromptCount > 0 ||
-    s.unstructuredStart ||
-    s.missingSuccessCriteriaCount > 0 ||
-    s.missingVerificationCount > 0 ||
-    s.duplicatePromptCount > 0
-  )
+  return s.shortPromptCount > 0 || s.unstructuredStart || s.missingSuccessCriteriaCount > 0 || s.missingVerificationCount > 0 || s.duplicatePromptCount > 0
 }
 
 function isStuckReask(inp: ScoreInput): boolean {

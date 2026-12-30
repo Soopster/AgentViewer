@@ -9,7 +9,9 @@ const screen = (text: string, title?: string) => ({ lines: text.split('\n'), tit
 const claudeIdle = screen(`⏺ Done.\n\n──────────────────────────\n│ ❯ \n──────────────────────────\n  ? for shortcuts`)
 assert.equal(classifyScreen(CLAUDE_MANIFEST, claudeIdle).state, 'idle')
 
-const claudeWorking = screen(`⏺ Reading files\n\n✻ Pondering… (12s · ↓ 300 tokens)\n\n──────────────────────────\n│ ❯ \n──────────────────────────\n  esc to interrupt`)
+const claudeWorking = screen(
+  `⏺ Reading files\n\n✻ Pondering… (12s · ↓ 300 tokens)\n\n──────────────────────────\n│ ❯ \n──────────────────────────\n  esc to interrupt`,
+)
 assert.equal(classifyScreen(CLAUDE_MANIFEST, claudeWorking).state, 'working', 'a live turn outranks the visible prompt box')
 assert.equal(classifyScreen(CLAUDE_MANIFEST, screen('x', '⠋ my task')).state, 'working', 'spinner in the title')
 

@@ -22,10 +22,8 @@ export type WindowSurfaceFocusEffectContext = {
 }
 
 export function runWindowSurfaceFocusEffect(ctx: WindowSurfaceFocusEffectContext) {
-  const {
-    pendingSurfaceFocusRef, windowItems, windowSurfaces, setWindowSurfacePeek, setSplitFocusIndex,
-    setSurfacePanelFocused, showNotice, setWindowZoom,
-  } = ctx
+  const { pendingSurfaceFocusRef, windowItems, windowSurfaces, setWindowSurfacePeek, setSplitFocusIndex, setSurfacePanelFocused, showNotice, setWindowZoom } =
+    ctx
   const pending = pendingSurfaceFocusRef.current
   if (!pending) return
   const index = windowItems.findIndex((item) => item.kind === 'surface' && item.surface === pending)
@@ -49,9 +47,7 @@ export type OpenTabsOrderEffectContext = {
 }
 
 export function runOpenTabsOrderEffect(ctx: OpenTabsOrderEffectContext) {
-  const {
-    sessions, setOpenTabSessions,
-  } = ctx
+  const { sessions, setOpenTabSessions } = ctx
   if (sessions.length === 0) return
   setOpenTabSessions((current) => {
     let changed = false
@@ -77,9 +73,7 @@ export type SplitPinnedFillEffectContext = {
 }
 
 export function runSplitPinnedFillEffect(ctx: SplitPinnedFillEffectContext) {
-  const {
-    splitPaneCount, setSplitPinnedKeys, parkedWindowKeysRef, openTabSessions, selectedSessionKey, previewWindowRef,
-  } = ctx
+  const { splitPaneCount, setSplitPinnedKeys, parkedWindowKeysRef, openTabSessions, selectedSessionKey, previewWindowRef } = ctx
   if (splitPaneCount === 0) {
     setSplitPinnedKeys((current) => (current.length === 0 ? current : []))
     return
@@ -96,8 +90,7 @@ export function runSplitPinnedFillEffect(ctx: SplitPinnedFillEffectContext) {
       if (!next.includes(candidateKey)) next.push(candidateKey)
     }
     const trimmed = next.slice(0, splitPaneCount)
-    const unchanged = trimmed.length === current.length
-      && trimmed.every((pinnedKey, i) => pinnedKey === current[i])
+    const unchanged = trimmed.length === current.length && trimmed.every((pinnedKey, i) => pinnedKey === current[i])
     return unchanged ? current : trimmed
   })
 }
@@ -112,10 +105,7 @@ export type WindowAttentionEffectContext = {
 }
 
 export function runWindowAttentionEffect(ctx: WindowAttentionEffectContext) {
-  const {
-    setWindowAttention, selectedSessionKey, splitPinnedKeys, sessionsByKeyRef, focusedWindowKey,
-    openTabSessions,
-  } = ctx
+  const { setWindowAttention, selectedSessionKey, splitPinnedKeys, sessionsByKeyRef, focusedWindowKey, openTabSessions } = ctx
   setWindowAttention((previous) => {
     let next = previous
     const keys = new Set([...(selectedSessionKey ? [selectedSessionKey] : []), ...splitPinnedKeys])

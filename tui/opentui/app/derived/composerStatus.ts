@@ -26,7 +26,7 @@ export function liveHookStatus(messages: readonly ThreadedMessage[], targetKey: 
   for (let index = messages.length - 1; index >= 0; index -= 1) {
     const message = messages[index]
     if (liveMessageSessionKey(message) !== targetKey) continue
-    if (message.role === 'user' && message.blocks.some(block => block.type === 'text')) break
+    if (message.role === 'user' && message.blocks.some((block) => block.type === 'text')) break
     for (const block of message.blocks) {
       if (block.type !== 'claude_system' || !['hook_started', 'hook_progress', 'hook_response'].includes(block.subtype)) continue
       const { hook_id, hook_name, hook_event } = block.payload
@@ -36,7 +36,10 @@ export function liveHookStatus(messages: readonly ThreadedMessage[], targetKey: 
       seen.add(id)
       if (block.subtype === 'hook_response') continue
       const rawLabel = typeof hook_event === 'string' ? hook_event : typeof hook_name === 'string' ? hook_name : ''
-      const label = rawLabel.replace(/[^\p{L}\p{N}_ .-]/gu, '').trim().slice(0, 60)
+      const label = rawLabel
+        .replace(/[^\p{L}\p{N}_ .-]/gu, '')
+        .trim()
+        .slice(0, 60)
       return label ? `Running ${label} hook` : 'Running hook'
     }
   }
@@ -71,11 +74,27 @@ export type ComposerKnobSegmentsContext = {
 
 export function runComposerKnobSegments(ctx: ComposerKnobSegmentsContext) {
   const {
-    composerTargetSession, composerPermissionMode, theme, composerCurrentModel,
-    composerAccentColor, composerModelLookupSettled, composerContextUsage, composerPlanLimits,
-    sessionCostUsd, stripStats, tuiEffort, tuiOpenCodeAgent, composerCodexMode, composerCodexApproval, tuiCopilotMode,
-    composerCopilotPermissionMode, composerCopilotContextTier, composerEnableWorkflow, composerFastMode,
-    permissionGlyphs = 'default', iconSet,
+    composerTargetSession,
+    composerPermissionMode,
+    theme,
+    composerCurrentModel,
+    composerAccentColor,
+    composerModelLookupSettled,
+    composerContextUsage,
+    composerPlanLimits,
+    sessionCostUsd,
+    stripStats,
+    tuiEffort,
+    tuiOpenCodeAgent,
+    composerCodexMode,
+    composerCodexApproval,
+    tuiCopilotMode,
+    composerCopilotPermissionMode,
+    composerCopilotContextTier,
+    composerEnableWorkflow,
+    composerFastMode,
+    permissionGlyphs = 'default',
+    iconSet,
   } = ctx
   const parts: InlineTextSegment[] = []
   // The mode lives here rather than on a row of its own above the dock, and
@@ -83,7 +102,7 @@ export function runComposerKnobSegments(ctx: ComposerKnobSegmentsContext) {
   // hidden bypass is the one that matters. Its colour still warns.
   if (composerTargetSession?.provider === 'claude' && composerPermissionMode !== 'default') {
     parts.push({
-      text: `${permissionGlyphs === 'none' ? '' : permissionGlyphs === 'arrows' && composerPermissionMode !== 'plan' ? tuiGlyph(iconSet, '»') : PERMISSION_MODE_GLYPH[composerPermissionMode] ?? ''} ${PERMISSION_MODE_LABEL[composerPermissionMode] ?? composerPermissionMode}`.trim(),
+      text: `${permissionGlyphs === 'none' ? '' : permissionGlyphs === 'arrows' && composerPermissionMode !== 'plan' ? tuiGlyph(iconSet, '»') : (PERMISSION_MODE_GLYPH[composerPermissionMode] ?? '')} ${PERMISSION_MODE_LABEL[composerPermissionMode] ?? composerPermissionMode}`.trim(),
       fg: composerPermissionMode === 'bypassPermissions' ? theme.red : composerPermissionMode === 'plan' ? theme.dim : theme.amber,
     })
   }
@@ -94,7 +113,12 @@ export function runComposerKnobSegments(ctx: ComposerKnobSegmentsContext) {
   const afterMode = parts.length
   if (composerCurrentModel) {
     parts.push({ text: `model:${composerCurrentModel}`, fg: composerAccentColor, action: 'model', part: 'model' })
-  } else if (composerTargetSession?.provider && composerTargetSession.provider !== 'claude-acp' && composerTargetSession.provider !== 'codex-acp' && composerTargetSession.provider !== 'acp') {
+  } else if (
+    composerTargetSession?.provider &&
+    composerTargetSession.provider !== 'claude-acp' &&
+    composerTargetSession.provider !== 'codex-acp' &&
+    composerTargetSession.provider !== 'acp'
+  ) {
     // Custom-model providers (LM Studio, opencode/copilot custom endpoints,
     // Claude on a non-default deployment) can take a moment to report their
     // current model on a cold session. Show the in-flight state, then settle
@@ -109,10 +133,18 @@ export function runComposerKnobSegments(ctx: ComposerKnobSegmentsContext) {
   if (composerContextUsage) {
     const pct = Number.isFinite(composerContextUsage.percentage) ? composerContextUsage.percentage : 0
     metersUrgent ||= pct >= 60
-    meters.push({ text: `ctx:${formatContextUsageChip(composerContextUsage)}`, fg: contextBarColor(pct, theme), action: 'analytics', part: 'context', urgent: pct >= 60, percent: pct })
+    meters.push({
+      text: `ctx:${formatContextUsageChip(composerContextUsage)}`,
+      fg: contextBarColor(pct, theme),
+      action: 'analytics',
+      part: 'context',
+      urgent: pct >= 60,
+      percent: pct,
+    })
   }
   // Spend is an estimate at list price, so it is marked `~` and stays quiet (dim).
-  if (sessionCostUsd != null && sessionCostUsd >= 0.005) meters.push({ text: `cost:~${fmtCost(sessionCostUsd)}`, fg: theme.dim, action: 'analytics', part: 'cost' })
+  if (sessionCostUsd != null && sessionCostUsd >= 0.005)
+    meters.push({ text: `cost:~${fmtCost(sessionCostUsd)}`, fg: theme.dim, action: 'analytics', part: 'cost' })
   for (const limit of planLimitSegments(composerPlanLimits, theme)) {
     metersUrgent ||= limit.urgent === true
     meters.push({ ...limit, action: 'analytics' })
@@ -175,69 +207,85 @@ export type ComposerStatusBlockHeightContext = {
 
 export function runComposerStatusBlockHeight(ctx: ComposerStatusBlockHeightContext) {
   const {
-    presentationHidesComposer, visibleComposerSending, embeddedComposer,
-    composerTurnStatusInBorder, composerActivityVisible, hasSubagentTail,
-    visibleLiveToolActivities, visibleRunningToolCount, livePromptSuggestion, composerSendState,
-    hasComposerStatusMessage, visibleLiveText, visibleComposerError, hideLiveText,
-    liveAssistantTextCardVisible, visibleAwaitingPersistedTurn, liveStatus, hasLiveReasoning,
-    hideLiveReasoning, reattachedRunning, composerTargetSession, sessionDetail, pendingPermissions,
-    questionPickerRows, width,
+    presentationHidesComposer,
+    visibleComposerSending,
+    embeddedComposer,
+    composerTurnStatusInBorder,
+    composerActivityVisible,
+    hasSubagentTail,
+    visibleLiveToolActivities,
+    visibleRunningToolCount,
+    livePromptSuggestion,
+    composerSendState,
+    hasComposerStatusMessage,
+    visibleLiveText,
+    visibleComposerError,
+    hideLiveText,
+    liveAssistantTextCardVisible,
+    visibleAwaitingPersistedTurn,
+    liveStatus,
+    hasLiveReasoning,
+    hideLiveReasoning,
+    reattachedRunning,
+    composerTargetSession,
+    sessionDetail,
+    pendingPermissions,
+    questionPickerRows,
+    width,
   } = ctx
-return (() => {
-  if (presentationHidesComposer) return 0
-  let rows = 0
-  // Keep in sync with the pinned turn-status row below (rendered for the
-  // entire turn, not just the pre-output window).
-  // Embedded composers own a compact status row in the reader, so it comes
-  // out of transcriptViewportRows rather than this sibling-status budget.
-  if (visibleComposerSending && !embeddedComposer && !composerTurnStatusInBorder) rows += 1
-  if (composerActivityVisible && hasSubagentTail) rows += 2
-  if (visibleLiveToolActivities.length > 0 && visibleRunningToolCount > 0) rows += 2
-  if (livePromptSuggestion && composerSendState !== 'sending') rows += 2
-  if (hasComposerStatusMessage) {
-    const streamingResponse = visibleComposerSending && visibleLiveText && !visibleComposerError
-    rows += streamingResponse
-      ? hideLiveText || liveAssistantTextCardVisible ? 0 : LIVE_PREVIEW_HEIGHT
-      : 2
-  }
-  if (visibleAwaitingPersistedTurn && !embeddedComposer) rows += 2
-  if (liveTurnStatusText(liveStatus) !== null && visibleComposerSending) rows += 2
-  if (visibleComposerSending && hasLiveReasoning && !hideLiveReasoning) rows += composerTargetSession?.provider === 'codex' ? 3 : LIVE_PREVIEW_HEIGHT
-  // Reattached-turn banner (rendered when a turn runs without an owned stream).
-  if (!visibleComposerSending && reattachedRunning && !visibleAwaitingPersistedTurn && !embeddedComposer) rows += 2
-  // Codex external-writer banner — another Codex client owns the rollout,
-  // so this transcript is a stale cached snapshot until it finishes.
-  if (composerTargetSession?.provider === 'codex' && sessionDetail?.externalWriter) rows += 2
-  if (pendingPermissions.length > 0) {
-    const permission = pendingPermissions[0]!
-    const questions = permission.questions ?? []
-    if (questions.length > 0) {
-      // Measured by questionPickerPlan (its rows), which the render reads too — a flat
-      // budget leaves the card too few rows and the option lines composite
-      // on top of the question line.
-      rows += questionPickerRows
-    } else {
-      const permInnerWidth = Math.max(width - 8, 20)
-      // border(2) + outer padding(1) + title(1) + options marginTop(1)
-      // + options(1) + hint(1)
-      let permRows = 7
-      if (permission.toolName === 'ExitPlanMode') {
-        const planLines = permission.plan ? permission.plan.split('\n') : []
-        permRows += Math.min(planLines.length, 16)
-        if (planLines.length > 16) permRows += 1
-        if (permission.allowedPrompts && permission.allowedPrompts.length > 0) permRows += 1
-      } else {
-        // The reason renders with word wrap, so it can take several rows.
-        if (permission.mcpServer) permRows += 1
-        if (permission.reason) permRows += Math.max(Math.ceil(permission.reason.length / permInnerWidth), 1)
-        if (permission.command) permRows += Math.min(permission.command.split('\n').length, 12)
-        if (permission.url) permRows += 1
-        if (permission.paths && permission.paths.length > 0) permRows += 1
-        if (permission.diff) permRows += Math.min(permission.diff.split('\n').length, 12)
-      }
-      rows += permRows
+  return (() => {
+    if (presentationHidesComposer) return 0
+    let rows = 0
+    // Keep in sync with the pinned turn-status row below (rendered for the
+    // entire turn, not just the pre-output window).
+    // Embedded composers own a compact status row in the reader, so it comes
+    // out of transcriptViewportRows rather than this sibling-status budget.
+    if (visibleComposerSending && !embeddedComposer && !composerTurnStatusInBorder) rows += 1
+    if (composerActivityVisible && hasSubagentTail) rows += 2
+    if (visibleLiveToolActivities.length > 0 && visibleRunningToolCount > 0) rows += 2
+    if (livePromptSuggestion && composerSendState !== 'sending') rows += 2
+    if (hasComposerStatusMessage) {
+      const streamingResponse = visibleComposerSending && visibleLiveText && !visibleComposerError
+      rows += streamingResponse ? (hideLiveText || liveAssistantTextCardVisible ? 0 : LIVE_PREVIEW_HEIGHT) : 2
     }
-  }
-  return rows
-})()
+    if (visibleAwaitingPersistedTurn && !embeddedComposer) rows += 2
+    if (liveTurnStatusText(liveStatus) !== null && visibleComposerSending) rows += 2
+    if (visibleComposerSending && hasLiveReasoning && !hideLiveReasoning) rows += composerTargetSession?.provider === 'codex' ? 3 : LIVE_PREVIEW_HEIGHT
+    // Reattached-turn banner (rendered when a turn runs without an owned stream).
+    if (!visibleComposerSending && reattachedRunning && !visibleAwaitingPersistedTurn && !embeddedComposer) rows += 2
+    // Codex external-writer banner — another Codex client owns the rollout,
+    // so this transcript is a stale cached snapshot until it finishes.
+    if (composerTargetSession?.provider === 'codex' && sessionDetail?.externalWriter) rows += 2
+    if (pendingPermissions.length > 0) {
+      const permission = pendingPermissions[0]!
+      const questions = permission.questions ?? []
+      if (questions.length > 0) {
+        // Measured by questionPickerPlan (its rows), which the render reads too — a flat
+        // budget leaves the card too few rows and the option lines composite
+        // on top of the question line.
+        rows += questionPickerRows
+      } else {
+        const permInnerWidth = Math.max(width - 8, 20)
+        // border(2) + outer padding(1) + title(1) + options marginTop(1)
+        // + options(1) + hint(1)
+        let permRows = 7
+        if (permission.toolName === 'ExitPlanMode') {
+          const planLines = permission.plan ? permission.plan.split('\n') : []
+          permRows += Math.min(planLines.length, 16)
+          if (planLines.length > 16) permRows += 1
+          if (permission.allowedPrompts && permission.allowedPrompts.length > 0) permRows += 1
+        } else {
+          // The reason renders with word wrap, so it can take several rows.
+          if (permission.mcpServer) permRows += 1
+          if (permission.reason) permRows += Math.max(Math.ceil(permission.reason.length / permInnerWidth), 1)
+          if (permission.command) permRows += Math.min(permission.command.split('\n').length, 12)
+          if (permission.url) permRows += 1
+          if (permission.paths && permission.paths.length > 0) permRows += 1
+          if (permission.diff) permRows += Math.min(permission.diff.split('\n').length, 12)
+        }
+        rows += permRows
+      }
+    }
+    return rows
+  })()
 }

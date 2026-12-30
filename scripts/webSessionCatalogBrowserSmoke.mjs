@@ -12,28 +12,37 @@ let browser
 let server
 try {
   const bundle = path.join(directory, 'fixture.js')
-  await build({ entryPoints: ['scripts/webSessionCatalogBrowserFixture.tsx'], bundle: true,
-    platform: 'browser', jsx: 'automatic', outfile: bundle, logLevel: 'silent' })
+  await build({
+    entryPoints: ['scripts/webSessionCatalogBrowserFixture.tsx'],
+    bundle: true,
+    platform: 'browser',
+    jsx: 'automatic',
+    outfile: bundle,
+    logLevel: 'silent',
+  })
   const script = await readFile(bundle)
   server = createServer((request, response) => {
     response.setHeader('Content-Type', request.url === '/fixture.js' ? 'text/javascript' : 'text/html')
     response.end(request.url === '/fixture.js' ? script : '<!doctype html><div id="root"></div><script src="/fixture.js"></script>')
   })
-  await new Promise((resolve, reject) => { server.once('error', reject); server.listen(0, '127.0.0.1', resolve) })
+  await new Promise((resolve, reject) => {
+    server.once('error', reject)
+    server.listen(0, '127.0.0.1', resolve)
+  })
   const chrome = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
-  browser = await chromium.launch({ headless: true,
-    executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE ?? (existsSync(chrome) ? chrome : undefined) })
+  browser = await chromium.launch({ headless: true, executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE ?? (existsSync(chrome) ? chrome : undefined) })
   const page = await browser.newPage()
   const errors = []
-  page.on('pageerror', error => errors.push(error.message))
+  page.on('pageerror', (error) => errors.push(error.message))
   await page.clock.install()
   await page.goto(`http://127.0.0.1:${server.address().port}`)
   await page.getByRole('button', { name: 'Toggle enabled', exact: true }).waitFor()
   const read = async () => JSON.parse(await page.locator('output').textContent())
-  const click = async name => page.getByRole('button', { name, exact: true }).click()
+  const click = async (name) => page.getByRole('button', { name, exact: true }).click()
   const requests = async () => page.evaluate(() => window.__requests.map(({ url, init }) => ({ url, aborted: init?.signal?.aborted })))
-  const waitRequests = async count => page.waitForFunction(count => window.__requests.length === count, count)
-  const answer = async (index, sessions, status = 200) => page.evaluate(({ index, sessions, status }) => window.__requests[index].resolve({ sessions }, status), { index, sessions, status })
+  const waitRequests = async (count) => page.waitForFunction((count) => window.__requests.length === count, count)
+  const answer = async (index, sessions, status = 200) =>
+    page.evaluate(({ index, sessions, status }) => window.__requests[index].resolve({ sessions }, status), { index, sessions, status })
   const work = { sessionId: 'shared', provider: 'codex', providerInstanceId: 'work', customTitle: 'Work', lastModified: 1 }
   const personal = { ...work, providerInstanceId: 'personal', customTitle: 'Personal' }
   assert.equal((await requests()).length, 0, 'disabled binding must not start a query')
@@ -106,6 +115,6 @@ try {
   console.log('Web session catalog browser: query cancellation, request deduplication, optimistic edits, visibility, errors, and unmount passed')
 } finally {
   await browser?.close()
-  if (server) await new Promise(resolve => server.close(resolve))
+  if (server) await new Promise((resolve) => server.close(resolve))
   await rm(directory, { recursive: true, force: true })
 }

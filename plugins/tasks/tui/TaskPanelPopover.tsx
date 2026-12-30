@@ -6,14 +6,7 @@ import { open } from 'node:fs/promises'
 import type { ScrollBoxRenderable } from '@opentui/core'
 import type { TuiThemePalette } from '../../../tui/opentui/shell/sdk'
 import type { ThreadedMessage } from '../../../lib/threading'
-import {
-  buildTaskRegistry,
-  groupAndSortTasks,
-  isStoppableTask,
-  type TaskGroup,
-  type TaskState,
-  type TaskRegistry,
-} from '../../../lib/taskRegistry'
+import { buildTaskRegistry, groupAndSortTasks, isStoppableTask, type TaskGroup, type TaskState, type TaskRegistry } from '../../../lib/taskRegistry'
 
 type TaskPanelKeyEvent = { name: string; ctrl: boolean; shift: boolean; sequence: string }
 
@@ -66,18 +59,14 @@ const STATUS_LABEL: Record<TaskState['status'], string> = {
   stopped: 'stopped',
 }
 
-type FlatRow =
-  | { kind: 'header'; group: TaskGroup; count: number }
-  | { kind: 'task'; group: TaskGroup; task: TaskState; openBlockers: string[] }
+type FlatRow = { kind: 'header'; group: TaskGroup; count: number } | { kind: 'task'; group: TaskGroup; task: TaskState; openBlockers: string[] }
 
 function flattenGroups(groups: ReturnType<typeof groupAndSortTasks>, completedIds: Set<string>): FlatRow[] {
   const rows: FlatRow[] = []
   for (const { group, tasks } of groups) {
     rows.push({ kind: 'header', group, count: tasks.length })
     for (const task of tasks) {
-      const openBlockers = group === 'blocked'
-        ? task.blockedBy.filter((id) => !completedIds.has(id))
-        : []
+      const openBlockers = group === 'blocked' ? task.blockedBy.filter((id) => !completedIds.has(id)) : []
       rows.push({ kind: 'task', group, task, openBlockers })
     }
   }
@@ -101,17 +90,14 @@ function sameText(a: string, b: string): boolean {
 }
 
 function taskTitle(task: TaskState): string {
-  return compactText(
-    task.status === 'in_progress' && task.activeForm
-      ? task.activeForm
-      : task.subject || task.summary || task.description || task.activeForm,
-  ) || `#${task.id}`
+  return (
+    compactText(task.status === 'in_progress' && task.activeForm ? task.activeForm : task.subject || task.summary || task.description || task.activeForm) ||
+    `#${task.id}`
+  )
 }
 
 function taskDetail(task: TaskState, title: string): string {
-  const candidates = [task.summary, task.description, task.activeForm, task.error]
-    .map(compactText)
-    .filter(Boolean)
+  const candidates = [task.summary, task.description, task.activeForm, task.error].map(compactText).filter(Boolean)
   return candidates.find((value) => !sameText(value, title)) ?? ''
 }
 
@@ -177,11 +163,7 @@ function eventStatusLabel(status: TaskState['events'][number]['status']): string
 }
 
 function eventMetaLine(event: TaskState['events'][number]): string {
-  const parts = [
-    event.timestamp ? formatTime(event.timestamp) : '',
-    eventKindLabel(event.kind),
-    eventStatusLabel(event.status),
-  ].filter(Boolean)
+  const parts = [event.timestamp ? formatTime(event.timestamp) : '', eventKindLabel(event.kind), eventStatusLabel(event.status)].filter(Boolean)
   return parts.join(' · ')
 }
 
@@ -217,10 +199,7 @@ export function TaskPanelPopover({
   }, [registry])
   const groups = useMemo(() => groupAndSortTasks(registry), [registry])
   const rows = useMemo(() => flattenGroups(groups, completedIds), [groups, completedIds])
-  const taskRowIndexes = useMemo(
-    () => rows.flatMap((r, i) => (r.kind === 'task' ? [i] : [])),
-    [rows],
-  )
+  const taskRowIndexes = useMemo(() => rows.flatMap((r, i) => (r.kind === 'task' ? [i] : [])), [rows])
 
   const [detailId, setDetailId] = useState<string | null>(null)
   const detailTask = detailId ? registry.get(detailId) : undefined
@@ -259,8 +238,15 @@ export function TaskPanelPopover({
     }
     void refresh()
     const shouldPoll = detailTask.status === 'in_progress' || detailTask.status === 'paused'
-    const timer = shouldPoll ? setInterval(() => { void refresh() }, 1000) : undefined
-    return () => { cancelled = true; if (timer) clearInterval(timer) }
+    const timer = shouldPoll
+      ? setInterval(() => {
+          void refresh()
+        }, 1000)
+      : undefined
+    return () => {
+      cancelled = true
+      if (timer) clearInterval(timer)
+    }
   }, [windowVisible, detailId, detailTask?.outputFile, detailTask?.id, detailTask?.taskType, detailTask?.status, onReadTaskOutput])
 
   const [selectedTaskIdx, setSelectedTaskIdx] = useState(0)
@@ -284,73 +270,94 @@ export function TaskPanelPopover({
     if (!highlightedTask) return
     const previousIdx = lastScrolledTaskIdxRef.current
     lastScrolledTaskIdxRef.current = clampedSelected
-    const targetId = clampedSelected < previousIdx
-      ? taskAnchorId(highlightedTask.id)
-      : taskEndAnchorId(highlightedTask.id)
+    const targetId = clampedSelected < previousIdx ? taskAnchorId(highlightedTask.id) : taskEndAnchorId(highlightedTask.id)
     const timer = setTimeout(() => {
       scrollRef.current?.scrollChildIntoView(targetId)
     }, 0)
     return () => clearTimeout(timer)
   }, [clampedSelected, highlightedTask?.id, highlightedTask?.events.length])
 
-  const handleKey = useCallback((key: TaskPanelKeyEvent) => {
-    if (detailTask) {
-      if (key.name === 'left') { setDetailId(null); return }
-      if (['escape', 'return', 'enter', 'space'].includes(key.name)) { onClose(); return }
-      if (key.name === 'x' && onStopTask && isStoppableTask(detailTask)) { onStopTask(detailTask.id); return }
-      if (key.name === 'down' || key.name === 'j') scrollRef.current?.scrollBy(1)
-      if (key.name === 'up' || key.name === 'k') scrollRef.current?.scrollBy(-1)
-      if (key.name === 'd') scrollRef.current?.scrollBy(10)
-      if (key.name === 'u') scrollRef.current?.scrollBy(-10)
-      return
-    }
-    if (key.name === 'escape') { onClose(); return }
-    if (key.name === 'j' || key.name === 'down') {
-      setSelectedTaskIdx((i) => Math.min(i + 1, Math.max(taskRowIndexes.length - 1, 0)))
-      return
-    }
-    if (key.name === 'k' || key.name === 'up') {
-      setSelectedTaskIdx((i) => Math.max(i - 1, 0))
-      return
-    }
-    if (key.name === 'g' && !key.shift) {
-      setSelectedTaskIdx(0)
-      return
-    }
-    if (key.name === 'g' && key.shift) {
-      setSelectedTaskIdx(Math.max(taskRowIndexes.length - 1, 0))
-      return
-    }
-    if (key.name === 'd') { scrollRef.current?.scrollBy(10); return }
-    if (key.name === 'u') { scrollRef.current?.scrollBy(-10); return }
-    if (key.name === 'c') {
-      const flatIdx = taskRowIndexes[clampedSelected]
-      if (flatIdx == null) return
-      const row = rows[flatIdx]
-      if (row?.kind === 'task') onSelectTask(row.task.createdEventUuid ?? row.task.latestEventUuid)
-      return
-    }
-    if (key.name === 'x') {
-      if (!onStopTask) return
-      const flatIdx = taskRowIndexes[clampedSelected]
-      if (flatIdx == null) return
-      const row = rows[flatIdx]
-      if (row?.kind === 'task' && isStoppableTask(row.task)) onStopTask(row.task.id)
-      return
-    }
-    if (key.name === 'return' || key.name === 'enter') {
-      const flatIdx = taskRowIndexes[clampedSelected]
-      if (flatIdx == null) return
-      const row = rows[flatIdx]
-      if (row?.kind === 'task') {
-        if (row.task.taskType === 'local_bash') setDetailId(row.task.id)
-        else onSelectTask(row.task.latestEventUuid)
+  const handleKey = useCallback(
+    (key: TaskPanelKeyEvent) => {
+      if (detailTask) {
+        if (key.name === 'left') {
+          setDetailId(null)
+          return
+        }
+        if (['escape', 'return', 'enter', 'space'].includes(key.name)) {
+          onClose()
+          return
+        }
+        if (key.name === 'x' && onStopTask && isStoppableTask(detailTask)) {
+          onStopTask(detailTask.id)
+          return
+        }
+        if (key.name === 'down' || key.name === 'j') scrollRef.current?.scrollBy(1)
+        if (key.name === 'up' || key.name === 'k') scrollRef.current?.scrollBy(-1)
+        if (key.name === 'd') scrollRef.current?.scrollBy(10)
+        if (key.name === 'u') scrollRef.current?.scrollBy(-10)
+        return
       }
-      return
-    }
-  }, [detailTask, clampedSelected, onClose, onSelectTask, onStopTask, rows, taskRowIndexes])
+      if (key.name === 'escape') {
+        onClose()
+        return
+      }
+      if (key.name === 'j' || key.name === 'down') {
+        setSelectedTaskIdx((i) => Math.min(i + 1, Math.max(taskRowIndexes.length - 1, 0)))
+        return
+      }
+      if (key.name === 'k' || key.name === 'up') {
+        setSelectedTaskIdx((i) => Math.max(i - 1, 0))
+        return
+      }
+      if (key.name === 'g' && !key.shift) {
+        setSelectedTaskIdx(0)
+        return
+      }
+      if (key.name === 'g' && key.shift) {
+        setSelectedTaskIdx(Math.max(taskRowIndexes.length - 1, 0))
+        return
+      }
+      if (key.name === 'd') {
+        scrollRef.current?.scrollBy(10)
+        return
+      }
+      if (key.name === 'u') {
+        scrollRef.current?.scrollBy(-10)
+        return
+      }
+      if (key.name === 'c') {
+        const flatIdx = taskRowIndexes[clampedSelected]
+        if (flatIdx == null) return
+        const row = rows[flatIdx]
+        if (row?.kind === 'task') onSelectTask(row.task.createdEventUuid ?? row.task.latestEventUuid)
+        return
+      }
+      if (key.name === 'x') {
+        if (!onStopTask) return
+        const flatIdx = taskRowIndexes[clampedSelected]
+        if (flatIdx == null) return
+        const row = rows[flatIdx]
+        if (row?.kind === 'task' && isStoppableTask(row.task)) onStopTask(row.task.id)
+        return
+      }
+      if (key.name === 'return' || key.name === 'enter') {
+        const flatIdx = taskRowIndexes[clampedSelected]
+        if (flatIdx == null) return
+        const row = rows[flatIdx]
+        if (row?.kind === 'task') {
+          if (row.task.taskType === 'local_bash') setDetailId(row.task.id)
+          else onSelectTask(row.task.latestEventUuid)
+        }
+        return
+      }
+    },
+    [detailTask, clampedSelected, onClose, onSelectTask, onStopTask, rows, taskRowIndexes],
+  )
 
-  useEffect(() => { onKeyHandlerReady(handleKey) }, [handleKey, onKeyHandlerReady])
+  useEffect(() => {
+    onKeyHandlerReady(handleKey)
+  }, [handleKey, onKeyHandlerReady])
 
   const frame = popoverFrameCells(docked)
   const popW = docked ? width : Math.max(24, width - 16)
@@ -369,27 +376,25 @@ export function TaskPanelPopover({
       {...(docked ? {} : { border: true, borderStyle: 'single' as const, borderColor: theme.border2 })}
       backgroundColor={theme.surface}
       flexDirection="column"
-      title={docked ? undefined : (detailTask ? " Shell details " : " Tasks / shells ")}
+      title={docked ? undefined : detailTask ? ' Shell details ' : ' Tasks / shells '}
       titleColor={theme.cyan}
       titleAlignment="left"
     >
       {!docked && onDetach ? <PopoverDetachButton theme={theme} onPress={onDetach} /> : null}
-      <box
-        height={headerH}
-        flexDirection="row"
-        paddingX={1}
-        border={['bottom']}
-        borderStyle="single"
-        borderColor={theme.border}
-      >
+      <box height={headerH} flexDirection="row" paddingX={1} border={['bottom']} borderStyle="single" borderColor={theme.border}>
         <text fg={controlError ? theme.red : theme.muted}>
-          {controlError ?? (detailTask ? 'Shell details' : `${registry.size} tasks · ${[...registry.values()].filter(task => task.taskType === 'local_bash').length} shells`)}
+          {controlError ??
+            (detailTask
+              ? 'Shell details'
+              : `${registry.size} tasks · ${[...registry.values()].filter((task) => task.taskType === 'local_bash').length} shells`)}
         </text>
-        {onStopTask && highlightedTask && isStoppableTask(highlightedTask) ? (
-          <text fg={theme.amber}>{`  x stop #${highlightedTask.id}`}</text>
-        ) : null}
+        {onStopTask && highlightedTask && isStoppableTask(highlightedTask) ? <text fg={theme.amber}>{`  x stop #${highlightedTask.id}`}</text> : null}
         <box flexGrow={1} />
-        <KeyHints hint={detailTask ? '← back · Esc/Enter/Space close · x stop · d/u scroll' : 'j/k navigate · enter details/latest · c create · esc close'} theme={theme} fg={theme.dim} />
+        <KeyHints
+          hint={detailTask ? '← back · Esc/Enter/Space close · x stop · d/u scroll' : 'j/k navigate · enter details/latest · c create · esc close'}
+          theme={theme}
+          fg={theme.dim}
+        />
       </box>
 
       <scrollbox
@@ -403,110 +408,109 @@ export function TaskPanelPopover({
         {detailTask ? (
           <box paddingX={1} paddingY={1} flexDirection="column">
             <text fg={statusColor(detailTask.status, theme)}>{`Status:  ${STATUS_LABEL[detailTask.status]}`}</text>
-            <text fg={theme.text}>{`Runtime: ${detailTask.durationMs != null ? formatDuration(detailTask.durationMs) : detailTask.firstSeenAt ? formatDuration(Math.max(0, (detailTask.status === 'in_progress' ? now : Date.parse(detailTask.lastUpdatedAt ?? detailTask.firstSeenAt)) - Date.parse(detailTask.firstSeenAt))) : 'unknown'}`}</text>
+            <text
+              fg={theme.text}
+            >{`Runtime: ${detailTask.durationMs != null ? formatDuration(detailTask.durationMs) : detailTask.firstSeenAt ? formatDuration(Math.max(0, (detailTask.status === 'in_progress' ? now : Date.parse(detailTask.lastUpdatedAt ?? detailTask.firstSeenAt)) - Date.parse(detailTask.firstSeenAt))) : 'unknown'}`}</text>
             <text fg={theme.text} wrapMode="word">{`Command: ${detailTask.command ?? detailTask.subject}`}</text>
             <box marginTop={1} flexDirection="column">
-              <text fg={theme.muted}>{`Output:${shellOutput ? ` ${shellOutput.totalBytes.toLocaleString()} bytes${shellOutput.truncated ? ' · showing tail' : ''}` : ''}`}</text>
-              <text fg={theme.text} wrapMode="word">{shellOutput?.output ?? detailTask.output ?? 'No output available'}</text>
+              <text
+                fg={theme.muted}
+              >{`Output:${shellOutput ? ` ${shellOutput.totalBytes.toLocaleString()} bytes${shellOutput.truncated ? ' · showing tail' : ''}` : ''}`}</text>
+              <text fg={theme.text} wrapMode="word">
+                {shellOutput?.output ?? detailTask.output ?? 'No output available'}
+              </text>
             </box>
           </box>
         ) : rows.length === 0 ? (
           <box paddingX={1} paddingY={1}>
             <text fg={theme.dim}>no tasks in this session</text>
           </box>
-        ) : rows.map((row, i) => {
-          if (row.kind === 'header') {
+        ) : (
+          rows.map((row, i) => {
+            if (row.kind === 'header') {
+              return (
+                <box key={`h-${row.group}`} paddingX={1} marginTop={i === 0 ? 0 : 1}>
+                  <text fg={theme.dim} wrapMode="none">
+                    {`${GROUP_LABEL[row.group]} · ${row.count}`}
+                  </text>
+                </box>
+              )
+            }
+            const { task, group, openBlockers } = row
+            const isSelected = i === highlightedFlatIdx
+            const bg = isSelected ? theme.surface2 : 'transparent'
+            const baseFg = task.status === 'completed' ? theme.dim : task.status === 'failed' ? theme.red : group === 'blocked' ? theme.muted : theme.text
+            const subject = taskTitle(task)
+            const detail = taskDetail(task, subject)
+            const meta = taskMeta(task, openBlockers)
+            const hasLineage = isSelected && task.events.length > 0
             return (
-              <box key={`h-${row.group}`} paddingX={1} marginTop={i === 0 ? 0 : 1}>
-                <text fg={theme.dim} wrapMode="none">
-                  {`${GROUP_LABEL[row.group]} · ${row.count}`}
-                </text>
-              </box>
-            )
-          }
-          const { task, group, openBlockers } = row
-          const isSelected = i === highlightedFlatIdx
-          const bg = isSelected ? theme.surface2 : 'transparent'
-          const baseFg = task.status === 'completed' ? theme.dim
-            : task.status === 'failed' ? theme.red
-            : group === 'blocked' ? theme.muted
-            : theme.text
-          const subject = taskTitle(task)
-          const detail = taskDetail(task, subject)
-          const meta = taskMeta(task, openBlockers)
-          const hasLineage = isSelected && task.events.length > 0
-          return (
-            <box
-              key={`t-${task.id}`}
-              flexDirection="column"
-              paddingX={1}
-              backgroundColor={bg}
-              {...rowMouse({ index: taskRowIndexes.indexOf(i), selected: isSelected, select: setSelectedTaskIdx, dispatch: keyDispatch })}
-            >
-              <box id={taskAnchorId(task.id)} flexDirection="row">
-                <text fg={statusColor(task.status, theme)} wrapMode="none">
-                  {`${icons.g(STATUS_ICON[task.status])} `}
-                </text>
-                <box width={subjectW}>
-                  <text fg={baseFg} wrapMode="word">
-                    {subject}
+              <box
+                key={`t-${task.id}`}
+                flexDirection="column"
+                paddingX={1}
+                backgroundColor={bg}
+                {...rowMouse({ index: taskRowIndexes.indexOf(i), selected: isSelected, select: setSelectedTaskIdx, dispatch: keyDispatch })}
+              >
+                <box id={taskAnchorId(task.id)} flexDirection="row">
+                  <text fg={statusColor(task.status, theme)} wrapMode="none">
+                    {`${icons.g(STATUS_ICON[task.status])} `}
                   </text>
+                  <box width={subjectW}>
+                    <text fg={baseFg} wrapMode="word">
+                      {subject}
+                    </text>
+                  </box>
                 </box>
-              </box>
-              {detail ? (
-                <box paddingLeft={2} width={contentW}>
-                  <text fg={task.error ? theme.red : theme.muted} wrapMode="word">
-                    {detail}
-                  </text>
-                </box>
-              ) : null}
-              {meta ? (
-                <box id={!hasLineage && isSelected ? taskEndAnchorId(task.id) : undefined} paddingLeft={2} width={contentW}>
-                  <text fg={theme.dim} wrapMode="word">
-                    {meta}
-                  </text>
-                </box>
-              ) : null}
-              {hasLineage ? (
-                <box
-                  flexDirection="column"
-                  paddingLeft={1}
-                  marginTop={1}
-                  width={contentW}
-                  border={['left']}
-                  borderStyle="single"
-                  borderColor={theme.border}
-                >
-                  <text fg={theme.cyan} wrapMode="none">lineage</text>
-                  {task.events.map((event, eventIndex) => (
-                    <box
-                      key={`${task.id}:event:${event.uuid}:${eventIndex}`}
-                      id={eventIndex === task.events.length - 1 ? taskEndAnchorId(task.id) : undefined}
-                      flexDirection="column"
-                      width={contentW - 1}
-                      marginTop={eventIndex === 0 ? 0 : 1}
-                      paddingLeft={1}
-                    >
-                      <box flexDirection="row">
-                        <box width={2}>
-                          <text fg={eventColor(event, theme)} wrapMode="none">
-                            {icons.g(eventIndex === task.events.length - 1 ? '◉' : '●')}
+                {detail ? (
+                  <box paddingLeft={2} width={contentW}>
+                    <text fg={task.error ? theme.red : theme.muted} wrapMode="word">
+                      {detail}
+                    </text>
+                  </box>
+                ) : null}
+                {meta ? (
+                  <box id={!hasLineage && isSelected ? taskEndAnchorId(task.id) : undefined} paddingLeft={2} width={contentW}>
+                    <text fg={theme.dim} wrapMode="word">
+                      {meta}
+                    </text>
+                  </box>
+                ) : null}
+                {hasLineage ? (
+                  <box flexDirection="column" paddingLeft={1} marginTop={1} width={contentW} border={['left']} borderStyle="single" borderColor={theme.border}>
+                    <text fg={theme.cyan} wrapMode="none">
+                      lineage
+                    </text>
+                    {task.events.map((event, eventIndex) => (
+                      <box
+                        key={`${task.id}:event:${event.uuid}:${eventIndex}`}
+                        id={eventIndex === task.events.length - 1 ? taskEndAnchorId(task.id) : undefined}
+                        flexDirection="column"
+                        width={contentW - 1}
+                        marginTop={eventIndex === 0 ? 0 : 1}
+                        paddingLeft={1}
+                      >
+                        <box flexDirection="row">
+                          <box width={2}>
+                            <text fg={eventColor(event, theme)} wrapMode="none">
+                              {icons.g(eventIndex === task.events.length - 1 ? '◉' : '●')}
+                            </text>
+                          </box>
+                          <text fg={theme.dim} wrapMode="none">
+                            {eventMetaLine(event)}
                           </text>
                         </box>
-                        <text fg={theme.dim} wrapMode="none">
-                          {eventMetaLine(event)}
+                        <text fg={eventColor(event, theme)} wrapMode="word">
+                          {compactText(event.subject || event.summary || event.description || event.activeForm || event.details) || ' '}
                         </text>
                       </box>
-                      <text fg={eventColor(event, theme)} wrapMode="word">
-                        {compactText(event.subject || event.summary || event.description || event.activeForm || event.details) || ' '}
-                      </text>
-                    </box>
-                  ))}
-                </box>
-              ) : null}
-            </box>
-          )
-        })}
+                    ))}
+                  </box>
+                ) : null}
+              </box>
+            )
+          })
+        )}
       </scrollbox>
     </box>
   )

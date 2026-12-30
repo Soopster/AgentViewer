@@ -10,13 +10,16 @@ import { fetchGithubPr } from './prs'
 
 const WRITE_TIMEOUT_MS = 5 * 60_000
 const directory = () => process.env.BRUMBY_PR_GUIDE_DIR ?? path.join(/* turbopackIgnore: true */ process.cwd(), '.brumby-data', 'pr-guides')
-const fileFor = (cwd: string, number: number) => path.join(directory(), `${createHash('sha256').update(`${cwd}\u0000${number}`).digest('hex').slice(0, 32)}.json`)
+const fileFor = (cwd: string, number: number) =>
+  path.join(directory(), `${createHash('sha256').update(`${cwd}\u0000${number}`).digest('hex').slice(0, 32)}.json`)
 
 export async function readPrGuide(cwd: string, number: number): Promise<PrGuide | null> {
   try {
     const parsed = JSON.parse(await readFile(fileFor(cwd, number), 'utf8')) as PrGuide
     return parsed?.number === number && Array.isArray(parsed.stops) ? parsed : null
-  } catch { return null }
+  } catch {
+    return null
+  }
 }
 
 export type PrGuideModel = (prompt: string, model: string, signal: AbortSignal) => Promise<unknown>
@@ -58,6 +61,8 @@ async function loadPullRequest(cwd: string, number: number) {
   const workspace = await fetchPullRequestWorkspace(cwd, number)
   if (!workspace.selected || !workspace.repo) throw new Error(workspace.error ?? `Unable to read pull request #${number}.`)
   // Resolved conversations are left out of a guide; the thread read is what knows which are.
-  const threads = await fetchGithubPr(cwd, number).then(pr => pr.threads.filter(thread => !thread.resolved && !thread.outdated)).catch(() => [])
+  const threads = await fetchGithubPr(cwd, number)
+    .then((pr) => pr.threads.filter((thread) => !thread.resolved && !thread.outdated))
+    .catch(() => [])
   return { pr: workspace.selected, repo: workspace.repo, threads }
 }

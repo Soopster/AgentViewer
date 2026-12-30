@@ -47,12 +47,14 @@ function parseSnapshot(value: unknown): EditorRecoverySnapshot | null {
     if (!entry || typeof entry !== 'object') return []
     const buffer = entry as Record<string, unknown>
     return typeof buffer.path === 'string' && typeof buffer.content === 'string' && typeof buffer.savedContent === 'string'
-      ? [{
-          path: buffer.path,
-          content: buffer.content,
-          savedContent: buffer.savedContent,
-          ...(isEditorLineEnding(buffer.lineEnding) ? { lineEnding: buffer.lineEnding } : {}),
-        }]
+      ? [
+          {
+            path: buffer.path,
+            content: buffer.content,
+            savedContent: buffer.savedContent,
+            ...(isEditorLineEnding(buffer.lineEnding) ? { lineEnding: buffer.lineEnding } : {}),
+          },
+        ]
       : []
   })
   if (buffers.length !== record.buffers.length) return null
@@ -69,11 +71,14 @@ function enqueue(root: string, operation: () => Promise<void>): Promise<void> {
   const previous = writeQueues.get(root) ?? Promise.resolve()
   const next = previous.catch(() => {}).then(operation)
   writeQueues.set(root, next)
-  void next.then(() => {
-    if (writeQueues.get(root) === next) writeQueues.delete(root)
-  }, () => {
-    if (writeQueues.get(root) === next) writeQueues.delete(root)
-  })
+  void next.then(
+    () => {
+      if (writeQueues.get(root) === next) writeQueues.delete(root)
+    },
+    () => {
+      if (writeQueues.get(root) === next) writeQueues.delete(root)
+    },
+  )
   return next
 }
 
@@ -100,7 +105,11 @@ export async function writeEditorRecovery(root: string, snapshot: EditorRecovery
       // is already durable there without this POSIX directory-fsync step.
       if (process.platform !== 'win32') {
         const directoryHandle = await open(directory, 'r')
-        try { await directoryHandle.sync() } finally { await directoryHandle.close() }
+        try {
+          await directoryHandle.sync()
+        } finally {
+          await directoryHandle.close()
+        }
       }
     } catch (error) {
       await handle?.close().catch(() => {})
@@ -147,7 +156,9 @@ export async function readEditorRecovery(root: string): Promise<EditorRecoveryRe
     try {
       const safeFile = await resolveSafeEditorFile(root, buffer.path)
       diskContent = normalizeEditorNewlines(decodeEditorFileText(await readFile(safeFile.absolute), safeFile.path))
-    } catch { /* missing/unreadable/undecodable/outside-workspace is a conflict */ }
+    } catch {
+      /* missing/unreadable/undecodable/outside-workspace is a conflict */
+    }
     if (diskContent === buffer.savedContent) recoverable.push(buffer)
     else conflicts.push(buffer)
   }

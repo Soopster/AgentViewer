@@ -6,10 +6,26 @@ import type { AgentProvider, LinkedPullRequest, ProviderInstanceId } from '../ty
 import type { PrGuide } from '../github/guide'
 import { isRemoteAttached, remoteJson } from './remote'
 import type {
-  GithubPrDetail, GithubPrFilters, GithubPrSummary, GithubRelease, GithubReleaseCreate, GithubReleaseDetail, GithubRepoOverview,
-  GithubSecurity, GithubWorkflow, GithubWorkflowDispatch,
-  GithubInbox, GithubIssueDetail, GithubIssueFilters, GithubIssueMutation, GithubIssueSummary, GithubPrAction,
-  GithubRun, GithubRunAction, GithubRunDetail, GithubRunLog,
+  GithubPrDetail,
+  GithubPrFilters,
+  GithubPrSummary,
+  GithubRelease,
+  GithubReleaseCreate,
+  GithubReleaseDetail,
+  GithubRepoOverview,
+  GithubSecurity,
+  GithubWorkflow,
+  GithubWorkflowDispatch,
+  GithubInbox,
+  GithubIssueDetail,
+  GithubIssueFilters,
+  GithubIssueMutation,
+  GithubIssueSummary,
+  GithubPrAction,
+  GithubRun,
+  GithubRunAction,
+  GithubRunDetail,
+  GithubRunLog,
 } from '../github/types'
 
 function query(params: Record<string, string | number | undefined>): string {
@@ -144,7 +160,11 @@ export async function markTuiGithubNotifications(cwd: string, target: { id: stri
 }
 
 type WatchSession = { sessionId: string; provider?: AgentProvider; providerInstanceId?: ProviderInstanceId }
-const watchTarget = (session: WatchSession) => ({ provider: session.provider ?? 'claude' as const, sessionId: session.sessionId, providerInstanceId: session.providerInstanceId })
+const watchTarget = (session: WatchSession) => ({
+  provider: session.provider ?? ('claude' as const),
+  sessionId: session.sessionId,
+  providerInstanceId: session.providerInstanceId,
+})
 
 export async function readTuiPrWatching(session: WatchSession): Promise<boolean> {
   const target = watchTarget(session)

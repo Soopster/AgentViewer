@@ -30,10 +30,7 @@ export async function queryPersistedActivity(readRows: IndexReader, fromMs: numb
     ORDER BY timestamp_ms ASC
   `
   const rangeParams = [fromMs, toMs]
-  const [promptRows, editRows] = await Promise.all([
-    readRows(promptSql, rangeParams),
-    readRows(editSql, rangeParams),
-  ])
+  const [promptRows, editRows] = await Promise.all([readRows(promptSql, rangeParams), readRows(editSql, rangeParams)])
   const prompts = promptRows.flatMap((row) => {
     const sessionKey = optionalString(row.session_key)
     const timestampMs = toNullableTimestamp(row.timestamp_ms)

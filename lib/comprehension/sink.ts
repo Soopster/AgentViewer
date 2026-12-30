@@ -14,7 +14,9 @@ let sink: CodeSeenSink | null = null
 /** Installs the renderer's sink; returns the release that removes it. */
 export function setCodeSeenSink(next: CodeSeenSink): () => void {
   sink = next
-  return () => { if (sink === next) sink = null }
+  return () => {
+    if (sink === next) sink = null
+  }
 }
 
 export function codeSeenRecording(): boolean {
@@ -25,7 +27,11 @@ export function codeSeenRecording(): boolean {
 export function noteCodeSeen(file: string, lines: string[], repoCwd?: string): void {
   if (!sink || !file || lines.length === 0) return
   if (!repoCwd && !isAbsolutePath(file)) return
-  try { sink(file, lines, repoCwd) } catch { /* recording must never break a viewer */ }
+  try {
+    sink(file, lines, repoCwd)
+  } catch {
+    /* recording must never break a viewer */
+  }
 }
 
 export function isAbsolutePath(file: string): boolean {

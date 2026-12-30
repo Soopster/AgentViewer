@@ -36,30 +36,43 @@ function sourceOfBytes(target: number): string {
 }
 
 async function open(path: string): Promise<{ text: string; frame: string; content: string | null }> {
-  const setup = await testRenderWithSyntaxStyle(syntaxStyleDefinitions, (style) => { syntaxStyle = style; return (<EditorPopover
-      cwd={workspace}
-      initialPath={path}
-      theme={DARK_THEME}
-      width={100}
-      height={28}
-      syntaxStyle={syntaxStyle}
-      onClose={() => {}}
-      onKeyHandlerReady={() => {}}
-    />) },
+  const setup = await testRenderWithSyntaxStyle(
+    syntaxStyleDefinitions,
+    (style) => {
+      syntaxStyle = style
+      return (
+        <EditorPopover
+          cwd={workspace}
+          initialPath={path}
+          theme={DARK_THEME}
+          width={100}
+          height={28}
+          syntaxStyle={syntaxStyle}
+          onClose={() => {}}
+          onKeyHandlerReady={() => {}}
+        />
+      )
+    },
     { width: 100, height: 28 },
   )
   try {
     const deadline = performance.now() + 8_000
     let editor: TextareaRenderable | null = null
     while (performance.now() < deadline) {
-      await act(async () => { await setup.flush(); await new Promise((resolve) => setTimeout(resolve, 8)) })
+      await act(async () => {
+        await setup.flush()
+        await new Promise((resolve) => setTimeout(resolve, 8))
+      })
       editor = setup.renderer.root.findDescendantById('project-editor-textarea') as TextareaRenderable | null
       if (editor || setup.captureCharFrame().includes('limit')) break
     }
     // Settle, so a buffer that mounts and is then rejected is seen as rejected.
     const settleDeadline = performance.now() + 1_200
     while (performance.now() < settleDeadline) {
-      await act(async () => { await setup.flush(); await new Promise((resolve) => setTimeout(resolve, 8)) })
+      await act(async () => {
+        await setup.flush()
+        await new Promise((resolve) => setTimeout(resolve, 8))
+      })
     }
     editor = setup.renderer.root.findDescendantById('project-editor-textarea') as TextareaRenderable | null
     return { text: '', frame: setup.captureCharFrame(), content: editor?.plainText ?? null }
@@ -96,10 +109,7 @@ try {
     throw new Error(`A ${(oversize.length / 1024 / 1024).toFixed(1)}MB file was refused instead of opened read-only:\n${over.frame}`)
   }
   if (over.content.length > MAX_EDITOR_BUFFER_CHARS || !oversize.startsWith(over.content)) {
-    throw new Error(
-      `A large file's buffer must be a prefix of it that fits: held ${over.content.length}`
-      + ` of ${oversize.length} characters:\n${over.frame}`,
-    )
+    throw new Error(`A large file's buffer must be a prefix of it that fits: held ${over.content.length}` + ` of ${oversize.length} characters:\n${over.frame}`)
   }
   if (!/read-only/i.test(over.frame)) {
     throw new Error(`A partially loaded file was presented without saying so:\n${over.frame}`)

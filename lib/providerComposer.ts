@@ -43,12 +43,21 @@ export function getProviderComposer(provider: AgentProvider | undefined | null):
   const cached = generic.get(id)
   if (cached) return cached
   const config: ProviderComposerConfig = {
-    label: manifest.displayName, glyph: '>', cssAccentVar: '--violet', cssAccentRgb: '139,128,240',
+    label: manifest.displayName,
+    glyph: '>',
+    cssAccentVar: '--violet',
+    cssAccentRgb: '139,128,240',
     placeholderIdle: `Message ${manifest.displayName}`,
-    placeholderStreaming: 'Type a follow-up', placeholderNoSession: 'Pick a session to send a message',
-    footerHintIdle: 'Enter send · Shift+Enter newline', footerHintSending: 'Ctrl+C cancel',
-    sendVerb: 'Send', examples: [], tuiAccentKey: 'violet',
-    welcomeTitle: manifest.displayName, welcomeSubtitle: '', welcomeBullets: [],
+    placeholderStreaming: 'Type a follow-up',
+    placeholderNoSession: 'Pick a session to send a message',
+    footerHintIdle: 'Enter send · Shift+Enter newline',
+    footerHintSending: 'Ctrl+C cancel',
+    sendVerb: 'Send',
+    examples: [],
+    tuiAccentKey: 'violet',
+    welcomeTitle: manifest.displayName,
+    welcomeSubtitle: '',
+    welcomeBullets: [],
   }
   generic.set(id, config)
   return config

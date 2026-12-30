@@ -14,10 +14,7 @@ function escapeRegExp(value: string): string {
 
 function advanceUnicodeOffset(value: string, offset: number): number {
   const first = value.charCodeAt(offset)
-  return first >= 0xD800 && first <= 0xDBFF
-    && value.charCodeAt(offset + 1) >= 0xDC00 && value.charCodeAt(offset + 1) <= 0xDFFF
-    ? offset + 2
-    : offset + 1
+  return first >= 0xd800 && first <= 0xdbff && value.charCodeAt(offset + 1) >= 0xdc00 && value.charCodeAt(offset + 1) <= 0xdfff ? offset + 2 : offset + 1
 }
 
 export function findEditorSearchMatches(
@@ -50,11 +47,7 @@ export function findEditorSearchMatches(
   return { matches, error: null }
 }
 
-export function expandEditorSearchReplacement(
-  content: string,
-  match: EditorSearchMatch,
-  replacement: string,
-): string {
+export function expandEditorSearchReplacement(content: string, match: EditorSearchMatch, replacement: string): string {
   return replacement.replace(/\$(\$|&|`|'|\d{1,2}|<[^>]+>)/g, (token, reference: string) => {
     if (reference === '$') return '$'
     if (reference === '&') return match.value
@@ -68,8 +61,6 @@ export function expandEditorSearchReplacement(
     // regex engine falls back a digit at a time, and refusing to would paste
     // the token itself into the user's file instead of the replacement.
     const single = Math.floor(index / 10)
-    return reference.length === 2 && single >= 1 && single <= match.captures.length
-      ? `${match.captures[single - 1] ?? ''}${reference[1]}`
-      : token
+    return reference.length === 2 && single >= 1 && single <= match.captures.length ? `${match.captures[single - 1] ?? ''}${reference[1]}` : token
   })
 }

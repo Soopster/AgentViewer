@@ -18,13 +18,20 @@ export function readModConfigValues(id: string): Record<string, unknown> {
     throw new Error(`Cannot read configuration for ${id}`)
   }
 }
-export function readModConfig(id: string, schema: ModConfigSchema = {}) { return resolveModConfig(schema, readModConfigValues(id), process.env) }
+export function readModConfig(id: string, schema: ModConfigSchema = {}) {
+  return resolveModConfig(schema, readModConfigValues(id), process.env)
+}
 export function writeModConfig(id: string, schema: ModConfigSchema, patch: unknown): void {
   if (!patch || typeof patch !== 'object' || Array.isArray(patch)) throw new Error('Config values must be an object')
   const values = { ...readModConfigValues(id), ...patch }
   resolveModConfig(Object.fromEntries(Object.entries(schema).map(([key, field]) => [key, { ...field, required: false }])), values, process.env)
-  const file = modConfigPath(id), temp = `${file}.${randomUUID()}.tmp`
+  const file = modConfigPath(id),
+    temp = `${file}.${randomUUID()}.tmp`
   mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 })
-  try { writeFileSync(temp, `${JSON.stringify(values, null, 2)}\n`, { mode: 0o600, flag: 'wx' }); renameSync(temp, file) }
-  finally { rmSync(temp, { force: true }) }
+  try {
+    writeFileSync(temp, `${JSON.stringify(values, null, 2)}\n`, { mode: 0o600, flag: 'wx' })
+    renameSync(temp, file)
+  } finally {
+    rmSync(temp, { force: true })
+  }
 }

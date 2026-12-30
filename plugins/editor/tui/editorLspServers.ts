@@ -35,7 +35,9 @@ function typescriptLspCommand(root?: string): EditorLspServerSpec[] {
       const packagePath = resolver.resolve(platformPackage)
       specs.push(native(join(dirname(packagePath), 'lib', process.platform === 'win32' ? 'tsc.exe' : 'tsc')))
       break
-    } catch { /* not installed where this resolver looks */ }
+    } catch {
+      /* not installed where this resolver looks */
+    }
   }
   // Bare `tsc` is not a fallback: TypeScript 5's compiler has no `--lsp`, so it
   // would spawn, reject the flags and die. The community server is the real
@@ -133,11 +135,7 @@ export type LspStartupNotification = { method: string; params: unknown }
  * completion, and nothing from `workspace/symbol`. Everything looks like it is
  * working, which is what makes it worth wiring rather than leaving to the user.
  */
-export function editorLspStartupNotifications(
-  spec: EditorLspServerSpec,
-  rootPath: string,
-  filePath?: string,
-): LspStartupNotification[] {
+export function editorLspStartupNotifications(spec: EditorLspServerSpec, rootPath: string, filePath?: string): LspStartupNotification[] {
   if (!/roslyn/i.test(spec.name) && !/roslyn/i.test(spec.command)) return []
   const uri = (file: string) => pathToFileURL(file).href
   let entries: string[]
@@ -146,8 +144,7 @@ export function editorLspStartupNotifications(
   } catch {
     return []
   }
-  const solution = entries.find((entry) => entry.toLowerCase().endsWith('.sln'))
-    ?? entries.find((entry) => entry.toLowerCase().endsWith('.slnx'))
+  const solution = entries.find((entry) => entry.toLowerCase().endsWith('.sln')) ?? entries.find((entry) => entry.toLowerCase().endsWith('.slnx'))
   const project = filePath ? nearestProjectFile(filePath, rootPath) : null
   // The file's own project is opened first even when a solution follows. A
   // large solution takes minutes — 131 seconds on dotnet/aspire — during which
@@ -211,7 +208,7 @@ function parseConfig(raw: string): EditorLspConfig {
     .replace(/\/\*[\s\S]*?\*\//g, '')
     .replace(/,\s*([}\]])/g, '$1')
   const parsed = JSON.parse(stripped) as unknown
-  return parsed && typeof parsed === 'object' ? parsed as EditorLspConfig : {}
+  return parsed && typeof parsed === 'object' ? (parsed as EditorLspConfig) : {}
 }
 
 /** The nearest `lsp.json` at or above `root`, cached per root. */
@@ -290,10 +287,16 @@ const ROOT_MARKERS: Readonly<Record<string, readonly (readonly string[])[]>> = {
   erlang: [['rebar.config']],
   go: [['go.work'], ['go.mod']],
   haskell: [['stack.yaml', 'cabal.project', '*.cabal']],
-  java: [['settings.gradle', 'settings.gradle.kts'], ['pom.xml', 'build.gradle', 'build.gradle.kts']],
+  java: [
+    ['settings.gradle', 'settings.gradle.kts'],
+    ['pom.xml', 'build.gradle', 'build.gradle.kts'],
+  ],
   javascript: [['package.json', 'jsconfig.json']],
   javascriptreact: [['package.json', 'jsconfig.json']],
-  kotlin: [['settings.gradle.kts', 'settings.gradle'], ['build.gradle.kts', 'build.gradle']],
+  kotlin: [
+    ['settings.gradle.kts', 'settings.gradle'],
+    ['build.gradle.kts', 'build.gradle'],
+  ],
   objc: [['compile_commands.json']],
   ocaml: [['dune-project', '*.opam']],
   php: [['composer.json']],
@@ -340,7 +343,7 @@ export function resolveLspWorkspaceRoot(filetype: string, filePath: string, fall
 
   let gitRoot: string | null = null
   const ancestors: string[] = []
-  for (let current = dirname(absolute); ; ) {
+  for (let current = dirname(absolute); ;) {
     ancestors.push(current)
     if (!gitRoot && ALWAYS_ROOT.some((marker) => existsSync(join(current, marker)))) gitRoot = current
     if (current === boundary || current === filesystemRoot) break

@@ -20,9 +20,7 @@ function requestTimeoutError(method) {
 }
 
 export function coordinatorTransport() {
-  return process.env.BRUMBY_COORD_TRANSPORT?.trim().toLowerCase() === 'http'
-    ? 'http'
-    : 'ahp'
+  return process.env.BRUMBY_COORD_TRANSPORT?.trim().toLowerCase() === 'http' ? 'http' : 'ahp'
 }
 
 export function deriveAhpUrl(attachUrl) {
@@ -78,14 +76,12 @@ export class CoordinatorAhpClient {
       // Supervisor shutdown deliberately closes the transport to unblock an
       // in-flight long poll. Do not reconnect for another full wait.
       signal?.throwIfAborted?.()
-      const retryableFailure = error?.code === 'AHP_TRANSPORT_CLOSED'
-        || error?.code === 'AHP_REQUEST_TIMEOUT'
-      const retryable = retryableFailure
-        && (
-          SAFE_RETRY_ACTIONS.has(action)
-          || (IDEMPOTENT_RETRY_ACTIONS.has(action) && typeof payload.requestId === 'string' && payload.requestId)
-          || (action === 'read_inbox' && payload.acknowledge === false)
-        )
+      const retryableFailure = error?.code === 'AHP_TRANSPORT_CLOSED' || error?.code === 'AHP_REQUEST_TIMEOUT'
+      const retryable =
+        retryableFailure &&
+        (SAFE_RETRY_ACTIONS.has(action) ||
+          (IDEMPOTENT_RETRY_ACTIONS.has(action) && typeof payload.requestId === 'string' && payload.requestId) ||
+          (action === 'read_inbox' && payload.acknowledge === false))
       if (!retryable) throw error
       await this.ensureConnected()
       signal?.throwIfAborted?.()
@@ -121,23 +117,31 @@ export class CoordinatorAhpClient {
         socket.addEventListener('close', () => this.handleClose(socket))
         socket.addEventListener('error', () => {})
         const result = this.connectedOnce
-          ? await this.sendRequest('reconnect', {
-              channel: ROOT_CHANNEL,
-              clientId: this.clientId,
-              lastSeenServerSeq: this.lastSeenServerSeq,
-              subscriptions: [...this.subscriptions],
-            }, 10_000)
-          : await this.sendRequest('initialize', {
-              channel: ROOT_CHANNEL,
-              protocolVersions: [...SUPPORTED_PROTOCOL_VERSIONS],
-              clientId: this.clientId,
-              clientInfo: {
-                name: 'brumby',
-                version: '1.3.0',
-                title: this.title,
+          ? await this.sendRequest(
+              'reconnect',
+              {
+                channel: ROOT_CHANNEL,
+                clientId: this.clientId,
+                lastSeenServerSeq: this.lastSeenServerSeq,
+                subscriptions: [...this.subscriptions],
               },
-              initialSubscriptions: [...this.subscriptions],
-            }, 10_000)
+              10_000,
+            )
+          : await this.sendRequest(
+              'initialize',
+              {
+                channel: ROOT_CHANNEL,
+                protocolVersions: [...SUPPORTED_PROTOCOL_VERSIONS],
+                clientId: this.clientId,
+                clientInfo: {
+                  name: 'brumby',
+                  version: '1.3.0',
+                  title: this.title,
+                },
+                initialSubscriptions: [...this.subscriptions],
+              },
+              10_000,
+            )
         this.connectedOnce = true
         this.acceptConnectionResult(result)
         return
@@ -149,9 +153,9 @@ export class CoordinatorAhpClient {
       }
     }
     throw new Error(
-      `Cannot reach the Brumby AHP host at ${this.url}. Start one in the background with \`npx @soopster/brumby daemon start\` (or \`npx @soopster/brumby web\` in its own terminal)`
-      + ` or set BRUMBY_COORD_TRANSPORT=http for the legacy transport.`
-      + (lastError instanceof Error ? ` ${lastError.message}` : ''),
+      `Cannot reach the Brumby AHP host at ${this.url}. Start one in the background with \`npx @soopster/brumby daemon start\` (or \`npx @soopster/brumby web\` in its own terminal)` +
+        ` or set BRUMBY_COORD_TRANSPORT=http for the legacy transport.` +
+        (lastError instanceof Error ? ` ${lastError.message}` : ''),
     )
   }
 
@@ -163,14 +167,22 @@ export class CoordinatorAhpClient {
         reject(new Error('AHP connection timed out'))
       }, 2_000)
       timer.unref?.()
-      socket.addEventListener('open', () => {
-        clearTimeout(timer)
-        resolve(socket)
-      }, { once: true })
-      socket.addEventListener('error', () => {
-        clearTimeout(timer)
-        reject(new Error('AHP WebSocket connection failed'))
-      }, { once: true })
+      socket.addEventListener(
+        'open',
+        () => {
+          clearTimeout(timer)
+          resolve(socket)
+        },
+        { once: true },
+      )
+      socket.addEventListener(
+        'error',
+        () => {
+          clearTimeout(timer)
+          reject(new Error('AHP WebSocket connection failed'))
+        },
+        { once: true },
+      )
     })
   }
 
@@ -251,10 +263,7 @@ export class CoordinatorAhpClient {
           this.emitAction({ channel: snapshot.resource, action: { type: 'snapshot' } })
         }
       }
-      this.lastSeenServerSeq = result.snapshots.reduce(
-        (maximum, snapshot) => Math.max(maximum, Number(snapshot?.fromSeq) || 0),
-        this.lastSeenServerSeq,
-      )
+      this.lastSeenServerSeq = result.snapshots.reduce((maximum, snapshot) => Math.max(maximum, Number(snapshot?.fromSeq) || 0), this.lastSeenServerSeq)
       return
     }
     if (Number.isSafeInteger(result?.serverSeq)) {
@@ -267,7 +276,9 @@ export class CoordinatorAhpClient {
   emitAction(action) {
     if (!action || typeof action !== 'object') return
     for (const listener of this.actionListeners) {
-      try { listener(action) } catch {}
+      try {
+        listener(action)
+      } catch {}
     }
   }
 

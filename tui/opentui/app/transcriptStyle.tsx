@@ -48,15 +48,11 @@ export function densityConfig(density: TuiDensity): {
   }
 }
 function chooseSyntaxColor(theme: TuiThemePalette, preferred: string, fallbacks: string[]): string {
-  const lowSignal = new Set([
-    theme.text.toLowerCase(),
-    theme.muted.toLowerCase(),
-    theme.dim.toLowerCase(),
-  ])
+  const lowSignal = new Set([theme.text.toLowerCase(), theme.muted.toLowerCase(), theme.dim.toLowerCase()])
   if (!lowSignal.has(preferred.toLowerCase())) return preferred
   return fallbacks.find((color) => !lowSignal.has(color.toLowerCase())) ?? preferred
 }
-function parseHexRgb(color: string): { r: number; g: number; b: number}  | null {
+function parseHexRgb(color: string): { r: number; g: number; b: number } | null {
   const hex = color.trim().replace(/^#/, '')
   if (hex.length === 3) {
     const [r, g, b] = hex.split('').map((part) => Number.parseInt(`${part}${part}`, 16))
@@ -68,8 +64,11 @@ function parseHexRgb(color: string): { r: number; g: number; b: number}  | null 
   const b = Number.parseInt(hex.slice(4, 6), 16)
   return [r, g, b].every(Number.isFinite) ? { r, g, b } : null
 }
-function rgbToHex({ r, g, b }: { r: number; g: number; b: number} ): string {
-  const toHex = (value: number) => Math.max(0, Math.min(255, Math.round(value))).toString(16).padStart(2, '0')
+function rgbToHex({ r, g, b }: { r: number; g: number; b: number }): string {
+  const toHex = (value: number) =>
+    Math.max(0, Math.min(255, Math.round(value)))
+      .toString(16)
+      .padStart(2, '0')
   return `#${toHex(r)}${toHex(g)}${toHex(b)}`
 }
 export function mixHexColor(accent: string, base: string, accentWeight: number): string | null {
@@ -118,79 +117,85 @@ export function buildSyntaxStyle(theme: TuiThemePalette, owner: NativeResourceOw
   const typeColor = theme.codeKeyword ?? chooseSyntaxColor(theme, theme.pink, [theme.violet, theme.amber, theme.cyan])
   const builtinColor = chooseSyntaxColor(theme, theme.amber, [theme.pink, theme.violet, theme.green])
 
-  return SyntaxStyle.fromStyles({
-    keyword: { fg: RGBA.fromHex(keywordColor), bold: true },
-    string: { fg: RGBA.fromHex(theme.codeString ?? theme.green) },
-    comment: { fg: RGBA.fromHex(theme.dim), italic: true, dim: true },
-    number: { fg: RGBA.fromHex(theme.codeNumber ?? builtinColor) },
-    function: { fg: RGBA.fromHex(functionColor) },
-    'function.call': { fg: RGBA.fromHex(functionColor) },
-    'function.method': { fg: RGBA.fromHex(functionColor) },
-    'function.method.call': { fg: RGBA.fromHex(functionColor) },
-    'function.builtin': { fg: RGBA.fromHex(functionColor), bold: true },
-    type: { fg: RGBA.fromHex(typeColor), bold: true },
-    'type.builtin': { fg: RGBA.fromHex(theme.codeKeyword ?? builtinColor), bold: true },
-    'type.definition': { fg: RGBA.fromHex(typeColor), bold: true },
-    variable: { fg: RGBA.fromHex(theme.text) },
-    'variable.builtin': { fg: RGBA.fromHex(builtinColor) },
-    'variable.member': { fg: RGBA.fromHex(memberColor), bold: true },
-    'variable.parameter': { fg: RGBA.fromHex(theme.text) },
-    property: { fg: RGBA.fromHex(memberColor), bold: true },
-    constructor: { fg: RGBA.fromHex(typeColor), bold: true },
-    constant: { fg: RGBA.fromHex(theme.text) },
-    'constant.builtin': { fg: RGBA.fromHex(builtinColor), bold: true },
-    'constant.macro': { fg: RGBA.fromHex(builtinColor), bold: true },
-    boolean: { fg: RGBA.fromHex(builtinColor) },
-    character: { fg: RGBA.fromHex(theme.green) },
-    'character.special': { fg: RGBA.fromHex(builtinColor) },
-    tag: { fg: RGBA.fromHex(typeColor) },
-    attribute: { fg: RGBA.fromHex(builtinColor) },
-    module: { fg: RGBA.fromHex(functionColor) },
-    namespace: { fg: RGBA.fromHex(functionColor) },
-    label: { fg: RGBA.fromHex(typeColor) },
-    embedded: { fg: RGBA.fromHex(theme.text) },
-    escape: { fg: RGBA.fromHex(builtinColor), bold: true },
-    operator: { fg: RGBA.fromHex(theme.muted) },
-    'keyword.conditional': { fg: RGBA.fromHex(keywordColor), bold: true },
-    'keyword.directive': { fg: RGBA.fromHex(keywordColor), bold: true },
-    'keyword.function': { fg: RGBA.fromHex(keywordColor), bold: true },
-    'keyword.import': { fg: RGBA.fromHex(keywordColor), bold: true },
-    'keyword.modifier': { fg: RGBA.fromHex(keywordColor), bold: true },
-    'keyword.operator': { fg: RGBA.fromHex(keywordColor), bold: true },
-    'keyword.repeat': { fg: RGBA.fromHex(keywordColor), bold: true },
-    'keyword.return': { fg: RGBA.fromHex(keywordColor), bold: true },
-    'keyword.type': { fg: RGBA.fromHex(keywordColor), bold: true },
-    punctuation: { fg: RGBA.fromHex(theme.muted) },
-    'punctuation.bracket': { fg: RGBA.fromHex(theme.muted) },
-    'punctuation.delimiter': { fg: RGBA.fromHex(theme.muted) },
-    'punctuation.special': { fg: RGBA.fromHex(builtinColor) },
-    'extmark.paste': { fg: RGBA.fromHex(theme.bg), bg: RGBA.fromHex(theme.amber), bold: true },
-    // Markdown prose captures — OpenTUI's <markdown> renderer styles inline
-    // elements via these `markup.*` keys. Without them, inline code, bold, and
-    // headings fall back to the flat default fg (the SelectableMarkdown "plain"
-    // look). Match the per-line inline renderer: code → cyan, strong → bold.
-    'markup.raw': { fg: RGBA.fromHex(theme.markdownCode ?? theme.cyan) },
-    'markup.raw.block': { fg: RGBA.fromHex(theme.cyan) },
-    'markup.strong': { fg: RGBA.fromHex(theme.markdownStrong ?? theme.text), bold: true },
-    'markup.italic': { fg: RGBA.fromHex(theme.text), italic: true },
-    'markup.strikethrough': { fg: RGBA.fromHex(theme.muted) },
-    'markup.heading': { fg: RGBA.fromHex(theme.markdownHeading ?? keywordColor), bold: true },
-    'markup.link': { fg: RGBA.fromHex(theme.cyan) },
-    'markup.link.label': { fg: RGBA.fromHex(theme.cyan) },
-    'markup.link.url': { fg: RGBA.fromHex(theme.dim) },
-    'markup.list': { fg: RGBA.fromHex(builtinColor) },
-    'markup.quote': { fg: RGBA.fromHex(theme.dim), italic: true },
-    'diff.plus': { fg: RGBA.fromHex(theme.green) },
-    'diff.minus': { fg: RGBA.fromHex(theme.red) },
-    'diff.delta': { fg: RGBA.fromHex(theme.amber) },
-    default: { fg: RGBA.fromHex(theme.text) },
-  }, owner)
+  return SyntaxStyle.fromStyles(
+    {
+      keyword: { fg: RGBA.fromHex(keywordColor), bold: true },
+      string: { fg: RGBA.fromHex(theme.codeString ?? theme.green) },
+      comment: { fg: RGBA.fromHex(theme.dim), italic: true, dim: true },
+      number: { fg: RGBA.fromHex(theme.codeNumber ?? builtinColor) },
+      function: { fg: RGBA.fromHex(functionColor) },
+      'function.call': { fg: RGBA.fromHex(functionColor) },
+      'function.method': { fg: RGBA.fromHex(functionColor) },
+      'function.method.call': { fg: RGBA.fromHex(functionColor) },
+      'function.builtin': { fg: RGBA.fromHex(functionColor), bold: true },
+      type: { fg: RGBA.fromHex(typeColor), bold: true },
+      'type.builtin': { fg: RGBA.fromHex(theme.codeKeyword ?? builtinColor), bold: true },
+      'type.definition': { fg: RGBA.fromHex(typeColor), bold: true },
+      variable: { fg: RGBA.fromHex(theme.text) },
+      'variable.builtin': { fg: RGBA.fromHex(builtinColor) },
+      'variable.member': { fg: RGBA.fromHex(memberColor), bold: true },
+      'variable.parameter': { fg: RGBA.fromHex(theme.text) },
+      property: { fg: RGBA.fromHex(memberColor), bold: true },
+      constructor: { fg: RGBA.fromHex(typeColor), bold: true },
+      constant: { fg: RGBA.fromHex(theme.text) },
+      'constant.builtin': { fg: RGBA.fromHex(builtinColor), bold: true },
+      'constant.macro': { fg: RGBA.fromHex(builtinColor), bold: true },
+      boolean: { fg: RGBA.fromHex(builtinColor) },
+      character: { fg: RGBA.fromHex(theme.green) },
+      'character.special': { fg: RGBA.fromHex(builtinColor) },
+      tag: { fg: RGBA.fromHex(typeColor) },
+      attribute: { fg: RGBA.fromHex(builtinColor) },
+      module: { fg: RGBA.fromHex(functionColor) },
+      namespace: { fg: RGBA.fromHex(functionColor) },
+      label: { fg: RGBA.fromHex(typeColor) },
+      embedded: { fg: RGBA.fromHex(theme.text) },
+      escape: { fg: RGBA.fromHex(builtinColor), bold: true },
+      operator: { fg: RGBA.fromHex(theme.muted) },
+      'keyword.conditional': { fg: RGBA.fromHex(keywordColor), bold: true },
+      'keyword.directive': { fg: RGBA.fromHex(keywordColor), bold: true },
+      'keyword.function': { fg: RGBA.fromHex(keywordColor), bold: true },
+      'keyword.import': { fg: RGBA.fromHex(keywordColor), bold: true },
+      'keyword.modifier': { fg: RGBA.fromHex(keywordColor), bold: true },
+      'keyword.operator': { fg: RGBA.fromHex(keywordColor), bold: true },
+      'keyword.repeat': { fg: RGBA.fromHex(keywordColor), bold: true },
+      'keyword.return': { fg: RGBA.fromHex(keywordColor), bold: true },
+      'keyword.type': { fg: RGBA.fromHex(keywordColor), bold: true },
+      punctuation: { fg: RGBA.fromHex(theme.muted) },
+      'punctuation.bracket': { fg: RGBA.fromHex(theme.muted) },
+      'punctuation.delimiter': { fg: RGBA.fromHex(theme.muted) },
+      'punctuation.special': { fg: RGBA.fromHex(builtinColor) },
+      'extmark.paste': { fg: RGBA.fromHex(theme.bg), bg: RGBA.fromHex(theme.amber), bold: true },
+      // Markdown prose captures — OpenTUI's <markdown> renderer styles inline
+      // elements via these `markup.*` keys. Without them, inline code, bold, and
+      // headings fall back to the flat default fg (the SelectableMarkdown "plain"
+      // look). Match the per-line inline renderer: code → cyan, strong → bold.
+      'markup.raw': { fg: RGBA.fromHex(theme.markdownCode ?? theme.cyan) },
+      'markup.raw.block': { fg: RGBA.fromHex(theme.cyan) },
+      'markup.strong': { fg: RGBA.fromHex(theme.markdownStrong ?? theme.text), bold: true },
+      'markup.italic': { fg: RGBA.fromHex(theme.text), italic: true },
+      'markup.strikethrough': { fg: RGBA.fromHex(theme.muted) },
+      'markup.heading': { fg: RGBA.fromHex(theme.markdownHeading ?? keywordColor), bold: true },
+      'markup.link': { fg: RGBA.fromHex(theme.cyan) },
+      'markup.link.label': { fg: RGBA.fromHex(theme.cyan) },
+      'markup.link.url': { fg: RGBA.fromHex(theme.dim) },
+      'markup.list': { fg: RGBA.fromHex(builtinColor) },
+      'markup.quote': { fg: RGBA.fromHex(theme.dim), italic: true },
+      'diff.plus': { fg: RGBA.fromHex(theme.green) },
+      'diff.minus': { fg: RGBA.fromHex(theme.red) },
+      'diff.delta': { fg: RGBA.fromHex(theme.amber) },
+      default: { fg: RGBA.fromHex(theme.text) },
+    },
+    owner,
+  )
 }
 export function buildComposerSyntaxStyle(theme: TuiThemePalette, owner: NativeResourceOwner): SyntaxStyle {
-  return SyntaxStyle.fromStyles({
-    'extmark.paste': { fg: RGBA.fromHex(theme.bg), bg: RGBA.fromHex(theme.amber), bold: true },
-    default: { fg: RGBA.fromHex(theme.text) },
-  }, owner)
+  return SyntaxStyle.fromStyles(
+    {
+      'extmark.paste': { fg: RGBA.fromHex(theme.bg), bg: RGBA.fromHex(theme.amber), bold: true },
+      default: { fg: RGBA.fromHex(theme.text) },
+    },
+    owner,
+  )
 }
 export function transcriptAccent(cardRole: 'user' | 'assistant' | 'system', provider: ProviderSelection | undefined): string {
   if (cardRole === 'user') return THEME.green
@@ -200,11 +205,13 @@ export function transcriptAccent(cardRole: 'user' | 'assistant' | 'system', prov
 export function toolNameFromTranscriptLine(text: string): string {
   const cleaned = text.replace(/^tool\s+/i, '').trim()
   const colon = cleaned.indexOf(':')
-  return (colon >= 0 ? cleaned.slice(0, colon) : cleaned.split(/\s+/, 1)[0] ?? '').trim()
+  return (colon >= 0 ? cleaned.slice(0, colon) : (cleaned.split(/\s+/, 1)[0] ?? '')).trim()
 }
 // Module state read at draw time, written from the view's spec during the root's render (before any card draws).
 let toolColorMode: ViewToolColors = 'themed'
-export function setToolColorMode(mode: ViewToolColors): void { toolColorMode = mode }
+export function setToolColorMode(mode: ViewToolColors): void {
+  toolColorMode = mode
+}
 export function transcriptToolColor(name: string, theme: TuiThemePalette): string {
   if (toolColorMode === 'mono') return theme.text
   if (toolColorMode === 'accent') return theme.cyan
@@ -334,9 +341,12 @@ export function coordinatorStatusMarker(failed: boolean, style: StatusGlyphs): s
 export function relabelToolSegments<T extends { text: string }>(segments: T[], style: Pick<ViewCardStyle, 'toolLabels'>): T[] {
   const name = segments[1]
   if (style.toolLabels === 'default' || !name || segments.length < 2 || !/^[A-Za-z_][\w-]*$/.test(name.text)) return segments
-  const text = style.toolLabels === 'upper' ? name.text.toUpperCase()
-    : style.toolLabels === 'lower' ? name.text.toLowerCase()
-    : name.text[0]!.toUpperCase() + name.text.slice(1).toLowerCase()
+  const text =
+    style.toolLabels === 'upper'
+      ? name.text.toUpperCase()
+      : style.toolLabels === 'lower'
+        ? name.text.toLowerCase()
+        : name.text[0]!.toUpperCase() + name.text.slice(1).toLowerCase()
   return [segments[0]!, { ...name, text }, ...segments.slice(2)]
 }
 /** Redraws the leading status marker of a tool row's segments, leaving its colour as the canonical marker chose it. */
@@ -402,7 +412,7 @@ export function registerTurnSummaryOpener(opener: (promptKey: string) => void): 
     if (turnSummaryOpener === opener) turnSummaryOpener = null
   }
 }
-let turnSummaryPress: { promptKey: string; x: number; y: number}  | null = null
+let turnSummaryPress: { promptKey: string; x: number; y: number } | null = null
 export function turnSummaryMouseProps(landmark: CardLandmark) {
   const promptKey = landmark.promptKey
   if (!promptKey) return undefined
@@ -434,20 +444,23 @@ const completedTimeFormats = {
 /** Blank rows after a stream card: the view's own count, else the density's. */
 export function streamCardGap(style: Pick<ViewCardStyle, 'cardGap'>, densityGap: number): number {
   switch (style.cardGap) {
-    case 'none': return 0
-    case 'tight': return 1
-    case 'loose': return 2
-    default: return densityGap
+    case 'none':
+      return 0
+    case 'tight':
+      return 1
+    case 'loose':
+      return 2
+    default:
+      return densityGap
   }
 }
 
 export function streamLandmarkText(landmark: CardLandmark, width: number, plainTurnSummary: boolean | 'clock' | 'varied' = false, rule = '─'): string {
   if (landmark.kind === 'break') return ' '
   if (landmark.kind === 'turn') {
-    if (plainTurnSummary) return fitText(plainTurnSummary === 'clock' ? `▸ ${landmark.text}` : plainTurnSummary === 'varied' ? `✻ ${landmark.text}` : `· ${landmark.text}`, width)
-    return landmark.text
-      ? fitText(`${rule} ${landmark.text} `, width).padEnd(width, rule)
-      : rule.repeat(Math.max(width, 1))
+    if (plainTurnSummary)
+      return fitText(plainTurnSummary === 'clock' ? `▸ ${landmark.text}` : plainTurnSummary === 'varied' ? `✻ ${landmark.text}` : `· ${landmark.text}`, width)
+    return landmark.text ? fitText(`${rule} ${landmark.text} `, width).padEnd(width, rule) : rule.repeat(Math.max(width, 1))
   }
   return fitText(`${rule} ${landmark.text} `, width).padEnd(width, rule)
 }
@@ -486,8 +499,7 @@ export function transcriptTurnLandmark(
     const timestamp = streamCardLatestTimestampMs(cards[index])
     if (timestamp != null && (completedAtMs == null || timestamp > completedAtMs)) completedAtMs = timestamp
   }
-  const elapsedMs = isTranscriptTimestamp(startedAt) && completedAtMs != null && completedAtMs >= startedAt
-    ? completedAtMs - startedAt : null
+  const elapsedMs = isTranscriptTimestamp(startedAt) && completedAtMs != null && completedAtMs >= startedAt ? completedAtMs - startedAt : null
   const digest = turnDigest(cards, promptIndex, endIndex, elapsedMs)
   const time = completionStyle && completedAtMs != null ? completedTimeFormats[timeFormat].format(completedAtMs) : null
   const varied = completionStyle === 'varied' && completedAtMs != null
@@ -495,15 +507,26 @@ export function transcriptTurnLandmark(
   const text = completionStyle
     ? [
         elapsedMs != null && elapsedMs >= 1000 ? `${isBriefWording() ? '' : verb + ' for '}${formatElapsedClock(elapsedMs)}` : null,
-        time && (completionStyle === 'clock' || isBriefWording() ? time : varied ? `done ${completedWeekday.format(completedAtMs)} ${time.toLowerCase()}` : `done ${time}`),
+        time &&
+          (completionStyle === 'clock' || isBriefWording()
+            ? time
+            : varied
+              ? `done ${completedWeekday.format(completedAtMs)} ${time.toLowerCase()}`
+              : `done ${time}`),
         completionStyle === 'clock' || varied ? null : turnDigestText({ ...digest, elapsedMs: null }),
-      ].filter(Boolean).join(completionStyle === 'clock' ? ' • ' : ' · ')
+      ]
+        .filter(Boolean)
+        .join(completionStyle === 'clock' ? ' • ' : ' · ')
     : turnDigestText(digest)
   return text ? { kind: 'turn', text, promptKey: cards[promptIndex].key, failureKey: digest.firstFailureKey ?? undefined } : null
 }
 
-export function streamCompletedTurnHint(cards: TuiTranscriptCard[], completionStyle: boolean | 'clock' | 'varied' = false, timeFormat: ViewTimeFormat = 'auto'): CardLandmark | null {
-  const promptIndex = cards.findLastIndex(card => card.role === 'user')
+export function streamCompletedTurnHint(
+  cards: TuiTranscriptCard[],
+  completionStyle: boolean | 'clock' | 'varied' = false,
+  timeFormat: ViewTimeFormat = 'auto',
+): CardLandmark | null {
+  const promptIndex = cards.findLastIndex((card) => card.role === 'user')
   return promptIndex < 0 ? null : transcriptTurnLandmark(cards, promptIndex, cards.length, completionStyle, timeFormat)
 }
 export function transcriptBackground(line: TuiTranscriptCardLine, theme: TuiThemePalette): string | undefined {
@@ -630,13 +653,22 @@ export function diffHoverBackground(base: string, theme: TuiThemePalette): strin
   return mixHexColor(theme.text, base, 0.13) ?? base
 }
 export function SplitDiffSide({
-  stream, diffMarkers, renderCode, side, width, gutterWidth, showLineNumbers, theme, selectionColors, hoverBase,
+  stream,
+  diffMarkers,
+  renderCode,
+  side,
+  width,
+  gutterWidth,
+  showLineNumbers,
+  theme,
+  selectionColors,
+  hoverBase,
 }: SplitDiffSideProps) {
   const resolved = side ?? { kind: 'empty' as const, text: '' }
   const sideColor = splitDiffSideColor(resolved, theme)
   const textWidth = Math.max(width - gutterWidth - 1, 4)
   const patch = splitDiffSideBackground(resolved, theme)
-  const background = stream && patch ? mixHexColor(patch, theme.bg, resolved.kind === 'empty' ? 0.08 : 0.45) ?? patch : patch
+  const background = stream && patch ? (mixHexColor(patch, theme.bg, resolved.kind === 'empty' ? 0.08 : 0.45) ?? patch) : patch
   const changed = resolved.kind === 'addition' || resolved.kind === 'deletion'
   return (
     <box width={width} flexDirection="row" backgroundColor={hoverBase ? diffHoverBackground(background ?? hoverBase, theme) : background}>
@@ -646,7 +678,8 @@ export function SplitDiffSide({
         </text>
       ) : null}
       <SpanText fg={stream && !changed ? theme.muted : sideColor} wrapMode="none" selectable {...selectionColors}>
-        {` ${splitDiffSideIndicator(resolved, diffMarkers)} `}{renderCode && resolved.text ? renderCode(resolved.text, textWidth - 3) : fitText(resolved.text, textWidth - 3)}
+        {` ${splitDiffSideIndicator(resolved, diffMarkers)} `}
+        {renderCode && resolved.text ? renderCode(resolved.text, textWidth - 3) : fitText(resolved.text, textWidth - 3)}
       </SpanText>
     </box>
   )

@@ -6,7 +6,15 @@ import type { PipelineGate, SpecPipeline, SpecStage } from './types'
 export const CONVERGE_ROUNDS = 3
 
 export function pipelineStages(options: { clarify: boolean; analyze: boolean }): SpecStage[] {
-  return ['specify', ...(options.clarify ? ['clarify' as const] : []), 'plan', 'tasks', ...(options.analyze ? ['analyze' as const] : []), 'implement', 'converge']
+  return [
+    'specify',
+    ...(options.clarify ? ['clarify' as const] : []),
+    'plan',
+    'tasks',
+    ...(options.analyze ? ['analyze' as const] : []),
+    'implement',
+    'converge',
+  ]
 }
 
 export function advance(pipeline: SpecPipeline): SpecPipeline {
@@ -16,7 +24,7 @@ export function advance(pipeline: SpecPipeline): SpecPipeline {
     : { ...pipeline, status: 'done', reason: 'Every stage has run.', remaining: null }
 }
 
-const open = (artifacts: FeatureArtifacts) => allTasks(artifacts.tasks).filter(task => !task.done).length
+const open = (artifacts: FeatureArtifacts) => allTasks(artifacts.tasks).filter((task) => !task.done).length
 
 /**
  * What a settled turn of `pipeline.stage` leaves behind, judged from the files on disk and never
@@ -33,13 +41,18 @@ export function settle(pipeline: SpecPipeline, artifacts: FeatureArtifacts): { p
   switch (pipeline.stage) {
     case 'specify':
       if (!specWritten(artifacts.spec)) return missing('spec.md')
-      if (artifacts.spec!.clarifications.length && !pipeline.stages.includes('clarify')) return stop('gate', `${artifacts.spec!.clarifications.length} clarification(s) are open in the spec. Answer them, then approve.`)
+      if (artifacts.spec!.clarifications.length && !pipeline.stages.includes('clarify'))
+        return stop('gate', `${artifacts.spec!.clarifications.length} clarification(s) are open in the spec. Answer them, then approve.`)
       return proceed('specify', 'the spec')
     // Both talk to the person: clarify asks, analyze reports and writes nothing.
-    case 'clarify': return stop('gate', artifacts.spec?.clarifications.length ? 'Answer the remaining questions, then approve.' : 'Check the clarifications, then approve.')
-    case 'analyze': return stop('gate', 'Read the analysis, then approve to implement.')
-    case 'plan': return planWritten(artifacts.plan) ? proceed('plan', 'the plan') : missing('plan.md')
-    case 'tasks': return tasksWritten(artifacts.tasks) ? proceed('tasks', 'the task list') : missing('tasks.md')
+    case 'clarify':
+      return stop('gate', artifacts.spec?.clarifications.length ? 'Answer the remaining questions, then approve.' : 'Check the clarifications, then approve.')
+    case 'analyze':
+      return stop('gate', 'Read the analysis, then approve to implement.')
+    case 'plan':
+      return planWritten(artifacts.plan) ? proceed('plan', 'the plan') : missing('plan.md')
+    case 'tasks':
+      return tasksWritten(artifacts.tasks) ? proceed('tasks', 'the task list') : missing('tasks.md')
     case 'implement': {
       if (!tasksWritten(artifacts.tasks)) return missing('tasks.md')
       const left = open(artifacts)
@@ -51,8 +64,19 @@ export function settle(pipeline: SpecPipeline, artifacts: FeatureArtifacts): { p
       const left = open(artifacts)
       if (!left) return stop('done', 'Converged: nothing is left to do.')
       if (pipeline.convergeRounds >= CONVERGE_ROUNDS) return stop('paused', `${left} tasks are still open after ${CONVERGE_ROUNDS} converge rounds.`)
-      return { pipeline: { ...pipeline, stage: 'implement' as const, status: 'running' as const, reason: '', remaining: left, convergeRounds: pipeline.convergeRounds + 1 }, follow: true }
+      return {
+        pipeline: {
+          ...pipeline,
+          stage: 'implement' as const,
+          status: 'running' as const,
+          reason: '',
+          remaining: left,
+          convergeRounds: pipeline.convergeRounds + 1,
+        },
+        follow: true,
+      }
     }
-    default: return stop('paused', `Spec Kit cannot judge the ${pipeline.stage} stage.`)
+    default:
+      return stop('paused', `Spec Kit cannot judge the ${pipeline.stage} stage.`)
   }
 }

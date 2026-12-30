@@ -26,10 +26,11 @@ async function runExternal(renderer: TranscriptPagerRenderer, command: string, f
     await renderer.suspend()
     try {
       return await new Promise<string | null>((resolve) => {
-        const child = platform === 'win32'
-          ? spawn(`${command} "${file}"`, { stdio: 'inherit', shell: true })
-          : spawn('/bin/sh', ['-c', `${command} "$1"`, 'sh', file], { stdio: 'inherit' })
-        child.once('error', error => resolve(error.message))
+        const child =
+          platform === 'win32'
+            ? spawn(`${command} "${file}"`, { stdio: 'inherit', shell: true })
+            : spawn('/bin/sh', ['-c', `${command} "$1"`, 'sh', file], { stdio: 'inherit' })
+        child.once('error', (error) => resolve(error.message))
         child.once('close', (status, signal) => {
           resolve(signal ? `terminated by ${signal}` : status === 0 ? null : `exited with status ${status}`)
         })

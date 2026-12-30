@@ -25,13 +25,13 @@ if (!existsSync(join(dist, 'BUILD_ID')) || !existsSync(app)) {
 
 const SUFFIX = 'page_client-reference-manifest.js'
 const { rootMainFiles } = JSON.parse(readFileSync(join(dist, 'build-manifest.json'), 'utf8'))
-const kb = bytes => bytes / 1024
+const kb = (bytes) => bytes / 1024
 const sizes = new Map()
-const gzipSize = file => {
+const gzipSize = (file) => {
   if (!sizes.has(file)) sizes.set(file, gzipSync(readFileSync(join(dist, file))).length)
   return sizes.get(file)
 }
-const total = files => kb(files.reduce((sum, file) => sum + gzipSize(file), 0))
+const total = (files) => kb(files.reduce((sum, file) => sum + gzipSize(file), 0))
 
 function startupFiles(manifestPath) {
   const context = {}
@@ -39,7 +39,9 @@ function startupFiles(manifestPath) {
   runInNewContext(readFileSync(manifestPath, 'utf8'), context)
   const [manifest] = Object.values(context.__RSC_MANIFEST ?? {})
   const js = Object.values(manifest?.entryJSFiles ?? {}).flat()
-  const css = Object.values(manifest?.entryCSSFiles ?? {}).flat().map(entry => entry.path)
+  const css = Object.values(manifest?.entryCSSFiles ?? {})
+    .flat()
+    .map((entry) => entry.path)
   // An unreadable manifest must not pass as a small page.
   if (!js.length || !css.length || !rootMainFiles?.length) throw new Error(`No startup files listed in ${manifestPath}; has Next changed its manifest?`)
   return { js: [...new Set([...rootMainFiles, ...js])], css: [...new Set(css)] }
@@ -47,15 +49,29 @@ function startupFiles(manifestPath) {
 
 const failures = []
 const pages = new Set()
-for (const path of readdirSync(app, { recursive: true }).filter(path => path.endsWith(SUFFIX)).sort()) {
+for (const path of readdirSync(app, { recursive: true })
+  .filter((path) => path.endsWith(SUFFIX))
+  .sort()) {
   const route = '/' + relative(app, join(app, path, '..')).replaceAll('\\', '/')
   if (route.startsWith('/_')) continue // Next's own error pages
   pages.add(route)
   const { js, css } = startupFiles(join(app, path))
-  const size = total(js), cssSize = total(css), budget = BUDGETS[route]
-  console.log(`${route.padEnd(12)} JS ${size.toFixed(0)} / ${budget?.js ?? '?'} KB in ${js.length} / ${budget?.files ?? '?'} files, CSS ${cssSize.toFixed(0)} / ${CSS_BUDGET} KB`)
-  if (!budget) { failures.push(`${route} has no budget; add one to scripts/startupBudget.mjs`); continue }
-  const largest = () => js.toSorted((a, b) => gzipSize(b) - gzipSize(a)).slice(0, 5).map(file => `\n    ${kb(gzipSize(file)).toFixed(0)} KB ${file}`).join('')
+  const size = total(js),
+    cssSize = total(css),
+    budget = BUDGETS[route]
+  console.log(
+    `${route.padEnd(12)} JS ${size.toFixed(0)} / ${budget?.js ?? '?'} KB in ${js.length} / ${budget?.files ?? '?'} files, CSS ${cssSize.toFixed(0)} / ${CSS_BUDGET} KB`,
+  )
+  if (!budget) {
+    failures.push(`${route} has no budget; add one to scripts/startupBudget.mjs`)
+    continue
+  }
+  const largest = () =>
+    js
+      .toSorted((a, b) => gzipSize(b) - gzipSize(a))
+      .slice(0, 5)
+      .map((file) => `\n    ${kb(gzipSize(file)).toFixed(0)} KB ${file}`)
+      .join('')
   if (size > budget.js) failures.push(`${route} loads ${size.toFixed(0)} KB of JavaScript at startup, over ${budget.js} KB. Largest:${largest()}`)
   if (js.length > budget.files) failures.push(`${route} loads ${js.length} scripts at startup, over ${budget.files}`)
   if (cssSize > CSS_BUDGET) failures.push(`${route} loads ${cssSize.toFixed(0)} KB of CSS at startup, over ${CSS_BUDGET} KB`)

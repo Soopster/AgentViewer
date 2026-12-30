@@ -10,7 +10,7 @@ const DETAIL_MAX = 160
 const INLINE_OPTIONS_MAX = 4
 
 const oneLine = (text: string) => text.replace(/\s+/g, ' ').trim()
-const clip = (text: string) => text.length > DETAIL_MAX ? `${text.slice(0, DETAIL_MAX - 1)}…` : text
+const clip = (text: string) => (text.length > DETAIL_MAX ? `${text.slice(0, DETAIL_MAX - 1)}…` : text)
 
 /** What the ask wants to do, in the words a person would use to decide. */
 function summarize(ask: PendingPermission): string {
@@ -21,7 +21,8 @@ function summarize(ask: PendingPermission): string {
 /** A single pick from a short list is the only question that can be answered from a row. */
 function inlineQuestion(ask: PendingPermission) {
   const question = ask.questions?.length === 1 ? ask.questions[0] : undefined
-  if (!question || ask.asyncQuestion || ask.elicitation || ask.plan !== undefined || question.multiSelect || question.secret || question.externalUrl) return null
+  if (!question || ask.asyncQuestion || ask.elicitation || ask.plan !== undefined || question.multiSelect || question.secret || question.externalUrl)
+    return null
   return question.options.length > 0 && question.options.length <= INLINE_OPTIONS_MAX ? question : null
 }
 
@@ -44,21 +45,37 @@ export function approvalActivities(
     for (const ask of asks) {
       const answerable = !ask.questions?.length && !ask.elicitation && ask.plan === undefined
       const question = inlineQuestion(ask)
-      const decide = (response: 'once' | 'always' | 'reject') => async () => { if (target) await permissions.respond(target, ask.id, response) }
-      const actions: ActivityAction[] = !target ? [] : answerable ? [
-        { id: 'reject', key: 'r', label: 'Reject', tone: ask.defaultToDeny ? 'primary' : 'danger', run: decide('reject') },
-        { id: 'approve', key: 'a', label: 'Approve', tone: ask.defaultToDeny ? undefined : 'primary', run: decide('once') },
-        ...(ask.canApproveAlways !== false && !ask.defaultToDeny
-          ? [{ id: 'always', key: 'A', label: 'Always', confirm: true, run: decide('always') } as const] : []),
-      ] : question ? question.options.map((option, index) => ({
-        id: `answer:${index}`, key: String(index + 1), label: clip(oneLine(option.label)),
-        run: () => permissions.answer(target, ask.id, { [question.id ?? question.question]: [option.value ?? option.label] }),
-      })) : []
+      const decide = (response: 'once' | 'always' | 'reject') => async () => {
+        if (target) await permissions.respond(target, ask.id, response)
+      }
+      const actions: ActivityAction[] = !target
+        ? []
+        : answerable
+          ? [
+              { id: 'reject', key: 'r', label: 'Reject', tone: ask.defaultToDeny ? 'primary' : 'danger', run: decide('reject') },
+              { id: 'approve', key: 'a', label: 'Approve', tone: ask.defaultToDeny ? undefined : 'primary', run: decide('once') },
+              ...(ask.canApproveAlways !== false && !ask.defaultToDeny
+                ? [{ id: 'always', key: 'A', label: 'Always', confirm: true, run: decide('always') } as const]
+                : []),
+            ]
+          : question
+            ? question.options.map((option, index) => ({
+                id: `answer:${index}`,
+                key: String(index + 1),
+                label: clip(oneLine(option.label)),
+                run: () => permissions.answer(target, ask.id, { [question.id ?? question.question]: [option.value ?? option.label] }),
+              }))
+            : []
       rows.push({
-        id: `approval:${key}:${ask.id}`, source: APPROVALS_SOURCE, kind: answerable ? 'approval' : ask.plan !== undefined ? 'plan' : 'question',
-        status: 'needs-input', title: `${titles.get(key) || 'Agent session'} ${answerable ? 'needs approval' : ask.plan !== undefined ? 'has a plan to review' : 'needs an answer'}`,
+        id: `approval:${key}:${ask.id}`,
+        source: APPROVALS_SOURCE,
+        kind: answerable ? 'approval' : ask.plan !== undefined ? 'plan' : 'question',
+        status: 'needs-input',
+        title: `${titles.get(key) || 'Agent session'} ${answerable ? 'needs approval' : ask.plan !== undefined ? 'has a plan to review' : 'needs an answer'}`,
         detail: answerable ? summarize(ask) : clip(oneLine(question?.question ?? ask.title)),
-        target, actions, updatedAt: now,
+        target,
+        actions,
+        updatedAt: now,
       })
     }
   }

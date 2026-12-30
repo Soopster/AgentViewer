@@ -14,7 +14,7 @@ await once(portProbe, 'listening')
 const address = portProbe.address()
 if (!address || typeof address === 'string') throw new Error('port probe did not bind')
 const port = address.port
-await new Promise<void>((resolve, reject) => portProbe.close((err) => err ? reject(err) : resolve()))
+await new Promise<void>((resolve, reject) => portProbe.close((err) => (err ? reject(err) : resolve())))
 
 const stateDir = await mkdtemp(path.join(tmpdir(), 'brumby-channel-smoke-'))
 const channelPath = fileURLToPath(new URL('../channels/brumby-channel.ts', import.meta.url))
@@ -71,7 +71,7 @@ async function postMessage(messageId: string, text: string, sessionId = targetSe
 
 async function waitForNotificationCount(messageId: string, expected: number): Promise<number> {
   for (let attempt = 0; attempt < 100; attempt += 1) {
-    const status = await fetch(`${baseUrl}/status`).then((response) => response.json()) as {
+    const status = (await fetch(`${baseUrl}/status`).then((response) => response.json())) as {
       pending_deliveries: Array<{ message_id: string; notification_count: number }>
     }
     const count = status.pending_deliveries.find((entry) => entry.message_id === messageId)?.notification_count ?? 0
@@ -88,21 +88,21 @@ try {
 
   const acceptedResponse = await postMessage('message-accepted', 'durable channel prompt')
   assert.equal(acceptedResponse.status, 200)
-  const accepted = await acceptedResponse.json() as { status: string; bridge_session_id: string }
+  const accepted = (await acceptedResponse.json()) as { status: string; bridge_session_id: string }
   assert.equal(accepted.status, 'accepted')
   assert.equal(accepted.bridge_session_id, targetSessionId)
   assert.equal(await waitForNotificationCount('message-accepted', 1), 1)
 
   const duplicateResponse = await postMessage('message-accepted', 'durable channel prompt')
   assert.equal(duplicateResponse.status, 200)
-  assert.equal((await duplicateResponse.json() as { status: string }).status, 'duplicate')
+  assert.equal(((await duplicateResponse.json()) as { status: string }).status, 'duplicate')
 
   const mismatch = await postMessage('message-mismatch', 'wrong target', 'different-session')
   assert.equal(mismatch.status, 409)
 
   await first.client.callTool({ name: 'ack_delivery', arguments: { message_id: 'message-accepted' } })
   const processedResponse = await postMessage('message-accepted', 'durable channel prompt')
-  assert.equal((await processedResponse.json() as { status: string }).status, 'processed')
+  assert.equal(((await processedResponse.json()) as { status: string }).status, 'processed')
 
   const pendingResponse = await postMessage('message-replay', 'replay after restart')
   assert.equal(pendingResponse.status, 200)
@@ -114,13 +114,9 @@ first = createClient()
 try {
   await first.client.connect(first.transport)
   await waitForBridge()
-  assert.equal(
-    await waitForNotificationCount('message-replay', 2),
-    2,
-    'a pending delivery must be emitted again after the bridge restarts',
-  )
+  assert.equal(await waitForNotificationCount('message-replay', 2), 2, 'a pending delivery must be emitted again after the bridge restarts')
   await first.client.callTool({ name: 'ack_delivery', arguments: { message_id: 'message-replay' } })
-  const status = await fetch(`${baseUrl}/status`).then((response) => response.json()) as { pending: number }
+  const status = (await fetch(`${baseUrl}/status`).then((response) => response.json())) as { pending: number }
   assert.equal(status.pending, 0)
 } finally {
   await first.client.close().catch(() => {})

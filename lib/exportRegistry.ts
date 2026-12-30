@@ -16,8 +16,9 @@ function createRegistry<T>() {
       for (const key of keys) entries.set(key, [...(entries.get(key) ?? []), { id, render }])
       return () => {
         for (const key of keys) {
-          const rest = (entries.get(key) ?? []).filter(entry => entry.id !== id)
-          if (rest.length) entries.set(key, rest); else entries.delete(key)
+          const rest = (entries.get(key) ?? []).filter((entry) => entry.id !== id)
+          if (rest.length) entries.set(key, rest)
+          else entries.delete(key)
         }
       }
     },

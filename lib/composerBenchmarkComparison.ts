@@ -142,13 +142,7 @@ export const BENCHMARK_CONTROL_EVENTS: ReadonlySet<string> = new Set([
 ])
 
 /** Provider envelope `type`s that announce a turn rather than carry its output. */
-export const BENCHMARK_STARTUP_PAYLOAD_TYPES: ReadonlySet<string> = new Set([
-  'system',
-  'session',
-  'thread.started',
-  'command_lifecycle',
-  'pi_status',
-])
+export const BENCHMARK_STARTUP_PAYLOAD_TYPES: ReadonlySet<string> = new Set(['system', 'session', 'thread.started', 'command_lifecycle', 'pi_status'])
 
 /** True when a JSON payload line is turn plumbing rather than model output. */
 export function isBenchmarkStartupPayload(rawJson: string): boolean {

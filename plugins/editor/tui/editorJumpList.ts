@@ -58,10 +58,7 @@ export function recordEditorJump(list: EditorJumpList, from: EditorJumpEntry): v
  * entry — passing null (no file open) simply means there is nothing to come
  * forward to.
  */
-export function editorJumpBackward(
-  list: EditorJumpList,
-  current: EditorJumpEntry | null,
-): EditorJumpEntry | null {
+export function editorJumpBackward(list: EditorJumpList, current: EditorJumpEntry | null): EditorJumpEntry | null {
   const target = list.back.pop()
   if (!target) return null
   if (current) push(list.forward, current)
@@ -69,10 +66,7 @@ export function editorJumpBackward(
 }
 
 /** Step forwards, putting the position left behind back on the back stack. */
-export function editorJumpForward(
-  list: EditorJumpList,
-  current: EditorJumpEntry | null,
-): EditorJumpEntry | null {
+export function editorJumpForward(list: EditorJumpList, current: EditorJumpEntry | null): EditorJumpEntry | null {
   const target = list.forward.pop()
   if (!target) return null
   if (current) push(list.back, current)

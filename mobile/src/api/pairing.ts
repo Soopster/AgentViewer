@@ -51,7 +51,7 @@ export async function pair(fetch: Fetch, link: string, device: string): Promise<
   if (!response.ok) throw await errorFrom(response)
   const credential = credentialFrom(response.headers.getSetCookie())
   if (!credential) throw new Error('The computer accepted the link but sent no credential.')
-  const body = await response.json() as { scope?: unknown }
+  const body = (await response.json()) as { scope?: unknown }
   return {
     id: origin,
     name: new URL(origin).hostname.split('.')[0]!,

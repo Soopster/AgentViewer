@@ -50,7 +50,7 @@ export const readClaudeEntries: ReadEntries = async (sessionId, includeSubagents
     await getSessionMessages(sessionId, {
       sessionStore: {
         append: async () => {},
-        load: async key => {
+        load: async (key) => {
           const entries = await sessionStore.load(key)
           for (const entry of entries ?? []) visit(entry as unknown as Entry)
           return entries
@@ -69,8 +69,8 @@ function blocksOf(message: SessionMessage): ContentBlock[] {
 
 /** Whether a turn is in the middle of its tool calls. */
 function betweenTools(messages: SessionMessage[]): boolean {
-  const last = messages.findLast(message => message.type !== 'system' && !message.origin?.kind.startsWith('subagent:'))
-  return last !== undefined && blocksOf(last).some(block => block.type === 'tool_use' || block.type === 'tool_result')
+  const last = messages.findLast((message) => message.type !== 'system' && !message.origin?.kind.startsWith('subagent:'))
+  return last !== undefined && blocksOf(last).some((block) => block.type === 'tool_use' || block.type === 'tool_result')
 }
 
 /** Only a command made entirely of lookups is skipped; anything unclear is looked up. */
@@ -84,7 +84,13 @@ function onlyReads(command: unknown): boolean {
  * `live`: the messages are the session's current end, read again whenever it grows.
  * `postpone`: leave out what has not been looked up yet, because the caller asks again without it.
  */
-export async function hydrateClaudeShellEdits(sessionId: string, messages: SessionMessage[], read: ReadEntries = readClaudeEntries, live = false, postpone = false): Promise<SessionMessage[]> {
+export async function hydrateClaudeShellEdits(
+  sessionId: string,
+  messages: SessionMessage[],
+  read: ReadEntries = readClaudeEntries,
+  live = false,
+  postpone = false,
+): Promise<SessionMessage[]> {
   const key = sessionKey(sessionId)
   const found = knownShellEdits(key) ?? new Map<string, ShellFileChanges | null>()
   const candidates = new Set<string>()
@@ -113,17 +119,17 @@ export async function hydrateClaudeShellEdits(sessionId: string, messages: Sessi
   const pace = live ? paces.get(key) : undefined
   const started = performance.now()
   const leave = postpone && wanted.size > 0
-  const due = pace ? betweenTools(messages) ? pace.notBefore : pace.endNotBefore : 0
+  const due = pace ? (betweenTools(messages) ? pace.notBefore : pace.endNotBefore) : 0
   const wait = started < due
   if (pace) Object.assign(pace, { due, owed: wait && wanted.size > 0 })
   if (wanted.size && !wait && !leave) {
     const changes = new Map<string, ShellFileChanges>()
     try {
-      await read(sessionId, inSubagent, entry => {
+      await read(sessionId, inSubagent, (entry) => {
         const report = entry.toolUseResult as { bashEditDiff?: unknown } | undefined
         if (!report || typeof report !== 'object' || !report.bashEditDiff) return
         const content = (entry.message as { content?: unknown } | undefined)?.content
-        const results = Array.isArray(content) ? content.filter(block => block?.type === 'tool_result') : []
+        const results = Array.isArray(content) ? content.filter((block) => block?.type === 'tool_result') : []
         // The report names no call, so two results in one entry leave it ambiguous.
         const id = results.length === 1 ? results[0].tool_use_id : undefined
         const value = wanted.has(id) ? readShellFileChanges(report) : undefined
@@ -131,23 +137,28 @@ export async function hydrateClaudeShellEdits(sessionId: string, messages: Sessi
       })
       for (const id of wanted) found.set(id, changes.get(id) ?? null)
       if (live) {
-        const now = performance.now(), took = now - started, paced = now + Math.min(MAX_WAIT_MS, took * IDLE_PER_PASS), long = took >= LONG_PASS_MS
+        const now = performance.now(),
+          took = now - started,
+          paced = now + Math.min(MAX_WAIT_MS, took * IDLE_PER_PASS),
+          long = took >= LONG_PASS_MS
         paces.set(key, { notBefore: long ? now + LONG_WAIT_MS : paced, endNotBefore: long ? paced : 0, due: 0, owed: false })
       }
-    } catch { /* The transcript still reads without its diffs; the next read asks again. */ }
+    } catch {
+      /* The transcript still reads without its diffs; the next read asks again. */
+    }
   }
   keepShellEdits(key, found)
   for (const old of paces.keys()) if (!knownShellEdits(old)) paces.delete(old)
 
-  const rows = messages.map(message => {
+  const rows = messages.map((message) => {
     let changed = false
-    const content = blocksOf(message).map(block => {
+    const content = blocksOf(message).map((block) => {
       const fileChanges = block.type === 'tool_result' ? found.get((block as ToolResultBlock).tool_use_id) : undefined
       if (!fileChanges) return block
       changed = true
       return { ...block, fileChanges }
     })
-    return changed ? { ...message, message: { ...message.message as ApiMessage, content } } : message
+    return changed ? { ...message, message: { ...(message.message as ApiMessage), content } } : message
   })
   if (leave) postponed.add(rows)
   return rows

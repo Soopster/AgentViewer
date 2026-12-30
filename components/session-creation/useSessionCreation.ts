@@ -31,12 +31,18 @@ export function useSessionCreation() {
     setError(null)
     try {
       const response = await fetch('/api/sessions/new', {
-        method: 'POST', signal: request.abort.signal,
+        method: 'POST',
+        signal: request.abort.signal,
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(target),
       })
-      const data = await response.json() as {
-        sessionId?: unknown; provider?: unknown; providerInstanceId?: unknown; cwd?: unknown; isPending?: boolean; error?: string
+      const data = (await response.json()) as {
+        sessionId?: unknown
+        provider?: unknown
+        providerInstanceId?: unknown
+        cwd?: unknown
+        isPending?: boolean
+        error?: string
       }
       if (!response.ok || data.error) throw new Error(data.error ?? `HTTP ${response.status}`)
       if (request.abort.signal.aborted || requestRef.current !== request) return null
@@ -47,7 +53,10 @@ export function useSessionCreation() {
         provider: isAgentProvider(data.provider) ? data.provider : target.provider,
         providerInstanceId: typeof data.providerInstanceId === 'string' ? data.providerInstanceId : target.providerInstanceId,
         cwd: typeof data.cwd === 'string' ? data.cwd : target.cwd,
-        createdAt: now, lastModified: now, summary: target.scratch ? 'Scratch chat' : 'New session', isPending: data.isPending === true,
+        createdAt: now,
+        lastModified: now,
+        summary: target.scratch ? 'Scratch chat' : 'New session',
+        isPending: data.isPending === true,
       }
     } catch (cause) {
       if (!request.abort.signal.aborted && requestRef.current === request && intent.isCurrent()) {

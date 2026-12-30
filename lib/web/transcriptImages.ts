@@ -11,7 +11,7 @@ const IDLE_MS = 60_000
 // The two routes that use it may be bundled apart.
 type Store = { images: Map<string, Image>; reads: Map<string, Promise<SessionMessage[]>>; timer?: ReturnType<typeof setTimeout> }
 const shared = globalThis as { __brumbyTranscriptImages?: Store }
-const store: Store = shared.__brumbyTranscriptImages ??= { images: new Map(), reads: new Map() }
+const store: Store = (shared.__brumbyTranscriptImages ??= { images: new Map(), reads: new Map() })
 
 const nameOf = (sessionId: string, uuid: string, key: string) => `${sessionId}\n${uuid}\n${key}`
 
@@ -42,7 +42,13 @@ export function keepTranscriptImages(sessionId: string, messages: readonly Sessi
 }
 
 /** `read` gives the part of the transcript the picture is in, once for all that are asked for meanwhile. `before` names an earlier part; none is the newest. */
-export async function transcriptImage(sessionId: string, uuid: string, key: string, before: string | null, read: () => Promise<SessionMessage[]>): Promise<Image | undefined> {
+export async function transcriptImage(
+  sessionId: string,
+  uuid: string,
+  key: string,
+  before: string | null,
+  read: () => Promise<SessionMessage[]>,
+): Promise<Image | undefined> {
   const name = nameOf(sessionId, uuid, key)
   const kept = store.images.get(name)
   if (kept) {
@@ -54,15 +60,21 @@ export async function transcriptImage(sessionId: string, uuid: string, key: stri
   const stretch = `${sessionId}\n${before ?? ''}`
   let reading = store.reads.get(stretch)
   if (!reading) {
-    reading = read().then(messages => { keepTranscriptImages(sessionId, messages); return messages }).finally(() => store.reads.delete(stretch))
+    reading = read()
+      .then((messages) => {
+        keepTranscriptImages(sessionId, messages)
+        return messages
+      })
+      .finally(() => store.reads.delete(stretch))
     store.reads.set(stretch, reading)
   }
   const messages = await reading
   const found = store.images.get(name)
   if (found) return found
   // One stretch can hold more than is kept.
-  const image = messages.filter(message => message.uuid === uuid)
-    .flatMap(message => messageImages((message.message as { content?: unknown } | undefined)?.content))
+  const image = messages
+    .filter((message) => message.uuid === uuid)
+    .flatMap((message) => messageImages((message.message as { content?: unknown } | undefined)?.content))
     .find(({ data }) => imageKey(data) === key)
   return image && { bytes: Buffer.from(image.data, 'base64'), mediaType: image.mediaType }
 }

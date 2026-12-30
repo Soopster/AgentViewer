@@ -11,13 +11,21 @@ export function onDemandDialog<Props extends object>(load: () => Promise<{ defau
     useEffect(() => {
       if (View) return
       let live = true
-      void load().then(module => {
-        loaded = module.default
-        if (live) setView(() => module.default)
-      }, error => {
-        if (live) setView(() => { throw error })
-      })
-      return () => { live = false }
+      void load().then(
+        (module) => {
+          loaded = module.default
+          if (live) setView(() => module.default)
+        },
+        (error) => {
+          if (live)
+            setView(() => {
+              throw error
+            })
+        },
+      )
+      return () => {
+        live = false
+      }
     }, [View])
     return View ? <View {...props} /> : null
   }

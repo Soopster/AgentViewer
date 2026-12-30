@@ -7,7 +7,10 @@ import type { TuiSessionDetail } from '../../lib/tui/service'
 const renderer = new SessionCacheBudget(100)
 const worker = new SessionCacheBudget(100)
 const updates: number[] = []
-renderer.onHeadroom(bytes => { updates.push(bytes); worker.trim(() => {}, bytes) })
+renderer.onHeadroom((bytes) => {
+  updates.push(bytes)
+  worker.trim(() => {}, bytes)
+})
 worker.touch('warm', 50)
 worker.touch('live', 40)
 worker.retain('live')
@@ -20,15 +23,19 @@ renderer.touch('a', 90)
 await Promise.resolve()
 assert.equal(worker.bytes, 40, 'a pinned in-flight read remains protected')
 worker.release('live')
-assert.equal(worker.trim(() => {}, renderer.headroom), 40)
+assert.equal(
+  worker.trim(() => {}, renderer.headroom),
+  40,
+)
 renderer.forget('a')
 await Promise.resolve()
 assert.deepEqual(updates, [45, 0, 55])
 const budget = new SessionCacheBudget(100)
 const first = new TranscriptDetailCache(budget)
 const second = new TranscriptDetailCache(budget)
-const payload = (bytes: number) => ({ estimatedRetainedBytes: bytes } as TuiSessionDetail)
-first.set('a', payload(60)); second.set('a', payload(60))
+const payload = (bytes: number) => ({ estimatedRetainedBytes: bytes }) as TuiSessionDetail
+first.set('a', payload(60))
+second.set('a', payload(60))
 assert.equal(budget.bytes, 60, 'shared representations account for one session')
 budget.retain('a')
 first.set('b', payload(60))
@@ -38,7 +45,9 @@ budget.release('a')
 first.set('c', payload(60))
 assert.ok(!first.has('a') && !second.has('a'), 'eviction releases every cache owner')
 assert.equal(budget.bytes, 60)
-budget.retain('c'); budget.retain('c'); budget.release('c')
+budget.retain('c')
+budget.retain('c')
+budget.release('c')
 first.set('d', payload(60))
 assert.ok(first.has('c') && !first.has('d'), 'leases are reference counted')
 budget.release('c')
@@ -54,12 +63,17 @@ assert.equal(budget.trim(), 0)
 // large transcript. A new reader should postpone pending cleanup even if
 // its own payload fits comfortably in the cache.
 const runtime = (globalThis as unknown as { Bun: { shrink(): void; gc(sync: boolean): void } }).Bun
-const originalShrink = runtime.shrink, originalGc = runtime.gc
+const originalShrink = runtime.shrink,
+  originalGc = runtime.gc
 let cleanups = 0
-const delay = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
+const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 try {
-  runtime.gc = () => { cleanups++ }
-  runtime.shrink = () => { throw new Error('Bun.shrink drops all compiled code, so the next render is a slow one: collect with Bun.gc') }
+  runtime.gc = () => {
+    cleanups++
+  }
+  runtime.shrink = () => {
+    throw new Error('Bun.shrink drops all compiled code, so the next render is a slow one: collect with Bun.gc')
+  }
   const large = { provider: 'codex' as const, sessionId: 'large' }
   const release = retainTranscriptSession(large)
   mainTranscriptBudget.touch(sessionIdentityKey(large), TRANSCRIPT_CACHE_BYTES + 1)
@@ -95,7 +109,8 @@ try {
     mainTranscriptBudget.touch(sessionIdentityKey(small), DISCARDED_TRANSCRIPT_BYTES * 0.4)
     close()
   }
-  evictSmall(); evictSmall()
+  evictSmall()
+  evictSmall()
   await delay(1500)
   assert.equal(cleanups, 0, 'a little garbage is not worth a collection')
   evictSmall()

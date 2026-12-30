@@ -4,7 +4,14 @@ import { useCallback, useEffect, useMemo, useRef } from 'react'
 import type { ReactNode } from 'react'
 import { EditProvider, FileDiff, MultiFileDiff } from '@pierre/diffs/react'
 import { Editor, type EditorFactory } from '@pierre/diffs/edit'
-import { UnresolvedFile as UnresolvedFileClass, type DiffLineAnnotation, type FileDiffContentsLoader, type FileDiffMetadata, type FileDiffOptions, type SelectedLineRange } from '@pierre/diffs'
+import {
+  UnresolvedFile as UnresolvedFileClass,
+  type DiffLineAnnotation,
+  type FileDiffContentsLoader,
+  type FileDiffMetadata,
+  type FileDiffOptions,
+  type SelectedLineRange,
+} from '@pierre/diffs'
 import { patchFiles } from '@/lib/patchFiles'
 import { createFileTreeIconResolver, getBuiltInSpriteSheet, prepareFileTreeInput } from '@pierre/trees'
 import { DiffWorkerPool } from '@/components/DiffWorkerPool'
@@ -90,10 +97,7 @@ const DIFF_OPTIONS: FileDiffOptions<undefined, undefined> = {
 function getDiffOptions(presentation?: PierreDiffPresentation): FileDiffOptions<undefined, undefined> {
   if (!presentation) return DIFF_OPTIONS
 
-  const diffIndicators =
-    presentation.changeStyle === 'bars' ? 'bars'
-      : presentation.changeStyle === 'none' ? 'none'
-        : 'classic'
+  const diffIndicators = presentation.changeStyle === 'bars' ? 'bars' : presentation.changeStyle === 'none' ? 'none' : 'classic'
 
   return {
     ...DIFF_OPTIONS,
@@ -154,14 +158,20 @@ export function PierreFileDiffView({
   renderAnnotation?: (annotation: PierreDiffAnnotation) => ReactNode
   onGutterUtilityClick?: (range: SelectedLineRange) => void
 }) {
-  const oldFile = useMemo(() => ({
-    name: filePath || 'previous',
-    contents: oldStr,
-  }), [filePath, oldStr])
-  const newFile = useMemo(() => ({
-    name: filePath || 'current',
-    contents: newStr,
-  }), [filePath, newStr])
+  const oldFile = useMemo(
+    () => ({
+      name: filePath || 'previous',
+      contents: oldStr,
+    }),
+    [filePath, oldStr],
+  )
+  const newFile = useMemo(
+    () => ({
+      name: filePath || 'current',
+      contents: newStr,
+    }),
+    [filePath, newStr],
+  )
 
   return (
     <PierreDiffFrame maxHeight={maxHeight}>
@@ -206,7 +216,9 @@ export function PierreUnresolvedFileView({
 }) {
   const hostRef = useRef<HTMLDivElement>(null)
   const changeRef = useRef(onContentsChange)
-  useEffect(() => { changeRef.current = onContentsChange }, [onContentsChange])
+  useEffect(() => {
+    changeRef.current = onContentsChange
+  }, [onContentsChange])
   const initial = useRef({ filePath, contents })
   useEffect(() => {
     const host = hostRef.current
@@ -220,7 +232,14 @@ export function PierreUnresolvedFileView({
     return () => instance.cleanUp()
   }, [])
   return (
-    <div style={{ maxHeight: maxHeight ?? undefined, overflow: maxHeight != null ? 'auto' : undefined, borderTop: '1px solid var(--border)', background: 'var(--surface)' }}>
+    <div
+      style={{
+        maxHeight: maxHeight ?? undefined,
+        overflow: maxHeight != null ? 'auto' : undefined,
+        borderTop: '1px solid var(--border)',
+        background: 'var(--surface)',
+      }}
+    >
       <PierreBuiltInIconSprite />
       <div ref={hostRef} />
     </div>
@@ -263,18 +282,18 @@ export function PierreEditableFileDiffView({
   // key the component hands it — those are how the surface's own callbacks and
   // its draft retention reach the editor instance. @pierre/diffs 1.4 made the
   // surface an explicit constructor argument.
-  const createEditor: EditorFactory<undefined, undefined> = useCallback((
-    editorType,
-    options,
-    key,
-  ) => (
-    new Editor(editorType, { ...options, historyMaxEntries: 500 }, key)
-  ), [])
+  const createEditor: EditorFactory<undefined, undefined> = useCallback(
+    (editorType, options, key) => new Editor(editorType, { ...options, historyMaxEntries: 500 }, key),
+    [],
+  )
 
-  const options = useMemo(() => ({
-    ...getDiffOptions(presentation),
-    enableLineSelection: false,
-  }), [presentation])
+  const options = useMemo(
+    () => ({
+      ...getDiffOptions(presentation),
+      enableLineSelection: false,
+    }),
+    [presentation],
+  )
 
   return (
     <PierreDiffFrame maxHeight={maxHeight} editable>
@@ -333,10 +352,14 @@ export function PierrePatchDiffView({
   const files = useMemo(() => parsePatchDiffFiles(patch), [patch])
   const annotations = useMemo(() => {
     if (!reveal?.range) return lineAnnotations
-    return [...(lineAnnotations ?? []), {
-      side: reveal.range.side ?? 'additions', lineNumber: reveal.range.start,
-      metadata: { filePath: reveal.filePath, noteId: `reveal:${reveal.token}`, text: '', rangeLabel: '', kind: 'thread' as const },
-    }]
+    return [
+      ...(lineAnnotations ?? []),
+      {
+        side: reveal.range.side ?? 'additions',
+        lineNumber: reveal.range.start,
+        metadata: { filePath: reveal.filePath, noteId: `reveal:${reveal.token}`, text: '', rangeLabel: '', kind: 'thread' as const },
+      },
+    ]
   }, [lineAnnotations, reveal])
 
   if (files.length === 0) {
@@ -368,9 +391,13 @@ export function PierrePatchDiffView({
               onLineSelected: onSelectedLinesChange,
             }}
             selectedLines={selectedLines}
-            renderAnnotation={(annotation: PierreDiffAnnotation) => annotation.metadata?.noteId === `reveal:${reveal?.token}` && reveal
-              ? <ReviewRevealMarker token={reveal.token} onReveal={onReveal} />
-              : renderAnnotation?.(annotation)}
+            renderAnnotation={(annotation: PierreDiffAnnotation) =>
+              annotation.metadata?.noteId === `reveal:${reveal?.token}` && reveal ? (
+                <ReviewRevealMarker token={reveal.token} onReveal={onReveal} />
+              ) : (
+                renderAnnotation?.(annotation)
+              )
+            }
           />
         ))}
       </div>
@@ -395,17 +422,18 @@ function parsePatchDiffFiles(patch: string): FileDiffMetadata[] {
     const files = patchFiles(patch)
     if (files.length <= 1) return files
 
-    const prepared = prepareFileTreeInput(files.map((file) => displayPath(file)), {
-      flattenEmptyDirectories: true,
-      sort: 'default',
-    })
+    const prepared = prepareFileTreeInput(
+      files.map((file) => displayPath(file)),
+      {
+        flattenEmptyDirectories: true,
+        sort: 'default',
+      },
+    )
     const order = new Map(prepared.paths.map((path, index) => [path, index]))
     return [...files].sort((left, right) => {
       const leftPath = displayPath(left)
       const rightPath = displayPath(right)
-      return (order.get(leftPath) ?? Number.MAX_SAFE_INTEGER)
-        - (order.get(rightPath) ?? Number.MAX_SAFE_INTEGER)
-        || leftPath.localeCompare(rightPath)
+      return (order.get(leftPath) ?? Number.MAX_SAFE_INTEGER) - (order.get(rightPath) ?? Number.MAX_SAFE_INTEGER) || leftPath.localeCompare(rightPath)
     })
   } catch {
     return []
@@ -419,14 +447,7 @@ function displayPath(file: FileDiffMetadata): string {
 export function PierreFileTypeIcon({ filePath }: { filePath: string }) {
   const icon = useMemo(() => COMPLETE_TREE_ICON_RESOLVER.resolveIcon('file-tree-icon-file', filePath), [filePath])
   return (
-    <svg
-      aria-hidden="true"
-      focusable="false"
-      width={14}
-      height={14}
-      viewBox="0 0 16 16"
-      style={{ flexShrink: 0, color: 'var(--text-3)' }}
-    >
+    <svg aria-hidden="true" focusable="false" width={14} height={14} viewBox="0 0 16 16" style={{ flexShrink: 0, color: 'var(--text-3)' }}>
       <use href={`#${icon.name}`} />
     </svg>
   )
@@ -441,18 +462,10 @@ export function PierreBuiltInIconSprite() {
     node.innerHTML = COMPLETE_TREE_SPRITE
   }, [])
 
-  return (
-    <span ref={spriteRef} aria-hidden="true" style={{ display: 'none' }} />
-  )
+  return <span ref={spriteRef} aria-hidden="true" style={{ display: 'none' }} />
 }
 
-function PierreFallbackDiffView({
-  text,
-  presentation,
-}: {
-  text: string
-  presentation?: PierreDiffPresentation
-}) {
+function PierreFallbackDiffView({ text, presentation }: { text: string; presentation?: PierreDiffPresentation }) {
   const lines = text.split('\n').slice(0, 240)
   if (presentation?.diffStyle === 'split') {
     const rows = buildSplitFallbackRows(lines)
@@ -471,10 +484,7 @@ function PierreFallbackDiffView({
           }
           if (row.kind === 'meta') {
             return (
-              <div
-                key={`${index}:${row.kind}:${row.text}`}
-                style={{ color: 'var(--text-3)', whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}
-              >
+              <div key={`${index}:${row.kind}:${row.text}`} style={{ color: 'var(--text-3)', whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
                 {row.text}
               </div>
             )
@@ -485,11 +495,12 @@ function PierreFallbackDiffView({
                 style={{
                   flex: 1,
                   minWidth: 0,
-                  background: row.leftKind === 'deletion'
-                    ? 'color-mix(in srgb, var(--red) 14%, var(--surface))'
-                    : row.leftKind === 'empty'
-                      ? 'var(--surface-2)'
-                      : undefined,
+                  background:
+                    row.leftKind === 'deletion'
+                      ? 'color-mix(in srgb, var(--red) 14%, var(--surface))'
+                      : row.leftKind === 'empty'
+                        ? 'var(--surface-2)'
+                        : undefined,
                   color: row.leftKind === 'deletion' ? 'var(--red)' : 'var(--text)',
                   whiteSpace: 'pre-wrap',
                   wordBreak: 'break-word',
@@ -503,11 +514,12 @@ function PierreFallbackDiffView({
                 style={{
                   flex: 1,
                   minWidth: 0,
-                  background: row.rightKind === 'addition'
-                    ? 'color-mix(in srgb, var(--green) 13%, var(--surface))'
-                    : row.rightKind === 'empty'
-                      ? 'var(--surface-2)'
-                      : undefined,
+                  background:
+                    row.rightKind === 'addition'
+                      ? 'color-mix(in srgb, var(--green) 13%, var(--surface))'
+                      : row.rightKind === 'empty'
+                        ? 'var(--surface-2)'
+                        : undefined,
                   color: row.rightKind === 'addition' ? 'var(--green)' : 'var(--text)',
                   whiteSpace: 'pre-wrap',
                   wordBreak: 'break-word',

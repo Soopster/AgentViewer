@@ -70,7 +70,10 @@ const exitAfterClose = () => {
   // The destroy event fires before native terminal teardown has finished.
   // Keep the process alive until mouse reporting and raw input are restored.
   void renderer.closed.then(
-    async () => { await flushLastSeen(); process.exit(0) },
+    async () => {
+      await flushLastSeen()
+      process.exit(0)
+    },
     (error) => {
       console.error('Failed to restore the terminal:', error)
       process.exit(1)
@@ -132,10 +135,17 @@ try {
     stopRecordingRawFrames()
     collectAfterLoading()
     if (!renderer.isDestroyed) {
-      createRoot(renderer).render(<><OpenTuiApp startupCommand={process.env.BRUMBY_START_COMMAND} /><CoverWithStartup /></>)
+      createRoot(renderer).render(
+        <>
+          <OpenTuiApp startupCommand={process.env.BRUMBY_START_COMMAND} />
+          <CoverWithStartup />
+        </>,
+      )
       startup?.closeWhen(startupReady)
       // Its animation is ~1.5MB of cells.
-      void startupReady.then(() => { startup = undefined })
+      void startupReady.then(() => {
+        startup = undefined
+      })
     }
   }
 } catch (error) {

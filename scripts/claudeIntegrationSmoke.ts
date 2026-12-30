@@ -1,13 +1,6 @@
 import assert from 'node:assert/strict'
-import {
-  buildClaudeSshInvocation,
-  type ClaudeSshSpawnerConfig,
-} from '../lib/claudeProcessSpawner'
-import {
-  getClaudeDynamicMcpServers,
-  parseClaudeDynamicMcpServers,
-  setClaudeDynamicMcpServers,
-} from '../lib/claudeDynamicMcp'
+import { buildClaudeSshInvocation, type ClaudeSshSpawnerConfig } from '../lib/claudeProcessSpawner'
+import { getClaudeDynamicMcpServers, parseClaudeDynamicMcpServers, setClaudeDynamicMcpServers } from '../lib/claudeDynamicMcp'
 import { deleteClaudeHookEvents, listClaudeHookEvents } from '../lib/claudeHookEvents'
 import { claudeResultHasQueuedTurns, sequenceClaudePoolConfiguration } from '../lib/claudePool'
 import { createClaudeBrumbyQueryExtensions, reportClaudeLoginEnding, reportClaudePluginLoadFailures } from '../lib/claudeBrumbyIntegration'
@@ -16,19 +9,24 @@ import { claudePluginLoadFailures } from '../lib/claudeSdkFeatures'
 import { dismissBrumbyAttention, listBrumbyAttention } from '../lib/brumbyAttention'
 
 assert.deepEqual(claudePluginLoadFailures({ type: 'system', subtype: 'init' }), [])
-assert.deepEqual(claudePluginLoadFailures({
-  type: 'system', subtype: 'init', plugin_errors: [
-    { plugin: 'broken@marketplace', type: 'dependency-unsatisfied', message: 'Dependency missing', path: '/plugins/broken' },
-    { plugin: 42, type: 'generic-error', message: 'Malformed row' },
-  ],
-}), [{ plugin: 'broken@marketplace', type: 'dependency-unsatisfied', message: 'Dependency missing', path: '/plugins/broken' }])
+assert.deepEqual(
+  claudePluginLoadFailures({
+    type: 'system',
+    subtype: 'init',
+    plugin_errors: [
+      { plugin: 'broken@marketplace', type: 'dependency-unsatisfied', message: 'Dependency missing', path: '/plugins/broken' },
+      { plugin: 42, type: 'generic-error', message: 'Malformed row' },
+    ],
+  }),
+  [{ plugin: 'broken@marketplace', type: 'dependency-unsatisfied', message: 'Dependency missing', path: '/plugins/broken' }],
+)
 assert.deepEqual(claudePluginLoadFailures({ type: 'system', subtype: 'informational', plugin_errors: [{ plugin: 'x', type: 'error', message: 'ignore' }] }), [])
 
 const pluginFailureSession = `plugin-failure-smoke-${Date.now()}`
 const pluginFailureFrame = {
-  type: 'system', subtype: 'init', plugin_errors: [
-    { plugin: 'broken@marketplace', type: 'dependency-unsatisfied', message: 'Dependency missing', path: '/plugins/broken' },
-  ],
+  type: 'system',
+  subtype: 'init',
+  plugin_errors: [{ plugin: 'broken@marketplace', type: 'dependency-unsatisfied', message: 'Dependency missing', path: '/plugins/broken' }],
 }
 const reportedPluginFailures = new Set<string>()
 assert.equal(reportClaudePluginLoadFailures(pluginFailureSession, pluginFailureFrame, reportedPluginFailures), 1)
@@ -61,7 +59,9 @@ assert.equal(claudeResultHasQueuedTurns({ type: 'assistant' } as never), false)
 
 function deferred() {
   let resolve!: () => void
-  const promise = new Promise<void>((settle) => { resolve = settle })
+  const promise = new Promise<void>((settle) => {
+    resolve = settle
+  })
   return { promise, resolve }
 }
 
@@ -73,7 +73,9 @@ const configuration = sequenceClaudePoolConfiguration({
   previousTurn: previousTurn.promise,
   initialization: initialization.promise,
   isAlive: () => true,
-  apply: async () => { configurationApplied = true },
+  apply: async () => {
+    configurationApplied = true
+  },
 })
 await Promise.resolve()
 assert.equal(configurationApplied, false, 'Claude model changes must wait for the active turn')
@@ -99,7 +101,7 @@ assert.deepEqual(servers.docs.type === 'http' ? servers.docs.tools : undefined, 
 ])
 assert.equal(servers.local.type, 'stdio')
 assert.throws(() => parseClaudeDynamicMcpServers({ bad: { type: 'file', url: 'file:///tmp/mcp' } }))
-assert.throws(() => parseClaudeDynamicMcpServers({ 'brumby': { type: 'http', url: 'https://example.test/mcp' } }), /reserved/)
+assert.throws(() => parseClaudeDynamicMcpServers({ brumby: { type: 'http', url: 'https://example.test/mcp' } }), /reserved/)
 setClaudeDynamicMcpServers('smoke-session', servers)
 assert.deepEqual(Object.keys(getClaudeDynamicMcpServers('smoke-session')).sort(), ['docs', 'local'])
 setClaudeDynamicMcpServers('smoke-session', {})
@@ -114,13 +116,16 @@ const sshConfig: ClaudeSshSpawnerConfig = {
   localRoot: '/workspace',
   remoteRoot: '/srv/workspace',
 }
-const invocation = buildClaudeSshInvocation({
-  command: 'node',
-  args: ['--sdk-cli', 'stream-json'],
-  cwd: '/workspace/project',
-  env: { CLAUDE_ENABLE_STREAM_WATCHDOG: '1', ANTHROPIC_API_KEY: 'must-not-leak', PATH: '/bin' },
-  signal: new AbortController().signal,
-}, sshConfig)
+const invocation = buildClaudeSshInvocation(
+  {
+    command: 'node',
+    args: ['--sdk-cli', 'stream-json'],
+    cwd: '/workspace/project',
+    env: { CLAUDE_ENABLE_STREAM_WATCHDOG: '1', ANTHROPIC_API_KEY: 'must-not-leak', PATH: '/bin' },
+    signal: new AbortController().signal,
+  },
+  sshConfig,
+)
 assert.equal(invocation.target, 'claude@worker.example.test')
 assert.ok(invocation.args.includes('BatchMode=yes'))
 assert.ok(invocation.args.includes('StrictHostKeyChecking=yes'))
@@ -135,7 +140,18 @@ try {
     getCwd: () => process.cwd(),
   })
   const hooks = extensions.hooks as unknown as Record<string, Array<{ hooks: Array<(input: never, toolUseId?: string) => Promise<unknown>> }>>
-  for (const event of ['PreToolUse', 'PostToolUse', 'PermissionRequest', 'PreCompact', 'PostCompact', 'PreModelSwitch', 'PostModelSwitch', 'SubagentStart', 'SubagentStop', 'ConfigChange']) {
+  for (const event of [
+    'PreToolUse',
+    'PostToolUse',
+    'PermissionRequest',
+    'PreCompact',
+    'PostCompact',
+    'PreModelSwitch',
+    'PostModelSwitch',
+    'SubagentStart',
+    'SubagentStop',
+    'ConfigChange',
+  ]) {
     assert.ok(hooks[event]?.[0]?.hooks[0], `${event} observability hook is missing`)
   }
   assert.equal(hooks.MessageDisplay, undefined)

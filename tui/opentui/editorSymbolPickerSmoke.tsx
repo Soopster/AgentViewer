@@ -30,16 +30,12 @@ function assert(condition: unknown, message: string): asserts condition {
 let handleKey: ((key: EditorKeyEvent) => boolean) | null = null
 
 try {
-  await writeFile(filePath, [
-    'export class Widget {',
-    '  render() {}',
-    '}',
-    'export function helperFunction() {}',
-    '',
-  ].join('\n'), 'utf8')
+  await writeFile(filePath, ['export class Widget {', '  render() {}', '}', 'export function helperFunction() {}', ''].join('\n'), 'utf8')
   await writeFile(otherPath, 'export const remoteThing = 1\n', 'utf8')
 
-  await writeFile(fakeLspPath, String.raw`#!/usr/bin/env node
+  await writeFile(
+    fakeLspPath,
+    String.raw`#!/usr/bin/env node
 let input = Buffer.alloc(0)
 let documentUri = ''
 function send(message) {
@@ -76,32 +72,49 @@ process.stdin.on('data', (chunk) => {
     ] })
   }
 })
-`, 'utf8')
+`,
+    'utf8',
+  )
   await chmod(fakeLspPath, 0o755)
   process.env.BRUMBY_TYPESCRIPT_LSP_BIN = fakeLspPath
 
-  const setup = await testRenderWithSyntaxStyle(syntaxStyleDefinitions, (style) => { syntaxStyle = style; return (<EditorPopover
-      cwd={cwd}
-      initialPath={filePath}
-      theme={DARK_THEME}
-      width={110}
-      height={30}
-      syntaxStyle={syntaxStyle}
-      onClose={() => {}}
-      onKeyHandlerReady={(handler) => { handleKey = handler }}
-      onNotice={() => {}}
-      onClipboardRead={async () => ''}
-      onClipboardWrite={async () => {}}
-    />) },
+  const setup = await testRenderWithSyntaxStyle(
+    syntaxStyleDefinitions,
+    (style) => {
+      syntaxStyle = style
+      return (
+        <EditorPopover
+          cwd={cwd}
+          initialPath={filePath}
+          theme={DARK_THEME}
+          width={110}
+          height={30}
+          syntaxStyle={syntaxStyle}
+          onClose={() => {}}
+          onKeyHandlerReady={(handler) => {
+            handleKey = handler
+          }}
+          onNotice={() => {}}
+          onClipboardRead={async () => ''}
+          onClipboardWrite={async () => {}}
+        />
+      )
+    },
     { width: 110, height: 30 },
   )
 
   const settle = async (ms = 400) => {
-    await act(async () => { await new Promise((resolve) => setTimeout(resolve, ms)) })
-    await act(async () => { await setup.flush() })
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, ms))
+    })
+    await act(async () => {
+      await setup.flush()
+    })
   }
   const press = async (key: EditorKeyEvent) => {
-    await act(async () => { handleKey?.(key) })
+    await act(async () => {
+      handleKey?.(key)
+    })
     await settle(300)
   }
   const frame = () => setup.captureCharFrame()
@@ -139,11 +152,12 @@ process.stdin.on('data', (chunk) => {
 
     // Typing filters the outline locally rather than re-querying.
     for (const character of 'helper') {
-      await act(async () => { handleKey?.({ name: character, sequence: character } as EditorKeyEvent) })
+      await act(async () => {
+        handleKey?.({ name: character, sequence: character } as EditorKeyEvent)
+      })
     }
     const filtered = await waitForFrame(
-      (rendered) => rendered.includes('helperFunction')
-        && !rendered.split('\n').some((row) => row.includes('render') && row.includes('method')),
+      (rendered) => rendered.includes('helperFunction') && !rendered.split('\n').some((row) => row.includes('render') && row.includes('method')),
       'the outline to filter down to the typed symbol',
     )
     assert(filtered.includes('helperFunction'), 'unreachable')
@@ -161,7 +175,9 @@ process.stdin.on('data', (chunk) => {
     await press({ name: 'o', meta: true, sequence: '' } as EditorKeyEvent)
     await settle(400)
     for (const character of 'remote') {
-      await act(async () => { handleKey?.({ name: character, sequence: character } as EditorKeyEvent) })
+      await act(async () => {
+        handleKey?.({ name: character, sequence: character } as EditorKeyEvent)
+      })
     }
     const workspace = await waitForFrame(
       (rendered) => rendered.includes('WORKSPACE SYMBOLS') && rendered.includes('remoteThing') && rendered.includes('other.ts'),
@@ -181,12 +197,11 @@ process.stdin.on('data', (chunk) => {
 
     // Inside the class's method, the chain reads outermost first.
     await press({ name: 'g', ctrl: true, sequence: '' } as EditorKeyEvent)
-    await act(async () => { handleKey?.({ name: '2', sequence: '2' } as EditorKeyEvent) })
+    await act(async () => {
+      handleKey?.({ name: '2', sequence: '2' } as EditorKeyEvent)
+    })
     await press({ name: 'return', sequence: '\r' } as EditorKeyEvent)
-    const nested = await waitForFrame(
-      (rendered) => rendered.includes('Widget \u203a render'),
-      'the status bar to show the enclosing chain for a nested symbol',
-    )
+    const nested = await waitForFrame((rendered) => rendered.includes('Widget \u203a render'), 'the status bar to show the enclosing chain for a nested symbol')
     assert(nested.includes('Widget \u203a render'), 'unreachable')
     console.log('Editor symbol picker smoke passed (Ctrl+Shift+O outline, filter, jump, Alt+O workspace, breadcrumb)')
   } finally {

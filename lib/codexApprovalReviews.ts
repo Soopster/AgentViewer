@@ -8,14 +8,22 @@ import { postBrumbyAttention } from './brumbyAttention'
 
 function reviewedAction(action: GuardianApprovalReviewAction): string {
   switch (action.type) {
-    case 'command': return action.command
-    case 'execve': return action.argv.length ? action.argv.join(' ') : action.program
-    case 'writeStdin': return `input to a running command: ${action.stdin}`
-    case 'applyPatch': return `edit ${action.files.join(', ')}`
-    case 'networkAccess': return `network access to ${action.target || action.host}`
-    case 'mcpToolCall': return `${action.server}: ${action.toolTitle ?? action.toolName}`
-    case 'requestPermissions': return `more permissions${action.reason ? ` (${action.reason})` : ''}`
-    default: return 'an action' // The schema is marked unstable, and a newer Codex may add a kind.
+    case 'command':
+      return action.command
+    case 'execve':
+      return action.argv.length ? action.argv.join(' ') : action.program
+    case 'writeStdin':
+      return `input to a running command: ${action.stdin}`
+    case 'applyPatch':
+      return `edit ${action.files.join(', ')}`
+    case 'networkAccess':
+      return `network access to ${action.target || action.host}`
+    case 'mcpToolCall':
+      return `${action.server}: ${action.toolTitle ?? action.toolName}`
+    case 'requestPermissions':
+      return `more permissions${action.reason ? ` (${action.reason})` : ''}`
+    default:
+      return 'an action' // The schema is marked unstable, and a newer Codex may add a kind.
   }
 }
 
@@ -41,7 +49,12 @@ export function reportCodexDecision(sessionId: string, notification: CodexNotifi
   }
   if (notification.method === 'model/rerouted') {
     const { fromModel, toModel } = notification.params as ModelReroutedNotification
-    postBrumbyAttention({ sessionId, provider: 'codex', title: `Codex answered with ${toModel}`, detail: `This turn asked for ${fromModel}, and Codex moved it to ${toModel}.` })
+    postBrumbyAttention({
+      sessionId,
+      provider: 'codex',
+      title: `Codex answered with ${toModel}`,
+      detail: `This turn asked for ${fromModel}, and Codex moved it to ${toModel}.`,
+    })
     return true
   }
   return false

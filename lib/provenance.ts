@@ -16,12 +16,7 @@
 import { execFile } from 'child_process'
 import { promises as fs } from 'fs'
 import path from 'path'
-import {
-  readFileEditsForFile,
-  readFileEditsForSession,
-  readPersistedSessionRecord,
-  type PersistedFileEditRecord,
-} from './sessionPersistence'
+import { readFileEditsForFile, readFileEditsForSession, readPersistedSessionRecord, type PersistedFileEditRecord } from './sessionPersistence'
 import type { AgentProvider } from './types'
 import { findRepoRoot } from './worktreeTasks'
 
@@ -257,18 +252,13 @@ function ownersToSegments(owners: number[], records: PersistedFileEditRecord[]):
 
 function git(cwd: string, args: string[]): Promise<string> {
   return new Promise((resolve, reject) => {
-    execFile(
-      'git',
-      args,
-      { cwd, encoding: 'utf-8', maxBuffer: 64 * 1024 * 1024 },
-      (err, stdout, stderr) => {
-        if (err) {
-          reject(new Error(`git ${args[0]} failed${stderr ? `: ${String(stderr).trim()}` : ''}`))
-          return
-        }
-        resolve(String(stdout ?? ''))
-      },
-    )
+    execFile('git', args, { cwd, encoding: 'utf-8', maxBuffer: 64 * 1024 * 1024 }, (err, stdout, stderr) => {
+      if (err) {
+        reject(new Error(`git ${args[0]} failed${stderr ? `: ${String(stderr).trim()}` : ''}`))
+        return
+      }
+      resolve(String(stdout ?? ''))
+    })
   })
 }
 
@@ -290,7 +280,7 @@ async function gitBlameLines(repoRoot: string, relPath: string): Promise<(BlameL
   for (const line of out.split('\n')) {
     if (line.startsWith('\t')) {
       // Content line terminates one blame entry.
-      lines.push(currentSha && currentSha !== UNCOMMITTED_SHA ? commits.get(currentSha) ?? null : null)
+      lines.push(currentSha && currentSha !== UNCOMMITTED_SHA ? (commits.get(currentSha) ?? null) : null)
       currentSha = null
       continue
     }
@@ -409,11 +399,7 @@ export async function blameFileProvenance(opts: { file: string; cwd?: string | n
 }
 
 async function resolveEditedFile(filePath: string, cwd: string | null): Promise<string | null> {
-  const candidates = path.isAbsolute(filePath)
-    ? [filePath]
-    : cwd
-      ? [path.resolve(cwd, filePath)]
-      : []
+  const candidates = path.isAbsolute(filePath) ? [filePath] : cwd ? [path.resolve(cwd, filePath)] : []
   for (const candidate of candidates) {
     try {
       const stat = await fs.stat(candidate)
@@ -431,14 +417,8 @@ async function resolveEditedFile(filePath: string, cwd: string | null): Promise<
  * against ALL sessions' edits, so lines later rewritten by another session are
  * not counted as surviving.
  */
-export async function sessionProvenanceSummary(
-  provider: AgentProvider,
-  sessionId: string,
-): Promise<SessionProvenanceResult> {
-  const [records, sessionRecord] = await Promise.all([
-    readFileEditsForSession(provider, sessionId),
-    readPersistedSessionRecord(provider, sessionId),
-  ])
+export async function sessionProvenanceSummary(provider: AgentProvider, sessionId: string): Promise<SessionProvenanceResult> {
+  const [records, sessionRecord] = await Promise.all([readFileEditsForSession(provider, sessionId), readPersistedSessionRecord(provider, sessionId)])
   const cwd = sessionRecord?.cwd ?? records[0]?.sessionCwd ?? null
   const sessionKey = records[0]?.sessionKey ?? `${provider}:${sessionId}`
 
@@ -476,10 +456,7 @@ export async function sessionProvenanceSummary(
         const relPath = repoRoot ? path.relative(repoRoot, resolvedPath) : null
         const allEdits = await readFileEditsForFile(resolvedPath, relPath && !relPath.startsWith('..') ? relPath : null)
         const owners = attributeFileLines(read.lines, allEdits)
-        linesSurviving = owners.reduce(
-          (count, owner) => (owner >= 0 && allEdits[owner].sessionKey === sessionKey ? count + 1 : count),
-          0,
-        )
+        linesSurviving = owners.reduce((count, owner) => (owner >= 0 && allEdits[owner].sessionKey === sessionKey ? count + 1 : count), 0)
       }
     }
 

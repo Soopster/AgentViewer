@@ -24,7 +24,7 @@ try {
   // A read acknowledges what it returns and reports the ids, so a response lost
   // in transit can be reconciled; a read that does not acknowledge leaves mail unread.
   await coord.sendExternalProtocolMessage(lead, { to: 'worker', body: 'Use the strict parser' })
-  const first = await readInbox() as { messages: Array<{ id: string }>; acknowledged: string[] }
+  const first = (await readInbox()) as { messages: Array<{ id: string }>; acknowledged: string[] }
   assert.equal(first.messages.length, 1, 'first read returns the mail')
   assert.deepEqual(first.acknowledged, [first.messages[0]!.id], 'the result reports the acknowledged id')
   assert.equal((await readInbox()).messages.length, 0, 'acknowledged mail is not redelivered')
@@ -40,10 +40,14 @@ try {
   const keepAlive = setInterval(() => {}, 1_000)
   try {
     const waiting = coord.waitForExternalProtocolChange(lead, { cursor, timeoutMs: 1_500 })
-    await new Promise(resolve => setTimeout(resolve, 200))
+    await new Promise((resolve) => setTimeout(resolve, 200))
     await coord.recordProtocolEvent({
-      version: '1.0', runId: lead.runId, agentId: worker.agentId, type: 'usage.observed',
-      summary: 'Claude SDK usage observed: 10 tokens, $0.0001', payload: {},
+      version: '1.0',
+      runId: lead.runId,
+      agentId: worker.agentId,
+      type: 'usage.observed',
+      summary: 'Claude SDK usage observed: 10 tokens, $0.0001',
+      payload: {},
     })
     const outcome = await waiting
     assert.equal(outcome.changed, false, 'usage telemetry alone does not wake an unfiltered wait')

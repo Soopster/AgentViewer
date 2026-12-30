@@ -7,9 +7,7 @@ export type SessionIdentity = Pick<Session, 'provider' | 'providerInstanceId' | 
 export function sessionIdentityKey(session: SessionIdentity): string {
   const provider = session.provider ?? 'claude'
   const instance = session.providerInstanceId
-  return instance && instance !== provider
-    ? `${provider}@${encodeURIComponent(instance)}:${session.sessionId}`
-    : `${provider}:${session.sessionId}`
+  return instance && instance !== provider ? `${provider}@${encodeURIComponent(instance)}:${session.sessionId}` : `${provider}:${session.sessionId}`
 }
 
 /** Internal delivery variants are tuples, never prefixes of persisted IDs. */

@@ -18,23 +18,53 @@ const opened: PluginSessionRef[] = []
 let finishLoading: (() => void) | undefined
 const fixture = {
   opened,
-  turn: () => webActivityFeed.publish({ id: 'fixture-turn', source: 'fixture', kind: 'session', title: 'Long build', status: 'running', context: { turn: 'running' }, target: sessions[0] }),
+  turn: () =>
+    webActivityFeed.publish({
+      id: 'fixture-turn',
+      source: 'fixture',
+      kind: 'session',
+      title: 'Long build',
+      status: 'running',
+      context: { turn: 'running' },
+      target: sessions[0],
+    }),
   notify: () => webNotifications.service.show('info', 'Changes saved'),
   error: () => webNotifications.service.show('error', 'Build failed'),
   disable: () => applyPluginSettings(withPluginEnabled(DEFAULT_PLUGIN_SETTINGS, 'dynamic-island', false)),
   enable: () => applyPluginSettings(DEFAULT_PLUGIN_SETTINGS),
   run: () => webActivityFeed.publish({ id: 'fixture-run', source: 'fixture', title: 'Background build', status: 'running', progress: 0.45 }),
-  loading: () => { finishLoading = beginProviderLoading('codex') },
+  loading: () => {
+    finishLoading = beginProviderLoading('codex')
+  },
   finishLoading: () => finishLoading?.(),
 }
 function Fixture() {
-  useEffect(() => { Object.assign(window, { activityFixture: fixture }) }, [])
-  return <>
-    <textarea aria-label="Composer" defaultValue="Keep typing here" />
-    <div id="transcript" style={{ height: 250, overflow: 'auto' }}>{Array.from({ length: 100 }, (_, index) => <p key={index}>Transcript row {index}</p>)}</div>
-    <ApplicationPluginHost sessions={sessions} selectedSession={sessions[0]} openSession={session => { opened.push(session) }} />
-    <PluginWidgetHost slot="top-center" /><PluginWidgetHost slot="corner" />
-    <ProviderLoadingToasts />
-  </>
+  useEffect(() => {
+    Object.assign(window, { activityFixture: fixture })
+  }, [])
+  return (
+    <>
+      <textarea aria-label="Composer" defaultValue="Keep typing here" />
+      <div id="transcript" style={{ height: 250, overflow: 'auto' }}>
+        {Array.from({ length: 100 }, (_, index) => (
+          <p key={index}>Transcript row {index}</p>
+        ))}
+      </div>
+      <ApplicationPluginHost
+        sessions={sessions}
+        selectedSession={sessions[0]}
+        openSession={(session) => {
+          opened.push(session)
+        }}
+      />
+      <PluginWidgetHost slot="top-center" />
+      <PluginWidgetHost slot="corner" />
+      <ProviderLoadingToasts />
+    </>
+  )
 }
-createRoot(document.getElementById('root')!).render(<StrictMode><Fixture /></StrictMode>)
+createRoot(document.getElementById('root')!).render(
+  <StrictMode>
+    <Fixture />
+  </StrictMode>,
+)

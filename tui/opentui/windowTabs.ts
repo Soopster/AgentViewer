@@ -24,9 +24,7 @@ export function addToStack(stacks: readonly WindowStack[], anchor: string, key: 
 
 /** `stacks` without `key`; a stack left with one member is no longer a stack. */
 export function removeFromStack(stacks: readonly WindowStack[], key: string): WindowStack[] {
-  return stacks
-    .map((stack) => stack.filter((member) => member !== key))
-    .filter((stack) => stack.length > 1)
+  return stacks.map((stack) => stack.filter((member) => member !== key)).filter((stack) => stack.length > 1)
 }
 
 /** The member `delta` tabs from `key`, wrapping. */
@@ -50,11 +48,7 @@ export function stackSuccessor(stack: WindowStack, key: string): string | null {
  * than one, the first laid-out member keeps the frame and the others leave the
  * stack, since they are windows of their own now.
  */
-export function liveStacks(
-  stacks: readonly WindowStack[],
-  exists: (key: string) => boolean,
-  laidOut: (key: string) => boolean,
-): WindowStack[] {
+export function liveStacks(stacks: readonly WindowStack[], exists: (key: string) => boolean, laidOut: (key: string) => boolean): WindowStack[] {
   const claimed = new Set<string>()
   const result: WindowStack[] = []
   for (const stack of stacks) {

@@ -12,7 +12,7 @@ import path from 'node:path'
 process.env.BRUMBY_SSE_STALL_MS = '300'
 process.chdir(mkdtempSync(path.join(tmpdir(), 'coord-changes-')))
 const { GET } = await import('../app/api/agent-protocol/runs/changes/route')
-const { notifyRunChangedForSmoke } = await import('../lib/agentCoordination') as unknown as { notifyRunChangedForSmoke: (runId: string) => void }
+const { notifyRunChangedForSmoke } = (await import('../lib/agentCoordination')) as unknown as { notifyRunChangedForSmoke: (runId: string) => void }
 
 async function openStream() {
   const controller = new AbortController()
@@ -31,7 +31,7 @@ const decoder = new TextDecoder()
     const chunk = await reader.read()
     assert.equal(chunk.done, false, 'a draining reader is never dropped')
   }
-  await new Promise(resolve => setTimeout(resolve, 400))
+  await new Promise((resolve) => setTimeout(resolve, 400))
   notifyRunChangedForSmoke('run-final')
   const last = await reader.read()
   assert.equal(last.done, false, 'time alone does not drop a reader that is keeping up')
@@ -47,7 +47,7 @@ const decoder = new TextDecoder()
   await reader.read() // ": connected", then nothing for longer than the window.
   for (let index = 0; index < 40; index += 1) {
     notifyRunChangedForSmoke(`stalled-${index}`)
-    await new Promise(resolve => setTimeout(resolve, 20))
+    await new Promise((resolve) => setTimeout(resolve, 20))
   }
   let done = false
   for (let reads = 0; reads < 200 && !done; reads += 1) done = (await reader.read()).done

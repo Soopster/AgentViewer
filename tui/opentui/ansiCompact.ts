@@ -35,7 +35,14 @@ function plainWidth(text: string): number {
 
 // SGR codes that switch an attribute off, and the attribute codes each one clears.
 const ATTR_OFF: Record<number, readonly string[]> = {
-  22: ['1', '2'], 23: ['3'], 24: ['4', '21'], 25: ['5', '6'], 27: ['7'], 28: ['8'], 29: ['9'], 55: ['53'],
+  22: ['1', '2'],
+  23: ['3'],
+  24: ['4', '21'],
+  25: ['5', '6'],
+  27: ['7'],
+  28: ['8'],
+  29: ['9'],
+  55: ['53'],
 }
 
 /** Attributes are a sorted set of the codes that turn them on, so equal sets compare equal. */
@@ -55,16 +62,17 @@ function applySgr(style: Style, params: string): Style {
   if (params === '49') return style.bg === '' ? style : { ...style, bg: '' }
   if (params === '39') return style.fg === '' ? style : { ...style, fg: '' }
   if (isStandaloneColour(params)) {
-    return params[0] === '3'
-      ? { fg: params, bg: style.bg, attrs: style.attrs }
-      : { fg: style.fg, bg: params, attrs: style.attrs }
+    return params[0] === '3' ? { fg: params, bg: style.bg, attrs: style.attrs } : { fg: style.fg, bg: params, attrs: style.attrs }
   }
   const parts = params.split(';')
   let { fg, bg, attrs } = style
   for (let i = 0; i < parts.length; i++) {
     const code = Number(parts[i])
-    if (code === 0) { fg = ''; bg = ''; attrs = '' }
-    else if (code === 38 || code === 48) {
+    if (code === 0) {
+      fg = ''
+      bg = ''
+      attrs = ''
+    } else if (code === 38 || code === 48) {
       const mode = parts[i + 1]
       const count = mode === '2' ? 5 : mode === '5' ? 3 : 0
       if (count === 0) return UNKNOWN // unparseable: force a full resync
@@ -88,14 +96,19 @@ function isStandaloneColour(params: string): boolean {
   const lead = params.charCodeAt(0)
   if (lead !== 51 /* 3 */ && lead !== 52 /* 4 */) return false
   const mode = params.charCodeAt(3)
-  if ((mode !== 50 /* 2 */ && mode !== 53 /* 5 */) || params.charCodeAt(4) !== 59) return false
+  if ((mode !== 50 /* 2 */ && mode !== 53) /* 5 */ || params.charCodeAt(4) !== 59) return false
   const wanted = mode === 50 ? 3 : 1
-  let groups = 0, digits = 0
+  let groups = 0,
+    digits = 0
   for (let i = 5; i < length; i++) {
     const code = params.charCodeAt(i)
-    if (code >= 48 && code <= 57) { digits++; continue }
+    if (code >= 48 && code <= 57) {
+      digits++
+      continue
+    }
     if (code !== 59 || digits === 0) return false
-    groups++; digits = 0
+    groups++
+    digits = 0
   }
   return digits > 0 && groups + 1 === wanted
 }
@@ -141,7 +154,10 @@ export function createAnsiCompactor(): AnsiCompactor {
   let col = 0
   const stats = { bytesIn: 0, bytesOut: 0 }
 
-  const unknown = () => { row = 0; col = 0 }
+  const unknown = () => {
+    row = 0
+    col = 0
+  }
 
   function write(chunk: string): string {
     const input = held + chunk
@@ -151,7 +167,10 @@ export function createAnsiCompactor(): AnsiCompactor {
     let i = 0
     const sync = () => {
       const delta = transition(terminal, pending)
-      if (delta) { out += delta; terminal = pending }
+      if (delta) {
+        out += delta
+        terminal = pending
+      }
     }
     while (i < input.length) {
       if (input.charCodeAt(i) !== 0x1b) {
@@ -170,7 +189,10 @@ export function createAnsiCompactor(): AnsiCompactor {
         continue
       }
       // An escape sequence. CSI is the case that matters; anything else is passed through whole.
-      if (i + 1 >= input.length) { held = input.slice(i); break }
+      if (i + 1 >= input.length) {
+        held = input.slice(i)
+        break
+      }
       if (input[i + 1] !== '[') {
         // OSC / DCS / APC / two-byte escapes: find the terminator (BEL or ST) or take two bytes.
         const kind = input[i + 1]
@@ -178,18 +200,30 @@ export function createAnsiCompactor(): AnsiCompactor {
           const bel = input.indexOf('\x07', i + 2)
           const st = input.indexOf('\x1b\\', i + 2)
           const stop = bel === -1 ? st : st === -1 ? bel : Math.min(bel, st)
-          if (stop === -1) { held = input.slice(i); break }
+          if (stop === -1) {
+            held = input.slice(i)
+            break
+          }
           const end = stop + (input[stop] === '\x07' ? 1 : 2)
-          sync(); out += input.slice(i, end); unknown(); i = end
+          sync()
+          out += input.slice(i, end)
+          unknown()
+          i = end
         } else {
-          sync(); out += input.slice(i, i + 2); unknown(); i += 2
+          sync()
+          out += input.slice(i, i + 2)
+          unknown()
+          i += 2
         }
         continue
       }
       // One scan finds the final byte, whether the parameters are plain digits and semicolons,
       // and (for a cursor move) the two numbers — no regex or slice per sequence.
       let end = i + 2
-      let numeric = true, semicolons = 0, first = 0, second = 0
+      let numeric = true,
+        semicolons = 0,
+        first = 0,
+        second = 0
       while (end < input.length) {
         const code = input.charCodeAt(end)
         if (code >= 0x40 && code <= 0x7e) break
@@ -200,11 +234,21 @@ export function createAnsiCompactor(): AnsiCompactor {
         else numeric = false
         end++
       }
-      if (end >= input.length) { held = input.slice(i); break }
+      if (end >= input.length) {
+        held = input.slice(i)
+        break
+      }
       const finalCode = input.charCodeAt(end)
       const start = i
       i = end + 1
-      if (finalCode === 0x48 /* H */ && numeric && semicolons === 1 && end - start > 3 && input.charCodeAt(start + 2) !== 59 && input.charCodeAt(end - 1) !== 59) {
+      if (
+        finalCode === 0x48 /* H */ &&
+        numeric &&
+        semicolons === 1 &&
+        end - start > 3 &&
+        input.charCodeAt(start + 2) !== 59 &&
+        input.charCodeAt(end - 1) !== 59
+      ) {
         if (first === row && second === col) continue
         out += input.slice(start, end + 1)
         row = first

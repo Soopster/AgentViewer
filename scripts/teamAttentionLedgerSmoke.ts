@@ -48,7 +48,10 @@ await coord.completeExternalProtocolTask(worker, { taskId: task.task!.id, summar
 
 const light = await readTuiInteractiveAttention()
 const full = await coord.readInteractiveAttention()
-const byKey = (list: typeof light) => Object.fromEntries(list.map(entry => [`${entry.provider}:${entry.sessionId}`, { waiting: entry.waiting, finished: entry.finished, resultIds: entry.resultIds }]))
+const byKey = (list: typeof light) =>
+  Object.fromEntries(
+    list.map((entry) => [`${entry.provider}:${entry.sessionId}`, { waiting: entry.waiting, finished: entry.finished, resultIds: entry.resultIds }]),
+  )
 assert.deepEqual(byKey(light), byKey(full), 'the ledger-only summary must agree with the full Coordinator')
 assert.equal(byKey(light)['codex:asks']?.waiting, 1, 'a teammate asking the lead is waiting on the user')
 assert.equal(byKey(light)['claude:done']?.finished, 1, 'a finished task is a result to review')
@@ -64,7 +67,7 @@ assert.deepEqual(after, byKey(await coord.readInteractiveAttention()))
 
 // Reviewing clears a result mark; a question stays until it is answered.
 const { teamAttentionMark } = await import('../lib/coordinatorAttention')
-const done = light.find(entry => entry.sessionId === 'done')!
+const done = light.find((entry) => entry.sessionId === 'done')!
 assert.equal(teamAttentionMark(done, done.resultIds), null, 'a reviewed result must not keep the row marked')
 assert.deepEqual(teamAttentionMark(done, []), { waiting: 0, finished: 1 })
 

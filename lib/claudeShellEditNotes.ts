@@ -9,7 +9,7 @@ import { readShellFileChanges, type ShellFileChanges } from './shellFileChanges'
 export type ShellEditNote = { key: string; callId: string; changes: ShellFileChanges | null }
 type Notes = { known: Map<string, Map<string, ShellFileChanges | null>>; reporting: Set<string>; listeners: Set<(note: ShellEditNote) => void> }
 const store = globalThis as { __claudeShellEditNotes?: Notes }
-const notes = store.__claudeShellEditNotes ??= { known: new Map(), reporting: new Set(), listeners: new Set() }
+const notes = (store.__claudeShellEditNotes ??= { known: new Map(), reporting: new Set(), listeners: new Set() })
 const MAX_SESSIONS = 8
 
 export const shellEditKey = (sessionId: string) => `${currentProviderInstanceId('claude')}:${sessionId}`
@@ -33,14 +33,16 @@ export function applyShellEditNote({ key, callId, changes }: ShellEditNote): voi
 
 export function onShellEditNote(listener: (note: ShellEditNote) => void): () => void {
   notes.listeners.add(listener)
-  return () => { notes.listeners.delete(listener) }
+  return () => {
+    notes.listeners.delete(listener)
+  }
 }
 
 /** Reads one message of a running turn's stream. */
 export function noteShellEdit(sessionId: string, message: unknown): void {
   const { type, message: payload, tool_use_result: report } = message as { type?: string; message?: { content?: unknown }; tool_use_result?: unknown }
   if (type !== 'user' || !report || typeof report !== 'object' || !('stdout' in report)) return
-  const results = Array.isArray(payload?.content) ? payload.content.filter(block => block?.type === 'tool_result') : []
+  const results = Array.isArray(payload?.content) ? payload.content.filter((block) => block?.type === 'tool_result') : []
   const callId = results.length === 1 ? results[0].tool_use_id : undefined
   if (typeof callId !== 'string') return
   const key = shellEditKey(sessionId)

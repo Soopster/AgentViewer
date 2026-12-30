@@ -14,7 +14,7 @@ function idHash(id: string) {
 }
 
 export function threadHeaders(rows: ThreadedMessage[]) {
-  const ids = rows.map(row => idHash(row.uuid))
+  const ids = rows.map((row) => idHash(row.uuid))
   for (const row of rows) {
     const alias = codexPromptId(row)
     if (alias) ids.push(idHash(alias))
@@ -45,18 +45,32 @@ function threadTasks(rows: ThreadedMessage[]) {
 
 // A deferred card may outlive the thread. Give it only its own page.
 class ToolSource {
-  constructor(private page: ThreadPart['page'], private index: number) {}
-  get blocks() { return getRow(this.page, this.index).blocks }
+  constructor(
+    private page: ThreadPart['page'],
+    private index: number,
+  ) {}
+  get blocks() {
+    return getRow(this.page, this.index).blocks
+  }
 }
 
 export class ThreadDocument {
   private view?: WeakRef<ThreadedMessage[]>
   private tasks?: ThreadedMessage[]
-  private constructor(readonly length: number, private pieces: Piece<ThreadedMessage, Headers>[],
-    private pullRequest?: SessionPullRequest | null) {}
+  private constructor(
+    readonly length: number,
+    private pieces: Piece<ThreadedMessage, Headers>[],
+    private pullRequest?: SessionPullRequest | null,
+  ) {}
 
-  static build(fresh: ThreadedMessage[], parts: ThreadPart[], previous?: ThreadDocument,
-    prefix = 0, suffixOnly = false, pullRequest?: SessionPullRequest | null) {
+  static build(
+    fresh: ThreadedMessage[],
+    parts: ThreadPart[],
+    previous?: ThreadDocument,
+    prefix = 0,
+    suffixOnly = false,
+    pullRequest?: SessionPullRequest | null,
+  ) {
     const length = suffixOnly ? prefix + fresh.length : fresh.length
     const shared = previous ? Math.min(previous.length, prefix, length) : 0
     if (previous && previous.length === shared && shared === length) return previous
@@ -80,18 +94,22 @@ export class ThreadDocument {
         }
       }
     }
-    return this.tasks = rows
+    return (this.tasks = rows)
   }
 
-  get heldBytes() { return heldPieceBytes(this.pieces) }
+  get heldBytes() {
+    return heldPieceBytes(this.pieces)
+  }
 
-  get paged() { return this.pieces.some(piece => 'page' in piece) }
+  get paged() {
+    return this.pieces.some((piece) => 'page' in piece)
+  }
 
   *matchingRows(ids: ReadonlySet<string>) {
     if (!ids.size) return
     const hashes = Array.from(ids, idHash)
     for (const part of this.pieces) {
-      if ('page' in part && !hashes.some(hash => part.page.headers.ids.includes(hash))) continue
+      if ('page' in part && !hashes.some((hash) => part.page.headers.ids.includes(hash))) continue
       const rows = 'rows' in part ? part.rows : part.page.read()
       const offset = 'rows' in part ? 0 : part.offset
       for (let i = offset; i < offset + part.count; i++) {
@@ -103,14 +121,14 @@ export class ThreadDocument {
   }
 
   toolSource(index: number) {
-    let lo = 0, hi = this.pieces.length
+    let lo = 0,
+      hi = this.pieces.length
     while (lo < hi) {
       const mid = (lo + hi) >>> 1
       const piece = this.pieces[mid]!
       if (index < piece.start) hi = mid
       else if (index >= piece.start + piece.count) lo = mid + 1
-      else return 'rows' in piece ? piece.rows[index - piece.start]
-        : new ToolSource(piece.page, piece.offset + index - piece.start)
+      else return 'rows' in piece ? piece.rows[index - piece.start] : new ToolSource(piece.page, piece.offset + index - piece.start)
     }
   }
 
@@ -133,7 +151,7 @@ export class ThreadDocument {
 }
 
 export function threadIdentity(rows: ThreadedMessage[] | ThreadDocument) {
-  return Array.isArray(rows) ? views.get(rows) ?? rows : rows
+  return Array.isArray(rows) ? (views.get(rows) ?? rows) : rows
 }
 
 export function threadDocument(detail: Detail) {
@@ -150,7 +168,9 @@ export function threadDocument(detail: Detail) {
 
 export function withThreadDocument<T extends object>(detail: T, document: ThreadDocument): T & Detail {
   const result = Object.defineProperty(detail, 'threadedMessages', {
-    enumerable: true, configurable: true, get: () => document.array(),
+    enumerable: true,
+    configurable: true,
+    get: () => document.array(),
   }) as T & Detail
   documents.set(result, document)
   return result

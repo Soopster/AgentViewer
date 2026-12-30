@@ -18,9 +18,13 @@ export async function GET(request: NextRequest) {
     const scope = params.get('scope') ?? undefined
     if ((state && !STATES.has(state)) || (scope && !SCOPES.has(scope))) return NextResponse.json({ error: 'Invalid filter.' }, { status: 400 })
     const filters: GithubPrFilters = {
-      state: state as GithubPrFilters['state'], scope: scope as GithubPrFilters['scope'],
-      search: params.get('search') ?? undefined, limit: params.get('limit') ? Number(params.get('limit')) : undefined,
+      state: state as GithubPrFilters['state'],
+      scope: scope as GithubPrFilters['scope'],
+      search: params.get('search') ?? undefined,
+      limit: params.get('limit') ? Number(params.get('limit')) : undefined,
     }
     return NextResponse.json({ prs: await fetchGithubPrs(cwd, filters) })
-  } catch (error) { return githubError(error) }
+  } catch (error) {
+    return githubError(error)
+  }
 }

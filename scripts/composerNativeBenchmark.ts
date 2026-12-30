@@ -15,19 +15,23 @@ type Sample = Target & {
 
 const PROVIDERS: AgentProvider[] = ['claude', 'codex', 'opencode', 'copilot', 'pi']
 const rawArgs = process.argv.slice(2)
-const args = new Map(rawArgs.flatMap((arg) => {
-  const match = /^--([^=]+)=(.*)$/.exec(arg)
-  return match ? [[match[1]!, match[2]!] as const] : []
-}))
+const args = new Map(
+  rawArgs.flatMap((arg) => {
+    const match = /^--([^=]+)=(.*)$/.exec(arg)
+    return match ? [[match[1]!, match[2]!] as const] : []
+  }),
+)
 
 if (rawArgs.includes('--help')) {
-  console.log([
-    'Usage: BRUMBY_ALLOW_LIVE_BENCHMARK=1 npm run composer:benchmark:native -- \\',
-    '  --runs=3 --cwd=/tmp --claude=<session-id> [--codex=<session-id> ...]',
-    '',
-    'Runs the same synthetic no-tools prompt through installed native CLIs.',
-    'Use dedicated benchmark sessions: every successful run appends a turn.',
-  ].join('\n'))
+  console.log(
+    [
+      'Usage: BRUMBY_ALLOW_LIVE_BENCHMARK=1 npm run composer:benchmark:native -- \\',
+      '  --runs=3 --cwd=/tmp --claude=<session-id> [--codex=<session-id> ...]',
+      '',
+      'Runs the same synthetic no-tools prompt through installed native CLIs.',
+      'Use dedicated benchmark sessions: every successful run appends a turn.',
+    ].join('\n'),
+  )
   process.exit(0)
 }
 
@@ -54,7 +58,18 @@ function commandFor(target: Target): { command: string; args: string[] } {
         // --verbose is mandatory alongside `-p --output-format stream-json`;
         // without it the CLI exits immediately and every run scores as a
         // failure rather than a slow success.
-        args: ['-p', '--resume', target.sessionId, '--output-format', 'stream-json', '--include-partial-messages', '--verbose', '--permission-mode', 'dontAsk', prompt],
+        args: [
+          '-p',
+          '--resume',
+          target.sessionId,
+          '--output-format',
+          'stream-json',
+          '--include-partial-messages',
+          '--verbose',
+          '--permission-mode',
+          'dontAsk',
+          prompt,
+        ],
       }
     case 'codex':
       return {
@@ -126,8 +141,7 @@ async function runSample(target: Target, run: number): Promise<Sample> {
     // Brumby side, whose isProviderEvent filter already skips its
     // equivalents. Lines that aren't JSON fall back to first-byte timing.
     let stdoutBuffer = ''
-    const isStartupChatter = (rawLine: string): boolean =>
-      rawLine.trim().length === 0 || isBenchmarkStartupPayload(rawLine)
+    const isStartupChatter = (rawLine: string): boolean => rawLine.trim().length === 0 || isBenchmarkStartupPayload(rawLine)
     child.stdout.on('data', (chunk: Buffer) => {
       if (firstEventMs != null || chunk.length === 0) return
       stdoutBuffer += chunk.toString('utf8')
@@ -143,12 +157,15 @@ async function runSample(target: Target, run: number): Promise<Sample> {
     child.on('error', (error) => finish(false, error.message))
     child.on('close', (code, signal) => {
       const ok = code === 0
-      finish(ok, ok ? undefined : (stderr.trim() || `Exited with ${code ?? signal ?? 'unknown status'}`))
+      finish(ok, ok ? undefined : stderr.trim() || `Exited with ${code ?? signal ?? 'unknown status'}`)
     })
-    const timeout = setTimeout(() => {
-      child.kill('SIGTERM')
-      finish(false, 'Timed out after 5 minutes')
-    }, 5 * 60 * 1000)
+    const timeout = setTimeout(
+      () => {
+        child.kill('SIGTERM')
+        finish(false, 'Timed out after 5 minutes')
+      },
+      5 * 60 * 1000,
+    )
     if (typeof timeout === 'object' && 'unref' in timeout) timeout.unref()
   })
 }
@@ -165,19 +182,27 @@ for (const target of targets) {
 for (const target of targets) {
   const providerSamples = samples.filter((sample) => sample.provider === target.provider)
   const successful = providerSamples.filter((sample) => sample.ok)
-  const firstEvents = successful.flatMap((sample) => sample.firstEventMs == null ? [] : [sample.firstEventMs])
-  console.log(JSON.stringify({
-    type: 'summary',
-    surface: 'native-cli',
-    provider: target.provider,
-    runs: providerSamples.length,
-    successes: successful.length,
-    failures: providerSamples.length - successful.length,
-    firstEventP50Ms: percentile(firstEvents, 0.5),
-    firstEventP95Ms: percentile(firstEvents, 0.95),
-    completionP50Ms: percentile(successful.map((sample) => sample.completeMs), 0.5),
-    completionP95Ms: percentile(successful.map((sample) => sample.completeMs), 0.95),
-  }))
+  const firstEvents = successful.flatMap((sample) => (sample.firstEventMs == null ? [] : [sample.firstEventMs]))
+  console.log(
+    JSON.stringify({
+      type: 'summary',
+      surface: 'native-cli',
+      provider: target.provider,
+      runs: providerSamples.length,
+      successes: successful.length,
+      failures: providerSamples.length - successful.length,
+      firstEventP50Ms: percentile(firstEvents, 0.5),
+      firstEventP95Ms: percentile(firstEvents, 0.95),
+      completionP50Ms: percentile(
+        successful.map((sample) => sample.completeMs),
+        0.5,
+      ),
+      completionP95Ms: percentile(
+        successful.map((sample) => sample.completeMs),
+        0.95,
+      ),
+    }),
+  )
 }
 
 if (samples.some((sample) => !sample.ok)) process.exitCode = 1

@@ -12,7 +12,7 @@ export function providerHasFastMode(provider: AgentProvider | null | undefined):
 export function modelHasFastMode(models: readonly SessionModelInfo[], model: string | null | undefined): boolean | null {
   if (models.length === 0) return null
   const wanted = model || 'default'
-  const info = models.find(entry => entry.value === wanted) ?? models.find(entry => entry.resolvedModel === wanted)
+  const info = models.find((entry) => entry.value === wanted) ?? models.find((entry) => entry.resolvedModel === wanted)
   return info ? info.supportsFastMode === true : null
 }
 
@@ -28,7 +28,7 @@ const DISABLED_REASONS: Record<string, string> = {
 
 /** What to tell someone who asked for fast mode when Claude's result says the turn did not get it. */
 export function fastModeShortfall(frame: unknown): string | null {
-  const record = frame && typeof frame === 'object' ? frame as Record<string, unknown> : null
+  const record = frame && typeof frame === 'object' ? (frame as Record<string, unknown>) : null
   if (record?.type !== 'result') return null
   if (record.fast_mode_state === 'cooldown') return 'Fast mode is paused after a rate limit, so this turn ran at standard speed'
   if (record.fast_mode_state !== 'off') return null

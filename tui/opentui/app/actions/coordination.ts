@@ -42,9 +42,19 @@ export type WatchCoordinationAgentSessionsContext = {
 
 export function runWatchCoordinationAgentSessions(ctx: WatchCoordinationAgentSessionsContext, agents: ProtocolAgent[]) {
   const {
-    sessionsByKeyRef, selectedSessionKey, splitPinnedKeys, splitPaneCount, showNotice,
-    setOpenTabSessions, setSplitPinnedKeys, setSplitPaneCount, setError, splitOrientation,
-    mainContentHeight, readerAreaWidth, splitReaderShare,
+    sessionsByKeyRef,
+    selectedSessionKey,
+    splitPinnedKeys,
+    splitPaneCount,
+    showNotice,
+    setOpenTabSessions,
+    setSplitPinnedKeys,
+    setSplitPaneCount,
+    setError,
+    splitOrientation,
+    mainContentHeight,
+    readerAreaWidth,
+    splitReaderShare,
   } = ctx
   const targets: Array<{ sessionKey: string; session: Session; name: string }> = []
   let refusal: string | null = null
@@ -92,16 +102,20 @@ export function runWatchCoordinationAgentSessions(ctx: WatchCoordinationAgentSes
   }).visibleCount
   const shown = plan.watched.slice(0, Math.max(visible, 0))
   const hidden = plan.watched.length - shown.length + plan.skipped
-  showNotice('info', shown.length
-    ? `Watching ${shown.map((entry) => entry.name).join(', ')}${hidden > 0 ? ` · ${hidden} more need${hidden === 1 ? 's' : ''} room (${stacked ? 'taller terminal' : '⌃B " to stack'} or ←/→ tabs)` : ''} · ⌃B x close`
-    : `Opened ${plan.watched.map((entry) => entry.name).join(', ')} as tabs · no room for a pane (${stacked ? 'taller terminal' : '⌃B " to stack'})`, 5000)
+  showNotice(
+    'info',
+    shown.length
+      ? `Watching ${shown.map((entry) => entry.name).join(', ')}${hidden > 0 ? ` · ${hidden} more need${hidden === 1 ? 's' : ''} room (${stacked ? 'taller terminal' : '⌃B " to stack'} or ←/→ tabs)` : ''} · ⌃B x close`
+      : `Opened ${plan.watched.map((entry) => entry.name).join(', ')} as tabs · no room for a pane (${stacked ? 'taller terminal' : '⌃B " to stack'})`,
+    5000,
+  )
 }
 
 export type WatchCoordinatorRunContext = {
   sessionsByKeyRef: React.RefObject<Map<string, Session>>
   showNotice: (tone: NoticeTone, text: string, durationMs?: number) => void
   checkpointWindowLayout: () => void
-  watchedRosterRef: React.MutableRefObject<{ runId: string; keys: Set<string>; } | null>
+  watchedRosterRef: React.MutableRefObject<{ runId: string; keys: Set<string> } | null>
   setCoordinatorWorkspace: React.Dispatch<React.SetStateAction<ProtocolRunSnapshot | null>>
   setCoordinatorWorkspaceRunId: React.Dispatch<React.SetStateAction<string | null>>
   setOpenTabSessions: React.Dispatch<React.SetStateAction<Session[]>>
@@ -120,39 +134,64 @@ export type WatchCoordinatorRunContext = {
 
 export function runWatchCoordinatorRun(ctx: WatchCoordinatorRunContext, snapshot: ProtocolRunSnapshot) {
   const {
-    sessionsByKeyRef, showNotice, checkpointWindowLayout, watchedRosterRef,
-    setCoordinatorWorkspace, setCoordinatorWorkspaceRunId, setOpenTabSessions, selectTabSession,
-    setSplitPinnedKeys, setSplitPaneCount, setWindowOrder, setWindowSplitTree, setWindowSurfaces,
-    setWindowZoom, setWindowSurfacePeek, setFullscreenMode, setSplitFocusIndex, setFocusedPane,
+    sessionsByKeyRef,
+    showNotice,
+    checkpointWindowLayout,
+    watchedRosterRef,
+    setCoordinatorWorkspace,
+    setCoordinatorWorkspaceRunId,
+    setOpenTabSessions,
+    selectTabSession,
+    setSplitPinnedKeys,
+    setSplitPaneCount,
+    setWindowOrder,
+    setWindowSplitTree,
+    setWindowSurfaces,
+    setWindowZoom,
+    setWindowSurfacePeek,
+    setFullscreenMode,
+    setSplitFocusIndex,
+    setFocusedPane,
   } = ctx
   const plan = planCoordinatorWorkspace(snapshot, sessionsByKeyRef.current)
-  if (!plan.lead) { showNotice('info', 'This run has no readable lead transcript', 5000); return }
+  if (!plan.lead) {
+    showNotice('info', 'This run has no readable lead transcript', 5000)
+    return
+  }
   checkpointWindowLayout()
-  watchedRosterRef.current = { runId: snapshot.run.id, keys: new Set(plan.targets.map(target => target.sessionKey)) }
+  watchedRosterRef.current = { runId: snapshot.run.id, keys: new Set(plan.targets.map((target) => target.sessionKey)) }
   setCoordinatorWorkspace(snapshot)
   setCoordinatorWorkspaceRunId(snapshot.run.id)
   const lead = plan.lead
-  const panes = plan.targets.filter(target => target.sessionKey !== lead.sessionKey)
-  setOpenTabSessions(current => {
+  const panes = plan.targets.filter((target) => target.sessionKey !== lead.sessionKey)
+  setOpenTabSessions((current) => {
     const keys = new Set(current.map(sessionKey))
-    return [...current, ...plan.targets.filter(target => !keys.has(target.sessionKey)).map(target => target.session)]
+    return [...current, ...plan.targets.filter((target) => !keys.has(target.sessionKey)).map((target) => target.session)]
   })
   selectTabSession(lead.session)
   // The lead's window on the left, teammates stacked beside it.
-  const keys = [lead.sessionKey, ...panes.map(target => target.sessionKey)]
-  const stack = (first: number, count: number): WindowSplitNode => count <= 1
-    ? { slot: first } : { axis: 'y', ratio: 1 / count, first: { slot: first }, second: stack(first + 1, count - 1) }
+  const keys = [lead.sessionKey, ...panes.map((target) => target.sessionKey)]
+  const stack = (first: number, count: number): WindowSplitNode =>
+    count <= 1 ? { slot: first } : { axis: 'y', ratio: 1 / count, first: { slot: first }, second: stack(first + 1, count - 1) }
   setSplitPinnedKeys(keys)
   setSplitPaneCount(keys.length)
   setWindowOrder(keys)
-  setWindowSplitTree({ primary: false, keys, root: panes.length ? { axis: 'x', ratio: 0.55, first: { slot: 0 }, second: stack(1, panes.length) } : { slot: 0 } })
+  setWindowSplitTree({
+    primary: false,
+    keys,
+    root: panes.length ? { axis: 'x', ratio: 0.55, first: { slot: 0 }, second: stack(1, panes.length) } : { slot: 0 },
+  })
   setWindowSurfaces(keepEmpty)
   setWindowZoom(null)
   setWindowSurfacePeek(null)
   setFullscreenMode(false)
   setSplitFocusIndex(null)
   setFocusedPane('messages')
-  showNotice('info', `Watching this run · lead + ${panes.length} teammate${panes.length === 1 ? '' : 's'} · ⌃B p switch · ⌃B a attention · ⌃B w save${plan.skipped.length ? ` · ${plan.skipped.length} unreadable participant(s) skipped` : ''}`, 7000)
+  showNotice(
+    'info',
+    `Watching this run · lead + ${panes.length} teammate${panes.length === 1 ? '' : 's'} · ⌃B p switch · ⌃B a attention · ⌃B w save${plan.skipped.length ? ` · ${plan.skipped.length} unreadable participant(s) skipped` : ''}`,
+    7000,
+  )
 }
 
 export type OpenTeammatesPanelContext = {
@@ -161,9 +200,7 @@ export type OpenTeammatesPanelContext = {
 }
 
 export function runOpenTeammatesPanel(ctx: OpenTeammatesPanelContext) {
-  const {
-    showNotice, selectedSession,
-  } = ctx
+  const { showNotice, selectedSession } = ctx
   if (!isPluginEnabled('coordination')) {
     showNotice('info', 'Teammates are off · turn Coordination on in Plugins (⌃K palette)')
     return

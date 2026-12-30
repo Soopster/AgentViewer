@@ -17,10 +17,12 @@ async function inlineBlock(block: Block): Promise<Block> {
 /** Puts image bytes back into messages that carry references, for a file that
  * has to stand alone. */
 export function inlineImageRefs(messages: SessionMessage[]): Promise<SessionMessage[]> {
-  return Promise.all(messages.map(async message => {
-    const body = message.message as { content?: unknown } | undefined
-    if (!Array.isArray(body?.content)) return message
-    const content = await Promise.all((body.content as Block[]).map(inlineBlock))
-    return { ...message, message: { ...body, content } as SessionMessage['message'] }
-  }))
+  return Promise.all(
+    messages.map(async (message) => {
+      const body = message.message as { content?: unknown } | undefined
+      if (!Array.isArray(body?.content)) return message
+      const content = await Promise.all((body.content as Block[]).map(inlineBlock))
+      return { ...message, message: { ...body, content } as SessionMessage['message'] }
+    }),
+  )
 }

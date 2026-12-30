@@ -73,8 +73,7 @@ export function copilotPermissionModeToSdk(mode: CopilotPermissionMode): Copilot
 }
 
 export function copilotPermissionModeFromSdk(mode: unknown): CopilotPermissionMode | undefined {
-  const entry = Object.entries(COPILOT_PERMISSION_MODE_TO_SDK)
-    .find(([, sdkMode]) => sdkMode === mode)
+  const entry = Object.entries(COPILOT_PERMISSION_MODE_TO_SDK).find(([, sdkMode]) => sdkMode === mode)
   return entry?.[0] as CopilotPermissionMode | undefined
 }
 

@@ -10,6 +10,10 @@ export type PluginLiveTranscript = {
 }
 export type PluginTaskControl = {
   readonly jumpTo: (eventUuid: string) => void
-  readonly readOutput?: (session: SessionIdentity, taskId: string, signal?: AbortSignal) => Promise<{ available: boolean; output: string; totalBytes: number; truncated: boolean }>
+  readonly readOutput?: (
+    session: SessionIdentity,
+    taskId: string,
+    signal?: AbortSignal,
+  ) => Promise<{ available: boolean; output: string; totalBytes: number; truncated: boolean }>
   readonly stop?: (session: SessionIdentity, taskId: string, signal?: AbortSignal) => void | Promise<void>
 }

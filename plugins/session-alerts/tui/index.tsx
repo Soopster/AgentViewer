@@ -6,7 +6,17 @@ import type { TuiPluginView, TuiPluginViewProps } from '../../../tui/opentui/she
 import { SessionAlertsPopover } from './SessionAlertsPopover'
 
 function SessionAlertsSurface({ theme, width, height, placement, registerKeys, close, detach }: TuiPluginViewProps) {
-  return <SessionAlertsPopover docked={placement !== 'overlay'} theme={theme} width={width} height={height} onClose={close} onDetach={detach} onKeyHandlerReady={registerKeys} />
+  return (
+    <SessionAlertsPopover
+      docked={placement !== 'overlay'}
+      theme={theme}
+      width={width}
+      height={height}
+      onClose={close}
+      onDetach={detach}
+      onKeyHandlerReady={registerKeys}
+    />
+  )
 }
 
 export const module: PluginViewModule<TuiPluginView> = {

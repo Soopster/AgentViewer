@@ -11,10 +11,15 @@ writeFileSync('README.md', 'SDK binding fixture\n')
 execFileSync('git', ['add', '.'])
 execFileSync('git', ['-c', 'user.name=Smoke', '-c', 'user.email=smoke@example.test', 'commit', '-qm', 'fixture'])
 const instances = await import('../lib/providerInstances')
-await instances.writeProviderInstancesFile({ version: 1, instances: [
-  { id: 'claude-one', provider: 'claude' }, { id: 'claude-two', provider: 'claude' },
-  { id: 'codex-one', provider: 'codex' }, { id: 'codex-two', provider: 'codex' },
-] })
+await instances.writeProviderInstancesFile({
+  version: 1,
+  instances: [
+    { id: 'claude-one', provider: 'claude' },
+    { id: 'claude-two', provider: 'claude' },
+    { id: 'codex-one', provider: 'codex' },
+    { id: 'codex-two', provider: 'codex' },
+  ],
+})
 const coord = await import('../lib/agentCoordination')
 const sdk = await import('../lib/agentCoordinationSdkTools')
 const first = (await coord.createExternalProtocolRun({ prompt: 'First team', provider: 'claude', baseCwd: cwd, participantName: 'lead' })).participant
@@ -69,7 +74,9 @@ try {
   await coord.deleteProtocolRun(second.runId)
   assert.equal(sdk.getCoordinatorMcpServers(sessionId, 'claude-two'), undefined)
   assert.equal(sdk.getCoordinatorCodexIdentity(sessionId, 'codex-two'), undefined)
-  console.log('SDK binding isolation passed: duplicate native IDs, scoped and explicit lookup/dispatch, fail-closed defaults, stable warm binding, isolated token rotation, filtered cleanup, and stop/delete alias cleanup without a controller.')
+  console.log(
+    'SDK binding isolation passed: duplicate native IDs, scoped and explicit lookup/dispatch, fail-closed defaults, stable warm binding, isolated token rotation, filtered cleanup, and stop/delete alias cleanup without a controller.',
+  )
 } finally {
   sdk.unregisterCoordinatorRunTools(first.runId)
   sdk.unregisterCoordinatorRunTools(second.runId)

@@ -57,7 +57,10 @@ export function fitWindows(ordered: readonly string[], visible: number, sessionK
   if (drop === 0) return [...ordered]
   const removed = new Set<number>()
   const sessionOrder = sessionKeys
-    ? [...sessionKeys].reverse().map((key) => ordered.indexOf(key)).filter((index) => index >= 0)
+    ? [...sessionKeys]
+        .reverse()
+        .map((key) => ordered.indexOf(key))
+        .filter((index) => index >= 0)
     : ordered.map((_, index) => ordered.length - 1 - index).filter((index) => !isSurfaceWindowKey(ordered[index]!))
   for (const index of sessionOrder) {
     if (removed.size >= drop) break

@@ -6,18 +6,37 @@ import { getComposerHistoryIndex } from './composerHistoryIndex'
 import { ThreadDocument, threadHeaders, threadDocumentMetrics, withThreadDocument } from './threadDocument'
 
 const user: ThreadedMessage = {
-  role: 'user', provider: 'codex', providerInstanceId: 'work', sessionId: 's',
-  uuid: 'Aa', requestId: 'receipt', blocks: [{ type: 'text', text: 'hello' }],
+  role: 'user',
+  provider: 'codex',
+  providerInstanceId: 'work',
+  sessionId: 's',
+  uuid: 'Aa',
+  requestId: 'receipt',
+  blocks: [{ type: 'text', text: 'hello' }],
 }
-const reasoning: ThreadedMessage = { ...user, role: 'assistant', uuid: 'thought',
-  blocks: [{ type: 'thinking', thinking: 'saved', reasoning: { startedAt: 2 } }] }
-const task: ThreadedMessage = { ...reasoning, uuid: 'task', blocks: [
-  { type: 'tool_thread', toolUse: { type: 'tool_use', name: 'task_update', id: '1', input: { taskId: '1', activeForm: 'first' } }, result: null },
-  { type: 'tool_thread', toolUse: { type: 'tool_use', name: 'TaskUpdate', id: '2', input: { taskId: '1', activeForm: 'last' } }, result: null },
-] }
+const reasoning: ThreadedMessage = {
+  ...user,
+  role: 'assistant',
+  uuid: 'thought',
+  blocks: [{ type: 'thinking', thinking: 'saved', reasoning: { startedAt: 2 } }],
+}
+const task: ThreadedMessage = {
+  ...reasoning,
+  uuid: 'task',
+  blocks: [
+    { type: 'tool_thread', toolUse: { type: 'tool_use', name: 'task_update', id: '1', input: { taskId: '1', activeForm: 'first' } }, result: null },
+    { type: 'tool_thread', toolUse: { type: 'tool_use', name: 'TaskUpdate', id: '2', input: { taskId: '1', activeForm: 'last' } }, result: null },
+  ],
+}
 const rows = [user, reasoning, task]
 let reads = 0
-const page = { headers: threadHeaders(rows), read: () => { reads++; return rows } }
+const page = {
+  headers: threadHeaders(rows),
+  read: () => {
+    reads++
+    return rows
+  },
+}
 const part = { start: 0, count: rows.length, offset: 0, page }
 const doc = ThreadDocument.build(rows, [part])
 const detail = withThreadDocument({ rawMessages: [] }, doc)
@@ -28,9 +47,12 @@ const missing = { ...user, uuid: 'new' }
 assert.deepEqual(visibleComposerMessages([missing], index), [missing])
 assert.equal(reads, 0)
 const live = [
-  user, { ...user, uuid: 'receipt' }, { ...user, providerInstanceId: 'personal' },
+  user,
+  { ...user, uuid: 'receipt' },
+  { ...user, providerInstanceId: 'personal' },
   { ...user, uuid: 'BB' }, // deliberately collides with Aa
-  reasoning, { ...reasoning, blocks: [{ ...reasoning.blocks[0], thinking: 'new' }] } as ThreadedMessage,
+  reasoning,
+  { ...reasoning, blocks: [{ ...reasoning.blocks[0], thinking: 'new' }] } as ThreadedMessage,
 ]
 assert.deepEqual(visibleComposerMessages(live, index), visibleComposerMessages(live, indexComposerMessages(rows)))
 assert.ok(reads > 0)

@@ -8,12 +8,7 @@ const outsideLog = path.join(tmpdir(), `brumby-coord-outside-${process.pid}.log`
 process.env.BRUMBY_COORD_HOME = smokeRoot
 process.env.BRUMBY_COORD_WORKER_RETENTION_DAYS = '1'
 
-const {
-  listWorkerRecords,
-  workerLogPath,
-  workerRecordPath,
-  writeWorkerRecord,
-} = await import('../bin/brumby-coord-state.mjs')
+const { listWorkerRecords, workerLogPath, workerRecordPath, writeWorkerRecord } = await import('../bin/brumby-coord-state.mjs')
 
 const identityFile = path.join(smokeRoot, 'identity.json')
 // The marker argument makes this child look like the actual worker command to
@@ -21,8 +16,8 @@ const identityFile = path.join(smokeRoot, 'identity.json')
 const child = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1_000)', 'brumby-coord-worker.mjs'], {
   stdio: 'ignore',
 })
-const processInspectionAvailable = process.platform === 'win32'
-  || spawnSync('ps', ['-p', String(process.pid), '-o', 'command='], { encoding: 'utf8' }).status === 0
+const processInspectionAvailable =
+  process.platform === 'win32' || spawnSync('ps', ['-p', String(process.pid), '-o', 'command='], { encoding: 'utf8' }).status === 0
 
 try {
   await new Promise((resolve, reject) => {
@@ -43,10 +38,7 @@ try {
 
   // Heartbeat and status updates happen concurrently in the real supervisor;
   // both patches must survive rather than racing through the same temp file.
-  await Promise.all([
-    writeWorkerRecord(identityFile, { smokeLeft: true }),
-    writeWorkerRecord(identityFile, { smokeRight: true }),
-  ])
+  await Promise.all([writeWorkerRecord(identityFile, { smokeLeft: true }), writeWorkerRecord(identityFile, { smokeRight: true })])
   ;[record] = await listWorkerRecords()
   if (!record?.smokeLeft || !record?.smokeRight) {
     throw new Error(`Concurrent record patches were lost: ${JSON.stringify(record)}`)

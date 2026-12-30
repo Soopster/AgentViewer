@@ -22,11 +22,16 @@ execFileSync('git', ['add', '.'])
 execFileSync('git', ['-c', 'user.name=Smoke', '-c', 'user.email=smoke@example.test', 'commit', '-qm', 'fixture'])
 
 const bunTestSpecifier = 'bun:test'
-const { mock } = await import(bunTestSpecifier) as { mock: { module(specifier: string, factory: () => unknown): void } }
+const { mock } = (await import(bunTestSpecifier)) as { mock: { module(specifier: string, factory: () => unknown): void } }
 
 const NAMES = ['alpha', 'bravo', 'charlie', 'delta', 'echo', 'foxtrot']
 const SESSIONS: Session[] = NAMES.map((name, index) => ({
-  sessionId: `win-${name}`, provider: 'claude', cwd: CWD, summary: `Win ${name}`, firstPrompt: `Win ${name}`, lastModified: 1_700_000_000_000 - index * 1000,
+  sessionId: `win-${name}`,
+  provider: 'claude',
+  cwd: CWD,
+  summary: `Win ${name}`,
+  firstPrompt: `Win ${name}`,
+  lastModified: 1_700_000_000_000 - index * 1000,
 }))
 const detailReads: string[] = []
 const broadcastSends: Array<{ session: Session; body: Record<string, unknown> }> = []
@@ -34,27 +39,56 @@ const failedWindowSessions = new Set<string>()
 const brumbyNotes: Array<{ id: string; sessionId: string; provider: 'claude'; title: string; createdAt: number }> = []
 const marker = (session: Session | string) => `${(typeof session === 'string' ? session : session.sessionId).toUpperCase()}-BODY`
 const card = (session: Session): TuiTranscriptCard => ({
-  key: `${session.sessionId}-card`, role: 'assistant', provider: 'claude', label: 'Assistant', category: 'conversation', autoFold: false,
-  compactSummary: marker(session), lines: [{ text: marker(session), tone: failedWindowSessions.has(session.sessionId) ? 'result_error' : 'default' }], expandedLines: [{ text: marker(session), tone: 'default' }],
-  searchText: marker(session), searchHaystackLower: marker(session).toLowerCase(),
+  key: `${session.sessionId}-card`,
+  role: 'assistant',
+  provider: 'claude',
+  label: 'Assistant',
+  category: 'conversation',
+  autoFold: false,
+  compactSummary: marker(session),
+  lines: [{ text: marker(session), tone: failedWindowSessions.has(session.sessionId) ? 'result_error' : 'default' }],
+  expandedLines: [{ text: marker(session), tone: 'default' }],
+  searchText: marker(session),
+  searchHaystackLower: marker(session).toLowerCase(),
 })
 // Bravo's history is longer than a pane loads (80 cards), with one needle near the start.
 const plainCard = (session: Session, index: number, text: string): TuiTranscriptCard => ({
-  ...card(session), key: `${session.sessionId}-card-${index}`, compactSummary: text,
-  lines: [{ text, tone: 'default' }], expandedLines: [{ text, tone: 'default' }], searchText: text, searchHaystackLower: text.toLowerCase(),
+  ...card(session),
+  key: `${session.sessionId}-card-${index}`,
+  compactSummary: text,
+  lines: [{ text, tone: 'default' }],
+  expandedLines: [{ text, tone: 'default' }],
+  searchText: text,
+  searchHaystackLower: text.toLowerCase(),
 })
-const cardsFor = (session: Session): TuiTranscriptCard[] => session.sessionId !== 'win-bravo'
-  ? [card(session)]
-  : [...Array.from({ length: 120 }, (_, index) => plainCard(session, index, index === 5 ? 'NEEDLE-IN-BRAVO' : `bravo line ${index}`)), card(session)]
+const cardsFor = (session: Session): TuiTranscriptCard[] =>
+  session.sessionId !== 'win-bravo'
+    ? [card(session)]
+    : [...Array.from({ length: 120 }, (_, index) => plainCard(session, index, index === 5 ? 'NEEDLE-IN-BRAVO' : `bravo line ${index}`)), card(session)]
 const detailFor = (session: Session) => ({
   info: { sessionId: session.sessionId, provider: 'claude' as const, cwd: CWD },
-  rawMessages: [], threadedMessages: [], transcriptCards: cardsFor(session),
-  transcriptCardsDensity: 'balanced' as const, transcriptCardsShowToolCalls: true, contextUsage: null,
+  rawMessages: [],
+  threadedMessages: [],
+  transcriptCards: cardsFor(session),
+  transcriptCardsDensity: 'balanced' as const,
+  transcriptCardsShowToolCalls: true,
+  contextUsage: null,
 })
 const detailClient = await import('./sessionDetailWorkerClient')
-mock.module('./sessionDetailWorkerClient', () => ({ ...detailClient, readTuiSessionsAsync: async () => SESSIONS.map((session) => ({ ...session })), readTuiSessionDetailAsync: async (session: Session) => { detailReads.push(session.sessionId); return detailFor(session) } }))
+mock.module('./sessionDetailWorkerClient', () => ({
+  ...detailClient,
+  readTuiSessionsAsync: async () => SESSIONS.map((session) => ({ ...session })),
+  readTuiSessionDetailAsync: async (session: Session) => {
+    detailReads.push(session.sessionId)
+    return detailFor(session)
+  },
+}))
 const threadingClient = await import('./threadingWorkerClient')
-mock.module('./threadingWorkerClient', () => ({ ...threadingClient, getTranscriptCardsSync: (session: Session) => cardsFor(session), formatTranscriptCardsAsync: async (session: Session) => cardsFor(session) }))
+mock.module('./threadingWorkerClient', () => ({
+  ...threadingClient,
+  getTranscriptCardsSync: (session: Session) => cardsFor(session),
+  formatTranscriptCardsAsync: async (session: Session) => cardsFor(session),
+}))
 const metadataClient = await import('./metadataWorkerClient')
 mock.module('./metadataWorkerClient', () => ({ ...metadataClient, readTuiSessionMetadataAsync: async () => ({ currentModel: null, contextUsage: null }) }))
 const service = await import('../../lib/tui/service')
@@ -75,13 +109,18 @@ mock.module('../../lib/tui/service', () => ({
 const { default: OpenTuiApp } = await import('./App')
 const setup = await testRender(<OpenTuiApp />, { width: 200, height: 46, kittyKeyboard: true })
 const settle = async (ms = 150) => {
-  for (let elapsed = 0; elapsed < ms; elapsed += 30) await act(async () => { await new Promise((resolve) => setTimeout(resolve, 30)) })
+  for (let elapsed = 0; elapsed < ms; elapsed += 30)
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 30))
+    })
 }
 const fail = (message: string): never => {
   console.error(`${message}\n${setup.captureCharFrame()}`)
   process.exit(1)
 }
-const check = (condition: unknown, message: string) => { if (!condition) fail(message) }
+const check = (condition: unknown, message: string) => {
+  if (!condition) fail(message)
+}
 const waitFor = async (label: string, test: () => boolean) => {
   const deadline = Date.now() + 10_000
   while (Date.now() < deadline) {
@@ -105,7 +144,9 @@ const locate = (needle: string, within?: Frame): { x: number; y: number } => {
   return fail(`could not find ${JSON.stringify(needle)}`)
 }
 const click = async (x: number, y: number) => {
-  await act(async () => { await setup.mockMouse.click(x, y) })
+  await act(async () => {
+    await setup.mockMouse.click(x, y)
+  })
   await settle(200)
 }
 // pressKey types its argument literally, so Escape and Enter have their own calls.
@@ -123,7 +164,9 @@ const chordKey = async (name: string) => {
 }
 const readerShows = (name: string) => {
   const reader = frame('transcript-reader')!
-  return screen().split('\n').slice(reader.y, reader.y + reader.height)
+  return screen()
+    .split('\n')
+    .slice(reader.y, reader.y + reader.height)
     .some((line) => line.slice(reader.x, reader.x + reader.width).includes(marker(`win-${name}`)))
 }
 // The surface layer draws a window's frame under the surface's own id.
@@ -151,20 +194,45 @@ await waitFor('the reader on alpha', () => readerShows('alpha'))
     check(button, 'the analytics window has no ≡ menu button')
     await click(button!.x, button!.y)
     const menu = frame('context-menu')
-    check(menu, 'the analytics window\'s menu did not open')
-    const text = screen().split('\n').slice(menu!.y, menu!.y + menu!.height).map(line => line.slice(menu!.x, menu!.x + menu!.width)).join('\n')
-    for (const entry of ['Focus window', 'Manage windows', 'Zoom window', 'Fullscreen window', 'Float window', 'Move to workspace', 'Window layout', 'Close window', 'Open full screen', 'Split this window right', 'Split this window below', 'Resize', 'Swap direction']) {
+    check(menu, "the analytics window's menu did not open")
+    const text = screen()
+      .split('\n')
+      .slice(menu!.y, menu!.y + menu!.height)
+      .map((line) => line.slice(menu!.x, menu!.x + menu!.width))
+      .join('\n')
+    for (const entry of [
+      'Focus window',
+      'Manage windows',
+      'Zoom window',
+      'Fullscreen window',
+      'Float window',
+      'Move to workspace',
+      'Window layout',
+      'Close window',
+      'Open full screen',
+      'Split this window right',
+      'Split this window below',
+      'Resize',
+      'Swap direction',
+    ]) {
       check(text.includes(entry), `the analytics window's menu lacks "${entry}":\n${text}`)
     }
     // The entries work on a popover window as on a session, and a FLOATING popover window keeps its own
     // title controls reachable: float it, open its menu from its own ≡, dock it, zoom it, restore it.
     const pick = async (label: string) => {
       const open = frame('context-menu')!
-      const row = screen().split('\n').findIndex((line, y) => y >= open.y && y < open.y + open.height && line.slice(open.x, open.x + open.width).includes(label))
+      const row = screen()
+        .split('\n')
+        .findIndex((line, y) => y >= open.y && y < open.y + open.height && line.slice(open.x, open.x + open.width).includes(label))
       check(row >= 0, `no "${label}" in the menu`)
       await click(open.x + 2, row)
     }
-    const openMenu = async () => { await settle(500); const b = frame('surface-window-menu:analytics')!; await click(b.x + 1, b.y); await waitFor('the analytics menu', () => !!frame('context-menu')) }
+    const openMenu = async () => {
+      await settle(500)
+      const b = frame('surface-window-menu:analytics')!
+      await click(b.x + 1, b.y)
+      await waitFor('the analytics menu', () => !!frame('context-menu'))
+    }
     await pick('Float window')
     await waitFor('analytics floating', () => !!frame('floating-window'))
     await settle(500)
@@ -176,7 +244,8 @@ await waitFor('the reader on alpha', () => readerShows('alpha'))
     await pick('Zoom window')
     await waitFor('analytics zoomed', () => (windowFrame('analytics')?.width ?? 0) > sizeBefore)
     // (the zoomed frame's own button is found by position, which lags a frame; the chord restores it)
-    await key('b', { ctrl: true }); await key('m')
+    await key('b', { ctrl: true })
+    await key('m')
     await waitFor('analytics restored', () => windowFrame('analytics')?.width === sizeBefore)
     await key('escape')
   }
@@ -186,7 +255,9 @@ await waitFor('the reader on alpha', () => readerShows('alpha'))
   const readerFrame = frame('transcript-reader')!
   await click(readerFrame.x + Math.floor(readerFrame.width / 2), readerFrame.y + Math.floor(readerFrame.height / 2))
   const rail = frame('session-rail')!
-  const bravoRow = screen().split('\n').findIndex((line, y) => y > rail.y && line.slice(rail.x, rail.x + rail.width).includes('Win bravo'))
+  const bravoRow = screen()
+    .split('\n')
+    .findIndex((line, y) => y > rail.y && line.slice(rail.x, rail.x + rail.width).includes('Win bravo'))
   const bravo = { x: rail.x + screen().split('\n')[bravoRow]!.slice(rail.x).indexOf('Win bravo'), y: bravoRow }
   await click(bravo.x + 2, bravo.y)
   await waitFor('the reader on bravo', () => readerShows('bravo'))
@@ -264,7 +335,10 @@ await waitFor('the reader on alpha', () => readerShows('alpha'))
   await key('w', { ctrl: true, shift: true })
   await waitFor('the control center in a window', () => !!windowFrame('coordination'))
   const win = windowFrame('coordination')!
-  const inside = screen().split('\n').slice(win.y, win.y + win.height).some((line) => line.slice(win.x, win.x + win.width).includes('AGENT CONTROL'))
+  const inside = screen()
+    .split('\n')
+    .slice(win.y, win.y + win.height)
+    .some((line) => line.slice(win.x, win.x + win.width).includes('AGENT CONTROL'))
   check(inside, 'the control center window does not show the control center')
   check(titleOf('coordination').includes('Control center'), `the control center window has no title: ${titleOf('coordination')}`)
   console.log('The agent control center breaks out into a window.')
@@ -283,12 +357,18 @@ await waitFor('the reader on alpha', () => readerShows('alpha'))
   await waitFor('analytics again', () => screen().includes('Session analytics'))
   const detach = frame('popover-detach')!
   await click(detach.x + 2, detach.y)
-  await waitFor('the placement menu', () => !!frame('context-menu') && screen().includes('As a tab in this workspace') && screen().includes('In a new workspace'))
+  await waitFor(
+    'the placement menu',
+    () => !!frame('context-menu') && screen().includes('As a tab in this workspace') && screen().includes('In a new workspace'),
+  )
   const asTab = locate('As a tab in this workspace')
   await click(asTab.x + 1, asTab.y)
   // A tab of this workspace's strip, shown in the reader's place.
   const tabRow = () => screen().split('\n')[frame('session-tabs')!.y] ?? ''
-  await waitFor('analytics as a tab in the strip', () => tabRow().includes('Analytics') && !!frame('popover-tab-frame') && !screen().includes('Session analytics'))
+  await waitFor(
+    'analytics as a tab in the strip',
+    () => tabRow().includes('Analytics') && !!frame('popover-tab-frame') && !screen().includes('Session analytics'),
+  )
   const tabFrame = () => setup.renderer.root.findDescendantById('popover-tab-frame') as unknown as { visible?: boolean } | null
   // The tab takes over the selected window, which stays mounted but hidden.
   const readerVisible = () => {
@@ -303,16 +383,19 @@ await waitFor('the reader on alpha', () => readerShows('alpha'))
   }
   check(!readerVisible(), 'the transcript still shows under a popover tab')
   // Identification targets the tool tab, never the hidden session behind it.
-  await key('k', { ctrl: true }); await key('q')
+  await key('k', { ctrl: true })
+  await key('q')
   await waitFor('popover identification', () => !!frame('window-control:1'))
   const identified = frame('window-control:1')!
   const identityText = (screen().split('\n')[identified.y + 1] ?? '').slice(identified.x, identified.x + identified.width)
   check(identityText.includes('Analytics'), `identification targeted the hidden session: ${identityText}`)
   await key('escape')
   // Keyboard close and recovery target the tool, preserving the session behind it.
-  await key('b', { ctrl: true }); await key('x')
+  await key('b', { ctrl: true })
+  await key('x')
   await waitFor('keyboard closes the tool tab', () => !tabFrame() && readerVisible())
-  await key('b', { ctrl: true }); await key('X')
+  await key('b', { ctrl: true })
+  await key('X')
   await waitFor('keyboard reopens the tool tab', () => !!tabFrame() && !readerVisible())
   // It carries the reader's title controls, and ≡ is the tab's own menu.
   const tabBox = frame('popover-tab-frame')!
@@ -322,7 +405,10 @@ await waitFor('the reader on alpha', () => readerShows('alpha'))
   await click(menu.x + 1, menu.y)
   // The same window controls as any window, plus the popover's own moves.
   await waitFor('the tab menu', () => !!frame('context-menu') && screen().includes('Open as a window'))
-  const menuText = screen().split('\n').slice(frame('context-menu')!.y, frame('context-menu')!.y + frame('context-menu')!.height).join('\n')
+  const menuText = screen()
+    .split('\n')
+    .slice(frame('context-menu')!.y, frame('context-menu')!.y + frame('context-menu')!.height)
+    .join('\n')
   for (const entry of ['Manage windows', 'Split this window right', 'Zoom window', 'Move to workspace', 'Window layout', 'Close tab']) {
     check(menuText.includes(entry), `the popover tab menu lacks "${entry}":\n${menuText}`)
   }
@@ -350,7 +436,10 @@ await waitFor('the reader on alpha', () => readerShows('alpha'))
   await waitFor('the popover tab', () => !!tabFrame())
   // A split needs every window shown, and the tab took over one of four:
   // widen the terminal, and split below, as the window is too narrow for right.
-  await act(async () => { setup.resize(320, 46) }); await settle(300)
+  await act(async () => {
+    setup.resize(320, 46)
+  })
+  await settle(300)
   const tabHeightBefore = frame('popover-tab-frame')!.height
   const openMenu = async () => {
     const button = frame('popover-tab-menu')!
@@ -365,12 +454,21 @@ await waitFor('the reader on alpha', () => readerShows('alpha'))
   const float = locate('Float window', frame('context-menu')!)
   await click(float.x + 1, float.y)
   await waitFor('the popover tab floating', () => !!frame('floating-window') && !tabFrame() && !tabRow().includes('Analytics'))
-  await act(async () => { setup.resize(200, 46) }); await settle(300)
+  await act(async () => {
+    setup.resize(200, 46)
+  })
+  await settle(300)
   // A new tab of its own: the workspace tab bar gains a tab, and the old tab keeps its windows.
-  const tabsBefore = (setup.renderer.root.findDescendantById('workspace-tabs') as unknown as { getChildren(): Array<{ id: string }> }).getChildren().filter((child) => child.id.startsWith('workspace-tab:')).map((child) => child.id)
+  const tabsBefore = (setup.renderer.root.findDescendantById('workspace-tabs') as unknown as { getChildren(): Array<{ id: string }> })
+    .getChildren()
+    .filter((child) => child.id.startsWith('workspace-tab:'))
+    .map((child) => child.id)
   // Its window from earlier would take ⌃K s; close it so the popover opens.
   const existing = frame('surface-window-close:daily-summary')
-  if (existing) { await click(existing.x + 1, existing.y); await waitFor('the old window closed', () => !windowFrame('daily-summary')) }
+  if (existing) {
+    await click(existing.x + 1, existing.y)
+    await waitFor('the old window closed', () => !windowFrame('daily-summary'))
+  }
   const reader2 = frame('transcript-reader')!
   await click(reader2.x + Math.floor(reader2.width / 2), reader2.y + Math.floor(reader2.height / 2))
   await key('k', { ctrl: true })
@@ -381,10 +479,14 @@ await waitFor('the reader on alpha', () => readerShows('alpha'))
   await waitFor('the placement menu', () => screen().includes('In a new workspace'))
   const tab = locate('In a new workspace')
   await click(tab.x + 1, tab.y)
-  const tabsAfter = () => (setup.renderer.root.findDescendantById('workspace-tabs') as unknown as { getChildren(): Array<{ id: string }> }).getChildren().filter((child) => child.id.startsWith('workspace-tab:')).map((child) => child.id)
+  const tabsAfter = () =>
+    (setup.renderer.root.findDescendantById('workspace-tabs') as unknown as { getChildren(): Array<{ id: string }> })
+      .getChildren()
+      .filter((child) => child.id.startsWith('workspace-tab:'))
+      .map((child) => child.id)
   await waitFor('a new workspace tab', () => tabsAfter().length === tabsBefore.length + 1)
   await waitFor('the daily summary filling the new tab', () => (windowFrame('daily-summary')?.width ?? 0) === area().width)
-  check(!windowFrame('coordination'), 'the new tab shows the old tab\'s windows')
+  check(!windowFrame('coordination'), "the new tab shows the old tab's windows")
   // The workspace tabs' row, wherever the header rows above it put it.
   const workspaceTabRow = screen().split('\n')[(setup.renderer.root.findDescendantById('workspace-tabs') as unknown as { y: number }).y] ?? ''
   check(workspaceTabRow.includes('Daily'), `the new tab is not named for its popover: ${workspaceTabRow}`)
@@ -399,7 +501,9 @@ await waitFor('the reader on alpha', () => readerShows('alpha'))
 {
   // Earlier placement checks retain several live panes; keep room for each
   // subsequent kind so responsive hiding does not mask its title assertions.
-  await act(async () => { setup.resize(320, 60) })
+  await act(async () => {
+    setup.resize(320, 60)
+  })
   await settle(250)
   // Queries avoid j and k: the palette takes them as moves even while typing.
   const kinds: Array<[string, string, string]> = [
@@ -416,11 +520,14 @@ await waitFor('the reader on alpha', () => readerShows('alpha'))
   ]
   for (const [id, label, title] of kinds) {
     // A floating window can cover the transcript's centre; focus explicitly.
-    await key('b', { ctrl: true }); await key('1')
+    await key('b', { ctrl: true })
+    await key('1')
     if (label) {
       await key('?')
       await settle(300)
-      await act(async () => { await setup.mockInput.typeText(label) })
+      await act(async () => {
+        await setup.mockInput.typeText(label)
+      })
       await settle(200)
       await key('return')
     } else {
@@ -436,14 +543,18 @@ await waitFor('the reader on alpha', () => readerShows('alpha'))
     const inner = (screen().split('\n')[box.y + 1] ?? '').slice(box.x + 1, box.x + 3)
     check(!/^[┌┏╭]/.test(inner), `${id} drew its own frame inside the window: ${JSON.stringify(inner)}`)
     const close = frame(`surface-window-close:${id}`)
-    if (close) { await click(close.x + 1, close.y); await waitFor(`${id} closed`, () => !windowFrame(id)) }
+    if (close) {
+      await click(close.x + 1, close.y)
+      await waitFor(`${id} closed`, () => !windowFrame(id))
+    }
   }
   console.log('Every popover kind opens as a docked window from the palette.')
 }
 
 // ── Git and Files have the same ⧉ placements ────────────────────────────────
 {
-  await key('b', { ctrl: true }); await key('1')
+  await key('b', { ctrl: true })
+  await key('1')
   // Git as a tab in this workspace.
   await key('g', { ctrl: true })
   await waitFor('the Git popover', () => !!frame('popover-detach'))
@@ -456,13 +567,17 @@ await waitFor('the reader on alpha', () => readerShows('alpha'))
   await waitFor('Git as a tab of the strip', () => tabRow().includes('Diff') && !!frame('popover-tab-frame'))
   const tabFrame = frame('popover-tab-frame')!
   // Docked: its own title is gone (the frame around it names it).
-  const inside = screen().split('\n').slice(tabFrame.y + 1, tabFrame.y + 3).join('\n')
+  const inside = screen()
+    .split('\n')
+    .slice(tabFrame.y + 1, tabFrame.y + 3)
+    .join('\n')
   check(!inside.includes(' Git '), `the docked Git view still draws its own title:\n${inside}`)
   const closeX = tabRow().indexOf('×', tabRow().indexOf('Diff'))
   await click(closeX, frame('session-tabs')!.y)
   await waitFor('the Git tab closed', () => !tabRow().includes('Diff'))
   // Files beside the focused pane.
-  await key('b', { ctrl: true }); await key('1')
+  await key('b', { ctrl: true })
+  await key('1')
   await key('f', { ctrl: true })
   await waitFor('the Files popover', () => !!frame('popover-detach'))
   const detachFiles = frame('popover-detach')!

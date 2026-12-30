@@ -37,8 +37,7 @@ export function tuiHistoryResponse(request: Request, source: SessionMessageWindo
   const previous = source.offset ? null : request.headers.get('if-none-match')
   const match = previous?.match(/^"tui1\.(\d+)\.([\w-]{43})\.([\w-]{43})"$/)
   const previousCount = Number(match?.[1])
-  const reuse = previousCount <= total && request.headers.get('x-tui-resume') === '1'
-    ? boundary(previousCount) : 0
+  const reuse = previousCount <= total && request.headers.get('x-tui-resume') === '1' ? boundary(previousCount) : 0
   const next = boundary(total)
   const hash = createHash('sha256')
   let offset = source.offset
@@ -56,7 +55,5 @@ export function tuiHistoryResponse(request: Request, source: SessionMessageWindo
   if (source.offset && messages[source.offset]?.uuid !== new URL(request.url).searchParams.get('expectUuid')) {
     return Response.json({ replace: true, messages: [], total, offset: 0 }, { headers })
   }
-  return Response.json({ offset, total, externalWriter,
-    messages: messages.slice(offset, offset + limit).map(row => slimForWire(row)),
-  }, { headers })
+  return Response.json({ offset, total, externalWriter, messages: messages.slice(offset, offset + limit).map((row) => slimForWire(row)) }, { headers })
 }

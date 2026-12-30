@@ -20,12 +20,18 @@ export function useTaskPresentation({ services, instanceId, useState: useScopedS
   const [notice, setNotice] = useState<string | null>(null)
   const [stopping, setStopping] = useState<string | null>(null)
   const slot = services['reader-slot']
-  const hasRoom = useSyncExternalStore(watchRoom, () => window.matchMedia(ROOM_FOR_RAIL).matches, () => true)
+  const hasRoom = useSyncExternalStore(
+    watchRoom,
+    () => window.matchMedia(ROOM_FOR_RAIL).matches,
+    () => true,
+  )
   const visible = open && (explicit || !slot || (count > 0 && hasRoom))
   const control = services['task-control']
   const source = services.session?.session
-  const identity = useMemo(() => source ? Object.freeze({ sessionId: source.sessionId, provider: source.provider, providerInstanceId: source.providerInstanceId }) : null,
-    [source?.sessionId, source?.provider, source?.providerInstanceId])
+  const identity = useMemo(
+    () => (source ? Object.freeze({ sessionId: source.sessionId, provider: source.provider, providerInstanceId: source.providerInstanceId }) : null),
+    [source?.sessionId, source?.provider, source?.providerInstanceId],
+  )
   const owner = identity ? sessionIdentityKey(identity) : null
   const lifetime = useRef<{ owner: string | null; instanceId: string; signal: AbortSignal } | null>(null)
   const pending = useRef(false)
@@ -51,7 +57,9 @@ export function useTaskPresentation({ services, instanceId, useState: useScopedS
     setExplicit(true)
   }, [instanceId, slot?.request, lastRequest, setLastRequest, setOpen, setExplicit, visible])
 
-  useLayoutEffect(() => { slot?.report({ visible, count }) }, [slot?.report, visible, count])
+  useLayoutEffect(() => {
+    slot?.report({ visible, count })
+  }, [slot?.report, visible, count])
 
   const closePanel = useCallback(() => {
     const current = lifetime.current
@@ -59,35 +67,55 @@ export function useTaskPresentation({ services, instanceId, useState: useScopedS
     if (slot) setOpen(false)
     else close()
   }, [slot, setOpen, close, owner, instanceId])
-  const jumpTo = useCallback((uuid: string): boolean => {
-    const current = lifetime.current
-    if (!control || !current || current.signal.aborted || current.owner !== owner || current.instanceId !== instanceId) return false
-    try { control.jumpTo(uuid); return true }
-    catch (cause) { setError(cause instanceof Error ? cause.message : 'Could not jump to the task'); return false }
-  }, [control, owner, instanceId])
-  const stopTask = useCallback((taskId: string) => {
-    const current = lifetime.current
-    if (!current || current.owner !== owner || current.instanceId !== instanceId) return
-    const signal = current.signal
-    if (!control?.stop || !identity || signal.aborted || pending.current) return
-    pending.current = true
-    setStopping(taskId)
-    setError(null)
-    setNotice(null)
-    void (async () => {
+  const jumpTo = useCallback(
+    (uuid: string): boolean => {
+      const current = lifetime.current
+      if (!control || !current || current.signal.aborted || current.owner !== owner || current.instanceId !== instanceId) return false
       try {
-        await control.stop!(identity, taskId, signal)
-        if (!signal.aborted) setNotice(`Stopped task #${taskId}.`)
+        control.jumpTo(uuid)
+        return true
       } catch (cause) {
-        if (!signal.aborted) setError(cause instanceof Error ? cause.message : 'Could not stop the task')
-      } finally {
-        if (!signal.aborted) {
-          pending.current = false
-          setStopping(null)
-        }
+        setError(cause instanceof Error ? cause.message : 'Could not jump to the task')
+        return false
       }
-    })()
-  }, [control, identity, owner, instanceId])
+    },
+    [control, owner, instanceId],
+  )
+  const stopTask = useCallback(
+    (taskId: string) => {
+      const current = lifetime.current
+      if (!current || current.owner !== owner || current.instanceId !== instanceId) return
+      const signal = current.signal
+      if (!control?.stop || !identity || signal.aborted || pending.current) return
+      pending.current = true
+      setStopping(taskId)
+      setError(null)
+      setNotice(null)
+      void (async () => {
+        try {
+          await control.stop!(identity, taskId, signal)
+          if (!signal.aborted) setNotice(`Stopped task #${taskId}.`)
+        } catch (cause) {
+          if (!signal.aborted) setError(cause instanceof Error ? cause.message : 'Could not stop the task')
+        } finally {
+          if (!signal.aborted) {
+            pending.current = false
+            setStopping(null)
+          }
+        }
+      })()
+    },
+    [control, identity, owner, instanceId],
+  )
   const readOutput = useCallback((taskId: string, signal: AbortSignal) => control!.readOutput!(identity!, taskId, signal), [control, identity])
-  return { visible, closePanel, jumpTo, readOutput: control?.readOutput && identity ? readOutput : undefined, stopTask: control?.stop && identity ? stopTask : undefined, error, notice, stopping }
+  return {
+    visible,
+    closePanel,
+    jumpTo,
+    readOutput: control?.readOutput && identity ? readOutput : undefined,
+    stopTask: control?.stop && identity ? stopTask : undefined,
+    error,
+    notice,
+    stopping,
+  }
 }

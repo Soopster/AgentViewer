@@ -15,9 +15,7 @@ export type RemoteAccessView = {
   defaultId: string | null
 }
 export type RemoteAccessAction =
-  | { action: 'enable' | 'disable' | 'revoke-all' }
-  | { action: 'pair'; scope?: RemoteScope }
-  | { action: 'revoke'; sessionId: string }
+  { action: 'enable' | 'disable' | 'revoke-all' } | { action: 'pair'; scope?: RemoteScope } | { action: 'revoke'; sessionId: string }
 
 export type PluginRemoteAccessService = {
   /** Where the daemon is, for saying so when it is not running. */
@@ -29,8 +27,8 @@ export type PluginRemoteAccessService = {
 /** The URL a phone scans: the code rides in the fragment, never reaching a server log. */
 export function remotePairingUrl(state: RemoteAccessView): string | null {
   if (!state.pairing) return null
-  const secure = state.endpoints.filter(entry => entry.https)
-  const endpoint = secure.find(entry => entry.id === state.defaultId) ?? secure[0]
+  const secure = state.endpoints.filter((entry) => entry.https)
+  const endpoint = secure.find((entry) => entry.id === state.defaultId) ?? secure[0]
   if (!endpoint) return null
   const origin = `https://${endpoint.host}`
   return `${origin}/pair#token=${encodeURIComponent(state.pairing.token)}`

@@ -7,8 +7,8 @@ import type { PluginHandoffService } from '../../../lib/plugins/handoff'
 export const tuiHandoff: PluginHandoffService = {
   async switchProvider(request, signal) {
     const { isRemoteAttached, remoteJson } = await import('../../../lib/tui/remote')
-    if (isRemoteAttached()) return remoteJson<import('../../../lib/plugins/handoff').SwitchResult>('/api/conversations',
-      { method: 'POST', body: JSON.stringify(request), signal })
+    if (isRemoteAttached())
+      return remoteJson<import('../../../lib/plugins/handoff').SwitchResult>('/api/conversations', { method: 'POST', body: JSON.stringify(request), signal })
     return (await import('../../../lib/conversations/service')).switchProvider(request, signal)
   },
   async readGit(cwd, signal) {

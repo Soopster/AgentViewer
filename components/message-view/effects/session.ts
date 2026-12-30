@@ -15,7 +15,14 @@ import { type RefObject } from 'react'
 import { type SendState, type ContextUsage, type SessionComposerOptions, type SendAttachment, type ReasoningEffortLevel } from '@/lib/types'
 import { type IncrementalThreadingCache } from '@/lib/threading'
 import { type TimelineScrollAnchor } from '@/lib/timelineVirtualizer'
-import { type TimelineEstimateBucket, type TimelineEstimateCalibration, type FailedSend, type RewindPreview, type RollbackPreview, type TimelineEstimateSample } from '../types'
+import {
+  type TimelineEstimateBucket,
+  type TimelineEstimateCalibration,
+  type FailedSend,
+  type RewindPreview,
+  type RollbackPreview,
+  type TimelineEstimateSample,
+} from '../types'
 import { readJsonResponse } from '@/lib/httpResponse'
 import { type GitSummary } from '@/lib/gitProvider'
 import { gitSummariesMatch } from '../composerUi'
@@ -26,7 +33,7 @@ import { readLocalStorageValue } from '../constants'
 
 export type ReattachRunningEffectContext = {
   session: Session | null
-  projectView: { key: string; sessionCount: number; providerMode: 'current' | 'all'; } | undefined
+  projectView: { key: string; sessionCount: number; providerMode: 'current' | 'all' } | undefined
   setReattachedRunning: Dispatch<SetStateAction<boolean>>
   setRunningProbeReadyKey: Dispatch<SetStateAction<string | null>>
   sendInFlightRef: MutableRefObject<boolean>
@@ -38,8 +45,15 @@ export type ReattachRunningEffectContext = {
 
 export function runReattachRunningEffect(ctx: ReattachRunningEffectContext) {
   const {
-    session, projectView, setReattachedRunning, setRunningProbeReadyKey, sendInFlightRef,
-    awaitingPersistedTurnRef, reattachedRunningRef, setPendingPermissions, pendingMessageBaselineRef,
+    session,
+    projectView,
+    setReattachedRunning,
+    setRunningProbeReadyKey,
+    sendInFlightRef,
+    awaitingPersistedTurnRef,
+    reattachedRunningRef,
+    setPendingPermissions,
+    pendingMessageBaselineRef,
   } = ctx
   if (!session || projectView) {
     setReattachedRunning(false)
@@ -50,10 +64,10 @@ export function runReattachRunningEffect(ctx: ReattachRunningEffectContext) {
   const sessionProvider = session.provider ?? 'claude'
   const probeKey = sessionIdentityKey(session)
   setRunningProbeReadyKey(null)
-  const runningIn = (body: ReturnType<typeof knownSessionsRunning>) => body?.running.find(candidate => sessionIdentityKey(candidate) === probeKey)
+  const runningIn = (body: ReturnType<typeof knownSessionsRunning>) => body?.running.find((candidate) => sessionIdentityKey(candidate) === probeKey)
   // Opening a session whose turn runs shows it at once. A queued send still waits for a fresh answer.
   if (!sendInFlightRef.current && !awaitingPersistedTurnRef.current && runningIn(knownSessionsRunning())) setReattachedRunning(true)
-  return subscribeSessionsRunning(body => {
+  return subscribeSessionsRunning((body) => {
     // Our own live stream supplies activity and approvals until it settles.
     if (sendInFlightRef.current || awaitingPersistedTurnRef.current) {
       if (reattachedRunningRef.current) setReattachedRunning(false)
@@ -66,16 +80,20 @@ export function runReattachRunningEffect(ctx: ReattachRunningEffectContext) {
     const entry = runningIn(body)
     // The original SSE may be gone after navigating away, but pending
     // approvals and questions in the live registry remain answerable by id.
-    const payloads = entry?.pendingPermissions ?? entry?.pendingPrompts?.map(data => ({
-      type: 'claude_permission', event: { type: 'permission.requested', data },
-    })) ?? []
+    const payloads =
+      entry?.pendingPermissions ??
+      entry?.pendingPrompts?.map((data) => ({
+        type: 'claude_permission',
+        event: { type: 'permission.requested', data },
+      })) ??
+      []
     const reattached = extractPendingPermissions(payloads, { sessionId, provider: sessionProvider })
-    setPendingPermissions(previous => {
-      const others = previous.filter(p => p.provider !== sessionProvider || p.sessionId !== sessionId)
+    setPendingPermissions((previous) => {
+      const others = previous.filter((p) => p.provider !== sessionProvider || p.sessionId !== sessionId)
       const next = [...others, ...reattached]
-      return next.map(p => p.id).join('|') === previous.map(p => p.id).join('|') ? previous : next
+      return next.map((p) => p.id).join('|') === previous.map((p) => p.id).join('|') ? previous : next
     })
-  // A queued send needs a fresh activity probe for its selected target.
+    // A queued send needs a fresh activity probe for its selected target.
   }, false)
 }
 
@@ -95,9 +113,17 @@ export type OptimisticTextTimeoutEffectContext = {
 
 export function runOptimisticTextTimeoutEffect(ctx: OptimisticTextTimeoutEffectContext) {
   const {
-    replyUnsaved, awaitingPersistedTurn, setOptimisticUserText, setSteeredUserTexts, clearLiveAssistantText,
-    setLiveToolActivities, setLiveThreadedMessages, clearLiveSubagentText,
-    awaitingPersistedTurnRef, setAwaitingPersistedTurn, pendingMessageBaselineRef,
+    replyUnsaved,
+    awaitingPersistedTurn,
+    setOptimisticUserText,
+    setSteeredUserTexts,
+    clearLiveAssistantText,
+    setLiveToolActivities,
+    setLiveThreadedMessages,
+    clearLiveSubagentText,
+    awaitingPersistedTurnRef,
+    setAwaitingPersistedTurn,
+    pendingMessageBaselineRef,
   } = ctx
   if (!awaitingPersistedTurn) return
   const timer = window.setTimeout(() => {
@@ -142,11 +168,23 @@ export type OptimisticTextEffectContext = {
 
 export function runOptimisticTextEffect(ctx: OptimisticTextEffectContext) {
   const {
-    awaitingPersistedTurn, session, pendingMessageBaselineRef, messages, interrupting,
-    liveThreadedMessages, sendInFlightRef, setOptimisticUserText, setSteeredUserTexts, clearLiveAssistantText,
-    setLiveToolActivities, setLiveThreadedMessages, clearLiveSubagentText,
-    awaitingPersistedTurnRef, setAwaitingPersistedTurn,
-    autoFollow, scrollTimelineToBottom,
+    awaitingPersistedTurn,
+    session,
+    pendingMessageBaselineRef,
+    messages,
+    interrupting,
+    liveThreadedMessages,
+    sendInFlightRef,
+    setOptimisticUserText,
+    setSteeredUserTexts,
+    clearLiveAssistantText,
+    setLiveToolActivities,
+    setLiveThreadedMessages,
+    clearLiveSubagentText,
+    awaitingPersistedTurnRef,
+    setAwaitingPersistedTurn,
+    autoFollow,
+    scrollTimelineToBottom,
   } = ctx
   // After the wait for a saved reply is given up, the live one stays until a read has it (runOptimisticTextTimeoutEffect).
   if (!session || (!awaitingPersistedTurn && sendInFlightRef.current)) return
@@ -160,17 +198,22 @@ export function runOptimisticTextEffect(ctx: OptimisticTextEffectContext) {
   const currentLastFingerprint = sessionMessageFingerprint(currentLastMessage)
   const changedMessages = messagesChangedSinceBaseline(durableMessages, baseline)
   const persistedTurnArrived =
-    changedMessages.length > 0
-    || durableMessages.length !== baseline.count
-    || currentLastUuid !== baseline.lastUuid
-    || currentLastFingerprint !== baseline.lastFingerprint
+    changedMessages.length > 0 ||
+    durableMessages.length !== baseline.count ||
+    currentLastUuid !== baseline.lastUuid ||
+    currentLastFingerprint !== baseline.lastFingerprint
   const persistedAssistantArrived = changedMessages.some((message) => message.type === 'assistant')
   const liveAssistantVisible = liveThreadedMessages.length > 0
   // A provider saves a turn's first rows well before its last. Swapping the live rows for those took
   // the end of the reply off the screen until the next read.
   const lastLive = liveThreadedMessages.findLast((message) => message.role === 'assistant')
-  const replySaved = !awaitingPersistedTurn || interrupting || !lastLive || lastLive.uuid.startsWith('live-') || lastLive.uuid.includes('-live-')
-    || changedMessages.some((message) => message.uuid === lastLive.uuid)
+  const replySaved =
+    !awaitingPersistedTurn ||
+    interrupting ||
+    !lastLive ||
+    lastLive.uuid.startsWith('live-') ||
+    lastLive.uuid.includes('-live-') ||
+    changedMessages.some((message) => message.uuid === lastLive.uuid)
 
   if (persistedTurnArrived && ((persistedAssistantArrived && replySaved) || !liveAssistantVisible)) {
     setOptimisticUserText(null)
@@ -219,13 +262,13 @@ export type SessionResetEffectContext = {
   setAutoFollow: Dispatch<SetStateAction<boolean>>
   commitTimelineScrollTop: (value: number) => void
   setTimelineViewportHeight: Dispatch<SetStateAction<number>>
-  rowHeightsRef: { current: Map<string, number>; }
-  timelineEstimateCalibrationRef: { current: Map<TimelineEstimateBucket | 'all', TimelineEstimateCalibration>; }
-  timelineEstimateSamplesRef: { current: Map<string, TimelineEstimateSample>; }
+  rowHeightsRef: { current: Map<string, number> }
+  timelineEstimateCalibrationRef: { current: Map<TimelineEstimateBucket | 'all', TimelineEstimateCalibration> }
+  timelineEstimateSamplesRef: { current: Map<string, TimelineEstimateSample> }
   timelineEstimateCalibrationFrozenRef: RefObject<boolean>
-  threadedCacheRef: { current: Map<string, ThreadedMessage>; }
+  threadedCacheRef: { current: Map<string, ThreadedMessage> }
   prevThreadingRef: RefObject<IncrementalThreadingCache | null>
-  pendingRowMeasurementsRef: { current: Map<string, number>; }
+  pendingRowMeasurementsRef: { current: Map<string, number> }
   pendingTimelineScrollCompensationRef: RefObject<number>
   measurementFrameRef: RefObject<number | null>
   timelineHeightOverrideRef: RefObject<number | null>
@@ -242,29 +285,58 @@ export type SessionResetEffectContext = {
 
 export function runSessionResetEffect(ctx: SessionResetEffectContext) {
   const {
-    liveTurnSessionHandoffRef, session, sendInFlightRef, awaitingPersistedTurnRef, setContextUsage,
-    setSessionActionError, setSessionActionNotice, setResumeFromMessageId, setRewindPreview,
-    setRollbackPreview, setAttachments,
-    setAttachmentPath, setSelectedEffort, setSelectedAgent, setSelectedCopilotMode,
-    setComposerOptions, setPendingPermissions, setOptimisticUserText, setSteeredUserTexts,
-    clearLiveAssistantText, setLiveToolActivities, setLiveThreadedMessages, clearLiveSubagentText,
-    setAwaitingPersistedTurn, setSendState, setSendError, setFailedSend, setAutoFollow,
-    commitTimelineScrollTop, setTimelineViewportHeight, rowHeightsRef,
-    timelineEstimateCalibrationRef, timelineEstimateSamplesRef,
-    timelineEstimateCalibrationFrozenRef, threadedCacheRef, prevThreadingRef,
-    pendingRowMeasurementsRef, pendingTimelineScrollCompensationRef,
-    measurementFrameRef, timelineHeightOverrideRef,
-    wheelScrollCompensationUntilRef, activeTimelineScrollAnchorRef,
-    pendingTimelineAnchorRestoreRef, setTimelineHeightOverride, setRowMeasurementVersion,
-    setPersistedMeasurementVersion, pendingMessageBaselineRef,
-    initialScrollDoneRef, followBaselineRef,
+    liveTurnSessionHandoffRef,
+    session,
+    sendInFlightRef,
+    awaitingPersistedTurnRef,
+    setContextUsage,
+    setSessionActionError,
+    setSessionActionNotice,
+    setResumeFromMessageId,
+    setRewindPreview,
+    setRollbackPreview,
+    setAttachments,
+    setAttachmentPath,
+    setSelectedEffort,
+    setSelectedAgent,
+    setSelectedCopilotMode,
+    setComposerOptions,
+    setPendingPermissions,
+    setOptimisticUserText,
+    setSteeredUserTexts,
+    clearLiveAssistantText,
+    setLiveToolActivities,
+    setLiveThreadedMessages,
+    clearLiveSubagentText,
+    setAwaitingPersistedTurn,
+    setSendState,
+    setSendError,
+    setFailedSend,
+    setAutoFollow,
+    commitTimelineScrollTop,
+    setTimelineViewportHeight,
+    rowHeightsRef,
+    timelineEstimateCalibrationRef,
+    timelineEstimateSamplesRef,
+    timelineEstimateCalibrationFrozenRef,
+    threadedCacheRef,
+    prevThreadingRef,
+    pendingRowMeasurementsRef,
+    pendingTimelineScrollCompensationRef,
+    measurementFrameRef,
+    timelineHeightOverrideRef,
+    wheelScrollCompensationUntilRef,
+    activeTimelineScrollAnchorRef,
+    pendingTimelineAnchorRestoreRef,
+    setTimelineHeightOverride,
+    setRowMeasurementVersion,
+    setPersistedMeasurementVersion,
+    pendingMessageBaselineRef,
+    initialScrollDoneRef,
+    followBaselineRef,
   } = ctx
   const handoffSessionId = liveTurnSessionHandoffRef.current
-  if (
-    handoffSessionId
-    && session?.sessionId === handoffSessionId
-    && (sendInFlightRef.current || awaitingPersistedTurnRef.current)
-  ) {
+  if (handoffSessionId && session?.sessionId === handoffSessionId && (sendInFlightRef.current || awaitingPersistedTurnRef.current)) {
     liveTurnSessionHandoffRef.current = null
     return
   }
@@ -330,17 +402,15 @@ export type GitSummaryEffectContext = {
 }
 
 export function runGitSummaryEffect(ctx: GitSummaryEffectContext) {
-  const {
-    composerWorkingDirectory, setComposerGitSummary,
-  } = ctx
+  const { composerWorkingDirectory, setComposerGitSummary } = ctx
   if (!composerWorkingDirectory) {
     setComposerGitSummary(null)
     return
   }
 
   setComposerGitSummary(null)
-  return subscribeGitSummary(composerWorkingDirectory, next => {
-    setComposerGitSummary(current => gitSummariesMatch(current, next) ? current : next)
+  return subscribeGitSummary(composerWorkingDirectory, (next) => {
+    setComposerGitSummary((current) => (gitSummariesMatch(current, next) ? current : next))
   })
 }
 
@@ -359,13 +429,28 @@ export type PanelPreferencesEffectContext = {
 
 export function runPanelPreferencesEffect(ctx: PanelPreferencesEffectContext) {
   const {
-    setShowVisualizer, setShowReviewMode, setViewMode, setDensity, setTimelineWidth,
-    setStickyHeaders, setDiffStyle, setDiffOptions, setComposerCollapsed, setPreferencesHydrated,
+    setShowVisualizer,
+    setShowReviewMode,
+    setViewMode,
+    setDensity,
+    setTimelineWidth,
+    setStickyHeaders,
+    setDiffStyle,
+    setDiffOptions,
+    setComposerCollapsed,
+    setPreferencesHydrated,
   } = ctx
   const storedViewMode = readLocalStorageValue('brumby:viewMode')
   setShowVisualizer(readLocalStorageValue('brumby:messageVisualizer') === 'true')
   setShowReviewMode(readLocalStorageValue('brumby:diffReviewMode') === 'true')
-  if (storedViewMode === 'quiet' || storedViewMode === 'conversation' || storedViewMode === 'full' || storedViewMode === 'continue' || storedViewMode === 'stream' || storedViewMode === 'agents') {
+  if (
+    storedViewMode === 'quiet' ||
+    storedViewMode === 'conversation' ||
+    storedViewMode === 'full' ||
+    storedViewMode === 'continue' ||
+    storedViewMode === 'stream' ||
+    storedViewMode === 'agents'
+  ) {
     setViewMode(storedViewMode === 'quiet' ? 'conversation' : storedViewMode)
   } else if (readLocalStorageValue('brumby:showTools') === 'false') {
     setViewMode('continue')
@@ -383,7 +468,10 @@ export function runPanelPreferencesEffect(ctx: PanelPreferencesEffectContext) {
   const showHunkHeaders = readLocalStorageValue('brumby:diffShowHunkHeaders')
   setDiffOptions({
     changeStyle: changeStyle === 'bars' || changeStyle === 'classic' || changeStyle === 'none' ? changeStyle : DEFAULT_DIFF_OPTIONS.changeStyle,
-    inlineDiffStyle: inlineDiffStyle === 'word-alt' || inlineDiffStyle === 'word' || inlineDiffStyle === 'char' || inlineDiffStyle === 'none' ? inlineDiffStyle : DEFAULT_DIFF_OPTIONS.inlineDiffStyle,
+    inlineDiffStyle:
+      inlineDiffStyle === 'word-alt' || inlineDiffStyle === 'word' || inlineDiffStyle === 'char' || inlineDiffStyle === 'none'
+        ? inlineDiffStyle
+        : DEFAULT_DIFF_OPTIONS.inlineDiffStyle,
     showBackgrounds: showBackgrounds === null ? DEFAULT_DIFF_OPTIONS.showBackgrounds : showBackgrounds === 'true',
     wrap: wrap === null ? DEFAULT_DIFF_OPTIONS.wrap : wrap === 'true',
     showLineNumbers: showLineNumbers === null ? DEFAULT_DIFF_OPTIONS.showLineNumbers : showLineNumbers === 'true',

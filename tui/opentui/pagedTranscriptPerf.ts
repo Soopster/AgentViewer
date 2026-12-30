@@ -14,7 +14,10 @@ type Reply = Page & { ok: boolean; error?: string; index?: Index; rawMessages?: 
 function request(message?: object) {
   return new Promise<Reply>((resolve, reject) => {
     const timeout = setTimeout(() => reject(new Error('Worker stalled')), 30000)
-    worker.onerror = event => { clearTimeout(timeout); reject(new Error(event.message)) }
+    worker.onerror = (event) => {
+      clearTimeout(timeout)
+      reject(new Error(event.message))
+    }
     worker.onmessage = ({ data }: MessageEvent<Reply>) => {
       clearTimeout(timeout)
       if (!data.ok) return reject(new Error(data.error))
@@ -33,13 +36,20 @@ function percentile(values: number[], fraction: number) {
 }
 function sample(stage: string) {
   const { rss, heapUsed } = process.memoryUsage()
-  console.log(JSON.stringify({
-    stage, mode, sessions: held.length, rssMiB: Math.round(rss / 1048576), heapMiB: Math.round(heapUsed / 1048576),
-    rows: held.reduce((n, v) => n + (v.index?.count ?? v.transcriptCards.length), 0),
-    residentCards: held.reduce((n, v) => n + v.transcriptCards.length, 0),
-    packedBytes: held.reduce((n, v) => n + (v.index?.bytes ?? 0), 0),
-    openMedianMs: percentile(opens, 0.5), pageP95Ms: percentile(jumps, 0.95),
-  }))
+  console.log(
+    JSON.stringify({
+      stage,
+      mode,
+      sessions: held.length,
+      rssMiB: Math.round(rss / 1048576),
+      heapMiB: Math.round(heapUsed / 1048576),
+      rows: held.reduce((n, v) => n + (v.index?.count ?? v.transcriptCards.length), 0),
+      residentCards: held.reduce((n, v) => n + v.transcriptCards.length, 0),
+      packedBytes: held.reduce((n, v) => n + (v.index?.bytes ?? 0), 0),
+      openMedianMs: percentile(opens, 0.5),
+      pageP95Ms: percentile(jumps, 0.95),
+    }),
+  )
 }
 try {
   await request()
@@ -54,7 +64,7 @@ try {
     held.push(reply)
     if ([1, 5, 10].includes(held.length)) sample('open')
   }
-  await new Promise(resolve => setTimeout(resolve, 1500))
+  await new Promise((resolve) => setTimeout(resolve, 1500))
   sample('idle')
   if (mode !== 'full') {
     for (let i = 0; i < 100; i++) {

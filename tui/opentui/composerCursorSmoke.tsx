@@ -20,18 +20,23 @@ const { getThemePalette } = await import('../theme')
 const { default: OpenTuiApp } = await import('./App')
 const setup = await testRender(<OpenTuiApp />, { width: 120, height: 40, kittyKeyboard: true })
 const settle = async (ms = 300) => {
-  await act(async () => { await new Promise((resolve) => setTimeout(resolve, ms)) })
-  await act(async () => { await setup.flush() })
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, ms))
+  })
+  await act(async () => {
+    await setup.flush()
+  })
 }
 const fail = (message: string): never => {
   console.error(message)
   process.exit(1)
 }
-const textarea = () =>
-  setup.renderer.root.findDescendantById('composer-textarea') as unknown as { focused: boolean; plainText: string } | null
+const textarea = () => setup.renderer.root.findDescendantById('composer-textarea') as unknown as { focused: boolean; plainText: string } | null
 
 await settle(2500)
-act(() => { setup.mockInput.pressKey('c') })
+act(() => {
+  setup.mockInput.pressKey('c')
+})
 for (let attempt = 0; attempt < 40 && !textarea()?.focused; attempt += 1) await settle()
 if (!textarea()?.focused) fail(`the composer never took focus:\n${setup.captureCharFrame()}`)
 
@@ -47,12 +52,17 @@ const expectCursor = (style: string, color: string, when: string) => {
 await settle()
 expectCursor('block', theme.text, 'an empty prompt')
 
-await act(async () => { await setup.mockInput.typeText('!ls') })
+await act(async () => {
+  await setup.mockInput.typeText('!ls')
+})
 await settle()
 if (textarea()?.plainText !== '!ls') fail(`typed "!ls", composer holds ${JSON.stringify(textarea()?.plainText)}`)
 expectCursor('underline', theme.amber, 'a ! shell command')
 
-for (let i = 0; i < 3; i += 1) act(() => { setup.mockInput.pressBackspace() })
+for (let i = 0; i < 3; i += 1)
+  act(() => {
+    setup.mockInput.pressBackspace()
+  })
 await settle()
 expectCursor('block', theme.text, 'the command deleted again')
 

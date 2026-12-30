@@ -49,20 +49,23 @@ export function sessionsShallowEqual(a: Session[], b: Session[]): boolean {
   for (let i = 0; i < a.length; i++) {
     const prev = a[i]
     const next = b[i]
-    if (prev.sessionId !== next.sessionId
-      || prev.provider !== next.provider
-      || prev.lastModified !== next.lastModified
-      || prev.transcriptUpdatedAt !== next.transcriptUpdatedAt
-      || prev.customTitle !== next.customTitle
-      || prev.summary !== next.summary
-      || prev.cwd !== next.cwd
-      || prev.tag !== next.tag
-      || prev.parentSessionId !== next.parentSessionId
+    if (
+      prev.sessionId !== next.sessionId ||
+      prev.provider !== next.provider ||
+      prev.lastModified !== next.lastModified ||
+      prev.transcriptUpdatedAt !== next.transcriptUpdatedAt ||
+      prev.customTitle !== next.customTitle ||
+      prev.summary !== next.summary ||
+      prev.cwd !== next.cwd ||
+      prev.tag !== next.tag ||
+      prev.parentSessionId !== next.parentSessionId ||
       // Settling, pinning and snoozing change only the inbox; ignoring it kept a
       // session settled on the web (or here, by an earlier poll) as it was.
-      || prev.inbox?.settledAt !== next.inbox?.settledAt
-      || prev.inbox?.pinnedAt !== next.inbox?.pinnedAt
-      || prev.inbox?.snoozedUntil !== next.inbox?.snoozedUntil) return false
+      prev.inbox?.settledAt !== next.inbox?.settledAt ||
+      prev.inbox?.pinnedAt !== next.inbox?.pinnedAt ||
+      prev.inbox?.snoozedUntil !== next.inbox?.snoozedUntil
+    )
+      return false
   }
   return true
 }
@@ -79,29 +82,24 @@ export function buildSidebarEntries(
   sessions: Session[],
   sort: TuiSidebarSort,
   childrenByParentId?: Map<string, SidebarSubagentEntry[]>,
-  collapsedSubagents: ReadonlySet<string> = new Set()): SidebarEntry[] {
+  collapsedSubagents: ReadonlySet<string> = new Set(),
+): SidebarEntry[] {
   const entries: SidebarEntry[] = []
   // Real child sessions are nested under their parent instead of
   // appearing as unrelated top-level rows — but only when the parent is
   // actually present in this list (search/filter can exclude it).
   const presentIds = new Set(sessions.map(sessionKey))
-  const isNestedChild = (session: Session) => !!session.parentSessionId
-    && presentIds.has(sessionKey({ sessionId: session.parentSessionId, provider: session.provider, providerInstanceId: session.providerInstanceId }))
-  const pushSubagents = (
-    parentSession: Session,
-    parentKey: string,
-    depth = 1,
-    lineage = new Set<string>()
-  ) => {
+  const isNestedChild = (session: Session) =>
+    !!session.parentSessionId &&
+    presentIds.has(sessionKey({ sessionId: session.parentSessionId, provider: session.provider, providerInstanceId: session.providerInstanceId }))
+  const pushSubagents = (parentSession: Session, parentKey: string, depth = 1, lineage = new Set<string>()) => {
     const parentIdentity = sessionKey(parentSession)
     if (lineage.has(parentIdentity) || collapsedSubagents.has(parentIdentity)) return
     const nextLineage = new Set(lineage).add(parentIdentity)
     const children = childrenByParentId?.get(parentIdentity)
     if (!children || children.length === 0) return
     for (const child of children) {
-      const key = child.kind === 'session'
-        ? `subagent:${parentKey}:${sessionKey(child.session)}`
-        : `subagent:${parentKey}:${child.summary.agentId}`
+      const key = child.kind === 'session' ? `subagent:${parentKey}:${sessionKey(child.session)}` : `subagent:${parentKey}:${child.summary.agentId}`
       entries.push({ type: 'subagent', key, parentSession, entry: child, depth })
       if (child.kind === 'session') pushSubagents(child.session, key, depth + 1, nextLineage)
     }
@@ -122,8 +120,7 @@ export function buildSidebarEntries(
       if (projectName !== prevProject) {
         // Measure the length of this consecutive run so the header can show a count.
         let run = 1
-        while (i + run < orderedSessions.length
-          && formatSessionProject(orderedSessions[i + run].session).toUpperCase() === projectName) run++
+        while (i + run < orderedSessions.length && formatSessionProject(orderedSessions[i + run].session).toUpperCase() === projectName) run++
         // Key includes the absolute index so the same project appearing multiple
         // times in time-order gets distinct keys (required by the reconciler).
         entries.push({ type: 'project', key: `project:${projectName}:${i}`, projectName, count: run })
@@ -144,7 +141,7 @@ export function buildSidebarEntries(
   // 'project' mode: group sessions by project, preserving time-sort order within each
   // group. Groups are ordered by the most-recently modified session they contain.
   const groupOrder: string[] = []
-  const groups = new Map<string, Array<{ session: Session; absoluteIndex: number} >>()
+  const groups = new Map<string, Array<{ session: Session; absoluteIndex: number }>>()
   orderedSessions.forEach(({ session, absoluteIndex }) => {
     const projectName = formatSessionProject(session).toUpperCase()
     if (!groups.has(projectName)) {
@@ -191,21 +188,34 @@ export function liftSidebarGroup(entries: SidebarEntry[], matches: (session: Ses
   let header: Extract<SidebarEntry, { type: 'project' }> | null = null
   let kept: SidebarEntry[] = []
   const closeGroup = () => {
-    const sessions = kept.filter(entry => entry.type === 'session').length
+    const sessions = kept.filter((entry) => entry.type === 'session').length
     if (header && sessions > 0) rest.push({ ...header, count: sessions }, ...kept)
     else if (!header) rest.push(...kept)
   }
   let liftingChildren = false
   for (const entry of entries) {
-    if (entry.type === 'project') { closeGroup(); header = entry; kept = []; liftingChildren = false; continue }
-    if (entry.type === 'session' && matches(entry.session)) { lifted.push(entry); liftingChildren = true; continue }
-    if (entry.type === 'subagent' && liftingChildren) { lifted.push(entry); continue }
+    if (entry.type === 'project') {
+      closeGroup()
+      header = entry
+      kept = []
+      liftingChildren = false
+      continue
+    }
+    if (entry.type === 'session' && matches(entry.session)) {
+      lifted.push(entry)
+      liftingChildren = true
+      continue
+    }
+    if (entry.type === 'subagent' && liftingChildren) {
+      lifted.push(entry)
+      continue
+    }
     liftingChildren = false
     kept.push(entry)
   }
   closeGroup()
   if (lifted.length === 0) return entries
-  return [{ type: 'project', key, projectName: label, count: lifted.filter(entry => entry.type === 'session').length }, ...lifted, ...rest]
+  return [{ type: 'project', key, projectName: label, count: lifted.filter((entry) => entry.type === 'session').length }, ...lifted, ...rest]
 }
 
 /** Coordinator-run projects (`COORD-ORION`) hold dozens of identical chat rows; fold them until asked. */
@@ -219,17 +229,27 @@ export function mergeCoordinatorGroups(entries: SidebarEntry[]): SidebarEntry[] 
   let inCoordinator = false
   for (const entry of entries) {
     if (entry.type === 'project') inCoordinator = !entry.dateGroup && /^COORD-/i.test(entry.projectName) && entry.key !== NEEDS_YOU_KEY
-    if (inCoordinator) { if (entry.type !== 'project') merged.push(entry) } else rest.push(entry)
+    if (inCoordinator) {
+      if (entry.type !== 'project') merged.push(entry)
+    } else rest.push(entry)
   }
-  const count = merged.filter(entry => entry.type === 'session').length
+  const count = merged.filter((entry) => entry.type === 'session').length
   if (count === 0) return entries
   return [...rest, { type: 'project', key: COORDINATOR_RUNS_KEY, projectName: 'COORDINATOR RUNS', count }, ...merged]
 }
 
 /** Move whole session trees together so folding a history section also hides its children. */
-export function activitySidebarEntries(entries: SidebarEntry[], active: ReadonlySet<string>,
-  toggled: ReadonlySet<string>, recentExpanded: boolean, settledExpanded: boolean, searching: boolean) {
-  const visible: SidebarEntry[] = [], recent: SidebarEntry[] = [], settled: SidebarEntry[] = []
+export function activitySidebarEntries(
+  entries: SidebarEntry[],
+  active: ReadonlySet<string>,
+  toggled: ReadonlySet<string>,
+  recentExpanded: boolean,
+  settledExpanded: boolean,
+  searching: boolean,
+) {
+  const visible: SidebarEntry[] = [],
+    recent: SidebarEntry[] = [],
+    settled: SidebarEntry[] = []
   let target = visible
   for (const entry of entries) {
     if (entry.type === 'project') continue
@@ -242,8 +262,15 @@ export function activitySidebarEntries(entries: SidebarEntry[], active: Readonly
     if (!items.length) return
     const key = 'history:' + projectName
     const collapsed = !searching && expanded === toggled.has(key)
-    visible.push({ type: 'project', key, projectName, count: items.filter(row => row.type === 'session').length,
-      collapsed, collapsible: !searching, defaultCollapsed: !expanded })
+    visible.push({
+      type: 'project',
+      key,
+      projectName,
+      count: items.filter((row) => row.type === 'session').length,
+      collapsed,
+      collapsible: !searching,
+      defaultCollapsed: !expanded,
+    })
     if (!collapsed) for (const row of items) visible.push(row)
   }
   append('Recent', recent, recentExpanded)
@@ -252,7 +279,12 @@ export function activitySidebarEntries(entries: SidebarEntry[], active: Readonly
 }
 
 /** Calendar buckets preserve parent/child adjacency and the existing project order. */
-export function groupSidebarDates(entries: SidebarEntry[], collapsed: ReadonlySet<string>, now = new Date(), options: { includeSingleOlder?: boolean } = {}): SidebarEntry[] {
+export function groupSidebarDates(
+  entries: SidebarEntry[],
+  collapsed: ReadonlySet<string>,
+  now = new Date(),
+  options: { includeSingleOlder?: boolean } = {},
+): SidebarEntry[] {
   const result: SidebarEntry[] = []
   let project = ''
   let bucketKey = ''
@@ -284,7 +316,15 @@ export function groupSidebarDates(entries: SidebarEntry[], collapsed: ReadonlySe
     } else if (projectHidden) {
       continue
     } else if (entry.type === 'session') {
-      if ((project === NEEDS_YOU_KEY || project === PINNED_SESSIONS_KEY || project === RUNNING_SESSIONS_KEY) || ((bucketsByProject.get(project)?.size ?? 0) < 2 && !(options.includeSingleOlder && bucketLabel(entry) === 'Older'))) { result.push(entry); continue }
+      if (
+        project === NEEDS_YOU_KEY ||
+        project === PINNED_SESSIONS_KEY ||
+        project === RUNNING_SESSIONS_KEY ||
+        ((bucketsByProject.get(project)?.size ?? 0) < 2 && !(options.includeSingleOlder && bucketLabel(entry) === 'Older'))
+      ) {
+        result.push(entry)
+        continue
+      }
       const label = bucketLabel(entry)
       const key = `${project}:date:${label}`
       if (key !== bucketKey) {

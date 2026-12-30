@@ -16,10 +16,7 @@ export function isDocked(variant: SurfaceVariant | undefined): boolean {
 }
 
 /** True when a docked surface should let this key event pass through to the app. */
-export function shouldIgnoreDockedKey(
-  variant: SurfaceVariant | undefined,
-  shell: HTMLElement | null,
-): boolean {
+export function shouldIgnoreDockedKey(variant: SurfaceVariant | undefined, shell: HTMLElement | null): boolean {
   if (variant !== 'docked') return false
   if (typeof document === 'undefined') return true
   const active = document.activeElement

@@ -12,7 +12,10 @@ export function createWebSessionInsightsService(fetcher: typeof fetch = (...args
   }
   return {
     async provenance(session, signal) {
-      const body = await json(`/api/sessions/${encodeURIComponent(session.sessionId)}/provenance?${new URLSearchParams({ provider: session.provider, edits: '1' })}`, signal)
+      const body = await json(
+        `/api/sessions/${encodeURIComponent(session.sessionId)}/provenance?${new URLSearchParams({ provider: session.provider, edits: '1' })}`,
+        signal,
+      )
       const { edits, ...summary } = body
       return { summary, edits: Array.isArray(edits) ? edits : [] }
     },

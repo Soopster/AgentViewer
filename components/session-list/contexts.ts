@@ -33,4 +33,11 @@ export type SidebarRowsValue = {
   renameKey: string | null
   clearRename: () => void
 }
-export const SidebarRowsContext = createContext<SidebarRowsValue>({ compact: false, explorer: false, openKeys: new Set(), openMenu: () => {}, renameKey: null, clearRename: () => {} })
+export const SidebarRowsContext = createContext<SidebarRowsValue>({
+  compact: false,
+  explorer: false,
+  openKeys: new Set(),
+  openMenu: () => {},
+  renameKey: null,
+  clearRename: () => {},
+})

@@ -1,12 +1,6 @@
 import assert from 'node:assert/strict'
 import { parseKeypress } from '@opentui/core'
-import {
-  isAltKey,
-  isCtrlKey,
-  isCtrlShiftKey,
-  isShiftedKey,
-  portableCommandChord,
-} from './shortcutKeys'
+import { isAltKey, isCtrlKey, isCtrlShiftKey, isShiftedKey, portableCommandChord } from './shortcutKeys'
 
 function parse(sequence: string) {
   const key = parseKeypress(sequence, { useKittyKeyboard: true })

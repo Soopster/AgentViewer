@@ -11,8 +11,18 @@ import { GitReviewPopover as GitPopover } from '../../plugins/git/tui/GitPopover
 import { fetchGitData } from '../../lib/gitProvider'
 import { runGitCommand } from '../../lib/gitNodeProvider'
 import {
-  describeStatusEntry, describeUpstream, fetchGitOperation, fetchGitWorkspaceStatus, formatGitWorkspaceStatus,
-  isConflictEntry, parseBranchHeader, parseStatusEntries, parseWorktreeList, renameLabel, renameOriginLabel, siblingDisplayPath,
+  describeStatusEntry,
+  describeUpstream,
+  fetchGitOperation,
+  fetchGitWorkspaceStatus,
+  formatGitWorkspaceStatus,
+  isConflictEntry,
+  parseBranchHeader,
+  parseStatusEntries,
+  parseWorktreeList,
+  renameLabel,
+  renameOriginLabel,
+  siblingDisplayPath,
 } from '../../lib/gitWorkspaceStatus'
 import { DIFF_SCROLL_OFF, revealDiffScrollTop } from './diff/geometry'
 
@@ -23,7 +33,10 @@ function check(condition: unknown, message: string): asserts condition {
 
 // ── Pure parsing ────────────────────────────────────────────────────────────
 const tracking = parseBranchHeader('## feature/x...origin/feature/x [ahead 3, behind 1]')
-check(tracking.branch === 'feature/x' && tracking.upstream === 'origin/feature/x' && tracking.ahead === 3 && tracking.behind === 1, 'ahead/behind header misparsed')
+check(
+  tracking.branch === 'feature/x' && tracking.upstream === 'origin/feature/x' && tracking.ahead === 3 && tracking.behind === 1,
+  'ahead/behind header misparsed',
+)
 check(describeUpstream(tracking) === '3 ahead · 1 behind origin/feature/x', `upstream text: ${describeUpstream(tracking)}`)
 check(describeUpstream(parseBranchHeader('## main...origin/main [behind 2]')) === '2 behind origin/main', 'a zero counter must be omitted')
 check(describeUpstream(parseBranchHeader('## main...origin/main')) === 'up to date with origin/main', 'aligned upstream misreported')
@@ -45,15 +58,27 @@ check(renameOriginLabel('src/old.ts', 'src/new.ts') === 'old.ts' && renameOrigin
 for (const pair of ['UU', 'AA', 'DD', 'AU', 'UA', 'DU', 'UD']) check(isConflictEntry(pair[0]!, pair[1]!), `${pair} is unmerged`)
 for (const pair of ['M ', ' M', 'A ', 'AM', 'D ', ' D', 'MM', '??']) check(!isConflictEntry(pair[0]!, pair[1]!), `${pair} is not unmerged`)
 check(describeStatusEntry({ x: 'M', y: 'M' }) === 'modified (staged) · modified (unstaged)', 'mixed staging must show both sides')
-check(describeStatusEntry({ x: 'A', y: ' ' }) === 'new file (staged)' && describeStatusEntry({ x: ' ', y: 'D' }) === 'deleted (unstaged)', 'single-side facts wrong')
+check(
+  describeStatusEntry({ x: 'A', y: ' ' }) === 'new file (staged)' && describeStatusEntry({ x: ' ', y: 'D' }) === 'deleted (unstaged)',
+  'single-side facts wrong',
+)
 check(describeStatusEntry({ x: 'D', y: 'D' }) === 'conflict (both deleted)', 'DD must read as a conflict, not a deletion')
 
-const listed = parseWorktreeList('worktree /repo\nHEAD abc\nbranch refs/heads/main\n\nworktree /repo-wt\nHEAD def\ndetached\nlocked reason\n\nworktree /gone\nHEAD 123\nbranch refs/heads/x\nprunable gitdir file points to non-existent location\n\nworktree /bare\nbare\n')
+const listed = parseWorktreeList(
+  'worktree /repo\nHEAD abc\nbranch refs/heads/main\n\nworktree /repo-wt\nHEAD def\ndetached\nlocked reason\n\nworktree /gone\nHEAD 123\nbranch refs/heads/x\nprunable gitdir file points to non-existent location\n\nworktree /bare\nbare\n',
+)
 check(siblingDisplayPath('/src/repo', '/src/repo-wt') === '../repo-wt', 'a sibling beside the repository must read as relative')
 check(siblingDisplayPath('/src/repo', '/src/repo/.worktrees/a') === '.worktrees/a', 'a nested worktree must read as relative')
 check(siblingDisplayPath('/src/repo', '/var/tmp/elsewhere') === '/var/tmp/elsewhere', 'an unrelated worktree must keep its full path')
-check(listed.length === 4 && listed[0]!.branch === 'main' && listed[1]!.branch === null && listed[1]!.state === 'locked'
-  && listed[2]!.state === 'prunable' && listed[3]!.state === 'bare', `worktree list misparsed: ${JSON.stringify(listed)}`)
+check(
+  listed.length === 4 &&
+    listed[0]!.branch === 'main' &&
+    listed[1]!.branch === null &&
+    listed[1]!.state === 'locked' &&
+    listed[2]!.state === 'prunable' &&
+    listed[3]!.state === 'bare',
+  `worktree list misparsed: ${JSON.stringify(listed)}`,
+)
 
 // ── Scroll-off ──────────────────────────────────────────────────────────────
 check(revealDiffScrollTop(10, 1, 0, 30) === 0, 'a row with its margin must not move the viewport')
@@ -99,7 +124,7 @@ try {
   await writeFile(join(cwd, 'shared.txt'), 'a\nMAIN\nc\n')
   await git('commit', '-qam', 'main')
 
-  check(await fetchGitOperation(cwd, runGitCommand) === null, 'an idle tree reported an operation')
+  check((await fetchGitOperation(cwd, runGitCommand)) === null, 'an idle tree reported an operation')
   // Two siblings: one dirty, one whose directory is gone.
   await git('worktree', 'add', '-q', join(root, 'sibling'), '-b', 'sibling-work')
   await writeFile(join(root, 'sibling', 'fresh.txt'), 'new\n')
@@ -113,36 +138,60 @@ try {
   await git('add', '-A', '--', 'old-name.txt', 'new-name.txt')
   await writeFile(join(cwd, 'untracked.md'), 'draft\n')
 
-  check(await fetchGitOperation(cwd, runGitCommand) === 'merge', 'a paused merge was not detected')
+  check((await fetchGitOperation(cwd, runGitCommand)) === 'merge', 'a paused merge was not detected')
   const status = await fetchGitWorkspaceStatus(cwd, runGitCommand)
   check(status, 'no workspace status for a repository')
   check(status.branch === 'main' && status.operation === 'merge' && status.conflicts === 1, `current facts wrong: ${JSON.stringify(status)}`)
-  check(status.tracked.some(entry => entry.path === 'new-name.txt' && entry.previousPath === 'old-name.txt'), 'rename origin missing from tracked changes')
+  check(
+    status.tracked.some((entry) => entry.path === 'new-name.txt' && entry.previousPath === 'old-name.txt'),
+    'rename origin missing from tracked changes',
+  )
   check(status.untracked.length === 1 && status.untracked[0]!.path === 'untracked.md', 'untracked group wrong')
   // The current worktree is not its own sibling.
-  check(status.siblings.length === 2 && status.siblings.every(sibling => sibling.path !== cwd), `siblings wrong: ${JSON.stringify(status.siblings)}`)
-  const dirty = status.siblings.find(sibling => sibling.branch === 'sibling-work')
+  check(status.siblings.length === 2 && status.siblings.every((sibling) => sibling.path !== cwd), `siblings wrong: ${JSON.stringify(status.siblings)}`)
+  const dirty = status.siblings.find((sibling) => sibling.branch === 'sibling-work')
   check(dirty && dirty.state === 'ok' && dirty.tracked === 1 && dirty.untracked === 1, `dirty sibling miscounted: ${JSON.stringify(dirty)}`)
   // A worktree that cannot be read must never be summarised as a clean one.
-  const vanished = status.siblings.find(sibling => sibling.branch === 'vanished-work')
+  const vanished = status.siblings.find((sibling) => sibling.branch === 'vanished-work')
   check(vanished && vanished.state === 'prunable', `missing sibling reported as ${vanished?.state}`)
 
   const text = formatGitWorkspaceStatus(status)
-  for (const expected of ['On main', 'merge in progress · 1 conflict', 'Tracked changes (2)', 'old-name.txt → new-name.txt  renamed (staged)',
-    'shared.txt  conflict (both modified)', 'Untracked files (1)', 'Other worktrees (2)', 'sibling-work  1 changed · 1 untracked', 'vanished-work  missing (prunable)', '    ../sibling']) {
+  for (const expected of [
+    'On main',
+    'merge in progress · 1 conflict',
+    'Tracked changes (2)',
+    'old-name.txt → new-name.txt  renamed (staged)',
+    'shared.txt  conflict (both modified)',
+    'Untracked files (1)',
+    'Other worktrees (2)',
+    'sibling-work  1 changed · 1 untracked',
+    'vanished-work  missing (prunable)',
+    '    ../sibling',
+  ]) {
     check(text.includes(expected), `status text is missing "${expected}":\n${text}`)
   }
   // Both popovers colour this pane's lines by diff prefix.
-  check(!text.split('\n').some(line => /^(\+|-|@@)/.test(line)), `a status line would be coloured as a diff line:\n${text}`)
+  check(!text.split('\n').some((line) => /^(\+|-|@@)/.test(line)), `a status line would be coloured as a diff line:\n${text}`)
 
   const data = await fetchGitData(cwd, runGitCommand)
   check(data.operation === 'merge', 'panel data does not carry the operation')
-  check(data.status.some(entry => entry.previousPath === 'old-name.txt'), 'panel data lost the rename origin')
+  check(
+    data.status.some((entry) => entry.previousPath === 'old-name.txt'),
+    'panel data lost the rename origin',
+  )
 
   // ── The popover itself ────────────────────────────────────────────────────
   setup = await testRender(
-    <GitPopover cwd={cwd} theme={DARK_THEME} width={130} height={40} onClose={() => {}}
-      onKeyHandlerReady={(handler) => { handleKey = handler }} />,
+    <GitPopover
+      cwd={cwd}
+      theme={DARK_THEME}
+      width={130}
+      height={40}
+      onClose={() => {}}
+      onKeyHandlerReady={(handler) => {
+        handleKey = handler
+      }}
+    />,
     { width: 130, height: 40 },
   )
   await flush(setup, 600)
@@ -151,7 +200,9 @@ try {
   check(frame.includes('UU shared.txt'), `conflicted file lost its unmerged letters:\n${frame}`)
   check(frame.includes('new-name.txt ← old-name.txt'), `renamed file does not say where it came from:\n${frame}`)
 
-  await act(async () => { handleKey?.(press('1')) })
+  await act(async () => {
+    handleKey?.(press('1'))
+  })
   await flush(setup, 700)
   frame = setup.captureCharFrame()
   for (const expected of ['Tracked changes (2)', 'Other worktrees (2)', 'sibling-work']) {
@@ -161,7 +212,10 @@ try {
   console.log('git workspace status smoke: ok')
 } finally {
   // A failed check must still exit: a live renderer keeps the process running.
-  if (setup) await act(async () => { setup!.renderer.destroy() })
+  if (setup)
+    await act(async () => {
+      setup!.renderer.destroy()
+    })
   await rm(root, { recursive: true, force: true })
   await rm(reviewDir, { recursive: true, force: true })
 }

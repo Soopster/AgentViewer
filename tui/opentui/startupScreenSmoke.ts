@@ -70,9 +70,18 @@ try {
       await delay(1100)
       await setup.renderOnce()
       const large = setup.captureCharFrame().split('\n')
-      assert.ok(large.some((row) => row.includes('█████')), selected + ' draws the large title')
-      assert.ok(large.slice(0, 36).some((row) => row.slice(0, 30).trim()), selected + ' uses the left edge')
-      assert.ok(large.slice(0, 36).some((row) => row.slice(130).trim()), selected + ' uses the right edge')
+      assert.ok(
+        large.some((row) => row.includes('█████')),
+        selected + ' draws the large title',
+      )
+      assert.ok(
+        large.slice(0, 36).some((row) => row.slice(0, 30).trim()),
+        selected + ' uses the left edge',
+      )
+      assert.ok(
+        large.slice(0, 36).some((row) => row.slice(130).trim()),
+        selected + ' uses the right edge',
+      )
 
       setup.resize(24, 10)
       await setup.renderOnce()

@@ -26,21 +26,23 @@ export function openInTerminalBrowser(url: string, split: 'right' | 'down' | 'le
       detached: true,
       stdio: 'ignore',
     })
-    child.once('spawn', () => { child.unref(); resolve() })
+    child.once('spawn', () => {
+      child.unref()
+      resolve()
+    })
     child.once('error', reject)
   })
 }
 
 export function openNativeUrl(url: string): Promise<void> {
-  const command = process.platform === 'darwin'
-    ? 'open'
-    : process.platform === 'linux'
-    ? 'xdg-open'
-    : null
+  const command = process.platform === 'darwin' ? 'open' : process.platform === 'linux' ? 'xdg-open' : null
   if (!command) return Promise.reject(new Error(`Open this URL in a browser: ${url}`))
   return new Promise((resolve, reject) => {
     const child = spawn(command, [url], { detached: true, stdio: 'ignore' })
-    child.once('spawn', () => { child.unref(); resolve() })
+    child.once('spawn', () => {
+      child.unref()
+      resolve()
+    })
     child.once('error', reject)
   })
 }

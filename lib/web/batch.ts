@@ -17,8 +17,10 @@ async function readTogether(reads: Waiting[]) {
   const open = new Set(reads)
   try {
     const response = await fetch('/api/web/batch', {
-      method: 'POST', cache: 'no-store', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ paths: reads.map(read => read.path) }),
+      method: 'POST',
+      cache: 'no-store',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ paths: reads.map((read) => read.path) }),
     })
     if (!response.ok || !response.body) return
     const lines = response.body.getReader()
@@ -44,7 +46,7 @@ async function readTogether(reads: Waiting[]) {
 }
 
 function flush() {
-  const reads = waiting.filter(read => !read.signal?.aborted)
+  const reads = waiting.filter((read) => !read.signal?.aborted)
   waiting = []
   if (reads.length === 1) return reads[0].settle(readAlone(reads[0].path, reads[0].signal))
   for (let at = 0; at < reads.length; at += WEB_BATCH_LIMIT) void readTogether(reads.slice(at, at + WEB_BATCH_LIMIT))
@@ -57,7 +59,7 @@ export function fetchJson(path: string, signal?: AbortSignal): Promise<JsonRespo
   return new Promise((resolve, reject) => {
     const abort = () => reject(signal!.reason)
     signal?.addEventListener('abort', abort, { once: true })
-    const settle: Waiting['settle'] = response => {
+    const settle: Waiting['settle'] = (response) => {
       signal?.removeEventListener('abort', abort)
       resolve(response)
     }

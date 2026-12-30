@@ -14,7 +14,16 @@ assert.equal(sessionSelectionKey({ sessionId: 'shared', provider: 'codex' }), 'c
 const tabs = renderToStaticMarkup(<TabBar tabs={sessions} activeId={sessionSelectionKey(personal)} onSelect={() => {}} onClose={() => {}} />)
 assert.equal((tabs.match(/brumby-active/g) ?? []).length, 1)
 assert.match(tabs, /title="Personal instance"[^>]* class="brumby-session-tab brumby-hover-control brumby-active"/)
-const dashboard = renderToStaticMarkup(<RunDashboard sessions={sessions} selectedSession={personal} messages={[]} loading={false}
-  providerLabel="all" scopeLabel={null} onSelectSession={() => {}} />)
+const dashboard = renderToStaticMarkup(
+  <RunDashboard
+    sessions={sessions}
+    selectedSession={personal}
+    messages={[]}
+    loading={false}
+    providerLabel="all"
+    scopeLabel={null}
+    onSelectSession={() => {}}
+  />,
+)
 assert.equal((dashboard.match(/brumby-selected/g) ?? []).length, 1, 'dashboard selection must distinguish matching native IDs in configured instances')
 console.log('Web session selection: configured-instance keys and single active tab/dashboard row passed')

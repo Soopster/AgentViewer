@@ -129,15 +129,11 @@ export default function RemoteAccessPopover({ open, onClose }: Props) {
   const countdown = state?.pairing ? formatCountdown(state.pairing.expiresAt, now) : null
   const pairingLive = countdown !== null
 
-  const endpoints = useMemo(() => state?.endpoints.filter(entry => entry.https) ?? [], [state])
+  const endpoints = useMemo(() => state?.endpoints.filter((entry) => entry.https) ?? [], [state])
   // The selection is by id, but it falls back through the server's default so
   // an interface disappearing (unplugged cable, VPN down) can't strand the QR.
   const selectedEndpoint = useMemo(
-    () =>
-      endpoints.find((entry) => entry.id === selectedId)
-      ?? endpoints.find((entry) => entry.id === state?.defaultId)
-      ?? endpoints[0]
-      ?? null,
+    () => endpoints.find((entry) => entry.id === selectedId) ?? endpoints.find((entry) => entry.id === state?.defaultId) ?? endpoints[0] ?? null,
     [endpoints, selectedId, state?.defaultId],
   )
 
@@ -149,15 +145,24 @@ export default function RemoteAccessPopover({ open, onClose }: Props) {
     }
     let cancelled = false
     QRCode.toDataURL(payload, { margin: 1, width: 220, color: { dark: '#dde3f5', light: '#00000000' } })
-      .then((url) => { if (!cancelled) setQrDataUrl(url) })
-      .catch(() => { if (!cancelled) setQrDataUrl(null) })
-    return () => { cancelled = true }
+      .then((url) => {
+        if (!cancelled) setQrDataUrl(url)
+      })
+      .catch(() => {
+        if (!cancelled) setQrDataUrl(null)
+      })
+    return () => {
+      cancelled = true
+    }
   }, [state, pairingLive, selectedEndpoint, forApp])
 
   useEffect(() => {
     if (!open) return
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') { event.preventDefault(); onClose() }
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        onClose()
+      }
     }
     document.addEventListener('keydown', onKeyDown)
     return () => document.removeEventListener('keydown', onKeyDown)
@@ -172,7 +177,11 @@ export default function RemoteAccessPopover({ open, onClose }: Props) {
       body: JSON.stringify(body),
     })
       .then(readJsonResponse)
-      .then((data) => { setState(data as RemoteAccessState); setJustChanged(true); setNow(Date.now()) })
+      .then((data) => {
+        setState(data as RemoteAccessState)
+        setJustChanged(true)
+        setNow(Date.now())
+      })
       .catch((err) => setError(err instanceof Error ? err.message : `Failed to ${body.action}`))
       .finally(() => setBusy(false))
   }, [])
@@ -236,12 +245,8 @@ export default function RemoteAccessPopover({ open, onClose }: Props) {
             <Smartphone size={18} />
           </div>
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontFamily: DISPLAY, fontSize: 15, fontWeight: 600, color: 'var(--text)' }}>
-              Remote access
-            </div>
-            <div style={{ fontFamily: MONO, fontSize: 11, color: 'var(--text-3)' }}>
-              Pair a phone over HTTPS — off by default
-            </div>
+            <div style={{ fontFamily: DISPLAY, fontSize: 15, fontWeight: 600, color: 'var(--text)' }}>Remote access</div>
+            <div style={{ fontFamily: MONO, fontSize: 11, color: 'var(--text-3)' }}>Pair a phone over HTTPS — off by default</div>
           </div>
           <button type="button" className="brumby-hover-control" onClick={onClose} title="Close" style={iconButtonStyle}>
             <X size={15} />
@@ -250,7 +255,17 @@ export default function RemoteAccessPopover({ open, onClose }: Props) {
 
         <div style={{ padding: 16, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 14 }}>
           {error ? (
-            <div style={{ fontFamily: SANS, fontSize: 12, color: 'var(--red)', background: 'color-mix(in srgb, var(--red) 12%, var(--surface-2))', border: '1px solid color-mix(in srgb, var(--red) 30%, var(--border))', borderRadius: 8, padding: '8px 10px' }}>
+            <div
+              style={{
+                fontFamily: SANS,
+                fontSize: 12,
+                color: 'var(--red)',
+                background: 'color-mix(in srgb, var(--red) 12%, var(--surface-2))',
+                border: '1px solid color-mix(in srgb, var(--red) 30%, var(--border))',
+                borderRadius: 8,
+                padding: '8px 10px',
+              }}
+            >
               {error}
             </div>
           ) : null}
@@ -261,9 +276,7 @@ export default function RemoteAccessPopover({ open, onClose }: Props) {
             <>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
                 <div>
-                  <div style={{ fontFamily: SANS, fontSize: 13, fontWeight: 600, color: 'var(--text)' }}>
-                    Allow remote access
-                  </div>
+                  <div style={{ fontFamily: SANS, fontSize: 13, fontWeight: 600, color: 'var(--text)' }}>Allow remote access</div>
                   <div style={{ fontFamily: SANS, fontSize: 11.5, color: 'var(--text-2)', marginTop: 2, lineHeight: 1.4 }}>
                     Lets a paired device on the same network view and drive sessions. Never enable this over an untrusted network.
                   </div>
@@ -304,7 +317,18 @@ export default function RemoteAccessPopover({ open, onClose }: Props) {
               </div>
 
               {justChanged ? (
-                <div style={{ fontFamily: SANS, fontSize: 11.5, color: 'var(--amber)', background: 'color-mix(in srgb, var(--amber) 12%, var(--surface-2))', border: '1px solid color-mix(in srgb, var(--amber) 30%, var(--border))', borderRadius: 8, padding: '8px 10px', lineHeight: 1.4 }}>
+                <div
+                  style={{
+                    fontFamily: SANS,
+                    fontSize: 11.5,
+                    color: 'var(--amber)',
+                    background: 'color-mix(in srgb, var(--amber) 12%, var(--surface-2))',
+                    border: '1px solid color-mix(in srgb, var(--amber) 30%, var(--border))',
+                    borderRadius: 8,
+                    padding: '8px 10px',
+                    lineHeight: 1.4,
+                  }}
+                >
                   Access settings updated. Remote devices require HTTPS.
                 </div>
               ) : null}
@@ -348,7 +372,12 @@ export default function RemoteAccessPopover({ open, onClose }: Props) {
                   ) : pairingLive && qrDataUrl ? (
                     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10, padding: '4px 0' }}>
                       <div role="radiogroup" aria-label="Open the code in" style={{ display: 'flex', gap: 6 }}>
-                        {([[false, 'Browser'], [true, 'Phone app']] as const).map(([app, label]) => (
+                        {(
+                          [
+                            [false, 'Browser'],
+                            [true, 'Phone app'],
+                          ] as const
+                        ).map(([app, label]) => (
                           <button
                             key={label}
                             type="button"
@@ -384,7 +413,18 @@ export default function RemoteAccessPopover({ open, onClose }: Props) {
                     </div>
                   ) : (
                     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10, padding: '10px 0' }}>
-                      <div style={{ width: 180, height: 180, borderRadius: 10, background: 'var(--surface-2)', border: '1px dashed var(--border-2)', display: 'grid', placeItems: 'center', padding: 16 }}>
+                      <div
+                        style={{
+                          width: 180,
+                          height: 180,
+                          borderRadius: 10,
+                          background: 'var(--surface-2)',
+                          border: '1px dashed var(--border-2)',
+                          display: 'grid',
+                          placeItems: 'center',
+                          padding: 16,
+                        }}
+                      >
                         <div style={{ fontFamily: SANS, fontSize: 11.5, color: 'var(--text-3)', textAlign: 'center', lineHeight: 1.5 }}>
                           {state.pairing ? 'Pairing code expired' : 'No pairing code'}
                           <br />
@@ -397,16 +437,9 @@ export default function RemoteAccessPopover({ open, onClose }: Props) {
                   {endpoints.length > 0 ? (
                     <div>
                       <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, marginBottom: 6 }}>
-                        <div style={{ fontFamily: SANS, fontSize: 12, fontWeight: 600, color: 'var(--text)' }}>
-                          Address
-                        </div>
+                        <div style={{ fontFamily: SANS, fontSize: 12, fontWeight: 600, color: 'var(--text)' }}>Address</div>
                         {endpoints.length > 1 ? (
-                          <button
-                            type="button"
-                            className="brumby-hover-control"
-                            onClick={() => setShowAllEndpoints((value) => !value)}
-                            style={linkButtonStyle}
-                          >
+                          <button type="button" className="brumby-hover-control" onClick={() => setShowAllEndpoints((value) => !value)} style={linkButtonStyle}>
                             {showAllEndpoints ? 'show fewer' : `+${endpoints.length - 1} other${endpoints.length > 2 ? 's' : ''}`}
                           </button>
                         ) : null}
@@ -427,22 +460,25 @@ export default function RemoteAccessPopover({ open, onClose }: Props) {
                             }}
                             style={{
                               ...endpointRowStyle,
-                              borderColor: entry.id === selectedEndpoint?.id
-                                ? 'color-mix(in srgb, var(--violet) 45%, var(--border))'
-                                : 'var(--border)',
+                              borderColor: entry.id === selectedEndpoint?.id ? 'color-mix(in srgb, var(--violet) 45%, var(--border))' : 'var(--border)',
                             }}
                           >
                             <div style={{ flex: 1, minWidth: 0, textAlign: 'left' }}>
-                              <div style={{ fontFamily: MONO, fontSize: 11.5, color: 'var(--text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                              <div
+                                style={{
+                                  fontFamily: MONO,
+                                  fontSize: 11.5,
+                                  color: 'var(--text)',
+                                  overflow: 'hidden',
+                                  textOverflow: 'ellipsis',
+                                  whiteSpace: 'nowrap',
+                                }}
+                              >
                                 {endpointOrigin(entry, state.port)}
                               </div>
-                              <div style={{ fontFamily: SANS, fontSize: 10.5, color: 'var(--text-3)' }}>
-                                {entry.label}
-                              </div>
+                              <div style={{ fontFamily: SANS, fontSize: 10.5, color: 'var(--text-3)' }}>{entry.label}</div>
                             </div>
-                            {entry.https ? (
-                              <span style={{ fontFamily: MONO, fontSize: 10, color: 'var(--green)' }}>HTTPS</span>
-                            ) : null}
+                            {entry.https ? <span style={{ fontFamily: MONO, fontSize: 10, color: 'var(--green)' }}>HTTPS</span> : null}
                           </button>
                         ))}
                       </div>
@@ -452,9 +488,7 @@ export default function RemoteAccessPopover({ open, onClose }: Props) {
                   {state.tailscale.available ? (
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
                       <div style={{ minWidth: 0 }}>
-                        <div style={{ fontFamily: SANS, fontSize: 12.5, fontWeight: 600, color: 'var(--text)' }}>
-                          Tailscale Serve
-                        </div>
+                        <div style={{ fontFamily: SANS, fontSize: 12.5, fontWeight: 600, color: 'var(--text)' }}>Tailscale Serve</div>
                         <div style={{ fontFamily: SANS, fontSize: 11, color: 'var(--text-2)', marginTop: 2, lineHeight: 1.4 }}>
                           {state.tailscale.running
                             ? 'Adds an HTTPS address your phone can reach off Wi-Fi. Pairing works the same way.'
@@ -502,9 +536,7 @@ export default function RemoteAccessPopover({ open, onClose }: Props) {
                       Paired devices{devices.length ? ` (${devices.length})` : ''}
                     </div>
                     {devices.length === 0 ? (
-                      <div style={{ fontFamily: SANS, fontSize: 11.5, color: 'var(--text-3)' }}>
-                        None yet — scan the code above from a phone.
-                      </div>
+                      <div style={{ fontFamily: SANS, fontSize: 11.5, color: 'var(--text-3)' }}>None yet — scan the code above from a phone.</div>
                     ) : (
                       <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                         {devices.map((device) => (
@@ -521,15 +553,22 @@ export default function RemoteAccessPopover({ open, onClose }: Props) {
                             }}
                           >
                             <div style={{ flex: 1, minWidth: 0 }}>
-                              <div style={{ fontFamily: SANS, fontSize: 12.5, color: 'var(--text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                              <div
+                                style={{
+                                  fontFamily: SANS,
+                                  fontSize: 12.5,
+                                  color: 'var(--text)',
+                                  overflow: 'hidden',
+                                  textOverflow: 'ellipsis',
+                                  whiteSpace: 'nowrap',
+                                }}
+                              >
                                 {device.label}
                                 {device.scope === 'read-only' ? (
                                   <span style={{ fontFamily: MONO, fontSize: 10, color: 'var(--text-3)', marginLeft: 6 }}>read-only</span>
                                 ) : null}
                               </div>
-                              <div style={{ fontFamily: MONO, fontSize: 10.5, color: 'var(--text-3)' }}>
-                                last seen {formatRelative(device.lastSeenAt)}
-                              </div>
+                              <div style={{ fontFamily: MONO, fontSize: 10.5, color: 'var(--text-3)' }}>last seen {formatRelative(device.lastSeenAt)}</div>
                             </div>
                             <button
                               type="button"

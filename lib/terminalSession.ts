@@ -22,10 +22,7 @@ import { hostedTerminalEnv } from './inheritedIdentityEnv.mjs'
 import { ConPtyProcess, PTY_SUPPORTED, resizePty, spawnPty } from './ptyBridge'
 
 /** Lifecycle events streamed to SSE clients alongside terminal output. */
-export type TerminalState =
-  | { state: 'running' }
-  | { state: 'exited'; code: number | null }
-  | { state: 'error'; message: string }
+export type TerminalState = { state: 'running' } | { state: 'exited'; code: number | null } | { state: 'error'; message: string }
 
 export type Subscriber = {
   push: (chunk: Uint8Array) => void
@@ -134,11 +131,7 @@ function notifyStatus(session: Session, event: TerminalState): void {
 }
 
 /** Opens, or joins, a PTY session and returns the wire state for the request. */
-export function openTerminalSession(
-  id: string,
-  cols: number,
-  rows: number,
-): TerminalState {
+export function openTerminalSession(id: string, cols: number, rows: number): TerminalState {
   const existing = sessions.get(id)
   if (existing) {
     if (existing.spawnError) return { state: 'error', message: existing.spawnError }
@@ -165,10 +158,7 @@ export function resizeTerminal(id: string, cols: number, rows: number): boolean 
 }
 
 /** Subscribes one SSE client to a session; replays buffered output immediately. */
-export function subscribeTerminal(
-  id: string,
-  sub: Subscriber,
-): { replay: Uint8Array[]; state: TerminalState } {
+export function subscribeTerminal(id: string, sub: Subscriber): { replay: Uint8Array[]; state: TerminalState } {
   let session = sessions.get(id)
   if (!session) session = spawnSession(id, 80, 24)
   if (session.killTimer) {

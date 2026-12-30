@@ -17,7 +17,9 @@ function PullRequestSurface({ services, theme, width, height, placement, registe
       onClose={close}
       onKeyHandlerReady={registerKeys}
       onDetach={detach}
-      onAskAgent={(prompt) => { composer?.insertText?.(prompt, 'PR question added to composer') }}
+      onAskAgent={(prompt) => {
+        composer?.insertText?.(prompt, 'PR question added to composer')
+      }}
       onSendDiffNoteToComposer={composer ? (prompt) => composer.appendDiffNote(prompt, 'PR diff comment added to composer') : undefined}
     />
   )

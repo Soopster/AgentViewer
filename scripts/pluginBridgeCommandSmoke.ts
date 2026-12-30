@@ -9,16 +9,27 @@ const target = { session: { provider: 'claude' as const, providerInstanceId: 'pe
 for (const renderer of ['web', 'tui'] as const) {
   const toggles: string[] = []
   let loads = 0
-  const host = createPluginCommandHost(renderer, [manifest], { bridges: async () => { loads++; return commands } })
+  const host = createPluginCommandHost(renderer, [manifest], {
+    bridges: async () => {
+      loads++
+      return commands
+    },
+  })
   const services = { 'bridge-routing': { channel: { toggle: () => toggles.push('channel') }, ide: { toggle: () => toggles.push('ide') } } }
   assert.equal(loads, 0)
-  await assert.rejects(host.run('toggle-channel-bridge-route', { target: { ...target, session: { ...target.session, provider: 'codex' } }, services }), /unavailable for this provider/)
+  await assert.rejects(
+    host.run('toggle-channel-bridge-route', { target: { ...target, session: { ...target.session, provider: 'codex' } }, services }),
+    /unavailable for this provider/,
+  )
   assert.equal(loads, 0, 'unsupported providers refuse before executable code loads')
   await host.run('toggle-channel-bridge-route', { target, services })
   await host.run('toggle-ide-bridge-route', { target, services })
   assert.deepEqual(toggles, ['channel', 'ide'])
   assert.equal(loads, 1)
-  await assert.rejects(host.run('toggle-ide-bridge-route', { target, services: { 'bridge-routing': { channel: services['bridge-routing'].channel } } }), /IDE bridge/)
+  await assert.rejects(
+    host.run('toggle-ide-bridge-route', { target, services: { 'bridge-routing': { channel: services['bridge-routing'].channel } } }),
+    /IDE bridge/,
+  )
   const abort = new AbortController()
   abort.abort()
   await assert.rejects(host.run('toggle-channel-bridge-route', { target, services, signal: abort.signal }), { name: 'AbortError' })

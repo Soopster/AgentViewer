@@ -71,9 +71,12 @@ export function documentArray<T extends object, H>(length: number, pieces: Piece
     if ('rows' in part) {
       for (let i = 0; i < part.count; i++) rows[part.start + i] = part.rows[i]!
     } else {
-      for (let i = 0; i < part.count; i++) Object.defineProperty(rows, part.start + i, {
-        enumerable: true, configurable: true, get: rowGetter(part.page, part.offset + i),
-      })
+      for (let i = 0; i < part.count; i++)
+        Object.defineProperty(rows, part.start + i, {
+          enumerable: true,
+          configurable: true,
+          get: rowGetter(part.page, part.offset + i),
+        })
     }
   }
   return rows

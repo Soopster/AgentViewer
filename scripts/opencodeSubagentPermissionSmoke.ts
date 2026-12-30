@@ -33,7 +33,8 @@ const response = await streamViewSessionTurn({
   signal: controller.signal,
   provider: 'opencode',
   body: {
-    message: 'Use the task tool to launch a general subagent whose only job is to run the bash command `echo hello-from-subagent` and report its output. Do not run bash yourself.',
+    message:
+      'Use the task tool to launch a general subagent whose only job is to run the bash command `echo hello-from-subagent` and report its output. Do not run bash yourself.',
     cwd: dir,
   },
 })
@@ -47,12 +48,12 @@ const decoder = new TextDecoder()
 const deadline = Date.now() + 150_000
 let ended = false
 while (Date.now() < deadline) {
-  const next = await Promise.race([
-    reader.read(),
-    new Promise<null>((resolve) => setTimeout(() => resolve(null), Math.max(0, deadline - Date.now()))),
-  ])
+  const next = await Promise.race([reader.read(), new Promise<null>((resolve) => setTimeout(() => resolve(null), Math.max(0, deadline - Date.now())))])
   if (!next) break
-  if (next.done) { ended = true; break }
+  if (next.done) {
+    ended = true
+    break
+  }
   raw += decoder.decode(next.value, { stream: true })
   const accepted = raw.match(/"sessionId":"(ses_[A-Za-z0-9]+)"/)
   if (accepted) chatSessionId = accepted[1]!
@@ -61,7 +62,11 @@ while (Date.now() < deadline) {
     if (ask) {
       answered = ask[1]!
       assert.notEqual(ask[2], chatSessionId, 'the ask came from the subagent, not the chat — otherwise this proves nothing')
-      await runViewSessionAction({ sessionId: chatSessionId, provider: 'opencode', body: { action: 'respondPermission', permissionId: answered, response: 'once' } })
+      await runViewSessionAction({
+        sessionId: chatSessionId,
+        provider: 'opencode',
+        body: { action: 'respondPermission', permissionId: answered, response: 'once' },
+      })
     }
   }
 }

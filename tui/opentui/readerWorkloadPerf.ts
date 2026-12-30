@@ -13,7 +13,7 @@ import { createTaskMessageMerge } from './app/slices/taskPanelMessages'
 import { RowHeightIndex } from './rowHeightIndex'
 
 const cards = formatTranscriptCards(buildThreadedMessages(buildInputPerfMessages('realistic', 10_000, 'reader-perf')))
-const tools = cards.filter(card => card.category === 'technical').slice(0, 3)
+const tools = cards.filter((card) => card.category === 'technical').slice(0, 3)
 assert.equal(tools.length, 3)
 const group = groupStreamToolCards(tools)[0]!
 assert.equal(groupStreamToolCards([...tools])[0], group)
@@ -26,7 +26,7 @@ assert.equal(groupStreamToolCards(tools.slice(0, 2))[0]!.label, '2 tool calls')
 
 const queries = ['s', 'se', 'ses', 'sess', 'sessi', 'sessio', 'session', 'session!', 'session', 'edit', '', 'tool']
 for (const query of queries) {
-  const expected = query ? cards.flatMap((card, i) => card.searchHaystackLower.includes(query) ? [i] : []) : []
+  const expected = query ? cards.flatMap((card, i) => (card.searchHaystackLower.includes(query) ? [i] : [])) : []
   assert.deepEqual(transcriptSearchMatches(cards, query), expected)
 }
 assert.deepEqual(transcriptSearchMatches(changed, 'unique tail'), [])
@@ -37,11 +37,16 @@ for (const clock of [true, false]) {
   assert.ok(full.size)
   for (let i = 0; i < cards.length; i += 23) {
     const end = Math.min(cards.length, i + 23)
-    const expected = new Map(cards.slice(i, end).filter(card => full.has(card.key)).map(card => [card.key, full.get(card.key)]))
+    const expected = new Map(
+      cards
+        .slice(i, end)
+        .filter((card) => full.has(card.key))
+        .map((card) => [card.key, full.get(card.key)]),
+    )
     assert.deepEqual(historicalTurnSummaries(cards, clock, 'auto', i, end), expected)
   }
 }
-const heights = new RowHeightIndex(cards.map(card => card.lines.length + 3))
+const heights = new RowHeightIndex(cards.map((card) => card.lines.length + 3))
 const track = { cards: heights, lead: 2, trail: 1, top: 0, viewport: 40 }
 for (const rows of [2, 40, 120]) {
   const initial = scrollMarkerTargets(cards, track, rows)
@@ -70,11 +75,13 @@ measure('Search open after expiry', () => {
   releaseTranscriptSearchCache()
   transcriptSearchMatches([...cards], 's')
 })
-measure('Search typing', () => { for (const query of queries) transcriptSearchMatches(cards, query) })
+measure('Search typing', () => {
+  for (const query of queries) transcriptSearchMatches(cards, query)
+})
 
 const variant = {}
 const project = (part: typeof cards) => part
-const history = cards.concat(cards.find(card => card.role === 'user')!)
+const history = cards.concat(cards.find((card) => card.role === 'user')!)
 measure('Search across 20 live updates', () => {
   for (let i = 0; i < 20; i++) {
     const tail = { ...tools[0]!, searchHaystackLower: i % 2 ? 'session' : 'pending' }
@@ -96,14 +103,14 @@ assert.ok(!resolveExpandedCardKeys(cards, 'conversation', true, empty, new Set([
 assert.ok(resolveExpandedCardKeys(cards, 'conversation', true, empty, empty).has(opened))
 assert.equal(resolveExpandedCardKeys(cards, 'conversation', true, empty, empty, true).size, 0)
 measure('100 cursor positions', () => {
-  for (let i = 0; i < 100; i++) promptNavigationState(cards, cards[i * 67 % cards.length]!.key, false)
+  for (let i = 0; i < 100; i++) promptNavigationState(cards, cards[(i * 67) % cards.length]!.key, false)
 })
 measure('Default expansion revisit', () => resolveExpandedCardKeys(cards, 'conversation', true, empty, empty))
 const merge = createTaskMessageMerge(messages)
 const live = { ...messages[0]!, uuid: 'unique-live' }
 for (const overlay of [[live], [messages[0]!], [{ ...messages[0]!, blocks: [] }], [live, live], []]) {
-  const ids = new Set(overlay.map(message => message.uuid))
-  assert.deepEqual(merge(overlay), [...overlay, ...messages.filter(message => !ids.has(message.uuid))])
+  const ids = new Set(overlay.map((message) => message.uuid))
+  assert.deepEqual(merge(overlay), [...overlay, ...messages.filter((message) => !ids.has(message.uuid))])
 }
 assert.equal(merge([]), messages)
 measure('Task overlay token update', () => merge([{ ...live }]))

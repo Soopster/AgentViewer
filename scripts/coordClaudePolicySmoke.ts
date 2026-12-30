@@ -19,18 +19,21 @@ assert.equal(watcher.effort, 'high')
 assert.deepEqual(watcher.sandbox?.filesystem?.denyWrite, ['**'])
 assert.ok(watcher.disallowedTools?.includes('Edit'))
 
-const executor = deriveProtocolClaudeAgentPolicy({
-  title: 'Implement runtime adapter',
-  prompt: 'Add the adapter.',
-  seat: 'executor',
-  paths: ['lib/runtime.ts'],
-  requestedModel: undefined,
-  requestedEffort: undefined,
-}, {
-  name: 'runtime-specialist',
-  skills: ['sdk-runtime'],
-  permissionMode: 'acceptEdits',
-})
+const executor = deriveProtocolClaudeAgentPolicy(
+  {
+    title: 'Implement runtime adapter',
+    prompt: 'Add the adapter.',
+    seat: 'executor',
+    paths: ['lib/runtime.ts'],
+    requestedModel: undefined,
+    requestedEffort: undefined,
+  },
+  {
+    name: 'runtime-specialist',
+    skills: ['sdk-runtime'],
+    permissionMode: 'acceptEdits',
+  },
+)
 assert.equal(executor.name, 'runtime-specialist')
 assert.deepEqual(executor.skills, ['sdk-runtime'])
 assert.equal(executor.permissionMode, 'acceptEdits')
@@ -39,28 +42,32 @@ assert.equal(executor.sandbox?.enabled, true)
 const playbook = parseRunPlaybook({
   name: 'claude-policy-smoke',
   budget: { maxTokens: 12_000, maxCostUsd: 2.5, maxDurationMinutes: 15 },
-  phases: [{
-    title: 'Build',
-    tasks: [{
-      title: 'Implement',
-      detail: 'Make the change',
-      claude: {
-        tools: ['Read', 'Edit'],
-        disallowedTools: ['Bash'],
-        skills: ['typescript'],
-        mcpServers: ['project-search', { docs: { type: 'http', url: 'https://example.test/mcp' } }],
-        criticalSystemReminder: 'Stay inside lib/**.',
-        initialPrompt: '/context',
-        maxTurns: 6,
-        background: false,
-        memory: 'project',
-        permissionMode: 'acceptEdits',
-        observer: 'policy-observer',
-        observerMessage: 'Report scope drift.',
-        sandbox: { enabled: true, filesystem: { allowWrite: ['lib/**'] } },
-      },
-    }],
-  }],
+  phases: [
+    {
+      title: 'Build',
+      tasks: [
+        {
+          title: 'Implement',
+          detail: 'Make the change',
+          claude: {
+            tools: ['Read', 'Edit'],
+            disallowedTools: ['Bash'],
+            skills: ['typescript'],
+            mcpServers: ['project-search', { docs: { type: 'http', url: 'https://example.test/mcp' } }],
+            criticalSystemReminder: 'Stay inside lib/**.',
+            initialPrompt: '/context',
+            maxTurns: 6,
+            background: false,
+            memory: 'project',
+            permissionMode: 'acceptEdits',
+            observer: 'policy-observer',
+            observerMessage: 'Report scope drift.',
+            sandbox: { enabled: true, filesystem: { allowWrite: ['lib/**'] } },
+          },
+        },
+      ],
+    },
+  ],
 })
 assert.equal(playbook.budget?.maxCostUsd, 2.5)
 assert.deepEqual(playbook.phases[0]?.tasks[0]?.claude?.tools, ['Read', 'Edit'])

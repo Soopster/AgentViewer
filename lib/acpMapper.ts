@@ -4,20 +4,8 @@ import { inlineImageBlock } from './imageContent'
 // shape, following the same pattern as claudeMapper.ts/codexMapper.ts:
 // raw event -> local helpers -> SessionMessage.
 import type { ActiveSessionMessage } from '@agentclientprotocol/sdk/unstable'
-import type {
-  ContentBlock as AcpContentBlock,
-  SessionUpdate,
-  ToolCallContent,
-} from '@agentclientprotocol/sdk/unstable'
-import type {
-  AgentProvider,
-  ApiMessage,
-  ContentBlock,
-  SessionMessage,
-  TextBlock,
-  ToolResultBlock,
-  ToolUseBlock,
-} from './types'
+import type { ContentBlock as AcpContentBlock, SessionUpdate, ToolCallContent } from '@agentclientprotocol/sdk/unstable'
+import type { AgentProvider, ApiMessage, ContentBlock, SessionMessage, TextBlock, ToolResultBlock, ToolUseBlock } from './types'
 import type { AcpBufferedMessage } from './acpClientPool'
 import type { AcpProvider } from './provider'
 import { recordRawFrame } from './rawFrames'
@@ -82,7 +70,7 @@ function toolUseMessage(update: Extract<SessionUpdate, { sessionUpdate: 'tool_ca
     type: 'tool_use',
     id: update.toolCallId,
     name: update.title,
-    input: (update.rawInput && typeof update.rawInput === 'object' ? update.rawInput as Record<string, unknown> : {}),
+    input: update.rawInput && typeof update.rawInput === 'object' ? (update.rawInput as Record<string, unknown>) : {},
   }
   return apiMessage('assistant', [block])
 }
@@ -104,11 +92,7 @@ function toolResultMessage(update: Extract<SessionUpdate, { sessionUpdate: 'tool
  * config/usage updates) — those surface elsewhere (future: session status),
  * not as chat-transcript entries.
  */
-export function mapAcpBufferedMessage(
-  sessionId: string,
-  provider: AcpProvider,
-  buffered: AcpBufferedMessage,
-): SessionMessage | null {
+export function mapAcpBufferedMessage(sessionId: string, provider: AcpProvider, buffered: AcpBufferedMessage): SessionMessage | null {
   const { message, index, receivedAt } = buffered
   const timestamp = new Date(receivedAt).toISOString()
   const uuid = syntheticUuid(sessionId, index)
@@ -174,11 +158,16 @@ export function createAcpUpdateMapper(sessionId: string, provider: AcpProvider) 
     if (update?.sessionUpdate === 'tool_call' && message) tools.set(update.toolCallId, message)
     if (update?.sessionUpdate === 'tool_call_update' && !message && started && (update.title || update.rawInput)) {
       const use = (started.message as ApiMessage).content[0] as ToolUseBlock
-      const next: SessionMessage = { ...started, message: apiMessage('assistant', [{
-        ...use,
-        name: update.title ?? use.name,
-        input: update.rawInput && typeof update.rawInput === 'object' ? update.rawInput as Record<string, unknown> : use.input,
-      }]) }
+      const next: SessionMessage = {
+        ...started,
+        message: apiMessage('assistant', [
+          {
+            ...use,
+            name: update.title ?? use.name,
+            input: update.rawInput && typeof update.rawInput === 'object' ? (update.rawInput as Record<string, unknown>) : use.input,
+          },
+        ]),
+      }
       tools.set(update.toolCallId, next)
       return { message: next, append: false }
     }
@@ -195,15 +184,12 @@ function joinBlocks(blocks: ContentBlock[], next: ContentBlock[]): ContentBlock[
   const last = blocks.at(-1)
   const first = next[0]
   if (last?.type === 'text' && first?.type === 'text') return [...blocks.slice(0, -1), textBlock(String(last.text) + String(first.text)), ...next.slice(1)]
-  if (last?.type === 'thinking' && first?.type === 'thinking') return [...blocks.slice(0, -1), { ...last, thinking: String(last.thinking) + String(first.thinking) }, ...next.slice(1)]
+  if (last?.type === 'thinking' && first?.type === 'thinking')
+    return [...blocks.slice(0, -1), { ...last, thinking: String(last.thinking) + String(first.thinking) }, ...next.slice(1)]
   return [...blocks, ...next]
 }
 
-export function mapAcpBufferedMessages(
-  sessionId: string,
-  provider: AcpProvider,
-  buffered: AcpBufferedMessage[],
-): SessionMessage[] {
+export function mapAcpBufferedMessages(sessionId: string, provider: AcpProvider, buffered: AcpBufferedMessage[]): SessionMessage[] {
   const map = createAcpUpdateMapper(sessionId, provider)
   const rows = new Map<string, SessionMessage>()
   for (const entry of buffered) {
@@ -211,9 +197,18 @@ export function mapAcpBufferedMessages(
     if (!mapped) continue
     const { message, append } = mapped
     const held = append ? rows.get(message.uuid) : undefined
-    rows.set(message.uuid, held
-      ? { ...held, message: { ...held.message, content: joinBlocks((held.message as ApiMessage).content as ContentBlock[], (message.message as ApiMessage).content as ContentBlock[]) } as ApiMessage }
-      : message)
+    rows.set(
+      message.uuid,
+      held
+        ? {
+            ...held,
+            message: {
+              ...held.message,
+              content: joinBlocks((held.message as ApiMessage).content as ContentBlock[], (message.message as ApiMessage).content as ContentBlock[]),
+            } as ApiMessage,
+          }
+        : message,
+    )
   }
   return [...rows.values()]
 }

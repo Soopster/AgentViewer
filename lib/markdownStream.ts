@@ -95,12 +95,16 @@ export function createMarkdownProjector(): (text: string) => MarkdownBlock[] {
   let settled: MarkdownBlock[] = []
   let settledLength = 0
   let whole = false
-  return next => {
+  return (next) => {
     if (next === text) return blocks
     const grew = text !== '' && next.startsWith(text)
     text = next
-    if (!grew) { settled = []; settledLength = 0; whole = false }
-    if (whole) return blocks = [{ raw: next, complete: false }]
+    if (!grew) {
+      settled = []
+      settledLength = 0
+      whole = false
+    }
+    if (whole) return (blocks = [{ raw: next, complete: false }])
     const tail = projectMarkdownBlocks(next.slice(settledLength))
     // One unfinished block for several lines of source may be a text that cannot be split.
     if (settled.length && tail.length === 1) {
@@ -110,12 +114,12 @@ export function createMarkdownProjector(): (text: string) => MarkdownBlock[] {
       settledLength = 0
       return blocks
     }
-    const finished = tail.slice(0, -2).map(block => ({ raw: ownCopy(block.raw), complete: true }))
+    const finished = tail.slice(0, -2).map((block) => ({ raw: ownCopy(block.raw), complete: true }))
     if (finished.length) {
       settled = [...settled, ...finished]
       // Counted from the end: blank lines before the first block belong to no block.
       settledLength = next.length - tail.slice(-2).reduce((total, block) => total + block.raw.length, 0)
     }
-    return blocks = [...settled, ...tail.slice(-2)]
+    return (blocks = [...settled, ...tail.slice(-2)])
   }
 }

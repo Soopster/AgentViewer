@@ -24,7 +24,13 @@ import { sessionKey, sessionDetailOwnerKeys } from '../sessionList'
 import { keepFiltered, touchMapEntry, pruneSessionCaches } from '../collections'
 import { readTuiSessionMetadataAsync } from '../../metadataWorkerClient'
 import { resolve } from 'node:path'
-import { CLAUDE_METADATA_REFRESH_MS, DEFAULT_METADATA_REFRESH_MS, CLAUDE_BACKGROUND_METADATA_REFRESH_MS, DEFAULT_BACKGROUND_METADATA_REFRESH_MS, METADATA_REQUEST_TIMEOUT_MS } from '../timing'
+import {
+  CLAUDE_METADATA_REFRESH_MS,
+  DEFAULT_METADATA_REFRESH_MS,
+  CLAUDE_BACKGROUND_METADATA_REFRESH_MS,
+  DEFAULT_BACKGROUND_METADATA_REFRESH_MS,
+  METADATA_REQUEST_TIMEOUT_MS,
+} from '../timing'
 import { readTuiSessionsAsync } from '../../sessionDetailWorkerClient'
 import { type ProviderSelection } from '../../../../lib/types'
 import { type LiveTurnBaseline, type PendingInboxEdit } from '../types'
@@ -65,13 +71,19 @@ export type RefreshSelectedSessionDetailContext = {
   densityRef: React.RefObject<TuiDensity>
   showToolCallsRef: React.RefObject<boolean>
   sessionDetailCacheRef: React.RefObject<TranscriptDetailCache>
-  navDetailSetAtRef: React.RefObject<{ key: string; at: number; } | null>
+  navDetailSetAtRef: React.RefObject<{ key: string; at: number } | null>
   setSessionDetail: React.Dispatch<React.SetStateAction<TuiSessionDetail | null>>
   setLoadingDetail: React.Dispatch<React.SetStateAction<boolean>>
   selectedSessionKeyRef: React.RefObject<string | null>
   setContextUsage: React.Dispatch<React.SetStateAction<ContextUsage | null>>
   setContextUsageStatus: React.Dispatch<React.SetStateAction<'idle' | 'loading' | 'unavailable' | 'ready'>>
-  refreshSessionMetadata: (session: Session, foreground?: boolean, detailSnapshot?: TuiSessionDetail, cachedDetailSnapshot?: TuiSessionDetail | null, includeContextUsage?: boolean) => void
+  refreshSessionMetadata: (
+    session: Session,
+    foreground?: boolean,
+    detailSnapshot?: TuiSessionDetail,
+    cachedDetailSnapshot?: TuiSessionDetail | null,
+    includeContextUsage?: boolean,
+  ) => void
   setError: React.Dispatch<React.SetStateAction<string | null>>
   refreshSelectedSessionDetail: (session: Session, foreground?: boolean) => Promise<void>
   detailRequestRef: React.RefObject<number>
@@ -90,15 +102,41 @@ export type RefreshSelectedSessionDetailContext = {
 
 export async function runRefreshSelectedSessionDetail(ctx: RefreshSelectedSessionDetailContext, session: Session, foreground?: boolean | undefined) {
   const {
-    sessionsByKeyRef, reattachedRunningKeyRef, runningSessionsRef, loadingDetailRef,
-    backgroundRefreshInFlightRef, liveTranscriptBaselineRef, awaitingPersistedTurnRef,
-    sessionDetailMtimeRef, foregroundLoadInFlightRef, pendingForegroundLoadRef, loader, densityRef,
-    showToolCallsRef, sessionDetailCacheRef, navDetailSetAtRef, setSessionDetail, setLoadingDetail,
-    selectedSessionKeyRef, setContextUsage, setContextUsageStatus, refreshSessionMetadata,
-    setError, refreshSelectedSessionDetail, detailRequestRef, openTabSessionsRef,
-    sessionContextUsageCacheRef, sessionMetadataFetchedAtRef, pendingLiveTextRef,
-    liveTranscriptStore, ownsComposerStream, setLiveTranscriptMessages, liveToolIndexesRef,
-    setComposerLiveText, setAwaitingPersistedTurn, sessionDetailRef,
+    sessionsByKeyRef,
+    reattachedRunningKeyRef,
+    runningSessionsRef,
+    loadingDetailRef,
+    backgroundRefreshInFlightRef,
+    liveTranscriptBaselineRef,
+    awaitingPersistedTurnRef,
+    sessionDetailMtimeRef,
+    foregroundLoadInFlightRef,
+    pendingForegroundLoadRef,
+    loader,
+    densityRef,
+    showToolCallsRef,
+    sessionDetailCacheRef,
+    navDetailSetAtRef,
+    setSessionDetail,
+    setLoadingDetail,
+    selectedSessionKeyRef,
+    setContextUsage,
+    setContextUsageStatus,
+    refreshSessionMetadata,
+    setError,
+    refreshSelectedSessionDetail,
+    detailRequestRef,
+    openTabSessionsRef,
+    sessionContextUsageCacheRef,
+    sessionMetadataFetchedAtRef,
+    pendingLiveTextRef,
+    liveTranscriptStore,
+    ownsComposerStream,
+    setLiveTranscriptMessages,
+    liveToolIndexesRef,
+    setComposerLiveText,
+    setAwaitingPersistedTurn,
+    sessionDetailRef,
   } = ctx
   if (foreground === undefined) foreground = true
   const cacheKeyForGuards = sessionKey(session)
@@ -106,19 +144,20 @@ export async function runRefreshSelectedSessionDetail(ctx: RefreshSelectedSessio
   // the latest sessions list (see sessionsByKeyRef) or the guards below
   // never fire and every poll/settle re-reads the full session file.
   const sessionLastModified = sessionTranscriptUpdatedAt(session, sessionsByKeyRef.current.get(cacheKeyForGuards))
-  const sessionIsRunning = reattachedRunningKeyRef.current === cacheKeyForGuards
-    || runningSessionsRef.current.some(running => sessionKey(running) === cacheKeyForGuards)
+  const sessionIsRunning =
+    reattachedRunningKeyRef.current === cacheKeyForGuards || runningSessionsRef.current.some((running) => sessionKey(running) === cacheKeyForGuards)
   if (!foreground && (loadingDetailRef.current || backgroundRefreshInFlightRef.current.has(cacheKeyForGuards))) return
   // A live baseline normally means an owned stream is rendering the turn, so
   // background polls pause. Reattached turns have no stream — the poll is the
   // only way their progress lands, so keep polling those.
   if (
-    !foreground
-    && liveTranscriptBaselineRef.current.has(cacheKeyForGuards)
-    && ownsComposerStream(cacheKeyForGuards)
-    && !awaitingPersistedTurnRef.current
-    && reattachedRunningKeyRef.current !== cacheKeyForGuards
-  ) return
+    !foreground &&
+    liveTranscriptBaselineRef.current.has(cacheKeyForGuards) &&
+    ownsComposerStream(cacheKeyForGuards) &&
+    !awaitingPersistedTurnRef.current &&
+    reattachedRunningKeyRef.current !== cacheKeyForGuards
+  )
+    return
 
   // Skip idle background polls when the provider hasn't changed since the
   // cached detail was populated — avoids re-reading and re-threading the
@@ -127,8 +166,7 @@ export async function runRefreshSelectedSessionDetail(ctx: RefreshSelectedSessio
   // refresh catches us up.
   if (!foreground && !sessionIsRunning && !awaitingPersistedTurnRef.current && typeof sessionLastModified === 'number') {
     const recordedMtime = sessionDetailMtimeRef.current.get(cacheKeyForGuards)
-    if (recordedMtime != null && recordedMtime >= sessionLastModified
-      && loader.hasCurrentParsers(sessionDetailCacheRef.current.get(cacheKeyForGuards))) return
+    if (recordedMtime != null && recordedMtime >= sessionLastModified && loader.hasCurrentParsers(sessionDetailCacheRef.current.get(cacheKeyForGuards))) return
   }
   // Cache-first for foreground loads — show the last-known detail immediately
   // rather than flashing a spinner while disk IO / JSON parsing runs. A
@@ -143,12 +181,15 @@ export async function runRefreshSelectedSessionDetail(ctx: RefreshSelectedSessio
     }
     const cached = sessionDetailCacheRef.current.get(cacheKeyForGuards)
     const recordedMtime = sessionDetailMtimeRef.current.get(cacheKeyForGuards)
-    const fresh = cached && typeof sessionLastModified === 'number'
-      && recordedMtime != null && recordedMtime >= sessionLastModified
-      && loader.hasCurrentParsers(cached)
-      && !awaitingPersistedTurnRef.current
-      && !liveTranscriptBaselineRef.current.has(cacheKeyForGuards)
-      && !sessionIsRunning
+    const fresh =
+      cached &&
+      typeof sessionLastModified === 'number' &&
+      recordedMtime != null &&
+      recordedMtime >= sessionLastModified &&
+      loader.hasCurrentParsers(cached) &&
+      !awaitingPersistedTurnRef.current &&
+      !liveTranscriptBaselineRef.current.has(cacheKeyForGuards) &&
+      !sessionIsRunning
     // Only reads need the worker queue. A fresh tab can take ownership of
     // the display while the old read finishes filling its own cache.
     if (foregroundLoadInFlightRef.current && !fresh) {
@@ -165,9 +206,16 @@ export async function runRefreshSelectedSessionDetail(ctx: RefreshSelectedSessio
       navDetailSetAtRef.current = { key: cacheKeyForGuards, at: performance.now() }
       // A detail built from this same transcript (a remount of the workspace showing it, with a
       // model patched in since) is kept: replacing it re-rendered the root and undid the patch.
-      setSessionDetail((prev) => prev && prev !== cached && rawDocument(prev) === rawDocument(cached)
-        && threadDocument(prev) === threadDocument(cached) && prev.transcriptCards === cached.transcriptCards
-        && prev.info?.sessionId === cached.info?.sessionId ? prev : cached)
+      setSessionDetail((prev) =>
+        prev &&
+        prev !== cached &&
+        rawDocument(prev) === rawDocument(cached) &&
+        threadDocument(prev) === threadDocument(cached) &&
+        prev.transcriptCards === cached.transcriptCards &&
+        prev.info?.sessionId === cached.info?.sessionId
+          ? prev
+          : cached,
+      )
       setLoadingDetail(false)
       // A window that read this session first leaves its usage here too.
       if (cached.contextUsage && cacheKeyForGuards === selectedSessionKeyRef.current) {
@@ -180,7 +228,7 @@ export async function runRefreshSelectedSessionDetail(ctx: RefreshSelectedSessio
         }, 0)
       }
       if (fresh) {
-        setError((current) => current?.startsWith('Failed to load session detail') ? null : current)
+        setError((current) => (current?.startsWith('Failed to load session detail') ? null : current))
         return
       }
     } else {
@@ -196,7 +244,7 @@ export async function runRefreshSelectedSessionDetail(ctx: RefreshSelectedSessio
   // cached, which read as the TUI getting progressively slower.
   const requestId = ++detailRequestRef.current
   if (!foreground) backgroundRefreshInFlightRef.current.add(cacheKeyForGuards)
-  setError((current) => current?.startsWith('Failed to load session detail') ? null : current)
+  setError((current) => (current?.startsWith('Failed to load session detail') ? null : current))
 
   try {
     const readStartedAt = performance.now()
@@ -212,20 +260,14 @@ export async function runRefreshSelectedSessionDetail(ctx: RefreshSelectedSessio
     }
     const cacheKey = sessionKey(session)
     sessionDetailOwnerKeys.set(detail, cacheKey)
-    const pinnedKeys = new Set([
-      ...openTabSessionsRef.current.map((openSession) => sessionKey(openSession)),
-      selectedSessionKeyRef.current,
-    ].filter((key): key is string => Boolean(key)))
+    const pinnedKeys = new Set(
+      [...openTabSessionsRef.current.map((openSession) => sessionKey(openSession)), selectedSessionKeyRef.current].filter((key): key is string => Boolean(key)),
+    )
     touchMapEntry(sessionDetailCacheRef.current, cacheKey, detail)
     if (detail.contextUsage) {
       touchMapEntry(sessionContextUsageCacheRef.current, cacheKey, detail.contextUsage)
     }
-    pruneSessionCaches(
-      sessionDetailCacheRef.current,
-      sessionContextUsageCacheRef.current,
-      sessionMetadataFetchedAtRef.current,
-      pinnedKeys,
-    )
+    pruneSessionCaches(sessionDetailCacheRef.current, sessionContextUsageCacheRef.current, sessionMetadataFetchedAtRef.current, pinnedKeys)
     // Still scrubbing — a newer settle queued while this read ran. Cache
     // only (above); the chained call in `finally` opens the latest target,
     // so fly-by sessions never pay a transcript mount.
@@ -236,20 +278,22 @@ export async function runRefreshSelectedSessionDetail(ctx: RefreshSelectedSessio
     if (liveBaseline) {
       const progress = rawDocument(detail).progress(liveBaseline.count)
       const persistedTurnArrived =
-        progress.summary.count > liveBaseline.count
-        || progress.summary.lastFingerprint !== liveBaseline.lastFingerprint
-        || progress.summary.sequenceFingerprint !== liveBaseline.sequenceFingerprint
+        progress.summary.count > liveBaseline.count ||
+        progress.summary.lastFingerprint !== liveBaseline.lastFingerprint ||
+        progress.summary.sequenceFingerprint !== liveBaseline.sequenceFingerprint
       if (persistedTurnArrived) {
-        const liveAssistantVisible = Boolean(pendingLiveTextRef.current.trim())
-          || hasLiveAssistantMessage(liveTranscriptStore.latest(), cacheKeyForGuards)
+        const liveAssistantVisible = Boolean(pendingLiveTextRef.current.trim()) || hasLiveAssistantMessage(liveTranscriptStore.latest(), cacheKeyForGuards)
         // Applied in the commit below, with the detail that replaces
         // it: dropping the live overlay as an urgent update committed a frame
         // before the persisted rows, and the reply blinked out between them.
-        const turnLanded = (awaitingPersistedTurnRef.current ? progress.settled : progress.assistant)
-          && (liveBaseline.interrupted || !awaitingPersistedTurnRef.current || liveReplySaved(
-            liveTranscriptStore.latest().filter((message) => liveMessageSessionKey(message) === cacheKeyForGuards),
-            getComposerHistoryIndex(detail, liveBaseline.count),
-          ))
+        const turnLanded =
+          (awaitingPersistedTurnRef.current ? progress.settled : progress.assistant) &&
+          (liveBaseline.interrupted ||
+            !awaitingPersistedTurnRef.current ||
+            liveReplySaved(
+              liveTranscriptStore.latest().filter((message) => liveMessageSessionKey(message) === cacheKeyForGuards),
+              getComposerHistoryIndex(detail, liveBaseline.count),
+            ))
         // While this client still streams the turn, a read can only ever be
         // ahead of the prompt, never past the reply: Codex persists the user
         // row at turn start, and finalizing on it dropped the baseline and
@@ -258,15 +302,16 @@ export async function runRefreshSelectedSessionDetail(ctx: RefreshSelectedSessio
         const streamStillOwned = ownsComposerStream(cacheKeyForGuards)
         // Until then the live rows stay, and a saved row hides its own echo as it is drawn
         // (visibleComposerMessages), so a prompt steered into the turn is not dropped with the first.
-        reconcileLiveOverlay = streamStillOwned || (liveAssistantVisible && !turnLanded)
-          ? null
-          : () => {
-              liveTranscriptBaselineRef.current.delete(cacheKeyForGuards)
-              setLiveTranscriptMessages((prev) => keepFiltered(prev, (message) => liveMessageSessionKey(message) !== cacheKeyForGuards))
-              liveToolIndexesRef.current.clear()
-              setComposerLiveText('')
-              setAwaitingPersistedTurn(false)
-            }
+        reconcileLiveOverlay =
+          streamStillOwned || (liveAssistantVisible && !turnLanded)
+            ? null
+            : () => {
+                liveTranscriptBaselineRef.current.delete(cacheKeyForGuards)
+                setLiveTranscriptMessages((prev) => keepFiltered(prev, (message) => liveMessageSessionKey(message) !== cacheKeyForGuards))
+                liveToolIndexesRef.current.clear()
+                setComposerLiveText('')
+                setAwaitingPersistedTurn(false)
+              }
       }
     }
     // One commit: updates made together are rendered together.
@@ -277,12 +322,13 @@ export async function runRefreshSelectedSessionDetail(ctx: RefreshSelectedSessio
       // parent's, so content alone called the fork "unchanged" and left the
       // parent on screen. An untagged detail (a local edit of one) re-sets
       // once, which is the safe direction.
-      const unchanged = displayedDetail !== null
-        && sessionDetailOwnerKeys.get(displayedDetail) === cacheKey
-        && threadDocument(displayedDetail) === threadDocument(detail)
-        && rawDocument(displayedDetail).sameMessages(rawDocument(detail))
-        && displayedDetail.info?.currentModel === detail.info?.currentModel
-        && displayedDetail.info?.customTitle === detail.info?.customTitle
+      const unchanged =
+        displayedDetail !== null &&
+        sessionDetailOwnerKeys.get(displayedDetail) === cacheKey &&
+        threadDocument(displayedDetail) === threadDocument(detail) &&
+        rawDocument(displayedDetail).sameMessages(rawDocument(detail)) &&
+        displayedDetail.info?.currentModel === detail.info?.currentModel &&
+        displayedDetail.info?.customTitle === detail.info?.customTitle
       navDetailSetAtRef.current = { key: cacheKeyForGuards, at: performance.now() }
       if (unchanged) {
         // Keep the displayed and cached identities aligned so cache-first
@@ -344,52 +390,62 @@ export type RefreshSessionMetadataContext = {
   setSessionDetail: React.Dispatch<React.SetStateAction<TuiSessionDetail | null>>
 }
 
-export function runRefreshSessionMetadata(ctx: RefreshSessionMetadataContext, session: Session, foreground?: boolean | undefined, detailSnapshot?: TuiSessionDetail, cachedDetailSnapshot?: TuiSessionDetail | null, includeContextUsage?: boolean) {
+export function runRefreshSessionMetadata(
+  ctx: RefreshSessionMetadataContext,
+  session: Session,
+  foreground?: boolean | undefined,
+  detailSnapshot?: TuiSessionDetail,
+  cachedDetailSnapshot?: TuiSessionDetail | null,
+  includeContextUsage?: boolean,
+) {
   const {
-    selectedSessionKeyRef, runningSessionsRef, tabsEnabledRef, openTabSessionsRef,
-    composerTargetSessionRef, sessionContextUsageCacheRef, sessionMetadataFetchedAtRef,
-    sessionDetailCacheRef, sessionMetadataInFlightRef, setContextUsageStatus,
-    setTuiReportedModelByKey, setContextUsage, setSessionDetail,
+    selectedSessionKeyRef,
+    runningSessionsRef,
+    tabsEnabledRef,
+    openTabSessionsRef,
+    composerTargetSessionRef,
+    sessionContextUsageCacheRef,
+    sessionMetadataFetchedAtRef,
+    sessionDetailCacheRef,
+    sessionMetadataInFlightRef,
+    setContextUsageStatus,
+    setTuiReportedModelByKey,
+    setContextUsage,
+    setSessionDetail,
   } = ctx
   if (foreground === undefined) foreground = false
   if (includeContextUsage === undefined) includeContextUsage = true
   const cacheKey = sessionKey(session)
   const isSelectedTab = cacheKey === selectedSessionKeyRef.current
-  const isRunningSession = runningSessionsRef.current.some((running) =>
-    running.sessionId === session.sessionId && running.provider === (session.provider ?? 'claude'),
+  const isRunningSession = runningSessionsRef.current.some(
+    (running) => running.sessionId === session.sessionId && running.provider === (session.provider ?? 'claude'),
   )
 
   if (session.provider === 'claude') {
-    const isPreviewingSession = tabsEnabledRef.current
-      && !openTabSessionsRef.current.some((openSession) => sessionKey(openSession) === cacheKey)
+    const isPreviewingSession = tabsEnabledRef.current && !openTabSessionsRef.current.some((openSession) => sessionKey(openSession) === cacheKey)
     const activeComposerTarget = composerTargetSessionRef.current
     const isComposerTarget = Boolean(activeComposerTarget && sessionKey(activeComposerTarget) === cacheKey)
     if (isPreviewingSession && !isComposerTarget) return
 
-    if (
-      includeContextUsage
-      && !isRunningSession
-      && sessionContextUsageCacheRef.current.get(cacheKey)
-    ) return
+    if (includeContextUsage && !isRunningSession && sessionContextUsageCacheRef.current.get(cacheKey)) return
   }
 
   const metadataTtl = isSelectedTab
-    ? (session.provider === 'claude' ? CLAUDE_METADATA_REFRESH_MS : DEFAULT_METADATA_REFRESH_MS)
-    : (session.provider === 'claude' ? CLAUDE_BACKGROUND_METADATA_REFRESH_MS : DEFAULT_BACKGROUND_METADATA_REFRESH_MS)
+    ? session.provider === 'claude'
+      ? CLAUDE_METADATA_REFRESH_MS
+      : DEFAULT_METADATA_REFRESH_MS
+    : session.provider === 'claude'
+      ? CLAUDE_BACKGROUND_METADATA_REFRESH_MS
+      : DEFAULT_BACKGROUND_METADATA_REFRESH_MS
   const lastMetadataFetch = sessionMetadataFetchedAtRef.current.get(cacheKey) ?? 0
   const hasCachedModel = Boolean(
-    cachedDetailSnapshot?.info?.currentModel
-    || detailSnapshot?.info?.currentModel
-    || sessionDetailCacheRef.current.get(cacheKey)?.info?.currentModel
+    cachedDetailSnapshot?.info?.currentModel || detailSnapshot?.info?.currentModel || sessionDetailCacheRef.current.get(cacheKey)?.info?.currentModel,
   )
-  const hasCachedMetadata = hasCachedModel || (
-    includeContextUsage && Boolean(sessionContextUsageCacheRef.current.get(cacheKey))
-  )
+  const hasCachedMetadata = hasCachedModel || (includeContextUsage && Boolean(sessionContextUsageCacheRef.current.get(cacheKey)))
   const metadataIsFresh = lastMetadataFetch > 0 && Date.now() - lastMetadataFetch < metadataTtl
-  const shouldFetchMetadata = !sessionMetadataInFlightRef.current.has(cacheKey) && (
-    !hasCachedMetadata && !metadataIsFresh
-    || hasCachedMetadata && Date.now() - lastMetadataFetch >= metadataTtl
-  )
+  const shouldFetchMetadata =
+    !sessionMetadataInFlightRef.current.has(cacheKey) &&
+    ((!hasCachedMetadata && !metadataIsFresh) || (hasCachedMetadata && Date.now() - lastMetadataFetch >= metadataTtl))
   if (!shouldFetchMetadata) return
 
   sessionMetadataInFlightRef.current.add(cacheKey)
@@ -408,24 +464,18 @@ export function runRefreshSessionMetadata(ctx: RefreshSessionMetadataContext, se
       // A single global request id made the newer request discard the older
       // session's valid result, leaving that composer's chip on "loading".
       const isStillSelectedTab = cacheKey === selectedSessionKeyRef.current
-      const pinnedKeys = new Set([
-        ...openTabSessionsRef.current.map((openSession) => sessionKey(openSession)),
-        selectedSessionKeyRef.current,
-      ].filter((key): key is string => Boolean(key)))
+      const pinnedKeys = new Set(
+        [...openTabSessionsRef.current.map((openSession) => sessionKey(openSession)), selectedSessionKeyRef.current].filter((key): key is string =>
+          Boolean(key),
+        ),
+      )
       touchMapEntry(sessionMetadataFetchedAtRef.current, cacheKey, Date.now())
       const reportedModel = metadata?.currentModel ?? null
-      setTuiReportedModelByKey((prev) => (
-        Object.prototype.hasOwnProperty.call(prev, cacheKey) && prev[cacheKey] === reportedModel
-          ? prev
-          : { ...prev, [cacheKey]: reportedModel }
-      ))
+      setTuiReportedModelByKey((prev) =>
+        Object.prototype.hasOwnProperty.call(prev, cacheKey) && prev[cacheKey] === reportedModel ? prev : { ...prev, [cacheKey]: reportedModel },
+      )
       if (!metadata) {
-        pruneSessionCaches(
-          sessionDetailCacheRef.current,
-          sessionContextUsageCacheRef.current,
-          sessionMetadataFetchedAtRef.current,
-          pinnedKeys,
-        )
+        pruneSessionCaches(sessionDetailCacheRef.current, sessionContextUsageCacheRef.current, sessionMetadataFetchedAtRef.current, pinnedKeys)
         if (includeContextUsage && foreground && isStillSelectedTab) {
           setContextUsageStatus('unavailable')
         }
@@ -443,10 +493,7 @@ export function runRefreshSessionMetadata(ctx: RefreshSessionMetadataContext, se
         if (currentModel) {
           setSessionDetail((prev) => {
             if (!prev) return prev
-            if (
-              prev.info?.sessionId
-              && prev.info.sessionId !== session.sessionId
-            ) {
+            if (prev.info?.sessionId && prev.info.sessionId !== session.sessionId) {
               return prev
             }
             if (!prev.info) return prev
@@ -470,23 +517,16 @@ export function runRefreshSessionMetadata(ctx: RefreshSessionMetadataContext, se
             })
           }
         }
-        pruneSessionCaches(
-          sessionDetailCacheRef.current,
-          sessionContextUsageCacheRef.current,
-          sessionMetadataFetchedAtRef.current,
-          pinnedKeys,
-        )
+        pruneSessionCaches(sessionDetailCacheRef.current, sessionContextUsageCacheRef.current, sessionMetadataFetchedAtRef.current, pinnedKeys)
         if (includeContextUsage && !metadata.contextUsage && isStillSelectedTab) {
           setContextUsageStatus('unavailable')
         }
       }
     })
     .catch(() => {
-      setTuiReportedModelByKey((prev) => (
-        Object.prototype.hasOwnProperty.call(prev, cacheKey) && prev[cacheKey] === null
-          ? prev
-          : { ...prev, [cacheKey]: null }
-      ))
+      setTuiReportedModelByKey((prev) =>
+        Object.prototype.hasOwnProperty.call(prev, cacheKey) && prev[cacheKey] === null ? prev : { ...prev, [cacheKey]: null },
+      )
       if (includeContextUsage && foreground && cacheKey === selectedSessionKeyRef.current) {
         setContextUsageStatus('unavailable')
       }
@@ -513,11 +553,27 @@ export type RefreshSessionsContext = {
   runningSessionsRef: React.RefObject<RunningSessionRef[]>
 }
 
-export async function runRefreshSessions(ctx: RefreshSessionsContext, nextProvider: ProviderSelection, preserveSelection?: boolean | undefined, foreground?: boolean, poll = false) {
+export async function runRefreshSessions(
+  ctx: RefreshSessionsContext,
+  nextProvider: ProviderSelection,
+  preserveSelection?: boolean | undefined,
+  foreground?: boolean,
+  poll = false,
+) {
   const {
-    sessionRequestRef, setLoadingSessions, providerSwitchRef, setError,
-    providerInstanceIdRef, pendingInboxEditsRef, selectedSessionKeyRef, sessionsRef, setSessions,
-    setSelectedSessionKey, openTabSessionsRef, otherSpaceProvidersRef, runningSessionsRef,
+    sessionRequestRef,
+    setLoadingSessions,
+    providerSwitchRef,
+    setError,
+    providerInstanceIdRef,
+    pendingInboxEditsRef,
+    selectedSessionKeyRef,
+    sessionsRef,
+    setSessions,
+    setSelectedSessionKey,
+    openTabSessionsRef,
+    otherSpaceProvidersRef,
+    runningSessionsRef,
   } = ctx
   if (preserveSelection === undefined) preserveSelection = true
   if (foreground === undefined) foreground = true
@@ -528,12 +584,12 @@ export async function runRefreshSessions(ctx: RefreshSessionsContext, nextProvid
   try {
     const ownSessions = await readTuiSessionsAsync(nextProvider, providerInstanceIdRef.current ?? undefined, false, poll)
     // A Space lists only its own provider's sessions; another Space's pinned and running ones live elsewhere.
-    const otherProviders = nextProvider === 'all' ? [] : otherSpaceProvidersRef.current.filter(other => other !== nextProvider && other !== 'all')
+    const otherProviders = nextProvider === 'all' ? [] : otherSpaceProvidersRef.current.filter((other) => other !== nextProvider && other !== 'all')
     const lifted: Session[] = []
     if (otherProviders.length) {
-      const runningKeys = new Set(runningSessionsRef.current.map(ref => sessionKey(ref)))
+      const runningKeys = new Set(runningSessionsRef.current.map((ref) => sessionKey(ref)))
       const own = new Set(ownSessions.map(sessionKey))
-      const lists = await Promise.all(otherProviders.map(other => readTuiSessionsAsync(other, undefined, false, poll).catch(() => [] as Session[])))
+      const lists = await Promise.all(otherProviders.map((other) => readTuiSessionsAsync(other, undefined, false, poll).catch(() => [] as Session[])))
       for (const session of lists.flat()) {
         const key = sessionKey(session)
         if (!own.has(key) && (session.inbox?.pinnedAt !== undefined || runningKeys.has(key))) lifted.push(session)
@@ -546,21 +602,18 @@ export async function runRefreshSessions(ctx: RefreshSessionsContext, nextProvid
     // usually bail out from the state setters below, but the update
     // itself still walks the root and can collide with a held sidebar key.
     const currentSelectedKey = selectedSessionKeyRef.current
-    const selectionStillValid = currentSelectedKey === null
-      ? nextSessions.length === 0
-      : nextSessions.some((session) => sessionKey(session) === currentSelectedKey)
+    const selectionStillValid =
+      currentSelectedKey === null ? nextSessions.length === 0 : nextSessions.some((session) => sessionKey(session) === currentSelectedKey)
     if (!foreground && sessionsShallowEqual(sessionsRef.current, nextSessions) && selectionStillValid) return
     {
-      setSessions((prev) => sessionsShallowEqual(prev, nextSessions) ? prev : nextSessions)
+      setSessions((prev) => (sessionsShallowEqual(prev, nextSessions) ? prev : nextSessions))
       setSelectedSessionKey((current) => {
         // Draft sessions (pending provider sessions after N, or any session that's
         // been opened as a tab but not yet materialised server-side) live
         // in openTabSessions, not `sessions`. If we clobber a draft
         // selection here, pressing N silently lands the user on the first
         // server session instead of the new welcome tab.
-        const isDraftTab = (key: string | null) => Boolean(
-          key && openTabSessionsRef.current.some((tab) => sessionKey(tab) === key)
-        )
+        const isDraftTab = (key: string | null) => Boolean(key && openTabSessionsRef.current.some((tab) => sessionKey(tab) === key))
         if (nextSessions.length === 0) {
           return isDraftTab(current) ? current : null
         }
@@ -596,10 +649,19 @@ export type ReconcileSelectedRunningRegistryContext = {
   sessionsByKeyRef: React.RefObject<Map<string, Session>>
 }
 
-export function runReconcileSelectedRunningRegistry(ctx: ReconcileSelectedRunningRegistryContext, runningByKey: Map<string, RunningRegistryEntry>, ownedKey: string | null) {
+export function runReconcileSelectedRunningRegistry(
+  ctx: ReconcileSelectedRunningRegistryContext,
+  runningByKey: Map<string, RunningRegistryEntry>,
+  ownedKey: string | null,
+) {
   const {
-    selectedSessionKeyRef, ownsComposerStream, awaitingPersistedTurnRef, reattachedRunningKeyRef,
-    setReattachedRunning, setPendingPermissions, sessionsByKeyRef,
+    selectedSessionKeyRef,
+    ownsComposerStream,
+    awaitingPersistedTurnRef,
+    reattachedRunningKeyRef,
+    setReattachedRunning,
+    setPendingPermissions,
+    sessionsByKeyRef,
   } = ctx
   const selectedKey = selectedSessionKeyRef.current
   const selectedEntry = selectedKey ? runningByKey.get(selectedKey) : undefined
@@ -611,12 +673,13 @@ export function runReconcileSelectedRunningRegistry(ctx: ReconcileSelectedRunnin
   if (selectedEntry) {
     // While idle for this session, the registry is authoritative for every
     // provider's still-answerable approvals/questions, not only Claude's.
-    const permissionPayloads = selectedEntry.pendingPermissions.length > 0
-      ? selectedEntry.pendingPermissions
-      : selectedEntry.pendingPrompts.map((data) => ({
-          type: 'claude_permission',
-          event: { type: 'permission.requested', data },
-        }))
+    const permissionPayloads =
+      selectedEntry.pendingPermissions.length > 0
+        ? selectedEntry.pendingPermissions
+        : selectedEntry.pendingPrompts.map((data) => ({
+            type: 'claude_permission',
+            event: { type: 'permission.requested', data },
+          }))
     const prompts = extractPendingPermissions(permissionPayloads, selectedEntry)
     setPendingPermissions((prev) => {
       const others = prev.filter((p) => !(p.provider === selectedEntry.provider && p.sessionId === selectedEntry.sessionId))
@@ -655,9 +718,19 @@ export type PersistReaderStateContext = {
 
 export function runPersistReaderState(ctx: PersistReaderStateContext) {
   const {
-    readerStateWriteTimeoutRef, selectedSessionKey, restoredReaderState, readTranscriptCursorKey,
-    followTail, expandedKeysRevisionRef, collapsedKeysRevisionRef, readerStatePersistSignatureRef,
-    transcriptCards, expandedCardKeys, collapsedCardKeys, workspaceId, setError,
+    readerStateWriteTimeoutRef,
+    selectedSessionKey,
+    restoredReaderState,
+    readTranscriptCursorKey,
+    followTail,
+    expandedKeysRevisionRef,
+    collapsedKeysRevisionRef,
+    readerStatePersistSignatureRef,
+    transcriptCards,
+    expandedCardKeys,
+    collapsedCardKeys,
+    workspaceId,
+    setError,
   } = ctx
   if (readerStateWriteTimeoutRef.current) {
     clearTimeout(readerStateWriteTimeoutRef.current)
@@ -686,7 +759,7 @@ export function runPersistReaderState(ctx: PersistReaderStateContext) {
     const validKeys = new Set(needsKeys ? transcriptCards.map((card) => card.key) : [])
     const persistState: TuiSessionReaderState = {
       followTail,
-      cursorKey: followTail ? null : (transcriptCursorKey && validKeys.has(transcriptCursorKey) ? transcriptCursorKey : null),
+      cursorKey: followTail ? null : transcriptCursorKey && validKeys.has(transcriptCursorKey) ? transcriptCursorKey : null,
       topKey: null,
       expandedKeys: [...expandedCardKeys].filter((key) => validKeys.has(key)),
       collapsedKeys: [...collapsedCardKeys].filter((key) => validKeys.has(key)),
@@ -715,11 +788,21 @@ export type StartFreshSessionContext = {
 
 export async function runStartFreshSession(ctx: StartFreshSessionContext, targetProvider: AgentProvider, cwd: string, scratch = false) {
   const {
-    setWorkspaceHasSession, setWorkspaceLaunched, newSessionBusy, setNewSessionBusy,
-    selectedSession, provider, providerInstances, providerInstanceId, openCreatedSession,
-    setNewSessionModalOpen, showNotice, setError,
+    setWorkspaceHasSession,
+    setWorkspaceLaunched,
+    newSessionBusy,
+    setNewSessionBusy,
+    selectedSession,
+    provider,
+    providerInstances,
+    providerInstanceId,
+    openCreatedSession,
+    setNewSessionModalOpen,
+    showNotice,
+    setError,
   } = ctx
-  setWorkspaceHasSession(true); setWorkspaceLaunched(true)
+  setWorkspaceHasSession(true)
+  setWorkspaceLaunched(true)
   if (newSessionBusy) return
   setNewSessionBusy(true)
   {
@@ -728,12 +811,21 @@ export async function runStartFreshSession(ctx: StartFreshSessionContext, target
       // one the selected session belongs to.
       const fromAgent = selectedSession?.provider === targetProvider ? selectedSession : null
       const pickedInstance = targetProvider === provider ? providerInstances.find((instance) => instance.providerInstanceId === providerInstanceId) : undefined
-      const result = await createTuiSession({ provider: targetProvider, cwd, ...(scratch ? { scratch: true } : {}), providerInstanceId: pickedInstance?.providerInstanceId ?? fromAgent?.providerInstanceId })
+      const result = await createTuiSession({
+        provider: targetProvider,
+        cwd,
+        ...(scratch ? { scratch: true } : {}),
+        providerInstanceId: pickedInstance?.providerInstanceId ?? fromAgent?.providerInstanceId,
+      })
       await openCreatedSession({
         sessionId: result.sessionId,
         provider: result.provider,
         ...(result.providerInstanceId ? { providerInstanceId: result.providerInstanceId } : {}),
-        ...(pickedInstance?.providerInstanceId === result.providerInstanceId ? { providerDisplayName: pickedInstance?.label } : fromAgent && fromAgent.providerInstanceId === result.providerInstanceId ? { providerDisplayName: fromAgent.providerDisplayName } : {}),
+        ...(pickedInstance?.providerInstanceId === result.providerInstanceId
+          ? { providerDisplayName: pickedInstance?.label }
+          : fromAgent && fromAgent.providerInstanceId === result.providerInstanceId
+            ? { providerDisplayName: fromAgent.providerDisplayName }
+            : {}),
         cwd: result.cwd,
         createdAt: Date.now(),
         lastModified: Date.now(),
@@ -741,9 +833,10 @@ export async function runStartFreshSession(ctx: StartFreshSessionContext, target
         isPending: result.isPending,
       })
       setNewSessionModalOpen(false)
-      showNotice('info', result.isPending
-        ? `New ${formatProviderLabel(result.provider)} session ready — first message will create it.`
-        : 'New session created.')
+      showNotice(
+        'info',
+        result.isPending ? `New ${formatProviderLabel(result.provider)} session ready — first message will create it.` : 'New session created.',
+      )
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to create session')
     } finally {
@@ -777,19 +870,44 @@ export type ChooseProviderContext = {
   refreshSessions: (nextProvider: ProviderSelection, preserveSelection?: boolean, foreground?: boolean) => Promise<void>
 }
 
-export async function runChooseProvider(ctx: ChooseProviderContext, nextProvider: ProviderSelection, targetSession?: Session | null, nextInstanceId?: string | null) {
+export async function runChooseProvider(
+  ctx: ChooseProviderContext,
+  nextProvider: ProviderSelection,
+  targetSession?: Session | null,
+  nextInstanceId?: string | null,
+) {
   const {
-    provider, providerInstanceIdRef, closeProviderMenu, setComposerPaneTargetKey,
-    setSelectedSessionKey, providerSwitchRef, setProviderInstanceId, setProvider, setSessionDetail,
-    setTranscriptCursorKey, setExpandedCardKeys, setCollapsedCardKeys, setFollowTail,
-    setPendingNewCount, setUnreadBoundaryKey, setResumeMarkerKey, setSearchMode, setSearchQuery,
-    setSearchMatchIndex, restoredReaderStateRef, setError, refreshSessions,
+    provider,
+    providerInstanceIdRef,
+    closeProviderMenu,
+    setComposerPaneTargetKey,
+    setSelectedSessionKey,
+    providerSwitchRef,
+    setProviderInstanceId,
+    setProvider,
+    setSessionDetail,
+    setTranscriptCursorKey,
+    setExpandedCardKeys,
+    setCollapsedCardKeys,
+    setFollowTail,
+    setPendingNewCount,
+    setUnreadBoundaryKey,
+    setResumeMarkerKey,
+    setSearchMode,
+    setSearchQuery,
+    setSearchMatchIndex,
+    restoredReaderStateRef,
+    setError,
+    refreshSessions,
   } = ctx
   if (targetSession === undefined) targetSession = null
   if (nextInstanceId === undefined) nextInstanceId = null
   if (nextProvider === provider && nextInstanceId === providerInstanceIdRef.current) {
     closeProviderMenu()
-    if (targetSession) { setComposerPaneTargetKey(sessionKey(targetSession)); setSelectedSessionKey(sessionKey(targetSession)) }
+    if (targetSession) {
+      setComposerPaneTargetKey(sessionKey(targetSession))
+      setSelectedSessionKey(sessionKey(targetSession))
+    }
     return
   }
 
@@ -837,8 +955,14 @@ export type PrepareCreatedSessionForComposerContext = {
 
 export async function runPrepareCreatedSessionForComposer(ctx: PrepareCreatedSessionForComposerContext, draft: Session) {
   const {
-    composerPreparingTargetKeyRef, setComposerPreparingTargetKey, refreshSessions, provider,
-    tuiModelOverride, tuiEffort, refreshSelectedSessionDetail, fetchComposerAffordances,
+    composerPreparingTargetKeyRef,
+    setComposerPreparingTargetKey,
+    refreshSessions,
+    provider,
+    tuiModelOverride,
+    tuiEffort,
+    refreshSelectedSessionDetail,
+    fetchComposerAffordances,
   } = ctx
   const key = sessionKey(draft)
   composerPreparingTargetKeyRef.current = key
@@ -846,14 +970,13 @@ export async function runPrepareCreatedSessionForComposer(ctx: PrepareCreatedSes
   try {
     await runComposerSessionPreparation({
       refreshSessions: () => refreshSessions(provider, true, false),
-      prewarmRuntime: () => prewarmTuiSession(draft, {
-        model: tuiModelOverride[key] || undefined,
-        effort: tuiEffort === 'auto' ? undefined : tuiEffort,
-        isPending: draft.isPending === true,
-      }),
-      loadDetail: () => draft.isPending
-        ? Promise.resolve()
-        : refreshSelectedSessionDetail(draft, true),
+      prewarmRuntime: () =>
+        prewarmTuiSession(draft, {
+          model: tuiModelOverride[key] || undefined,
+          effort: tuiEffort === 'auto' ? undefined : tuiEffort,
+          isPending: draft.isPending === true,
+        }),
+      loadDetail: () => (draft.isPending ? Promise.resolve() : refreshSelectedSessionDetail(draft, true)),
       // Provider commands, agents, modes, and permission controls can depend
       // on the warmed runtime (notably Claude), so load them after prewarm.
       loadAffordances: () => fetchComposerAffordances(draft, key),
@@ -868,14 +991,12 @@ export async function runPrepareCreatedSessionForComposer(ctx: PrepareCreatedSes
 
 export type ForkIntoNewSessionContext = {
   showNotice: (tone: NoticeTone, text: string, durationMs?: number) => void
-  pendingForkSendRef: React.RefObject<{ key: string; text: string; } | null>
+  pendingForkSendRef: React.RefObject<{ key: string; text: string } | null>
   openCreatedSession: (draft: Session) => Promise<void>
 }
 
 export async function runForkIntoNewSession(ctx: ForkIntoNewSessionContext, target: Session, sendInFork?: string) {
-  const {
-    showNotice, pendingForkSendRef, openCreatedSession,
-  } = ctx
+  const { showNotice, pendingForkSendRef, openCreatedSession } = ctx
   if (target.isPending) {
     showNotice('info', 'Nothing to fork yet — send a first message')
     return
@@ -894,9 +1015,10 @@ export async function runForkIntoNewSession(ctx: ForkIntoNewSessionContext, targ
     // Codex /side: the aside is sent in the fork once it is the composer's target.
     if (sendInFork) pendingForkSendRef.current = { key: sessionKey(fork), text: sendInFork }
     await openCreatedSession(fork)
-    showNotice('info', sendInFork
-      ? 'Side conversation — a fork of this chat; the original is unchanged.'
-      : 'Forked — you are now in the copy; the original is unchanged.')
+    showNotice(
+      'info',
+      sendInFork ? 'Side conversation — a fork of this chat; the original is unchanged.' : 'Forked — you are now in the copy; the original is unchanged.',
+    )
   } catch (err) {
     showNotice('error', err instanceof Error ? err.message : 'Fork failed')
   }
@@ -911,26 +1033,25 @@ export type ToggleSelectedSessionSettledContext = {
 }
 
 export function runToggleSelectedSessionSettled(ctx: ToggleSelectedSessionSettledContext) {
-  const {
-    selectedSession, setSessions, pendingInboxEditsRef, showNotice, showSettled,
-  } = ctx
+  const { selectedSession, setSessions, pendingInboxEditsRef, showNotice, showSettled } = ctx
   const target = selectedSession
   if (!target) return
   const action = target.inbox?.settledAt ? 'reopen' : 'settle'
   const key = sessionKey(target)
-  const apply = (settledAt: number | undefined) => setSessions((current) => current.map((session) => {
-    if (sessionKey(session) !== key) return session
-    const inbox = { ...session.inbox, settledAt }
-    if (settledAt === undefined) delete inbox.settledAt
-    else delete inbox.snoozedUntil
-    return { ...session, inbox }
-  }))
+  const apply = (settledAt: number | undefined) =>
+    setSessions((current) =>
+      current.map((session) => {
+        if (sessionKey(session) !== key) return session
+        const inbox = { ...session.inbox, settledAt }
+        if (settledAt === undefined) delete inbox.settledAt
+        else delete inbox.snoozedUntil
+        return { ...session, inbox }
+      }),
+    )
   const settledAt = action === 'settle' ? Date.now() : undefined
   pendingInboxEditsRef.current.set(key, { settledAt, until: Date.now() + PENDING_INBOX_EDIT_MS })
   apply(settledAt)
-  showNotice('info', action === 'settle'
-    ? `Settled · ${showSettled ? 'marked ✓' : 'hidden once you move off it'} · x again to reopen`
-    : 'Reopened')
+  showNotice('info', action === 'settle' ? `Settled · ${showSettled ? 'marked ✓' : 'hidden once you move off it'} · x again to reopen` : 'Reopened')
   void updateTuiSessionInbox(target, action).catch((err) => {
     pendingInboxEditsRef.current.delete(key)
     apply(target.inbox?.settledAt)

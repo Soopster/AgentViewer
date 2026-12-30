@@ -100,8 +100,7 @@ export class OpenCode2EventTranslator {
     const sessionId = typeof data.sessionID === 'string' ? data.sessionID : undefined
     const directory = this.rememberDirectory(sessionId, event.location?.directory)
     const at = event.created ?? Date.now()
-    const emit = (payloads: OpenCodeEvent[]): TranslatedEvent[] =>
-      payloads.map((payload) => ({ directory, payload }))
+    const emit = (payloads: OpenCodeEvent[]): TranslatedEvent[] => payloads.map((payload) => ({ directory, payload }))
 
     switch (event.type) {
       case 'session.created': {
@@ -110,10 +109,12 @@ export class OpenCode2EventTranslator {
       }
       case 'session.renamed': {
         if (!sessionId) return []
-        return emit([{
-          type: 'session.updated',
-          properties: { info: { id: sessionId, title: String(data.title ?? '') } },
-        } as unknown as OpenCodeEvent])
+        return emit([
+          {
+            type: 'session.updated',
+            properties: { info: { id: sessionId, title: String(data.title ?? '') } },
+          } as unknown as OpenCodeEvent,
+        ])
       }
       case 'session.deleted': {
         if (!sessionId) return []
@@ -147,20 +148,20 @@ export class OpenCode2EventTranslator {
         ])
       }
       case 'session.status':
-        return sessionId && data.status
-          ? emit([statusEvent(sessionId, data.status as Record<string, unknown>)])
-          : []
+        return sessionId && data.status ? emit([statusEvent(sessionId, data.status as Record<string, unknown>)]) : []
       case 'session.idle':
         return sessionId ? emit([idleEvent(sessionId)]) : []
       case 'session.retry.scheduled': {
         if (!sessionId) return []
         const error = data.error as V2StructuredError | undefined
-        return emit([statusEvent(sessionId, {
-          type: 'retry',
-          attempt: Number(data.attempt ?? 1),
-          message: error?.message ?? 'Retrying',
-          next: Number(data.at ?? at),
-        })])
+        return emit([
+          statusEvent(sessionId, {
+            type: 'retry',
+            attempt: Number(data.attempt ?? 1),
+            message: error?.message ?? 'Retrying',
+            next: Number(data.at ?? at),
+          }),
+        ])
       }
 
       // A user turn becomes visible to everyone else when the server delivers
@@ -168,19 +169,21 @@ export class OpenCode2EventTranslator {
       // stub only has to identify the message.
       case 'session.inbox.delivered': {
         if (!sessionId || typeof data.inboxID !== 'string') return []
-        return emit([{
-          type: 'message.updated',
-          properties: {
-            info: {
-              id: data.inboxID,
-              sessionID: sessionId,
-              role: 'user',
-              time: { created: at },
-              agent: '',
-              model: { providerID: '', modelID: '' },
+        return emit([
+          {
+            type: 'message.updated',
+            properties: {
+              info: {
+                id: data.inboxID,
+                sessionID: sessionId,
+                role: 'user',
+                time: { created: at },
+                agent: '',
+                model: { providerID: '', modelID: '' },
+              },
             },
-          },
-        } as unknown as OpenCodeEvent])
+          } as unknown as OpenCodeEvent,
+        ])
       }
 
       case 'session.step.started': {
@@ -193,18 +196,20 @@ export class OpenCode2EventTranslator {
           created: Number(data.started ?? at),
           tools: new Map(),
         })
-        return emit([{
-          type: 'message.updated',
-          properties: {
-            info: toV1AssistantInfo({
-              sessionId,
-              messageId,
-              agent: state.agent,
-              model: state.model,
-              created: state.created,
-            }),
-          },
-        } as OpenCodeEvent])
+        return emit([
+          {
+            type: 'message.updated',
+            properties: {
+              info: toV1AssistantInfo({
+                sessionId,
+                messageId,
+                agent: state.agent,
+                model: state.model,
+                created: state.created,
+              }),
+            },
+          } as OpenCodeEvent,
+        ])
       }
       case 'session.step.ended':
       case 'session.step.failed': {
@@ -222,7 +227,7 @@ export class OpenCode2EventTranslator {
           cost: typeof data.cost === 'number' ? data.cost : undefined,
           tokens: data.tokens as V2TokenUsage | undefined,
           finish: stringField(data, 'finish'),
-          error: failed ? data.error as V2StructuredError | undefined : undefined,
+          error: failed ? (data.error as V2StructuredError | undefined) : undefined,
         })
         this.messages.delete(messageId)
         return emit([{ type: 'message.updated', properties: { info } } as OpenCodeEvent])
@@ -243,16 +248,18 @@ export class OpenCode2EventTranslator {
         const reasoning = event.type === 'session.reasoning.delta'
         // `message.part.delta` is the frame the live renderers append from; its
         // `field` is what separates the answer from the thinking channel.
-        return emit([{
-          type: 'message.part.delta',
-          properties: {
-            sessionID: sessionId,
-            messageID: messageId,
-            partID: reasoning ? reasoningPartId(messageId, ordinal(data)) : textPartId(messageId, ordinal(data)),
-            field: reasoning ? 'reasoning' : 'text',
-            delta,
-          },
-        } as unknown as OpenCodeEvent])
+        return emit([
+          {
+            type: 'message.part.delta',
+            properties: {
+              sessionID: sessionId,
+              messageID: messageId,
+              partID: reasoning ? reasoningPartId(messageId, ordinal(data)) : textPartId(messageId, ordinal(data)),
+              field: reasoning ? 'reasoning' : 'text',
+              delta,
+            },
+          } as unknown as OpenCodeEvent,
+        ])
       }
       case 'session.text.ended':
       case 'session.reasoning.ended': {
@@ -269,11 +276,18 @@ export class OpenCode2EventTranslator {
         if (!sessionId || !messageId || !callId || !name) return []
         const state = this.messages.get(messageId)
         state?.tools.set(callId, { name, input: {}, created: at })
-        return emit([partEvent(toV1ToolPart({
-          sessionId, messageId, callId, name,
-          state: { status: 'streaming', input: '' },
-          time: { created: at },
-        }))])
+        return emit([
+          partEvent(
+            toV1ToolPart({
+              sessionId,
+              messageId,
+              callId,
+              name,
+              state: { status: 'streaming', input: '' },
+              time: { created: at },
+            }),
+          ),
+        ])
       }
       case 'session.tool.called': {
         const messageId = stringField(data, 'assistantMessageID')
@@ -286,11 +300,18 @@ export class OpenCode2EventTranslator {
           tracked.input = input
           tracked.ran = at
         }
-        const events: OpenCodeEvent[] = [partEvent(toV1ToolPart({
-          sessionId, messageId, callId, name,
-          state: { status: 'running', input },
-          time: { created: tracked?.created ?? at, ran: at },
-        }))]
+        const events: OpenCodeEvent[] = [
+          partEvent(
+            toV1ToolPart({
+              sessionId,
+              messageId,
+              callId,
+              name,
+              state: { status: 'running', input },
+              time: { created: tracked?.created ?? at, ran: at },
+            }),
+          ),
+        ]
         // v2 has no todo endpoint or event — the tool call is the only record,
         // so the todo panels are fed from it as it happens.
         const todos = todoList(name, input)
@@ -303,12 +324,18 @@ export class OpenCode2EventTranslator {
         if (!sessionId || !messageId || !callId) return []
         const tracked = this.messages.get(messageId)?.tools.get(callId)
         if (tracked) tracked.metadata = { ...tracked.metadata, ...(data.metadata as Record<string, unknown> | undefined) }
-        return emit([partEvent(toV1ToolPart({
-          sessionId, messageId, callId,
-          name: tracked?.name ?? 'unknown',
-          state: { status: 'running', input: tracked?.input ?? {}, metadata: tracked?.metadata },
-          time: { created: tracked?.created ?? at, ran: tracked?.ran ?? at },
-        }))])
+        return emit([
+          partEvent(
+            toV1ToolPart({
+              sessionId,
+              messageId,
+              callId,
+              name: tracked?.name ?? 'unknown',
+              state: { status: 'running', input: tracked?.input ?? {}, metadata: tracked?.metadata },
+              time: { created: tracked?.created ?? at, ran: tracked?.ran ?? at },
+            }),
+          ),
+        ])
       }
       case 'session.tool.success':
       case 'session.tool.failed': {
@@ -320,14 +347,29 @@ export class OpenCode2EventTranslator {
         const input = tracked?.input ?? {}
         const metadata = { ...tracked?.metadata, ...(data.metadata as Record<string, unknown> | undefined) }
         const content = data.content as V2ToolContent[] | undefined
-        const state: V2ToolState = event.type === 'session.tool.success'
-          ? { status: 'completed', input, content: content ?? [], metadata }
-          : { status: 'error', input, error: (data.error as V2StructuredError | undefined) ?? { type: 'UnknownError', message: 'Tool call failed' }, content, metadata }
+        const state: V2ToolState =
+          event.type === 'session.tool.success'
+            ? { status: 'completed', input, content: content ?? [], metadata }
+            : {
+                status: 'error',
+                input,
+                error: (data.error as V2StructuredError | undefined) ?? { type: 'UnknownError', message: 'Tool call failed' },
+                content,
+                metadata,
+              }
         this.messages.get(messageId)?.tools.delete(callId)
-        return emit([partEvent(toV1ToolPart({
-          sessionId, messageId, callId, name, state,
-          time: { created: tracked?.created ?? at, ran: tracked?.ran ?? at, completed: at },
-        }))])
+        return emit([
+          partEvent(
+            toV1ToolPart({
+              sessionId,
+              messageId,
+              callId,
+              name,
+              state,
+              time: { created: tracked?.created ?? at, ran: tracked?.ran ?? at, completed: at },
+            }),
+          ),
+        ])
       }
 
       // A user `!command`. v1 ran it as a busy→idle turn holding one bash
@@ -345,12 +387,20 @@ export class OpenCode2EventTranslator {
         const messageId = userShellMessageId(shell.id)
         const created = shell.time?.started ?? at
         return emit([
-          { type: 'message.updated', properties: { info: toV1AssistantInfo({ sessionId, messageId, agent: 'build', model: undefined, created }) } } as OpenCodeEvent,
-          partEvent(toV1ToolPart({
-            sessionId, messageId, callId: messageId, name: 'shell',
-            state: { status: 'running', input: { command: shell.command ?? '' } },
-            time: { created },
-          })),
+          {
+            type: 'message.updated',
+            properties: { info: toV1AssistantInfo({ sessionId, messageId, agent: 'build', model: undefined, created }) },
+          } as OpenCodeEvent,
+          partEvent(
+            toV1ToolPart({
+              sessionId,
+              messageId,
+              callId: messageId,
+              name: 'shell',
+              state: { status: 'running', input: { command: shell.command ?? '' } },
+              time: { created },
+            }),
+          ),
         ])
       }
       case 'session.shell.ended': {
@@ -361,12 +411,24 @@ export class OpenCode2EventTranslator {
         const completed = shell.time?.completed ?? at
         const output = (data.output as { output?: unknown } | undefined)?.output
         const events: OpenCodeEvent[] = [
-          partEvent(toV1ToolPart({
-            sessionId, messageId, callId: messageId, name: 'shell',
-            state: { status: 'completed', input: { command: shell.command ?? '' }, content: [{ type: 'text', text: typeof output === 'string' ? output : '' }] },
-            time: { created, completed },
-          })),
-          { type: 'message.updated', properties: { info: toV1AssistantInfo({ sessionId, messageId, agent: 'build', model: undefined, created, completed }) } } as OpenCodeEvent,
+          partEvent(
+            toV1ToolPart({
+              sessionId,
+              messageId,
+              callId: messageId,
+              name: 'shell',
+              state: {
+                status: 'completed',
+                input: { command: shell.command ?? '' },
+                content: [{ type: 'text', text: typeof output === 'string' ? output : '' }],
+              },
+              time: { created, completed },
+            }),
+          ),
+          {
+            type: 'message.updated',
+            properties: { info: toV1AssistantInfo({ sessionId, messageId, agent: 'build', model: undefined, created, completed }) },
+          } as OpenCodeEvent,
         ]
         if (!this.executing.has(sessionId)) events.push(statusEvent(sessionId, { type: 'idle' }), idleEvent(sessionId))
         return emit(events)
@@ -380,7 +442,9 @@ export class OpenCode2EventTranslator {
         // Compaction can fail while the enclosing execution still succeeds.
         // Preserve its own event so neither a successful idle nor a turn error
         // stands in for the compaction result.
-        return sessionId ? emit([{ type: 'session.compaction.failed', properties: { sessionID: sessionId, reason: data.reason } } as unknown as OpenCodeEvent]) : []
+        return sessionId
+          ? emit([{ type: 'session.compaction.failed', properties: { sessionID: sessionId, reason: data.reason } } as unknown as OpenCodeEvent])
+          : []
 
       case 'permission.asked': {
         const request = data as unknown as V2PermissionRequest
@@ -389,32 +453,38 @@ export class OpenCode2EventTranslator {
       }
       case 'permission.replied': {
         if (!sessionId || typeof data.requestID !== 'string') return []
-        return emit([{
-          type: 'permission.replied',
-          properties: { sessionID: sessionId, requestID: data.requestID, reply: String(data.reply ?? '') },
-        } as unknown as OpenCodeEvent])
+        return emit([
+          {
+            type: 'permission.replied',
+            properties: { sessionID: sessionId, requestID: data.requestID, reply: String(data.reply ?? '') },
+          } as unknown as OpenCodeEvent,
+        ])
       }
 
       case 'form.created': {
         const form = data.form as V2FormInfo | undefined
         if (!form?.id) return []
-        return [{
-          directory: this.rememberDirectory(form.sessionID, event.location?.directory),
-          payload: { type: 'question.asked', properties: toV1Question(form) } as unknown as OpenCodeEvent,
-        }]
+        return [
+          {
+            directory: this.rememberDirectory(form.sessionID, event.location?.directory),
+            payload: { type: 'question.asked', properties: toV1Question(form) } as unknown as OpenCodeEvent,
+          },
+        ]
       }
       case 'form.replied':
       case 'form.cancelled': {
         const formSessionId = stringField(data, 'sessionID')
         const id = stringField(data, 'id')
         if (!formSessionId || !id) return []
-        return [{
-          directory: this.rememberDirectory(formSessionId, event.location?.directory),
-          payload: {
-            type: event.type === 'form.replied' ? 'question.replied' : 'question.rejected',
-            properties: { sessionID: formSessionId, requestID: id },
-          } as unknown as OpenCodeEvent,
-        }]
+        return [
+          {
+            directory: this.rememberDirectory(formSessionId, event.location?.directory),
+            payload: {
+              type: event.type === 'form.replied' ? 'question.replied' : 'question.rejected',
+              properties: { sessionID: formSessionId, requestID: id },
+            } as unknown as OpenCodeEvent,
+          },
+        ]
       }
 
       // Project-level configuration changed; v1's own names for these are what
@@ -460,35 +530,28 @@ function partEvent(part: unknown): OpenCodeEvent {
   return { type: 'message.part.updated', properties: { part } } as OpenCodeEvent
 }
 
-function textLikePart(
-  sessionId: string,
-  messageId: string,
-  index: number,
-  text: string,
-  reasoning: boolean,
-  at: number,
-) {
+function textLikePart(sessionId: string, messageId: string, index: number, text: string, reasoning: boolean, at: number) {
   return reasoning
     ? {
-      id: reasoningPartId(messageId, index),
-      sessionID: sessionId,
-      messageID: messageId,
-      type: 'reasoning' as const,
-      text,
-      time: { start: at },
-    }
+        id: reasoningPartId(messageId, index),
+        sessionID: sessionId,
+        messageID: messageId,
+        type: 'reasoning' as const,
+        text,
+        time: { start: at },
+      }
     : {
-      id: textPartId(messageId, index),
-      sessionID: sessionId,
-      messageID: messageId,
-      type: 'text' as const,
-      text,
-    }
+        id: textPartId(messageId, index),
+        sessionID: sessionId,
+        messageID: messageId,
+        type: 'text' as const,
+        text,
+      }
 }
 
 function todoList(name: string, input: Record<string, unknown>): OpenCodeTodo[] | null {
   if (name !== 'todowrite') return null
-  return Array.isArray(input.todos) ? input.todos as OpenCodeTodo[] : null
+  return Array.isArray(input.todos) ? (input.todos as OpenCodeTodo[]) : null
 }
 
 function sessionInfoFromCreated(data: Record<string, unknown>) {

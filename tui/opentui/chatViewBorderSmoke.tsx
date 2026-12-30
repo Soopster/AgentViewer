@@ -12,7 +12,7 @@ import type { TuiTranscriptCard } from '../format'
 process.chdir(mkdtempSync(path.join(tmpdir(), 'brumby-chat-border-smoke-')))
 
 const bunTestSpecifier = 'bun:test'
-const { mock } = await import(bunTestSpecifier) as {
+const { mock } = (await import(bunTestSpecifier)) as {
   mock: { module(specifier: string, factory: () => unknown): void }
 }
 
@@ -50,7 +50,7 @@ const PROSE_CARD: TuiTranscriptCard = {
   searchText: 'Done.',
   searchHaystackLower: 'done.',
 }
-const promptLines = ['[local image] /private/tmp/codex-clipboard-sample.png', 'Hello world'].map(text => ({ text, tone: 'default' as const }))
+const promptLines = ['[local image] /private/tmp/codex-clipboard-sample.png', 'Hello world'].map((text) => ({ text, tone: 'default' as const }))
 const DETAIL = {
   info: null,
   rawMessages: [],
@@ -116,17 +116,25 @@ const assertBordered = (key: string) => {
 
 try {
   await settle(2500)
-  act(() => { setup.mockInput.pressEnter() })
+  act(() => {
+    setup.mockInput.pressEnter()
+  })
   await settle(500)
   assertBorderless(CARD.key, 'Initial Chat')
   assertBorderless(PROSE_CARD.key, 'Initial Chat')
 
   // In the view menu, Agents is immediately above it. Both reuse
   // this technical card's key, which exercises the native prop transition.
-  act(() => { setup.mockInput.pressKey('v') })
+  act(() => {
+    setup.mockInput.pressKey('v')
+  })
   await settle()
-  act(() => { setup.mockInput.pressArrow('up') })
-  act(() => { setup.mockInput.pressEnter() })
+  act(() => {
+    setup.mockInput.pressArrow('up')
+  })
+  act(() => {
+    setup.mockInput.pressEnter()
+  })
   await settle()
   assertBordered(CARD.key)
   assertBordered(PROSE_CARD.key)
@@ -135,10 +143,16 @@ try {
     throw new Error(`Agents separator was not painted:\n${setup.captureCharFrame()}`)
   }
 
-  act(() => { setup.mockInput.pressKey('v') })
+  act(() => {
+    setup.mockInput.pressKey('v')
+  })
   await settle()
-  act(() => { setup.mockInput.pressArrow('down') })
-  act(() => { setup.mockInput.pressEnter() })
+  act(() => {
+    setup.mockInput.pressArrow('down')
+  })
+  act(() => {
+    setup.mockInput.pressEnter()
+  })
   await settle()
   assertBorderless(CARD.key, 'Returned Chat')
   assertBorderless(PROSE_CARD.key, 'Returned Chat')
@@ -147,29 +161,52 @@ try {
     throw new Error(`Returned Chat still painted the Agents card border:\n${setup.captureCharFrame()}`)
   }
 
-  act(() => { setup.mockInput.pressKey('v') })
+  act(() => {
+    setup.mockInput.pressKey('v')
+  })
   await settle()
-  act(() => { setup.mockInput.pressArrow('down') })
-  act(() => { setup.mockInput.pressEnter() })
+  act(() => {
+    setup.mockInput.pressArrow('down')
+  })
+  act(() => {
+    setup.mockInput.pressEnter()
+  })
   await settle(350)
   for (const width of [120, 180, 90]) {
-    act(() => { setup.resize(width, 40) })
+    act(() => {
+      setup.resize(width, 40)
+    })
     await settle(300)
     const frame = setup.captureCharFrame()
     const lines = frame.split('\n')
-    const column = (label: string) => lines.find(line => line.includes(label))?.indexOf(label) ?? -1
+    const column = (label: string) => lines.find((line) => line.includes(label))?.indexOf(label) ?? -1
     const dock = setup.renderer.root.findDescendantById('composer-dock')
-    if (!dock || dock.width > 84 || column('Done.') < 0 || column('Hello world') <= column('Done.') || !frame.includes('Ran 1 shell command') || !frame.includes('[Image attachment]') || frame.includes('codex-clipboard')) {
+    if (
+      !dock ||
+      dock.width > 84 ||
+      column('Done.') < 0 ||
+      column('Hello world') <= column('Done.') ||
+      !frame.includes('Ran 1 shell command') ||
+      !frame.includes('[Image attachment]') ||
+      frame.includes('codex-clipboard')
+    ) {
       throw new Error(`Quiet layout at ${width}:\n${frame}`)
     }
   }
-  act(() => { setup.resize(180, 40) })
+  act(() => {
+    setup.resize(180, 40)
+  })
   await settle()
   const toggleWidth = async () => {
-    act(() => { setup.mockInput.pressKey('W', { shift: true }) })
+    act(() => {
+      setup.mockInput.pressKey('W', { shift: true })
+    })
     await settle()
     const dock = setup.renderer.root.findDescendantById('composer-dock')
-    const prompt = setup.captureCharFrame().split('\n').find(line => line.includes('Hello world'))
+    const prompt = setup
+      .captureCharFrame()
+      .split('\n')
+      .find((line) => line.includes('Hello world'))
     if (!dock || !prompt) throw new Error(setup.captureCharFrame())
     return { width: dock.width, prompt: prompt.indexOf('Hello world') }
   }
@@ -180,5 +217,7 @@ try {
   }
   console.log('OpenTUI chat view border smoke passed')
 } finally {
-  act(() => { setup.renderer.destroy() })
+  act(() => {
+    setup.renderer.destroy()
+  })
 }

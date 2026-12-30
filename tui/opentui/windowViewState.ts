@@ -14,11 +14,15 @@ export function surfaceViewNamespace(kind: string, windowId?: string, panelId?: 
 export function copySurfaceViewState(runtime: WorkspaceRuntime, from: string, to: string, pluginId?: string): void {
   if (from === to) return
   workspacePluginState(runtime).copyOwner(from, to, pluginId)
-  const source = `${from}:`, destination = `${to}:`
+  const source = `${from}:`,
+    destination = `${to}:`
   const fields = [...runtime.values].filter(([key]) => key.startsWith(source))
-  for (const key of [...runtime.values.keys()]) if (key.startsWith(destination)) {
-    runtime.values.delete(key); runtime.persistent.delete(key); delete runtime.workspace.values[key]
-  }
+  for (const key of [...runtime.values.keys()])
+    if (key.startsWith(destination)) {
+      runtime.values.delete(key)
+      runtime.persistent.delete(key)
+      delete runtime.workspace.values[key]
+    }
   for (const [key, value] of fields) {
     const next = destination + key.slice(source.length)
     if (runtime.persistent.has(key)) runtime.persistent.add(next)
@@ -35,6 +39,7 @@ export function migratePanelViewState(runtime: WorkspaceRuntime, panels: readonl
     migrated.add(panel.kind)
     const legacy = surfaceViewNamespace(panel.kind)
     const target = surfaceViewNamespace(panel.kind, undefined, panel.id)
-    if ([...runtime.restoredKeys].some(key => key.startsWith(`${legacy}:`)) && ![...runtime.restoredKeys].some(key => key.startsWith(`${target}:`))) copySurfaceViewState(runtime, legacy, target)
+    if ([...runtime.restoredKeys].some((key) => key.startsWith(`${legacy}:`)) && ![...runtime.restoredKeys].some((key) => key.startsWith(`${target}:`)))
+      copySurfaceViewState(runtime, legacy, target)
   }
 }

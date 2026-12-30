@@ -3,7 +3,7 @@ import { executeExternalCoordinatorAction } from '@/lib/agentCoordinationExterna
 import { EXTERNAL_COORD_PROTOCOL_VERSION } from '@/lib/agentProtocol'
 
 export async function POST(request: Request) {
-  const body = await request.json().catch(() => null) as Record<string, unknown> | null
+  const body = (await request.json().catch(() => null)) as Record<string, unknown> | null
   if (!body) return NextResponse.json({ error: 'JSON body is required' }, { status: 400 })
   try {
     const result = await executeExternalCoordinatorAction(body)

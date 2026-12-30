@@ -39,10 +39,12 @@ export function useShellAgentStates(shells: readonly ShellSession[]): ReadonlyMa
           const answer = readShellAgentState(shell, previous.get(shell.id))
           if (answer) next.set(shell.id, answer)
         }
-        const same = next.size === previous.size && [...next].every(([id, value]) => {
-          const old = previous.get(id)
-          return old?.agent === value.agent && old.state === value.state
-        })
+        const same =
+          next.size === previous.size &&
+          [...next].every(([id, value]) => {
+            const old = previous.get(id)
+            return old?.agent === value.agent && old.state === value.state
+          })
         return same ? previous : next
       })
     }

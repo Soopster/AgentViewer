@@ -72,7 +72,9 @@ function openTreeSitterBuffer(options: EditorSyntaxBufferOptions): EditorSyntaxB
   void client.createBuffer(bufferId, content, options.filetype, version).catch(() => {})
 
   return {
-    get content() { return content },
+    get content() {
+      return content
+    },
     update(before: string, after: string) {
       if (disposed || after === content) return
       // Reconcile against what the parser holds, not against what the caller
@@ -81,9 +83,10 @@ function openTreeSitterBuffer(options: EditorSyntaxBufferOptions): EditorSyntaxB
       // they were computed from.
       const edit = editorSyntaxEdit(content, after, lineStarts)
       void before
-      lineStarts = edit == null
-        ? editorLineStarts(after)
-        : advanceLineStarts(lineStarts, after, edit.startIndex, edit.oldEndIndex, edit.newEndIndex, edit.startPosition.row)
+      lineStarts =
+        edit == null
+          ? editorLineStarts(after)
+          : advanceLineStarts(lineStarts, after, edit.startIndex, edit.oldEndIndex, edit.newEndIndex, edit.startPosition.row)
       content = after
       version += 1
       if (!edit) return
@@ -106,11 +109,7 @@ const FLUSH_MS = 8
 // and not to the editor, so any CR sends the file to the tree-sitter backend.
 const HAS_CR = /\r/
 
-function openHighlightsBuffer(
-  options: EditorSyntaxBufferOptions,
-  language: string,
-  fallback: (content: string) => void,
-): EditorSyntaxBuffer | null {
+function openHighlightsBuffer(options: EditorSyntaxBufferOptions, language: string, fallback: (content: string) => void): EditorSyntaxBuffer | null {
   const bufferId = nextBufferId++
   let content = options.content
   if (HAS_CR.test(content)) return null
@@ -156,14 +155,23 @@ function openHighlightsBuffer(
       // A response describes the document as of its seq. Once a newer edit has
       // been sent its line numbers no longer line up with the editor, so it is
       // dropped, and a snapshot re-reads whatever it carried once we catch up.
-      if (response.seq < seq) { stale = true; return }
+      if (response.seq < seq) {
+        stale = true
+        return
+      }
       if (stale && response.seq === seq) {
         stale = false
         attached?.send({ type: 'snapshot', id: bufferId, generation, range: viewport() })
       }
-      if (response.seq !== pendingSeq && pending.size > 0) { if (timer != null) clearTimeout(timer); flush() }
+      if (response.seq !== pendingSeq && pending.size > 0) {
+        if (timer != null) clearTimeout(timer)
+        flush()
+      }
       pendingSeq = response.seq
-      if (response.initial && !sentInitial) { sentInitial = true; fullPending = true }
+      if (response.initial && !sentInitial) {
+        sentInitial = true
+        fullPending = true
+      }
       for (const [line, captures] of response.lines) {
         pending.set(line, {
           line,
@@ -184,7 +192,9 @@ function openHighlightsBuffer(
   attached.send({ type: 'open', id: bufferId, generation, language, code: content, range: viewport() })
 
   return {
-    get content() { return content },
+    get content() {
+      return content
+    },
     update(_before: string, after: string) {
       if (disposed || after === content) return
       const edit = editorSyntaxEdit(content, after, lineStarts)
@@ -201,10 +211,16 @@ function openHighlightsBuffer(
       content = after
       seq += 1
       attached.send({
-        type: 'edit', id: bufferId, generation, seq, range: viewport(),
+        type: 'edit',
+        id: bufferId,
+        generation,
+        seq,
+        range: viewport(),
         edit: {
-          startLine: edit.startPosition.row, startCharacter: edit.startPosition.column,
-          endLine: edit.oldEndPosition.row, endCharacter: edit.oldEndPosition.column,
+          startLine: edit.startPosition.row,
+          startCharacter: edit.startPosition.column,
+          endLine: edit.oldEndPosition.row,
+          endCharacter: edit.oldEndPosition.column,
           newText,
         },
       })
@@ -235,8 +251,12 @@ export function openEditorSyntaxBuffer(options: EditorSyntaxBufferOptions): Edit
   }
   if (!backend) useTreeSitter(options.content)
   return {
-    get content() { return backend!.content },
-    update(before, after) { backend!.update(before, after) },
+    get content() {
+      return backend!.content
+    },
+    update(before, after) {
+      backend!.update(before, after)
+    },
     dispose() {
       disposed = true
       backend?.dispose()

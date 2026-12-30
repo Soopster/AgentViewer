@@ -83,11 +83,16 @@ function age(ms: number, now: number): string {
 
 export function processStatusGlyph(process: ManagedProcess): string {
   switch (process.status) {
-    case 'running': return '●'
-    case 'stopping': return '◌'
-    case 'failed': return '✕'
-    case 'exited': return '○'
-    default: return '·'
+    case 'running':
+      return '●'
+    case 'stopping':
+      return '◌'
+    case 'failed':
+      return '✕'
+    case 'exited':
+      return '○'
+    default:
+      return '·'
   }
 }
 
@@ -112,16 +117,20 @@ export function ProcessPane({
   const allProcesses = useWindowSnapshot(subscribeProcesses, getProcesses)
   // Only the list; a shell's screen changes are ShellView's to re-render.
   const allShells = useWindowSnapshot(subscribeShells, getShells)
-  const processes = useMemo(() => allProcesses.filter(entry => entry.ownerId === ownerId), [allProcesses, ownerId])
-  const shellList = useMemo(() => allShells.filter(entry => entry.ownerId === ownerId), [allShells, ownerId])
+  const processes = useMemo(() => allProcesses.filter((entry) => entry.ownerId === ownerId), [allProcesses, ownerId])
+  const shellList = useMemo(() => allShells.filter((entry) => entry.ownerId === ownerId), [allShells, ownerId])
   const shellIds = shellList.map((entry) => `${entry.id}:${entry.status}:${entry.name}`).join('|')
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const shells = useMemo(() => shellList, [shellIds])
   const shellAgentStates = useShellAgentStates(shells)
   const [selectedId, setSelectedId] = useWorkspaceState<string | null>('process:selectedId', initialSelectedId, false)
   const onSelectedChangeRef = useRef(onSelectedChange)
-  useLayoutEffect(() => { onSelectedChangeRef.current = onSelectedChange }, [onSelectedChange])
-  useEffect(() => { onSelectedChangeRef.current?.(selectedId) }, [selectedId])
+  useLayoutEffect(() => {
+    onSelectedChangeRef.current = onSelectedChange
+  }, [onSelectedChange])
+  useEffect(() => {
+    onSelectedChangeRef.current?.(selectedId)
+  }, [selectedId])
   const [hadShell, setHadShell] = useWorkspaceState('process:hadShell', false)
   const [terminalMode, setTerminalMode] = useState(false)
   // Rows into a shell's scrollback; 0 is the live screen.
@@ -141,20 +150,29 @@ export function ProcessPane({
     void readProcessConfig(cwd).then((config) => {
       if (cancelled) return
       for (const definition of config.definitions) addProcess({ ...definition, ownerId })
-      setConfigNote(config.error ?? (config.source ? null : config.definitions.length > 0 ? `suggested from the repository · declare your own in ${PROCESS_CONFIG_PATH}` : null))
+      setConfigNote(
+        config.error ??
+          (config.source ? null : config.definitions.length > 0 ? `suggested from the repository · declare your own in ${PROCESS_CONFIG_PATH}` : null),
+      )
     })
-    return () => { cancelled = true }
+    return () => {
+      cancelled = true
+    }
   }, [cwd, ownerId])
 
   const itemIds = useMemo(() => [...processes.map((entry) => entry.id), ...shells.map((entry) => entry.id)], [processes, shells])
-  const activeId = selectedId && itemIds.includes(selectedId) ? selectedId : itemIds[0] ?? null
+  const activeId = selectedId && itemIds.includes(selectedId) ? selectedId : (itemIds[0] ?? null)
   const selected = processes.find((entry) => entry.id === activeId) ?? null
   const selectedShell: ShellSession | null = shells.find((entry) => entry.id === activeId) ?? null
   const shellLive = selectedShell?.status === 'running'
 
   // Terminal mode belongs to a running shell; it ends when the shell does or is left.
-  useEffect(() => { if (terminalMode && !shellLive) setTerminalMode(false) }, [shellLive, terminalMode])
-  useEffect(() => { onCaptureChange(typing ? 'input' : terminalMode ? 'terminal' : 'none') }, [onCaptureChange, terminalMode, typing])
+  useEffect(() => {
+    if (terminalMode && !shellLive) setTerminalMode(false)
+  }, [shellLive, terminalMode])
+  useEffect(() => {
+    onCaptureChange(typing ? 'input' : terminalMode ? 'terminal' : 'none')
+  }, [onCaptureChange, terminalMode, typing])
   useEffect(() => () => onCaptureChange('none'), [onCaptureChange])
   const now = Date.now()
 
@@ -177,53 +195,74 @@ export function ProcessPane({
     return finish < 0 ? null : { start, finish }
   }, [highlight, selected])
 
-  const select = useCallback((delta: number) => {
-    if (itemIds.length === 0) return
-    const index = Math.max(0, itemIds.indexOf(activeId ?? ''))
-    setSelectedId(itemIds[(index + delta + itemIds.length) % itemIds.length] ?? null)
-    setPinnedEnd(null)
-    setShellBack(0)
-    setCloseArmed(null)
-  }, [activeId, itemIds])
+  const select = useCallback(
+    (delta: number) => {
+      if (itemIds.length === 0) return
+      const index = Math.max(0, itemIds.indexOf(activeId ?? ''))
+      setSelectedId(itemIds[(index + delta + itemIds.length) % itemIds.length] ?? null)
+      setPinnedEnd(null)
+      setShellBack(0)
+      setCloseArmed(null)
+    },
+    [activeId, itemIds],
+  )
 
-  const sendTrace = useCallback((trace: StackTrace, name: string, command: string, traceCwd: string) => {
-    if (!onAskAgent) {
-      onNotice('info', 'No conversation to send the error to', 3000)
-      return
-    }
-    onAskAgent(buildStackTracePrompt({ trace, processName: name, command, cwd: traceCwd }))
-  }, [onAskAgent, onNotice])
+  const sendTrace = useCallback(
+    (trace: StackTrace, name: string, command: string, traceCwd: string) => {
+      if (!onAskAgent) {
+        onNotice('info', 'No conversation to send the error to', 3000)
+        return
+      }
+      onAskAgent(buildStackTracePrompt({ trace, processName: name, command, cwd: traceCwd }))
+    },
+    [onAskAgent, onNotice],
+  )
 
-  const showTrace = useCallback((target: ManagedProcess, send: boolean) => {
-    const trace = findLatestStackTrace(target.lines)
-    if (!trace) {
-      onNotice('info', `No error in ${target.name}'s output`, 3000)
-      return
-    }
-    setHighlight({ processId: target.id, trace, dropped: target.droppedLines })
-    // Put the trace's last line near the bottom, so its frames are on screen.
-    const last = Math.min(trace.endIndex + 1, target.lines.length - 1)
-    setPinnedEnd(last >= target.lines.length - 1 ? null : target.droppedLines + last)
-    if (send) sendTrace(trace, target.name, target.command, target.cwd)
-  }, [onNotice, sendTrace])
+  const showTrace = useCallback(
+    (target: ManagedProcess, send: boolean) => {
+      const trace = findLatestStackTrace(target.lines)
+      if (!trace) {
+        onNotice('info', `No error in ${target.name}'s output`, 3000)
+        return
+      }
+      setHighlight({ processId: target.id, trace, dropped: target.droppedLines })
+      // Put the trace's last line near the bottom, so its frames are on screen.
+      const last = Math.min(trace.endIndex + 1, target.lines.length - 1)
+      setPinnedEnd(last >= target.lines.length - 1 ? null : target.droppedLines + last)
+      if (send) sendTrace(trace, target.name, target.command, target.cwd)
+    },
+    [onNotice, sendTrace],
+  )
 
   const openShell = useCallback(() => {
     setHadShell(true)
-    void startShell({ cwd, ownerId, cols: Math.max(4, width - 2), rows: Math.max(1, height - 3) }).then((id) => {
-      setSelectedId(id)
-      setShellBack(0)
-      setTerminalMode(true)
-    }).catch((error: unknown) => onNotice('error', error instanceof Error ? error.message : 'Could not start a shell'))
+    void startShell({ cwd, ownerId, cols: Math.max(4, width - 2), rows: Math.max(1, height - 3) })
+      .then((id) => {
+        setSelectedId(id)
+        setShellBack(0)
+        setTerminalMode(true)
+      })
+      .catch((error: unknown) => onNotice('error', error instanceof Error ? error.message : 'Could not start a shell'))
   }, [cwd, height, onNotice, width])
 
   // Shell windows reopen fresh after a restart; the old command is never replayed.
   useEffect(() => {
     if (!ownerId || !hadShell || shells.length || selectedId) return
     let cancelled = false
-    void startShell({ cwd, ownerId, cols: Math.max(4, width - 2), rows: Math.max(1, height - 3) }).then(id => {
-      if (!cancelled) { setSelectedId(id); setShellBack(0); setPinnedEnd(null) }
-    }).catch((error: unknown) => { if (!cancelled) onNotice('error', error instanceof Error ? error.message : 'Could not restore shell') })
-    return () => { cancelled = true }
+    void startShell({ cwd, ownerId, cols: Math.max(4, width - 2), rows: Math.max(1, height - 3) })
+      .then((id) => {
+        if (!cancelled) {
+          setSelectedId(id)
+          setShellBack(0)
+          setPinnedEnd(null)
+        }
+      })
+      .catch((error: unknown) => {
+        if (!cancelled) onNotice('error', error instanceof Error ? error.message : 'Could not restore shell')
+      })
+    return () => {
+      cancelled = true
+    }
   }, [])
 
   const submit = useCallback(() => {
@@ -238,149 +277,250 @@ export function ProcessPane({
   }, [cwd, draft])
 
   // Moving the last shown line of a process's log; reaching the newest one follows again.
-  const scrollTo = useCallback((nextEnd: number) => {
-    const clamped = Math.max(minEnd, Math.min(lines.length, nextEnd))
-    setPinnedEnd(clamped >= lines.length ? null : dropped + clamped - 1)
-  }, [dropped, lines.length, minEnd])
+  const scrollTo = useCallback(
+    (nextEnd: number) => {
+      const clamped = Math.max(minEnd, Math.min(lines.length, nextEnd))
+      setPinnedEnd(clamped >= lines.length ? null : dropped + clamped - 1)
+    },
+    [dropped, lines.length, minEnd],
+  )
 
-  const handleKey = useCallback((key: ProcessPaneKey) => {
-    if (terminalMode && selectedShell) {
-      if (isTerminalLeaveKey(key)) { setTerminalMode(false); return }
-      const term = shellTerminal(selectedShell.id)
-      const bytes = key.name === 'paste'
-        ? encodeTerminalPaste(key.sequence, term?.bracketedPaste() ?? false)
-        : encodeTerminalKey(key, { cursorKeysApp: term?.cursorKeysApp() ?? false })
-      if (bytes) {
-        writeShell(selectedShell.id, bytes)
-        setShellBack(0)
-      }
-      return
-    }
-    if (typing) {
-      if (key.name === 'escape') { setTyping(false); setDraft('') }
-      return
-    }
-    if (key.sequence !== 'x') setCloseArmed(null)
-    if (key.sequence === 'n' || key.sequence === ':') { setTyping(true); return }
-    if (key.sequence === 'o') { openShell(); return }
-    if (key.name === 'left' || key.sequence === '[') { select(-1); return }
-    if (key.name === 'right' || key.sequence === ']') { select(1); return }
-    if (selectedShell) {
-      const term = shellTerminal(selectedShell.id)
-      const maxBack = term && !term.usingAltScreen() ? term.getScrollbackCount() : 0
-      const scrollShell = (delta: number) => setShellBack((value) => Math.max(0, Math.min(maxBack, value + delta)))
-      const pageRows = Math.max(1, height - 3)
-      if (key.name === 'return' || key.sequence === 'i') {
-        if (shellLive) setTerminalMode(true)
-        else onNotice('info', `${selectedShell.name} has exited · o opens a new shell`, 3000)
+  const handleKey = useCallback(
+    (key: ProcessPaneKey) => {
+      if (terminalMode && selectedShell) {
+        if (isTerminalLeaveKey(key)) {
+          setTerminalMode(false)
+          return
+        }
+        const term = shellTerminal(selectedShell.id)
+        const bytes =
+          key.name === 'paste'
+            ? encodeTerminalPaste(key.sequence, term?.bracketedPaste() ?? false)
+            : encodeTerminalKey(key, { cursorKeysApp: term?.cursorKeysApp() ?? false })
+        if (bytes) {
+          writeShell(selectedShell.id, bytes)
+          setShellBack(0)
+        }
         return
       }
-      if (key.name === 'k' || key.name === 'up') { scrollShell(1); return }
-      if (key.name === 'j' || key.name === 'down') { scrollShell(-1); return }
-      if (key.name === 'pageup' || (key.ctrl && key.name === 'u')) { scrollShell(pageRows); return }
-      if (key.name === 'pagedown' || (key.ctrl && key.name === 'd')) { scrollShell(-pageRows); return }
-      if (key.sequence === 'G' || key.name === 'end') { setShellBack(0); return }
-      if (key.sequence === 'g' || key.name === 'home') { setShellBack(maxBack); return }
-      if (key.sequence === 'e' || key.sequence === 't') {
-        const trace = term ? findLatestStackTrace(readAllScreenText(term)) : null
-        if (!trace) onNotice('info', `No error in ${selectedShell.name}'s output`, 3000)
-        else if (key.sequence === 'e') sendTrace(trace, selectedShell.name, `interactive ${selectedShell.name}`, selectedShell.cwd)
-        else onNotice('info', trace.headline || 'Found an error', 4000)
+      if (typing) {
+        if (key.name === 'escape') {
+          setTyping(false)
+          setDraft('')
+        }
+        return
+      }
+      if (key.sequence !== 'x') setCloseArmed(null)
+      if (key.sequence === 'n' || key.sequence === ':') {
+        setTyping(true)
+        return
+      }
+      if (key.sequence === 'o') {
+        openShell()
+        return
+      }
+      if (key.name === 'left' || key.sequence === '[') {
+        select(-1)
+        return
+      }
+      if (key.name === 'right' || key.sequence === ']') {
+        select(1)
+        return
+      }
+      if (selectedShell) {
+        const term = shellTerminal(selectedShell.id)
+        const maxBack = term && !term.usingAltScreen() ? term.getScrollbackCount() : 0
+        const scrollShell = (delta: number) => setShellBack((value) => Math.max(0, Math.min(maxBack, value + delta)))
+        const pageRows = Math.max(1, height - 3)
+        if (key.name === 'return' || key.sequence === 'i') {
+          if (shellLive) setTerminalMode(true)
+          else onNotice('info', `${selectedShell.name} has exited · o opens a new shell`, 3000)
+          return
+        }
+        if (key.name === 'k' || key.name === 'up') {
+          scrollShell(1)
+          return
+        }
+        if (key.name === 'j' || key.name === 'down') {
+          scrollShell(-1)
+          return
+        }
+        if (key.name === 'pageup' || (key.ctrl && key.name === 'u')) {
+          scrollShell(pageRows)
+          return
+        }
+        if (key.name === 'pagedown' || (key.ctrl && key.name === 'd')) {
+          scrollShell(-pageRows)
+          return
+        }
+        if (key.sequence === 'G' || key.name === 'end') {
+          setShellBack(0)
+          return
+        }
+        if (key.sequence === 'g' || key.name === 'home') {
+          setShellBack(maxBack)
+          return
+        }
+        if (key.sequence === 'e' || key.sequence === 't') {
+          const trace = term ? findLatestStackTrace(readAllScreenText(term)) : null
+          if (!trace) onNotice('info', `No error in ${selectedShell.name}'s output`, 3000)
+          else if (key.sequence === 'e') sendTrace(trace, selectedShell.name, `interactive ${selectedShell.name}`, selectedShell.cwd)
+          else onNotice('info', trace.headline || 'Found an error', 4000)
+          return
+        }
+        if (key.sequence === 'x') {
+          // Closing a live shell ends whatever runs in it, so it takes a second press.
+          if (shellLive && closeArmed !== selectedShell.id) {
+            setCloseArmed(selectedShell.id)
+            return
+          }
+          setCloseArmed(null)
+          closeShell(selectedShell.id)
+          return
+        }
+        return
+      }
+      // Moving the last shown line; reaching the newest one follows again.
+      if (key.name === 'j' || key.name === 'down') {
+        scrollTo(end + 1)
+        return
+      }
+      if (key.name === 'k' || key.name === 'up') {
+        scrollTo(end - 1)
+        return
+      }
+      if (key.name === 'pagedown' || (key.ctrl && key.name === 'd')) {
+        scrollTo(end + logHeight)
+        return
+      }
+      if (key.name === 'pageup' || (key.ctrl && key.name === 'u')) {
+        scrollTo(end - logHeight)
+        return
+      }
+      if (key.sequence === 'G' || key.name === 'end') {
+        setPinnedEnd(null)
+        return
+      }
+      if (key.sequence === 'g' || key.name === 'home') {
+        scrollTo(0)
+        return
+      }
+      if (!selected) return
+      if (key.sequence === 's' || key.name === 'return') {
+        if (selected.status === 'running') stopProcess(selected.id)
+        else if (selected.status !== 'stopping') {
+          setPinnedEnd(null)
+          startProcess(selected.id)
+        }
+        return
+      }
+      if (key.sequence === 'r') {
+        setPinnedEnd(null)
+        restartProcess(selected.id)
+        return
+      }
+      if (key.sequence === 'e') {
+        showTrace(selected, true)
+        return
+      }
+      if (key.sequence === 't') {
+        showTrace(selected, false)
+        return
+      }
+      if (key.sequence === 'c') {
+        clearProcessOutput(selected.id)
+        setHighlight(null)
+        setPinnedEnd(null)
         return
       }
       if (key.sequence === 'x') {
-        // Closing a live shell ends whatever runs in it, so it takes a second press.
-        if (shellLive && closeArmed !== selectedShell.id) { setCloseArmed(selectedShell.id); return }
-        setCloseArmed(null)
-        closeShell(selectedShell.id)
+        if (!removeProcess(selected.id)) onNotice('info', `Stop ${selected.name} before removing it`, 3000)
         return
       }
-      return
-    }
-    // Moving the last shown line; reaching the newest one follows again.
-    if (key.name === 'j' || key.name === 'down') { scrollTo(end + 1); return }
-    if (key.name === 'k' || key.name === 'up') { scrollTo(end - 1); return }
-    if (key.name === 'pagedown' || (key.ctrl && key.name === 'd')) { scrollTo(end + logHeight); return }
-    if (key.name === 'pageup' || (key.ctrl && key.name === 'u')) { scrollTo(end - logHeight); return }
-    if (key.sequence === 'G' || key.name === 'end') { setPinnedEnd(null); return }
-    if (key.sequence === 'g' || key.name === 'home') { scrollTo(0); return }
-    if (!selected) return
-    if (key.sequence === 's' || key.name === 'return') {
-      if (selected.status === 'running') stopProcess(selected.id)
-      else if (selected.status !== 'stopping') { setPinnedEnd(null); startProcess(selected.id) }
-      return
-    }
-    if (key.sequence === 'r') { setPinnedEnd(null); restartProcess(selected.id); return }
-    if (key.sequence === 'e') { showTrace(selected, true); return }
-    if (key.sequence === 't') { showTrace(selected, false); return }
-    if (key.sequence === 'c') { clearProcessOutput(selected.id); setHighlight(null); setPinnedEnd(null); return }
-    if (key.sequence === 'x') {
-      if (!removeProcess(selected.id)) onNotice('info', `Stop ${selected.name} before removing it`, 3000)
-      return
-    }
-  }, [closeArmed, end, height, logHeight, onNotice, openShell, scrollTo, select, selected, selectedShell, sendTrace, shellLive, showTrace, terminalMode, typing])
+    },
+    [closeArmed, end, height, logHeight, onNotice, openShell, scrollTo, select, selected, selectedShell, sendTrace, shellLive, showTrace, terminalMode, typing],
+  )
 
-  useEffect(() => { onKeyHandlerReady(handleKey) }, [handleKey, onKeyHandlerReady])
+  useEffect(() => {
+    onKeyHandlerReady(handleKey)
+  }, [handleKey, onKeyHandlerReady])
 
   // A file:line in the output opens the editor there. On mouse up with the
   // pointer unmoved, like the transcript's links, so a drag still selects.
   const pressRef = useRef<{ x: number; y: number } | null>(null)
 
-  const statusColor = (entry: ManagedProcess) => entry.status === 'running' ? theme.green
-    : entry.status === 'failed' ? theme.red
-    : entry.status === 'stopping' ? theme.amber
-    : theme.dim
+  const statusColor = (entry: ManagedProcess) =>
+    entry.status === 'running' ? theme.green : entry.status === 'failed' ? theme.red : entry.status === 'stopping' ? theme.amber : theme.dim
 
   const statusLine = selectedShell
     ? [
-        selectedShell.status === 'running' ? (terminalMode ? 'typing into the shell' : 'shell') : selectedShell.status === 'exited' ? `exited ${selectedShell.exitCode ?? 0}` : 'failed',
+        selectedShell.status === 'running'
+          ? terminalMode
+            ? 'typing into the shell'
+            : 'shell'
+          : selectedShell.status === 'exited'
+            ? `exited ${selectedShell.exitCode ?? 0}`
+            : 'failed',
         shellBack > 0 ? `${shellBack} rows up · G returns` : null,
         selectedShell.title,
         selectedShell.cwd,
-      ].filter(Boolean).join(' · ')
+      ]
+        .filter(Boolean)
+        .join(' · ')
     : !selected
-    ? ''
-    : [
-        // State first: the command is the part a narrow panel can afford to cut.
-        selected.status === 'running' && selected.startedAt ? `running ${age(selected.startedAt, now)}` : null,
-        selected.status === 'stopping' ? 'stopping' : null,
-        selected.status === 'failed' ? (selected.signal ? `killed by ${selected.signal}` : `exit ${selected.exitCode ?? '?'}`) : null,
-        selected.status === 'exited' ? 'stopped' : null,
-        selected.status === 'idle' ? 'not started' : null,
-        back > 0 ? `${back} lines up · G follows` : null,
-        selected.command,
-      ].filter(Boolean).join(' · ')
+      ? ''
+      : [
+          // State first: the command is the part a narrow panel can afford to cut.
+          selected.status === 'running' && selected.startedAt ? `running ${age(selected.startedAt, now)}` : null,
+          selected.status === 'stopping' ? 'stopping' : null,
+          selected.status === 'failed' ? (selected.signal ? `killed by ${selected.signal}` : `exit ${selected.exitCode ?? '?'}`) : null,
+          selected.status === 'exited' ? 'stopped' : null,
+          selected.status === 'idle' ? 'not started' : null,
+          back > 0 ? `${back} lines up · G follows` : null,
+          selected.command,
+        ]
+          .filter(Boolean)
+          .join(' · ')
 
   // Every hint is also a button, so the pane can be driven by the mouse alone.
   const press = (sequence: string, name = sequence) => handleKey({ name, ctrl: false, shift: sequence !== sequence.toLowerCase(), sequence })
   type HintAction = { key: string; label: string; run?: () => void }
   const hintActions: HintAction[] = typing
-    ? [{ key: '⏎', label: 'runs it', run: submit }, { key: 'esc', label: 'cancels', run: () => press('', 'escape') }]
+    ? [
+        { key: '⏎', label: 'runs it', run: submit },
+        { key: 'esc', label: 'cancels', run: () => press('', 'escape') },
+      ]
     : terminalMode
-    ? [{ key: '⌃]', label: 'leaves the shell (keys go back to the panel)', run: () => setTerminalMode(false) }]
-    : closeArmed && closeArmed === selectedShell?.id
-    ? [{ key: 'x', label: `again closes ${selectedShell.name} and ends what runs in it`, run: () => press('x') }, { key: 'esc', label: 'keeps it', run: () => setCloseArmed(null) }]
-    : selectedShell
-    ? [
-        ...(shellLive ? [{ key: '⏎', label: 'type into it', run: () => press('', 'return') }] : []),
-        { key: 'e', label: 'send error to agent', run: () => press('e') },
-        { key: 'o', label: 'new shell', run: () => press('o') },
-        { key: 'n', label: 'new command', run: () => press('n') },
-        { key: 'x', label: 'close', run: () => press('x') },
-        { key: 'k/j', label: 'scroll' },
-      ]
-    : selected
-    ? [
-        { key: 's', label: selected.status === 'running' ? 'stop' : 'start', run: () => press('s') },
-        { key: 'r', label: 'restart', run: () => press('r') },
-        { key: 'e', label: 'send error to agent', run: () => press('e') },
-        { key: 'x', label: 'remove', run: () => press('x') },
-        { key: 'c', label: 'clear', run: () => press('c') },
-        { key: 't', label: 'find error', run: () => press('t') },
-        { key: 'o', label: 'shell', run: () => press('o') },
-        { key: 'n', label: 'command', run: () => press('n') },
-      ]
-    : [{ key: 'o', label: 'opens a shell', run: () => press('o') }, { key: 'n', label: 'runs a command', run: () => press('n') }]
+      ? [{ key: '⌃]', label: 'leaves the shell (keys go back to the panel)', run: () => setTerminalMode(false) }]
+      : closeArmed && closeArmed === selectedShell?.id
+        ? [
+            { key: 'x', label: `again closes ${selectedShell.name} and ends what runs in it`, run: () => press('x') },
+            { key: 'esc', label: 'keeps it', run: () => setCloseArmed(null) },
+          ]
+        : selectedShell
+          ? [
+              ...(shellLive ? [{ key: '⏎', label: 'type into it', run: () => press('', 'return') }] : []),
+              { key: 'e', label: 'send error to agent', run: () => press('e') },
+              { key: 'o', label: 'new shell', run: () => press('o') },
+              { key: 'n', label: 'new command', run: () => press('n') },
+              { key: 'x', label: 'close', run: () => press('x') },
+              { key: 'k/j', label: 'scroll' },
+            ]
+          : selected
+            ? [
+                { key: 's', label: selected.status === 'running' ? 'stop' : 'start', run: () => press('s') },
+                { key: 'r', label: 'restart', run: () => press('r') },
+                { key: 'e', label: 'send error to agent', run: () => press('e') },
+                { key: 'x', label: 'remove', run: () => press('x') },
+                { key: 'c', label: 'clear', run: () => press('c') },
+                { key: 't', label: 'find error', run: () => press('t') },
+                { key: 'o', label: 'shell', run: () => press('o') },
+                { key: 'n', label: 'command', run: () => press('n') },
+              ]
+            : [
+                { key: 'o', label: 'opens a shell', run: () => press('o') },
+                { key: 'n', label: 'runs a command', run: () => press('n') },
+              ]
   // Whole entries are dropped from the end rather than cutting one in half.
   const fittedHints: HintAction[] = []
   let hintWidth = 0
@@ -402,25 +542,30 @@ export function ProcessPane({
     if (!term || !box || tracking === 0) return false
     // 1000 reports presses and releases, 1002 adds drags with a button held, 1003 all motion.
     if (action === 'drag' && tracking === 1000) return true
-    const bytes = encodeTerminalMouse({
-      button,
-      action,
-      col: event.x - box.x + 1,
-      row: event.y - box.y + 1,
-      shift: event.modifiers?.shift,
-      alt: event.modifiers?.alt,
-      ctrl: event.modifiers?.ctrl,
-    }, { sgr: term.mouseSgr() })
+    const bytes = encodeTerminalMouse(
+      {
+        button,
+        action,
+        col: event.x - box.x + 1,
+        row: event.y - box.y + 1,
+        shift: event.modifiers?.shift,
+        alt: event.modifiers?.alt,
+        ctrl: event.modifiers?.ctrl,
+      },
+      { sgr: term.mouseSgr() },
+    )
     if (bytes) writeShell(selectedShell.id, bytes)
     return true
   }
-  const mouseButton = (button: number): TerminalMouseButton => button === 1 ? 'middle' : button === 2 ? 'right' : 'left'
+  const mouseButton = (button: number): TerminalMouseButton => (button === 1 ? 'middle' : button === 2 ? 'right' : 'left')
 
   return (
     <box height={height} flexDirection="column" paddingX={1}>
       <box height={1} flexDirection="row" overflow="hidden">
         {itemIds.length === 0 ? (
-          <text fg={theme.dim} wrapMode="none">{clip('no processes or shells', innerWidth)}</text>
+          <text fg={theme.dim} wrapMode="none">
+            {clip('no processes or shells', innerWidth)}
+          </text>
         ) : (
           // A box per entry, with a direction, so each is its own click target.
           [
@@ -429,7 +574,16 @@ export function ProcessPane({
               // A recognised agent in the tab shows its state: ● working, ▲ needs you, ○ idle.
               const agent = shellAgentStates.get(entry.id)
               const glyph = icons.g(agent?.state === 'working' ? '●' : agent?.state === 'blocked' ? '▲' : agent?.state === 'idle' ? '○' : '❯')
-              const color = agent?.state === 'working' ? theme.amber : agent?.state === 'blocked' ? theme.red : entry.status === 'running' ? theme.green : entry.status === 'failed' ? theme.red : theme.dim
+              const color =
+                agent?.state === 'working'
+                  ? theme.amber
+                  : agent?.state === 'blocked'
+                    ? theme.red
+                    : entry.status === 'running'
+                      ? theme.green
+                      : entry.status === 'failed'
+                        ? theme.red
+                        : theme.dim
               return { id: entry.id, glyph, color, name: agent ? `${entry.name} · ${agent.agent}` : entry.name }
             }),
           ].map((entry) => (
@@ -455,11 +609,23 @@ export function ProcessPane({
           ))
         )}
         <box flexGrow={1} />
-        <box onMouseDown={(event: TuiMouseEvent) => { if (event.button === 0) press('o') }}>
-          <text fg={theme.cyan} wrapMode="none">{' + shell '}</text>
+        <box
+          onMouseDown={(event: TuiMouseEvent) => {
+            if (event.button === 0) press('o')
+          }}
+        >
+          <text fg={theme.cyan} wrapMode="none">
+            {' + shell '}
+          </text>
         </box>
-        <box onMouseDown={(event: TuiMouseEvent) => { if (event.button === 0) press('n') }}>
-          <text fg={theme.cyan} wrapMode="none">{' + command'}</text>
+        <box
+          onMouseDown={(event: TuiMouseEvent) => {
+            if (event.button === 0) press('n')
+          }}
+        >
+          <text fg={theme.cyan} wrapMode="none">
+            {' + command'}
+          </text>
         </box>
       </box>
 
@@ -482,7 +648,10 @@ export function ProcessPane({
         onMouseUp={(event: TuiMouseEvent) => {
           const press = pressRef.current
           pressRef.current = null
-          if (selectedShell) { forwardShellMouse(event, mouseButton(event.button), 'release'); return }
+          if (selectedShell) {
+            forwardShellMouse(event, mouseButton(event.button), 'release')
+            return
+          }
           if (event.button !== 0 || !press || press.x !== event.x || press.y !== event.y) return
           const target = parseTuiLinkTarget(renderer.getLinkAt(event.x, event.y) ?? '')
           if (target?.kind === 'file') onOpenFile(target.path, target.line)
@@ -494,7 +663,8 @@ export function ProcessPane({
             const term = shellTerminal(selectedShell.id)
             // A full-screen program that did not ask for the mouse gets arrows, as most terminals do.
             if (term?.usingAltScreen()) {
-              if (shellLive) writeShell(selectedShell.id, (up ? (term.cursorKeysApp() ? '\x1bOA' : '\x1b[A') : (term.cursorKeysApp() ? '\x1bOB' : '\x1b[B')).repeat(3))
+              if (shellLive)
+                writeShell(selectedShell.id, (up ? (term.cursorKeysApp() ? '\x1bOA' : '\x1b[A') : term.cursorKeysApp() ? '\x1bOB' : '\x1b[B').repeat(3))
               return
             }
             const maxBack = term ? term.getScrollbackCount() : 0
@@ -518,7 +688,9 @@ export function ProcessPane({
             {`o opens an interactive shell; ⌃] hands the keys back. n runs a dev server, a watcher or a log tail in ${cwd}, which keeps running when this panel closes. Declare a repository's processes in ${PROCESS_CONFIG_PATH}: { "processes": [{ "name": "web", "command": "npm run dev" }] }`}
           </text>
         ) : visible.length === 0 ? (
-          <text fg={theme.dim} wrapMode="none">{clip(selected.status === 'idle' ? `${selected.name} is not running · s starts it` : 'no output yet', innerWidth)}</text>
+          <text fg={theme.dim} wrapMode="none">
+            {clip(selected.status === 'idle' ? `${selected.name} is not running · s starts it` : 'no output yet', innerWidth)}
+          </text>
         ) : (
           // One text for the window: a renderable per log line is what a
           // repaint ten times a second would otherwise cost.
@@ -526,17 +698,22 @@ export function ProcessPane({
             {visible.map((line, offset) => {
               const index = firstVisible + offset
               const inTrace = traceRange !== null && index >= traceRange.start && index <= traceRange.finish
-              const base = line.startsWith('$ ') ? theme.cyan
-                : line.startsWith('— ') ? theme.dim
-                : inTrace ? theme.amber
-                : theme.text
+              const base = line.startsWith('$ ') ? theme.cyan : line.startsWith('— ') ? theme.dim : inTrace ? theme.amber : theme.text
               const tokens = parseTuiLineTokens(clip(line, innerWidth), selected.cwd)
               const newline = offset < visible.length - 1 ? '\n' : ''
               return (
                 <span key={index} fg={base} bg={inTrace ? theme.surface3 : undefined}>
-                  {tokens.length === 0 ? ' ' : tokens.map((token, part) => token.kind === 'link'
-                    ? <a key={part} href={token.url} fg={theme.cyan}>{token.text}</a>
-                    : <span key={part}>{token.text}</span>)}
+                  {tokens.length === 0
+                    ? ' '
+                    : tokens.map((token, part) =>
+                        token.kind === 'link' ? (
+                          <a key={part} href={token.url} fg={theme.cyan}>
+                            {token.text}
+                          </a>
+                        ) : (
+                          <span key={part}>{token.text}</span>
+                        ),
+                      )}
                   {newline}
                 </span>
               )
@@ -545,7 +722,9 @@ export function ProcessPane({
         )}
       </box>
 
-      <text fg={theme.muted} wrapMode="none">{clip(configNote && !statusLine ? configNote : statusLine || ' ', innerWidth)}</text>
+      <text fg={theme.muted} wrapMode="none">
+        {clip(configNote && !statusLine ? configNote : statusLine || ' ', innerWidth)}
+      </text>
       {typing ? (
         <box paddingX={1} backgroundColor={theme.surface3} height={1}>
           <input focused={focused} value={draft} maxLength={500} placeholder="command to run" onInput={setDraft} onSubmit={submit} />
@@ -556,7 +735,9 @@ export function ProcessPane({
             <box
               key={`${action.key}:${action.label}`}
               flexDirection="row"
-              onMouseDown={(event: TuiMouseEvent) => { if (event.button === 0) action.run?.() }}
+              onMouseDown={(event: TuiMouseEvent) => {
+                if (event.button === 0) action.run?.()
+              }}
             >
               {/* One text per entry: a row of texts drops each one's leading space. */}
               <SpanText wrapMode="none">

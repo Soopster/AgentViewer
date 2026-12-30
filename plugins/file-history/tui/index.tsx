@@ -11,7 +11,7 @@ function FileHistorySurface({ services, target, theme, accent, width, height, pl
   const checkpoints = services.checkpoints!
   const composer = services.composer
   const overlay = placement === 'overlay'
-  if (!target.path) return <text fg={theme.dim}>  No file to show.</text>
+  if (!target.path) return <text fg={theme.dim}>{'  No file to show.'}</text>
   return (
     <FileHistoryPopover
       docked={!overlay}
@@ -26,11 +26,15 @@ function FileHistorySurface({ services, target, theme, accent, width, height, pl
       onNotice={services.notices?.show ?? IGNORE_NOTICE}
       onKeyHandlerReady={registerKeys}
       onDetach={detach}
-      onAskAgent={composer?.askAboutSelection ? (request) => {
-        composer.askAboutSelection!(request)
-        // The composer is under a full-screen overlay; a window leaves it in view.
-        if (overlay) close()
-      } : undefined}
+      onAskAgent={
+        composer?.askAboutSelection
+          ? (request) => {
+              composer.askAboutSelection!(request)
+              // The composer is under a full-screen overlay; a window leaves it in view.
+              if (overlay) close()
+            }
+          : undefined
+      }
     />
   )
 }

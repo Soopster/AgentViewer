@@ -18,20 +18,47 @@ const collect = (drive: (report: (value: number | null | undefined) => void) => 
 
 // Totals are absolute: the client assigns them, so a rising total reports the
 // running figure rather than the increment.
-assert.deepEqual(collect((report) => { for (const value of [10, 25, 40]) report(value) }), [10, 25, 40])
+assert.deepEqual(
+  collect((report) => {
+    for (const value of [10, 25, 40]) report(value)
+  }),
+  [10, 25, 40],
+)
 
 // An unchanged total costs nothing — no SSE frame, no status-line re-render.
 // Codex and OpenCode both re-report usage on events that often carry no new
 // tokens, so this suppression is load-bearing, not cosmetic.
-assert.deepEqual(collect((report) => { for (const value of [40, 40, 40, 70, 70]) report(value) }), [40, 70])
+assert.deepEqual(
+  collect((report) => {
+    for (const value of [40, 40, 40, 70, 70]) report(value)
+  }),
+  [40, 70],
+)
 
 // The first report is emitted even when it is zero — the counter appearing at
 // 0 is meaningful, and -1 must not be mistaken for "already sent 0".
-assert.deepEqual(collect((report) => { report(0); report(0); report(5) }), [0, 5])
+assert.deepEqual(
+  collect((report) => {
+    report(0)
+    report(0)
+    report(5)
+  }),
+  [0, 5],
+)
 
 // Providers must never be able to publish a negative or fractional counter.
-assert.deepEqual(collect((report) => { report(-12) }), [0])
-assert.deepEqual(collect((report) => { report(41.9) }), [41])
+assert.deepEqual(
+  collect((report) => {
+    report(-12)
+  }),
+  [0],
+)
+assert.deepEqual(
+  collect((report) => {
+    report(41.9)
+  }),
+  [41],
+)
 
 // Missing or malformed usage is skipped rather than rendering NaN/null into
 // the status line — several providers report usage optionally.

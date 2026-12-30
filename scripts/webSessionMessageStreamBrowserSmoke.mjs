@@ -12,23 +12,31 @@ let browser
 let server
 try {
   const bundle = path.join(directory, 'fixture.js')
-  await build({ entryPoints: ['scripts/webSessionMessageStreamBrowserFixture.tsx'], bundle: true,
-    platform: 'browser', jsx: 'automatic', outfile: bundle, logLevel: 'silent' })
+  await build({
+    entryPoints: ['scripts/webSessionMessageStreamBrowserFixture.tsx'],
+    bundle: true,
+    platform: 'browser',
+    jsx: 'automatic',
+    outfile: bundle,
+    logLevel: 'silent',
+  })
   const script = await readFile(bundle)
   server = createServer((request, response) => {
     response.setHeader('Content-Type', request.url === '/fixture.js' ? 'text/javascript' : 'text/html')
     response.end(request.url === '/fixture.js' ? script : '<!doctype html><div id="root"></div><script src="/fixture.js"></script>')
   })
-  await new Promise((resolve, reject) => { server.once('error', reject); server.listen(0, '127.0.0.1', resolve) })
+  await new Promise((resolve, reject) => {
+    server.once('error', reject)
+    server.listen(0, '127.0.0.1', resolve)
+  })
   const chrome = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
-  browser = await chromium.launch({ headless: true,
-    executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE ?? (existsSync(chrome) ? chrome : undefined) })
+  browser = await chromium.launch({ headless: true, executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE ?? (existsSync(chrome) ? chrome : undefined) })
   const page = await browser.newPage()
   const errors = []
-  page.on('pageerror', error => errors.push(error.message))
+  page.on('pageerror', (error) => errors.push(error.message))
   await page.goto(`http://127.0.0.1:${server.address().port}`)
   await page.getByRole('button', { name: 'Switch instance' }).waitFor()
-  await page.waitForFunction(() => window.__streams.filter(source => !source.closed).length === 1)
+  await page.waitForFunction(() => window.__streams.filter((source) => !source.closed).length === 1)
   const read = async () => JSON.parse(await page.locator('output').textContent())
   await page.evaluate(() => {
     const source = window.__streams.at(-1)
@@ -44,7 +52,7 @@ try {
   assert.equal((await read()).todos, undefined)
   assert.equal((await read()).plan, undefined)
   await page.evaluate(() => {
-    for (const source of window.__streams.filter(source => source.closed)) {
+    for (const source of window.__streams.filter((source) => source.closed)) {
       source.emit('messages', { messages: [] })
       source.emit('plan', { sessionId: 'same-id', plan: [{ step: 'Stale work plan' }] })
     }
@@ -54,19 +62,19 @@ try {
   assert.equal((await read()).messages, 0)
   assert.equal((await read()).plan, undefined)
   await page.getByRole('button', { name: 'Toggle visibility' }).click()
-  assert.equal(await page.evaluate(() => window.__streams.filter(source => !source.closed).length), 0)
+  assert.equal(await page.evaluate(() => window.__streams.filter((source) => !source.closed).length), 0)
   await page.getByRole('button', { name: 'Toggle visibility' }).click()
-  await page.waitForFunction(() => window.__streams.filter(source => !source.closed).length === 1)
+  await page.waitForFunction(() => window.__streams.filter((source) => !source.closed).length === 1)
   await page.getByRole('button', { name: 'Toggle pending' }).click()
-  assert.equal(await page.evaluate(() => window.__streams.filter(source => !source.closed).length), 0)
+  assert.equal(await page.evaluate(() => window.__streams.filter((source) => !source.closed).length), 0)
   await page.getByRole('button', { name: 'Toggle pending' }).click()
-  await page.waitForFunction(() => window.__streams.filter(source => !source.closed).length === 1)
+  await page.waitForFunction(() => window.__streams.filter((source) => !source.closed).length === 1)
   await page.evaluate(() => window.__unmount())
-  assert.equal(await page.evaluate(() => window.__streams.filter(source => !source.closed).length), 0)
+  assert.equal(await page.evaluate(() => window.__streams.filter((source) => !source.closed).length), 0)
   assert.deepEqual(errors, [])
   console.log('Web session stream browser: instance isolation, metadata stability, visibility, pending sessions, StrictMode, and unmount passed')
 } finally {
   await browser?.close()
-  if (server) await new Promise(resolve => server.close(resolve))
+  if (server) await new Promise((resolve) => server.close(resolve))
   await rm(directory, { recursive: true, force: true })
 }

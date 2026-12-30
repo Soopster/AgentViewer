@@ -21,14 +21,29 @@ export class BarItemHost {
   list(renderer: PluginRenderer, cwd: string, sessionKey: string | null, disabled: ReadonlySet<string>): ShellOverviewBarItem[] {
     const host = this
     return listBarItems({
-      renderer, manifests: allPluginManifests(), disabled, registry: barItemPlugins,
-      context: { cwd, sessionKey, get services() { return host.services } },
-      runCommand: id => host.command(id),
+      renderer,
+      manifests: allPluginManifests(),
+      disabled,
+      registry: barItemPlugins,
+      context: {
+        cwd,
+        sessionKey,
+        get services() {
+          return host.services
+        },
+      },
+      runCommand: (id) => host.command(id),
     })
   }
 }
 
-export function useBarItems(renderer: PluginRenderer, cwd: string, sessionKey: string | null, services: BarItemContext['services'], runCommand: (id: string) => void): ShellOverviewBarItem[] {
+export function useBarItems(
+  renderer: PluginRenderer,
+  cwd: string,
+  sessionKey: string | null,
+  services: BarItemContext['services'],
+  runCommand: (id: string) => void,
+): ShellOverviewBarItem[] {
   const disabled = useDisabledPlugins()
   const mods = useSyncExternalStore(subscribeLocalPlugins, localPluginsVersion, localPluginsVersion)
   const [host] = useState(() => new BarItemHost())

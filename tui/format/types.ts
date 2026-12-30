@@ -4,18 +4,7 @@ import type { SubagentActivity } from '../../lib/types'
 import type { FileEditStat } from '../../lib/turnEditStats'
 
 export type TuiTranscriptLineTone =
-  | 'default'
-  | 'muted'
-  | 'dim'
-  | 'tool'
-  | 'agent'
-  | 'result_ok'
-  | 'result_error'
-  | 'thinking'
-  | 'system'
-  | 'diff_add'
-  | 'diff_remove'
-  | 'diff_meta'
+  'default' | 'muted' | 'dim' | 'tool' | 'agent' | 'result_ok' | 'result_error' | 'thinking' | 'system' | 'diff_add' | 'diff_remove' | 'diff_meta'
 
 export type TuiTranscriptCardLine = {
   /** A sub-agent record: clicking the row opens that agent's transcript. */

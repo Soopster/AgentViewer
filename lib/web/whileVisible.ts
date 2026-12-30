@@ -2,7 +2,10 @@
 export function whileVisible(open: () => () => void, graceMs = 30_000): () => void {
   let close: (() => void) | null = null
   let timer: ReturnType<typeof setTimeout> | undefined
-  const stop = () => { close?.(); close = null }
+  const stop = () => {
+    close?.()
+    close = null
+  }
   const update = () => {
     clearTimeout(timer)
     if (document.visibilityState === 'hidden') timer = setTimeout(stop, graceMs)
@@ -11,5 +14,9 @@ export function whileVisible(open: () => () => void, graceMs = 30_000): () => vo
   close = open()
   document.addEventListener('visibilitychange', update)
   if (document.visibilityState === 'hidden') update()
-  return () => { clearTimeout(timer); document.removeEventListener('visibilitychange', update); stop() }
+  return () => {
+    clearTimeout(timer)
+    document.removeEventListener('visibilitychange', update)
+    stop()
+  }
 }

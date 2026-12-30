@@ -7,7 +7,9 @@ export function createWebRunLaunchService(fetcher: typeof fetch = (...args) => f
       signal?.throwIfAborted()
       // Dispatch creates an independent runtime. Closing its view must not imply cancellation.
       const response = await fetcher('/api/agent-protocol/runs', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(params),
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(params),
       })
       const body = await response.json()
       if (!response.ok || body.error) throw new Error(body.error || `Run launch failed (${response.status})`)

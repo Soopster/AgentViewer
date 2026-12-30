@@ -9,13 +9,20 @@ const ENDED_LIMIT = 20
 export const endedTurns = new Map<string, EndedTurn>()
 
 export function noteEndedTurn(key: string, turn: EndedTurn): void {
-  endedTurns.delete(key); endedTurns.set(key, turn)
-  for (const oldest of endedTurns.keys()) { if (endedTurns.size <= ENDED_LIMIT) break; endedTurns.delete(oldest) }
+  endedTurns.delete(key)
+  endedTurns.set(key, turn)
+  for (const oldest of endedTurns.keys()) {
+    if (endedTurns.size <= ENDED_LIMIT) break
+    endedTurns.delete(oldest)
+  }
 }
 
 /** Which of several sessions this is: its project and its agent. */
 export function sessionContext(session: Session | undefined): string {
-  const project = session?.cwd?.replace(/[\\/]+$/, '').split(/[\\/]/).pop()
+  const project = session?.cwd
+    ?.replace(/[\\/]+$/, '')
+    .split(/[\\/]/)
+    .pop()
   return [project, session?.target?.provider].filter(Boolean).join(' · ')
 }
 

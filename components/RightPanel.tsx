@@ -37,11 +37,7 @@ const SURFACE_ICONS: Partial<Record<RightPanelSurfaceKind, typeof Globe2>> = {
 }
 
 /** Overlays that must win over the launcher's letter shortcuts. */
-const SHORTCUT_BLOCKING_LAYERS = [
-  '[cmdk-root]',
-  '[role="dialog"]',
-  '[data-slot="popover-content"]',
-].join(',')
+const SHORTCUT_BLOCKING_LAYERS = ['[cmdk-root]', '[role="dialog"]', '[data-slot="popover-content"]'].join(',')
 
 export type RightPanelProps = {
   surfaces: readonly RightPanelSurface[]
@@ -88,16 +84,10 @@ export default function RightPanel(props: RightPanelProps) {
         background: 'var(--bg)',
       }}
     >
-      {props.expanded ? null : (
-        <ResizeHandle hostRef={hostRef} storedWidth={props.width} onWidthChange={props.onWidthChange} />
-      )}
+      {props.expanded ? null : <ResizeHandle hostRef={hostRef} storedWidth={props.width} onWidthChange={props.onWidthChange} />}
       <TabStrip {...props} activeId={active?.id ?? null} />
       <div style={{ position: 'relative', flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
-        {props.surfaces.length === 0 ? (
-          <Launcher {...props} />
-        ) : (
-          <ActiveSurfaceContext value={active?.id ?? null}>{props.children}</ActiveSurfaceContext>
-        )}
+        {props.surfaces.length === 0 ? <Launcher {...props} /> : <ActiveSurfaceContext value={active?.id ?? null}>{props.children}</ActiveSurfaceContext>}
       </div>
     </div>
   )
@@ -120,7 +110,8 @@ function TabStrip(props: RightPanelProps) {
   }, [addOpen])
 
   return (
-    <div className="brumby-panel-strip"
+    <div
+      className="brumby-panel-strip"
       style={{
         display: 'flex',
         alignItems: 'center',
@@ -137,12 +128,21 @@ function TabStrip(props: RightPanelProps) {
     >
       <div style={{ display: 'flex', alignItems: 'center', gap: 2, flex: 1, minWidth: 0, overflowX: 'auto' }}>
         {(['diff', 'files', 'pull-request'] as const).map((kind, index) => {
-          if (!props.availability[kind] || props.surfaces.some(surface => surface.kind === kind)) return null
+          if (!props.availability[kind] || props.surfaces.some((surface) => surface.kind === kind)) return null
           const Icon = SURFACE_ICONS[kind]!
-          return <button key={kind} className="brumby-panel-shortcut" type="button" style={{ order: index }}
-            title={surfaceKindLabel(kind)} onClick={() => props.onOpenSurface(kind)}>
-            <Icon size={12} />{kind === 'pull-request' ? 'PR' : surfaceKindLabel(kind)}
-          </button>
+          return (
+            <button
+              key={kind}
+              className="brumby-panel-shortcut"
+              type="button"
+              style={{ order: index }}
+              title={surfaceKindLabel(kind)}
+              onClick={() => props.onOpenSurface(kind)}
+            >
+              <Icon size={12} />
+              {kind === 'pull-request' ? 'PR' : surfaceKindLabel(kind)}
+            </button>
+          )
         })}
         {props.surfaces.map((surface) => {
           const Icon = SURFACE_ICONS[surface.kind] ?? Files
@@ -186,9 +186,7 @@ function TabStrip(props: RightPanelProps) {
                 }}
               >
                 <Icon size={12} aria-hidden style={{ flexShrink: 0 }} />
-                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                  {props.surfaceTitle(surface)}
-                </span>
+                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{props.surfaceTitle(surface)}</span>
               </button>
               <button
                 type="button"
@@ -216,14 +214,17 @@ function TabStrip(props: RightPanelProps) {
         })}
       </div>
 
-      <div ref={addRef} className="brumby-panel-add"
-        onBlur={event => {
+      <div
+        ref={addRef}
+        className="brumby-panel-add"
+        onBlur={(event) => {
           if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setAddOpen(false)
         }}
-        onKeyDown={event => {
+        onKeyDown={(event) => {
           if (!addOpen || event.altKey || event.metaKey || event.ctrlKey) return
-          const items = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('[data-shortcut]:enabled'))
-            .filter(item => item.getClientRects().length)
+          const items = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('[data-shortcut]:enabled')).filter(
+            (item) => item.getClientRects().length,
+          )
           const index = items.indexOf(event.target as HTMLButtonElement)
           const key = event.key.toUpperCase()
           if (key === 'ESCAPE') {
@@ -233,17 +234,21 @@ function TabStrip(props: RightPanelProps) {
             const next = key === 'ARROWDOWN' ? index + 1 : index <= 0 ? items.length - 1 : index - 1
             items[next % items.length]?.focus()
           } else {
-            const match = items.find(item => item.dataset.shortcut === key)
+            const match = items.find((item) => item.dataset.shortcut === key)
             if (!match) return
             match.click()
           }
           event.stopPropagation()
           event.preventDefault()
         }}
-        style={{ position: 'relative', flexShrink: 0 }}>
+        style={{ position: 'relative', flexShrink: 0 }}
+      >
         <button
           type="button"
-          onClick={() => { setShowAll(false); setAddOpen(open => !open) }}
+          onClick={() => {
+            setShowAll(false)
+            setAddOpen((open) => !open)
+          }}
           title="Open a surface"
           aria-label="Open a surface"
           aria-expanded={addOpen}
@@ -253,7 +258,9 @@ function TabStrip(props: RightPanelProps) {
           <Plus size={13} aria-hidden />
         </button>
         {addOpen ? (
-          <div className="brumby-surface-menu" data-all={showAll}
+          <div
+            className="brumby-surface-menu"
+            data-all={showAll}
             style={{
               position: 'absolute',
               top: 26,
@@ -278,7 +285,10 @@ function TabStrip(props: RightPanelProps) {
                   type="button"
                   data-shortcut={surfaceKindShortcut(kind)?.toUpperCase() ?? ''}
                   disabled={!available}
-                  onClick={() => { props.onOpenSurface(kind); setAddOpen(false) }}
+                  onClick={() => {
+                    props.onOpenSurface(kind)
+                    setAddOpen(false)
+                  }}
                   className="brumby-hover-control"
                   title={available ? undefined : props.unavailableHints[kind]}
                   style={{
@@ -302,9 +312,10 @@ function TabStrip(props: RightPanelProps) {
                 </button>
               )
             })}
-            {RIGHT_PANEL_SURFACE_KINDS.some(kind => !surfaceKindShortcut(kind)) && (
-              <button className="brumby-surface-more" data-shortcut="" type="button" aria-expanded={showAll}
-                onClick={() => setShowAll(value => !value)}>{showAll ? 'Show fewer' : 'More tools…'}</button>
+            {RIGHT_PANEL_SURFACE_KINDS.some((kind) => !surfaceKindShortcut(kind)) && (
+              <button className="brumby-surface-more" data-shortcut="" type="button" aria-expanded={showAll} onClick={() => setShowAll((value) => !value)}>
+                {showAll ? 'Show fewer' : 'More tools…'}
+              </button>
             )}
           </div>
         ) : null}
@@ -322,14 +333,7 @@ function TabStrip(props: RightPanelProps) {
         {props.expanded ? <Minimize2 size={12} aria-hidden /> : <Maximize2 size={12} aria-hidden />}
       </button>
 
-      <button
-        type="button"
-        onClick={props.onCollapse}
-        title="Hide panel"
-        aria-label="Hide panel"
-        className="brumby-hover-control"
-        style={iconButtonStyle}
-      >
+      <button type="button" onClick={props.onCollapse} title="Hide panel" aria-label="Hide panel" className="brumby-hover-control" style={iconButtonStyle}>
         <PanelRightClose size={13} aria-hidden />
       </button>
     </div>
@@ -363,15 +367,16 @@ const kbdStyle: React.CSSProperties = {
 
 function Launcher(props: RightPanelProps) {
   const actions = useMemo(
-    () => RIGHT_PANEL_SURFACE_KINDS.map((kind) => ({
-      kind,
-      label: surfaceKindLabel(kind),
-      description: surfaceKindDescription(kind),
-      shortcut: surfaceKindShortcut(kind),
-      available: props.availability[kind],
-      hint: props.unavailableHints[kind] ?? 'Not available right now.',
-      badge: kind === 'agents' ? props.liveAgentCount ?? 0 : 0,
-    })),
+    () =>
+      RIGHT_PANEL_SURFACE_KINDS.map((kind) => ({
+        kind,
+        label: surfaceKindLabel(kind),
+        description: surfaceKindDescription(kind),
+        shortcut: surfaceKindShortcut(kind),
+        available: props.availability[kind],
+        hint: props.unavailableHints[kind] ?? 'Not available right now.',
+        badge: kind === 'agents' ? (props.liveAgentCount ?? 0) : 0,
+      })),
     [props.availability, props.unavailableHints, props.liveAgentCount],
   )
 
@@ -384,7 +389,9 @@ function Launcher(props: RightPanelProps) {
   // to carry them. Capture phase so app-level handlers cannot swallow them
   // first; typing contexts and open dialogs are left alone.
   const shortcutRef = useRef(availableActions)
-  useEffect(() => { shortcutRef.current = availableActions })
+  useEffect(() => {
+    shortcutRef.current = availableActions
+  })
   const openSurface = props.onOpenSurface
   useEffect(() => {
     const handler = (event: KeyboardEvent) => {
@@ -416,9 +423,7 @@ function Launcher(props: RightPanelProps) {
       <div style={{ width: '100%', maxWidth: 520, flexShrink: 0, margin: 'auto' }}>
         <div style={{ textAlign: 'center', marginBottom: 18 }}>
           <h3 style={{ margin: 0, fontSize: 13, fontWeight: 600, color: 'var(--text)' }}>Open a surface</h3>
-          <p style={{ margin: '5px 0 0', fontSize: 11.5, color: 'var(--text-3)' }}>
-            Choose what to show in the right panel.
-          </p>
+          <p style={{ margin: '5px 0 0', fontSize: 11.5, color: 'var(--text-3)' }}>Choose what to show in the right panel.</p>
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8 }}>
           {actions.map((action) => {
@@ -514,28 +519,31 @@ function ResizeHandle({
 }) {
   const [dragging, setDragging] = useState(false)
 
-  const onPointerDown = useCallback((event: React.PointerEvent<HTMLDivElement>) => {
-    event.preventDefault()
-    const startX = event.clientX
-    const startWidth = hostRef.current?.getBoundingClientRect().width ?? storedWidth
-    const parentWidth = hostRef.current?.parentElement?.clientWidth
-    const max = rightPanelMaxWidth(window.innerWidth, parentWidth)
-    setDragging(true)
-    const move = (moveEvent: PointerEvent) => {
-      // The handle sits on the panel's left edge, so dragging left widens it.
-      const next = Math.round(startWidth - (moveEvent.clientX - startX))
-      onWidthChange(Math.max(RIGHT_PANEL_MIN_WIDTH, Math.min(max, next)))
-    }
-    const up = () => {
-      setDragging(false)
-      window.removeEventListener('pointermove', move)
-      window.removeEventListener('pointerup', up)
-      window.removeEventListener('pointercancel', up)
-    }
-    window.addEventListener('pointermove', move)
-    window.addEventListener('pointerup', up)
-    window.addEventListener('pointercancel', up)
-  }, [hostRef, onWidthChange, storedWidth])
+  const onPointerDown = useCallback(
+    (event: React.PointerEvent<HTMLDivElement>) => {
+      event.preventDefault()
+      const startX = event.clientX
+      const startWidth = hostRef.current?.getBoundingClientRect().width ?? storedWidth
+      const parentWidth = hostRef.current?.parentElement?.clientWidth
+      const max = rightPanelMaxWidth(window.innerWidth, parentWidth)
+      setDragging(true)
+      const move = (moveEvent: PointerEvent) => {
+        // The handle sits on the panel's left edge, so dragging left widens it.
+        const next = Math.round(startWidth - (moveEvent.clientX - startX))
+        onWidthChange(Math.max(RIGHT_PANEL_MIN_WIDTH, Math.min(max, next)))
+      }
+      const up = () => {
+        setDragging(false)
+        window.removeEventListener('pointermove', move)
+        window.removeEventListener('pointerup', up)
+        window.removeEventListener('pointercancel', up)
+      }
+      window.addEventListener('pointermove', move)
+      window.addEventListener('pointerup', up)
+      window.addEventListener('pointercancel', up)
+    },
+    [hostRef, onWidthChange, storedWidth],
+  )
 
   return (
     <div

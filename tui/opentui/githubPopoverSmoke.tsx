@@ -10,7 +10,9 @@ import path from 'node:path'
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gh-popover-smoke-'))
 const log = path.join(dir, 'calls.log')
-fs.writeFileSync(path.join(dir, 'gh'), `#!/bin/sh
+fs.writeFileSync(
+  path.join(dir, 'gh'),
+  `#!/bin/sh
 echo "$*" >> "${log}"
 case "$1 $2" in
   "auth status") exit 0 ;;
@@ -37,7 +39,9 @@ case "$1 $2" in
   "run view") if echo "$*" | grep -q -- --log-failed; then echo "npm ERR! test failed at step 4"; else echo '{"databaseId":11,"displayTitle":"CI build","workflowName":"ci","headBranch":"feat","status":"completed","conclusion":"failure","jobs":[{"databaseId":5,"name":"unit-tests","status":"completed","conclusion":"failure","url":"j","steps":[{"name":"npm test","status":"completed","conclusion":"failure"}]}]}'; fi ;;
   "run rerun") exit 0 ;;
 esac
-`, { mode: 0o755 })
+`,
+  { mode: 0o755 },
+)
 process.env.PATH = `${dir}:${process.env.PATH}`
 process.chdir(dir)
 
@@ -49,7 +53,7 @@ function assert(condition: unknown, message: string): asserts condition {
   if (!condition) throw new Error(message)
 }
 const calls = () => (fs.existsSync(log) ? fs.readFileSync(log, 'utf8') : '')
-const settle = (ms = 250) => new Promise(resolve => setTimeout(resolve, ms))
+const settle = (ms = 250) => new Promise((resolve) => setTimeout(resolve, ms))
 
 let handler: ((key: { name: string; ctrl: boolean; shift: boolean; sequence: string }) => void) | null = null
 const notices: string[] = []
@@ -64,25 +68,40 @@ const setup = await testRender(
     onClose={() => notices.push('closed')}
     onNotice={(_tone, text) => notices.push(text)}
     onAskAgent={(prompt) => asked.push(prompt)}
-    onKeyHandlerReady={(next) => { handler = next as typeof handler }}
+    onKeyHandlerReady={(next) => {
+      handler = next as typeof handler
+    }}
   />,
   { width: 120, height: 36 },
 )
 // Waits without blocking the thread (the renderer drains on it) until `until`
 // is on screen or the deadline passes; the caller's assertion reports a miss.
 const press = async (sequence: string, name = sequence, until?: string) => {
-  await act(async () => { handler!({ name, ctrl: false, shift: false, sequence }) })
+  await act(async () => {
+    handler!({ name, ctrl: false, shift: false, sequence })
+  })
   const deadline = Date.now() + 8000
   for (;;) {
-    await act(async () => { await settle(100); await setup.flush() })
+    await act(async () => {
+      await settle(100)
+      await setup.flush()
+    })
     const frame = setup.captureCharFrame()
     if (!until || frame.includes(until) || Date.now() > deadline) return frame
   }
 }
 
-const text = async (value: string) => { for (const ch of value) await press(ch, ch) }
+const text = async (value: string) => {
+  for (const ch of value) await press(ch, ch)
+}
 const submit = () => press('\r', 'return')
-const waitCall = async (needle: string) => { for (let i = 0; i < 60 && !calls().includes(needle); i += 1) await act(async () => { await settle(100); await setup.flush() }) }
+const waitCall = async (needle: string) => {
+  for (let i = 0; i < 60 && !calls().includes(needle); i += 1)
+    await act(async () => {
+      await settle(100)
+      await setup.flush()
+    })
+}
 
 // Overview is the landing tab.
 let frame = await press('1', '1', 'Parser toolkit')
@@ -99,17 +118,25 @@ assert(frame.includes('○ lexer.ts:4') && frame.includes('Use a Map here'), `an
 assert(frame.includes('mergeable'), 'merge state is visible')
 await press('v')
 assert((await press('x', 'x')).length > 0 && !calls().includes('pr review'), 'v asks first; any other key declines')
-await press('v'); await press('y'); await waitCall('pr review 9 --approve')
+await press('v')
+await press('y')
+await waitCall('pr review 9 --approve')
 assert(calls().includes('pr review 9 --approve'), 'y approves')
 await press('c')
 frame = await press('N', 'N')
 assert(frame.includes('Comment on #9') && frame.includes('N'), `c opens a text box and typed keys land in it:\n${frame}`)
 await text('LGTM')
-await submit(); await waitCall('pr comment 9 --body-file -')
-assert(calls().includes('pr comment 9 --body-file -') && fs.readFileSync(path.join(dir, 'stdin-pr-comment.txt'), 'utf8') === 'NLGTM', 'the typed text is sent over stdin')
-await press('c'); await press('\u001b', 'escape')
+await submit()
+await waitCall('pr comment 9 --body-file -')
+assert(
+  calls().includes('pr comment 9 --body-file -') && fs.readFileSync(path.join(dir, 'stdin-pr-comment.txt'), 'utf8') === 'NLGTM',
+  'the typed text is sent over stdin',
+)
+await press('c')
+await press('\u001b', 'escape')
 assert(!(await press('f', 'f')).includes('Comment on #9'), 'escape cancels composing')
-await press('r'); frame = await press('y', 'y')
+await press('r')
+frame = await press('y', 'y')
 await waitCall('resolveReviewThread')
 assert(calls().includes('resolveReviewThread') && calls().includes('id=PRRT_abc12345'), 'r then y resolves the first unresolved thread')
 
@@ -120,11 +147,18 @@ frame = await press('\r', 'return', 'It crashes when the config is empty.')
 assert(frame.includes('It crashes when the config is empty.'), `enter opens the issue body:\n${frame}`)
 await press('a')
 assert(asked.length === 1 && asked[0].includes('Work on issue #3') && asked[0].includes('config is empty'), 'a hands the issue to the agent with its body')
-await press('n'); await text('Fix lexer'); await submit()
+await press('n')
+await text('Fix lexer')
+await submit()
 frame = await press('x', 'x')
 assert(frame.includes('description'), `a second box asks for the description:\n${frame}`)
-await text('details'); await submit(); await waitCall('issue create')
-assert(calls().includes('issue create --title Fix lexer --body-file -') && fs.readFileSync(path.join(dir, 'stdin-issue-create.txt'), 'utf8') === 'xdetails', 'the issue is created with both texts')
+await text('details')
+await submit()
+await waitCall('issue create')
+assert(
+  calls().includes('issue create --title Fix lexer --body-file -') && fs.readFileSync(path.join(dir, 'stdin-issue-create.txt'), 'utf8') === 'xdetails',
+  'the issue is created with both texts',
+)
 
 // Actions.
 frame = await press('5', '5', 'CI build')
@@ -137,7 +171,9 @@ frame = await press('r')
 assert(frame.includes('Rerun failed jobs') && frame.includes('y/n'), `a rerun asks first:\n${frame}`)
 await press('n')
 assert(!calls().includes('run rerun'), 'anything but y declines, and nothing ran')
-await press('r'); await press('y'); await waitCall('run rerun')
+await press('r')
+await press('y')
+await waitCall('run rerun')
 assert(calls().includes('run rerun 11 --failed'), 'y runs the rerun')
 
 // Security: an off feature is said to be off.

@@ -6,8 +6,8 @@ const caches = Array.from({ length: 4 }, () => new Map<object, object>())
 let previous: object[] = []
 for (let start = 0; start <= cards.length - 240; start += 8) {
   const window = cards.slice(start, start + 240)
-  const overlap = previous.filter(card => window.includes(card))
-  const oldValues = overlap.map(card => caches[0].get(card))
+  const overlap = previous.filter((card) => window.includes(card))
+  const oldValues = overlap.map((card) => caches[0].get(card))
   for (const cache of caches) for (const card of window) if (!cache.has(card)) cache.set(card, {})
   pruneUnmountedCardData(previous, window, caches)
   for (const cache of caches) assert.equal(cache.size, 240, 'derived data is bounded despite all source keys remaining live')

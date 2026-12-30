@@ -23,13 +23,20 @@ const WIDTH = 160
 const HEIGHT = 48
 const setup = await testRender(<OpenTuiApp />, { width: WIDTH, height: HEIGHT, kittyKeyboard: true, exitOnCtrlC: false })
 const settle = async (ms = 250) => {
-  await act(async () => { await new Promise((resolve) => setTimeout(resolve, ms)) })
-  await act(async () => { await setup.flush() })
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, ms))
+  })
+  await act(async () => {
+    await setup.flush()
+  })
 }
 const screen = () => setup.captureCharFrame()
 const waitFor = async (what: string, test: () => boolean, ms = 6000) => {
   const until = Date.now() + ms
-  while (Date.now() < until) { if (test()) return; await settle(60) }
+  while (Date.now() < until) {
+    if (test()) return
+    await settle(60)
+  }
   throw new Error(`timed out waiting for ${what}:\n${screen()}`)
 }
 /** The last row holding `needle` (hints sit at the bottom of what they belong to). */
@@ -44,11 +51,15 @@ const locate = (needle: string, fromBottom = true): { x: number; y: number } => 
 }
 const click = async (needle: string, offset = 0, fromBottom = true) => {
   const at = locate(needle, fromBottom)
-  await act(async () => { await setup.mockMouse.click(at.x + offset, at.y) })
+  await act(async () => {
+    await setup.mockMouse.click(at.x + offset, at.y)
+  })
   await settle()
 }
 const key = async (name: string, modifiers: { ctrl?: boolean; shift?: boolean } = {}) => {
-  await act(async () => { setup.mockInput.pressKey(name, modifiers) })
+  await act(async () => {
+    setup.mockInput.pressKey(name, modifiers)
+  })
   await settle(120)
 }
 
@@ -58,11 +69,15 @@ await waitFor('the app', () => screen().includes('⌃K commands'))
 await click('⌃K commands', 1)
 await waitFor('the ⌃K chord armed by the click', () => /⌃K\s{2}\S/.test(screen()))
 // The pending chord's hint is clickable too: its "s" entry (daily summary) finishes the chord.
-const chordRow = screen().split('\n').findIndex((line) => /⌃K\s{2}\S/.test(line))
+const chordRow = screen()
+  .split('\n')
+  .findIndex((line) => /⌃K\s{2}\S/.test(line))
 const chordLine = screen().split('\n')[chordRow]!
 const summary = chordLine.search(/ s sum/) + 1
 assert(summary >= 0, `the ⌃K hint does not list s: ${chordLine}`)
-await act(async () => { await setup.mockMouse.click(summary, chordRow) })
+await act(async () => {
+  await setup.mockMouse.click(summary, chordRow)
+})
 await settle()
 await waitFor('the daily summary opened from the chord hint', () => screen().includes('Esc close') && /today|Today/.test(screen()))
 

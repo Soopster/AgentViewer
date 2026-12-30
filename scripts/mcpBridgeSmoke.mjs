@@ -26,9 +26,14 @@ const SESSION_MCP_TOOL_NAMES = Object.freeze([
 
 const seen = []
 const reviewState = {
-  version: 1, sequence: 1, source: 'working',
-  document: { revision: 'review-rev', files: ['a.ts'], hunks: [] }, notes: [], decisions: [],
-  views: [{ id: 'view-1', surface: 'tui', seenAt: Date.now(), revision: 'review-rev' }], receipts: [],
+  version: 1,
+  sequence: 1,
+  source: 'working',
+  document: { revision: 'review-rev', files: ['a.ts'], hunks: [] },
+  notes: [],
+  decisions: [],
+  views: [{ id: 'view-1', surface: 'tui', seenAt: Date.now(), revision: 'review-rev' }],
+  receipts: [],
 }
 let coordinatorTask = null
 let coordinatorMessage = null
@@ -36,7 +41,9 @@ const daemon = createServer(async (request, response) => {
   const body = await new Promise((resolve) => {
     let value = ''
     request.setEncoding('utf8')
-    request.on('data', (chunk) => { value += chunk })
+    request.on('data', (chunk) => {
+      value += chunk
+    })
     request.on('end', () => resolve(value ? JSON.parse(value) : null))
   })
   seen.push({ method: request.method, url: request.url, body })
@@ -51,54 +58,68 @@ const daemon = createServer(async (request, response) => {
     return
   }
   if (request.url?.startsWith('/api/session-index/search?')) {
-    response.end(JSON.stringify({
-      total: 1,
-      results: [{
-        session: { provider: 'claude', sessionId: 'session-1', title: 'Bridge smoke', cwd: '/tmp/project' },
-        matches: [{ uuid: 'message-1', type: 'assistant', snippet: 'matching text', timestamp: '2026-07-18T00:00:00Z' }],
-      }],
-    }))
+    response.end(
+      JSON.stringify({
+        total: 1,
+        results: [
+          {
+            session: { provider: 'claude', sessionId: 'session-1', title: 'Bridge smoke', cwd: '/tmp/project' },
+            matches: [{ uuid: 'message-1', type: 'assistant', snippet: 'matching text', timestamp: '2026-07-18T00:00:00Z' }],
+          },
+        ],
+      }),
+    )
     return
   }
   if (request.url === '/api/agents?exclude=sender-session') {
-    response.end(JSON.stringify({
-      sessions: [{
-        sessionId: 'recipient-session',
-        name: 'recipient-c0ffee42',
-        provider: 'codex',
-        running: false,
-        cwd: '/tmp/project',
-        title: 'Recipient',
-      }],
-    }))
+    response.end(
+      JSON.stringify({
+        sessions: [
+          {
+            sessionId: 'recipient-session',
+            name: 'recipient-c0ffee42',
+            provider: 'codex',
+            running: false,
+            cwd: '/tmp/project',
+            title: 'Recipient',
+          },
+        ],
+      }),
+    )
     return
   }
   if (request.url === '/api/agents/message') {
-    response.end(JSON.stringify({
-      delivered: true,
-      mode: 'queued',
-      targetSessionId: body.to,
-      targetProvider: 'codex',
-      targetName: 'recipient-c0ffee42',
-    }))
+    response.end(
+      JSON.stringify({
+        delivered: true,
+        mode: 'queued',
+        targetSessionId: body.to,
+        targetProvider: 'codex',
+        targetName: 'recipient-c0ffee42',
+      }),
+    )
     return
   }
   if (request.url?.startsWith('/api/sessions/session-1/messages?')) {
-    response.end(JSON.stringify({
-      sessionId: 'session-1',
-      provider: 'claude',
-      offset: 0,
-      total: 2,
-      messages: [{
-        type: 'user',
-        uuid: 'message-1',
-        session_id: 'session-1',
-        parent_tool_use_id: null,
-        timestamp: '2026-07-18T00:00:00Z',
+    response.end(
+      JSON.stringify({
+        sessionId: 'session-1',
         provider: 'claude',
-        message: { role: 'user', content: 'matching text' },
-      }],
-    }))
+        offset: 0,
+        total: 2,
+        messages: [
+          {
+            type: 'user',
+            uuid: 'message-1',
+            session_id: 'session-1',
+            parent_tool_use_id: null,
+            timestamp: '2026-07-18T00:00:00Z',
+            provider: 'claude',
+            message: { role: 'user', content: 'matching text' },
+          },
+        ],
+      }),
+    )
     return
   }
   if (request.url === '/api/sessions/session-1/bookmarks') {
@@ -110,26 +131,53 @@ const daemon = createServer(async (request, response) => {
     return
   }
   if (request.url === '/.well-known/agent-card.json') {
-    response.end(JSON.stringify({
-      name: 'brumby-coordinator',
-      description: 'A gated A2A 1.0 facade over Brumby Coordinator.',
-      supportedInterfaces: [{
-        url: `http://127.0.0.1:${daemon.address().port}/api/a2a`,
-        protocolBinding: 'JSONRPC',
-        protocolVersion: '1.0',
-      }],
-      version: '1.0.0',
-      capabilities: { streaming: true },
-      defaultInputModes: ['text/plain'],
-      defaultOutputModes: ['application/json'],
-      skills: [{ id: 'submit-coordinator-task', name: 'Submit Coordinator task', description: 'Submit work.', tags: ['coordination'] }],
-    }))
+    response.end(
+      JSON.stringify({
+        name: 'brumby-coordinator',
+        description: 'A gated A2A 1.0 facade over Brumby Coordinator.',
+        supportedInterfaces: [
+          {
+            url: `http://127.0.0.1:${daemon.address().port}/api/a2a`,
+            protocolBinding: 'JSONRPC',
+            protocolVersion: '1.0',
+          },
+        ],
+        version: '1.0.0',
+        capabilities: { streaming: true },
+        defaultInputModes: ['text/plain'],
+        defaultOutputModes: ['application/json'],
+        skills: [{ id: 'submit-coordinator-task', name: 'Submit Coordinator task', description: 'Submit work.', tags: ['coordination'] }],
+      }),
+    )
     return
   }
   if (request.url === '/api/agent-protocol/external') {
-    const participant = body?.agentId === 'external-claude'
-      ? { runId: 'run-1', agentId: 'external-claude', token: 'token-claude', name: 'claude-cli', role: 'teammate', provider: 'claude', cwd: '/tmp/claude', serverProtocolVersion: 2, negotiatedProtocolVersion: body?.client?.protocolVersion ?? 1, capabilities: body?.capabilities ?? {} }
-      : { runId: 'run-1', agentId: 'external-codex', token: 'token-codex', name: 'codex-cli', role: 'lead', provider: 'codex', cwd: '/tmp/codex', serverProtocolVersion: 2, negotiatedProtocolVersion: body?.client?.protocolVersion ?? 1, capabilities: body?.capabilities ?? {} }
+    const participant =
+      body?.agentId === 'external-claude'
+        ? {
+            runId: 'run-1',
+            agentId: 'external-claude',
+            token: 'token-claude',
+            name: 'claude-cli',
+            role: 'teammate',
+            provider: 'claude',
+            cwd: '/tmp/claude',
+            serverProtocolVersion: 2,
+            negotiatedProtocolVersion: body?.client?.protocolVersion ?? 1,
+            capabilities: body?.capabilities ?? {},
+          }
+        : {
+            runId: 'run-1',
+            agentId: 'external-codex',
+            token: 'token-codex',
+            name: 'codex-cli',
+            role: 'lead',
+            provider: 'codex',
+            cwd: '/tmp/codex',
+            serverProtocolVersion: 2,
+            negotiatedProtocolVersion: body?.client?.protocolVersion ?? 1,
+            capabilities: body?.capabilities ?? {},
+          }
     const snapshot = {
       run: { id: 'run-1', prompt: 'ship together', status: 'running', provider: 'codex', baseCwd: '/tmp/codex', maxAgents: 4, leadAgentId: 'external-codex' },
       agents: [participant],
@@ -145,7 +193,10 @@ const daemon = createServer(async (request, response) => {
     if (body?.action === 'resume') {
       // As the Coordinator answers: the participant carries its credential
       // (the bridge persists it and strips it), the roster never does.
-      const resumed = body.agentId === 'external-claude' ? { ...participant, agentId: 'external-claude', token: 'token-claude', role: 'teammate', provider: 'claude', name: 'claude-cli' } : participant
+      const resumed =
+        body.agentId === 'external-claude'
+          ? { ...participant, agentId: 'external-claude', token: 'token-claude', role: 'teammate', provider: 'claude', name: 'claude-cli' }
+          : participant
       const { token: _token, ...rosterEntry } = resumed
       response.end(JSON.stringify({ participant: resumed, snapshot: { ...snapshot, agents: [rosterEntry] } }))
       return
@@ -155,13 +206,38 @@ const daemon = createServer(async (request, response) => {
       return
     }
     if (body?.action === 'join_run') {
-      const joined = { ...participant, agentId: 'external-claude', token: 'token-claude', name: 'claude-cli', role: 'teammate', provider: 'claude', cwd: '/tmp/claude' }
+      const joined = {
+        ...participant,
+        agentId: 'external-claude',
+        token: 'token-claude',
+        name: 'claude-cli',
+        role: 'teammate',
+        provider: 'claude',
+        cwd: '/tmp/claude',
+      }
       response.end(JSON.stringify({ participant: joined, snapshot: { ...snapshot, agents: [joined] }, instructions: 'teammate instructions' }))
       return
     }
     if (body?.action === 'create_task') {
-      coordinatorTask = { id: 'task-1', runId: 'run-1', title: body.title, prompt: body.detail, status: 'pending', paths: body.paths ?? [], blockedBy: [], createdAt: '2026-07-18T00:00:00Z', updatedAt: '2026-07-18T00:00:00Z' }
-      response.end(JSON.stringify({ runStatus: 'running', cursor: 'event-1', task: { ...coordinatorTask, claudeAgentPolicy: { detail: 'private-dispatch-policy' } }, actionable: { runStatus: 'running' } }))
+      coordinatorTask = {
+        id: 'task-1',
+        runId: 'run-1',
+        title: body.title,
+        prompt: body.detail,
+        status: 'pending',
+        paths: body.paths ?? [],
+        blockedBy: [],
+        createdAt: '2026-07-18T00:00:00Z',
+        updatedAt: '2026-07-18T00:00:00Z',
+      }
+      response.end(
+        JSON.stringify({
+          runStatus: 'running',
+          cursor: 'event-1',
+          task: { ...coordinatorTask, claudeAgentPolicy: { detail: 'private-dispatch-policy' } },
+          actionable: { runStatus: 'running' },
+        }),
+      )
       return
     }
     if (body?.action === 'claim_task') {
@@ -234,7 +310,15 @@ const client = new Client(
         'io.modelcontextprotocol/skills': {},
       },
     },
-    listChanged: { tools: { autoRefresh: true, debounceMs: 0, onChanged: (error, items) => { if (!error && items) roleCatalogUpdates.push(items.map(tool => tool.name)) } } },
+    listChanged: {
+      tools: {
+        autoRefresh: true,
+        debounceMs: 0,
+        onChanged: (error, items) => {
+          if (!error && items) roleCatalogUpdates.push(items.map((tool) => tool.name))
+        },
+      },
+    },
     versionNegotiation: { mode: { pin: '2026-07-28' } },
   },
 )
@@ -248,9 +332,7 @@ try {
     throw new Error('Bridge server identity did not advertise the Brumby repository')
   }
   const extensions = client.getServerCapabilities()?.extensions
-  if (!extensions?.['io.modelcontextprotocol/ui']
-    || !extensions?.['io.modelcontextprotocol/skills']
-    || !extensions?.['io.modelcontextprotocol/tasks']) {
+  if (!extensions?.['io.modelcontextprotocol/ui'] || !extensions?.['io.modelcontextprotocol/skills'] || !extensions?.['io.modelcontextprotocol/tasks']) {
     throw new Error('Bridge did not advertise the MCP Apps, Skills, and Tasks extensions through server/discover')
   }
   const instructions = client.getInstructions() ?? ''
@@ -304,14 +386,25 @@ try {
     throw new Error('A receipt decision must require only its question, as the Coordinator does')
   }
 
-  const reloaded = await client.callTool({ name: 'review_reload', arguments: {
-    source: 'working', view_id: 'view-1', request_id: 'review-reload-1',
-  } })
-  if (reloaded.structuredContent?.document?.revision !== 'review-rev'
-    || !seen.some(entry => entry.method === 'POST' && entry.url === '/api/review'
-      && entry.body?.publish?.refresh === true
-      && entry.body?.publish?.viewId === 'view-1'
-      && entry.body?.publish?.surface === 'tui')) {
+  const reloaded = await client.callTool({
+    name: 'review_reload',
+    arguments: {
+      source: 'working',
+      view_id: 'view-1',
+      request_id: 'review-reload-1',
+    },
+  })
+  if (
+    reloaded.structuredContent?.document?.revision !== 'review-rev' ||
+    !seen.some(
+      (entry) =>
+        entry.method === 'POST' &&
+        entry.url === '/api/review' &&
+        entry.body?.publish?.refresh === true &&
+        entry.body?.publish?.viewId === 'view-1' &&
+        entry.body?.publish?.surface === 'tui',
+    )
+  ) {
     throw new Error('Live review reload did not target and refresh the active MCP review view')
   }
   const names = new Set(actualToolNames)
@@ -344,7 +437,7 @@ try {
   const listedSkills = await catalog.list()
   assert.equal(listedSkills.skills.length, 2, 'Only the two bundled skills are published')
   assert.equal(listedSkills.cacheScope, 'public')
-  const entry = listedSkills.skills.find(entry => entry.uri === 'skill://coordinate-agents/SKILL.md')
+  const entry = listedSkills.skills.find((entry) => entry.uri === 'skill://coordinate-agents/SKILL.md')
   assert.ok(entry)
   assert.equal(entry.uri, 'skill://coordinate-agents/SKILL.md')
   assert.equal(entry.resources.length, 3)
@@ -352,14 +445,14 @@ try {
   const manifest = await catalog.read(entry)
   assert.equal(manifest.verified, true)
   assert.equal(manifest.text, skill.contents[0].text, 'Native catalog and legacy resource must serve identical bytes')
-  const pluginEntry = listedSkills.skills.find(entry => entry.uri === 'skill://brumby-plugins/SKILL.md')
+  const pluginEntry = listedSkills.skills.find((entry) => entry.uri === 'skill://brumby-plugins/SKILL.md')
   assert.ok(pluginEntry)
   const pluginSkill = await catalog.read(pluginEntry)
   assert.equal(pluginSkill.verified, true)
   assert.equal(pluginSkill.text, (await client.readResource({ uri: pluginEntry.uri })).contents[0].text)
-  assert.match(pluginSkill.text, /appServices/ )
-  assert.match(pluginSkill.text, /brumby mods check/ )
-  assert.match(pluginSkill.text, /brumby app status/ )
+  assert.match(pluginSkill.text, /appServices/)
+  assert.match(pluginSkill.text, /brumby mods check/)
+  assert.match(pluginSkill.text, /brumby app status/)
   const pluginReference = await catalog.read(pluginEntry, 'references/authoring.md')
   assert.equal(pluginReference.verified, true)
   assert.match(pluginReference.text, /appEffects/)
@@ -371,39 +464,44 @@ try {
   assert.match(reference.text, /MCP discovery and host features/)
   assert.equal((await catalog.readDirectory('skill://coordinate-agents/references')).resources.length, 2)
   await assert.rejects(catalog.read(entry, 'private-notes.md'), (error) => error.reason === 'unlisted')
-  if (!skill.contents.some((entry) => (
-    entry.text?.includes('## Multi-agent startup invariant')
-    && entry.text?.includes('## Shared-checkout guardrails')
-    && entry.text?.includes('## Autonomous coordination loop')
-    && entry.text?.includes('references/protocol-and-hosts.md')
-    && entry.text?.includes('references/playbooks-and-memory.md')
-  ))) {
+  if (
+    !skill.contents.some(
+      (entry) =>
+        entry.text?.includes('## Multi-agent startup invariant') &&
+        entry.text?.includes('## Shared-checkout guardrails') &&
+        entry.text?.includes('## Autonomous coordination loop') &&
+        entry.text?.includes('references/protocol-and-hosts.md') &&
+        entry.text?.includes('references/playbooks-and-memory.md'),
+    )
+  ) {
     throw new Error('Coordinator skill resource did not expose the canonical Brumby workflow')
   }
   const skillText = skill.contents.map((entry) => entry.text ?? '').join('\n')
   if (skillText.split(/\s+/).length > 1700) throw new Error('Coordinator skill exceeded its hot-path word budget')
   const protocolReference = await client.readResource({ uri: 'skill://coordinate-agents/references/protocol-and-hosts.md' })
-  if (!protocolReference.contents.some((entry) => (
-    entry.text?.includes('## MCP discovery and host features')
-    && entry.text?.includes('## A2A and MCP boundary')
-    && entry.text?.includes('structuredContent')
-    && entry.text?.includes('ui://brumby/coordinator-dashboard.html')
-    && entry.text?.includes('tasks/get')
-  ))) {
+  if (
+    !protocolReference.contents.some(
+      (entry) =>
+        entry.text?.includes('## MCP discovery and host features') &&
+        entry.text?.includes('## A2A and MCP boundary') &&
+        entry.text?.includes('structuredContent') &&
+        entry.text?.includes('ui://brumby/coordinator-dashboard.html') &&
+        entry.text?.includes('tasks/get'),
+    )
+  ) {
     throw new Error('Coordinator protocol reference did not expose the canonical MCP host workflow')
   }
   const playbookReference = await client.readResource({ uri: 'skill://coordinate-agents/references/playbooks-and-memory.md' })
-  if (!playbookReference.contents.some((entry) => (
-    entry.text?.includes('coord_save_playbook')
-    && entry.text?.includes('coord_remember')
-    && entry.text?.includes('coord_save_role')
-  ))) {
+  if (
+    !playbookReference.contents.some(
+      (entry) => entry.text?.includes('coord_save_playbook') && entry.text?.includes('coord_remember') && entry.text?.includes('coord_save_role'),
+    )
+  ) {
     throw new Error('Coordinator playbook reference did not expose the canonical reusable-workflow guidance')
   }
   const a2aCard = await client.readResource({ uri: 'a2a://brumby/coordinator/agent-card.json' })
   const a2aCardPayload = JSON.parse(a2aCard.contents.find((entry) => entry.mimeType === 'application/json')?.text ?? '{}')
-  if (a2aCardPayload.supportedInterfaces?.[0]?.protocolVersion !== '1.0'
-    || a2aCardPayload.skills?.[0]?.id !== 'submit-coordinator-task') {
+  if (a2aCardPayload.supportedInterfaces?.[0]?.protocolVersion !== '1.0' || a2aCardPayload.skills?.[0]?.id !== 'submit-coordinator-task') {
     throw new Error('MCP A2A Agent Card resource did not proxy live peer-agent discovery')
   }
   const app = await client.readResource({ uri: 'ui://brumby/coordinator-dashboard.html' })
@@ -445,9 +543,7 @@ try {
   if (messagePayload.delivered !== true || messagePayload.targetSessionId !== 'recipient-session') {
     throw new Error('Cross-session message was not accepted through the MCP bridge')
   }
-  if (!seen.some((entry) => entry.url === '/api/agents/message'
-    && entry.body?.to === 'recipient-session'
-    && entry.body?.fromSessionId === 'sender-session')) {
+  if (!seen.some((entry) => entry.url === '/api/agents/message' && entry.body?.to === 'recipient-session' && entry.body?.fromSessionId === 'sender-session')) {
     throw new Error('MCP bridge did not send the cross-session message with exact session identities')
   }
 
@@ -462,10 +558,7 @@ try {
   if (transcriptPayload.has_more !== true || transcriptPayload.next_offset !== 1) {
     throw new Error('Transcript pagination metadata was not mapped through the bridge')
   }
-  if (!seen.some((entry) => (
-    entry.method === 'GET'
-    && entry.url === '/api/sessions/session-1/messages?offset=0&limit=1&provider=claude'
-  ))) {
+  if (!seen.some((entry) => entry.method === 'GET' && entry.url === '/api/sessions/session-1/messages?offset=0&limit=1&provider=claude')) {
     throw new Error('Bridge did not request the selected provider transcript')
   }
 
@@ -490,11 +583,18 @@ try {
   const created = await client.callTool({
     name: 'coord_create_run',
     arguments: {
-      prompt: 'ship together', name: 'codex-cli', provider: 'codex', cwd: '/tmp/codex',
-      autonomy: 'medium', require_review: true, budget: { maxTokens: 12000, maxDurationMinutes: 10 },
+      prompt: 'ship together',
+      name: 'codex-cli',
+      provider: 'codex',
+      cwd: '/tmp/codex',
+      autonomy: 'medium',
+      require_review: true,
+      budget: { maxTokens: 12000, maxDurationMinutes: 10 },
       acceptance_contract: {
-        goal: 'Ship the bridge', userVisibleAcceptance: ['CLI receipt is visible'],
-        verificationCommands: ['npm run smoke'], escalationTriggers: ['model drift'],
+        goal: 'Ship the bridge',
+        userVisibleAcceptance: ['CLI receipt is visible'],
+        verificationCommands: ['npm run smoke'],
+        escalationTriggers: ['model drift'],
       },
     },
   })
@@ -512,59 +612,112 @@ try {
   if (createRequest?.body?.client?.protocolVersion !== 2 || !Array.isArray(createRequest?.body?.capabilities?.tools)) {
     throw new Error('MCP bridge did not advertise its protocol version and capabilities')
   }
-  if (createRequest?.body?.autonomy !== 'medium'
-    || createRequest?.body?.requireReview !== true
-    || createRequest?.body?.budget?.maxTokens !== 12000
-    || createRequest?.body?.acceptanceContract?.goal !== 'Ship the bridge') {
+  if (
+    createRequest?.body?.autonomy !== 'medium' ||
+    createRequest?.body?.requireReview !== true ||
+    createRequest?.body?.budget?.maxTokens !== 12000 ||
+    createRequest?.body?.acceptanceContract?.goal !== 'Ship the bridge'
+  ) {
     throw new Error('Coordinator run policy did not cross the MCP bridge')
   }
   await client.callTool({ name: 'coord_inspect_recovery', arguments: { agent: 'reviewer' } })
-  await client.callTool({ name: 'coord_acknowledge_execution', arguments: { agent_id: 'agent-1', expected_task_id: 'task-old', expected_created_at: '2026-10-13T00:00:00Z', request_id: 'ack-reservation' } })
-  await client.callTool({ name: 'coord_resume_agent', arguments: { agent_id: 'agent-1', expected_task_id: 'task-pending', expected_session_id: 'native-saved', expected_claim_generation: 4, request_id: 'resume-inspected' } })
-  const recoveryResume = seen.find(entry => entry.body?.action === 'resume_agent')?.body
-  if (recoveryResume?.targetAgentId !== 'agent-1' || recoveryResume?.expectedTaskId !== 'task-pending'
-    || recoveryResume?.expectedSessionId !== 'native-saved' || recoveryResume?.expectedClaimGeneration !== 4 || recoveryResume?.requestId !== 'resume-inspected') {
+  await client.callTool({
+    name: 'coord_acknowledge_execution',
+    arguments: { agent_id: 'agent-1', expected_task_id: 'task-old', expected_created_at: '2026-10-13T00:00:00Z', request_id: 'ack-reservation' },
+  })
+  await client.callTool({
+    name: 'coord_resume_agent',
+    arguments: {
+      agent_id: 'agent-1',
+      expected_task_id: 'task-pending',
+      expected_session_id: 'native-saved',
+      expected_claim_generation: 4,
+      request_id: 'resume-inspected',
+    },
+  })
+  const recoveryResume = seen.find((entry) => entry.body?.action === 'resume_agent')?.body
+  if (
+    recoveryResume?.targetAgentId !== 'agent-1' ||
+    recoveryResume?.expectedTaskId !== 'task-pending' ||
+    recoveryResume?.expectedSessionId !== 'native-saved' ||
+    recoveryResume?.expectedClaimGeneration !== 4 ||
+    recoveryResume?.requestId !== 'resume-inspected'
+  ) {
     throw new Error('MCP resume tool lost its inspected claim or replay key')
   }
   await client.callTool({ name: 'coord_read_task', arguments: { task_id: 'old-task' } })
   await client.callTool({ name: 'coord_list_tasks', arguments: { cursor: 'task-page', limit: 7, status: 'completed' } })
-  await client.callTool({ name: 'coord_cancel_task', arguments: { task_id: 'old-task', expected_revision: 'inspected-revision', reason: 'Obsolete work', request_id: 'cancel-inspected' } })
+  await client.callTool({
+    name: 'coord_cancel_task',
+    arguments: { task_id: 'old-task', expected_revision: 'inspected-revision', reason: 'Obsolete work', request_id: 'cancel-inspected' },
+  })
   await client.callTool({ name: 'coord_inspect_operation', arguments: { tool_name: 'coord_delegate', operation_request_id: 'lost-delegation' } })
-  const operationRead = seen.find(entry => entry.body?.action === 'inspect_operation')?.body
+  const operationRead = seen.find((entry) => entry.body?.action === 'inspect_operation')?.body
   if (operationRead?.toolName !== 'coord_delegate' || operationRead?.operationRequestId !== 'lost-delegation' || operationRead?.runId !== 'run-1') {
     throw new Error('MCP operation inspection lost original tool/key or participant scope')
   }
   await client.callTool({ name: 'coord_read_result', arguments: { task_id: 'completed-result', destination: 'dependencies' } })
-  await client.callTool({ name: 'coord_integrate_result', arguments: { task_id: 'completed-result', destination: 'dependencies', review_token: 'source-and-target-pin', request_id: 'integrate-reviewed' } })
-  await client.callTool({ name: 'coord_read_result_diff', arguments: { task_id: 'completed-result', destination: 'dependencies', review_token: 'source-and-target-pin', file: 'file.txt', offset: 100, limit: 500 } })
-  const diffRead = seen.find(entry => entry.body?.action === 'read_result_diff')?.body
-  if (diffRead?.destination !== 'dependencies' || diffRead?.file !== 'file.txt' || diffRead?.offset !== 100 || diffRead?.limit !== 500 || diffRead?.reviewToken !== 'source-and-target-pin') throw new Error('MCP result diff lost destination/page/filter/revision arguments')
-  const resultRead = seen.find(entry => entry.body?.action === 'read_result')?.body
-  const resultApply = seen.find(entry => entry.body?.action === 'integrate_result')?.body
-  if (resultRead?.taskId !== 'completed-result' || resultRead?.runId !== 'run-1' || resultRead?.destination !== 'dependencies'
-    || resultApply?.destination !== 'dependencies' || resultApply?.reviewToken !== 'source-and-target-pin' || resultApply?.requestId !== 'integrate-reviewed') {
+  await client.callTool({
+    name: 'coord_integrate_result',
+    arguments: { task_id: 'completed-result', destination: 'dependencies', review_token: 'source-and-target-pin', request_id: 'integrate-reviewed' },
+  })
+  await client.callTool({
+    name: 'coord_read_result_diff',
+    arguments: { task_id: 'completed-result', destination: 'dependencies', review_token: 'source-and-target-pin', file: 'file.txt', offset: 100, limit: 500 },
+  })
+  const diffRead = seen.find((entry) => entry.body?.action === 'read_result_diff')?.body
+  if (
+    diffRead?.destination !== 'dependencies' ||
+    diffRead?.file !== 'file.txt' ||
+    diffRead?.offset !== 100 ||
+    diffRead?.limit !== 500 ||
+    diffRead?.reviewToken !== 'source-and-target-pin'
+  )
+    throw new Error('MCP result diff lost destination/page/filter/revision arguments')
+  const resultRead = seen.find((entry) => entry.body?.action === 'read_result')?.body
+  const resultApply = seen.find((entry) => entry.body?.action === 'integrate_result')?.body
+  if (
+    resultRead?.taskId !== 'completed-result' ||
+    resultRead?.runId !== 'run-1' ||
+    resultRead?.destination !== 'dependencies' ||
+    resultApply?.destination !== 'dependencies' ||
+    resultApply?.reviewToken !== 'source-and-target-pin' ||
+    resultApply?.requestId !== 'integrate-reviewed'
+  ) {
     throw new Error('MCP result tools lost destination, task scope, review pin or replay key')
   }
   await client.callTool({ name: 'coord_status', arguments: { view: 'actionable' } })
-  if (!seen.some(entry => entry.body?.action === 'status' && entry.body?.view === 'actionable')) throw new Error('MCP status lost the actionable view')
+  if (!seen.some((entry) => entry.body?.action === 'status' && entry.body?.view === 'actionable')) throw new Error('MCP status lost the actionable view')
   await client.callTool({ name: 'coord_query_context', arguments: { event_id: 'event-evidence', detail_chars: 0 } })
-  const contextRead = seen.find(entry => entry.body?.action === 'query_context')?.body
+  const contextRead = seen.find((entry) => entry.body?.action === 'query_context')?.body
   if (contextRead?.eventId !== 'event-evidence' || contextRead?.detailChars !== 0 || contextRead?.runId !== 'run-1') {
     throw new Error('MCP query lost the exact event, summary cap or participant scope')
   }
-  const taskRead = seen.find(entry => entry.body?.action === 'read_task')?.body
-  const taskList = seen.find(entry => entry.body?.action === 'list_tasks')?.body
-  const taskCancel = seen.find(entry => entry.body?.action === 'cancel_task')?.body
-  if (taskRead?.taskId !== 'old-task' || taskRead?.runId !== 'run-1'
-    || taskList?.cursor !== 'task-page' || taskList?.limit !== 7 || taskList?.status !== 'completed'
-    || taskCancel?.expectedRevision !== 'inspected-revision' || taskCancel?.reason !== 'Obsolete work' || taskCancel?.requestId !== 'cancel-inspected') {
+  const taskRead = seen.find((entry) => entry.body?.action === 'read_task')?.body
+  const taskList = seen.find((entry) => entry.body?.action === 'list_tasks')?.body
+  const taskCancel = seen.find((entry) => entry.body?.action === 'cancel_task')?.body
+  if (
+    taskRead?.taskId !== 'old-task' ||
+    taskRead?.runId !== 'run-1' ||
+    taskList?.cursor !== 'task-page' ||
+    taskList?.limit !== 7 ||
+    taskList?.status !== 'completed' ||
+    taskCancel?.expectedRevision !== 'inspected-revision' ||
+    taskCancel?.reason !== 'Obsolete work' ||
+    taskCancel?.requestId !== 'cancel-inspected'
+  ) {
     throw new Error('MCP task tools lost bound scope, cursor, revision or replay key')
   }
-  const recoveryRead = seen.find(entry => entry.body?.action === 'inspect_recovery')?.body
-  const recoveryAck = seen.find(entry => entry.body?.action === 'acknowledge_execution')?.body
-  if (recoveryRead?.agent !== 'reviewer' || recoveryRead?.runId !== 'run-1'
-    || recoveryAck?.targetAgentId !== 'agent-1' || recoveryAck?.expectedTaskId !== 'task-old'
-    || recoveryAck?.expectedCreatedAt !== '2026-10-13T00:00:00Z' || recoveryAck?.requestId !== 'ack-reservation') {
+  const recoveryRead = seen.find((entry) => entry.body?.action === 'inspect_recovery')?.body
+  const recoveryAck = seen.find((entry) => entry.body?.action === 'acknowledge_execution')?.body
+  if (
+    recoveryRead?.agent !== 'reviewer' ||
+    recoveryRead?.runId !== 'run-1' ||
+    recoveryAck?.targetAgentId !== 'agent-1' ||
+    recoveryAck?.expectedTaskId !== 'task-old' ||
+    recoveryAck?.expectedCreatedAt !== '2026-10-13T00:00:00Z' ||
+    recoveryAck?.requestId !== 'ack-reservation'
+  ) {
     throw new Error('MCP recovery tools lost identity, reservation pin or replay key')
   }
 
@@ -602,10 +755,7 @@ try {
       BRUMBY_COORD_TRANSPORT: 'http',
     },
   })
-  const secondClient = new Client(
-    { name: 'brumby-mcp-smoke-claude', version: '1.0.0' },
-    { versionNegotiation: { mode: { pin: '2026-07-28' } } },
-  )
+  const secondClient = new Client({ name: 'brumby-mcp-smoke-claude', version: '1.0.0' }, { versionNegotiation: { mode: { pin: '2026-07-28' } } })
   try {
     await secondClient.connect(secondTransport)
     const joined = await secondClient.callTool({
@@ -617,13 +767,15 @@ try {
       throw new Error(`An inherited CLAUDE_PROJECT_DIR overrode the host's project: ${seen.findLast((entry) => entry.body?.action === 'join_run')?.body?.cwd}`)
     }
     if (seen.findLast((entry) => entry.body?.action === 'join_run')?.body?.provider !== 'claude') {
-      throw new Error(`Bridge did not infer the caller's provider from the MCP client name: ${JSON.stringify(seen.findLast((entry) => entry.body?.action === 'join_run')?.body)}`)
+      throw new Error(
+        `Bridge did not infer the caller's provider from the MCP client name: ${JSON.stringify(seen.findLast((entry) => entry.body?.action === 'join_run')?.body)}`,
+      )
     }
     const joinedPayload = JSON.parse(joined.content?.[0]?.text ?? '{}')
     if (joinedPayload.participant?.agentId !== 'external-claude') throw new Error('Claude CLI did not bind as Coordinator teammate')
-    const workerCatalog = (await secondClient.listTools()).tools.map(tool => tool.name)
-    if (workerCatalog.includes('coord_delegate') || workerCatalog.includes('coord_read_result_diff') || !workerCatalog.includes('coord_create_task')) throw new Error('MCP teammate discovery did not retain execution/discovered work and hide lead tools')
-
+    const workerCatalog = (await secondClient.listTools()).tools.map((tool) => tool.name)
+    if (workerCatalog.includes('coord_delegate') || workerCatalog.includes('coord_read_result_diff') || !workerCatalog.includes('coord_create_task'))
+      throw new Error('MCP teammate discovery did not retain execution/discovered work and hide lead tools')
 
     for (const [action, args] of [
       ['review_phase', { phase: 'build', approved: true }],
@@ -640,25 +792,33 @@ try {
     const createdReceipt = await client.callTool({
       name: 'coord_create_task',
       arguments: {
-        title: 'Implement bridge', detail: 'Add the shared workflow', paths: ['lib/bridge.ts'],
-        seat: 'executor', requested_provider: 'claude', requested_model: 'claude-opus-4-1',
-        requested_effort: 'high', verify_commands: ['npm run smoke'],
+        title: 'Implement bridge',
+        detail: 'Add the shared workflow',
+        paths: ['lib/bridge.ts'],
+        seat: 'executor',
+        requested_provider: 'claude',
+        requested_model: 'claude-opus-4-1',
+        requested_effort: 'high',
+        verify_commands: ['npm run smoke'],
       },
     })
     const createdReceiptPayload = JSON.parse(createdReceipt.content?.[0]?.text ?? '{}')
-    if (createdReceiptPayload.task?.prompt !== undefined || createdReceiptPayload.task?.claudeAgentPolicy !== undefined
-      || createdReceiptPayload.taskDetailTool !== 'coord_read_task') throw new Error('MCP assignment echoed authored context or private dispatch policy')
-    const generatedIdempotencyKey = seen.find((entry) => (
-      entry.url === '/api/agent-protocol/external'
-      && entry.body?.action === 'create_task'
-    ))?.body?.requestId
+    if (
+      createdReceiptPayload.task?.prompt !== undefined ||
+      createdReceiptPayload.task?.claudeAgentPolicy !== undefined ||
+      createdReceiptPayload.taskDetailTool !== 'coord_read_task'
+    )
+      throw new Error('MCP assignment echoed authored context or private dispatch policy')
+    const generatedIdempotencyKey = seen.find((entry) => entry.url === '/api/agent-protocol/external' && entry.body?.action === 'create_task')?.body?.requestId
     if (typeof generatedIdempotencyKey !== 'string' || !generatedIdempotencyKey.startsWith('mcp-')) {
       throw new Error('MCP bridge did not supply an idempotency key for an omitted mutation request_id')
     }
     const createTaskRequest = seen.find((entry) => entry.url === '/api/agent-protocol/external' && entry.body?.action === 'create_task')
-    if (createTaskRequest?.body?.seat !== 'executor'
-      || createTaskRequest?.body?.requestedModel !== 'claude-opus-4-1'
-      || createTaskRequest?.body?.verifyCommands?.[0] !== 'npm run smoke') {
+    if (
+      createTaskRequest?.body?.seat !== 'executor' ||
+      createTaskRequest?.body?.requestedModel !== 'claude-opus-4-1' ||
+      createTaskRequest?.body?.verifyCommands?.[0] !== 'npm run smoke'
+    ) {
       throw new Error('Coordinator seat, model provenance, or verification policy did not cross the MCP bridge')
     }
     const claimed = await secondClient.callTool({ name: 'coord_claim_task', arguments: { task_id: 'task-1' } })
@@ -677,11 +837,9 @@ try {
         detail: detailedFinding,
       },
     })
-    const findingRequest = seen.find((entry) => (
-      entry.url === '/api/agent-protocol/external'
-      && entry.body?.action === 'finding'
-      && entry.body?.summary === 'Heap-profiler audit'
-    ))
+    const findingRequest = seen.find(
+      (entry) => entry.url === '/api/agent-protocol/external' && entry.body?.action === 'finding' && entry.body?.summary === 'Heap-profiler audit',
+    )
     if (findingRequest?.body?.detail !== detailedFinding) {
       throw new Error('Detailed Coordinator finding did not cross the MCP bridge unchanged')
     }
@@ -697,14 +855,14 @@ try {
         correlation_id: 'review-task-1',
       },
     })
-    const typedMessageRequest = seen.find((entry) => (
-      entry.url === '/api/agent-protocol/external'
-      && entry.body?.action === 'send_message'
-      && entry.body?.correlationId === 'review-task-1'
-    ))
-    if (typedMessageRequest?.body?.kind !== 'review_request'
-      || typedMessageRequest?.body?.priority !== 'urgent'
-      || typedMessageRequest?.body?.replyRequired !== true) {
+    const typedMessageRequest = seen.find(
+      (entry) => entry.url === '/api/agent-protocol/external' && entry.body?.action === 'send_message' && entry.body?.correlationId === 'review-task-1',
+    )
+    if (
+      typedMessageRequest?.body?.kind !== 'review_request' ||
+      typedMessageRequest?.body?.priority !== 'urgent' ||
+      typedMessageRequest?.body?.replyRequired !== true
+    ) {
       throw new Error('Typed Coordinator mailbox fields did not cross the MCP bridge')
     }
     const inbox = await secondClient.callTool({ name: 'coord_read_inbox', arguments: { request_id: 'inbox-first-read' } })
@@ -728,27 +886,35 @@ try {
     const completed = await secondClient.callTool({
       name: 'coord_complete_task',
       arguments: {
-        task_id: 'task-1', summary: 'Bridge implemented', actual_model: 'claude-opus-4-1',
+        task_id: 'task-1',
+        summary: 'Bridge implemented',
+        actual_model: 'claude-opus-4-1',
         usage: { inputTokens: 100, outputTokens: 50, totalTokens: 150, durationMs: 1200 },
-        files_changed: ['lib/bridge.ts'], commands_run: ['npm run smoke'],
+        files_changed: ['lib/bridge.ts'],
+        commands_run: ['npm run smoke'],
         needs_decision: [{ id: 'decision-1', question: 'Ship now?', options: ['yes'], assumed: 'yes', impactIfWrong: 'Delayed release', status: 'open' }],
       },
     })
     const completedPayload = JSON.parse(completed.content?.[0]?.text ?? '{}')
     if (completedPayload.accepted !== true) throw new Error('External teammate completion did not round-trip')
     const completionRequest = seen.find((entry) => entry.url === '/api/agent-protocol/external' && entry.body?.action === 'complete_task')
-    if (completionRequest?.body?.actualModel !== 'claude-opus-4-1'
-      || completionRequest?.body?.usage?.totalTokens !== 150
-      || completionRequest?.body?.needsDecision?.[0]?.id !== 'decision-1') {
+    if (
+      completionRequest?.body?.actualModel !== 'claude-opus-4-1' ||
+      completionRequest?.body?.usage?.totalTokens !== 150 ||
+      completionRequest?.body?.needsDecision?.[0]?.id !== 'decision-1'
+    ) {
       throw new Error('Coordinator task receipt did not cross the MCP bridge')
     }
 
-    if (!seen.some((entry) => (
-      entry.url === '/api/agent-protocol/external'
-      && entry.body?.action === 'claim_task'
-      && entry.body?.agentId === 'external-claude'
-      && entry.body?.token === 'token-claude'
-    ))) {
+    if (
+      !seen.some(
+        (entry) =>
+          entry.url === '/api/agent-protocol/external' &&
+          entry.body?.action === 'claim_task' &&
+          entry.body?.agentId === 'external-claude' &&
+          entry.body?.token === 'token-claude',
+      )
+    ) {
       throw new Error('Coordinator capability was not bound to the second CLI process')
     }
   } finally {
@@ -757,22 +923,46 @@ try {
 
   const beforeRoleUpdate = roleCatalogUpdates.length
   await client.callTool({ name: 'coord_resume', arguments: { run_id: 'run-1', agent_id: 'external-claude', token: 'token-claude' } })
-  for (let i = 0; i < 100 && roleCatalogUpdates.length === beforeRoleUpdate; i++) await new Promise(resolve => setTimeout(resolve, 10))
-  if (roleCatalogUpdates.length !== beforeRoleUpdate + 1 || roleCatalogUpdates.at(-1).includes('coord_delegate')) throw new Error('Verified teammate rebind did not publish exactly one smaller catalog invalidation')
+  for (let i = 0; i < 100 && roleCatalogUpdates.length === beforeRoleUpdate; i++) await new Promise((resolve) => setTimeout(resolve, 10))
+  if (roleCatalogUpdates.length !== beforeRoleUpdate + 1 || roleCatalogUpdates.at(-1).includes('coord_delegate'))
+    throw new Error('Verified teammate rebind did not publish exactly one smaller catalog invalidation')
   await client.callTool({ name: 'coord_resume', arguments: { run_id: 'run-1', agent_id: 'external-codex', token: 'token-codex' } })
-  if (!(await client.listTools()).tools.some(tool => tool.name === 'coord_delegate')) throw new Error('Lead rebind did not restore delegation tools')
+  if (!(await client.listTools()).tools.some((tool) => tool.name === 'coord_delegate')) throw new Error('Lead rebind did not restore delegation tools')
 
-  const delegated = await client.callTool({ name: 'coord_delegate', arguments: {
-    to: 'reviewer', title: 'Review revision', detail: 'Reuse your prior review context.', requested_provider: 'codex', requested_model: 'custom-review-model', requested_effort: 'high', wait_ms: 1, request_id: 'delegate-review',
-  } })
+  const delegated = await client.callTool({
+    name: 'coord_delegate',
+    arguments: {
+      to: 'reviewer',
+      title: 'Review revision',
+      detail: 'Reuse your prior review context.',
+      requested_provider: 'codex',
+      requested_model: 'custom-review-model',
+      requested_effort: 'high',
+      wait_ms: 1,
+      request_id: 'delegate-review',
+    },
+  })
   if (delegated.isError) throw new Error('MCP bridge rejected direct delegation')
-  const delegationRequest = seen.findLast(entry => entry.body?.requestId === 'delegate-review')
-  if (delegationRequest?.body?.action !== 'create_task' || delegationRequest?.body?.assignTo !== 'reviewer'
-    || delegationRequest?.body?.targetRole !== 'teammate') throw new Error('Delegation lost target or replay identity across MCP')
-  if (delegationRequest.body.requestedProvider !== 'codex' || delegationRequest.body.requestedModel !== 'custom-review-model'
-    || delegationRequest.body.requestedEffort !== 'high' || delegationRequest.body.waitMs !== 1) throw new Error('Delegation lost provider/model/effort or bounded wait across MCP')
-  await client.callTool({ name: 'coord_delegate', arguments: { name: 'named-reviewer', title: 'Named review', detail: 'Use the named teammate', request_id: 'delegate-named-review' } })
-  if (seen.findLast(entry => entry.body?.requestId === 'delegate-named-review')?.body?.teammateName !== 'named-reviewer') throw new Error('MCP delegation lost the teammate name')
+  const delegationRequest = seen.findLast((entry) => entry.body?.requestId === 'delegate-review')
+  if (
+    delegationRequest?.body?.action !== 'create_task' ||
+    delegationRequest?.body?.assignTo !== 'reviewer' ||
+    delegationRequest?.body?.targetRole !== 'teammate'
+  )
+    throw new Error('Delegation lost target or replay identity across MCP')
+  if (
+    delegationRequest.body.requestedProvider !== 'codex' ||
+    delegationRequest.body.requestedModel !== 'custom-review-model' ||
+    delegationRequest.body.requestedEffort !== 'high' ||
+    delegationRequest.body.waitMs !== 1
+  )
+    throw new Error('Delegation lost provider/model/effort or bounded wait across MCP')
+  await client.callTool({
+    name: 'coord_delegate',
+    arguments: { name: 'named-reviewer', title: 'Named review', detail: 'Use the named teammate', request_id: 'delegate-named-review' },
+  })
+  if (seen.findLast((entry) => entry.body?.requestId === 'delegate-named-review')?.body?.teammateName !== 'named-reviewer')
+    throw new Error('MCP delegation lost the teammate name')
 
   await client.callTool({ name: 'coord_review_phase', arguments: { phase: 'implementation', approved: true, summary: 'Receipts reviewed' } })
   await client.callTool({ name: 'coord_review_run', arguments: { approved: true, summary: 'Intent and scope reviewed' } })
@@ -802,15 +992,25 @@ try {
     if (!unbound.isError || !/coord_join_run|coord_resume/.test(unbound.content?.[0]?.text ?? '')) {
       throw new Error('An unbound bridge did not say how to bind')
     }
-    const wrong = await restartedClient.callTool({ name: 'coord_resume', arguments: {
-      run_id: 'run-1', agent_id: 'someone-else', identity_file: path.join(identityDir, 'teammate.json'),
-    } })
+    const wrong = await restartedClient.callTool({
+      name: 'coord_resume',
+      arguments: {
+        run_id: 'run-1',
+        agent_id: 'someone-else',
+        identity_file: path.join(identityDir, 'teammate.json'),
+      },
+    })
     if (!wrong.isError || !/do not join again/.test(wrong.content?.[0]?.text ?? '')) {
       throw new Error('coord_resume accepted a credential saved for a different participant')
     }
-    const resumed = await restartedClient.callTool({ name: 'coord_resume', arguments: {
-      run_id: 'run-1', agent_id: 'external-claude', identity_file: path.join(identityDir, 'teammate.json'),
-    } })
+    const resumed = await restartedClient.callTool({
+      name: 'coord_resume',
+      arguments: {
+        run_id: 'run-1',
+        agent_id: 'external-claude',
+        identity_file: path.join(identityDir, 'teammate.json'),
+      },
+    })
     if (resumed.isError) throw new Error(`coord_resume could not rebind from the saved credential: ${resumed.content?.[0]?.text}`)
     const resumeRequest = seen.findLast((entry) => entry.body?.action === 'resume')?.body
     if (resumeRequest?.agentId !== 'external-claude' || resumeRequest?.token !== 'token-claude') {
@@ -839,7 +1039,7 @@ try {
     if (legacyClient.getProtocolEra() !== 'legacy') throw new Error('Bridge did not preserve legacy MCP clients')
     const legacyIndex = await legacyClient.readResource({ uri: 'skill://index.json' })
     assert.equal(JSON.parse(legacyIndex.contents[0].text)[0].url, 'skill://coordinate-agents/SKILL.md')
-    assert.ok(JSON.parse(legacyIndex.contents[0].text).some(entry => entry.url === 'skill://brumby-plugins/SKILL.md'))
+    assert.ok(JSON.parse(legacyIndex.contents[0].text).some((entry) => entry.url === 'skill://brumby-plugins/SKILL.md'))
     assert.equal((await legacyClient.readResource({ uri: 'skill://brumby-plugins/SKILL.md' })).contents[0].text, pluginSkill.text)
     const legacySkill = await legacyClient.readResource({ uri: 'skill://coordinate-agents/SKILL.md' })
     assert.equal(legacySkill.contents[0].text, manifest.text, 'Clients without native skill methods keep the resource fallback')

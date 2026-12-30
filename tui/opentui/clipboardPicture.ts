@@ -20,6 +20,8 @@ export async function takeClipboardPicture(clipboard: Clipboard | undefined = sy
 export async function readPastedPicture(): Promise<ClipboardPicture | null> {
   try {
     if (!system()?.hasClipboardImage()) return null
-    return await clipboardPictureElsewhere() ?? await takeClipboardPicture()
-  } catch { return null }
+    return (await clipboardPictureElsewhere()) ?? (await takeClipboardPicture())
+  } catch {
+    return null
+  }
 }

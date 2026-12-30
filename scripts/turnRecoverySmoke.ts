@@ -8,12 +8,16 @@ import { durableTurn, recoverTurns } from '../lib/turnRecovery'
 const target = { provider: 'codex' as const, providerInstanceId: 'work', sessionId: 'pending' }
 const headers = { 'content-type': 'text/event-stream' }
 const accepted = 'event: turn-accepted\r\ndata: {"sessionId":"pending"}\r\n\r\nevent: session\ndata: {"sessionId":"real"}\n\n'
-const dispatch = () => new Response(new ReadableStream<Uint8Array>({
-  start(controller) {
-    controller.enqueue(new TextEncoder().encode(accepted.slice(0, 9)))
-    controller.enqueue(new TextEncoder().encode(accepted.slice(9)))
-  },
-}), { headers })
+const dispatch = () =>
+  new Response(
+    new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(new TextEncoder().encode(accepted.slice(0, 9)))
+        controller.enqueue(new TextEncoder().encode(accepted.slice(9)))
+      },
+    }),
+    { headers },
+  )
 if (process.argv.includes('--crash')) {
   const response = await durableTurn(target, 'original', 'check Bearer abc.def', 1, async () => dispatch())
   const reader = response.body!.getReader()
@@ -39,8 +43,8 @@ try {
   assert.equal((await duplicate()).status, 409)
   const done = async () => new Response(accepted, { headers })
   const others = await Promise.all([1, 2].map(() => durableTurn({ ...target, providerInstanceId: 'home' }, 'original', 'private draft', 0, done)))
-  assert.deepEqual(others.map(r => r.status).sort(), [200, 409])
-  assert.equal(await others.find(r => r.ok)!.text(), accepted)
+  assert.deepEqual(others.map((r) => r.status).sort(), [200, 409])
+  assert.equal(await others.find((r) => r.ok)!.text(), accepted)
   const error = 'event: error\ndata: {"error":"busy"}\n\n'
   const failed = await durableTurn(target, 'retry', 'private draft', 0, async () => new Response(error, { headers }))
   assert.equal(await failed.text(), error)
@@ -50,4 +54,6 @@ try {
   assert.equal(await lost.text(), accepted + error)
   assert.equal((await recoverTurns()).length, 1)
   console.log('Turn recovery passed: process exit, session promotion, duplicate race, account isolation, retry, redaction, dismissal')
-} finally { await rm(dir, { force: true, recursive: true }) }
+} finally {
+  await rm(dir, { force: true, recursive: true })
+}

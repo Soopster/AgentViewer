@@ -11,7 +11,7 @@ export function classifyCheck(command: string): CheckKind | undefined {
   if (!/^[\w./:@%+=, -]{1,1024}$/.test(command)) return
   const words = command.trim().split(/ +/)
   const [program, verb, argument] = words
-  if (words.some(word => /^--(?:watch|list|ui|help|version|dry-run)(?:=|$)/.test(word) || word === '-h')) return
+  if (words.some((word) => /^--(?:watch|list|ui|help|version|dry-run)(?:=|$)/.test(word) || word === '-h')) return
   if (['npm', 'pnpm', 'yarn', 'bun'].includes(program)) {
     if (verb === 'exec' || (verb === 'x' && program === 'bun')) return classifyCheck(words.slice(2).join(' '))
     if (verb === 'run' || (verb === 'test' && program !== 'bun') || program !== 'npm') {
@@ -36,16 +36,28 @@ export function classifyCheck(command: string): CheckKind | undefined {
 
 function outcome(provider: AgentProvider, result: ToolResultBlock): boolean | undefined {
   const flags = result.tool_result_meta
-  if (flags && Object.entries(flags).some(([key, value]) =>
-    (/denied|interrupt|cancel|background|rewrite/i.test(key) && value === true) ||
-    (typeof value === 'string' && /^(?:denied|interrupted|cancelled|canceled)$/i.test(value)))) return
+  if (
+    flags &&
+    Object.entries(flags).some(
+      ([key, value]) =>
+        (/denied|interrupt|cancel|background|rewrite/i.test(key) && value === true) ||
+        (typeof value === 'string' && /^(?:denied|interrupted|cancelled|canceled)$/i.test(value)),
+    )
+  )
+    return
   if (typeof result.shellExitCode === 'number') {
     if (!Number.isInteger(result.shellExitCode) || result.shellExitCode < 0 || result.shellExitCode >= 128) return
     return result.shellExitCode === 0 && !result.is_error
   }
-  const content = typeof result.content === 'string' ? result.content :
-    result.content.find((block): block is TextBlock => block.type === 'text' && typeof block.text === 'string')?.text
-  if (typeof content === 'string' && /^\s*(?:<tool_use_error>|(?:error:\s*)?(?:tool use (?:was )?)?(?:cancelled|canceled|interrupted|permission denied|command timed out)\b)/i.test(content)) return
+  const content =
+    typeof result.content === 'string'
+      ? result.content
+      : result.content.find((block): block is TextBlock => block.type === 'text' && typeof block.text === 'string')?.text
+  if (
+    typeof content === 'string' &&
+    /^\s*(?:<tool_use_error>|(?:error:\s*)?(?:tool use (?:was )?)?(?:cancelled|canceled|interrupted|permission denied|command timed out)\b)/i.test(content)
+  )
+    return
   // These providers' shell tool results report command failure through is_error.
   if (provider === 'claude' || provider === 'pi') return !result.is_error
 }
@@ -54,18 +66,18 @@ function isPrompt(row: SessionMessage) {
   if (row.type !== 'user') return false
   const content = (row.message as ApiMessage).content
   if (typeof content === 'string') return !!content.trim() && !/^\s*<(?:bash-|local-command-)/.test(content)
-  return content.some(block => block.type === 'image' || block.type === 'text' && typeof block.text === 'string' && !!block.text.trim())
+  return content.some((block) => block.type === 'image' || (block.type === 'text' && typeof block.text === 'string' && !!block.text.trim()))
 }
 
 export function observeTurn(messages: readonly SessionMessage[], startedAt: number, provider: AgentProvider): ObservedTurn | undefined {
-  const durable = messages.filter(row => !row.ephemeral && row.type !== 'system')
+  const durable = messages.filter((row) => !row.ephemeral && row.type !== 'system')
   const anchorIndex = durable.findLastIndex(isPrompt)
   const anchor = durable[anchorIndex]
   if (!anchor) return
   const promptAt = Date.parse(anchor.timestamp ?? '')
   if (!Number.isFinite(promptAt) || promptAt < startedAt - 5_000) return
   // Steering can add another user message within a provider-native turn.
-  const rows = anchor.turnId ? durable.filter(row => row.turnId === anchor.turnId) : durable.slice(anchorIndex)
+  const rows = anchor.turnId ? durable.filter((row) => row.turnId === anchor.turnId) : durable.slice(anchorIndex)
   const calls = new Map<string, Omit<ObservedCheck, 'passed'>>()
   const checks: ObservedCheck[] = []
   const seen = new Set<string>()

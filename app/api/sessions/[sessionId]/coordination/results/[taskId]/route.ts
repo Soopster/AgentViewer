@@ -10,7 +10,9 @@ export async function GET(request: Request, { params }: Context) {
   try {
     const { sessionId, taskId } = await params
     return NextResponse.json(await readCoordinatorResultReview(sessionId, provider, taskId), { headers: { 'Cache-Control': 'no-store' } })
-  } catch (error) { return NextResponse.json({ error: String(error) }, { status: 409 }) }
+  } catch (error) {
+    return NextResponse.json({ error: String(error) }, { status: 409 })
+  }
 }
 const schema = z.object({ provider: z.string().refine(isAgentProvider), token: z.string().regex(/^[a-f0-9]{64}$/), requestId: z.string().min(1).max(160) })
 export async function POST(request: Request, { params }: Context) {
@@ -19,5 +21,7 @@ export async function POST(request: Request, { params }: Context) {
   try {
     const { sessionId, taskId } = await params
     return NextResponse.json(await integrateCoordinatorResult(sessionId, parsed.data.provider, taskId, parsed.data.token, parsed.data.requestId))
-  } catch (error) { return NextResponse.json({ error: error instanceof Error ? error.message : String(error) }, { status: 409 }) }
+  } catch (error) {
+    return NextResponse.json({ error: error instanceof Error ? error.message : String(error) }, { status: 409 })
+  }
 }

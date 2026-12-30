@@ -8,7 +8,18 @@ export function groupFiles(files: FileCost[], depth: number): CostGroup[] {
   for (const file of files) {
     const parts = file.path.split('/')
     const key = parts.length > 1 ? parts.slice(0, Math.min(Math.max(depth, 1), parts.length - 1)).join('/') + '/' : '(root)'
-    const group = groups.get(key) ?? { key, files: 0, edits: 0, unpricedEdits: 0, spent: 0, surviving: 0, discarded: 0, rewrites: 0, topModel: null, models: new Map() }
+    const group = groups.get(key) ?? {
+      key,
+      files: 0,
+      edits: 0,
+      unpricedEdits: 0,
+      spent: 0,
+      surviving: 0,
+      discarded: 0,
+      rewrites: 0,
+      topModel: null,
+      models: new Map(),
+    }
     group.files++
     group.edits += file.edits
     group.unpricedEdits += file.unpricedEdits
@@ -22,7 +33,11 @@ export function groupFiles(files: FileCost[], depth: number): CostGroup[] {
   return [...groups.values()]
     .map(({ models, ...group }) => {
       let best = -1
-      for (const [model, value] of models) if (value > best) { best = value; group.topModel = model }
+      for (const [model, value] of models)
+        if (value > best) {
+          best = value
+          group.topModel = model
+        }
       return group
     })
     .sort((a, b) => b.spent - a.spent || a.key.localeCompare(b.key))

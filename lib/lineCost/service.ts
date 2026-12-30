@@ -8,12 +8,7 @@ import { execFile } from 'node:child_process'
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
 import { promisify } from 'node:util'
-import {
-  readFileEditsForSessions,
-  readIndexedSessionCwds,
-  readLineCostSignature,
-  readUsageRowsForSessions,
-} from '../sessionPersistence'
+import { readFileEditsForSessions, readIndexedSessionCwds, readLineCostSignature, readUsageRowsForSessions } from '../sessionPersistence'
 import type { UsageRow } from '../session-index/lineCost'
 import type { PersistedFileEditRecord } from '../session-index/types'
 import type { AgentProvider } from '../types'
@@ -31,10 +26,12 @@ export type RepoEditedFile = { path: string; lines: string[] | null; records: Pe
 
 declare global {
   // eslint-disable-next-line no-var
-  var __brumbyLineCost: {
-    checkouts: Map<string, Promise<Checkout>>
-    reports: Map<string, { signature: string; stamps: string; report: LineCostReport; files: RepoEditedFile[] }>
-  } | undefined
+  var __brumbyLineCost:
+    | {
+        checkouts: Map<string, Promise<Checkout>>
+        reports: Map<string, { signature: string; stamps: string; report: LineCostReport; files: RepoEditedFile[] }>
+      }
+    | undefined
 }
 
 function state() {
@@ -132,17 +129,21 @@ export async function readLineCostReport(cwd: string): Promise<LineCostReport> {
   }
 
   // Sessions in any checkout of this repository.
-  const sessions = (await Promise.all((await readIndexedSessionCwds()).map(async session => {
-    const checkout = await checkoutOf(session.cwd)
-    return checkout && checkout.repoRoot === repoRoot ? { ...session, toplevel: checkout.toplevel } : null
-  }))).filter(session => session !== null)
+  const sessions = (
+    await Promise.all(
+      (await readIndexedSessionCwds()).map(async (session) => {
+        const checkout = await checkoutOf(session.cwd)
+        return checkout && checkout.repoRoot === repoRoot ? { ...session, toplevel: checkout.toplevel } : null
+      }),
+    )
+  ).filter((session) => session !== null)
   if (sessions.length === 0) {
     const empty = emptyReport(repoRoot)
     state().reports.set(repoRoot, { signature, stamps: '', report: empty, files: [] })
     return empty
   }
-  const sessionByKey = new Map(sessions.map(session => [session.key, session]))
-  const keys = sessions.map(session => session.key)
+  const sessionByKey = new Map(sessions.map((session) => [session.key, session]))
+  const keys = sessions.map((session) => session.key)
 
   const [usageRows, edits] = await Promise.all([readUsageRowsForSessions(keys), readFileEditsForSessions(keys)])
   const rowsBySession = new Map<string, UsageRow[]>()
@@ -171,11 +172,13 @@ export async function readLineCostReport(cwd: string): Promise<LineCostReport> {
   // Read the busiest files first, so a truncated report keeps the ones that matter.
   const ranked = [...byFile].sort((a, b) => b[1].length - a[1].length)
   const kept = ranked.slice(0, LINE_COST_MAX_FILES)
-  const read = await Promise.all(kept.map(async ([rel, records]) => {
-    const { lines, stamp } = await readLines(path.join(repoRoot, rel))
-    return { file: fileCost(rel, lines, records, allocation.editCosts), stamp, edited: { path: rel, lines, records } }
-  }))
-  const files: FileCost[] = read.map(entry => entry.file).sort((a, b) => b.spent - a.spent || b.edits - a.edits || a.path.localeCompare(b.path))
+  const read = await Promise.all(
+    kept.map(async ([rel, records]) => {
+      const { lines, stamp } = await readLines(path.join(repoRoot, rel))
+      return { file: fileCost(rel, lines, records, allocation.editCosts), stamp, edited: { path: rel, lines, records } }
+    }),
+  )
+  const files: FileCost[] = read.map((entry) => entry.file).sort((a, b) => b.spent - a.spent || b.edits - a.edits || a.path.localeCompare(b.path))
 
   const coverage = new Map<AgentProvider, { provider: AgentProvider; turns: number; pricedTurns: number }>()
   for (const [key, session] of turns) {
@@ -196,13 +199,13 @@ export async function readLineCostReport(cwd: string): Promise<LineCostReport> {
     files,
     truncatedFiles: ranked.length - kept.length,
     totals: {
-      spent: sum(file => file.spent),
-      surviving: sum(file => file.surviving),
-      discarded: sum(file => file.discarded),
+      spent: sum((file) => file.spent),
+      surviving: sum((file) => file.surviving),
+      discarded: sum((file) => file.discarded),
       unattributed: allocation.unattributed,
-      rewrites: sum(file => file.rewrites),
-      edits: sum(file => file.edits),
-      unpricedEdits: sum(file => file.unpricedEdits),
+      rewrites: sum((file) => file.rewrites),
+      edits: sum((file) => file.edits),
+      unpricedEdits: sum((file) => file.unpricedEdits),
       pricedTurns: allocation.pricedTurns,
       unpricedTurns: allocation.unpricedTurns,
     },
@@ -210,9 +213,14 @@ export async function readLineCostReport(cwd: string): Promise<LineCostReport> {
     coverage: [...coverage.values()].sort((a, b) => b.turns - a.turns),
   }
   // Stamps in the order of report.files, which is what the cache check re-reads.
-  const stampByPath = new Map(read.map(entry => [entry.file.path, entry.stamp]))
-  const editedByPath = new Map(read.map(entry => [entry.file.path, entry.edited]))
-  state().reports.set(repoRoot, { signature, stamps: files.map(file => stampByPath.get(file.path)).join('|'), report, files: files.map(file => editedByPath.get(file.path)!) })
+  const stampByPath = new Map(read.map((entry) => [entry.file.path, entry.stamp]))
+  const editedByPath = new Map(read.map((entry) => [entry.file.path, entry.edited]))
+  state().reports.set(repoRoot, {
+    signature,
+    stamps: files.map((file) => stampByPath.get(file.path)).join('|'),
+    report,
+    files: files.map((file) => editedByPath.get(file.path)!),
+  })
   return report
 }
 
@@ -224,7 +232,7 @@ export async function readFileLineCost(file: string, cwd: string | null): Promis
   if (!checkout) return null
   const report = await readLineCostReport(path.dirname(abs))
   const rel = path.relative(checkout.toplevel, abs).split(path.sep).join('/')
-  return report.files.find(entry => entry.path === rel) ?? null
+  return report.files.find((entry) => entry.path === rel) ?? null
 }
 
 /**

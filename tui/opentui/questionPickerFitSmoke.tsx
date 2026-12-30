@@ -41,7 +41,7 @@ if (!view) {
 process.chdir(mkdtempSync(path.join(tmpdir(), 'brumby-picker-fit-smoke-')))
 
 const bunTestSpecifier = 'bun:test'
-const { mock } = await import(bunTestSpecifier) as {
+const { mock } = (await import(bunTestSpecifier)) as {
   mock: { module(specifier: string, factory: () => unknown): void }
 }
 
@@ -59,36 +59,31 @@ const QUESTIONS = [
   {
     question: 'Which subsystem should we start with?',
     header: 'Scope',
-    options: [
-      { label: 'The composer send path' },
-      { label: 'The transcript renderer' },
-      { label: 'The session index' },
-      { label: 'The coordinator' },
-    ],
+    options: [{ label: 'The composer send path' }, { label: 'The transcript renderer' }, { label: 'The session index' }, { label: 'The coordinator' }],
     allowFreeform: true,
   },
   {
     question: 'How thorough should the pass be?',
     header: 'Depth',
-    options: [
-      { label: 'Quick sanity check' },
-      { label: 'Normal review' },
-      { label: 'Exhaustive audit' },
-    ],
+    options: [{ label: 'Quick sanity check' }, { label: 'Normal review' }, { label: 'Exhaustive audit' }],
   },
 ]
 
-const RUNNING = [{
-  sessionId: SESSION_ID,
-  provider: 'claude' as const,
-  pendingPrompts: [{
-    requestId: 'picker-fit-request',
+const RUNNING = [
+  {
     sessionId: SESSION_ID,
-    toolName: 'AskUserQuestion',
-    input: { questions: QUESTIONS },
-  }],
-  pendingPermissions: [],
-}]
+    provider: 'claude' as const,
+    pendingPrompts: [
+      {
+        requestId: 'picker-fit-request',
+        sessionId: SESSION_ID,
+        toolName: 'AskUserQuestion',
+        input: { questions: QUESTIONS },
+      },
+    ],
+    pendingPermissions: [],
+  },
+]
 
 const EMPTY_DETAIL = { info: null, rawMessages: [], threadedMessages: [], contextUsage: null }
 
@@ -133,7 +128,9 @@ const settle = async (ms: number) => {
   })
 }
 const press = async (arrow: 'up' | 'down' | 'left' | 'right') => {
-  act(() => { setup.mockInput.pressArrow(arrow) })
+  act(() => {
+    setup.mockInput.pressArrow(arrow)
+  })
   await settle(200)
 }
 const rows = () => setup.captureCharFrame().split('\n')

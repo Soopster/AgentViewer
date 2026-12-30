@@ -4,7 +4,25 @@
 // the palette mounts only while open, so `PaletteActionsPublisher` keeps a copy for the Omni
 // bar's `>` search (`readPublishedPaletteActions`).
 import { useEffect, useMemo, useState } from 'react'
-import { BarChart3, Bot, Database, FolderOpen, LayoutGrid, Fullscreen, Layers3, Maximize2, Minimize2, PanelLeftOpen, PanelRight, PanelRightOpen, Puzzle, RefreshCw, SlidersHorizontal, SquareTerminal, UsersRound } from 'lucide-react'
+import {
+  BarChart3,
+  Bot,
+  Database,
+  FolderOpen,
+  LayoutGrid,
+  Fullscreen,
+  Layers3,
+  Maximize2,
+  Minimize2,
+  PanelLeftOpen,
+  PanelRight,
+  PanelRightOpen,
+  Puzzle,
+  RefreshCw,
+  SlidersHorizontal,
+  SquareTerminal,
+  UsersRound,
+} from 'lucide-react'
 import { SidebarGlyph, useSidebar } from '@/components/ui/sidebar'
 import { LEGACY_SESSION_PROVIDER } from '@/lib/extensions/providers/catalog'
 import { listPluginCommands } from '@/lib/plugins/catalog'
@@ -21,39 +39,70 @@ export type PaletteIndexRebuild = { readonly indexRebuild: IndexRebuild; readonl
 /** Outside the palette there is nowhere to show progress, so the rebuild just starts. */
 function useDetachedIndexRebuild(): PaletteIndexRebuild {
   const [indexRebuild, setIndexRebuild] = useState<IndexRebuild>({ status: 'idle' })
-  return useMemo(() => ({
-    indexRebuild,
-    rebuildSearchIndex: () => {
-      setIndexRebuild({ status: 'running' })
-      void fetch('/api/session-index/rebuild', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ provider: 'all', includeWorktrees: true }) })
-        .then(response => setIndexRebuild({ status: response.ok ? 'done' : 'error' }), () => setIndexRebuild({ status: 'error' }))
-    },
-  }), [indexRebuild])
+  return useMemo(
+    () => ({
+      indexRebuild,
+      rebuildSearchIndex: () => {
+        setIndexRebuild({ status: 'running' })
+        void fetch('/api/session-index/rebuild', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ provider: 'all', includeWorktrees: true }),
+        }).then(
+          (response) => setIndexRebuild({ status: response.ok ? 'done' : 'error' }),
+          () => setIndexRebuild({ status: 'error' }),
+        )
+      },
+    }),
+    [indexRebuild],
+  )
 }
 
 export function usePaletteActions(input: PaletteActionsInput, index: PaletteIndexRebuild): PaletteItem[] {
   const {
-    selectedSession, selectedProject, provider, providerInstanceId, providerInstances, scopeMode, scopeProjectName,
-    includeWorktrees, messagePaneCollapsed, messageViewMaximized, messageViewFullscreen, canMaximizeMessageView, canOpenGit,
-    onChangeProvider, onChangeScope, onToggleWorktrees, onToggleMessagePane, rightPanelOpen, rightPanelAvailability,
-    onToggleRightPanel, onOpenRightPanelSurface, onToggleMessageViewMaximized, onEnterMessageViewFullscreen, onOpenPlugins, spacesCommands,
+    selectedSession,
+    selectedProject,
+    provider,
+    providerInstanceId,
+    providerInstances,
+    scopeMode,
+    scopeProjectName,
+    includeWorktrees,
+    messagePaneCollapsed,
+    messageViewMaximized,
+    messageViewFullscreen,
+    canMaximizeMessageView,
+    canOpenGit,
+    onChangeProvider,
+    onChangeScope,
+    onToggleWorktrees,
+    onToggleMessagePane,
+    rightPanelOpen,
+    rightPanelAvailability,
+    onToggleRightPanel,
+    onOpenRightPanelSurface,
+    onToggleMessageViewMaximized,
+    onEnterMessageViewFullscreen,
+    onOpenPlugins,
+    spacesCommands,
   } = input
   const { indexRebuild, rebuildSearchIndex } = index
   const disabledPlugins = useDisabledPlugins()
   const { state: sidebarState, toggleSidebar } = useSidebar()
-  const sidebarAction = sidebarState === 'expanded'
-    ? {
-        id: 'toggle-sidebar',
-        label: 'Collapse sidebar',
-        description: 'Hide the session list',
-        icon: <SidebarGlyph size={16} />,
-      }
-    : {
-        id: 'toggle-sidebar',
-        label: 'Expand sidebar',
-        description: 'Show the session list',
-        icon: <SidebarGlyph size={16} />,
-      }
+  const sidebarAction =
+    sidebarState === 'expanded'
+      ? {
+          id: 'toggle-sidebar',
+          label: 'Collapse sidebar',
+          description: 'Hide the session list',
+          icon: <SidebarGlyph size={16} />,
+        }
+      : {
+          id: 'toggle-sidebar',
+          label: 'Expand sidebar',
+          description: 'Show the session list',
+          icon: <SidebarGlyph size={16} />,
+        }
 
   return useMemo(() => {
     const items: PaletteItem[] = [
@@ -68,13 +117,15 @@ export function usePaletteActions(input: PaletteActionsInput, index: PaletteInde
         keywords: ['search', 'index', 'cache', 'rebuild', 'refresh', 'analytics', 'messages', 'sessions'],
         score: 0,
         closeOnRun: false,
-        run: () => { void rebuildSearchIndex() },
+        run: () => {
+          void rebuildSearchIndex()
+        },
       },
       // Feature plugins' commands, run by whichever view owns their target.
       ...listPluginCommands('web')
         .filter((command) => !disabledPlugins.has(command.pluginId))
         .filter((command) => command.requires !== 'session' || (selectedSession && !selectedProject))
-        .filter(command => !command.providers || (selectedSession && command.providers.includes(selectedSession.provider ?? LEGACY_SESSION_PROVIDER)))
+        .filter((command) => !command.providers || (selectedSession && command.providers.includes(selectedSession.provider ?? LEGACY_SESSION_PROVIDER)))
         .map((command): PaletteItem => ({
           id: `plugin:${command.id}`,
           label: command.label,
@@ -83,7 +134,9 @@ export function usePaletteActions(input: PaletteActionsInput, index: PaletteInde
           group: 'actions',
           keywords: [...(command.keywords ?? []), command.pluginId],
           score: 0,
-          run: () => { dispatchPluginCommand(command.id) },
+          run: () => {
+            dispatchPluginCommand(command.id)
+          },
         })),
       {
         id: 'open-cross-session-analytics',
@@ -141,7 +194,7 @@ export function usePaletteActions(input: PaletteActionsInput, index: PaletteInde
         score: 0,
         run: onToggleRightPanel,
       },
-      ...RIGHT_PANEL_SURFACE_KINDS.filter(kind => rightPanelAvailability[kind]).map((kind) => ({
+      ...RIGHT_PANEL_SURFACE_KINDS.filter((kind) => rightPanelAvailability[kind]).map((kind) => ({
         id: `right-panel-${kind}`,
         label: `Open ${surfaceKindLabel(kind).toLowerCase()} in the right panel`,
         description: surfaceKindDescription(kind),
@@ -156,7 +209,9 @@ export function usePaletteActions(input: PaletteActionsInput, index: PaletteInde
         id: 'toggle-message-view-maximized',
         label: messageViewMaximized ? 'Restore app chrome' : 'Maximize transcript',
         description: canMaximizeMessageView
-          ? (messageViewMaximized ? 'Show the sidebar and transcript controls' : 'Show only the message transcript and composer')
+          ? messageViewMaximized
+            ? 'Show the sidebar and transcript controls'
+            : 'Show only the message transcript and composer'
           : 'Select a session first',
         icon: messageViewMaximized ? <Minimize2 size={16} /> : <Maximize2 size={16} />,
         shortcut: messageViewMaximized ? 'Esc' : undefined,
@@ -172,7 +227,9 @@ export function usePaletteActions(input: PaletteActionsInput, index: PaletteInde
         id: 'toggle-message-view-fullscreen',
         label: messageViewFullscreen ? 'Exit fullscreen' : 'Enter fullscreen',
         description: canMaximizeMessageView
-          ? (messageViewFullscreen ? 'Return to the normal app window' : 'Hide browser and app chrome around the transcript')
+          ? messageViewFullscreen
+            ? 'Return to the normal app window'
+            : 'Hide browser and app chrome around the transcript'
           : 'Select a session first',
         icon: messageViewFullscreen ? <Minimize2 size={16} /> : <Fullscreen size={16} />,
         shortcut: messageViewFullscreen ? 'Esc' : undefined,
@@ -196,18 +253,48 @@ export function usePaletteActions(input: PaletteActionsInput, index: PaletteInde
         score: 0,
         run: onOpenPlugins,
       },
-      ...(spacesCommands ? [
-        { id: 'spaces-switcher', label: 'Spaces and workspaces', description: 'Switch, add, rename, reorder or close spaces and workspaces', shortcut: 'Ctrl+Shift+S',
-          keywords: ['spaces', 'workspaces', 'switch', 'manager', 'projects'], run: spacesCommands.openManager },
-        { id: 'workspace-new', label: 'New workspace', description: 'Add a workspace to the current space',
-          keywords: ['workspace', 'new', 'add', 'tab'], run: spacesCommands.newWorkspace },
-        { id: 'space-new', label: 'New space', description: 'Add a space for a project directory',
-          keywords: ['space', 'new', 'add', 'project', 'folder'], run: spacesCommands.newSpace },
-        { id: 'workspace-next', label: 'Next workspace', description: 'Show the next workspace in this space', shortcut: 'Alt+Shift+→',
-          keywords: ['workspace', 'next', 'switch'], run: () => spacesCommands.stepWorkspace(1) },
-        { id: 'workspace-previous', label: 'Previous workspace', description: 'Show the previous workspace in this space', shortcut: 'Alt+Shift+←',
-          keywords: ['workspace', 'previous', 'switch'], run: () => spacesCommands.stepWorkspace(-1) },
-      ].map((item): PaletteItem => ({ ...item, icon: <LayoutGrid size={16} />, group: 'actions', score: 0 })) : []),
+      ...(spacesCommands
+        ? [
+            {
+              id: 'spaces-switcher',
+              label: 'Spaces and workspaces',
+              description: 'Switch, add, rename, reorder or close spaces and workspaces',
+              shortcut: 'Ctrl+Shift+S',
+              keywords: ['spaces', 'workspaces', 'switch', 'manager', 'projects'],
+              run: spacesCommands.openManager,
+            },
+            {
+              id: 'workspace-new',
+              label: 'New workspace',
+              description: 'Add a workspace to the current space',
+              keywords: ['workspace', 'new', 'add', 'tab'],
+              run: spacesCommands.newWorkspace,
+            },
+            {
+              id: 'space-new',
+              label: 'New space',
+              description: 'Add a space for a project directory',
+              keywords: ['space', 'new', 'add', 'project', 'folder'],
+              run: spacesCommands.newSpace,
+            },
+            {
+              id: 'workspace-next',
+              label: 'Next workspace',
+              description: 'Show the next workspace in this space',
+              shortcut: 'Alt+Shift+→',
+              keywords: ['workspace', 'next', 'switch'],
+              run: () => spacesCommands.stepWorkspace(1),
+            },
+            {
+              id: 'workspace-previous',
+              label: 'Previous workspace',
+              description: 'Show the previous workspace in this space',
+              shortcut: 'Alt+Shift+←',
+              keywords: ['workspace', 'previous', 'switch'],
+              run: () => spacesCommands.stepWorkspace(-1),
+            },
+          ].map((item): PaletteItem => ({ ...item, icon: <LayoutGrid size={16} />, group: 'actions', score: 0 }))
+        : []),
       {
         id: 'scope-all',
         label: 'Show all projects',
@@ -275,21 +362,67 @@ export function usePaletteActions(input: PaletteActionsInput, index: PaletteInde
     }
 
     return items
-  }, [rightPanelOpen, rightPanelAvailability, onToggleRightPanel, onOpenRightPanelSurface, canMaximizeMessageView, canOpenGit, includeWorktrees, indexRebuild.message, indexRebuild.status, messagePaneCollapsed, messageViewFullscreen, messageViewMaximized, onChangeProvider, onChangeScope, onEnterMessageViewFullscreen, onOpenPlugins, spacesCommands, disabledPlugins, onToggleMessagePane, onToggleMessageViewMaximized, onToggleWorktrees, provider, providerInstanceId, providerInstances, rebuildSearchIndex, scopeMode, scopeProjectName, selectedProject, selectedSession, sidebarAction, toggleSidebar])
+  }, [
+    rightPanelOpen,
+    rightPanelAvailability,
+    onToggleRightPanel,
+    onOpenRightPanelSurface,
+    canMaximizeMessageView,
+    canOpenGit,
+    includeWorktrees,
+    indexRebuild.message,
+    indexRebuild.status,
+    messagePaneCollapsed,
+    messageViewFullscreen,
+    messageViewMaximized,
+    onChangeProvider,
+    onChangeScope,
+    onEnterMessageViewFullscreen,
+    onOpenPlugins,
+    spacesCommands,
+    disabledPlugins,
+    onToggleMessagePane,
+    onToggleMessageViewMaximized,
+    onToggleWorktrees,
+    provider,
+    providerInstanceId,
+    providerInstances,
+    rebuildSearchIndex,
+    scopeMode,
+    scopeProjectName,
+    selectedProject,
+    selectedSession,
+    sidebarAction,
+    toggleSidebar,
+  ])
 }
 
 export type PublishedPaletteAction = { readonly id: string; readonly label: string; readonly detail: string; readonly run: () => void }
 let published: readonly PublishedPaletteAction[] = []
 
 /** The palette's actions as of the last render, read when the Omni bar searches commands. */
-export function readPublishedPaletteActions(): readonly PublishedPaletteAction[] { return published }
+export function readPublishedPaletteActions(): readonly PublishedPaletteAction[] {
+  return published
+}
 
 /** Renders nothing; keeps the published actions current. Must sit inside the sidebar provider. */
 export function PaletteActionsPublisher(props: PaletteActionsInput) {
   const actions = usePaletteActions(props, useDetachedIndexRebuild())
   useEffect(() => {
-    published = actions.map(item => ({ id: item.id, label: item.label, detail: item.shortcut ? `${item.description} · ${item.shortcut}` : item.description, run: () => { void item.run() } }))
+    published = actions.map((item) => ({
+      id: item.id,
+      label: item.label,
+      detail: item.shortcut ? `${item.description} · ${item.shortcut}` : item.description,
+      run: () => {
+        void item.run()
+      },
+    }))
   }, [actions])
-  useEffect(() => () => { published = [] }, [])
+  useEffect(
+    () => () => {
+      published = []
+    },
+    [],
+  )
   return null
 }

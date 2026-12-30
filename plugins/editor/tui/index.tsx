@@ -32,11 +32,15 @@ function EditorSurface({ services, target, theme, syntaxStyle, width, height, pl
       onNotice={services.notices?.show}
       onClipboardRead={services.clipboard?.read}
       onClipboardWrite={services.clipboard?.write}
-      onAskAgent={composer?.askAboutSelection ? (request) => {
-        composer.askAboutSelection!({ ...request, filePath: request.path, origin: 'editor selection' })
-        // Only a full-screen overlay hides the composer the prompt went to.
-        return overlay
-      } : undefined}
+      onAskAgent={
+        composer?.askAboutSelection
+          ? (request) => {
+              composer.askAboutSelection!({ ...request, filePath: request.path, origin: 'editor selection' })
+              // Only a full-screen overlay hides the composer the prompt went to.
+              return overlay
+            }
+          : undefined
+      }
       onOpenFileHistory={fileHistory?.open}
     />
   )
@@ -46,5 +50,10 @@ export const module: PluginViewModule<TuiPluginView> = {
   apiVersion: PLUGIN_API_VERSION,
   pluginId: 'editor',
   views: { editor: EditorSurface },
-  deactivate() { disposeEditorProjectSearchWorker(); clearEditorLspConfigCache(); clearEditorCellMeasureCache(); clearEditorSyntaxCache() },
+  deactivate() {
+    disposeEditorProjectSearchWorker()
+    clearEditorLspConfigCache()
+    clearEditorCellMeasureCache()
+    clearEditorSyntaxCache()
+  },
 }

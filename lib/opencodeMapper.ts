@@ -11,14 +11,7 @@ import type {
   FilePart,
   Session as OpenCodeSession,
 } from '@opencode-ai/sdk'
-import type {
-  ApiMessage,
-  ContextUsage,
-  Session,
-  SessionDiagnosticSection,
-  SessionInfo,
-  SessionMessage,
-} from './types'
+import type { ApiMessage, ContextUsage, Session, SessionDiagnosticSection, SessionInfo, SessionMessage } from './types'
 import { compactStableFingerprint } from './compactFingerprint'
 import { OPENCODE_CAPABILITIES } from './provider'
 import { recordRawFrames } from './rawFrames'
@@ -40,7 +33,6 @@ export function openCodeMessagesSignature(messages: OpenCodeMessageBundle[]): st
   const last = messages.at(-1)
   return `${messages.length}:${last?.info.id ?? ''}:${last ? compactStableFingerprint(last) : ''}`
 }
-
 
 function partSummary(part: Part): string | null {
   switch (part.type) {
@@ -64,16 +56,14 @@ function partSummary(part: Part): string | null {
 }
 
 function buildUserContent(parts: Part[]): ApiMessage['content'] {
-  if (parts.some(part => part.type === 'file' && openCodeAttachmentImage(part))) {
+  if (parts.some((part) => part.type === 'file' && openCodeAttachmentImage(part))) {
     return parts.flatMap((part): Exclude<ApiMessage['content'], string> => {
       const summary = partSummary(part)
       const image = part.type === 'file' ? openCodeAttachmentImage(part) : null
       return [...(summary ? [textBlock(summary)] : []), ...(image ? [image] : [])]
     })
   }
-  const blocks = parts
-    .map(partSummary)
-    .filter((text): text is string => Boolean(text))
+  const blocks = parts.map(partSummary).filter((text): text is string => Boolean(text))
   return blocks.join('\n\n').trim()
 }
 
@@ -141,11 +131,12 @@ export function mapOpenCodeMessagesToSessionMessages(messages: OpenCodeMessageBu
     const timestamp = toIsoTimestamp(entry.info.time.created)
     // Everything produced below came from this one bundle. See lib/rawFrames.ts.
     const startedAt = result.length
-    const recordEntry = () => recordRawFrames(result.slice(startedAt), {
-      source: 'opencode.sdk.event',
-      messageType: entry.info.role,
-      payload: entry,
-    })
+    const recordEntry = () =>
+      recordRawFrames(result.slice(startedAt), {
+        source: 'opencode.sdk.event',
+        messageType: entry.info.role,
+        payload: entry,
+      })
 
     if (entry.info.role === 'user') {
       result.push({
@@ -188,9 +179,10 @@ export function mapOpenCodeMessagesToSessionMessages(messages: OpenCodeMessageBu
 
 export function currentOpenCodeModelValue(message?: Message): string | null {
   if (!message) return null
-  const model = message.role === 'user'
-    ? message.model
-    : { providerID: message.providerID, modelID: message.modelID, variant: (message as Message & { variant?: string }).variant }
+  const model =
+    message.role === 'user'
+      ? message.model
+      : { providerID: message.providerID, modelID: message.modelID, variant: (message as Message & { variant?: string }).variant }
   // A record that ran no model (a user `!command`) carries empty ids; encoding
   // them put `{"providerID":"","modelID":""}` in the header as the model name.
   if (!model?.providerID || !model.modelID) return null
@@ -225,8 +217,8 @@ export function mapOpenCodeContextUsage(message?: Message, maxTokens = 0): Conte
   // `total`. Prefer it because cached tokens are additive for some providers
   // and already included in input for others.
   const normalizedTotal = (message.tokens as typeof message.tokens & { total?: number }).total
-  const totalTokens = normalizedTotal
-    ?? message.tokens.input + message.tokens.output + message.tokens.reasoning + message.tokens.cache.read + message.tokens.cache.write
+  const totalTokens =
+    normalizedTotal ?? message.tokens.input + message.tokens.output + message.tokens.reasoning + message.tokens.cache.read + message.tokens.cache.write
   // An assistant message is announced before it has any usage (every step
   // start, and a user `!command`'s record), and zero there means "not known
   // yet". Reporting it reset the context meter to empty mid-turn.
@@ -234,7 +226,7 @@ export function mapOpenCodeContextUsage(message?: Message, maxTokens = 0): Conte
   return {
     totalTokens,
     maxTokens,
-    percentage: maxTokens > 0 ? totalTokens / maxTokens * 100 : 0,
+    percentage: maxTokens > 0 ? (totalTokens / maxTokens) * 100 : 0,
     model: currentOpenCodeModelValue(message) ?? '',
     categories: [
       { name: 'Input', tokens: message.tokens.input, color: 'var(--cyan)' },
@@ -246,11 +238,7 @@ export function mapOpenCodeContextUsage(message?: Message, maxTokens = 0): Conte
   }
 }
 
-export function updateOpenCodeTurnOutputUsage(
-  outputByMessageId: Map<string, number>,
-  message: Message,
-  currentTotal: number,
-): number {
+export function updateOpenCodeTurnOutputUsage(outputByMessageId: Map<string, number>, message: Message, currentTotal: number): number {
   if (message.role !== 'assistant') return currentTotal
   const nextOutput = Math.max(0, message.tokens.output)
   const previousOutput = outputByMessageId.get(message.id) ?? 0
@@ -268,12 +256,10 @@ export function mapOpenCodeDiagnosticsToSections(params: {
   children?: OpenCodeSession[]
   currentSession?: OpenCodeSession
 }): SessionDiagnosticSection[] {
-  const connectedProviders = params.providers.providers.map((provider) =>
-    `${provider.id} · default ${params.providers.default[provider.id] ?? 'none'}`
-  )
+  const connectedProviders = params.providers.providers.map((provider) => `${provider.id} · default ${params.providers.default[provider.id] ?? 'none'}`)
 
-  const mcpItems = Object.entries(params.mcp).map(([name, status]) =>
-    `${name} · ${status.status}${'error' in status && status.error ? ` · ${status.error}` : ''}`
+  const mcpItems = Object.entries(params.mcp).map(
+    ([name, status]) => `${name} · ${status.status}${'error' in status && status.error ? ` · ${status.error}` : ''}`,
   )
 
   const sections: SessionDiagnosticSection[] = [
@@ -315,7 +301,10 @@ export function mapOpenCodeDiagnosticsToSections(params: {
     items: [
       params.currentSession?.share?.url ? `Share ${params.currentSession.share.url}` : 'Share not active',
       params.children && params.children.length > 0
-        ? `Children ${params.children.length}: ${params.children.slice(0, 5).map((child) => child.id).join(', ')}`
+        ? `Children ${params.children.length}: ${params.children
+            .slice(0, 5)
+            .map((child) => child.id)
+            .join(', ')}`
         : 'Children none',
     ],
   })

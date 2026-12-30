@@ -18,12 +18,7 @@
 // The constants are @alpha in the SDK. They are read defensively — if a future
 // release renames or drops one, we degrade to the previous heuristic-only
 // behavior rather than throwing at import time.
-import {
-  ORG_POLICY_LIMIT_PREFIXES,
-  USAGE_LIMIT_ERROR_PREFIXES,
-  USAGE_TRANSITION_PREFIXES,
-  USAGE_WARNING_PREFIXES,
-} from '@anthropic-ai/claude-agent-sdk'
+import { ORG_POLICY_LIMIT_PREFIXES, USAGE_LIMIT_ERROR_PREFIXES, USAGE_TRANSITION_PREFIXES, USAGE_WARNING_PREFIXES } from '@anthropic-ai/claude-agent-sdk'
 
 export type ClaudeUsageLimitKind = 'limit-reached' | 'org-policy' | 'transition' | 'warning'
 
@@ -75,9 +70,13 @@ export function isClaudeUsageLimitError(message: string | null | undefined): boo
 /** Short human label for the classified bucket, for headers and toasts. */
 export function claudeUsageMessageLabel(kind: ClaudeUsageLimitKind): string {
   switch (kind) {
-    case 'limit-reached': return 'Usage limit reached'
-    case 'org-policy': return 'Disabled by org policy'
-    case 'transition': return 'Usage source changed'
-    case 'warning': return 'Approaching usage limit'
+    case 'limit-reached':
+      return 'Usage limit reached'
+    case 'org-policy':
+      return 'Disabled by org policy'
+    case 'transition':
+      return 'Usage source changed'
+    case 'warning':
+      return 'Approaching usage limit'
   }
 }

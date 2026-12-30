@@ -14,11 +14,23 @@ export function createCodexReasoningTracker(threadId: string, baseline?: CodexTh
   function messages(): SessionMessage[] {
     const entries = [...items.values()]
     return entries.map((item, index) => ({
-      type: 'assistant', uuid: item.id, session_id: threadId, provider: 'codex', parent_tool_use_id: null,
+      type: 'assistant',
+      uuid: item.id,
+      session_id: threadId,
+      provider: 'codex',
+      parent_tool_use_id: null,
       timestamp: new Date(item.info.startedAt).toISOString(),
-      message: { role: 'assistant', content: [{ type: 'thinking', thinking: (item.summary.some(Boolean) ? item.summary : item.content).filter(Boolean).join('\n\n'),
-        reasoningText: item.summary.some(Boolean) ? item.content.filter(Boolean).join('\n\n').trim() || undefined : undefined,
-        reasoning: { ...item.info, ...(index === entries.length - 1 && tokens !== undefined ? { tokens, tokenScope: 'turn' as const } : {}) } }] },
+      message: {
+        role: 'assistant',
+        content: [
+          {
+            type: 'thinking',
+            thinking: (item.summary.some(Boolean) ? item.summary : item.content).filter(Boolean).join('\n\n'),
+            reasoningText: item.summary.some(Boolean) ? item.content.filter(Boolean).join('\n\n').trim() || undefined : undefined,
+            reasoning: { ...item.info, ...(index === entries.length - 1 && tokens !== undefined ? { tokens, tokenScope: 'turn' as const } : {}) },
+          },
+        ],
+      },
     }))
   }
   return {
@@ -56,12 +68,12 @@ export function createCodexReasoningTracker(threadId: string, baseline?: CodexTh
         if (typeof p.delta === 'string') {
           const summary = notification.method !== 'item/reasoning/textDelta'
           const parts = summary ? entry.summary : entry.content
-          const index = Number(summary ? p.summaryIndex ?? 0 : p.contentIndex ?? 0)
+          const index = Number(summary ? (p.summaryIndex ?? 0) : (p.contentIndex ?? 0))
           if (Number.isInteger(index) && index >= 0 && index < 10000) parts[index] = (parts[index] ?? '') + p.delta
         }
         if (notification.method === 'item/completed' || turnCompleted) entry.info.completedAt ??= typeof p.completedAtMs === 'number' ? p.completedAtMs : now
       } else return []
-      return messages().filter(message => {
+      return messages().filter((message) => {
         const fingerprint = JSON.stringify(message)
         if (emitted.get(message.uuid) === fingerprint) return false
         emitted.set(message.uuid, fingerprint)
@@ -70,7 +82,12 @@ export function createCodexReasoningTracker(threadId: string, baseline?: CodexTh
     },
     metadata(): CodexReasoningMetadata {
       const entries = [...items.values()]
-      return Object.fromEntries(entries.map((item, index) => [item.id, { ...item.info, ...(index === entries.length - 1 && tokens !== undefined ? { tokens, tokenScope: 'turn' as const } : {}) }]))
+      return Object.fromEntries(
+        entries.map((item, index) => [
+          item.id,
+          { ...item.info, ...(index === entries.length - 1 && tokens !== undefined ? { tokens, tokenScope: 'turn' as const } : {}) },
+        ]),
+      )
     },
   }
 }

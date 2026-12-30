@@ -11,9 +11,9 @@ export function questionOutcomeLabel(question: Pick<AskUserQuestionSpec, 'questi
 }
 
 export function questionOutcomeSummary(questions: Pick<AskUserQuestionSpec, 'question'>[], result: AskUserAnswers): string | null {
-  const outcomes = questions.map(question => questionOutcomeLabel(question, result))
+  const outcomes = questions.map((question) => questionOutcomeLabel(question, result))
   if (!outcomes.some(Boolean)) return null
-  return outcomes.every(outcome => outcome === outcomes[0]) ? outcomes[0]! : 'completed with unanswered questions'
+  return outcomes.every((outcome) => outcome === outcomes[0]) ? outcomes[0]! : 'completed with unanswered questions'
 }
 
 /** AskUserQuestion's SDK sidecar carries UI-only annotations absent from model text. */
@@ -55,7 +55,9 @@ export function parseAskUserAnswers(raw: string | null | undefined, sidecar?: As
   try {
     const parsed = JSON.parse(raw) as AskUserAnswers
     if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) return parsed
-  } catch { /* not JSON — fall through to the confirmation string */ }
+  } catch {
+    /* not JSON — fall through to the confirmation string */
+  }
 
   const answers: Record<string, string> = {}
   for (const match of raw.matchAll(CONFIRMATION_PAIR)) {
@@ -74,7 +76,10 @@ function labelsFromAnswer(answer: string, labels: string[]): Set<string> {
   // A single-select answer is the label verbatim, so check it whole first —
   // splitting on commas would shred a label that contains one.
   if (labels.includes(answer)) return new Set([answer])
-  const parts = answer.split(',').map((part) => part.trim()).filter(Boolean)
+  const parts = answer
+    .split(',')
+    .map((part) => part.trim())
+    .filter(Boolean)
   return new Set(parts.filter((part) => labels.includes(part)))
 }
 
@@ -89,11 +94,7 @@ function labelsFromAnswer(answer: string, labels: string[]): Set<string> {
  * option. `rawResult` stays as a last-resort scan for results in neither
  * documented shape.
  */
-export function selectedOptionLabels(
-  question: AskUserQuestionSpec,
-  answers: AskUserAnswers['answers'],
-  rawResult?: string | null,
-): Set<string> {
+export function selectedOptionLabels(question: AskUserQuestionSpec, answers: AskUserAnswers['answers'], rawResult?: string | null): Set<string> {
   const labels = (Array.isArray(question.options) ? question.options : []).map((option) => option.label)
   const answer = answerTextFor(question, answers)
   if (answer) {

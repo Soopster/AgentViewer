@@ -27,9 +27,17 @@ export type CoordinatorContinuationState = {
   remainingTurns: number
   pendingMessageCount: number
   canContinue: boolean
-  pausedReason: 'external-host' | 'run-not-running' | 'continuation-disabled'
-    | 'allowance-exhausted' | 'lead-busy' | 'delivery-unconfirmed'
-    | 'lead-human-gate' | 'budget-exhausted' | 'no-actionable-mail' | null
+  pausedReason:
+    | 'external-host'
+    | 'run-not-running'
+    | 'continuation-disabled'
+    | 'allowance-exhausted'
+    | 'lead-busy'
+    | 'delivery-unconfirmed'
+    | 'lead-human-gate'
+    | 'budget-exhausted'
+    | 'no-actionable-mail'
+    | null
   humanGates: CoordinatorHumanGate[]
 }
 
@@ -39,9 +47,8 @@ export type CoordinatorContinuationState = {
  * The lead's own provider request prevents starting a competing provider turn.
  */
 export function classifyCoordinatorContinuation(input: CoordinatorContinuationInput): CoordinatorContinuationState {
-  const humanGates = (input.humanGates ?? []).map(gate => ({ ...gate }))
-  const actionable = input.mail.some(message => message.replyRequired
-    || (message.kind !== 'status' && message.kind !== 'status_summary'))
+  const humanGates = (input.humanGates ?? []).map((gate) => ({ ...gate }))
+  const actionable = input.mail.some((message) => message.replyRequired || (message.kind !== 'status' && message.kind !== 'status_summary'))
   let pausedReason: CoordinatorContinuationState['pausedReason'] = null
   if (input.mode === 'external') pausedReason = 'external-host'
   else if (input.runStatus !== 'running') pausedReason = 'run-not-running'
@@ -49,12 +56,17 @@ export function classifyCoordinatorContinuation(input: CoordinatorContinuationIn
   else if (input.remainingTurns <= 0) pausedReason = 'allowance-exhausted'
   else if (input.leadBusy) pausedReason = 'lead-busy'
   else if (input.deliveryPending) pausedReason = 'delivery-unconfirmed'
-  else if (humanGates.some(gate => gate.agentId === input.leadAgentId
-    && (gate.kind === 'permission' || gate.kind === 'question'))) pausedReason = 'lead-human-gate'
+  else if (humanGates.some((gate) => gate.agentId === input.leadAgentId && (gate.kind === 'permission' || gate.kind === 'question')))
+    pausedReason = 'lead-human-gate'
   else if (input.budgetExceeded) pausedReason = 'budget-exhausted'
   else if (!actionable) pausedReason = 'no-actionable-mail'
   return {
-    mode: input.mode, autoContinue: input.autoContinue, remainingTurns: input.remainingTurns,
-    pendingMessageCount: input.mail.length, canContinue: pausedReason === null, pausedReason, humanGates,
+    mode: input.mode,
+    autoContinue: input.autoContinue,
+    remainingTurns: input.remainingTurns,
+    pendingMessageCount: input.mail.length,
+    canContinue: pausedReason === null,
+    pausedReason,
+    humanGates,
   }
 }

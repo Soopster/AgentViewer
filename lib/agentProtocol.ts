@@ -99,10 +99,7 @@ export type A2ATaskArtifactUpdateEvent = {
 
 /** A2A streaming/push union: exactly one field is present on the wire. */
 export type A2AStreamResponse =
-  | { task: A2ATask }
-  | { message: A2AMessage }
-  | { statusUpdate: A2ATaskStatusUpdateEvent }
-  | { artifactUpdate: A2ATaskArtifactUpdateEvent }
+  { task: A2ATask } | { message: A2AMessage } | { statusUpdate: A2ATaskStatusUpdateEvent } | { artifactUpdate: A2ATaskArtifactUpdateEvent }
 
 // --- A2A Agent Card (spec §5, served from /.well-known/agent-card.json) ---
 
@@ -598,18 +595,36 @@ export type ProtocolAgentRespondToMode = 'owner-only' | 'allowlist' | 'anyone' |
 
 /** Immutable portable checkpoint; owner-supplied context, not a transcript replay. */
 export type ProtocolContextHandoff = {
-  id: string; runId: string; taskId: string; createdAt: string; digest: string
-  source: { agentId: string; sessionId: string; provider: AgentProvider; providerInstanceId?: string; claimGeneration: number; taskUpdatedAt: string; checkoutRevision?: string }
-  summary: string; detail?: string; taskPrompt: string; paths: string[]
+  id: string
+  runId: string
+  taskId: string
+  createdAt: string
+  digest: string
+  source: {
+    agentId: string
+    sessionId: string
+    provider: AgentProvider
+    providerInstanceId?: string
+    claimGeneration: number
+    taskUpdatedAt: string
+    checkoutRevision?: string
+  }
+  summary: string
+  detail?: string
+  taskPrompt: string
+  paths: string[]
 }
 
 export function formatContextHandoff(handoff?: ProtocolContextHandoff): string {
   if (!handoff) return ''
-  return [`Portable checkpoint ${handoff.id} (${handoff.digest})`,
+  return [
+    `Portable checkpoint ${handoff.id} (${handoff.digest})`,
     `Source: ${handoff.source.providerInstanceId ?? handoff.source.provider} / ${handoff.source.sessionId} / claim ${handoff.source.claimGeneration}`,
     `Checkout fingerprint: ${handoff.source.checkoutRevision ?? 'unavailable'}`,
     'Owner-supplied context: inspect the current checkout and verify these claims before acting.',
-    handoff.summary, handoff.detail ?? ''].join('\n')
+    handoff.summary,
+    handoff.detail ?? '',
+  ].join('\n')
 }
 
 export type ProtocolTask = {
@@ -964,7 +979,8 @@ export type ExternalProtocolTaskCreateResult = ExternalProtocolMutationResult & 
 /** One match from coord_query_context's lexical search over findings/learnings/tasks. */
 export type ProtocolContextMatch = {
   eventId?: string
-  kind: 'finding' | 'learning' | 'handoff' | 'review.requested' | 'task.completed' | 'task.failed' | 'plan.approved' | 'plan.rejected' | 'task' | 'project_memory'
+  kind:
+    'finding' | 'learning' | 'handoff' | 'review.requested' | 'task.completed' | 'task.failed' | 'plan.approved' | 'plan.rejected' | 'task' | 'project_memory'
   taskId?: string
   agentId?: string
   summary: string
@@ -1088,26 +1104,22 @@ export function isProtocolAutonomy(value: unknown): value is ProtocolAutonomy {
 }
 
 function protocolStringArray(value: unknown): string[] {
-  return Array.isArray(value)
-    ? value.filter((item): item is string => typeof item === 'string' && item.trim().length > 0).map((item) => item.trim())
-    : []
+  return Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string' && item.trim().length > 0).map((item) => item.trim()) : []
 }
 
 function parseClaudeAgentPolicy(value: unknown): PlaybookTask['claude'] {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined
   const record = value as Record<string, unknown>
-  const sandboxRecord = record.sandbox && typeof record.sandbox === 'object' && !Array.isArray(record.sandbox)
-    ? record.sandbox as Record<string, unknown>
-    : undefined
-  const filesystemRecord = sandboxRecord?.filesystem && typeof sandboxRecord.filesystem === 'object' && !Array.isArray(sandboxRecord.filesystem)
-    ? sandboxRecord.filesystem as Record<string, unknown>
-    : undefined
+  const sandboxRecord =
+    record.sandbox && typeof record.sandbox === 'object' && !Array.isArray(record.sandbox) ? (record.sandbox as Record<string, unknown>) : undefined
+  const filesystemRecord =
+    sandboxRecord?.filesystem && typeof sandboxRecord.filesystem === 'object' && !Array.isArray(sandboxRecord.filesystem)
+      ? (sandboxRecord.filesystem as Record<string, unknown>)
+      : undefined
   const permissionMode = ['default', 'acceptEdits', 'bypassPermissions', 'plan', 'dontAsk'].includes(String(record.permissionMode))
-    ? record.permissionMode as ProtocolClaudeAgentPolicy['permissionMode']
+    ? (record.permissionMode as ProtocolClaudeAgentPolicy['permissionMode'])
     : undefined
-  const effort = ['low', 'medium', 'high', 'xhigh', 'max'].includes(String(record.effort))
-    ? record.effort as ProtocolClaudeAgentPolicy['effort']
-    : undefined
+  const effort = ['low', 'medium', 'high', 'xhigh', 'max'].includes(String(record.effort)) ? (record.effort as ProtocolClaudeAgentPolicy['effort']) : undefined
   return {
     name: typeof record.name === 'string' && record.name.trim() ? record.name.trim() : undefined,
     description: typeof record.description === 'string' && record.description.trim() ? record.description.trim() : undefined,
@@ -1117,43 +1129,39 @@ function parseClaudeAgentPolicy(value: unknown): PlaybookTask['claude'] {
     skills: record.skills === undefined ? undefined : protocolStringArray(record.skills),
     model: typeof record.model === 'string' && record.model.trim() ? record.model.trim() : undefined,
     mcpServers: Array.isArray(record.mcpServers)
-      ? record.mcpServers.filter((entry): entry is string | Record<string, unknown> => (
-        (typeof entry === 'string' && entry.trim().length > 0)
-        || Boolean(entry && typeof entry === 'object' && !Array.isArray(entry))
-      ))
+      ? record.mcpServers.filter(
+          (entry): entry is string | Record<string, unknown> =>
+            (typeof entry === 'string' && entry.trim().length > 0) || Boolean(entry && typeof entry === 'object' && !Array.isArray(entry)),
+        )
       : undefined,
-    criticalSystemReminder: typeof record.criticalSystemReminder === 'string' && record.criticalSystemReminder.trim()
-      ? record.criticalSystemReminder.trim()
-      : undefined,
+    criticalSystemReminder:
+      typeof record.criticalSystemReminder === 'string' && record.criticalSystemReminder.trim() ? record.criticalSystemReminder.trim() : undefined,
     initialPrompt: typeof record.initialPrompt === 'string' && record.initialPrompt.trim() ? record.initialPrompt.trim() : undefined,
-    maxTurns: typeof record.maxTurns === 'number' && Number.isInteger(record.maxTurns) && record.maxTurns > 0
-      ? record.maxTurns
-      : undefined,
+    maxTurns: typeof record.maxTurns === 'number' && Number.isInteger(record.maxTurns) && record.maxTurns > 0 ? record.maxTurns : undefined,
     background: typeof record.background === 'boolean' ? record.background : undefined,
-    memory: ['user', 'project', 'local'].includes(String(record.memory))
-      ? record.memory as ProtocolClaudeAgentPolicy['memory']
-      : undefined,
+    memory: ['user', 'project', 'local'].includes(String(record.memory)) ? (record.memory as ProtocolClaudeAgentPolicy['memory']) : undefined,
     effort,
     permissionMode,
     observer: typeof record.observer === 'string' && record.observer.trim() ? record.observer.trim() : undefined,
     observerMessage: typeof record.observerMessage === 'string' && record.observerMessage.trim() ? record.observerMessage.trim() : undefined,
-    sandbox: sandboxRecord ? {
-      enabled: typeof sandboxRecord.enabled === 'boolean' ? sandboxRecord.enabled : undefined,
-      failIfUnavailable: typeof sandboxRecord.failIfUnavailable === 'boolean' ? sandboxRecord.failIfUnavailable : undefined,
-      autoAllowBashIfSandboxed: typeof sandboxRecord.autoAllowBashIfSandboxed === 'boolean' ? sandboxRecord.autoAllowBashIfSandboxed : undefined,
-      allowUnsandboxedCommands: typeof sandboxRecord.allowUnsandboxedCommands === 'boolean' ? sandboxRecord.allowUnsandboxedCommands : undefined,
-      filesystem: filesystemRecord ? {
-        allowWrite: filesystemRecord.allowWrite === undefined ? undefined : protocolStringArray(filesystemRecord.allowWrite),
-        denyWrite: filesystemRecord.denyWrite === undefined ? undefined : protocolStringArray(filesystemRecord.denyWrite),
-      } : undefined,
-    } : undefined,
+    sandbox: sandboxRecord
+      ? {
+          enabled: typeof sandboxRecord.enabled === 'boolean' ? sandboxRecord.enabled : undefined,
+          failIfUnavailable: typeof sandboxRecord.failIfUnavailable === 'boolean' ? sandboxRecord.failIfUnavailable : undefined,
+          autoAllowBashIfSandboxed: typeof sandboxRecord.autoAllowBashIfSandboxed === 'boolean' ? sandboxRecord.autoAllowBashIfSandboxed : undefined,
+          allowUnsandboxedCommands: typeof sandboxRecord.allowUnsandboxedCommands === 'boolean' ? sandboxRecord.allowUnsandboxedCommands : undefined,
+          filesystem: filesystemRecord
+            ? {
+                allowWrite: filesystemRecord.allowWrite === undefined ? undefined : protocolStringArray(filesystemRecord.allowWrite),
+                denyWrite: filesystemRecord.denyWrite === undefined ? undefined : protocolStringArray(filesystemRecord.denyWrite),
+              }
+            : undefined,
+        }
+      : undefined,
   }
 }
 
-export function normalizeAcceptanceContract(
-  goal: string,
-  value?: Partial<ProtocolAcceptanceContract>,
-): ProtocolAcceptanceContract {
+export function normalizeAcceptanceContract(goal: string, value?: Partial<ProtocolAcceptanceContract>): ProtocolAcceptanceContract {
   const source = value && typeof value === 'object' ? value : {}
   return {
     goal: typeof source.goal === 'string' && source.goal.trim() ? source.goal.trim() : goal.trim(),
@@ -1163,21 +1171,27 @@ export function normalizeAcceptanceContract(
     verificationCommands: protocolStringArray(source.verificationCommands),
     manualQa: protocolStringArray(source.manualQa),
     escalationTriggers: protocolStringArray(source.escalationTriggers),
-    assumptions: Array.isArray(source.assumptions) ? source.assumptions.flatMap((entry, index) => {
-      if (!entry || typeof entry !== 'object' || typeof entry.text !== 'string' || !entry.text.trim()) return []
-      return [{
-        id: typeof entry.id === 'string' && entry.id.trim() ? entry.id.trim() : `A${index + 1}`,
-        text: entry.text.trim(),
-        impactIfWrong: typeof entry.impactIfWrong === 'string' ? entry.impactIfWrong.trim() : '',
-        status: entry.status === 'confirmed' || entry.status === 'deferred' ? entry.status : 'unconfirmed',
-        source: typeof entry.source === 'string' && entry.source.trim() ? entry.source.trim() : undefined,
-      } satisfies ProtocolAssumption]
-    }) : [],
-    lockedDecisions: Array.isArray(source.lockedDecisions) ? source.lockedDecisions.flatMap((entry) => (
-      entry && typeof entry === 'object' && typeof entry.decision === 'string' && entry.decision.trim()
-        ? [{ decision: entry.decision.trim(), source: typeof entry.source === 'string' ? entry.source.trim() : 'run contract' }]
-        : []
-    )) : [],
+    assumptions: Array.isArray(source.assumptions)
+      ? source.assumptions.flatMap((entry, index) => {
+          if (!entry || typeof entry !== 'object' || typeof entry.text !== 'string' || !entry.text.trim()) return []
+          return [
+            {
+              id: typeof entry.id === 'string' && entry.id.trim() ? entry.id.trim() : `A${index + 1}`,
+              text: entry.text.trim(),
+              impactIfWrong: typeof entry.impactIfWrong === 'string' ? entry.impactIfWrong.trim() : '',
+              status: entry.status === 'confirmed' || entry.status === 'deferred' ? entry.status : 'unconfirmed',
+              source: typeof entry.source === 'string' && entry.source.trim() ? entry.source.trim() : undefined,
+            } satisfies ProtocolAssumption,
+          ]
+        })
+      : [],
+    lockedDecisions: Array.isArray(source.lockedDecisions)
+      ? source.lockedDecisions.flatMap((entry) =>
+          entry && typeof entry === 'object' && typeof entry.decision === 'string' && entry.decision.trim()
+            ? [{ decision: entry.decision.trim(), source: typeof entry.source === 'string' ? entry.source.trim() : 'run contract' }]
+            : [],
+        )
+      : [],
   }
 }
 
@@ -1200,9 +1214,7 @@ export function interpolatePlaybookText(text: string, args: unknown): string {
 /** True when any task text carries {{args…}} placeholders. */
 export function playbookExpectsArgs(playbook: RunPlaybook): boolean {
   const needs = (text: string) => /\{\{\s*args/.test(text)
-  return playbook.phases.some((phase) => phase.tasks.some((task) => (
-    needs(task.title) || needs(task.detail) || (task.paths ?? []).some(needs)
-  )))
+  return playbook.phases.some((phase) => phase.tasks.some((task) => needs(task.title) || needs(task.detail) || (task.paths ?? []).some(needs)))
 }
 
 /** Validate untrusted JSON into a RunPlaybook, with actionable errors. */
@@ -1248,14 +1260,12 @@ export function parseRunPlaybook(value: unknown): RunPlaybook {
         title: taskTitle,
         detail,
         role: task.role === 'lead' || task.role === 'any' ? task.role : 'teammate',
-        paths: Array.isArray(task.paths)
-          ? task.paths.filter((entry): entry is string => typeof entry === 'string' && entry.trim().length > 0)
-          : undefined,
+        paths: Array.isArray(task.paths) ? task.paths.filter((entry): entry is string => typeof entry === 'string' && entry.trim().length > 0) : undefined,
         dependsOn: Array.isArray(task.dependsOn)
           ? task.dependsOn.filter((entry): entry is string => typeof entry === 'string' && entry.trim().length > 0)
           : undefined,
-        seat: ['director', 'executor', 'validator', 'watcher'].includes(String(task.seat)) ? task.seat as ProtocolSeat : undefined,
-        provider: typeof task.provider === 'string' ? task.provider as AgentProvider : undefined,
+        seat: ['director', 'executor', 'validator', 'watcher'].includes(String(task.seat)) ? (task.seat as ProtocolSeat) : undefined,
+        provider: typeof task.provider === 'string' ? (task.provider as AgentProvider) : undefined,
         model: typeof task.model === 'string' && task.model.trim() ? task.model.trim() : undefined,
         effort: typeof task.effort === 'string' && task.effort.trim() ? task.effort.trim() : undefined,
         claude: parseClaudeAgentPolicy(task.claude),
@@ -1286,17 +1296,24 @@ export function parseRunPlaybook(value: unknown): RunPlaybook {
     requirePlanApproval: record.requirePlanApproval === true ? true : undefined,
     autonomy: isProtocolAutonomy(record.autonomy) ? record.autonomy : undefined,
     requireReview: record.requireReview === true ? true : undefined,
-    acceptanceContract: record.acceptanceContract && typeof record.acceptanceContract === 'object'
-      ? record.acceptanceContract as Partial<ProtocolAcceptanceContract>
-      : undefined,
-    budget: record.budget && typeof record.budget === 'object' ? {
-      maxTokens: Number.isFinite(Number((record.budget as Record<string, unknown>).maxTokens))
-        ? Math.max(1, Number((record.budget as Record<string, unknown>).maxTokens)) : undefined,
-      maxCostUsd: Number.isFinite(Number((record.budget as Record<string, unknown>).maxCostUsd))
-        ? Math.max(0.01, Number((record.budget as Record<string, unknown>).maxCostUsd)) : undefined,
-      maxDurationMinutes: Number.isFinite(Number((record.budget as Record<string, unknown>).maxDurationMinutes))
-        ? Math.max(1, Number((record.budget as Record<string, unknown>).maxDurationMinutes)) : undefined,
-    } : undefined,
+    acceptanceContract:
+      record.acceptanceContract && typeof record.acceptanceContract === 'object'
+        ? (record.acceptanceContract as Partial<ProtocolAcceptanceContract>)
+        : undefined,
+    budget:
+      record.budget && typeof record.budget === 'object'
+        ? {
+            maxTokens: Number.isFinite(Number((record.budget as Record<string, unknown>).maxTokens))
+              ? Math.max(1, Number((record.budget as Record<string, unknown>).maxTokens))
+              : undefined,
+            maxCostUsd: Number.isFinite(Number((record.budget as Record<string, unknown>).maxCostUsd))
+              ? Math.max(0.01, Number((record.budget as Record<string, unknown>).maxCostUsd))
+              : undefined,
+            maxDurationMinutes: Number.isFinite(Number((record.budget as Record<string, unknown>).maxDurationMinutes))
+              ? Math.max(1, Number((record.budget as Record<string, unknown>).maxDurationMinutes))
+              : undefined,
+          }
+        : undefined,
     phases,
   }
 }
@@ -1325,19 +1342,49 @@ const PROTOCOL_BLOCK_RE = /```(?:a2a|agent-protocol)\s*([\s\S]*?)```/g
 const A2A_EXTENSION_KEY = A2A_COORDINATION_EXTENSION_URI
 
 const EVENT_TYPES: ReadonlySet<string> = new Set<ProtocolEventType>([
-  'agent.ready', 'agent.heartbeat', 'agent.start_work', 'agent.stop_work',
-  'agent.blocked', 'agent.unblocked', 'agent.attempt',
-  'task.created', 'task.planned', 'task.claim', 'task.claimed',
-  'task.released', 'task.completed', 'task.failed', 'plan.completed',
-  'task.child.started', 'task.child.progress', 'task.child.completed',
-  'task.child.failed', 'task.child.cancelled', 'usage.observed',
-  'plan.approved', 'plan.rejected',
-  'decision.raised', 'decision.resolved', 'review.completed', 'phase.reported',
-  'phase.approved', 'phase.rejected',
-  'checkpoint.created', 'model.drift', 'learning.promoted',
-  'lock.requested', 'lock.granted', 'lock.denied', 'lock.released',
-  'finding', 'learning', 'message', 'handoff', 'review.requested',
-  'shutdown.requested', 'run.status',
+  'agent.ready',
+  'agent.heartbeat',
+  'agent.start_work',
+  'agent.stop_work',
+  'agent.blocked',
+  'agent.unblocked',
+  'agent.attempt',
+  'task.created',
+  'task.planned',
+  'task.claim',
+  'task.claimed',
+  'task.released',
+  'task.completed',
+  'task.failed',
+  'plan.completed',
+  'task.child.started',
+  'task.child.progress',
+  'task.child.completed',
+  'task.child.failed',
+  'task.child.cancelled',
+  'usage.observed',
+  'plan.approved',
+  'plan.rejected',
+  'decision.raised',
+  'decision.resolved',
+  'review.completed',
+  'phase.reported',
+  'phase.approved',
+  'phase.rejected',
+  'checkpoint.created',
+  'model.drift',
+  'learning.promoted',
+  'lock.requested',
+  'lock.granted',
+  'lock.denied',
+  'lock.released',
+  'finding',
+  'learning',
+  'message',
+  'handoff',
+  'review.requested',
+  'shutdown.requested',
+  'run.status',
 ])
 
 export function isProtocolEventType(value: unknown): value is ProtocolEventType {
@@ -1359,9 +1406,7 @@ function cleanStringArray(value: unknown): string[] | undefined {
 }
 
 function cleanRecord(value: unknown): Record<string, unknown> | undefined {
-  return value && typeof value === 'object' && !Array.isArray(value)
-    ? value as Record<string, unknown>
-    : undefined
+  return value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : undefined
 }
 
 function textFromParts(value: unknown): string | undefined {
@@ -1383,7 +1428,7 @@ function splitSummaryDetail(text: string | undefined): { summary?: string; detai
 function extensionFromMetadata(value: unknown): Record<string, unknown> | undefined {
   const metadata = cleanRecord(value)
   if (!metadata) return undefined
-  return cleanRecord(metadata[A2A_EXTENSION_KEY] ?? metadata[Object.keys(metadata).find(key => COORDINATION_EXTENSION.test(key)) ?? ''])
+  return cleanRecord(metadata[A2A_EXTENSION_KEY] ?? metadata[Object.keys(metadata).find((key) => COORDINATION_EXTENSION.test(key)) ?? ''])
 }
 
 function hasOwn(record: Record<string, unknown>, key: string): boolean {
@@ -1399,62 +1444,61 @@ function isA2APart(value: unknown): boolean {
 function isA2AMessage(value: unknown): boolean {
   const message = cleanRecord(value)
   return Boolean(
-    message
-    && cleanString(message.messageId)
-    && (message.role === 'ROLE_USER' || message.role === 'ROLE_AGENT')
-    && Array.isArray(message.parts)
-    && message.parts.length > 0
-    && message.parts.every(isA2APart),
+    message &&
+    cleanString(message.messageId) &&
+    (message.role === 'ROLE_USER' || message.role === 'ROLE_AGENT') &&
+    Array.isArray(message.parts) &&
+    message.parts.length > 0 &&
+    message.parts.every(isA2APart),
   )
 }
 
 function isA2ATaskStatus(value: unknown): boolean {
   const status = cleanRecord(value)
   const states: ReadonlySet<unknown> = new Set<A2ATaskState>([
-    'TASK_STATE_UNSPECIFIED', 'TASK_STATE_SUBMITTED', 'TASK_STATE_WORKING',
-    'TASK_STATE_COMPLETED', 'TASK_STATE_FAILED', 'TASK_STATE_CANCELED',
-    'TASK_STATE_INPUT_REQUIRED', 'TASK_STATE_REJECTED', 'TASK_STATE_AUTH_REQUIRED',
+    'TASK_STATE_UNSPECIFIED',
+    'TASK_STATE_SUBMITTED',
+    'TASK_STATE_WORKING',
+    'TASK_STATE_COMPLETED',
+    'TASK_STATE_FAILED',
+    'TASK_STATE_CANCELED',
+    'TASK_STATE_INPUT_REQUIRED',
+    'TASK_STATE_REJECTED',
+    'TASK_STATE_AUTH_REQUIRED',
   ])
   return Boolean(status && states.has(status.state) && (!status.message || isA2AMessage(status.message)))
 }
 
 function isA2AArtifact(value: unknown): boolean {
   const artifact = cleanRecord(value)
-  return Boolean(
-    artifact
-    && cleanString(artifact.artifactId)
-    && Array.isArray(artifact.parts)
-    && artifact.parts.length > 0
-    && artifact.parts.every(isA2APart),
-  )
+  return Boolean(artifact && cleanString(artifact.artifactId) && Array.isArray(artifact.parts) && artifact.parts.length > 0 && artifact.parts.every(isA2APart))
 }
 
 function sanitizeA2AStreamResponse(value: unknown): AgentProtocolEvent | null {
   const response = cleanRecord(value)
   if (!response) return null
 
-  const populated = ['task', 'message', 'statusUpdate', 'artifactUpdate']
-    .filter((key) => cleanRecord(response[key]))
+  const populated = ['task', 'message', 'statusUpdate', 'artifactUpdate'].filter((key) => cleanRecord(response[key]))
   if (populated.length !== 1) return null
 
   const kind = populated[0]
   const body = cleanRecord(response[kind])!
   const artifact = kind === 'artifactUpdate' ? cleanRecord(body.artifact) : undefined
   const status = kind === 'task' || kind === 'statusUpdate' ? cleanRecord(body.status) : undefined
-  const valid = kind === 'message'
-    ? isA2AMessage(body)
-    : kind === 'task'
-      ? Boolean(cleanString(body.id) && isA2ATaskStatus(status)
-        && (!body.artifacts || (Array.isArray(body.artifacts) && body.artifacts.every(isA2AArtifact))))
-      : kind === 'statusUpdate'
-        ? Boolean(cleanString(body.taskId) && cleanString(body.contextId) && isA2ATaskStatus(status))
-        : Boolean(cleanString(body.taskId) && cleanString(body.contextId) && isA2AArtifact(artifact))
+  const valid =
+    kind === 'message'
+      ? isA2AMessage(body)
+      : kind === 'task'
+        ? Boolean(
+            cleanString(body.id) && isA2ATaskStatus(status) && (!body.artifacts || (Array.isArray(body.artifacts) && body.artifacts.every(isA2AArtifact))),
+          )
+        : kind === 'statusUpdate'
+          ? Boolean(cleanString(body.taskId) && cleanString(body.contextId) && isA2ATaskStatus(status))
+          : Boolean(cleanString(body.taskId) && cleanString(body.contextId) && isA2AArtifact(artifact))
   if (!valid) return null
   const statusMessage = cleanRecord(status?.message)
   const metadata = extensionFromMetadata(
-    kind === 'message' ? body.metadata
-      : kind === 'artifactUpdate' ? body.metadata ?? artifact?.metadata
-        : body.metadata ?? statusMessage?.metadata,
+    kind === 'message' ? body.metadata : kind === 'artifactUpdate' ? (body.metadata ?? artifact?.metadata) : (body.metadata ?? statusMessage?.metadata),
   )
   if (!metadata) return null
 
@@ -1464,13 +1508,8 @@ function sanitizeA2AStreamResponse(value: unknown): AgentProtocolEvent | null {
   if (!isProtocolEventType(type) || !runId || !agentId) return null
 
   const taskId = cleanString(body.taskId) ?? (kind === 'task' ? cleanString(body.id) : undefined)
-  const messageText = kind === 'message'
-    ? textFromParts(body.parts)
-    : statusMessage
-      ? textFromParts(statusMessage.parts)
-      : artifact
-        ? textFromParts(artifact.parts)
-        : undefined
+  const messageText =
+    kind === 'message' ? textFromParts(body.parts) : statusMessage ? textFromParts(statusMessage.parts) : artifact ? textFromParts(artifact.parts) : undefined
   const fallbackText = splitSummaryDetail(messageText)
   return {
     version: AGENT_PROTOCOL_VERSION,
@@ -1500,9 +1539,8 @@ export function sanitizeProtocolEvent(value: unknown): AgentProtocolEvent | null
   if (typeof record.runId !== 'string' || !record.runId.trim()) return null
   if (typeof record.agentId !== 'string' || !record.agentId.trim()) return null
   if (!isProtocolEventType(record.type)) return null
-  const payload = record.payload && typeof record.payload === 'object' && !Array.isArray(record.payload)
-    ? record.payload as Record<string, unknown>
-    : undefined
+  const payload =
+    record.payload && typeof record.payload === 'object' && !Array.isArray(record.payload) ? (record.payload as Record<string, unknown>) : undefined
   return {
     version: AGENT_PROTOCOL_VERSION,
     runId: record.runId.trim(),
@@ -1637,27 +1675,30 @@ export function makeA2AStreamResponse(event: AgentProtocolEvent): A2AStreamRespo
         id: event.taskId,
         contextId: event.runId,
         status: { state: 'TASK_STATE_COMPLETED', message, ...(event.timestamp ? { timestamp: event.timestamp } : {}) },
-        artifacts: [{
-          artifactId: `${event.taskId}:result`,
-          name: 'Task result',
-          description: event.summary,
-          parts: [{ text: eventText(event), mediaType: 'text/plain' }],
-          metadata,
-          extensions: [A2A_COORDINATION_EXTENSION_URI],
-        }],
+        artifacts: [
+          {
+            artifactId: `${event.taskId}:result`,
+            name: 'Task result',
+            description: event.summary,
+            parts: [{ text: eventText(event), mediaType: 'text/plain' }],
+            metadata,
+            extensions: [A2A_COORDINATION_EXTENSION_URI],
+          },
+        ],
         metadata,
       },
     }
   }
 
-  if (event.taskId && (
-    event.type.startsWith('task.')
-    || event.type.startsWith('plan.')
-    || event.type === 'agent.start_work'
-    || event.type === 'agent.stop_work'
-    || event.type === 'agent.blocked'
-    || event.type === 'agent.unblocked'
-  )) {
+  if (
+    event.taskId &&
+    (event.type.startsWith('task.') ||
+      event.type.startsWith('plan.') ||
+      event.type === 'agent.start_work' ||
+      event.type === 'agent.stop_work' ||
+      event.type === 'agent.blocked' ||
+      event.type === 'agent.unblocked')
+  ) {
     return {
       statusUpdate: {
         taskId: event.taskId,
@@ -1690,11 +1731,7 @@ export function makeA2AStreamResponse(event: AgentProtocolEvent): A2AStreamRespo
 }
 
 export function makeProtocolBlock(event: AgentProtocolEvent): string {
-  return [
-    '```a2a',
-    JSON.stringify(makeA2AStreamResponse(event), null, 2),
-    '```',
-  ].join('\n')
+  return ['```a2a', JSON.stringify(makeA2AStreamResponse(event), null, 2), '```'].join('\n')
 }
 
 // ---------------------------------------------------------------------------
@@ -1705,10 +1742,7 @@ export function makeProtocolBlock(event: AgentProtocolEvent): string {
 /** Lead-defined specialization framing for a task, or [] when none was set. */
 function taskRoleLines(task: Pick<ProtocolTask, 'roleName' | 'roleDescription'> | null | undefined): string[] {
   if (!task?.roleName) return []
-  return [
-    `Role for this task: ${task.roleName}${task.roleDescription ? ` — ${task.roleDescription}` : ''}`,
-    '',
-  ]
+  return [`Role for this task: ${task.roleName}${task.roleDescription ? ` — ${task.roleDescription}` : ''}`, '']
 }
 
 /** Finished tasks whose results are still shown in full; older ones are reduced to a count. */
@@ -1731,12 +1765,8 @@ export function formatTaskBoard(tasks: ProtocolTask[]): string {
   const line = (task: ProtocolTask, withResult: boolean) => {
     const deps = task.blockedBy.length > 0 ? ` deps:[${task.blockedBy.join(',')}]` : ''
     const owner = task.ownerAgentId ? ` owner:${task.ownerAgentId}` : ''
-    const resultDetail = task.resultDetail && task.resultDetail.length > 1200
-      ? `${task.resultDetail.slice(0, 1199)}…`
-      : task.resultDetail
-    const result = withResult && task.resultSummary
-      ? `\n  result: ${task.resultSummary}${resultDetail ? ` — ${resultDetail}` : ''}`
-      : ''
+    const resultDetail = task.resultDetail && task.resultDetail.length > 1200 ? `${task.resultDetail.slice(0, 1199)}…` : task.resultDetail
+    const result = withResult && task.resultSummary ? `\n  result: ${task.resultSummary}${resultDetail ? ` — ${resultDetail}` : ''}` : ''
     const spec = task.roleName ? ` spec:${task.roleName}` : ''
     return `- ${task.id} [${task.status}] role:${task.targetRole}${spec}${owner}${deps} ${task.title}${result}`
   }
@@ -1747,27 +1777,33 @@ export function formatTaskBoard(tasks: ProtocolTask[]): string {
   const hidden = new Set(collapsed.map((task) => task.id))
   const rows = tasks.filter((task) => !hidden.has(task.id)).map((task) => line(task, !TERMINAL_STATUSES.has(task.status) || recent.has(task.id)))
   if (collapsed.length > 0) {
-    const counts = ['completed', 'failed', 'cancelled'].map((status) => [status, collapsed.filter((task) => task.status === status).length] as const).filter(([, n]) => n > 0)
-    rows.unshift(`- (${collapsed.length} earlier finished task${collapsed.length === 1 ? '' : 's'} not listed: ${counts.map(([status, n]) => `${n} ${status}`).join(', ')} — coord_status has the full board)`)
+    const counts = ['completed', 'failed', 'cancelled']
+      .map((status) => [status, collapsed.filter((task) => task.status === status).length] as const)
+      .filter(([, n]) => n > 0)
+    rows.unshift(
+      `- (${collapsed.length} earlier finished task${collapsed.length === 1 ? '' : 's'} not listed: ${counts.map(([status, n]) => `${n} ${status}`).join(', ')} — coord_status has the full board)`,
+    )
   }
   return rows.join('\n')
 }
 
 export function formatRoster(agents: ProtocolAgent[]): string {
   if (agents.length === 0) return '- (no teammates yet)'
-  return agents.map((agent) => (
-    `- ${agent.name} (${agent.role}, id:${agent.id}, status:${agent.status}${agent.taskId ? `, task:${agent.taskId}` : ''})`
-  )).join('\n')
+  return agents
+    .map((agent) => `- ${agent.name} (${agent.role}, id:${agent.id}, status:${agent.status}${agent.taskId ? `, task:${agent.taskId}` : ''})`)
+    .join('\n')
 }
 
 function formatLeadSupervisionRoster(agents: ProtocolAgent[]): string {
   if (agents.length === 0) return '- (no teammates yet)'
-  return agents.map((agent) => {
-    const task = agent.taskId ? `, task:${agent.taskId}` : ''
-    const turn = agent.turnActive ? ', turn:active' : ''
-    const lastSeen = agent.lastSeenAt ?? agent.updatedAt
-    return `- ${agent.name} (${agent.role}, id:${agent.id}, status:${agent.status}${task}${turn}, last update:${lastSeen})`
-  }).join('\n')
+  return agents
+    .map((agent) => {
+      const task = agent.taskId ? `, task:${agent.taskId}` : ''
+      const turn = agent.turnActive ? ', turn:active' : ''
+      const lastSeen = agent.lastSeenAt ?? agent.updatedAt
+      return `- ${agent.name} (${agent.role}, id:${agent.id}, status:${agent.status}${task}${turn}, last update:${lastSeen})`
+    })
+    .join('\n')
 }
 
 /** One message never takes more than this of a recipient's context; the rest stays in the run history. */
@@ -1785,7 +1821,9 @@ export function formatProtocolMailboxMessage(message: ProtocolMessage, fromName:
     message.replyRequired ? 'reply-required' : null,
     message.correlationId ? `correlation_id=${message.correlationId}` : null,
     message.inReplyTo ? `in_reply_to=${message.inReplyTo}` : null,
-  ].filter(Boolean).join(' ')
+  ]
+    .filter(Boolean)
+    .join(' ')
   return `[team message ${message.id} from ${fromName} ${metadata}] ${body}`
 }
 
@@ -1803,9 +1841,10 @@ export function formatProtocolMailboxMessage(message: ProtocolMessage, fromName:
 export function formatInbox(messages: ProtocolMessage[], agentsById: Map<string, ProtocolAgent>): string {
   if (messages.length === 0) return '(empty)'
   const must = (message: ProtocolMessage) => message.priority === 'urgent' || message.replyRequired
-  const cut = (message: ProtocolMessage, limit: number) => message.body.length <= limit
-    ? message.body
-    : `${message.body.slice(0, limit).trimEnd()}… [${message.body.length - limit} more characters not shown; message ${message.id} is in the run history]`
+  const cut = (message: ProtocolMessage, limit: number) =>
+    message.body.length <= limit
+      ? message.body
+      : `${message.body.slice(0, limit).trimEnd()}… [${message.body.length - limit} more characters not shown; message ${message.id} is in the run history]`
   // Budget in two passes so the messages that need an answer are never the ones squeezed out.
   const full = new Set<string>()
   let used = 0
@@ -1813,7 +1852,10 @@ export function formatInbox(messages: ProtocolMessage[], agentsById: Map<string,
     for (const message of messages) {
       if (must(message) !== priority) continue
       const cost = Math.min(message.body.length, MAX_INBOX_MESSAGE_CHARS)
-      if (priority || used + cost <= MAX_INBOX_TOTAL_CHARS) { full.add(message.id); used += cost }
+      if (priority || used + cost <= MAX_INBOX_TOTAL_CHARS) {
+        full.add(message.id)
+        used += cost
+      }
     }
   }
   const digested = messages.length - full.size
@@ -1822,7 +1864,8 @@ export function formatInbox(messages: ProtocolMessage[], agentsById: Map<string,
     const body = full.has(message.id) ? cut(message, MAX_INBOX_MESSAGE_CHARS) : cut({ ...message, body: message.body.replace(/\s+/g, ' ') }, INBOX_DIGEST_CHARS)
     return `- ${formatProtocolMailboxMessage(message, from, body)}`
   })
-  if (digested > 0) lines.unshift(`(${digested} further message${digested === 1 ? '' : 's'} shortened to one line each to fit; the full text of each is in the run history)`)
+  if (digested > 0)
+    lines.unshift(`(${digested} further message${digested === 1 ? '' : 's'} shortened to one line each to fit; the full text of each is in the run history)`)
   return lines.join('\n')
 }
 
@@ -1844,9 +1887,10 @@ function skillGroundingLine(cwd: string): string {
   // further, so it ran on the preamble alone. bin/brumby.mjs exports
   // where the shipped copy is; `process` is absent when this loads in a browser.
   const shipped = typeof process !== 'undefined' ? process.env.BRUMBY_COORD_SKILL_PATH?.trim() : ''
-  const fallback = shipped && shipped !== skillPath
-    ? ` If that file is absent, read the copy shipped with Brumby at ${shipped} (read-only; its references/ folder sits beside it). Do not search anywhere else for the skill.`
-    : ' Do not search outside this checkout for the skill.'
+  const fallback =
+    shipped && shipped !== skillPath
+      ? ` If that file is absent, read the copy shipped with Brumby at ${shipped} (read-only; its references/ folder sits beside it). Do not search anywhere else for the skill.`
+      : ' Do not search outside this checkout for the skill.'
   return `Read and follow the coordinate-agents skill at ${skillPath} if it is not already loaded in this session; reload after context loss or a skill update.${fallback} Use the brumby coord_* MCP tools now. These instructions are sufficient if no copy can be read.`
 }
 
@@ -1935,9 +1979,10 @@ export function buildTeammatePlanPreamble(params: {
   useWorktrees: boolean
   cwd: string
 }): string {
-  const pathList = params.task.paths.length > 0
-    ? params.task.paths.map((path) => `- ${path}`).join('\n')
-    : '- (no write paths yet — your plan may request paths, but do not edit)'
+  const pathList =
+    params.task.paths.length > 0
+      ? params.task.paths.map((path) => `- ${path}`).join('\n')
+      : '- (no write paths yet — your plan may request paths, but do not edit)'
   return [
     `You are teammate "${params.agent.name}" in a coordinated multi-agent run (protocol ${AGENT_PROTOCOL_VERSION}).`,
     `Run ID: ${params.runId} · Your agent ID: ${params.agent.id}`,
@@ -1995,9 +2040,10 @@ export function buildTeammateTurnPreamble(params: {
   useWorktrees: boolean
   cwd: string
 }): string {
-  const pathList = params.task && params.task.paths.length > 0
-    ? params.task.paths.map((path) => `- ${path}`).join('\n')
-    : '- (none granted yet — request with `lock.requested` before writing)'
+  const pathList =
+    params.task && params.task.paths.length > 0
+      ? params.task.paths.map((path) => `- ${path}`).join('\n')
+      : '- (none granted yet — request with `lock.requested` before writing)'
   return [
     params.agent.role === 'lead'
       ? `You are the TEAM LEAD in a coordinated multi-agent run (protocol ${AGENT_PROTOCOL_VERSION}), now executing an explicit lead-owned integration task.`
@@ -2006,7 +2052,7 @@ export function buildTeammateTurnPreamble(params: {
     skillGroundingLine(params.cwd),
     params.useWorktrees
       ? 'You work in an isolated git worktree; your changes merge back later. Never edit files outside your granted paths.'
-      : 'You work in the shared checkout. Never edit files outside your granted paths, overwrite another participant\'s changes, or reset or clean existing files.',
+      : "You work in the shared checkout. Never edit files outside your granted paths, overwrite another participant's changes, or reset or clean existing files.",
     '',
     ...taskRoleLines(params.task),
     ...(params.note ? [`Coordinator note: ${params.note}`, ''] : []),
@@ -2037,9 +2083,11 @@ export function buildTeammateTurnPreamble(params: {
       ? ['- This task has lead-approved planning. Stay inside the approved plan or emit `message`/`task.planned` again if the approach needs material changes.']
       : []),
     ...(params.gateCommand
-      ? [`- Completions are gate-checked: \`${params.gateCommand}\` runs in ${params.useWorktrees ? 'your worktree' : 'the shared checkout'} and must exit 0, or the completion is rejected with its output. Run it yourself before completing.`]
+      ? [
+          `- Completions are gate-checked: \`${params.gateCommand}\` runs in ${params.useWorktrees ? 'your worktree' : 'the shared checkout'} and must exit 0, or the completion is rejected with its output. Run it yourself before completing.`,
+        ]
       : []),
-    '- Inbox items tagged `[reply-required]` above need a `message` reply this turn, before other work — that reply is the sender\'s only signal their request landed. Silence reads as dropped, not busy.',
+    "- Inbox items tagged `[reply-required]` above need a `message` reply this turn, before other work — that reply is the sender's only signal their request landed. Silence reads as dropped, not busy.",
     '- Share what you find: `finding` for facts others need, `learning` for reusable context — teammates and the lead see them.',
     '- If blocked, emit `agent.blocked` with the exact blocker; this automatically alerts the lead. Also `message` the specific teammate best placed to unblock you, then read your inbox and resume with `agent.unblocked` when guidance clears it. Do not silently stop.',
     params.agent.role === 'lead'
@@ -2100,7 +2148,7 @@ export function buildLeadInterventionPreamble(params: {
       ? '- This turn is reviewing teammate plans; it does not consume the stuck-task intervention budget.'
       : params.supervisionUpdate
         ? '- This is a supervision checkpoint; it does not consume the stuck-task intervention budget. If the team is healthy, record no speculative changes and return to monitoring.'
-      : `- You have ${params.interventionsLeft} intervention turn${params.interventionsLeft === 1 ? '' : 's'} left this run — after that, stuck tasks are auto-failed. Prefer decisive resolution over back-and-forth.`,
+        : `- You have ${params.interventionsLeft} intervention turn${params.interventionsLeft === 1 ? '' : 's'} left this run — after that, stuck tasks are auto-failed. Prefer decisive resolution over back-and-forth.`,
     '- End the turn with `agent.stop_work`.',
     '',
     protocolGrammar(params.runId, params.agent.id),
@@ -2118,12 +2166,15 @@ export function buildLeadSynthesisPreamble(params: {
   useWorktrees: boolean
   cwd: string
 }): string {
-  const knowledgeList = params.knowledge.length > 0
-    ? params.knowledge.map((item) => {
-        const who = params.agentsById.get(item.agentId)?.name ?? item.agentId
-        return `- [${item.type}] ${who}: ${item.summary ?? ''}${item.detail ? ` — ${item.detail}` : ''}`
-      }).join('\n')
-    : '- (none recorded)'
+  const knowledgeList =
+    params.knowledge.length > 0
+      ? params.knowledge
+          .map((item) => {
+            const who = params.agentsById.get(item.agentId)?.name ?? item.agentId
+            return `- [${item.type}] ${who}: ${item.summary ?? ''}${item.detail ? ` — ${item.detail}` : ''}`
+          })
+          .join('\n')
+      : '- (none recorded)'
   return [
     `You are the TEAM LEAD (protocol ${AGENT_PROTOCOL_VERSION}). All teammate tasks have finished.`,
     `Run ID: ${params.runId} · Your agent ID: ${params.agent.id}`,
@@ -2156,15 +2207,11 @@ export function buildLeadSynthesisPreamble(params: {
  * and role-generic. An assigned teammate may receive a compact assignment
  * at submission. Other turns pull their own view with coord_status.
  */
-export function buildSdkToolsTickPrompt(params: {
-  runId: string
-  agent: Pick<ProtocolAgent, 'id' | 'name' | 'role'>
-  note?: string
-  cwd: string
-}): string {
-  const roleGuidance = params.agent.role === 'lead'
-    ? 'You are the lead: supervise and delegate before implementing. Never claim a teammate lane merely because it is claimable; claim only an explicit lead integration/review task, decompose the board with coord_create_task when it is empty, and finalize the run with coord_finalize_run once every task is terminal. If the board has more unblocked parallel work than idle teammates can absorb, call coord_spawn_teammate to grow the team instead of queueing it all onto the current roster.'
-    : 'You are a teammate: answer reply-required mail first, then continue your owned task or claim one unblocked lane with coord_claim_task. Complete, release, or hand off owned work before ending your turn.'
+export function buildSdkToolsTickPrompt(params: { runId: string; agent: Pick<ProtocolAgent, 'id' | 'name' | 'role'>; note?: string; cwd: string }): string {
+  const roleGuidance =
+    params.agent.role === 'lead'
+      ? 'You are the lead: supervise and delegate before implementing. Never claim a teammate lane merely because it is claimable; claim only an explicit lead integration/review task, decompose the board with coord_create_task when it is empty, and finalize the run with coord_finalize_run once every task is terminal. If the board has more unblocked parallel work than idle teammates can absorb, call coord_spawn_teammate to grow the team instead of queueing it all onto the current roster.'
+      : 'You are a teammate: answer reply-required mail first, then continue your owned task or claim one unblocked lane with coord_claim_task. Complete, release, or hand off owned work before ending your turn.'
   return [
     `Continue Coordinator run ${params.runId} as ${params.agent.name} (${params.agent.role}). You are ALREADY bound. Use coord_status(view="actionable") for routine work and the full view for planning, recovery or roster inspection.`,
     skillGroundingLine(params.cwd),
@@ -2174,7 +2221,9 @@ export function buildSdkToolsTickPrompt(params: {
     'When completing a task, submit an honest structured receipt with the actual model, token usage when available, changed files, commands run, and any unresolved decision. Never claim a requested model was used unless the provider confirms it.',
     'Coordinate actively — teammates cannot see your terminal: answer reply-required mail first, publish reusable discoveries with coord_publish_finding, and message teammates your progress affects with coord_send_message.',
     'If blocked, report it with coord_progress(status="blocked") and the exact obstacle, then message whoever can unblock you.',
-    params.agent.role === 'lead' ? 'At phase or judgment gates, use coord_review_phase and coord_review_run; resolve explicit questions with coord_resolve_decision. Promote recurring learning only through coord_promote_learning so proposed policy changes remain reviewable.' : '',
+    params.agent.role === 'lead'
+      ? 'At phase or judgment gates, use coord_review_phase and coord_review_run; resolve explicit questions with coord_resolve_decision. Promote recurring learning only through coord_promote_learning so proposed policy changes remain reviewable.'
+      : '',
     'If nothing is immediately actionable, end your turn rather than waiting — the coordinator re-dispatches you when the board changes.',
     ...(params.note ? [`Coordinator note: ${params.note}`] : []),
   ].join(' ')
@@ -2187,21 +2236,20 @@ export function sdkAssignmentBrief(task: ProtocolTask, grantedPaths: string[], p
 }
 
 /** Prompt-only projection of a claim validated by the dispatching host. */
-export function formatSdkAssignment(params: {
-  task: ProtocolTask
-  brief?: string
-  unread: boolean
-  deliveredReplyRequired: boolean
-}): string {
+export function formatSdkAssignment(params: { task: ProtocolTask; brief?: string; unread: boolean; deliveredReplyRequired: boolean }): string {
   const { task, brief, unread, deliveredReplyRequired } = params
   return [
     `Coordinator assignment at dispatch: ${task.id} (${task.status}). You already own it. Skip routine coord_status and coord_claim_task.`,
-    unread ? 'Read unread mail with coord_read_inbox and answer required replies before starting.' : 'There was no unread mail requiring a separate initial inbox read.',
+    unread
+      ? 'Read unread mail with coord_read_inbox and answer required replies before starting.'
+      : 'There was no unread mail requiring a separate initial inbox read.',
     ...(deliveredReplyRequired ? ['Read coord_read_inbox(unresolved=true) to answer replies still owed on previously delivered mail.'] : []),
     ...(task.contextHandoff ? [`Read coord_read_handoff for ${task.contextHandoff.id} and verify the checkpoint before editing.`] : []),
     ...(brief
       ? [brief]
-      : ['Continue this task from the existing conversation. Call coord_read_task for its complete brief and use live locks to confirm write scope if needed.']),
+      : [
+          'Continue this task from the existing conversation. Call coord_read_task for its complete brief and use live locks to confirm write scope if needed.',
+        ]),
   ].join('\n')
 }
 

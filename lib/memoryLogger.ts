@@ -17,10 +17,7 @@ export function startMemoryLogger(): void {
   if (process.env.BRUMBY_MEM_LOG !== '1') return
   started = true
 
-  const intervalSec = Math.max(
-    5,
-    Number.parseInt(process.env.BRUMBY_MEM_LOG_INTERVAL ?? '', 10) || 30,
-  )
+  const intervalSec = Math.max(5, Number.parseInt(process.env.BRUMBY_MEM_LOG_INTERVAL ?? '', 10) || 30)
   const startedAt = Date.now()
 
   const tick = async () => {
@@ -58,9 +55,9 @@ export function startMemoryLogger(): void {
     }
 
     console.log(
-      `[mem] +${uptimeMin}m rss=${mb(m.rss)} heapUsed=${mb(m.heapUsed)} `
-      + `heapTotal=${mb(m.heapTotal)} external=${mb(m.external)} `
-      + `arrayBuffers=${mb(m.arrayBuffers)}${diag}${loopGc}`,
+      `[mem] +${uptimeMin}m rss=${mb(m.rss)} heapUsed=${mb(m.heapUsed)} ` +
+        `heapTotal=${mb(m.heapTotal)} external=${mb(m.external)} ` +
+        `arrayBuffers=${mb(m.arrayBuffers)}${diag}${loopGc}`,
     )
 
     // Perf rollup (only populated when BRUMBY_PERF_LOG=1). Top entries by
@@ -78,9 +75,11 @@ export function startMemoryLogger(): void {
   }
 
   void tick()
-  const handle = setInterval(() => { void tick() }, intervalSec * 1000)
+  const handle = setInterval(() => {
+    void tick()
+  }, intervalSec * 1000)
   if (typeof handle === 'object' && handle && 'unref' in handle) {
-    (handle as { unref: () => void }).unref()
+    ;(handle as { unref: () => void }).unref()
   }
   console.log(`[mem] logger enabled — sampling every ${intervalSec}s`)
 }

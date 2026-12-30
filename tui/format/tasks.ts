@@ -30,16 +30,7 @@ const TASK_STATUS_ICON: Record<string, string> = {
 
 type TaskListGroupKey = 'in_progress' | 'blocked' | 'paused' | 'pending' | 'failed' | 'stopped' | 'completed' | 'other'
 
-const TASK_LIST_GROUP_ORDER: TaskListGroupKey[] = [
-  'in_progress',
-  'blocked',
-  'paused',
-  'pending',
-  'failed',
-  'stopped',
-  'completed',
-  'other',
-]
+const TASK_LIST_GROUP_ORDER: TaskListGroupKey[] = ['in_progress', 'blocked', 'paused', 'pending', 'failed', 'stopped', 'completed', 'other']
 
 const TASK_LIST_GROUP_LABEL: Record<TaskListGroupKey, string> = {
   in_progress: 'IN PROGRESS',
@@ -74,7 +65,11 @@ type TaskUpdateResult = { success?: boolean; taskId?: string; updatedFields?: st
 
 function parseTaskResultJson(raw: string | null | undefined): unknown {
   if (!raw) return null
-  try { return JSON.parse(raw) } catch { return null }
+  try {
+    return JSON.parse(raw)
+  } catch {
+    return null
+  }
 }
 
 export type TaskActiveForms = Map<string, string>
@@ -122,9 +117,7 @@ export function buildTaskActiveForms(messages: ThreadedMessage[]): TaskActiveFor
  * transcript has no TaskList result to enrich.
  */
 export function buildTranscriptTaskContext(messages: ThreadedMessage[]): TranscriptTaskContext {
-  const hasTaskList = messages.some((message) => message.blocks.some((block) => (
-    block.type === 'tool_thread' && block.toolUse.name === 'TaskList'
-  )))
+  const hasTaskList = messages.some((message) => message.blocks.some((block) => block.type === 'tool_thread' && block.toolUse.name === 'TaskList'))
   if (!hasTaskList) return {}
   return {
     activeForms: buildTaskActiveForms(messages),
@@ -140,7 +133,9 @@ function parseTaskListPayload(raw: string | null | undefined): TaskItem[] | null
     if (parsed && typeof parsed === 'object' && Array.isArray((parsed as { tasks?: unknown }).tasks)) {
       return (parsed as { tasks: TaskItem[] }).tasks
     }
-  } catch { /* not JSON */ }
+  } catch {
+    /* not JSON */
+  }
   return null
 }
 
@@ -170,9 +165,7 @@ function groupTaskListItems(tasks: TaskItem[], completedSet: Set<string>): Array
     other: [],
   }
   for (const task of tasks) grouped[taskListGroupFor(task, completedSet)].push(task)
-  return TASK_LIST_GROUP_ORDER
-    .map((group) => ({ group, tasks: grouped[group] }))
-    .filter((entry) => entry.tasks.length > 0)
+  return TASK_LIST_GROUP_ORDER.map((group) => ({ group, tasks: grouped[group] })).filter((entry) => entry.tasks.length > 0)
 }
 
 export function formatTaskTool(thread: ToolThread, expanded: boolean, activeForms?: TaskActiveForms, taskRegistry?: TaskRegistry): TuiTranscriptCardLine[] {
@@ -186,9 +179,7 @@ export function formatTaskTool(thread: ToolThread, expanded: boolean, activeForm
     const subject = (input.subject ?? '').trim() || 'task'
     const createdId = parseCreatedTaskId(raw ?? '')
     const idTag = createdId ? ` #${createdId}` : ''
-    const lines: TuiTranscriptCardLine[] = [
-      line(`tool TaskCreate${idTag}: ${truncateLine(subject)}`, 'tool'),
-    ]
+    const lines: TuiTranscriptCardLine[] = [line(`tool TaskCreate${idTag}: ${truncateLine(subject)}`, 'tool')]
     if (expanded && input.description && input.description.trim()) {
       lines.push(line(truncateLine(input.description.trim()), 'muted'))
     }
@@ -206,14 +197,13 @@ export function formatTaskTool(thread: ToolThread, expanded: boolean, activeForm
     const id = rawId ? `#${rawId}` : ''
     const updateOut = parseTaskResultJson(raw) as TaskUpdateResult | null
     const sc = updateOut?.statusChange
-    const statusPill = sc?.from && sc?.to
-      ? ` → ${sc.from} → ${sc.to}${TASK_STATUS_ICON[sc.to] ? ` ${TASK_STATUS_ICON[sc.to]}` : ''}`
-      : input.status
-        ? ` → ${input.status}${TASK_STATUS_ICON[input.status] ? ` ${TASK_STATUS_ICON[input.status]}` : ''}`
-        : ''
-    const lines: TuiTranscriptCardLine[] = [
-      line(`tool TaskUpdate ${id}${statusPill}`.replace(/\s+/g, ' ').trim(), 'tool'),
-    ]
+    const statusPill =
+      sc?.from && sc?.to
+        ? ` → ${sc.from} → ${sc.to}${TASK_STATUS_ICON[sc.to] ? ` ${TASK_STATUS_ICON[sc.to]}` : ''}`
+        : input.status
+          ? ` → ${input.status}${TASK_STATUS_ICON[input.status] ? ` ${TASK_STATUS_ICON[input.status]}` : ''}`
+          : ''
+    const lines: TuiTranscriptCardLine[] = [line(`tool TaskUpdate ${id}${statusPill}`.replace(/\s+/g, ' ').trim(), 'tool')]
     if (Array.isArray(input.addBlockedBy) && input.addBlockedBy.length > 0) {
       lines.push(line(`  +blocked by ${input.addBlockedBy.map((x) => `#${x}`).join(', ')}`, 'dim'))
     }
@@ -263,17 +253,13 @@ export function formatTaskTool(thread: ToolThread, expanded: boolean, activeForm
   if (name === 'TaskList') {
     const tasks = parseTaskListPayload(raw)
     const count = tasks?.length ?? 0
-    const lines: TuiTranscriptCardLine[] = [
-      line(`tool TaskList: ${count} task${count === 1 ? '' : 's'}`, 'tool'),
-    ]
+    const lines: TuiTranscriptCardLine[] = [line(`tool TaskList: ${count} task${count === 1 ? '' : 's'}`, 'tool')]
     if (isError) {
       lines.push(line('✗ ERROR', 'result_error'))
       return lines
     }
     if (tasks && tasks.length > 0) {
-      const completedSet = new Set(
-        tasks.filter((t) => t.status === 'completed' && t.id).map((t) => t.id as string),
-      )
+      const completedSet = new Set(tasks.filter((t) => t.status === 'completed' && t.id).map((t) => t.id as string))
       const groups = groupTaskListItems(tasks, completedSet)
       let renderedTasks = 0
       const taskLimit = expanded ? Number.POSITIVE_INFINITY : Math.min(tasks.length, MAX_CARD_LINES - 1)
@@ -288,14 +274,8 @@ export function formatTaskTool(thread: ToolThread, expanded: boolean, activeForm
           const tone: TuiTranscriptLineTone = status === 'completed' ? 'dim' : 'muted'
           const idTag = t.id ? `#${t.id} ` : ''
           const registryTask = t.id ? taskRegistry?.get(t.id) : undefined
-          const baseSubject = (t.subject ?? '').trim()
-            || registryTask?.subject
-            || registryTask?.summary
-            || registryTask?.description
-            || '(no subject)'
-          const activeForm = (status === 'in_progress' || status === 'running') && t.id
-            ? activeForms?.get(t.id) ?? registryTask?.activeForm
-            : undefined
+          const baseSubject = (t.subject ?? '').trim() || registryTask?.subject || registryTask?.summary || registryTask?.description || '(no subject)'
+          const activeForm = (status === 'in_progress' || status === 'running') && t.id ? (activeForms?.get(t.id) ?? registryTask?.activeForm) : undefined
           const subject = activeForm && activeForm.trim() ? activeForm.trim() : baseSubject
           const owner = t.owner ?? registryTask?.owner
           const ownerTag = owner ? ` @${owner}` : ''
@@ -374,28 +354,16 @@ export function formatOpenCodeTaskTool(thread: ToolThread, expanded: boolean): T
   const isResultError = result?.is_error === true
   const raw = resultTextOf(thread) ?? ''
   const parsed = parseOpenCodeTaskResult(raw)
-  const inferredState: OpenCodeTaskParsed['state'] = parsed.state
-    ?? (parsed.isErrorBody || isResultError
-      ? 'error'
-      : result
-        ? 'completed'
-        : 'running')
+  const inferredState: OpenCodeTaskParsed['state'] = parsed.state ?? (parsed.isErrorBody || isResultError ? 'error' : result ? 'completed' : 'running')
   const isStatus = name === 'task_status'
   const description = (input.description ?? '').trim() || (isStatus ? 'task status' : 'subagent task')
   const subagentTag = input.subagent_type ? ` [@${input.subagent_type}]` : ''
   const taskId = parsed.taskId ?? input.task_id ?? ''
   const shortId = taskId ? ` #${taskId.slice(-8)}` : ''
-  const bgMark = (input.background === true || (isStatus && inferredState === 'running')) ? ' ⟳' : ''
+  const bgMark = input.background === true || (isStatus && inferredState === 'running') ? ' ⟳' : ''
   const stateTone = OPENCODE_TASK_STATE_TONE[inferredState ?? 'pending'] ?? 'dim'
-  const stateGlyph = inferredState === 'completed'
-    ? '✓'
-    : inferredState === 'error'
-      ? '✗'
-      : inferredState === 'cancelled'
-        ? '■'
-        : inferredState === 'running'
-          ? '◐'
-          : '…'
+  const stateGlyph =
+    inferredState === 'completed' ? '✓' : inferredState === 'error' ? '✗' : inferredState === 'cancelled' ? '■' : inferredState === 'running' ? '◐' : '…'
 
   const lines: TuiTranscriptCardLine[] = [
     line(`tool ${name}${bgMark}: ${truncateLine(description)}${subagentTag}${shortId}`, 'tool'),

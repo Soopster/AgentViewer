@@ -14,7 +14,7 @@ const HOST = '127.0.0.1'
 const START_TIMEOUT_MS = 15_000
 type Running = { port: number; ready: Promise<void> }
 
-const pause = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
+const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
 function freePort(): Promise<number> {
   return new Promise((resolve, reject) => {
@@ -28,7 +28,10 @@ function freePort(): Promise<number> {
 
 function open(port: number): Promise<Socket> {
   return new Promise((resolve, reject) => {
-    const socket = connect(port, HOST, () => { socket.off('error', reject); resolve(socket) }).once('error', reject)
+    const socket = connect(port, HOST, () => {
+      socket.off('error', reject)
+      resolve(socket)
+    }).once('error', reject)
   })
 }
 
@@ -47,12 +50,19 @@ export function serveAhpSidecar({ command, args, cwd, port }: AhpSidecarCommand)
     })
     latest = child
     let gone = false
-    const left = () => { gone = true; running = null; latest = null }
+    const left = () => {
+      gone = true
+      running = null
+      latest = null
+    }
     child.once('error', left).once('exit', left)
     const ready = (async () => {
       for (const until = Date.now() + START_TIMEOUT_MS; !gone && Date.now() < until; await pause(50)) {
         const probe = await open(own).catch(() => null)
-        if (probe) { probe.destroy(); return }
+        if (probe) {
+          probe.destroy()
+          return
+        }
       }
       if (!gone) killProcessTree(child, 'SIGTERM')
       throw new Error('the AHP sidecar did not start')
@@ -70,7 +80,10 @@ export function serveAhpSidecar({ command, args, cwd, port }: AhpSidecarCommand)
       upstream.on('error', () => client.destroy())
       client.once('close', () => upstream.destroy())
       upstream.once('close', () => client.destroy())
-      if (client.destroyed) { upstream.destroy(); return }
+      if (client.destroyed) {
+        upstream.destroy()
+        return
+      }
       client.pipe(upstream).pipe(client)
     } catch (error) {
       running = null
@@ -78,11 +91,13 @@ export function serveAhpSidecar({ command, args, cwd, port }: AhpSidecarCommand)
       client.destroy()
     }
   })
-  server.on('error', error => console.warn(`[ahp] port ${port} is not available:`, error.message))
+  server.on('error', (error) => console.warn(`[ahp] port ${port} is not available:`, error.message))
   server.listen(port, HOST)
   // The web server decides how long the process lives.
   server.unref()
-  process.once('exit', () => { if (latest) killProcessTree(latest, 'SIGTERM') })
+  process.once('exit', () => {
+    if (latest) killProcessTree(latest, 'SIGTERM')
+  })
   return server
 }
 

@@ -58,8 +58,7 @@ export class OpenCode2History {
     this.pending.delete(sessionId)
     const snapshot = this.snapshots.get(sessionId)
     if (!snapshot) return
-    const messageId = typeof data?.messageID === 'string' ? data.messageID
-      : typeof data?.assistantMessageID === 'string' ? data.assistantMessageID : undefined
+    const messageId = typeof data?.messageID === 'string' ? data.messageID : typeof data?.assistantMessageID === 'string' ? data.assistantMessageID : undefined
     const index = messageId ? snapshot.indexes.get(messageId) : undefined
     if (index !== undefined && index < snapshot.messages.length - OPENCODE_HISTORY_PAGE_SIZE) {
       this.invalidate(sessionId)
@@ -72,9 +71,11 @@ export class OpenCode2History {
     const promise = this.readSnapshot(sessionId, request)
     const pending = { signal: request?.signal, promise }
     this.pending.set(sessionId, pending)
-    void promise.finally(() => {
-      if (this.pending.get(sessionId) === pending) this.pending.delete(sessionId)
-    }).catch(() => {})
+    void promise
+      .finally(() => {
+        if (this.pending.get(sessionId) === pending) this.pending.delete(sessionId)
+      })
+      .catch(() => {})
     return promise
   }
 
@@ -108,10 +109,14 @@ export class OpenCode2History {
         const boundary = reusable.indexes.get(oldest.id)
         if (boundary !== undefined) {
           const overlap = reusable.messages.length - boundary
-          const linesUp = overlap <= collected.length && reusable.messages.slice(boundary).every(
-            (message, index) => message.id === collected[collected.length - 1 - index]?.id,
-          )
-          if (linesUp) { prefix = boundary; merged = true; break }
+          const linesUp =
+            overlap <= collected.length &&
+            reusable.messages.slice(boundary).every((message, index) => message.id === collected[collected.length - 1 - index]?.id)
+          if (linesUp) {
+            prefix = boundary
+            merged = true
+            break
+          }
           // A changed overlap means deletion/reordering, not append-only tail
           // growth. Continue to the beginning instead of guessing a merge.
           reusable = undefined
@@ -121,24 +126,28 @@ export class OpenCode2History {
     }
 
     const tail = collected.reverse()
-    const tailFingerprints = tail.map(message => compactStableFingerprint(message))
+    const tailFingerprints = tail.map((message) => compactStableFingerprint(message))
     const fingerprints = merged ? [...previous!.fingerprints.slice(0, prefix), ...tailFingerprints] : tailFingerprints
     // Reuse unchanged objects and the complete array on an idle verification.
     // This also lets the compatibility layer reuse already converted bundles.
-    const messages = [...(merged ? previous!.messages.slice(0, prefix) : []), ...tail.map((message, index) => {
-      const oldIndex = previous?.indexes.get(message.id)
-      return oldIndex !== undefined && previous!.fingerprints[oldIndex] === tailFingerprints[index]
-        ? previous!.messages[oldIndex]! : message
-    })]
-    const unchanged = previous && previous.fingerprints.length === fingerprints.length
-      && previous.messages.every((message, index) => message === messages[index])
+    const messages = [
+      ...(merged ? previous!.messages.slice(0, prefix) : []),
+      ...tail.map((message, index) => {
+        const oldIndex = previous?.indexes.get(message.id)
+        return oldIndex !== undefined && previous!.fingerprints[oldIndex] === tailFingerprints[index] ? previous!.messages[oldIndex]! : message
+      }),
+    ]
+    const unchanged =
+      previous && previous.fingerprints.length === fingerprints.length && previous.messages.every((message, index) => message === messages[index])
     const result = unchanged ? previous.messages : messages
     const chars = fingerprints.reduce((sum, fingerprint) => sum + parseInt(fingerprint.split(':')[0]!, 36), 0)
     rememberOpenCodeHistorySignature(result, compactStableFingerprint(fingerprints))
     if (this.epoch === epoch && chars <= MAX_FINGERPRINT_CHARS && !request?.signal?.aborted) {
       this.snapshots.delete(sessionId)
       this.snapshots.set(sessionId, {
-        messages: result, fingerprints, chars,
+        messages: result,
+        fingerprints,
+        chars,
         indexes: new Map(result.map((message, index) => [message.id, index])),
         fullAt: merged ? previous!.fullAt : startedAt,
       })

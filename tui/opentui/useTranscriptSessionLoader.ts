@@ -10,5 +10,5 @@ function createLoader() {
 
 export function useTranscriptSessionLoader() {
   const runtime = useWorkspaceContext()?.runtime
-  return useMemo(() => runtime ? runtime.get('ref:transcriptSessionLoader', createLoader, false) : createLoader(), [runtime])
+  return useMemo(() => (runtime ? runtime.get('ref:transcriptSessionLoader', createLoader, false) : createLoader()), [runtime])
 }

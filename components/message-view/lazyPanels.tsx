@@ -12,12 +12,23 @@ export const DiffReviewMode = dynamic(() => import('../DiffReviewMode'), { ssr: 
 export const PierrePatchDiffView = dynamic(() => import('../PierreDiffView').then((mod) => mod.PierrePatchDiffView), {
   ssr: false,
   loading: () => (
-    <pre style={{ margin: 0, fontFamily: "'IBM Plex Mono', monospace", fontSize: 10, background: 'rgba(0,0,0,0.18)', padding: '5px 7px', borderRadius: 4, maxHeight: 180, overflow: 'auto' }}>
+    <pre
+      style={{
+        margin: 0,
+        fontFamily: "'IBM Plex Mono', monospace",
+        fontSize: 10,
+        background: 'rgba(0,0,0,0.18)',
+        padding: '5px 7px',
+        borderRadius: 4,
+        maxHeight: 180,
+        overflow: 'auto',
+      }}
+    >
       Loading diff…
     </pre>
   ),
 })
 export const compactNativeSelectClassName = cn(
   nativeSelectBaseClassName,
-  'h-[30px] min-w-0 rounded-[5px] border-[var(--border)] bg-[var(--surface-2)] px-[10px] text-[11px] text-[var(--text)]'
+  'h-[30px] min-w-0 rounded-[5px] border-[var(--border)] bg-[var(--surface-2)] px-[10px] text-[11px] text-[var(--text)]',
 )

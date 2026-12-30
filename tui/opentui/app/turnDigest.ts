@@ -30,13 +30,13 @@ export function turnDigest(cards: readonly TuiTranscriptCard[], promptIndex: num
     }
     for (const call of (card as AgentToolGroupCard).agentToolCards ?? [card]) {
       if (call.category === 'technical') calls++
-      if (!call.lines.some(line => line.tone === 'result_error')) continue
+      if (!call.lines.some((line) => line.tone === 'result_error')) continue
       failures++
       // The card on screen, which for a grouped call is its group.
       firstFailureKey ??= card.key
     }
   }
-  return { elapsedMs, calls, failures, firstFailureKey, edits: mergeFileEditStats(turn.map(card => card.fileEdits)) }
+  return { elapsedMs, calls, failures, firstFailureKey, edits: mergeFileEditStats(turn.map((card) => card.fileEdits)) }
 }
 
 export function turnDigestText(digest: TurnDigest): string | null {

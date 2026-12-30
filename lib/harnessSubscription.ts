@@ -24,7 +24,9 @@ export function createHarnessSubscription<T>(onClose: () => void): {
       while (true) {
         while (queue.length > 0) yield queue.shift()!
         if (closed) return
-        await new Promise<void>((resolve) => { wake = resolve })
+        await new Promise<void>((resolve) => {
+          wake = resolve
+        })
         wake = null
       }
     } finally {

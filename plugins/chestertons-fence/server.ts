@@ -22,7 +22,13 @@ export const behavior: PluginBehaviorModule = {
     if (reports.length === 0) return
     const { postBrumbyAttention } = await import('../../lib/brumbyAttention')
     for (const report of reports) {
-      postBrumbyAttention({ sessionId: target.sessionId, provider: target.provider, providerInstanceId: target.providerInstanceId, title: report.title, detail: report.detail })
+      postBrumbyAttention({
+        sessionId: target.sessionId,
+        provider: target.provider,
+        providerInstanceId: target.providerInstanceId,
+        title: report.title,
+        detail: report.detail,
+      })
     }
   },
 }

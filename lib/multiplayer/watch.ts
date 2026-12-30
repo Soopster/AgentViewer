@@ -16,7 +16,9 @@ export function watchMultiplayer(service: PluginMultiplayerService, notify: (tex
   // One beat at a time; a caller arriving mid-beat waits for it rather than skipping it.
   const tick = (): Promise<void> => {
     if (stopped) return Promise.resolve()
-    inFlight ??= beat().finally(() => { inFlight = null })
+    inFlight ??= beat().finally(() => {
+      inFlight = null
+    })
     return inFlight
   }
 
@@ -25,26 +27,32 @@ export function watchMultiplayer(service: PluginMultiplayerService, notify: (tex
       const key = selected
       const self = service.self()
       const observed = await service.observe?.(key)
-      const presence = observed?.presence ?? await service.heartbeat(key)
+      const presence = observed?.presence ?? (await service.heartbeat(key))
       if (!key || key !== selected) return
       const others = othersOn(presence, key, self.clientId)
-      const comments = (observed?.comments ?? await service.comments(key)).filter(comment => comment.clientId !== self.clientId)
+      const comments = (observed?.comments ?? (await service.comments(key))).filter((comment) => comment.clientId !== self.clientId)
       if (key !== selected || stopped) return
       if (baselineFor !== key) {
         baselineFor = key
-        present = new Set(others.map(entry => entry.clientId))
-        seenComments = new Set(comments.map(comment => comment.id))
+        present = new Set(others.map((entry) => entry.clientId))
+        seenComments = new Set(comments.map((comment) => comment.id))
         return
       }
       for (const entry of others) if (!present.has(entry.clientId)) notify(`${presenceLabel(entry)} opened this session`)
-      present = new Set(others.map(entry => entry.clientId))
-      for (const comment of comments) if (!seenComments.has(comment.id)) { seenComments.add(comment.id); notify(commentNotice(comment)) }
+      present = new Set(others.map((entry) => entry.clientId))
+      for (const comment of comments)
+        if (!seenComments.has(comment.id)) {
+          seenComments.add(comment.id)
+          notify(commentNotice(comment))
+        }
     } catch {
       // Presence is best effort: a failed beat is the next one's job.
     }
   }
 
-  const timer = setInterval(() => { void tick() }, intervalMs)
+  const timer = setInterval(() => {
+    void tick()
+  }, intervalMs)
   return {
     select(key: string | null) {
       if (key === selected) return

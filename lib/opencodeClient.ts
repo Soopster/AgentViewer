@@ -2,15 +2,8 @@ import { killProcessTree } from './processTree.mjs'
 import net from 'node:net'
 import { execFileSync, type ChildProcess } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
-import {
-  createOpencodeClient,
-  type OpencodeClient,
-  type OpencodeClientConfig,
-} from '@opencode-ai/sdk'
-import {
-  createOpencodeClient as createOpencodeV2Client,
-  type OpencodeClient as OpencodeV2Client,
-} from '@opencode-ai/sdk/v2'
+import { createOpencodeClient, type OpencodeClient, type OpencodeClientConfig } from '@opencode-ai/sdk'
+import { createOpencodeClient as createOpencodeV2Client, type OpencodeClient as OpencodeV2Client } from '@opencode-ai/sdk/v2'
 import { createOpenCode2Clients } from './opencode2Client'
 import { createServerIdle, spawnOwnedServer, watchedFetch } from './providerServer'
 import { getCoordinatorBridgeUrl, getCoordinatorBridgeSecret } from './coordinatorBridgeServer'
@@ -76,7 +69,7 @@ async function openCodeApiGeneration(baseUrl: string, password?: string): Promis
   try {
     const response = await fetch(`${baseUrl}/api/info`, { headers })
     if (response.ok && (response.headers.get('content-type') ?? '').includes('application/json')) {
-      const info = await response.json() as { version?: string }
+      const info = (await response.json()) as { version?: string }
       const major = Number(/^(\d+)\./.exec(String(info?.version ?? ''))?.[1] ?? NaN)
       if (Number.isFinite(major) && major >= 2) return 2
     }
@@ -130,11 +123,9 @@ function findFreePort(): Promise<number> {
 
 async function connectExistingServer(): Promise<OpenCodeRuntime | null> {
   const configuredUrl = normalizeBaseUrl(process.env.OPENCODE_BASE_URL)
-  const candidates = [
-    configuredUrl,
-    normalizeBaseUrl(process.env.OPENCODE_SERVER_URL),
-    'http://127.0.0.1:4096',
-  ].filter((value, index, list): value is string => Boolean(value) && list.indexOf(value) === index)
+  const candidates = [configuredUrl, normalizeBaseUrl(process.env.OPENCODE_SERVER_URL), 'http://127.0.0.1:4096'].filter(
+    (value, index, list): value is string => Boolean(value) && list.indexOf(value) === index,
+  )
 
   for (const baseUrl of candidates) {
     const generation = await openCodeApiGeneration(baseUrl)
@@ -165,10 +156,7 @@ async function connectExistingServer(): Promise<OpenCodeRuntime | null> {
 function coordinatorPluginPath(cliMajor: number): string {
   const override = process.env.BRUMBY_OPENCODE_PLUGIN_PATH?.trim()
   if (override) return override
-  return fileURLToPath(new URL(
-    cliMajor >= 2 ? './opencodePlugin/brumbyCoordinator2' : './opencodePlugin/brumbyCoordinator.mjs',
-    import.meta.url,
-  ))
+  return fileURLToPath(new URL(cliMajor >= 2 ? './opencodePlugin/brumbyCoordinator2' : './opencodePlugin/brumbyCoordinator.mjs', import.meta.url))
 }
 
 /** The major version of the `opencode` on PATH, or 1 when it cannot be read —
@@ -194,17 +182,20 @@ function openCodeCliMajor(): number {
  * here, and a password, when one is printed, authenticates every later request.
  */
 async function startManagedServer(): Promise<OpenCodeRuntime> {
-  const port = Number(process.env.OPENCODE_PORT) || await findFreePort()
+  const port = Number(process.env.OPENCODE_PORT) || (await findFreePort())
   const timeout = Number(process.env.OPENCODE_START_TIMEOUT_MS) || 15_000
   // The spawned process inherits this environment, so the plugin file can read
   // the bridge URL back out on the other side.
   process.env.BRUMBY_COORD_BRIDGE_URL = await getCoordinatorBridgeUrl()
   process.env.BRUMBY_COORD_BRIDGE_SECRET = await getCoordinatorBridgeSecret()
   const child = spawnOwnedServer('opencode', ['serve', '--hostname=127.0.0.1', `--port=${port}`], {
-    ...process.env, OPENCODE_CONFIG_CONTENT: JSON.stringify({ plugin: [coordinatorPluginPath(openCodeCliMajor())] }),
+    ...process.env,
+    OPENCODE_CONFIG_CONTENT: JSON.stringify({ plugin: [coordinatorPluginPath(openCodeCliMajor())] }),
   })
   const started = await waitForOpenCodeServer(child, timeout)
-  const close = () => { killProcessTree(child, 'SIGTERM') }
+  const close = () => {
+    killProcessTree(child, 'SIGTERM')
+  }
   // A server outliving this process would hold the port and its sessions.
   const onExit = () => close()
   process.once('exit', onExit)
@@ -231,7 +222,11 @@ async function startManagedServer(): Promise<OpenCodeRuntime> {
     ...runtimeFor(started.url, generation, started.password, watchedFetch(idle)),
     server: {
       url: started.url,
-      close: () => { idle.cancel(); process.removeListener('exit', onExit); close() },
+      close: () => {
+        idle.cancel()
+        process.removeListener('exit', onExit)
+        close()
+      },
     },
   }
 }
@@ -258,7 +253,10 @@ function waitForOpenCodeServer(child: ChildProcess, timeoutMs: number): Promise<
       killProcessTree(child, 'SIGTERM')
       reject(error)
     }
-    const timer = setTimeout(() => fail(new Error(`Timeout waiting for OpenCode to start after ${timeoutMs}ms${output.trim() ? `\nServer output: ${output.trim()}` : ''}`)), timeoutMs)
+    const timer = setTimeout(
+      () => fail(new Error(`Timeout waiting for OpenCode to start after ${timeoutMs}ms${output.trim() ? `\nServer output: ${output.trim()}` : ''}`)),
+      timeoutMs,
+    )
     let passwordGrace: ReturnType<typeof setTimeout> = setTimeout(() => {}, 0)
     const read = (chunk: Buffer) => {
       output += chunk.toString()
@@ -271,12 +269,15 @@ function waitForOpenCodeServer(child: ChildProcess, timeoutMs: number): Promise<
       if (url && password) finish()
       // 2.x prints the password right after the url; 1.x never does, so a short
       // grace period after the url is what tells the two apart.
-      else if (url) { clearTimeout(passwordGrace); passwordGrace = setTimeout(finish, 250) }
+      else if (url) {
+        clearTimeout(passwordGrace)
+        passwordGrace = setTimeout(finish, 250)
+      }
     }
     child.stdout?.on('data', read)
     child.stderr?.on('data', read)
-    child.on('error', error => fail(error instanceof Error ? error : new Error(String(error))))
-    child.on('exit', code => fail(new Error(`OpenCode server exited with code ${code}${output.trim() ? `\nServer output: ${output.trim()}` : ''}`)))
+    child.on('error', (error) => fail(error instanceof Error ? error : new Error(String(error))))
+    child.on('exit', (code) => fail(new Error(`OpenCode server exited with code ${code}${output.trim() ? `\nServer output: ${output.trim()}` : ''}`)))
   })
 }
 

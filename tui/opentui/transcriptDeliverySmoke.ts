@@ -10,22 +10,28 @@ import { restoreDeliveredPrefix } from './transcriptDelivery'
 
 const session = { provider: 'codex' as const, sessionId: 'delivery-smoke' }
 const makeMessage = (i: number): SessionMessage => ({
-  uuid: `delivery-${i}`, session_id: session.sessionId,
-  type: i % 2 ? 'assistant' : 'user', parent_tool_use_id: null,
+  uuid: `delivery-${i}`,
+  session_id: session.sessionId,
+  type: i % 2 ? 'assistant' : 'user',
+  parent_tool_use_id: null,
   message: { role: i % 2 ? 'assistant' : 'user', content: `Message ${i}: ${'representative content '.repeat(24)}` },
 })
 let raw = Array.from({ length: 10000 }, (_, i) => makeMessage(i))
 const instanceSources = new Map<string, SessionMessage[]>()
 let holdNextSource = false
 /** The worker asks for a transcript's revision before it reads one. */
-const sourceHeld = async () => { for (let i = 0; i < 50 && !sourceGate.release; i++) await new Promise(resolve => setTimeout(resolve, 0)) }
+const sourceHeld = async () => {
+  for (let i = 0; i < 50 && !sourceGate.release; i++) await new Promise((resolve) => setTimeout(resolve, 0))
+}
 const sourceGate: { release?: () => void } = {}
 mock.module('../../lib/tui/reads', () => ({
   readTuiSessionDetailSource: async (target: { providerInstanceId?: string }) => {
     const result = { info: null, rawMessages: structuredClone(instanceSources.get(target.providerInstanceId ?? '') ?? raw) }
     if (!holdNextSource) return result
     holdNextSource = false
-    return new Promise<typeof result>((resolve) => { sourceGate.release = () => resolve(result) })
+    return new Promise<typeof result>((resolve) => {
+      sourceGate.release = () => resolve(result)
+    })
   },
   readTuiTranscriptRevision: async () => null,
   readTuiSessionInfo: async () => null,
@@ -42,7 +48,17 @@ mock.module('../../lib/tui/reads', () => ({
 
 // Exercise the real worker handler and client together, including actual clone
 // semantics, without provider SDKs or a user's session data.
-type Wire = { id: number; suffixOnly?: boolean; rawMessages?: unknown[]; threadedMessages?: unknown[]; transcriptCards?: unknown[]; previousDeliveryToken?: number; previousFormatToken?: number; densityCards?: unknown[]; cardsPatch?: unknown[] }
+type Wire = {
+  id: number
+  suffixOnly?: boolean
+  rawMessages?: unknown[]
+  threadedMessages?: unknown[]
+  transcriptCards?: unknown[]
+  previousDeliveryToken?: number
+  previousFormatToken?: number
+  densityCards?: unknown[]
+  cardsPatch?: unknown[]
+}
 let latestWire: Wire = { id: 0 }
 let stripRequestToken = false
 let stripFormatToken = false
@@ -77,7 +93,8 @@ class LocalWorker {
   terminate() {}
 }
 Object.assign(globalThis, { Worker: LocalWorker })
-const { retainTranscriptSession, readAndBuildTranscriptAsync, readTranscriptRange, formatTranscriptCardsAsync, getTranscriptCardsSync } = await import('./threadingWorkerClient')
+const { retainTranscriptSession, readAndBuildTranscriptAsync, readTranscriptRange, formatTranscriptCardsAsync, getTranscriptCardsSync } =
+  await import('./threadingWorkerClient')
 const read = (density: 'balanced' | 'dense' = 'balanced', showToolCalls = true) => readAndBuildTranscriptAsync(session, density, showToolCalls)
 // This fixture exceeds the warm cache budget. Match a visible reader so
 // the idle and suffix checks have a live baseline on both sides.
@@ -86,8 +103,10 @@ const initial = await read()
 assert.equal(latestWire.suffixOnly, false)
 // The worker's copy is whole; this one has its older pages packed away, and is counted as what it is.
 const workerBytes = (latestWire as { estimatedRetainedBytes?: number }).estimatedRetainedBytes!
-assert.ok(initial.estimatedRetainedBytes! > 0 && initial.estimatedRetainedBytes! < workerBytes * 0.75,
-  `the renderer counted ${initial.estimatedRetainedBytes} bytes for a paged transcript, the worker's own ${workerBytes}`)
+assert.ok(
+  initial.estimatedRetainedBytes! > 0 && initial.estimatedRetainedBytes! < workerBytes * 0.75,
+  `the renderer counted ${initial.estimatedRetainedBytes} bytes for a paged transcript, the worker's own ${workerBytes}`,
+)
 assert.deepEqual(initial.transcriptCards, formatTranscriptCards(buildThreadedMessages(raw)))
 const idle = await read()
 assert.equal(idle.rawMessages, initial.rawMessages)
@@ -101,7 +120,13 @@ assert.equal(appended.transcriptCards[0], initial.transcriptCards[0])
 assert.deepEqual(Array.from(appended.rawMessages), raw)
 assert.deepEqual(appended.transcriptCards, formatTranscriptCards(buildThreadedMessages(raw)))
 const suffixWire = latestWire
-const fullWire = { ...suffixWire, suffixOnly: false, rawMessages: appended.rawMessages, threadedMessages: appended.threadedMessages, transcriptCards: appended.transcriptCards }
+const fullWire = {
+  ...suffixWire,
+  suffixOnly: false,
+  rawMessages: appended.rawMessages,
+  threadedMessages: appended.threadedMessages,
+  transcriptCards: appended.transcriptCards,
+}
 function cloneMedian(value: unknown): number {
   const times: number[] = []
   for (let i = 0; i < 15; i++) {
@@ -145,7 +170,7 @@ assert.equal(latestWire.rawMessages?.length, 0)
 assert.equal(latestWire.threadedMessages?.length, 0)
 assert.deepEqual(Array.from(truncated.rawMessages), raw)
 assert.deepEqual(truncated.transcriptCards, formatTranscriptCards(buildThreadedMessages(raw)))
-raw = raw.map((msg, i) => i === 12 ? { ...msg, message: { role: 'user' as const, content: 'mutated earlier message' } } : msg)
+raw = raw.map((msg, i) => (i === 12 ? { ...msg, message: { role: 'user' as const, content: 'mutated earlier message' } } : msg))
 const mutated = await read()
 assert.deepEqual(Array.from(mutated.rawMessages), raw)
 assert.deepEqual(mutated.transcriptCards, formatTranscriptCards(buildThreadedMessages(raw)))
@@ -179,8 +204,7 @@ assert.equal(requestsPosted, 2, 'both reads are answered')
 // Racing the first, it carried a baseline the worker had already superseded and
 // came back with complete arrays; queued behind it, it captures the baseline the
 // first established and finds nothing left to send.
-assert.equal((latestWire as { unchanged?: boolean }).unchanged, true,
-  'a serialized second read captures a fresh baseline and ships nothing at all')
+assert.equal((latestWire as { unchanged?: boolean }).unchanged, true, 'a serialized second read captures a fresh baseline and ships nothing at all')
 for (const result of overlapped) {
   assert.deepEqual(Array.from(result.rawMessages), raw)
   assert.deepEqual(result.transcriptCards, formatTranscriptCards(buildThreadedMessages(raw)))
@@ -227,11 +251,17 @@ raw = [makeMessage(30000)]
 const restarted = await read()
 assert.deepEqual(Array.from(restarted.rawMessages), raw)
 const toolStart = raw.length
-raw = [...raw, {
-  ...makeMessage(30001), message: { role: 'assistant', content: [{ type: 'tool_use', id: 'late', name: 'Bash', input: { command: 'build' } }] },
-}, {
-  ...makeMessage(30002), message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: 'late', content: 'late output\n'.repeat(150) }] },
-}]
+raw = [
+  ...raw,
+  {
+    ...makeMessage(30001),
+    message: { role: 'assistant', content: [{ type: 'tool_use', id: 'late', name: 'Bash', input: { command: 'build' } }] },
+  },
+  {
+    ...makeMessage(30002),
+    message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: 'late', content: 'late output\n'.repeat(150) }] },
+  },
+]
 const withTool = await read()
 assert.equal(latestWire.suffixOnly, true)
 assert.ok(Object.getOwnPropertyDescriptor(withTool.transcriptCards[toolStart]!, 'expandedLines')?.get)
@@ -248,8 +278,7 @@ const gridRead = () => readAndBuildTranscriptAsync(mainPane, 'balanced', true)
 raw = initial.rawMessages
 const gridSnapshot = await gridRead()
 raw = [makeMessage(1)]
-await readTranscriptRange({ session: { ...session, sessionId: 'grid-other' }, revision: 1,
-  generation: 0, density: 'balanced', showToolCalls: true, count: 8 })
+await readTranscriptRange({ session: { ...session, sessionId: 'grid-other' }, revision: 1, generation: 0, density: 'balanced', showToolCalls: true, count: 8 })
 raw = initial.rawMessages
 assert.equal((await gridRead()).transcriptCards, gridSnapshot.transcriptCards)
 assert.equal('rawMessages' in latestWire, false)
@@ -259,11 +288,9 @@ closeMain()
 
 // Force each small session out of the worker while its renderer lease
 // remains open. Even a same-length edit away from the tail must invalidate.
-const coldSessions = ['unchanged', 'edit', 'density', 'token', 'parser', 'pressure'].map(name =>
-  ({ ...session, sessionId: 'cold-' + name }))
-const releases = coldSessions.map(target => retainTranscriptSession(target))
-const poll = (index: number, density: 'balanced' | 'dense' = 'balanced') =>
-  readAndBuildTranscriptAsync(coldSessions[index]!, density, true)
+const coldSessions = ['unchanged', 'edit', 'density', 'token', 'parser', 'pressure'].map((name) => ({ ...session, sessionId: 'cold-' + name }))
+const releases = coldSessions.map((target) => retainTranscriptSession(target))
+const poll = (index: number, density: 'balanced' | 'dense' = 'balanced') => readAndBuildTranscriptAsync(coldSessions[index]!, density, true)
 raw = [makeMessage(1), makeMessage(2), makeMessage(3)]
 const small = raw
 const snapshots = []
@@ -331,7 +358,8 @@ assert.equal(retainedA.transcriptCards, newestA.transcriptCards)
 const formatSession = { provider: 'codex' as const, sessionId: 'format-density-delivery' }
 const formatRaw = Array.from({ length: 30 }, (_, i) => makeMessage(i))
 const formatThreaded = buildThreadedMessages(formatRaw)
-const format = (threaded = [...formatThreaded], density: 'balanced' | 'dense' | 'comfortable' = 'balanced', showTools = true) => formatTranscriptCardsAsync(formatSession, threaded, density, showTools)
+const format = (threaded = [...formatThreaded], density: 'balanced' | 'dense' | 'comfortable' = 'balanced', showTools = true) =>
+  formatTranscriptCardsAsync(formatSession, threaded, density, showTools)
 const balancedCards = await format()
 const denseCards = await format(undefined, 'dense')
 assert.ok(latestWire.densityCards)
@@ -360,7 +388,8 @@ assert.deepEqual(staleCards, formatTranscriptCards(formatThreaded, 'dense'))
 // Evict just the worker's alternate baseline while client still owns it.
 const evictedSession = { provider: 'codex' as const, sessionId: 'evicted-density' }
 await formatTranscriptCardsAsync(evictedSession, formatThreaded, 'balanced', true)
-for (let i = 0; i < 7; i++) await formatTranscriptCardsAsync({ provider: 'codex', sessionId: `density-evict-${i}` }, formatThreaded.slice(0, 2), 'balanced', true)
+for (let i = 0; i < 7; i++)
+  await formatTranscriptCardsAsync({ provider: 'codex', sessionId: `density-evict-${i}` }, formatThreaded.slice(0, 2), 'balanced', true)
 requestsPosted = 0
 const recoveredCards = await formatTranscriptCardsAsync(evictedSession, [...formatThreaded], 'comfortable', true)
 assert.equal(requestsPosted, 2)
@@ -377,9 +406,9 @@ const newerFormat = format(newerThreaded)
 for (let i = 0; i < 10; i++) await Promise.resolve()
 assert.equal(responses.length, 2)
 deferResponses = false
-receiver!((responses.pop())!)
+receiver!(responses.pop()!)
 const newerResult = await newerFormat
-receiver!((responses.pop())!)
+receiver!(responses.pop()!)
 const olderResult = await olderFormat
 assert.deepEqual(olderResult, formatTranscriptCards(olderThreaded))
 assert.deepEqual(newerResult, formatTranscriptCards(newerThreaded))
@@ -403,20 +432,48 @@ assert.equal(getTranscriptCardsSync(session, newerThreaded, 'balanced', true), f
 const contextualSession = { provider: 'codex' as const, sessionId: 'density-context-refresh' }
 const contextualRaw: SessionMessage[] = formatRaw.map((message, i) => ({ ...message, timestamp: new Date(Date.UTC(2026, 0, 1) + i * 1000).toISOString() }))
 contextualRaw.push(
-  { ...makeMessage(70000), type: 'assistant', message: { role: 'assistant', content: [{ type: 'tool_use', id: 'context-task-list', name: 'TaskList', input: {} }] } },
-  { ...makeMessage(70001), type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: 'context-task-list', content: '{"tasks":[{"id":"1","subject":"Check context","status":"in_progress"}]}' }] } },
+  {
+    ...makeMessage(70000),
+    type: 'assistant',
+    message: { role: 'assistant', content: [{ type: 'tool_use', id: 'context-task-list', name: 'TaskList', input: {} }] },
+  },
+  {
+    ...makeMessage(70001),
+    type: 'user',
+    message: {
+      role: 'user',
+      content: [{ type: 'tool_result', tool_use_id: 'context-task-list', content: '{"tasks":[{"id":"1","subject":"Check context","status":"in_progress"}]}' }],
+    },
+  },
 )
 await formatTranscriptCardsAsync(contextualSession, buildThreadedMessages(contextualRaw), 'balanced', true)
-const updatedRaw: SessionMessage[] = contextualRaw.map((message, i) => i === 1 ? { ...message, timestamp: new Date(Date.UTC(2026, 0, 1) + 4000).toISOString() } : message)
+const updatedRaw: SessionMessage[] = contextualRaw.map((message, i) =>
+  i === 1 ? { ...message, timestamp: new Date(Date.UTC(2026, 0, 1) + 4000).toISOString() } : message,
+)
 updatedRaw.push(
-  { ...makeMessage(70002), type: 'assistant', message: { role: 'assistant', content: [{ type: 'tool_use', id: 'context-task-update', name: 'TaskUpdate', input: { taskId: '1', activeForm: 'Checking new context' } }] } },
-  { ...makeMessage(70003), type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: 'context-task-update', content: '{"success":true,"taskId":"1","updatedFields":["activeForm"]}' }] } },
+  {
+    ...makeMessage(70002),
+    type: 'assistant',
+    message: {
+      role: 'assistant',
+      content: [{ type: 'tool_use', id: 'context-task-update', name: 'TaskUpdate', input: { taskId: '1', activeForm: 'Checking new context' } }],
+    },
+  },
+  {
+    ...makeMessage(70003),
+    type: 'user',
+    message: {
+      role: 'user',
+      content: [{ type: 'tool_result', tool_use_id: 'context-task-update', content: '{"success":true,"taskId":"1","updatedFields":["activeForm"]}' }],
+    },
+  },
 )
 const updatedThreaded = buildThreadedMessages(updatedRaw)
-for (const showTools of [true, false]) for (const density of ['dense', 'comfortable', 'balanced'] as const) {
-  const cards = await formatTranscriptCardsAsync(contextualSession, [...updatedThreaded], density, showTools)
-  assert.deepEqual(cards, formatTranscriptCards(showTools ? updatedThreaded : stripToolCallBlocks(updatedThreaded), density))
-}
+for (const showTools of [true, false])
+  for (const density of ['dense', 'comfortable', 'balanced'] as const) {
+    const cards = await formatTranscriptCardsAsync(contextualSession, [...updatedThreaded], density, showTools)
+    assert.deepEqual(cards, formatTranscriptCards(showTools ? updatedThreaded : stripToolCallBlocks(updatedThreaded), density))
+  }
 
 // Sparse responses require the exact captured token and valid shared indices.
 for (const corrupt of ['token', 'index'] as const) {
@@ -436,10 +493,15 @@ for (const corrupt of ['token', 'index'] as const) {
   // request from the old token, recover full input, and restore exact output.
   assert.deepEqual(await formatTranscriptCardsAsync(corruptSession, [...formatThreaded], 'dense', true), formatTranscriptCards(formatThreaded, 'dense'))
 }
-for (const instance of ['work', 'personal']) instanceSources.set(instance, [{
-  ...makeMessage(0), provider: 'codex', providerInstanceId: instance,
-  message: { role: 'user', content: `Only ${instance} owns this transcript` },
-}])
+for (const instance of ['work', 'personal'])
+  instanceSources.set(instance, [
+    {
+      ...makeMessage(0),
+      provider: 'codex',
+      providerInstanceId: instance,
+      message: { role: 'user', content: `Only ${instance} owns this transcript` },
+    },
+  ])
 const work = { ...session, providerInstanceId: 'work' }
 const personal = { ...session, providerInstanceId: 'personal' }
 const workDetail = await readAndBuildTranscriptAsync(work, 'balanced', true)

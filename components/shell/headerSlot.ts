@@ -14,7 +14,9 @@ export type HeaderSlotName = 'tools' | 'status' | 'composer-status' | 'corner'
 const slots: Record<HeaderSlotName, HTMLElement[]> = { tools: [], status: [], 'composer-status': [], corner: [] }
 const listeners = new Set<() => void>()
 
-const changed = () => { for (const listener of listeners) listener() }
+const changed = () => {
+  for (const listener of listeners) listener()
+}
 
 /** A ref callback; React 19 runs the returned cleanup when that element leaves. */
 function offer(name: HeaderSlotName) {
@@ -22,7 +24,10 @@ function offer(name: HeaderSlotName) {
     if (!element) return
     slots[name] = [...slots[name], element]
     changed()
-    return () => { slots[name] = slots[name].filter(other => other !== element); changed() }
+    return () => {
+      slots[name] = slots[name].filter((other) => other !== element)
+      changed()
+    }
   }
 }
 
@@ -32,8 +37,17 @@ export const setHeaderStatusSlot = offer('status')
 export const setComposerStatusSlot = offer('composer-status')
 export const setCornerSlot = offer('corner')
 
-const subscribe = (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener) } }
+const subscribe = (listener: () => void) => {
+  listeners.add(listener)
+  return () => {
+    listeners.delete(listener)
+  }
+}
 
 export function useHeaderSlot(name: HeaderSlotName): HTMLElement | null {
-  return useSyncExternalStore(subscribe, () => slots[name].at(-1) ?? null, () => null)
+  return useSyncExternalStore(
+    subscribe,
+    () => slots[name].at(-1) ?? null,
+    () => null,
+  )
 }

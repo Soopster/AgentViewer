@@ -14,17 +14,37 @@ export class TranscriptPageStore {
   private free: Extent[] = []
   private end = 0
   private closed = false
-  private constructor(private readonly file: number, private readonly discard: () => void) {}
+  private constructor(
+    private readonly file: number,
+    private readonly discard: () => void,
+  ) {}
 
   static open() {
     const folder = mkdtempSync(path.join(tmpdir(), 'brumby-pages-'))
     const remove = () => rmSync(folder, { recursive: true, force: true })
     let file: number
-    try { file = openSync(path.join(folder, 'pages'), 'wx+', 0o600) } catch (error) { remove(); throw error }
+    try {
+      file = openSync(path.join(folder, 'pages'), 'wx+', 0o600)
+    } catch (error) {
+      remove()
+      throw error
+    }
     // Windows keeps the name of a file that is open.
-    if (process.platform !== 'win32') { remove(); return new TranscriptPageStore(file, () => {}) }
-    const store = new TranscriptPageStore(file, () => { process.off('exit', leave); remove() })
-    const leave = () => { try { store.close() } catch { /* The system clears its temporary files. */ } }
+    if (process.platform !== 'win32') {
+      remove()
+      return new TranscriptPageStore(file, () => {})
+    }
+    const store = new TranscriptPageStore(file, () => {
+      process.off('exit', leave)
+      remove()
+    })
+    const leave = () => {
+      try {
+        store.close()
+      } catch {
+        /* The system clears its temporary files. */
+      }
+    }
     process.once('exit', leave)
     return store
   }
@@ -35,7 +55,10 @@ export class TranscriptPageStore {
     const extent = this.allocate(bytes.byteLength)
     try {
       for (let done = 0; done < bytes.byteLength;) done += writeSync(this.file, bytes, done, bytes.byteLength - done, extent.at + done)
-    } catch (error) { this.reclaim(extent); throw error }
+    } catch (error) {
+      this.reclaim(extent)
+      throw error
+    }
     parts.set(part, extent)
     this.docs.set(doc, parts)
   }
@@ -65,8 +88,11 @@ export class TranscriptPageStore {
   }
 
   private allocate(size: number): Extent {
-    const index = this.free.findIndex(gap => gap.size >= size)
-    if (index < 0) { this.end += size; return { at: this.end - size, size } }
+    const index = this.free.findIndex((gap) => gap.size >= size)
+    if (index < 0) {
+      this.end += size
+      return { at: this.end - size, size }
+    }
     const gap = this.free[index]!
     if (gap.size === size) this.free.splice(index, 1)
     else this.free[index] = { at: gap.at + size, size: gap.size - size }
@@ -75,7 +101,7 @@ export class TranscriptPageStore {
 
   private reclaim({ at, size }: Extent) {
     if (!size) return
-    let index = this.free.findIndex(gap => gap.at > at)
+    let index = this.free.findIndex((gap) => gap.at > at)
     if (index < 0) index = this.free.length
     const before = this.free[index - 1]
     const after = this.free[index]

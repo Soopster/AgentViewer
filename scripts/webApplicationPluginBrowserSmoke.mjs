@@ -11,36 +11,59 @@ const directory = await mkdtemp(path.join(tmpdir(), 'web-application-plugin-'))
 let browser, server
 try {
   const bundle = path.join(directory, 'fixture.js')
-  await build({ entryPoints: ['scripts/webApplicationPluginBrowserFixture.tsx'], bundle: true, platform: 'browser', jsx: 'automatic', outfile: bundle, logLevel: 'silent',
-    plugins: [{ name: 'isolate-alert-view', setup(build) {
-      build.onLoad({ filter: /components\/shell\/pluginViews\.ts$/ }, () => ({ resolveDir: process.cwd(), loader: 'ts', contents: `
+  await build({
+    entryPoints: ['scripts/webApplicationPluginBrowserFixture.tsx'],
+    bundle: true,
+    platform: 'browser',
+    jsx: 'automatic',
+    outfile: bundle,
+    logLevel: 'silent',
+    plugins: [
+      {
+        name: 'isolate-alert-view',
+        setup(build) {
+          build.onLoad({ filter: /components\/shell\/pluginViews\.ts$/ }, () => ({
+            resolveDir: process.cwd(),
+            loader: 'ts',
+            contents: `
         import { createPluginViewRegistry } from './lib/plugins/activation'
         import { manifest } from './plugins/session-alerts/manifest'
         globalThis.__alertViewLoads = 0
         export const webPluginViews = createPluginViewRegistry('web', {
           'session-alerts': async () => { globalThis.__alertViewLoads++; return (await import('./plugins/session-alerts/web')).module }
         }, ['session-navigation'], [manifest])`,
-      }))
-    } }],
+          }))
+        },
+      },
+    ],
   })
   const script = await readFile(bundle)
   server = createServer((request, response) => {
     response.setHeader('Content-Type', request.url === '/fixture.js' ? 'text/javascript' : 'text/html')
     response.end(request.url === '/fixture.js' ? script : '<!doctype html><div id="root"></div><script src="/fixture.js"></script>')
   })
-  await new Promise((resolve, reject) => { server.once('error', reject); server.listen(0, '127.0.0.1', resolve) })
+  await new Promise((resolve, reject) => {
+    server.once('error', reject)
+    server.listen(0, '127.0.0.1', resolve)
+  })
   const chrome = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
   browser = await chromium.launch({ headless: true, executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE ?? (existsSync(chrome) ? chrome : undefined) })
   const page = await browser.newPage()
   const errors = []
-  page.on('pageerror', error => errors.push(error.message))
+  page.on('pageerror', (error) => errors.push(error.message))
   await page.addInitScript(() => {
     globalThis.__permissionRequests = 0
     globalThis.__desktop = []
     window.Notification = class {
       static permission = 'default'
-      static async requestPermission() { globalThis.__permissionRequests++; this.permission = 'granted'; return 'granted' }
-      constructor(title, options) { globalThis.__desktop.push({ title, body: options.body }) }
+      static async requestPermission() {
+        globalThis.__permissionRequests++
+        this.permission = 'granted'
+        return 'granted'
+      }
+      constructor(title, options) {
+        globalThis.__desktop.push({ title, body: options.body })
+      }
     }
     document.hasFocus = () => true
     window.EventSource = undefined // Exercise the shared JSON fallback.
@@ -48,7 +71,10 @@ try {
   let requests = 0
   let activity = { running: [], waiting: [], attention: [] }
   await page.route('**/api/sessions/*/running', () => assert.fail('the transcript must use the shared registry'))
-  await page.route('**/api/sessions/running', route => { requests++; return route.fulfill({ json: activity }) })
+  await page.route('**/api/sessions/running', (route) => {
+    requests++
+    return route.fulfill({ json: activity })
+  })
   await page.clock.install()
   const initialRead = page.waitForResponse('**/api/sessions/running')
   await page.goto(`http://127.0.0.1:${server.address().port}`)
@@ -63,7 +89,19 @@ try {
   }
   await page.clock.runFor(100)
   assert.equal(requests, 1, 'activity consumers share the initial registry request')
-  activity = { running: [{ sessionId: 'same', provider: 'claude', providerInstanceId: 'work', pendingPrompts: [], pendingPermissions: [{ type: 'claude_permission', event: { type: 'permission.requested', data: { requestId: 'work-approval', toolName: 'Read' } } }] }], waiting: [], attention: [] }
+  activity = {
+    running: [
+      {
+        sessionId: 'same',
+        provider: 'claude',
+        providerInstanceId: 'work',
+        pendingPrompts: [],
+        pendingPermissions: [{ type: 'claude_permission', event: { type: 'permission.requested', data: { requestId: 'work-approval', toolName: 'Read' } } }],
+      },
+    ],
+    waiting: [],
+    attention: [],
+  }
   await poll(5100)
   await page.getByRole('status').filter({ hasText: 'Work needs you' }).waitFor()
   assert.equal(await page.getByTestId('reattach').textContent(), 'claude@personal:same/idle/')
@@ -91,7 +129,11 @@ try {
     Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true })
     document.dispatchEvent(new Event('visibilitychange'))
   })
-  activity = { running: [{ sessionId: 'same', provider: 'claude', providerInstanceId: 'work', pendingPrompts: [], pendingPermissions: [] }], waiting: [], attention: [] }
+  activity = {
+    running: [{ sessionId: 'same', provider: 'claude', providerInstanceId: 'work', pendingPrompts: [], pendingPermissions: [] }],
+    waiting: [],
+    attention: [],
+  }
   await poll(10_100)
   await poll(10_100)
   await poll(10_100)
@@ -101,9 +143,11 @@ try {
   assert.equal(await page.getByTestId('reattach').textContent(), 'claude@work:same/idle/')
   assert.match((await page.evaluate(() => globalThis.__desktop[0])).body, /Work finished/)
   assert.deepEqual(errors, [])
-  console.log('Web application plugin: PASS (view-independent delivery, configured accounts, disable/re-enable, explicit permission and background long-turn notification)')
+  console.log(
+    'Web application plugin: PASS (view-independent delivery, configured accounts, disable/re-enable, explicit permission and background long-turn notification)',
+  )
 } finally {
   await browser?.close()
-  if (server) await new Promise(resolve => server.close(resolve))
+  if (server) await new Promise((resolve) => server.close(resolve))
   await rm(directory, { recursive: true, force: true })
 }

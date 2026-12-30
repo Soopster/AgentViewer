@@ -54,9 +54,7 @@ export type OptionsEffectContext = {
 }
 
 export function runOptionsEffect(ctx: OptionsEffectContext) {
-  const {
-    renderer, tabSelectRef, runningTabKeys, tabOptions, tabWidth, activity = 'spinner', truncate = 'end',
-  } = ctx
+  const { renderer, tabSelectRef, runningTabKeys, tabOptions, tabWidth, activity = 'spinner', truncate = 'end' } = ctx
   const instance = tabSelectRef.current
   if (!instance) return undefined
   if (runningTabKeys.size === 0 || activity === 'off') {
@@ -67,17 +65,19 @@ export function runOptionsEffect(ctx: OptionsEffectContext) {
   }
   // Either way the names are set once: a spinner turns its own cell (tabSpinner.ts).
   const mark = activity === 'dot' ? '●' : TAB_SPINNER_MARK
-  instance.setOptions(tabOptions.map((option) => (
-    option.value != null && runningTabKeys.has(option.value as string)
-      ? { ...option, name: tabStripActivity(option.name, tabWidth, mark, truncate) }
-      : option
-  )))
+  instance.setOptions(
+    tabOptions.map((option) =>
+      option.value != null && runningTabKeys.has(option.value as string)
+        ? { ...option, name: tabStripActivity(option.name, tabWidth, mark, truncate) }
+        : option,
+    ),
+  )
   return activity === 'dot' ? undefined : startTabSpinner(renderer, instance, runningTabKeys, TAB_SPINNER_FRAMES)
 }
 
 export type TranscriptScrollSyncEffectContext = {
   transcriptCards: TuiTranscriptCard[]
-  previousTranscriptRef: React.RefObject<{ sessionKey: string | null; length: number; lastKey: string | null; }>
+  previousTranscriptRef: React.RefObject<{ sessionKey: string | null; length: number; lastKey: string | null }>
   committedSessionKey: string | null
   setTranscriptCursorKey: (action: string | null | ((previous: string | null) => string | null)) => void
   setPendingNewCount: React.Dispatch<React.SetStateAction<number>>
@@ -94,9 +94,19 @@ export type TranscriptScrollSyncEffectContext = {
 
 export function runTranscriptScrollSyncEffect(ctx: TranscriptScrollSyncEffectContext) {
   const {
-    transcriptCards, previousTranscriptRef, committedSessionKey, setTranscriptCursorKey,
-    setPendingNewCount, setUnreadBoundaryKey, restoredReaderState, transcriptIndexByKey,
-    visibleTranscriptCards, setFollowTail, setResumeMarkerKey, setComposerLiveTodos, followTail,
+    transcriptCards,
+    previousTranscriptRef,
+    committedSessionKey,
+    setTranscriptCursorKey,
+    setPendingNewCount,
+    setUnreadBoundaryKey,
+    restoredReaderState,
+    transcriptIndexByKey,
+    visibleTranscriptCards,
+    setFollowTail,
+    setResumeMarkerKey,
+    setComposerLiveTodos,
+    followTail,
     readCursorIndex,
   } = ctx
   const currentLength = transcriptCards.length
@@ -125,10 +135,10 @@ export function runTranscriptScrollSyncEffect(ctx: TranscriptScrollSyncEffectCon
       setResumeMarkerKey(restoredState.cursorKey)
     } else {
       setTranscriptCursorKey(visibleTranscriptCards[visibleTranscriptCards.length - 1].key)
-  setComposerLiveTodos(keepEmpty)
-  setFollowTail(true)
-  setPendingNewCount(0)
-  setUnreadBoundaryKey(null)
+      setComposerLiveTodos(keepEmpty)
+      setFollowTail(true)
+      setPendingNewCount(0)
+      setUnreadBoundaryKey(null)
       setResumeMarkerKey(null)
     }
     previousTranscriptRef.current = { sessionKey: committedSessionKey, length: currentLength, lastKey: currentLastKey }
@@ -146,12 +156,8 @@ export function runTranscriptScrollSyncEffect(ctx: TranscriptScrollSyncEffectCon
   // Detached readers need append accounting, but do not allocate a second
   // full key array. The scan is limited to this paused-reader path; the
   // common tail-following live stream above remains O(1).
-  const previousLastIndex = previous.lastKey
-    ? transcriptCards.findIndex((card) => card.key === previous.lastKey)
-    : -1
-  const appendedCount = previousLastIndex >= 0
-    ? currentLength - previousLastIndex - 1
-    : 0
+  const previousLastIndex = previous.lastKey ? transcriptCards.findIndex((card) => card.key === previous.lastKey) : -1
+  const appendedCount = previousLastIndex >= 0 ? currentLength - previousLastIndex - 1 : 0
 
   if (appendedCount > 0) {
     setPendingNewCount(appendedCount)
@@ -181,9 +187,7 @@ export type ExpansionResetEffectContext = {
 }
 
 export function runExpansionResetEffect(ctx: ExpansionResetEffectContext) {
-  const {
-    transcriptCards, setExpandedCardKeys, setCollapsedCardKeys,
-  } = ctx
+  const { transcriptCards, setExpandedCardKeys, setCollapsedCardKeys } = ctx
   // The common case has no overrides. Defer looking up keys until an
   // updater actually needs them, sharing the reader's immutable index.
   const allowed = createLazyTranscriptIndexLookup(transcriptCards)
@@ -223,17 +227,29 @@ export type TranscriptCursorEffectContext = {
 export type RestoredReaderState = { sessionKey: string | null; loaded: boolean; state: TuiSessionReaderState | null }
 export function runTranscriptCursorEffect(ctx: TranscriptCursorEffectContext) {
   const {
-    committedSessionKey, tabReaderPositionsRef, setTranscriptCursorKey, setExpandedCardKeys,
-    setCollapsedCardKeys, setFollowTail, setPendingNewCount, setUnreadBoundaryKey,
-    setResumeMarkerKey, setSearchMode, setScrollbackExpanded, setSearchQuery, setSearchMatchIndex,
-    restoredReaderStateRef, applyRestoredReaderState, workspaceId,
+    committedSessionKey,
+    tabReaderPositionsRef,
+    setTranscriptCursorKey,
+    setExpandedCardKeys,
+    setCollapsedCardKeys,
+    setFollowTail,
+    setPendingNewCount,
+    setUnreadBoundaryKey,
+    setResumeMarkerKey,
+    setSearchMode,
+    setScrollbackExpanded,
+    setSearchQuery,
+    setSearchMatchIndex,
+    restoredReaderStateRef,
+    applyRestoredReaderState,
+    workspaceId,
   } = ctx
   let cancelled = false
   const saved = committedSessionKey ? tabReaderPositionsRef.current.get(committedSessionKey) : undefined
 
   setTranscriptCursorKey(saved?.state.cursorKey ?? null)
-  setExpandedCardKeys((current) => sameKeys(current, saved?.state.expandedKeys) ? current : new Set(saved?.state.expandedKeys))
-  setCollapsedCardKeys((current) => sameKeys(current, saved?.state.collapsedKeys) ? current : new Set(saved?.state.collapsedKeys))
+  setExpandedCardKeys((current) => (sameKeys(current, saved?.state.expandedKeys) ? current : new Set(saved?.state.expandedKeys)))
+  setCollapsedCardKeys((current) => (sameKeys(current, saved?.state.collapsedKeys) ? current : new Set(saved?.state.collapsedKeys)))
   setFollowTail(saved?.state.followTail ?? true)
   setPendingNewCount(0)
   setUnreadBoundaryKey(null)
@@ -249,7 +265,9 @@ export function runTranscriptCursorEffect(ctx: TranscriptCursorEffectContext) {
   }
 
   if (saved) {
-    return () => { cancelled = true }
+    return () => {
+      cancelled = true
+    }
   }
 
   if (!committedSessionKey) {
@@ -264,8 +282,8 @@ export function runTranscriptCursorEffect(ctx: TranscriptCursorEffectContext) {
       if (cancelled) return
       restoredReaderStateRef.current = { sessionKey: committedSessionKey, loaded: true, state }
       if (state) {
-        setExpandedCardKeys((current) => sameKeys(current, state.expandedKeys) ? current : new Set(state.expandedKeys))
-        setCollapsedCardKeys((current) => sameKeys(current, state.collapsedKeys) ? current : new Set(state.collapsedKeys))
+        setExpandedCardKeys((current) => (sameKeys(current, state.expandedKeys) ? current : new Set(state.expandedKeys)))
+        setCollapsedCardKeys((current) => (sameKeys(current, state.collapsedKeys) ? current : new Set(state.collapsedKeys)))
         if (state.followTail === false) {
           setTranscriptCursorKey(state.cursorKey)
           setFollowTail(false)
@@ -298,8 +316,15 @@ export type DetailRefreshIntervalEffectContext = {
 
 export function runDetailRefreshIntervalEffect(ctx: DetailRefreshIntervalEffectContext) {
   const {
-    bootstrapped, selectedSessionTarget, selectedSession, providerSwitchRef, composerActiveRef,
-    composerDraftRef, searchModeRef, sessionSearchModeRef, refreshSelectedSessionDetail,
+    bootstrapped,
+    selectedSessionTarget,
+    selectedSession,
+    providerSwitchRef,
+    composerActiveRef,
+    composerDraftRef,
+    searchModeRef,
+    sessionSearchModeRef,
+    refreshSelectedSessionDetail,
   } = ctx
   if (!bootstrapped || !selectedSessionTarget || selectedSession?.isPending) return undefined
   let active = true
@@ -334,8 +359,13 @@ let settledBefore: string | null = null
 
 export function runOverlaySettleEffect(ctx: OverlaySettleEffectContext) {
   const {
-    bootstrapped, committedSessionKey, sidebarSessionEntriesRef, foregroundLoadInFlightRef,
-    pendingForegroundLoadRef, selectedSessionKeyRef, prefetchSessionDetail,
+    bootstrapped,
+    committedSessionKey,
+    sidebarSessionEntriesRef,
+    foregroundLoadInFlightRef,
+    pendingForegroundLoadRef,
+    selectedSessionKeyRef,
+    prefetchSessionDetail,
   } = ctx
   if (!bootstrapped || !committedSessionKey || !prefetchRadius()) return undefined
   let cancelled = false
@@ -346,7 +376,7 @@ export function runOverlaySettleEffect(ctx: OverlaySettleEffectContext) {
     const idx = sessionEntries.findIndex((session) => sessionKey(session) === committedSessionKey)
     if (idx < 0) return
     if (prefetchesNextOnly()) {
-      const next = sessionEntries[sessionEntries.findIndex(session => sessionKey(session) === cameFrom) > idx ? idx - 1 : idx + 1]
+      const next = sessionEntries[sessionEntries.findIndex((session) => sessionKey(session) === cameFrom) > idx ? idx - 1 : idx + 1]
       if (cancelled || !next || next.isPending || foregroundLoadInFlightRef.current || pendingForegroundLoadRef.current) return
       if (selectedSessionKeyRef.current === committedSessionKey) await prefetchSessionDetail(next)
       return
@@ -367,7 +397,12 @@ export function runOverlaySettleEffect(ctx: OverlaySettleEffectContext) {
       await prefetchSessionDetail(neighbor)
     }
   }
-  const timer = setTimeout(() => { void run() }, prefetchesNextOnly() ? NEXT_PREFETCH_DELAY_MS : NEIGHBOR_PREFETCH_DELAY_MS)
+  const timer = setTimeout(
+    () => {
+      void run()
+    },
+    prefetchesNextOnly() ? NEXT_PREFETCH_DELAY_MS : NEIGHBOR_PREFETCH_DELAY_MS,
+  )
   return () => {
     cancelled = true
     clearTimeout(timer)
@@ -381,7 +416,7 @@ export type SessionDetailLoadEffectContext = {
   setSessionDetail: React.Dispatch<React.SetStateAction<TuiSessionDetail | null>>
   setLoadingDetail: React.Dispatch<React.SetStateAction<boolean>>
   setError: React.Dispatch<React.SetStateAction<string | null>>
-  navSelectStartRef: React.RefObject<{ key: string; at: number; } | null>
+  navSelectStartRef: React.RefObject<{ key: string; at: number } | null>
   sessionsByKeyRef: React.RefObject<Map<string, Session>>
   loader: TranscriptSessionLoader
   densityRef: React.RefObject<TuiDensity>
@@ -397,10 +432,23 @@ export type SessionDetailLoadEffectContext = {
 
 export function runSessionDetailLoadEffect(ctx: SessionDetailLoadEffectContext) {
   const {
-    bootstrapped, selectedSessionTarget, selectedSession, setSessionDetail, setLoadingDetail,
-    setError, navSelectStartRef, sessionsByKeyRef, loader, densityRef, showToolCallsRef,
-    sessionDetailMtimeRef, sessionDetailCacheRef, awaitingPersistedTurnRef,
-    liveTranscriptBaselineRef, refreshSelectedSessionDetail, browsedSessionOpenedRef,
+    bootstrapped,
+    selectedSessionTarget,
+    selectedSession,
+    setSessionDetail,
+    setLoadingDetail,
+    setError,
+    navSelectStartRef,
+    sessionsByKeyRef,
+    loader,
+    densityRef,
+    showToolCallsRef,
+    sessionDetailMtimeRef,
+    sessionDetailCacheRef,
+    awaitingPersistedTurnRef,
+    liveTranscriptBaselineRef,
+    refreshSelectedSessionDetail,
+    browsedSessionOpenedRef,
   } = ctx
   if (!bootstrapped) return
   const alreadyOpened = browsedSessionOpenedRef.current
@@ -408,7 +456,7 @@ export function runSessionDetailLoadEffect(ctx: SessionDetailLoadEffectContext) 
   if (!selectedSessionTarget || (selectedSession?.isPending && !selectedSession.conversationId)) {
     setSessionDetail(null)
     setLoadingDetail(false)
-    setError((current) => current?.startsWith('Failed to load session detail') ? null : current)
+    setError((current) => (current?.startsWith('Failed to load session detail') ? null : current))
     return
   }
 
@@ -427,12 +475,13 @@ export function runSessionDetailLoadEffect(ctx: SessionDetailLoadEffectContext) 
   const recordedMtime = shared?.revision ?? sessionDetailMtimeRef.current.get(targetKey)
   // Mirrors refreshSelectedSessionDetail's cached-and-unchanged fast path: if
   // that branch will fire, this open does no work and deserves no wait.
-  const opensFromCache = (Boolean(shared) || sessionDetailCacheRef.current.has(targetKey))
-    && typeof targetLastModified === 'number'
-    && recordedMtime != null
-    && recordedMtime >= targetLastModified
-    && !awaitingPersistedTurnRef.current
-    && !liveTranscriptBaselineRef.current.has(targetKey)
+  const opensFromCache =
+    (Boolean(shared) || sessionDetailCacheRef.current.has(targetKey)) &&
+    typeof targetLastModified === 'number' &&
+    recordedMtime != null &&
+    recordedMtime >= targetLastModified &&
+    !awaitingPersistedTurnRef.current &&
+    !liveTranscriptBaselineRef.current.has(targetKey)
   const open = () => {
     noteTuiNavLatency('select-to-open', performance.now() - navStartedAt)
     void refreshSelectedSessionDetail(target, true)
@@ -452,7 +501,18 @@ export type RunningRegistryEffectContext = {
   setWaitingSessions: React.Dispatch<React.SetStateAction<WaitingSession[]>>
   setBrumbyAttentionNotes: React.Dispatch<React.SetStateAction<BrumbyAttentionNote[]>>
   setLiveSubagents: React.Dispatch<React.SetStateAction<LiveSubagentSession[]>>
-  runningRegistryByKeyRef: React.RefObject<Map<string, { sessionId: string; provider: AgentProvider; providerInstanceId?: string; pendingPrompts: Record<string, unknown>[]; pendingPermissions: Record<string, unknown>[]; }>>
+  runningRegistryByKeyRef: React.RefObject<
+    Map<
+      string,
+      {
+        sessionId: string
+        provider: AgentProvider
+        providerInstanceId?: string
+        pendingPrompts: Record<string, unknown>[]
+        pendingPermissions: Record<string, unknown>[]
+      }
+    >
+  >
   composerAbortRef: React.MutableRefObject<AbortController | null>
   ownedTurnKeyRef: React.MutableRefObject<string | null>
   ownsComposerStream: (key: string) => boolean
@@ -469,10 +529,23 @@ export type RunningRegistryEffectContext = {
 
 export function runRunningRegistryEffect(ctx: RunningRegistryEffectContext) {
   const {
-    registryPollInFlightRef, setRunningRegistryReady, setWaitingSessions, setBrumbyAttentionNotes, setLiveSubagents,
-    runningRegistryByKeyRef, composerAbortRef, ownedTurnKeyRef, ownsComposerStream,
-    reattachMarksRef, markSessionRunning, clearSessionRunning, selectedSessionKeyRef,
-    recordAttentionTurnDone, setBackgroundPrompts, attentionNotifiedRef, notifyAttention,
+    registryPollInFlightRef,
+    setRunningRegistryReady,
+    setWaitingSessions,
+    setBrumbyAttentionNotes,
+    setLiveSubagents,
+    runningRegistryByKeyRef,
+    composerAbortRef,
+    ownedTurnKeyRef,
+    ownsComposerStream,
+    reattachMarksRef,
+    markSessionRunning,
+    clearSessionRunning,
+    selectedSessionKeyRef,
+    recordAttentionTurnDone,
+    setBackgroundPrompts,
+    attentionNotifiedRef,
+    notifyAttention,
     reconcileSelectedRunningRegistry,
   } = ctx
   const poll = async () => {
@@ -496,10 +569,7 @@ export function runRunningRegistryEffect(ctx: RunningRegistryEffectContext) {
     // An attached daemon from before this field sends none.
     const subagents = activity.subagents ?? []
     setLiveSubagents((prev) => (sameJson(prev, subagents) ? prev : subagents))
-    const runningByKey = new Map(entries.map((entry) => [
-      sessionKey(entry),
-      entry,
-    ]))
+    const runningByKey = new Map(entries.map((entry) => [sessionKey(entry), entry]))
     runningRegistryByKeyRef.current = runningByKey
     const ownedKey = composerAbortRef.current ? ownedTurnKeyRef.current : null
     const waitingKeys = new Set(activity.waiting.map((entry) => sessionKey(entry)))
@@ -530,12 +600,13 @@ export function runRunningRegistryEffect(ctx: RunningRegistryEffectContext) {
     const background: PendingPermission[] = []
     for (const [key, entry] of runningByKey) {
       if (ownsComposerStream(key) || key === selectedKey) continue
-      const permissionPayloads = entry.pendingPermissions.length > 0
-        ? entry.pendingPermissions
-        : entry.pendingPrompts.map((data) => ({
-            type: 'claude_permission',
-            event: { type: 'permission.requested', data },
-          }))
+      const permissionPayloads =
+        entry.pendingPermissions.length > 0
+          ? entry.pendingPermissions
+          : entry.pendingPrompts.map((data) => ({
+              type: 'claude_permission',
+              event: { type: 'permission.requested', data },
+            }))
       background.push(...extractPendingPermissions(permissionPayloads, entry))
     }
     setBackgroundPrompts((prev) => {
@@ -557,7 +628,12 @@ export function runRunningRegistryEffect(ctx: RunningRegistryEffectContext) {
   void poll()
   // Re-armed each tick, so a change of the view's live-turn check rate applies at the next one.
   let timer: ReturnType<typeof setTimeout>
-  const arm = () => { timer = setTimeout(() => { void poll(); arm() }, livePollMs()) }
+  const arm = () => {
+    timer = setTimeout(() => {
+      void poll()
+      arm()
+    }, livePollMs())
+  }
   arm()
   return () => clearTimeout(timer)
 }
@@ -569,9 +645,7 @@ export type ProviderSubagentSummariesEffectContext = {
 }
 
 export function runProviderSubagentSummariesEffect(ctx: ProviderSubagentSummariesEffectContext) {
-  const {
-    selectedSessionTarget, subagentSummariesReadRef, setProviderSubagentSummaries,
-  } = ctx
+  const { selectedSessionTarget, subagentSummariesReadRef, setProviderSubagentSummaries } = ctx
   const target = selectedSessionTarget
   if (!target) return
   const cacheKey = sessionKey(target)
@@ -597,11 +671,18 @@ export function runProviderSubagentSummariesEffect(ctx: ProviderSubagentSummarie
         for (const key of next.keys()) if (next.size > SUBAGENT_SUMMARY_CACHE_LIMIT && key !== cacheKey) next.delete(key)
         return next
       })
-    } catch { /* A provider can temporarily lose its connection. Retry live reads. */ }
-    finally {
-      if (live && !cancelled) timer = setTimeout(() => { void poll() }, 5000)
+    } catch {
+      /* A provider can temporarily lose its connection. Retry live reads. */
+    } finally {
+      if (live && !cancelled)
+        timer = setTimeout(() => {
+          void poll()
+        }, 5000)
     }
   }
   void poll()
-  return () => { cancelled = true; clearTimeout(timer) }
+  return () => {
+    cancelled = true
+    clearTimeout(timer)
+  }
 }

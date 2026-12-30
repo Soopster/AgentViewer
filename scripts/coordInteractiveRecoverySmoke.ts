@@ -26,7 +26,8 @@ if (!phase) {
       assert.equal(phase, 'crash', 'recovery must not create a second session')
       return { provider: 'codex', sessionId: 'persistent-reviewer', isPending: false }
     },
-    readViewSessionInfo: async (sessionId: string) => sessionId === 'persistent-reviewer' ? JSON.parse(readFileSync('native.json', 'utf8')) : { sessionId, provider: 'codex', cwd: process.cwd() },
+    readViewSessionInfo: async (sessionId: string) =>
+      sessionId === 'persistent-reviewer' ? JSON.parse(readFileSync('native.json', 'utf8')) : { sessionId, provider: 'codex', cwd: process.cwd() },
     readViewSessionRunning: () => ({ running: false, pendingPermissions: [], pendingPrompts: [] }),
     streamViewSessionTurn: async ({ sessionId }: { sessionId: string }) => {
       assert.equal(sessionId, 'persistent-reviewer')
@@ -37,7 +38,7 @@ if (!phase) {
   const coord = await import('../lib/agentCoordination')
   async function until(predicate: () => boolean) {
     const deadline = Date.now() + 5000
-    while (!predicate() && Date.now() < deadline) await new Promise(resolve => setTimeout(resolve, 10))
+    while (!predicate() && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 10))
     assert.ok(predicate())
   }
   if (phase === 'crash') {

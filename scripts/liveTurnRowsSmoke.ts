@@ -14,10 +14,13 @@ import type { AgentProvider, SessionMessage } from '../lib/types'
 type Fixture = { provider: AgentProvider; sessionId: string; frames: unknown[]; saved: SessionMessage[] }
 
 /** A saved row as a live one would be: reasoning is shown in its own channel while the turn runs. */
-const essence = (messages: ThreadedMessage[]) => messages.filter(message => message.role === 'assistant').flatMap(message => {
-  const blocks = message.blocks.filter(block => block.type !== 'thinking')
-  return blocks.length ? [{ uuid: message.uuid, blocks: JSON.parse(JSON.stringify(blocks)) as unknown }] : []
-})
+const essence = (messages: ThreadedMessage[]) =>
+  messages
+    .filter((message) => message.role === 'assistant')
+    .flatMap((message) => {
+      const blocks = message.blocks.filter((block) => block.type !== 'thinking')
+      return blocks.length ? [{ uuid: message.uuid, blocks: JSON.parse(JSON.stringify(blocks)) as unknown }] : []
+    })
 
 function replay(provider: AgentProvider, sessionId: string, frames: unknown[], each?: (rows: ThreadedMessage[], update: LiveTurnUpdate) => void) {
   const live = createLiveTurnRows(() => ({ sessionId, provider }))
@@ -37,13 +40,20 @@ for (const provider of ['opencode', 'copilot', 'pi'] as const) {
   let running = 0
   const rows = replay(provider, fixture.sessionId, fixture.frames, (now, update) => {
     // A row keeps its place: nothing already shown moves below something newer.
-    for (const [from, to] of update.renamed ? [[update.renamed.from, update.renamed.to]] : []) { const at = order.indexOf(from!); if (at >= 0) order[at] = to! }
+    for (const [from, to] of update.renamed ? [[update.renamed.from, update.renamed.to]] : []) {
+      const at = order.indexOf(from!)
+      if (at >= 0) order[at] = to!
+    }
     for (const { uuid } of now) if (!order.includes(uuid)) order.push(uuid)
-    const shown = now.map(message => message.uuid)
-    assert.deepEqual(shown, order.filter(uuid => shown.includes(uuid)), `${provider}: rows keep their order`)
-    const tools = now.flatMap(message => message.blocks.flatMap(block => block.type === 'tool_thread' ? [block] : []))
-    assert.equal(new Set(tools.map(tool => tool.toolUse.id)).size, tools.length, `${provider}: a tool is shown once`)
-    if (tools.some(tool => !tool.result)) running++
+    const shown = now.map((message) => message.uuid)
+    assert.deepEqual(
+      shown,
+      order.filter((uuid) => shown.includes(uuid)),
+      `${provider}: rows keep their order`,
+    )
+    const tools = now.flatMap((message) => message.blocks.flatMap((block) => (block.type === 'tool_thread' ? [block] : [])))
+    assert.equal(new Set(tools.map((tool) => tool.toolUse.id)).size, tools.length, `${provider}: a tool is shown once`)
+    if (tools.some((tool) => !tool.result)) running++
   })
   assert.ok(running > 0, `${provider}: a tool is shown while it runs`)
   assert.deepEqual(essence(rows), essence(buildThreadedMessages(fixture.saved)), `${provider}: live rows equal the saved rows`)
@@ -63,10 +73,16 @@ for (const provider of ['opencode', 'copilot', 'pi'] as const) {
     { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: 'Done' } },
     { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: '.' } },
   ]
-  const buffered = [...updates.map(update => ({ kind: 'session_update', update })), { kind: 'stop', stopReason: 'end_turn' }]
-    .map((message, index) => ({ index, receivedAt: 1_700_000_000_000 + index, message })) as unknown as AcpBufferedMessage[]
+  const buffered = [...updates.map((update) => ({ kind: 'session_update', update })), { kind: 'stop', stopReason: 'end_turn' }].map((message, index) => ({
+    index,
+    receivedAt: 1_700_000_000_000 + index,
+    message,
+  })) as unknown as AcpBufferedMessage[]
   const map = createAcpUpdateMapper('s', 'claude-acp')
-  const frames = buffered.flatMap(entry => { const mapped = map(entry); return mapped ? [{ type: 'acp_message', ...mapped }] : [] })
+  const frames = buffered.flatMap((entry) => {
+    const mapped = map(entry)
+    return mapped ? [{ type: 'acp_message', ...mapped }] : []
+  })
   const saved = buildThreadedMessages(mapAcpBufferedMessages('s', 'claude-acp', buffered))
   const live = essence(replay('claude-acp', 's', frames))
   assert.deepEqual(live, essence(saved), 'acp: live rows equal the saved rows')
@@ -90,7 +106,16 @@ for (const provider of ['opencode', 'copilot', 'pi'] as const) {
 }
 
 // OpenCode: the user's own message streams as parts too, and is not a reply.
-assert.equal(replay('opencode', 's', [{ type: 'opencode_event', messageRole: 'user', event: { type: 'message.part.updated', properties: { part: { id: 'p', messageID: 'm', type: 'text', text: 'hi' } } } }]).length, 0)
+assert.equal(
+  replay('opencode', 's', [
+    {
+      type: 'opencode_event',
+      messageRole: 'user',
+      event: { type: 'message.part.updated', properties: { part: { id: 'p', messageID: 'm', type: 'text', text: 'hi' } } },
+    },
+  ]).length,
+  0,
+)
 
 // A long argument is read a bounded number of times, and always in full at the end.
 {

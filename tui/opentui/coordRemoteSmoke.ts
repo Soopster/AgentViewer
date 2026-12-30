@@ -65,7 +65,14 @@ globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) =>
     return new Response(stream, { status: 200, headers: { 'Content-Type': 'text/event-stream' } })
   }
 
-  if (url.includes('/coordination')) return Response.json({ snapshot, interactive: { enabled: true, autoContinue: false, remainingTurns: 4, delivery: null }, recoveries: [], permissions: [], runningAgentIds: [] })
+  if (url.includes('/coordination'))
+    return Response.json({
+      snapshot,
+      interactive: { enabled: true, autoContinue: false, remainingTurns: 4, delivery: null },
+      recoveries: [],
+      permissions: [],
+      runningAgentIds: [],
+    })
 
   const payload = url.endsWith('/api/agent-protocol/runs?limit=7')
     ? { runs: [snapshot.run] }
@@ -123,7 +130,9 @@ try {
   await cleanupTuiProtocolRunWorktrees(snapshot.run.id, { force: true })
   await deleteTuiProtocolRun(snapshot.run.id)
   const pushedRunIds: Array<string | null> = []
-  const unsubscribe = subscribeTuiProtocolRunChanges((runId) => { pushedRunIds.push(runId) })
+  const unsubscribe = subscribeTuiProtocolRunChanges((runId) => {
+    pushedRunIds.push(runId)
+  })
   await new Promise((resolve) => setTimeout(resolve, 50))
   unsubscribe?.()
   if (JSON.stringify(pushedRunIds) !== JSON.stringify([null, snapshot.run.id])) {
@@ -155,15 +164,30 @@ try {
   if (!interactive.interactive.enabled) throw new Error('Interactive state did not return from daemon')
   const actions = ['enable', 'settings', 'reconcile', 'resume-agent', 'delegate', 'message', 'review-plan', 'decision', 'disable'] as const
   for (const action of actions) {
-    const request = { action, requestId: `stable-${action}`, detail: 'Fixture request', to: 'agent-1', cwd: smokeCwd, taskId: 'task-1', decisionId: 'choice-1', approved: true, inReplyTo: 'question-1' }
+    const request = {
+      action,
+      requestId: `stable-${action}`,
+      detail: 'Fixture request',
+      to: 'agent-1',
+      cwd: smokeCwd,
+      taskId: 'task-1',
+      decisionId: 'choice-1',
+      approved: true,
+      inReplyTo: 'question-1',
+    }
     await sendTuiSessionCoordination('session / remote', 'codex', request)
     await sendTuiSessionCoordination('session / remote', 'codex', request)
     const [first, retry] = requests.slice(-2)
     if (JSON.stringify(first) !== JSON.stringify(retry)) throw new Error('Interactive retry changed its request')
-    if (first?.method !== 'POST' || first.url !== 'https://daemon.example.test/api/sessions/session%20%2F%20remote/coordination'
-      || JSON.stringify(first.body) !== JSON.stringify({ provider: 'codex', ...request })) throw new Error('Interactive action left the remote session boundary')
+    if (
+      first?.method !== 'POST' ||
+      first.url !== 'https://daemon.example.test/api/sessions/session%20%2F%20remote/coordination' ||
+      JSON.stringify(first.body) !== JSON.stringify({ provider: 'codex', ...request })
+    )
+      throw new Error('Interactive action left the remote session boundary')
   }
-  if (requests[interactiveOffset]?.url !== 'https://daemon.example.test/api/sessions/session%20%2F%20remote/coordination?provider=codex') throw new Error('Interactive read lost its provider')
+  if (requests[interactiveOffset]?.url !== 'https://daemon.example.test/api/sessions/session%20%2F%20remote/coordination?provider=codex')
+    throw new Error('Interactive read lost its provider')
   if (existsSync(path.join(smokeCwd, '.brumby-data'))) {
     throw new Error('Attached Coordinator calls created local state instead of remaining daemon-owned')
   }

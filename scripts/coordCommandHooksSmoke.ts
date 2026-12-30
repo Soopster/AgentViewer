@@ -14,14 +14,14 @@ try {
   assert.equal(hooks.commandHooksFilePath(), path.join(home, 'hooks.json'))
   assert.deepEqual(await hooks.readCommandHooks(), [], 'no file means no hooks')
 
-  const parsed = hooks.parseCommandHooks({ commands: [
-    { run: ['a', 'b'] },
-    { run: 'rm -rf /' },
-    { run: [] },
-    { run: ['ok', 3] },
-    { run: ['c'], events: ['task.failed', 7], project: home },
-  ] })
-  assert.deepEqual(parsed, [{ run: ['a', 'b'] }, { run: ['c'], events: ['task.failed'], project: home }], 'a shell string or a non-string argument is not a command')
+  const parsed = hooks.parseCommandHooks({
+    commands: [{ run: ['a', 'b'] }, { run: 'rm -rf /' }, { run: [] }, { run: ['ok', 3] }, { run: ['c'], events: ['task.failed', 7], project: home }],
+  })
+  assert.deepEqual(
+    parsed,
+    [{ run: ['a', 'b'] }, { run: ['c'], events: ['task.failed'], project: home }],
+    'a shell string or a non-string argument is not a command',
+  )
 
   const payload = { kind: 'task.completed', runId: 'run-1', agentId: 'agent-1', taskId: 'task-1', summary: 'it\'s "done"; $(touch pwned)' }
   assert.equal(hooks.commandHookMatches({ run: ['x'] }, payload, home), true)
@@ -30,16 +30,24 @@ try {
 
   const out = path.join(home, 'out.json')
   const script = path.join(home, 'hook.mjs')
-  await writeFile(script, `import { writeFileSync } from 'node:fs'
+  await writeFile(
+    script,
+    `import { writeFileSync } from 'node:fs'
 let input = ''
 process.stdin.on('data', (chunk) => { input += chunk })
 process.stdin.on('end', () => writeFileSync(process.argv[2], JSON.stringify({ stdin: JSON.parse(input), event: process.env.BRUMBY_HOOK_EVENT, task: process.env.BRUMBY_HOOK_TASK_ID, cwd: process.cwd() })))
-`)
-  await writeFile(path.join(home, 'hooks.json'), JSON.stringify({ commands: [
-    { run: [process.execPath, script, out], events: ['task.completed'] },
-    { run: [process.execPath, script, path.join(home, 'filtered.json')], events: ['run.failed'] },
-    { run: ['brumby-no-such-binary'] },
-  ] }))
+`,
+  )
+  await writeFile(
+    path.join(home, 'hooks.json'),
+    JSON.stringify({
+      commands: [
+        { run: [process.execPath, script, out], events: ['task.completed'] },
+        { run: [process.execPath, script, path.join(home, 'filtered.json')], events: ['run.failed'] },
+        { run: ['brumby-no-such-binary'] },
+      ],
+    }),
+  )
   await hooks.dispatchCommandHooks(payload, home)
   const seen = JSON.parse(await readFile(out, 'utf8'))
   assert.deepEqual(seen.stdin, payload, 'the event reaches the hook on stdin verbatim')

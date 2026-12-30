@@ -18,17 +18,25 @@ export type ImportedChat = { id: string; source: string; title: string; updatedA
 
 const MAX_UNZIPPED = 1024 * 1024 * 1024
 const directory = () => panelPath('imports')
-const text = (value: unknown) => typeof value === 'string' ? value : ''
+const text = (value: unknown) => (typeof value === 'string' ? value : '')
 const chatId = (source: string, own: string) => createHash('sha1').update(`${source}:${own}`).digest('hex').slice(0, 20)
 
 type Json = Record<string, any>
 
 function fromClaude(chat: Json): ImportedChat {
-  const messages = (chat.chat_messages as Json[]).map((message): ImportedMessage => ({
-    role: message.sender === 'human' ? 'user' : 'assistant',
-    text: (Array.isArray(message.content) ? message.content.filter((part: Json) => part.type === 'text').map((part: Json) => text(part.text)).join('\n') : '') || text(message.text),
-    at: Date.parse(message.created_at) || 0,
-  })).filter((message) => message.text.trim())
+  const messages = (chat.chat_messages as Json[])
+    .map((message): ImportedMessage => ({
+      role: message.sender === 'human' ? 'user' : 'assistant',
+      text:
+        (Array.isArray(message.content)
+          ? message.content
+              .filter((part: Json) => part.type === 'text')
+              .map((part: Json) => text(part.text))
+              .join('\n')
+          : '') || text(message.text),
+      at: Date.parse(message.created_at) || 0,
+    }))
+    .filter((message) => message.text.trim())
   return { id: chatId('claude-ai', text(chat.uuid)), source: 'claude-ai', title: text(chat.name), updatedAt: Date.parse(chat.updated_at) || 0, messages }
 }
 
@@ -44,12 +52,18 @@ function fromChatGpt(chat: Json): ImportedChat {
     const body = (message.content?.parts ?? []).filter((part: unknown) => typeof part === 'string').join('\n')
     if (body.trim()) messages.unshift({ role, text: body, at: (message.create_time ?? 0) * 1000 })
   }
-  return { id: chatId('chatgpt', text(chat.conversation_id) || text(chat.id)), source: 'chatgpt', title: text(chat.title), updatedAt: (chat.update_time ?? 0) * 1000, messages }
+  return {
+    id: chatId('chatgpt', text(chat.conversation_id) || text(chat.id)),
+    source: 'chatgpt',
+    title: text(chat.title),
+    updatedAt: (chat.update_time ?? 0) * 1000,
+    messages,
+  }
 }
 
 export function parseExport(json: unknown): ImportedChat[] {
   if (!Array.isArray(json)) throw new Error('Expected the list in conversations.json.')
-  const chats = (json as Json[]).flatMap((chat) => Array.isArray(chat?.chat_messages) ? [fromClaude(chat)] : chat?.mapping ? [fromChatGpt(chat)] : [])
+  const chats = (json as Json[]).flatMap((chat) => (Array.isArray(chat?.chat_messages) ? [fromClaude(chat)] : chat?.mapping ? [fromChatGpt(chat)] : []))
   if (json.length && !chats.length) throw new Error('This is not a Claude.ai or ChatGPT export.')
   return chats.filter((chat) => chat.messages.length)
 }
@@ -58,7 +72,8 @@ async function readExport(file: string): Promise<string> {
   if (!file.toLowerCase().endsWith('.zip')) return readFile(file, 'utf8')
   return new Promise((resolve, reject) => {
     execFile('unzip', ['-p', file, 'conversations.json'], { maxBuffer: MAX_UNZIPPED }, (error, stdout) =>
-      error ? reject(new Error('Could not unzip it. Unzip it yourself and import conversations.json.')) : resolve(stdout))
+      error ? reject(new Error('Could not unzip it. Unzip it yourself and import conversations.json.')) : resolve(stdout),
+    )
   })
 }
 
@@ -104,7 +119,9 @@ export async function readImports(): Promise<ImportedChat[]> {
 
 async function localImports(): Promise<ImportedChat[]> {
   const names = await readdir(directory()).catch(() => [] as string[])
-  const chats = await Promise.all(names.filter((name) => name.endsWith('.json')).map((name) => readJson<ImportedChat | null>(path.join(directory(), name), null).catch(() => null)))
+  const chats = await Promise.all(
+    names.filter((name) => name.endsWith('.json')).map((name) => readJson<ImportedChat | null>(path.join(directory(), name), null).catch(() => null)),
+  )
   return chats.filter((chat): chat is ImportedChat => chat !== null).sort((a, b) => b.updatedAt - a.updatedAt)
 }
 
@@ -119,12 +136,21 @@ export async function importedRecords(): Promise<ArchiveRecord[]> {
     const known = cache.get(chat.id)
     if (known && known.modified === chat.updatedAt) return known
     const provider = chat.source as AgentProvider
-    const messages = chat.messages.map((message, at): SessionMessage => ({
-      type: message.role, uuid: `${chat.id}:${at}`, session_id: chat.id, parent_tool_use_id: null,
-      timestamp: message.at ? new Date(message.at).toISOString() : undefined,
-      message: { role: message.role, content: [{ type: 'text', text: message.text }] },
-    } as SessionMessage))
-    const record = { ...deriveRecord({ key: `import:${chat.id}`, provider, sessionId: chat.id, title: chat.title, cwd: null, modified: chat.updatedAt }, messages), imported: true }
+    const messages = chat.messages.map(
+      (message, at): SessionMessage =>
+        ({
+          type: message.role,
+          uuid: `${chat.id}:${at}`,
+          session_id: chat.id,
+          parent_tool_use_id: null,
+          timestamp: message.at ? new Date(message.at).toISOString() : undefined,
+          message: { role: message.role, content: [{ type: 'text', text: message.text }] },
+        }) as SessionMessage,
+    )
+    const record = {
+      ...deriveRecord({ key: `import:${chat.id}`, provider, sessionId: chat.id, title: chat.title, cwd: null, modified: chat.updatedAt }, messages),
+      imported: true,
+    }
     cache.set(chat.id, record)
     return record
   })
@@ -140,12 +166,20 @@ export const chatImport: PanelModule = {
       const hit = needle ? chat.messages.find((message) => message.text.toLowerCase().includes(needle)) : undefined
       if (needle && !hit && !chat.title.toLowerCase().includes(needle)) continue
       const at = hit ? hit.text.toLowerCase().indexOf(needle!) : 0
-      rows.push({ id: chat.id, label: chat.title || 'Untitled', detail: hit ? hit.text.slice(Math.max(at - 40, 0), at + 100).replace(/\s+/g, ' ') : `${chat.source} · ${chat.messages.length} messages`, right: chat.updatedAt ? new Date(chat.updatedAt).toLocaleDateString() : '', body: rows.length < 200 ? transcript(chat).slice(0, 40_000) : undefined })
+      rows.push({
+        id: chat.id,
+        label: chat.title || 'Untitled',
+        detail: hit ? hit.text.slice(Math.max(at - 40, 0), at + 100).replace(/\s+/g, ' ') : `${chat.source} · ${chat.messages.length} messages`,
+        right: chat.updatedAt ? new Date(chat.updatedAt).toLocaleDateString() : '',
+        body: rows.length < 200 ? transcript(chat).slice(0, 40_000) : undefined,
+      })
       if (rows.length >= 500) break
     }
     return {
       title: 'Imported chats',
-      note: chats.length ? `${rows.length} of ${chats.length} conversations` : 'Import a Claude.ai or ChatGPT export or another agent’s history folder, or sync from the browser: brumby chrome setup.',
+      note: chats.length
+        ? `${rows.length} of ${chats.length} conversations`
+        : 'Import a Claude.ai or ChatGPT export or another agent’s history folder, or sync from the browser: brumby chrome setup.',
       rows,
       actions: [
         { id: 'import', key: 'i', label: 'Import', input: 'Export file or history folder' },
@@ -158,7 +192,10 @@ export const chatImport: PanelModule = {
       const counts = await importChats(value)
       return `Imported ${counts.added} new, ${counts.updated} updated, ${counts.unchanged} unchanged`
     }
-    if (action === 'delete' && id && /^[0-9a-f]{20}$/.test(id)) { await rm(path.join(directory(), `${id}.json`), { force: true }); return 'Removed' }
+    if (action === 'delete' && id && /^[0-9a-f]{20}$/.test(id)) {
+      await rm(path.join(directory(), `${id}.json`), { force: true })
+      return 'Removed'
+    }
     throw new Error('Unknown action')
   },
 }

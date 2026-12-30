@@ -4,12 +4,16 @@ import { externalCardUrl, scrubCardText, type CardBlock } from '../../lib/plugin
 
 type Source = { url: string; title: string; excerpt: string }
 
-const record = (value: unknown) => value && typeof value === 'object' ? value as Record<string, unknown> : {}
-const text = (value: unknown, max: number) => typeof value === 'string' ? scrubCardText(value, max).trim() : ''
+const record = (value: unknown) => (value && typeof value === 'object' ? (value as Record<string, unknown>) : {})
+const text = (value: unknown, max: number) => (typeof value === 'string' ? scrubCardText(value, max).trim() : '')
 
 function sources(value: unknown, depth = 0): Source[] {
   if (depth > 4 || !value || typeof value !== 'object') return []
-  if (Array.isArray(value)) return value.slice(0, 12).flatMap(item => sources(item, depth + 1)).slice(0, 12)
+  if (Array.isArray(value))
+    return value
+      .slice(0, 12)
+      .flatMap((item) => sources(item, depth + 1))
+      .slice(0, 12)
   const row = record(value)
   const url = externalCardUrl(row.url)
   if (url && !row.error) return [{ url, title: text(row.title, 120) || new URL(url).hostname, excerpt: text(row.snippet ?? row.excerpt ?? row.content, 400) }]
@@ -54,12 +58,16 @@ export const behavior: PluginBehaviorModule = {
     if (!rows.length && requestedUrl && result.text.trim()) {
       rows.push({ url: requestedUrl, title: new URL(requestedUrl).hostname, excerpt: text(result.text, 400) })
     }
-    const unique = [...new Map(rows.map(row => [row.url, row])).values()].slice(0, 10)
+    const unique = [...new Map(rows.map((row) => [row.url, row])).values()].slice(0, 10)
     if (!unique.length) return
-    const blocks: CardBlock[] = unique.flatMap(row => [
+    const blocks: CardBlock[] = unique.flatMap((row) => [
       { type: 'link', label: row.title, url: row.url } as const,
       ...(row.excerpt ? [{ type: 'text', text: row.excerpt } as const] : []),
     ])
-    return { title: search ? 'Web search' : 'Web fetch', lines: [`${unique.length} ${unique.length === 1 ? 'source' : 'sources'} · ${unique[0]!.title}`], blocks }
+    return {
+      title: search ? 'Web search' : 'Web fetch',
+      lines: [`${unique.length} ${unique.length === 1 ? 'source' : 'sources'} · ${unique[0]!.title}`],
+      blocks,
+    }
   },
 }

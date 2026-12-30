@@ -24,8 +24,14 @@ export function RecapsPopover({ theme, width, height, recap, onClose, onNotice, 
 
   useEffect(() => {
     let cancelled = false
-    void readTuiSessionRecapsEnabled().then((value) => { if (!cancelled) setEnabled(value) }).catch(() => undefined)
-    return () => { cancelled = true }
+    void readTuiSessionRecapsEnabled()
+      .then((value) => {
+        if (!cancelled) setEnabled(value)
+      })
+      .catch(() => undefined)
+    return () => {
+      cancelled = true
+    }
   }, [])
 
   const toggle = useCallback(() => {
@@ -38,11 +44,19 @@ export function RecapsPopover({ theme, width, height, recap, onClose, onNotice, 
       .catch((error) => onNotice('error', error instanceof Error ? error.message : 'Could not change session recaps'))
   }, [enabled, onNotice])
 
-  const handleKey = useCallback((key: TuiPluginKeyEvent) => {
-    if (key.name === 'escape') { onClose(); return }
-    if (key.name === 'return' || key.name === 'space' || key.sequence === ' ') toggle()
-  }, [onClose, toggle])
-  useEffect(() => { onKeyHandlerReady(handleKey) }, [handleKey, onKeyHandlerReady])
+  const handleKey = useCallback(
+    (key: TuiPluginKeyEvent) => {
+      if (key.name === 'escape') {
+        onClose()
+        return
+      }
+      if (key.name === 'return' || key.name === 'space' || key.sequence === ' ') toggle()
+    },
+    [onClose, toggle],
+  )
+  useEffect(() => {
+    onKeyHandlerReady(handleKey)
+  }, [handleKey, onKeyHandlerReady])
 
   const frame = popoverFrameCells(docked)
   const popW = docked ? width : Math.min(width - 4, 72)
@@ -66,13 +80,29 @@ export function RecapsPopover({ theme, width, height, recap, onClose, onNotice, 
       <text fg={enabled ? theme.green : theme.muted} wrapMode="none" {...rowMouse({ index: 0, selected: true, select: () => {}, dispatch: keyDispatch })}>
         {enabled === null ? 'Reading setting…' : enabled ? `${icons.g('●')} On` : `${icons.g('○')} Off`}
       </text>
-      <text fg={theme.text} wrapMode="none">{clip('A minute after a session goes quiet, a small model writes a one-line')}</text>
-      <text fg={theme.text} wrapMode="none">{clip('recap and, when obvious, a next message (Tab in an empty composer).')}</text>
-      <text fg={theme.dim} wrapMode="none">{clip('Sends recent transcript text to the model (Claude Haiku by default).')}</text>
-      <text fg={theme.dim} wrapMode="none">{' '}</text>
-      <text fg={theme.cyan} wrapMode="none">{clip('This session:')}</text>
-      <text fg={recap ? theme.text : theme.dim} wrapMode="none">{clip(recap?.text ?? 'no recap yet')}</text>
-      {recap?.suggestion ? <text fg={theme.muted} wrapMode="none">{clip(`→ ${recap.suggestion.replace(/\s+/g, ' ')}`)}</text> : null}
+      <text fg={theme.text} wrapMode="none">
+        {clip('A minute after a session goes quiet, a small model writes a one-line')}
+      </text>
+      <text fg={theme.text} wrapMode="none">
+        {clip('recap and, when obvious, a next message (Tab in an empty composer).')}
+      </text>
+      <text fg={theme.dim} wrapMode="none">
+        {clip('Sends recent transcript text to the model (Claude Haiku by default).')}
+      </text>
+      <text fg={theme.dim} wrapMode="none">
+        {' '}
+      </text>
+      <text fg={theme.cyan} wrapMode="none">
+        {clip('This session:')}
+      </text>
+      <text fg={recap ? theme.text : theme.dim} wrapMode="none">
+        {clip(recap?.text ?? 'no recap yet')}
+      </text>
+      {recap?.suggestion ? (
+        <text fg={theme.muted} wrapMode="none">
+          {clip(`→ ${recap.suggestion.replace(/\s+/g, ' ')}`)}
+        </text>
+      ) : null}
       <box flexGrow={1} />
       <KeyHints hint={'enter toggle · esc close'} theme={theme} fg={theme.dim} />
     </box>

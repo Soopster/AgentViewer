@@ -27,15 +27,21 @@ export function useSessionRecapSuggestion(input: {
   const { session, draft, sending, livePromptSuggestionCell, setLivePromptSuggestion } = input
   const offeredRef = useRef(new Set<string>())
 
-  useEffect(() => { void readTuiSessionRecapsEnabled().catch(() => undefined) }, [])
+  useEffect(() => {
+    void readTuiSessionRecapsEnabled().catch(() => undefined)
+  }, [])
 
   const recap = session?.recap
   const offerKey = session && recap?.suggestion ? `${sessionKey(session)}|${recap.at}` : null
-  useCellEffect([livePromptSuggestionCell], () => {
-    const livePromptSuggestion = livePromptSuggestionCell.get()
-    if (!offerKey || !recap?.suggestion) return
-    if (offeredRef.current.has(offerKey) || livePromptSuggestion || sending || draft.trim()) return
-    offeredRef.current.add(offerKey)
-    setLivePromptSuggestion(recap.suggestion)
-  }, [offerKey, recap?.suggestion, sending, draft, setLivePromptSuggestion])
+  useCellEffect(
+    [livePromptSuggestionCell],
+    () => {
+      const livePromptSuggestion = livePromptSuggestionCell.get()
+      if (!offerKey || !recap?.suggestion) return
+      if (offeredRef.current.has(offerKey) || livePromptSuggestion || sending || draft.trim()) return
+      offeredRef.current.add(offerKey)
+      setLivePromptSuggestion(recap.suggestion)
+    },
+    [offerKey, recap?.suggestion, sending, draft, setLivePromptSuggestion],
+  )
 }

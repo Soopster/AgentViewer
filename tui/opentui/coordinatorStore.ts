@@ -16,13 +16,12 @@ import { readCoordinatorReviewed } from '../../lib/tui/coordinatorReviewed'
 import { coordinatorRequestScope } from '../../lib/tui/coordinatorRequests'
 import { listWatchedMachines, readMachineRoster, subscribeMachineRunChanges, type MachineRoster } from '../../lib/tui/machines'
 import {
-  buildCoordinatorEntries as buildEntries, countCoordinatorStates, ENDED_RUN_STATUSES, type CoordinatorSidebarEntry,
+  buildCoordinatorEntries as buildEntries,
+  countCoordinatorStates,
+  ENDED_RUN_STATUSES,
+  type CoordinatorSidebarEntry,
 } from '../../lib/coordinatorSidebarModel'
-import {
-  COORDINATOR_PICKER_FILTERS,
-  type CoordinatorPickerFilter,
-  type CoordinatorPickerState,
-} from '../../lib/coordinatorSignals'
+import { COORDINATOR_PICKER_FILTERS, type CoordinatorPickerFilter, type CoordinatorPickerState } from '../../lib/coordinatorSignals'
 
 export type { CoordinatorMachineRef, CoordinatorSidebarEntry } from '../../lib/coordinatorSidebarModel'
 
@@ -82,18 +81,24 @@ function derive(
   foldToggles: ReadonlySet<string> = state?.foldToggles ?? new Set(),
 ): CoordinatorState {
   const entries = buildCoordinatorEntries(runs, snapshots, filter, reviewedForRun, machines, query, foldToggles)
-  const agentEntries = entries.filter(entry => entry.type === 'agent')
+  const agentEntries = entries.filter((entry) => entry.type === 'agent')
   // Search forces all matches open, so only the matching agents are actionable.
-  const navigationEntries = query.trim() ? agentEntries
-    : entries.filter(entry => entry.type === 'agent' || entry.type === 'date' || entry.type === 'run')
+  const navigationEntries = query.trim() ? agentEntries : entries.filter((entry) => entry.type === 'agent' || entry.type === 'date' || entry.type === 'run')
   const other = selectedKey?.startsWith('needs:') ? selectedKey.slice('needs:'.length) : `needs:${selectedKey}`
-  const retained = selectedKey && navigationEntries.find(entry => entry.key === selectedKey || entry.key === other)
+  const retained = selectedKey && navigationEntries.find((entry) => entry.key === selectedKey || entry.key === other)
   return {
-    runs, snapshots, machines, filter, query, foldToggles,
+    runs,
+    snapshots,
+    machines,
+    filter,
+    query,
+    foldToggles,
     // Follow an agent into or out of NEEDS YOU, and never leave a hidden cursor.
-    selectedKey: retained ? retained.key : agentEntries[0]?.key ?? navigationEntries[0]?.key ?? null,
+    selectedKey: retained ? retained.key : (agentEntries[0]?.key ?? navigationEntries[0]?.key ?? null),
     stateCounts: countCoordinatorStates(runs, snapshots, machines, reviewedForRun),
-    entries, agentEntries, navigationEntries,
+    entries,
+    agentEntries,
+    navigationEntries,
   }
 }
 
@@ -111,7 +116,9 @@ export function getCoordinatorState(): CoordinatorState {
 
 export function subscribeCoordinator(listener: () => void): () => void {
   listeners.add(listener)
-  return () => { listeners.delete(listener) }
+  return () => {
+    listeners.delete(listener)
+  }
 }
 
 export function setCoordinatorSelectedKey(key: string | null): void {
@@ -154,7 +161,7 @@ export function toggleCoordinatorFold(runKey: string): void {
 
 export function navigateCoordinatorTree(direction: 'left' | 'right' | 'return'): void {
   const rows = state.navigationEntries
-  const index = rows.findIndex(row => row.key === state.selectedKey)
+  const index = rows.findIndex((row) => row.key === state.selectedKey)
   const row = rows[index]
   if (!row || state.query.trim() || row.key.startsWith('needs:')) return
   if (row.type !== 'agent' && (direction === 'return' || row.folded === (direction === 'right'))) {
@@ -178,10 +185,13 @@ export function navigateCoordinatorTree(direction: 'left' | 'right' | 'return'):
 /** `e`: unfold every run while any is folded, otherwise put every run back to its default. */
 export function toggleAllCoordinatorFolds(): 'expanded' | 'defaults' {
   const anyFolded = state.entries.some((entry) => (entry.type === 'run' || entry.type === 'date') && entry.folded)
-  if (!anyFolded) { commitFolds(new Set()); return 'defaults' }
+  if (!anyFolded) {
+    commitFolds(new Set())
+    return 'defaults'
+  }
   // Every default-folded heading flipped open, including runs a folded date bucket was hiding.
   const all = buildCoordinatorEntries(state.runs, state.snapshots, state.filter, reviewedForRun, state.machines, state.query, new Set())
-  const opened = new Set(all.flatMap((entry) => entry.type === 'date' && entry.defaultFolded ? [entry.key] : []))
+  const opened = new Set(all.flatMap((entry) => (entry.type === 'date' && entry.defaultFolded ? [entry.key] : [])))
   const reopened = buildCoordinatorEntries(state.runs, state.snapshots, state.filter, reviewedForRun, state.machines, state.query, opened)
   for (const entry of reopened) if (entry.type === 'run' && entry.defaultFolded) opened.add(entry.key)
   commitFolds(opened)
@@ -243,11 +253,7 @@ function startFeed(): () => void {
         if (cancelled) return
         // Runs and snapshots are committed together: publishing runs first
         // would render every run with an agent count of zero for a frame.
-        commit(derive(
-          runs,
-          new Map(loaded.flatMap((snapshot) => snapshot ? [[snapshot.run.id, snapshot] as const] : [])),
-          state.selectedKey,
-        ))
+        commit(derive(runs, new Map(loaded.flatMap((snapshot) => (snapshot ? [[snapshot.run.id, snapshot] as const] : []))), state.selectedKey))
       } while (refreshQueued && !cancelled)
     } finally {
       refreshInFlight = false
@@ -260,15 +266,20 @@ function startFeed(): () => void {
     if (!snapshot) {
       const snapshots = new Map(state.snapshots)
       snapshots.delete(runId)
-      commit(derive(state.runs.filter((run) => run.id !== runId), snapshots, state.selectedKey))
+      commit(
+        derive(
+          state.runs.filter((run) => run.id !== runId),
+          snapshots,
+          state.selectedKey,
+        ),
+      )
       return
     }
     const existingIndex = state.runs.findIndex((run) => run.id === runId)
-    const runs = existingIndex >= 0
-      ? state.runs.map((run, index) => (index === existingIndex ? snapshot.run : run))
-      : [snapshot.run, ...state.runs]
-        .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-        .slice(0, RUN_LIMIT)
+    const runs =
+      existingIndex >= 0
+        ? state.runs.map((run, index) => (index === existingIndex ? snapshot.run : run))
+        : [snapshot.run, ...state.runs].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, RUN_LIMIT)
     const snapshots = new Map(state.snapshots)
     snapshots.set(runId, snapshot)
     commit(derive(runs, snapshots, state.selectedKey))
@@ -297,7 +308,12 @@ function startFeed(): () => void {
     }, PUSH_DEBOUNCE_MS)
   })
   void refresh()
-  const timer = setInterval(() => { void refresh() }, unsubscribe ? RECONCILE_MS : FALLBACK_POLL_MS)
+  const timer = setInterval(
+    () => {
+      void refresh()
+    },
+    unsubscribe ? RECONCILE_MS : FALLBACK_POLL_MS,
+  )
   const stopMachines = startMachineFeeds(() => cancelled)
 
   return () => {
@@ -321,7 +337,10 @@ function startMachineFeeds(isCancelled: () => boolean): () => void {
     let queued = false
     let pushTimer: ReturnType<typeof setTimeout> | null = null
     const refreshMachine = async () => {
-      if (inFlight) { queued = true; return }
+      if (inFlight) {
+        queued = true
+        return
+      }
       inFlight = true
       try {
         do {
@@ -342,15 +361,21 @@ function startMachineFeeds(isCancelled: () => boolean): () => void {
     // Subscribe before the first read, as the local feed does.
     const unsubscribe = subscribeMachineRunChanges(machine, () => {
       if (pushTimer) clearTimeout(pushTimer)
-      pushTimer = setTimeout(() => { void refreshMachine() }, MACHINE_PUSH_DEBOUNCE_MS)
+      pushTimer = setTimeout(() => {
+        void refreshMachine()
+      }, MACHINE_PUSH_DEBOUNCE_MS)
     })
     void refreshMachine()
-    const timer = setInterval(() => { void refreshMachine() }, RECONCILE_MS)
+    const timer = setInterval(() => {
+      void refreshMachine()
+    }, RECONCILE_MS)
     stops.push(() => {
       unsubscribe()
       if (pushTimer) clearTimeout(pushTimer)
       clearInterval(timer)
     })
   }
-  return () => { for (const stop of stops) stop() }
+  return () => {
+    for (const stop of stops) stop()
+  }
 }

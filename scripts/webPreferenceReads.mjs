@@ -23,8 +23,10 @@ try {
   const start = performance.now()
   for (let i = 0; i < 50; i++) {
     const [sort, hidden, settled] = await Promise.all([
-      prefs.getConfiguredTuiSidebarSort(), prefs.getConfiguredTuiHideScratchSessions(),
-      prefs.getConfiguredTuiShowSettledSessions(), prefs.getConfiguredTuiCustomViews(),
+      prefs.getConfiguredTuiSidebarSort(),
+      prefs.getConfiguredTuiHideScratchSessions(),
+      prefs.getConfiguredTuiShowSettledSessions(),
+      prefs.getConfiguredTuiCustomViews(),
     ])
     assert.deepEqual([sort, hidden, settled], ['time', true, false])
   }

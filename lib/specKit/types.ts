@@ -3,7 +3,12 @@
 export const SPEC_STAGES = ['constitution', 'specify', 'clarify', 'plan', 'checklist', 'tasks', 'analyze', 'implement', 'converge'] as const
 export type SpecStage = (typeof SPEC_STAGES)[number]
 
-export interface SpecStageInfo { readonly label: string; readonly summary: string; /** Part of the short upstream path. */ readonly core: boolean; readonly argumentHint: string }
+export interface SpecStageInfo {
+  readonly label: string
+  readonly summary: string
+  /** Part of the short upstream path. */ readonly core: boolean
+  readonly argumentHint: string
+}
 export const STAGE_INFO: Readonly<Record<SpecStage, SpecStageInfo>> = {
   constitution: { label: 'Constitution', summary: 'Project principles every plan is checked against', core: false, argumentHint: 'principles' },
   specify: { label: 'Specify', summary: 'Write the feature specification: what and why', core: true, argumentHint: 'feature description' },
@@ -16,9 +21,23 @@ export const STAGE_INFO: Readonly<Record<SpecStage, SpecStageInfo>> = {
   converge: { label: 'Converge', summary: 'Compare the code with the spec and add what is missing', core: true, argumentHint: 'focus' },
 }
 
-export interface SpecStory { id: string; title: string; priority: string; line: number; scenarios: number }
-export interface SpecItem { id: string; text: string; line: number }
-export interface SpecClarification { index: number; question: string; line: number }
+export interface SpecStory {
+  id: string
+  title: string
+  priority: string
+  line: number
+  scenarios: number
+}
+export interface SpecItem {
+  id: string
+  text: string
+  line: number
+}
+export interface SpecClarification {
+  index: number
+  question: string
+  line: number
+}
 export interface SpecDocument {
   title: string
   status: string
@@ -29,19 +48,72 @@ export interface SpecDocument {
   criteria: SpecItem[]
   clarifications: SpecClarification[]
 }
-export interface PlanDocument { title: string; template: boolean; context: { key: string; value: string }[]; unknowns: number; sections: string[] }
-export interface SpecTask { id: string; done: boolean; parallel: boolean; story: string | null; text: string; line: number; phase: number; paths: string[] }
-export interface SpecTaskPhase { title: string; line: number; story: string | null; tasks: SpecTask[] }
-export interface TasksDocument { template: boolean; /** Requirement ids the list cites anywhere, ranges expanded. */ cites: string[]; phases: SpecTaskPhase[]; total: number; done: number }
-export interface ChecklistItem { id: string | null; text: string; done: boolean; line: number; section: string }
-export interface ChecklistDocument { name: string; path: string; items: ChecklistItem[]; done: number }
-export interface ConstitutionDocument { path: string; exists: boolean; title: string; version: string | null; placeholders: string[]; principles: string[] }
+export interface PlanDocument {
+  title: string
+  template: boolean
+  context: { key: string; value: string }[]
+  unknowns: number
+  sections: string[]
+}
+export interface SpecTask {
+  id: string
+  done: boolean
+  parallel: boolean
+  story: string | null
+  text: string
+  line: number
+  phase: number
+  paths: string[]
+}
+export interface SpecTaskPhase {
+  title: string
+  line: number
+  story: string | null
+  tasks: SpecTask[]
+}
+export interface TasksDocument {
+  template: boolean
+  /** Requirement ids the list cites anywhere, ranges expanded. */ cites: string[]
+  phases: SpecTaskPhase[]
+  total: number
+  done: number
+}
+export interface ChecklistItem {
+  id: string | null
+  text: string
+  done: boolean
+  line: number
+  section: string
+}
+export interface ChecklistDocument {
+  name: string
+  path: string
+  items: ChecklistItem[]
+  done: number
+}
+export interface ConstitutionDocument {
+  path: string
+  exists: boolean
+  title: string
+  version: string | null
+  placeholders: string[]
+  principles: string[]
+}
 
 export type ArtifactKind = 'spec' | 'plan' | 'tasks' | 'research' | 'data-model' | 'quickstart' | 'contract' | 'checklist' | 'constitution'
-export interface ArtifactInfo { path: string; kind: ArtifactKind; label: string; exists: boolean }
+export interface ArtifactInfo {
+  path: string
+  kind: ArtifactKind
+  label: string
+  exists: boolean
+}
 
 export type StageState = 'done' | 'current' | 'todo' | 'optional'
-export interface SpecNextStep { stage: SpecStage; command: string; reason: string }
+export interface SpecNextStep {
+  stage: SpecStage
+  command: string
+  reason: string
+}
 export interface SpecInsights {
   clarifications: number
   uncoveredRequirements: string[]
@@ -50,7 +122,14 @@ export interface SpecInsights {
   constitutionPlaceholders: number
 }
 
-export interface FeatureSummary { id: string; dir: string; title: string; stage: SpecStage; done: number; total: number }
+export interface FeatureSummary {
+  id: string
+  dir: string
+  title: string
+  stage: SpecStage
+  done: number
+  total: number
+}
 export interface FeatureDetail extends FeatureSummary {
   artifacts: ArtifactInfo[]
   spec: SpecDocument | null
@@ -92,7 +171,11 @@ export interface SpecKitState {
   pipeline: SpecPipeline | null
 }
 
-export interface SpecArtifact { path: string; content: string; sha256: string }
+export interface SpecArtifact {
+  path: string
+  content: string
+  sha256: string
+}
 
 export type SpecKitAction =
   | { action: 'init' }

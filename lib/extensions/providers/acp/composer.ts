@@ -11,15 +11,9 @@ export const composer: ProviderComposerConfig = {
   footerHintIdle: '⏎ send · ⇧⏎ newline · ↑↓ history',
   footerHintSending: 'Esc view transcript · ⌃C cancel · ⏎ queue follow-up',
   sendVerb: 'Send',
-  examples: [
-    'Try "summarise this repository"',
-    'Try "explain this error message"',
-  ],
+  examples: ['Try "summarise this repository"', 'Try "explain this error message"'],
   tuiAccentKey: 'green',
   welcomeTitle: '> ACP agent',
   welcomeSubtitle: 'Any agent that speaks the Agent Client Protocol · set BRUMBY_ACP_COMMAND',
-  welcomeBullets: [
-    'summarise this repository',
-    'explain this error message',
-  ],
+  welcomeBullets: ['summarise this repository', 'explain this error message'],
 }

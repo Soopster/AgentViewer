@@ -85,11 +85,7 @@ class LocalWorker {
   terminate() {}
 }
 Object.assign(globalThis, { Worker: LocalWorker })
-const {
-  formatTranscriptCardsAsync,
-  readAndBuildTranscriptAsync,
-  turnDurationLabelsForCards,
-} = await import('./threadingWorkerClient')
+const { formatTranscriptCardsAsync, readAndBuildTranscriptAsync, turnDurationLabelsForCards } = await import('./threadingWorkerClient')
 
 const SEPARATE = { separateTurnDurations: true }
 
@@ -115,7 +111,10 @@ sources.set(separate.sessionId, raw)
 
 const first = await readAndBuildTranscriptAsync(separate, 'balanced', true, SEPARATE)
 assert.equal(first.transcriptCards.length, raw.length)
-assert.ok(first.transcriptCards.every((card) => card.durationLabel === undefined), 'a card still carries its turn duration')
+assert.ok(
+  first.transcriptCards.every((card) => card.durationLabel === undefined),
+  'a card still carries its turn duration',
+)
 assert.deepEqual(first.turnDurationLabels, expectedLabels(raw), 'the labels beside the cards are not the ones the cards would carry')
 assert.equal(turnDurationLabelsForCards(first.transcriptCards), first.turnDurationLabels)
 // Cards and labels together are exactly the cards as they are formatted today.
@@ -191,21 +190,36 @@ assert.equal(latestWire.cardsPatch?.length, 1)
 assert.deepEqual(turnDurationLabelsForCards(formatPolled), expectedLabels(formatRaw))
 
 // ── Search text crosses as '' and derives itself on first read ──────────────
-assert.ok(latestWire.cardsPatch?.every((card) => card.searchText === '' && card.searchHaystackLower === ''), 'search text crossed the wire')
+assert.ok(
+  latestWire.cardsPatch?.every((card) => card.searchText === '' && card.searchHaystackLower === ''),
+  'search text crossed the wire',
+)
 const eager = formatTranscriptCards(buildThreadedMessages(raw))
 const needle = `assistant message ${raw.length - 1}:`
 assert.ok(polled.transcriptCards.at(-1)?.searchHaystackLower.includes(needle), 'a delivered card is not searchable')
-assert.deepEqual(polled.transcriptCards.map((card) => card.searchText), eager.map((card) => card.searchText))
-assert.deepEqual(polled.transcriptCards.map((card) => card.searchHaystackLower), eager.map((card) => card.searchHaystackLower))
-assert.deepEqual(polled.transcriptCards.map((card) => Object.keys(card)), eager.map((card) => Object.keys(card)), 'a delivered card lists its keys in another order')
+assert.deepEqual(
+  polled.transcriptCards.map((card) => card.searchText),
+  eager.map((card) => card.searchText),
+)
+assert.deepEqual(
+  polled.transcriptCards.map((card) => card.searchHaystackLower),
+  eager.map((card) => card.searchHaystackLower),
+)
+assert.deepEqual(
+  polled.transcriptCards.map((card) => Object.keys(card)),
+  eager.map((card) => Object.keys(card)),
+  'a delivered card lists its keys in another order',
+)
 
-console.log(JSON.stringify({
-  smoke: 'turn-duration-delivery',
-  streamingTurnCards: STREAMING_TURN,
-  reidentifiedPerAppend: {
-    durationsOnCards: bakedFirst.transcriptCards.length - bakedRetained,
-    durationsBesideCards: first.transcriptCards.length - retainedIdentities(polled.transcriptCards, first.transcriptCards),
-  },
-  labelsPatchEntries: patchKeys.length,
-}))
+console.log(
+  JSON.stringify({
+    smoke: 'turn-duration-delivery',
+    streamingTurnCards: STREAMING_TURN,
+    reidentifiedPerAppend: {
+      durationsOnCards: bakedFirst.transcriptCards.length - bakedRetained,
+      durationsBesideCards: first.transcriptCards.length - retainedIdentities(polled.transcriptCards, first.transcriptCards),
+    },
+    labelsPatchEntries: patchKeys.length,
+  }),
+)
 process.exit(0)

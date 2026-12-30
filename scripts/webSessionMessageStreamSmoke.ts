@@ -11,19 +11,37 @@ class FakeSource {
   onerror: (() => void) | null = null
   handlers = new Map<string, (event: { data: string }) => void>()
   closed = false
-  constructor(readonly url: string) { FakeSource.instances.push(this) }
-  addEventListener(type: string, listener: (event: { data: string }) => void) { this.handlers.set(type, listener) }
-  removeEventListener(type: string) { this.handlers.delete(type) }
-  dispatchEvent(event: { type: string; data: string }) { this.handlers.get(event.type)?.(event) }
-  close() { this.closed = true }
-  emit(type: string, payload: unknown) { this.handlers.get(type)?.({ type, data: JSON.stringify(payload) } as never) }
+  constructor(readonly url: string) {
+    FakeSource.instances.push(this)
+  }
+  addEventListener(type: string, listener: (event: { data: string }) => void) {
+    this.handlers.set(type, listener)
+  }
+  removeEventListener(type: string) {
+    this.handlers.delete(type)
+  }
+  dispatchEvent(event: { type: string; data: string }) {
+    this.handlers.get(event.type)?.(event)
+  }
+  close() {
+    this.closed = true
+  }
+  emit(type: string, payload: unknown) {
+    this.handlers.get(type)?.({ type, data: JSON.stringify(payload) } as never)
+  }
 }
 const previousWindow = Object.getOwnPropertyDescriptor(globalThis, 'window')
 const previousSource = Object.getOwnPropertyDescriptor(globalThis, 'EventSource')
-Object.defineProperty(globalThis, 'window', { configurable: true, value: {
-  setTimeout: (run: () => void, delay: number) => { timeouts.set(++nextTimer, { run, delay }); return nextTimer },
-  clearTimeout: (id: number) => timeouts.delete(id),
-} })
+Object.defineProperty(globalThis, 'window', {
+  configurable: true,
+  value: {
+    setTimeout: (run: () => void, delay: number) => {
+      timeouts.set(++nextTimer, { run, delay })
+      return nextTimer
+    },
+    clearTimeout: (id: number) => timeouts.delete(id),
+  },
+})
 Object.defineProperty(globalThis, 'EventSource', { configurable: true, writable: true, value: FakeSource })
 const latest = () => FakeSource.instances.at(-1)!
 const retry = () => {
@@ -40,13 +58,17 @@ try {
   let pendingPoll: (() => void) | undefined
   let pollSignal: AbortSignal | undefined
   const stop = connectSessionMessageStream({
-    session, getOffset: () => offset,
-    onMessages: payload => delivered.push(payload),
-    onTodos: todos => delivered.push(todos), onPlan: plan => delivered.push(plan),
+    session,
+    getOffset: () => offset,
+    onMessages: (payload) => delivered.push(payload),
+    onTodos: (todos) => delivered.push(todos),
+    onPlan: (plan) => delivered.push(plan),
     poll: async (_session, signal) => {
       pollCount++
       pollSignal = signal
-      await new Promise<void>(resolve => { pendingPoll = resolve })
+      await new Promise<void>((resolve) => {
+        pendingPoll = resolve
+      })
     },
   })
   const first = latest()
@@ -99,11 +121,23 @@ try {
   // A row's press asks early; the reader takes that connection over with what it already said.
   const press = (target: Session) => {
     Object.defineProperty(globalThis, 'document', { configurable: true, value: { hidden: false } })
-    try { openMessageStreamEarly(target) } finally { Reflect.deleteProperty(globalThis, 'document') }
+    try {
+      openMessageStreamEarly(target)
+    } finally {
+      Reflect.deleteProperty(globalThis, 'document')
+    }
   }
-  const read = (target: Session, got: unknown[]) => connectSessionMessageStream({
-    session: target, getOffset: () => null, onMessages: payload => { got.push(payload) }, onTodos: () => {}, onPlan: () => {}, poll: async () => {},
-  })
+  const read = (target: Session, got: unknown[]) =>
+    connectSessionMessageStream({
+      session: target,
+      getOffset: () => null,
+      onMessages: (payload) => {
+        got.push(payload)
+      },
+      onTodos: () => {},
+      onPlan: () => {},
+      poll: async () => {},
+    })
   const sources = () => FakeSource.instances.length
   let made = sources()
   press(session)
@@ -123,7 +157,8 @@ try {
 
   made = sources()
   press(session)
-  const passed = latest(), other: unknown[] = []
+  const passed = latest(),
+    other: unknown[] = []
   const stopOther = read({ ...session, providerInstanceId: 'home' }, other)
   assert.equal(passed.closed, true, 'a press nobody followed kept its connection')
   assert.equal(sources(), made + 2)
@@ -139,14 +174,22 @@ try {
   const before = new Set(timeouts.keys())
   press(session)
   const left = latest()
-  for (const [id, timer] of [...timeouts]) if (!before.has(id)) { timeouts.delete(id); timer.run() }
+  for (const [id, timer] of [...timeouts])
+    if (!before.has(id)) {
+      timeouts.delete(id)
+      timer.run()
+    }
   assert.equal(left.closed, true, 'a press that never became a click was left open')
 
   // Browsers without SSE still poll, and stopping them releases the timer.
   Object.defineProperty(globalThis, 'EventSource', { value: undefined })
   let fallbackCount = 0
   const stopFallback = connectSessionMessageStream({
-    session, getOffset: () => 0, onMessages: () => {}, onTodos: () => {}, onPlan: () => {},
+    session,
+    getOffset: () => 0,
+    onMessages: () => {},
+    onTodos: () => {},
+    onPlan: () => {},
     poll: async () => ++fallbackCount === 3,
   })
   assert.equal(fallbackCount, 1)

@@ -20,7 +20,7 @@ export function useSessionPrAutoLink(session: Session | null, detail: TuiSession
   // Only the transcript that is this session's own: during a switch the detail is still the previous one's.
   const own = !!session && !session.isPending && detail?.info?.sessionId === session.sessionId
   const messages = own ? threadDocument(detail) : undefined
-  const created = useMemo(() => messages ? messages.linkedPr() : null, [messages])
+  const created = useMemo(() => (messages ? messages.linkedPr() : null), [messages])
 
   useEffect(() => {
     if (!session || !created || !session.cwd || session.inbox?.linkedPr || session.inbox?.declinedPrUrls?.includes(created.url)) return
@@ -28,10 +28,14 @@ export function useSessionPrAutoLink(session: Session | null, detail: TuiSession
     if (offered.current.has(offer)) return
     offered.current.add(offer)
     const linkedPr: LinkedPullRequest = { ...created, cwd: session.cwd }
-    void updateTuiSessionInbox(session, 'auto-link-pr', linkedPr).then(inbox => {
-      const key = sessionKey(session)
-      setSessions(current => current.map(entry => sessionKey(entry) === key ? { ...entry, inbox } : entry))
-    }).catch(() => { offered.current.delete(offer) })
+    void updateTuiSessionInbox(session, 'auto-link-pr', linkedPr)
+      .then((inbox) => {
+        const key = sessionKey(session)
+        setSessions((current) => current.map((entry) => (sessionKey(entry) === key ? { ...entry, inbox } : entry)))
+      })
+      .catch(() => {
+        offered.current.delete(offer)
+      })
   }, [created, session, setSessions])
 }
 
@@ -54,16 +58,25 @@ export function useSessionPrActions(host: {
 
   const toggleWatch = useStableEvent((session: Session | null) => {
     const pr = session?.inbox?.linkedPr
-    if (!session || !pr) { host.notify('No pull request is linked to this session'); return }
+    if (!session || !pr) {
+      host.notify('No pull request is linked to this session')
+      return
+    }
     void togglePrWatching(session, pr)
-      .then(watching => host.notify(watching ? `Watching #${pr.number}: the agent is woken when it needs attention` : `Stopped watching #${pr.number}`))
-      .catch(error => host.notify(error instanceof Error ? error.message : String(error)))
+      .then((watching) => host.notify(watching ? `Watching #${pr.number}: the agent is woken when it needs attention` : `Stopped watching #${pr.number}`))
+      .catch((error) => host.notify(error instanceof Error ? error.message : String(error)))
   })
 
   const act = useStableEvent((session: Session, intent: SessionPrIntent, detail: GithubPrDetail | null) => {
-    if (intent === 'watch') { toggleWatch(session); return }
+    if (intent === 'watch') {
+      toggleWatch(session)
+      return
+    }
     const next = detail ? resolvePrNextAction(detail) : null
-    if (intent === 'open' || !detail || !next || next === 'ready' || next === 'merge') { host.openReview(session); return }
+    if (intent === 'open' || !detail || !next || next === 'ready' || next === 'merge') {
+      host.openReview(session)
+      return
+    }
     const key = sessionKey(session)
     if (key !== targetKey) host.selectSession(session)
     setWaiting({ key, prompt: buildPrHandoffPrompt(next, detail) })
@@ -76,7 +89,10 @@ export function useSessionPrActions(host: {
   }
 
   const runNextStep = useStableEvent((session: Session | null) => {
-    if (!session?.inbox?.linkedPr) { host.notify('No pull request is linked to this session'); return }
+    if (!session?.inbox?.linkedPr) {
+      host.notify('No pull request is linked to this session')
+      return
+    }
     act(session, 'act', detailFor(session))
   })
 

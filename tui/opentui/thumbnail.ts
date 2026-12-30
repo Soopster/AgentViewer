@@ -21,8 +21,7 @@ type BunImage = {
   png(options: { compressionLevel: number }): BunImage
   bytes(): Promise<Uint8Array>
 }
-const openImage = (from: Uint8Array | string) =>
-  new (globalThis as unknown as { Bun: { Image: new (from: Uint8Array | string) => BunImage } }).Bun.Image(from)
+const openImage = (from: Uint8Array | string) => new (globalThis as unknown as { Bun: { Image: new (from: Uint8Array | string) => BunImage } }).Bun.Image(from)
 
 /** A larger file goes to the helper process unread. */
 const READ_HERE_BYTES = 128 * 1024
@@ -31,9 +30,13 @@ const DECODED_HERE_PIXELS = 512 * 1024
 
 /** `width` and `height` are the most it may take, in pixels. It keeps its shape and is never enlarged. */
 export function makeThumbnail({ width, height, ...from }: ThumbnailRequest): Promise<Thumbnail> {
-  return openImage('file' in from ? from.file : from.bytes)
-    // It is read once more, a few milliseconds later: not worth packing tightly.
-    .resize(width, height, { fit: 'inside', withoutEnlargement: true }).png({ compressionLevel: 1 }).bytes()
+  return (
+    openImage('file' in from ? from.file : from.bytes)
+      // It is read once more, a few milliseconds later: not worth packing tightly.
+      .resize(width, height, { fit: 'inside', withoutEnlargement: true })
+      .png({ compressionLevel: 1 })
+      .bytes()
+  )
 }
 
 let lastPicture: Promise<unknown> = Promise.resolve()
@@ -45,7 +48,7 @@ let lastPicture: Promise<unknown> = Promise.resolve()
 export function loadThumbnail(sources: string[], index: number, size: Size, options: Owner = {}, wanted = () => true): Promise<NativeImage | undefined> {
   const made = lastPicture.then(async () => {
     // Decoding holds the thread, so what is typed or drawn meanwhile goes first.
-    await new Promise(resolve => setTimeout(resolve, 0))
+    await new Promise((resolve) => setTimeout(resolve, 0))
     return wanted() ? readThumbnail(sources, index, size, options) : undefined
   })
   lastPicture = made.catch(() => {})
@@ -58,8 +61,10 @@ async function readThumbnail(sources: string[], index: number, size: Size, optio
   if (place && place.part.size > READ_HERE_BYTES) {
     const file = place.file.copyOut(place.part)
     try {
-      return shown(await thumbnailElsewhere({ ...size, file }) ?? await makeThumbnail({ ...size, file }))
-    } finally { discardPartsFile(file) }
+      return shown((await thumbnailElsewhere({ ...size, file })) ?? (await makeThumbnail({ ...size, file })))
+    } finally {
+      discardPartsFile(file)
+    }
   }
   const source = place ? '' : sources[index]!
   const request = { ...size, bytes: place ? place.file.read(place.part) : Buffer.from(source.slice(source.indexOf(',') + 1), 'base64') }
@@ -67,5 +72,5 @@ async function readThumbnail(sources: string[], index: number, size: Size, optio
   const { width, height } = await openImage(request.bytes).metadata()
   if (width <= size.width && height <= size.height) return shown(request.bytes)
   const made = width * height > DECODED_HERE_PIXELS ? await thumbnailElsewhere(request) : undefined
-  return shown(made ?? await makeThumbnail(request))
+  return shown(made ?? (await makeThumbnail(request)))
 }

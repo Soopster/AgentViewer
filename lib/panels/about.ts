@@ -14,12 +14,24 @@ const run = promisify(execFile)
 export const about: PanelModule = {
   async read() {
     const root = process.env.BRUMBY_ROOT ?? process.cwd()
-    const pkg = await readFile(path.join(root, 'package.json'), 'utf8').then((text) => JSON.parse(text) as { name?: string; version?: string }).catch(() => null)
+    const pkg = await readFile(path.join(root, 'package.json'), 'utf8')
+      .then((text) => JSON.parse(text) as { name?: string; version?: string })
+      .catch(() => null)
     // An installed copy has no repository; the version alone identifies it.
-    const git = pkg?.name === PACKAGE_NAME ? await run('git', ['-C', root, 'log', '-1', '--format=%h%x09%cs']).then(({ stdout }) => stdout.trim().split('\t')).catch(() => []) : []
+    const git =
+      pkg?.name === PACKAGE_NAME
+        ? await run('git', ['-C', root, 'log', '-1', '--format=%h%x09%cs'])
+            .then(({ stdout }) => stdout.trim().split('\t'))
+            .catch(() => [])
+        : []
     const rows: PanelRow[] = [
-      { id: 'version', label: 'Version', right: pkg?.name === PACKAGE_NAME ? pkg.version ?? 'unknown' : 'unknown' },
-      ...(git[0] ? [{ id: 'commit', label: 'Commit', right: git[0] }, { id: 'date', label: 'Commit date', right: git[1] ?? '' }] : []),
+      { id: 'version', label: 'Version', right: pkg?.name === PACKAGE_NAME ? (pkg.version ?? 'unknown') : 'unknown' },
+      ...(git[0]
+        ? [
+            { id: 'commit', label: 'Commit', right: git[0] },
+            { id: 'date', label: 'Commit date', right: git[1] ?? '' },
+          ]
+        : []),
       { id: 'runtime', label: 'Runtime', right: process.versions.bun ? `Bun ${process.versions.bun}` : `Node ${process.versions.node}` },
       { id: 'archive', label: 'Report archive', detail: archiveDirectory() },
     ]

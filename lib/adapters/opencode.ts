@@ -10,12 +10,7 @@
 //    sessionId), so a subagent transcript is an ordinary session read rather
 //    than a nested fold the way Claude's is.
 
-import {
-  getOpenCodeProjectDiagnostics,
-  getOpenCodeSessionSnapshot,
-  ensureOpenCodeEventsStarted,
-  getOpenCodeTranscriptCacheVersion,
-} from '../opencodeHarness'
+import { getOpenCodeProjectDiagnostics, getOpenCodeSessionSnapshot, ensureOpenCodeEventsStarted, getOpenCodeTranscriptCacheVersion } from '../opencodeHarness'
 import { readSessionCompaction } from '../sessionCompaction'
 import { selectedOpenCodeSessionModel } from '../opencodeModels'
 import { getOpenCodeClient } from '../opencodeClient'
@@ -47,12 +42,7 @@ import {
 } from '../opencodeSessions'
 import { readMappedMessagesCache, writeMappedMessagesCache } from '../mappedMessagesCache'
 import { PROVIDER_MANAGED_PERMISSION_OPTIONS, sortMessagesChronologically, withOriginKind } from './shared'
-import type {
-  Agent as OpenCodeAgent,
-  Message as OpenCodeMessage,
-  Part as OpenCodePart,
-  Session as OpenCodeSession,
-} from '@opencode-ai/sdk'
+import type { Agent as OpenCodeAgent, Message as OpenCodeMessage, Part as OpenCodePart, Session as OpenCodeSession } from '@opencode-ai/sdk'
 import type { SessionComposerAgentOption } from '../types'
 import type { SessionAdapter } from './types'
 
@@ -95,7 +85,7 @@ export const opencodeAdapter: SessionAdapter = {
       client.session.status({ ...OPENCODE_OPTIONS, query }).catch(() => undefined),
     ])
     const statuses = statusesResult ? openCodeData<Record<string, { type: string }>>(statusesResult) : {}
-    return openCodeData<OpenCodeSession[]>(childrenResult).map(child => ({
+    return openCodeData<OpenCodeSession[]>(childrenResult).map((child) => ({
       agentId: child.id,
       taskDescription: child.title,
       provider: 'opencode',
@@ -113,10 +103,13 @@ export const opencodeAdapter: SessionAdapter = {
     // OpenCode's 100-session default. The v2 client describes the current
     // endpoint accurately, so request exactly the prefix needed for local
     // pagination instead of fetching too little or an unbounded history.
-    const response = await client.session.list({
-      ...(dir ? { directory: dir } : {}),
-      limit: Math.max(1, limit + offset),
-    }, OPENCODE_OPTIONS)
+    const response = await client.session.list(
+      {
+        ...(dir ? { directory: dir } : {}),
+        limit: Math.max(1, limit + offset),
+      },
+      OPENCODE_OPTIONS,
+    )
     const sessions = openCodeData<OpenCodeSession[]>(response as unknown as { data: OpenCodeSession[] })
     const tags = await getOpenCodeStoredTagsForSessions(sessions.map((session) => session.id))
     const mapped = sessions.map((session) => mapOpenCodeSessionToSession(session, tags[session.id] ?? null))
@@ -125,11 +118,7 @@ export const opencodeAdapter: SessionAdapter = {
   },
 
   async readSessionInfo(sessionId) {
-    const [session, messages, tag] = await Promise.all([
-      getOpenCodeSession(sessionId),
-      getOpenCodeSessionMessages(sessionId),
-      getOpenCodeStoredTag(sessionId),
-    ])
+    const [session, messages, tag] = await Promise.all([getOpenCodeSession(sessionId), getOpenCodeSessionMessages(sessionId), getOpenCodeStoredTag(sessionId)])
     return mapOpenCodeSessionToInfo(
       session,
       tag,
@@ -164,18 +153,11 @@ export const opencodeAdapter: SessionAdapter = {
     const cacheKey = `opencode:${sessionId}`
     const versionBeforeFetch = getOpenCodeTranscriptCacheVersion(sessionId)
     const verified = readOpenCodeTranscriptVerification(sessionId)
-    if (
-      versionBeforeFetch
-      && verified?.version === versionBeforeFetch
-      && Date.now() - verified.at < OPENCODE_TRANSCRIPT_EVENT_CACHE_MAX_AGE_MS
-    ) {
+    if (versionBeforeFetch && verified?.version === versionBeforeFetch && Date.now() - verified.at < OPENCODE_TRANSCRIPT_EVENT_CACHE_MAX_AGE_MS) {
       const cached = readMappedMessagesCache(cacheKey, verified.signature)
       if (cached) return { messages: cached }
     }
-    const [stored, revertedFrom] = await Promise.all([
-      getOpenCodeSessionMessages(sessionId),
-      readOpenCodeRevertMessageId(sessionId),
-    ])
+    const [stored, revertedFrom] = await Promise.all([getOpenCodeSessionMessages(sessionId), readOpenCodeRevertMessageId(sessionId)])
     // A staged revert hides its message and everything after it (see
     // readOpenCodeRevertMessageId); the cut changes the mutable-tail
     // signature below, so undo and redo both invalidate the mapped cache.
@@ -187,8 +169,7 @@ export const opencodeAdapter: SessionAdapter = {
     // transcript, while avoiding a full-history hash for large sessions.
     const signature = openCodeMessagesSignature(raw)
     const cached = readMappedMessagesCache(cacheKey, signature)
-    const messages = cached
-      ?? writeMappedMessagesCache(cacheKey, signature, sortMessagesChronologically(mapOpenCodeMessagesToSessionMessages(raw)))
+    const messages = cached ?? writeMappedMessagesCache(cacheKey, signature, sortMessagesChronologically(mapOpenCodeMessagesToSessionMessages(raw)))
     const versionAfterFetch = getOpenCodeTranscriptCacheVersion(sessionId)
     // Only trust an event version that stayed stable across the SDK read. If an
     // event raced the fetch, leave the verification absent so the next read
@@ -227,8 +208,8 @@ export const opencodeAdapter: SessionAdapter = {
     ])
     const models = mapOpenCodeModelsToSessionModels(openCodeData(configResponse))
     const currentModel = selectedOpenCodeSessionModel(session) ?? latestOpenCodeModelValue(messages)
-    const lastAssistant = messages.findLast(entry => entry.info.role === 'assistant')?.info
-    const contextUsage = mapOpenCodeContextUsage(lastAssistant, models.find(model => model.value === currentModel)?.contextWindowTokens ?? 0)
+    const lastAssistant = messages.findLast((entry) => entry.info.role === 'assistant')?.info
+    const contextUsage = mapOpenCodeContextUsage(lastAssistant, models.find((model) => model.value === currentModel)?.contextWindowTokens ?? 0)
     return {
       models,
       currentModel,
@@ -243,20 +224,12 @@ export const opencodeAdapter: SessionAdapter = {
       const authoritativeAgent = typeof selectedAgent === 'string' && selectedAgent.trim() ? selectedAgent : null
       const [project, messages] = await Promise.all([
         readAtOpenCodeSessionLocation(session, (query) => getOpenCodeProjectDiagnostics(query?.directory)),
-        authoritativeAgent ? Promise.resolve([] as OpenCodeMessageBundle[])
-          : getOpenCodeSessionMessages(sessionId).catch(() => [] as OpenCodeMessageBundle[]),
+        authoritativeAgent ? Promise.resolve([] as OpenCodeMessageBundle[]) : getOpenCodeSessionMessages(sessionId).catch(() => [] as OpenCodeMessageBundle[]),
       ])
-      const selectableAgents = project.agents
-        .filter((agent) => !isAgentHidden(agent) && agent.mode !== 'subagent')
-        .map(agentOption)
-      const mentionAgents = project.agents
-        .filter((agent) => !isAgentHidden(agent) && agent.mode !== 'primary')
-        .map(agentOption)
-      const currentAgent = authoritativeAgent
-        ?? lastUserAgent(messages)
-        ?? selectableAgents.find((agent) => agent.value === 'build')?.value
-        ?? selectableAgents[0]?.value
-        ?? null
+      const selectableAgents = project.agents.filter((agent) => !isAgentHidden(agent) && agent.mode !== 'subagent').map(agentOption)
+      const mentionAgents = project.agents.filter((agent) => !isAgentHidden(agent) && agent.mode !== 'primary').map(agentOption)
+      const currentAgent =
+        authoritativeAgent ?? lastUserAgent(messages) ?? selectableAgents.find((agent) => agent.value === 'build')?.value ?? selectableAgents[0]?.value ?? null
       return {
         agents: selectableAgents,
         mentionAgents,
@@ -303,36 +276,45 @@ export const opencodeAdapter: SessionAdapter = {
     const [project, messages, children] = await Promise.all([
       readAtOpenCodeSessionLocation(session, (location) => getOpenCodeProjectDiagnostics(location?.directory)),
       getOpenCodeSessionMessages(sessionId),
-      client.session.children({
-        ...OPENCODE_OPTIONS,
-        path: { id: sessionId },
-        query,
-      }).catch(() => ({ data: [] as OpenCodeSession[] })),
+      client.session
+        .children({
+          ...OPENCODE_OPTIONS,
+          path: { id: sessionId },
+          query,
+        })
+        .catch(() => ({ data: [] as OpenCodeSession[] })),
     ])
 
-    const latestUsage = messages.findLast(message => mapOpenCodeContextUsage(message.info) !== null)?.info
-    const model = latestUsage?.role === 'assistant'
-      ? project.providers.providers.find(provider => provider.id === latestUsage.providerID)?.models[latestUsage.modelID]
-      : undefined
+    const latestUsage = messages.findLast((message) => mapOpenCodeContextUsage(message.info) !== null)?.info
+    const model =
+      latestUsage?.role === 'assistant'
+        ? project.providers.providers.find((provider) => provider.id === latestUsage.providerID)?.models[latestUsage.modelID]
+        : undefined
     const context = mapOpenCodeContextUsage(latestUsage, model?.limit?.context)
     const compaction = readSessionCompaction('opencode', sessionId)
     const nativeStatus = getOpenCodeSessionSnapshot(sessionId)?.status
     return {
       currentModel: selectedOpenCodeSessionModel(session) ?? latestOpenCodeModelValue(messages),
-      sections: [{
-        id: 'context', title: 'CONTEXT',
-        items: context ? [`${context.totalTokens.toLocaleString()}${context.maxTokens > 0 ? ` / ${context.maxTokens.toLocaleString()}` : ''} tokens`] : ['Context usage unavailable'],
-        compaction: { ...compaction, busy: compaction.busy || !!(nativeStatus && nativeStatus.type !== 'idle') },
-      }, ...mapOpenCodeDiagnosticsToSections({
-        providers: project.providers,
-        commands: project.commands,
-        agents: project.agents,
-        lsp: project.lsp,
-        formatters: project.formatters,
-        mcp: project.mcp,
-        children: openCodeData<OpenCodeSession[]>(children),
-        currentSession: session,
-      })],
+      sections: [
+        {
+          id: 'context',
+          title: 'CONTEXT',
+          items: context
+            ? [`${context.totalTokens.toLocaleString()}${context.maxTokens > 0 ? ` / ${context.maxTokens.toLocaleString()}` : ''} tokens`]
+            : ['Context usage unavailable'],
+          compaction: { ...compaction, busy: compaction.busy || !!(nativeStatus && nativeStatus.type !== 'idle') },
+        },
+        ...mapOpenCodeDiagnosticsToSections({
+          providers: project.providers,
+          commands: project.commands,
+          agents: project.agents,
+          lsp: project.lsp,
+          formatters: project.formatters,
+          mcp: project.mcp,
+          children: openCodeData<OpenCodeSession[]>(children),
+          currentSession: session,
+        }),
+      ],
     }
   },
 }

@@ -1,22 +1,10 @@
-import type {
-  AgentDefinition,
-  AgentMcpServerSpec,
-  Options,
-  PermissionMode,
-  SandboxSettings,
-} from '@anthropic-ai/claude-agent-sdk'
+import type { AgentDefinition, AgentMcpServerSpec, Options, PermissionMode, SandboxSettings } from '@anthropic-ai/claude-agent-sdk'
 import type { ReasoningEffortLevel } from './types'
 import { parseClaudeDynamicMcpServers } from './claudeDynamicMcp'
 
 export type ClaudeAgentPermissionMode = Extract<PermissionMode, 'default' | 'acceptEdits' | 'bypassPermissions' | 'plan' | 'dontAsk'>
 
-const PERMISSION_MODES = new Set<ClaudeAgentPermissionMode>([
-  'default',
-  'acceptEdits',
-  'bypassPermissions',
-  'plan',
-  'dontAsk',
-])
+const PERMISSION_MODES = new Set<ClaudeAgentPermissionMode>(['default', 'acceptEdits', 'bypassPermissions', 'plan', 'dontAsk'])
 
 /** Least to most privileged: a delegated policy may sit at or below its ceiling, never above. */
 const PERMISSION_MODE_RANK: Record<ClaudeAgentPermissionMode, number> = {
@@ -39,15 +27,7 @@ export function permissionModeEscalation(
   return `permissionMode '${requested}' exceeds the delegation ceiling '${ceiling}'`
 }
 
-const EFFORTS = new Set<ReasoningEffortLevel>([
-  'off',
-  'minimal',
-  'low',
-  'medium',
-  'high',
-  'xhigh',
-  'max',
-])
+const EFFORTS = new Set<ReasoningEffortLevel>(['off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'])
 
 export type ClaudeAgentPolicy = {
   /** Stable role/agent name used for the SDK's main-thread AgentDefinition. */
@@ -73,10 +53,14 @@ export type ClaudeAgentPolicy = {
 
 function stringArray(value: unknown): string[] | undefined {
   if (!Array.isArray(value)) return undefined
-  const values = [...new Set(value
-    .filter((entry): entry is string => typeof entry === 'string')
-    .map((entry) => entry.trim())
-    .filter(Boolean))]
+  const values = [
+    ...new Set(
+      value
+        .filter((entry): entry is string => typeof entry === 'string')
+        .map((entry) => entry.trim())
+        .filter(Boolean),
+    ),
+  ]
   return values.length > 0 || value.length === 0 ? values : undefined
 }
 
@@ -116,14 +100,11 @@ function agentMcpServers(value: unknown): AgentMcpServerSpec[] | undefined {
 export function parseClaudeAgentPolicy(value: unknown): ClaudeAgentPolicy | undefined {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined
   const input = value as Record<string, unknown>
-  const permissionMode = typeof input.permissionMode === 'string'
-    && PERMISSION_MODES.has(input.permissionMode as ClaudeAgentPermissionMode)
-    ? input.permissionMode as ClaudeAgentPermissionMode
-    : undefined
-  const effort = typeof input.effort === 'string'
-    && EFFORTS.has(input.effort as ReasoningEffortLevel)
-    ? input.effort as ReasoningEffortLevel
-    : undefined
+  const permissionMode =
+    typeof input.permissionMode === 'string' && PERMISSION_MODES.has(input.permissionMode as ClaudeAgentPermissionMode)
+      ? (input.permissionMode as ClaudeAgentPermissionMode)
+      : undefined
+  const effort = typeof input.effort === 'string' && EFFORTS.has(input.effort as ReasoningEffortLevel) ? (input.effort as ReasoningEffortLevel) : undefined
   const policy: ClaudeAgentPolicy = {
     name: optionalString(input.name),
     description: optionalString(input.description),
@@ -167,9 +148,7 @@ export function claudeAgentPolicyOptions(policy: ClaudeAgentPolicy | undefined):
         ...(policy.maxTurns ? { maxTurns: policy.maxTurns } : {}),
         ...(policy.background !== undefined ? { background: policy.background } : {}),
         ...(policy.memory ? { memory: policy.memory } : {}),
-        ...(policy.effort && policy.effort !== 'off' && policy.effort !== 'minimal'
-          ? { effort: policy.effort }
-          : {}),
+        ...(policy.effort && policy.effort !== 'off' && policy.effort !== 'minimal' ? { effort: policy.effort } : {}),
         ...(policy.permissionMode ? { permissionMode: policy.permissionMode } : {}),
         ...(policy.observer ? { observer: policy.observer } : {}),
         ...(policy.observerMessage ? { observerMessage: policy.observerMessage } : {}),
@@ -201,10 +180,7 @@ export function claudeTurnSettings(options: { enableWorkflow?: boolean; fastMode
 }
 
 /** Shared cold/pooled query budget options; keeps both execution paths exact. */
-export function claudeQueryBudgetOptions(
-  taskBudgetTokens: number | undefined,
-  maxBudgetUsd: number | undefined,
-): Pick<Options, 'taskBudget' | 'maxBudgetUsd'> {
+export function claudeQueryBudgetOptions(taskBudgetTokens: number | undefined, maxBudgetUsd: number | undefined): Pick<Options, 'taskBudget' | 'maxBudgetUsd'> {
   return {
     ...(taskBudgetTokens && taskBudgetTokens > 0 ? { taskBudget: { total: Math.floor(taskBudgetTokens) } } : {}),
     ...(maxBudgetUsd && Number.isFinite(maxBudgetUsd) && maxBudgetUsd > 0 ? { maxBudgetUsd } : {}),

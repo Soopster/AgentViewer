@@ -8,14 +8,21 @@ export type UseTeamAttentionGroupContext = {
 }
 
 export function useTeamAttentionGroup(ctx: UseTeamAttentionGroupContext) {
-  const {
-    session,
-  } = ctx
+  const { session } = ctx
 
   const [teamAttention, setTeamAttention] = useState({ sessionId: '', count: 0 })
-  const updateTeamAttention = useCallback((count: number) => setTeamAttention(previous => previous.sessionId === session?.sessionId && previous.count === count ? previous : { sessionId: session?.sessionId ?? '', count }), [session?.sessionId])
+  const updateTeamAttention = useCallback(
+    (count: number) =>
+      setTeamAttention((previous) =>
+        previous.sessionId === session?.sessionId && previous.count === count ? previous : { sessionId: session?.sessionId ?? '', count },
+      ),
+    [session?.sessionId],
+  )
   const [teamSessionId, setTeamSessionId] = useState<string | null>(null)
-  const updateHasTeam = useCallback((hasTeam: boolean) => setTeamSessionId(previous => hasTeam ? session?.sessionId ?? null : previous === session?.sessionId ? null : previous), [session?.sessionId])
+  const updateHasTeam = useCallback(
+    (hasTeam: boolean) => setTeamSessionId((previous) => (hasTeam ? (session?.sessionId ?? null) : previous === session?.sessionId ? null : previous)),
+    [session?.sessionId],
+  )
   const hasTeam = Boolean(session && teamSessionId === session.sessionId)
   const [composerDock, setComposerDock] = useState({ sessionId: '', tab: 'chat' })
   const composerTab = composerDock.sessionId === session?.sessionId ? composerDock.tab : 'chat'
@@ -25,7 +32,15 @@ export function useTeamAttentionGroup(ctx: UseTeamAttentionGroupContext) {
   const activeWebComposerOwnerRef = useRef(composerOwnerKey)
 
   return {
-    teamAttention, updateTeamAttention, hasTeam, updateHasTeam, setComposerDock, composerTab, returnToChat,
-    composerSessions, composerOwnerKey, activeWebComposerOwnerRef,
+    teamAttention,
+    updateTeamAttention,
+    hasTeam,
+    updateHasTeam,
+    setComposerDock,
+    composerTab,
+    returnToChat,
+    composerSessions,
+    composerOwnerKey,
+    activeWebComposerOwnerRef,
   }
 }

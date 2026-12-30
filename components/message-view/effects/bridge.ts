@@ -8,14 +8,12 @@ import { type PendingPermission } from '@/lib/permissions'
 export type BridgePersistEffectContext = {
   canUseChannelBridge: boolean
   session: Session | null
-  bridgeTranscriptEntries: { kind: 'sent' | 'reply'; text: string; timestamp: string; }[]
+  bridgeTranscriptEntries: { kind: 'sent' | 'reply'; text: string; timestamp: string }[]
   persistedBridgeCountRef: RefObject<number>
 }
 
 export function runBridgePersistEffect(ctx: BridgePersistEffectContext) {
-  const {
-    canUseChannelBridge, session, bridgeTranscriptEntries, persistedBridgeCountRef,
-  } = ctx
+  const { canUseChannelBridge, session, bridgeTranscriptEntries, persistedBridgeCountRef } = ctx
   if (!canUseChannelBridge || !session) return
   const newCount = bridgeTranscriptEntries.length
   const persistedCount = persistedBridgeCountRef.current
@@ -49,20 +47,20 @@ export function runBridgePersistEffect(ctx: BridgePersistEffectContext) {
       persistedBridgeCountRef.current = newCount
     }
   })()
-  return () => { cancelled = true }
+  return () => {
+    cancelled = true
+  }
 }
 
 export type BridgeLoadEffectContext = {
   canUseChannelBridge: boolean
   session: Session | null
-  setBridgeTranscriptEntries: Dispatch<SetStateAction<{ kind: 'sent' | 'reply'; text: string; timestamp: string; }[]>>
+  setBridgeTranscriptEntries: Dispatch<SetStateAction<{ kind: 'sent' | 'reply'; text: string; timestamp: string }[]>>
   persistedBridgeCountRef: RefObject<number>
 }
 
 export function runBridgeLoadEffect(ctx: BridgeLoadEffectContext) {
-  const {
-    canUseChannelBridge, session, setBridgeTranscriptEntries, persistedBridgeCountRef,
-  } = ctx
+  const { canUseChannelBridge, session, setBridgeTranscriptEntries, persistedBridgeCountRef } = ctx
   if (!canUseChannelBridge || !session) {
     setBridgeTranscriptEntries([])
     persistedBridgeCountRef.current = 0
@@ -73,7 +71,10 @@ export function runBridgeLoadEffect(ctx: BridgeLoadEffectContext) {
     try {
       const query = new URLSearchParams({ provider: session.provider ?? 'claude', sessionId: session.sessionId })
       if (session.providerInstanceId) query.set('providerInstanceId', session.providerInstanceId)
-      const data = await readJson<{ messages: Array<{ kind: 'sent' | 'reply'; text: string; timestamp: string }> }>(`/api/bridge-messages?${query}`, 'Bridge messages could not be read')
+      const data = await readJson<{ messages: Array<{ kind: 'sent' | 'reply'; text: string; timestamp: string }> }>(
+        `/api/bridge-messages?${query}`,
+        'Bridge messages could not be read',
+      )
       if (isMounted) {
         setBridgeTranscriptEntries(data.messages)
         persistedBridgeCountRef.current = data.messages.length
@@ -82,7 +83,9 @@ export function runBridgeLoadEffect(ctx: BridgeLoadEffectContext) {
       console.error('[bridge-messages] Failed to load:', err)
     }
   })()
-  return () => { isMounted = false }
+  return () => {
+    isMounted = false
+  }
 }
 
 export type BridgePermissionsEffectContext = {
@@ -91,12 +94,8 @@ export type BridgePermissionsEffectContext = {
 }
 
 export function runBridgePermissionsEffect(ctx: BridgePermissionsEffectContext) {
-  const {
-    channelBridge, setPendingPermissions,
-  } = ctx
-  const permissionEntries = channelBridge.entries.filter(
-    (e): e is Extract<typeof e, { kind: 'permission' }> => e.kind === 'permission'
-  )
+  const { channelBridge, setPendingPermissions } = ctx
+  const permissionEntries = channelBridge.entries.filter((e): e is Extract<typeof e, { kind: 'permission' }> => e.kind === 'permission')
   setPendingPermissions((prev) => {
     const newPerms = permissionEntries
       .filter((entry) => !prev.some((p) => p.id === entry.id))
@@ -114,21 +113,15 @@ export function runBridgePermissionsEffect(ctx: BridgePermissionsEffectContext) 
 
 export type BridgeEntriesEffectContext = {
   channelBridge: ChannelBridge
-  setBridgeTranscriptEntries: Dispatch<SetStateAction<{ kind: 'sent' | 'reply'; text: string; timestamp: string; }[]>>
+  setBridgeTranscriptEntries: Dispatch<SetStateAction<{ kind: 'sent' | 'reply'; text: string; timestamp: string }[]>>
 }
 
 export function runBridgeEntriesEffect(ctx: BridgeEntriesEffectContext) {
-  const {
-    channelBridge, setBridgeTranscriptEntries,
-  } = ctx
-  const entries = channelBridge.entries.filter(
-    (e): e is Extract<typeof e, { kind: 'sent' | 'reply' }> => e.kind === 'sent' || e.kind === 'reply'
-  )
+  const { channelBridge, setBridgeTranscriptEntries } = ctx
+  const entries = channelBridge.entries.filter((e): e is Extract<typeof e, { kind: 'sent' | 'reply' }> => e.kind === 'sent' || e.kind === 'reply')
   setBridgeTranscriptEntries((prev) => {
     // Find entries we haven't already added
-    const newEntries = entries.filter((entry) =>
-      !prev.some((p) => p.kind === entry.kind && p.text === entry.text)
-    )
+    const newEntries = entries.filter((entry) => !prev.some((p) => p.kind === entry.kind && p.text === entry.text))
     if (newEntries.length === 0) return prev
     return [
       ...prev,

@@ -120,32 +120,30 @@ export function applySchemaMigrations(db: SqliteDatabase, invalidateSignatures: 
     const cols = db.prepare("PRAGMA table_info('messages')").all() as Row[]
     const hasModel = cols.some((c) => c.name === 'model')
     if (!hasModel) {
-      db.exec("ALTER TABLE messages ADD COLUMN model TEXT")
+      db.exec('ALTER TABLE messages ADD COLUMN model TEXT')
     }
-    db.exec("CREATE INDEX IF NOT EXISTS messages_model_idx ON messages(model)")
+    db.exec('CREATE INDEX IF NOT EXISTS messages_model_idx ON messages(model)')
     // Force re-sync so assistant rows pick up the new model column on next visit.
     invalidateSignatures()
-    db.prepare("UPDATE sessions SET message_signature = NULL").run()
+    db.prepare('UPDATE sessions SET message_signature = NULL').run()
   }
   // is_error column on message_tools — version-3 migration. Column-presence-checked
   // so it self-heals if schema_version was bumped without the ALTER applying (e.g. a
   // dev-server hot-reload race where the meta write outran the schema change).
   const toolCols = db.prepare("PRAGMA table_info('message_tools')").all() as Row[]
   if (!toolCols.some((c) => c.name === 'is_error')) {
-    db.exec("ALTER TABLE message_tools ADD COLUMN is_error INTEGER NOT NULL DEFAULT 0")
+    db.exec('ALTER TABLE message_tools ADD COLUMN is_error INTEGER NOT NULL DEFAULT 0')
     invalidateSignatures()
-    db.prepare("UPDATE sessions SET message_signature = NULL").run()
+    db.prepare('UPDATE sessions SET message_signature = NULL').run()
   } else if (current < 3) {
     // First time at version 3 with the column already present — still force a re-sync
     // so existing rows backfill is_error from the message payloads.
     invalidateSignatures()
-    db.prepare("UPDATE sessions SET message_signature = NULL").run()
+    db.prepare('UPDATE sessions SET message_signature = NULL').run()
   }
   // file_edits provenance table — version-4 migration. Table-presence-checked for
   // the same hot-reload self-healing reason as is_error above.
-  const hasFileEdits = db
-    .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'file_edits'")
-    .get() as Row | undefined
+  const hasFileEdits = db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'file_edits'").get() as Row | undefined
   if (!hasFileEdits) {
     db.exec(`
       CREATE TABLE file_edits (
@@ -168,25 +166,25 @@ export function applySchemaMigrations(db: SqliteDatabase, invalidateSignatures: 
       CREATE INDEX IF NOT EXISTS file_edits_message_idx ON file_edits(message_key);
     `)
     invalidateSignatures()
-    db.prepare("UPDATE sessions SET message_signature = NULL").run()
+    db.prepare('UPDATE sessions SET message_signature = NULL').run()
   } else if (current < 4) {
     // Table already present but version lagging — force the provenance backfill.
     invalidateSignatures()
-    db.prepare("UPDATE sessions SET message_signature = NULL").run()
+    db.prepare('UPDATE sessions SET message_signature = NULL').run()
   }
   // is_prompt on messages — version 5. A user row is a prompt or a tool result,
   // and only the message payload can tell them apart, so it is decided at index
   // time; sessions pick it up as they are re-synced.
   const messageCols = db.prepare("PRAGMA table_info('messages')").all() as Row[]
   if (!messageCols.some((c) => c.name === 'is_prompt')) {
-    db.exec("ALTER TABLE messages ADD COLUMN is_prompt INTEGER NOT NULL DEFAULT 0")
+    db.exec('ALTER TABLE messages ADD COLUMN is_prompt INTEGER NOT NULL DEFAULT 0')
     invalidateSignatures()
-    db.prepare("UPDATE sessions SET message_signature = NULL").run()
+    db.prepare('UPDATE sessions SET message_signature = NULL').run()
   } else if (current < 6) {
     // v6: assistant rows carry their model, and an API message's usage is
     // counted once rather than once per content block.
     invalidateSignatures()
-    db.prepare("UPDATE sessions SET message_signature = NULL").run()
+    db.prepare('UPDATE sessions SET message_signature = NULL').run()
   }
 }
 
@@ -196,11 +194,13 @@ export function getMeta(db: SqliteDatabase, key: string): string | null {
 }
 
 export function setMeta(db: SqliteDatabase, key: string, value: string): void {
-  db.prepare(`
+  db.prepare(
+    `
     INSERT INTO meta(key, value)
     VALUES (?, ?)
     ON CONFLICT(key) DO UPDATE SET value = excluded.value
-  `).run(key, value)
+  `,
+  ).run(key, value)
 }
 
 export function withTransaction<T>(db: SqliteDatabase, fn: () => T): T {

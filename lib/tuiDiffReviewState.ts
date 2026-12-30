@@ -19,35 +19,48 @@ export type TuiDiffReviewSnapshot = { preferences: TuiDiffReviewPreferences; not
 type Store = Record<string, { version: 1; snapshot: TuiDiffReviewSnapshot }>
 
 export const DEFAULT_TUI_DIFF_REVIEW_PREFERENCES: TuiDiffReviewPreferences = {
-  layoutMode: 'auto', wrap: false, tabWidth: 4, horizontalOffset: 0, showLineNumbers: true, showHunkHeaders: true,
+  layoutMode: 'auto',
+  wrap: false,
+  tabWidth: 4,
+  horizontalOffset: 0,
+  showLineNumbers: true,
+  showHunkHeaders: true,
 }
 
 function validRange(value: unknown): value is SelectedLineRange {
   if (!value || typeof value !== 'object') return false
   const range = value as Partial<SelectedLineRange>
-  return Number.isInteger(range.start) && Number.isInteger(range.end)
-    && (range.side === 'additions' || range.side === 'deletions')
-    && (range.endSide === 'additions' || range.endSide === 'deletions')
+  return (
+    Number.isInteger(range.start) &&
+    Number.isInteger(range.end) &&
+    (range.side === 'additions' || range.side === 'deletions') &&
+    (range.endSide === 'additions' || range.endSide === 'deletions')
+  )
 }
 
 function normalizeSnapshot(value: unknown): TuiDiffReviewSnapshot | null {
   if (!value || typeof value !== 'object') return null
   const record = value as Record<string, unknown>
-  const raw = record.preferences && typeof record.preferences === 'object' ? record.preferences as Record<string, unknown> : {}
+  const raw = record.preferences && typeof record.preferences === 'object' ? (record.preferences as Record<string, unknown>) : {}
   const layoutMode = raw.layoutMode === 'stack' || raw.layoutMode === 'split' ? raw.layoutMode : 'auto'
   const tabWidth: 2 | 4 | 8 = raw.tabWidth === 2 || raw.tabWidth === 8 ? raw.tabWidth : 4
   const notes = Array.isArray(record.notes)
-    ? record.notes.filter((note): note is TuiDiffReviewNote => {
-      if (!note || typeof note !== 'object') return false
-      const candidate = note as Partial<TuiDiffReviewNote>
-      return typeof candidate.filePath === 'string' && typeof candidate.text === 'string' && validRange(candidate.range)
-    }).slice(-500)
+    ? record.notes
+        .filter((note): note is TuiDiffReviewNote => {
+          if (!note || typeof note !== 'object') return false
+          const candidate = note as Partial<TuiDiffReviewNote>
+          return typeof candidate.filePath === 'string' && typeof candidate.text === 'string' && validRange(candidate.range)
+        })
+        .slice(-500)
     : []
   return {
     preferences: {
-      layoutMode, tabWidth, wrap: raw.wrap === true,
+      layoutMode,
+      tabWidth,
+      wrap: raw.wrap === true,
       horizontalOffset: typeof raw.horizontalOffset === 'number' && Number.isFinite(raw.horizontalOffset) ? Math.max(0, Math.round(raw.horizontalOffset)) : 0,
-      showLineNumbers: raw.showLineNumbers !== false, showHunkHeaders: raw.showHunkHeaders !== false,
+      showLineNumbers: raw.showLineNumbers !== false,
+      showHunkHeaders: raw.showHunkHeaders !== false,
     },
     notes,
   }
@@ -56,8 +69,10 @@ function normalizeSnapshot(value: unknown): TuiDiffReviewSnapshot | null {
 function readStore(): Store {
   try {
     const value = JSON.parse(readFileSync(FILE, 'utf8')) as unknown
-    return value && typeof value === 'object' ? value as Store : {}
-  } catch { return {} }
+    return value && typeof value === 'object' ? (value as Store) : {}
+  } catch {
+    return {}
+  }
 }
 
 export function tuiDiffReviewStorageKey(repoCwd: string, sourceKey: string): string {

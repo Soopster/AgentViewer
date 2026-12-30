@@ -158,13 +158,40 @@ type SubagentsRequest = {
 type RetainRequest = { kind: 'retain'; id: number; session: Session; retain: boolean }
 type SubagentTranscriptRequest = { kind: 'subagent-transcript'; id: number; session: Session; agentId: string; density: TuiDensity }
 type EarlierRequest = { kind: 'earlier'; id: number; session: Session; direction: HistoryDirection }
-type SessionWindowRequest = { kind: 'session-window'; id: number; sessionId: string; params: MessageListParams; provider: AgentProvider; providerInstanceId?: string }
+type SessionWindowRequest = {
+  kind: 'session-window'
+  id: number
+  sessionId: string
+  params: MessageListParams
+  provider: AgentProvider
+  providerInstanceId?: string
+}
 type SessionInfoRequest = { kind: 'session-info'; id: number; sessionId: string; provider: AgentProvider; providerInstanceId?: string }
-type WorkerRequest = { kind: 'release-code' } | { kind: 'collect' } | { kind: 'cache-headroom'; bytes: number } | { kind: 'cancel-page'; id: number } | ({ kind: 'page'; id: number } & PageQuery) | EarlierRequest | { kind: 'plugin-settings'; settings: PluginSettings } | { kind: 'shell-edit'; note: ShellEditNote } | SubagentTranscriptRequest | RetainRequest | DetailRequest | FormatRequest | SessionsRequest | WarmRequest | MetadataRequest | AffordancesRequest | WorkingSubagentsRequest | SubagentsRequest | SessionWindowRequest | SessionInfoRequest
+type WorkerRequest =
+  | { kind: 'release-code' }
+  | { kind: 'collect' }
+  | { kind: 'cache-headroom'; bytes: number }
+  | { kind: 'cancel-page'; id: number }
+  | ({ kind: 'page'; id: number } & PageQuery)
+  | EarlierRequest
+  | { kind: 'plugin-settings'; settings: PluginSettings }
+  | { kind: 'shell-edit'; note: ShellEditNote }
+  | SubagentTranscriptRequest
+  | RetainRequest
+  | DetailRequest
+  | FormatRequest
+  | SessionsRequest
+  | WarmRequest
+  | MetadataRequest
+  | AffordancesRequest
+  | WorkingSubagentsRequest
+  | SubagentsRequest
+  | SessionWindowRequest
+  | SessionInfoRequest
 
 type WorkerResponse = (
   | { id: number; ok: true; page: PageRange }
-  | SourceDelivery & {
+  | (SourceDelivery & {
       id: number
       ok: true
       info: SessionInfo | null
@@ -185,7 +212,7 @@ type WorkerResponse = (
       provisional?: boolean
       turnDurationLabels?: TurnDurationLabels
       turnDurationPatch?: TurnDurationPatch
-    }
+    })
   | {
       id: number
       ok: true
@@ -197,7 +224,14 @@ type WorkerResponse = (
       provisional?: boolean
     }
   | { id: number; ok: true; transcriptCards: TuiTranscriptCard[]; formatToken: number; turnDurationLabels?: TurnDurationLabels }
-  | { id: number; ok: true; densityCards: (TuiTranscriptCard | { sharedCardIndex: number; lines: TuiTranscriptCard['lines']; compactSummary: string })[]; formatToken: number; baseFormatToken: number; turnDurationLabels?: TurnDurationLabels }
+  | {
+      id: number
+      ok: true
+      densityCards: (TuiTranscriptCard | { sharedCardIndex: number; lines: TuiTranscriptCard['lines']; compactSummary: string })[]
+      formatToken: number
+      baseFormatToken: number
+      turnDurationLabels?: TurnDurationLabels
+    }
   | {
       id: number
       ok: true
@@ -217,10 +251,14 @@ type WorkerResponse = (
   | { id: number; ok: true; earlierCount: number; view: HistoryView | undefined }
   | { id: number; ok: true; sessionWindow: SessionMessageWindow }
   | { id: number; ok: true; sessionInfo: SessionInfo | null }
-  | { id: number; ok: true; affordances: {
-      commands: Awaited<ReturnType<typeof readTuiSlashCommands>>
-      options: Awaited<ReturnType<typeof readTuiComposerOptions>>
-    } }
+  | {
+      id: number
+      ok: true
+      affordances: {
+        commands: Awaited<ReturnType<typeof readTuiSlashCommands>>
+        options: Awaited<ReturnType<typeof readTuiComposerOptions>>
+      }
+    }
   | { id: number; ok: false; error: string }
 ) & { estimatedRetainedBytes?: number }
 
@@ -233,7 +271,9 @@ declare const self: {
 // Provider payloads and baseline arrays remain usable by incremental reads.
 function sendSource(message: WorkerResponse & SourceDelivery, keep = false) {
   if (IS_TRANSCRIPT_PROCESS) return self.postMessage(setPartsAside(message) as WorkerResponse)
-  const transfer = keep ? undefined : [...message.sourcePages?.map(page => page.bytes) ?? [], ...message.images?.data ?? []].map(bytes => (bytes as Uint8Array).buffer as ArrayBuffer)
+  const transfer = keep
+    ? undefined
+    : [...(message.sourcePages?.map((page) => page.bytes) ?? []), ...(message.images?.data ?? [])].map((bytes) => (bytes as Uint8Array).buffer as ArrayBuffer)
   self.postMessage(message, transfer)
 }
 
@@ -308,11 +348,17 @@ function turnDurationPatch(next: TurnDurationLabels, previous: TurnDurationLabel
   const patch: TurnDurationPatch = {}
   let changed = false
   for (const key in next) {
-    if (previous?.[key] !== next[key]) { patch[key] = next[key]; changed = true }
+    if (previous?.[key] !== next[key]) {
+      patch[key] = next[key]
+      changed = true
+    }
   }
   if (previous) {
     for (const key in previous) {
-      if (!(key in next)) { patch[key] = null; changed = true }
+      if (!(key in next)) {
+        patch[key] = null
+        changed = true
+      }
     }
   }
   return changed ? patch : undefined
@@ -356,9 +402,10 @@ const lastFormattedByKey = new Map<string, LastFormatted>()
 function touchLastFormatted(owner: string, key: string, value: LastFormatted): number | undefined {
   if ((lastFormattedByKey.get(key)?.formatToken ?? -1) > value.formatToken) return
   const previous = lastFormattedByKey.get(key)
-  value.estimatedRetainedBytes = previous?.cards === value.cards && previous.threaded === value.threaded
-    ? previous.estimatedRetainedBytes
-    : workerTranscriptBytes(null, [], value.threaded, value.cards)
+  value.estimatedRetainedBytes =
+    previous?.cards === value.cards && previous.threaded === value.threaded
+      ? previous.estimatedRetainedBytes
+      : workerTranscriptBytes(null, [], value.threaded, value.cards)
   if (lastFormattedByKey.has(key)) lastFormattedByKey.delete(key)
   lastFormattedByKey.set(key, value)
   sessionBudget.touch(owner, Math.max(lastSentByKey.get(owner)?.estimatedRetainedBytes ?? 0, value.estimatedRetainedBytes ?? 0))
@@ -392,7 +439,10 @@ function cacheKey(session: Session): string {
 // An open pane still owns the delivered arrays after a worker eviction.
 // Keep just enough to validate that delivery on a subsequent idle poll.
 // Never keep raw messages, cards or per-message fingerprints here.
-type ColdDelivery = Pick<LastSentDetail, 'provisional' | 'revision' | 'currentModel' | 'parserVersion' | 'validation' | 'deliveryToken' | 'requestId' | 'cardsVariant' | 'estimatedRetainedBytes'> & {
+type ColdDelivery = Pick<
+  LastSentDetail,
+  'provisional' | 'revision' | 'currentModel' | 'parserVersion' | 'validation' | 'deliveryToken' | 'requestId' | 'cardsVariant' | 'estimatedRetainedBytes'
+> & {
   count: number
   fingerprint: string
 }
@@ -418,7 +468,10 @@ function beginOpening(session: Session): () => void {
   const key = preparedWindowKey(session.sessionId, session.provider)
   const { promise, resolve } = Promise.withResolvers<void>()
   opening.set(key, promise)
-  return () => { if (opening.get(key) === promise) opening.delete(key); resolve() }
+  return () => {
+    if (opening.get(key) === promise) opening.delete(key)
+    resolve()
+  }
 }
 const preparedWindowKey = (sessionId: string, provider: string | undefined) => `${provider ?? 'claude'}:${sessionId}`
 async function readPreparedWindow({ sessionId, params, provider, providerInstanceId }: SessionWindowRequest): Promise<SessionMessageWindow | null> {
@@ -435,7 +488,7 @@ async function readPreparedWindow({ sessionId, params, provider, providerInstanc
     const skipped = Math.max(0, messages.length - params.limit)
     return { ...tail.window, offset: offset + skipped, total, messages: messages.slice(skipped) }
   }
-  const prepared = revision && await loadPrepared(opened.session, opened.cardsVariant, revision)
+  const prepared = revision && (await loadPrepared(opened.session, opened.cardsVariant, revision))
   return prepared ? preparedTail(prepared, params.limit) : null
 }
 
@@ -472,17 +525,20 @@ async function prepareAhead({ session, density, showToolCalls, separateTurnDurat
     return true
   }
   const request = { session, density, showToolCalls, separateTurnDurations, complete: false }
-  if (!(worthPreparingElsewhere(session, revision) && await prepareElsewhere(request)) && !await prepareTranscript(request, revision)) return false
+  if (!(worthPreparingElsewhere(session, revision) && (await prepareElsewhere(request))) && !(await prepareTranscript(request, revision))) return false
   notePrepared(key, cardsVariant, revision)
   return true
 }
 
 /** Reads a transcript and keeps what a reader would be sent. In the helper process too (bulkReadProcess.ts). */
-export async function prepareTranscript({ session, density, showToolCalls, separateTurnDurations = false, complete }: PrepareRequest, known?: string): Promise<boolean> {
+export async function prepareTranscript(
+  { session, density, showToolCalls, separateTurnDurations = false, complete }: PrepareRequest,
+  known?: string,
+): Promise<boolean> {
   const key = cacheKey(session)
   const cardsVariant = cardsVariantKey(density, showToolCalls, separateTurnDurations)
   // Asked before the read, so that a write landing in between leaves a copy nobody asks for.
-  const revision = known ?? await readTuiTranscriptRevision(session)
+  const revision = known ?? (await readTuiTranscriptRevision(session))
   if (!revision) return false
   const { info, rawMessages, externalWriter, provisional } = await readTuiSessionDetailSource(session, complete ? undefined : { diffsMayFollow: true })
   if (externalWriter) return false
@@ -490,7 +546,10 @@ export async function prepareTranscript({ session, density, showToolCalls, separ
   const threaded = buildThreadedMessages(rawMessages)
   const cards = await formatCards(key, threaded, density, showToolCalls, true, separateTurnDurations)
   const bytes = encodePrepared({
-    revision, provisional, currentModel: info?.currentModel ?? null, fingerprint: coldTranscriptFingerprint(rawMessages),
+    revision,
+    provisional,
+    currentModel: info?.currentModel ?? null,
+    fingerprint: coldTranscriptFingerprint(rawMessages),
     turnDurationLabels: separateTurnDurations ? turnDurationLabelsFor(threaded, showToolCalls) : undefined,
     estimatedRetainedBytes: workerTranscriptBytes(info, rawMessages, threaded, cards),
     source: packTranscriptSource(rawMessages, threaded, cards, threaded, rawMessages),
@@ -544,7 +603,7 @@ function touchThreadingCache(key: string, cache: IncrementalThreadingCache): voi
   if (threadingCacheByKey.has(key)) threadingCacheByKey.delete(key)
   threadingCacheByKey.set(key, cache)
   while (threadingCacheByKey.size > THREADING_CACHE_LIMIT) {
-    const oldestKey = [...threadingCacheByKey.keys()].find(key => !sessionBudget.isPinned(key))
+    const oldestKey = [...threadingCacheByKey.keys()].find((key) => !sessionBudget.isPinned(key))
     if (oldestKey === undefined) break
     evictWorkerSession(oldestKey)
     sessionBudget.forget(oldestKey)
@@ -566,10 +625,7 @@ function reuseThreadedPrefix(next: ThreadedMessage[], previous: ThreadedMessage[
 // content-identical to the input, but with previously-seen message objects
 // swapped in for the unchanged prefix. Posting THAT array (rather than the
 // fresh read) is what makes the worker-side identity-prefix counts meaningful.
-function threadMessages(
-  session: Session,
-  messages: SessionMessage[],
-): { threaded: ThreadedMessage[]; messages: SessionMessage[] } {
+function threadMessages(session: Session, messages: SessionMessage[]): { threaded: ThreadedMessage[]; messages: SessionMessage[] } {
   const key = cacheKey(session)
   const parserVersion = blockParsersVersion()
   const previous = threadingCacheByKey.get(key)
@@ -632,7 +688,7 @@ async function formatCards(
   cardCacheByKey.delete(sessionCacheKey)
   cardCacheByKey.set(sessionCacheKey, perSession)
   while (cardCacheByKey.size > THREADING_CACHE_LIMIT) {
-    const oldestKey = [...cardCacheByKey.keys()].find(key => !sessionBudget.isPinned(key))
+    const oldestKey = [...cardCacheByKey.keys()].find((key) => !sessionBudget.isPinned(key))
     if (oldestKey === undefined) break
     evictWorkerSession(oldestKey)
     sessionBudget.forget(oldestKey)
@@ -674,10 +730,10 @@ async function formatCards(
         card: !entry
           ? formatTranscriptCard(msg, density, activeForms, taskRegistry, durationMs, true)
           : Object.is(entry.durationMs, durationMs)
-          ? reformatTranscriptCardDensity(msg, density, entry.card, activeForms, taskRegistry)
-          : entry.density === density
-          ? retimeTranscriptCard(entry.card, durationMs)
-          : formatTranscriptCard(msg, density, activeForms, taskRegistry, durationMs, true),
+            ? reformatTranscriptCardDensity(msg, density, entry.card, activeForms, taskRegistry)
+            : entry.density === density
+              ? retimeTranscriptCard(entry.card, durationMs)
+              : formatTranscriptCard(msg, density, activeForms, taskRegistry, durationMs, true),
         durationMs,
         density,
       }
@@ -712,10 +768,7 @@ function changedTurnRange(
   let start = anchor
   while (start > 0 && messages[start]?.role !== 'user') start -= 1
 
-  let end = Math.min(
-    messages.length,
-    Math.max(changeStart + changedCount, start + 1),
-  )
+  let end = Math.min(messages.length, Math.max(changeStart + changedCount, start + 1))
   while (end < messages.length && messages[end]?.role !== 'user') end += 1
   return { start, end }
 }
@@ -729,10 +782,15 @@ function pruneCardCacheRange(sessionCacheKey: string, messages: ThreadedMessage[
 // Density conversion shares all fields except the collapsed preview. Require
 // reference/value equality for every remaining field before sending only that
 // preview; TaskList/context and duration changes naturally fail this check.
-function densityCardDelivery(card: TuiTranscriptCard, previous: TuiTranscriptCard | undefined, index: number): TuiTranscriptCard | { sharedCardIndex: number; lines: TuiTranscriptCard['lines']; compactSummary: string } {
+function densityCardDelivery(
+  card: TuiTranscriptCard,
+  previous: TuiTranscriptCard | undefined,
+  index: number,
+): TuiTranscriptCard | { sharedCardIndex: number; lines: TuiTranscriptCard['lines']; compactSummary: string } {
   if (!previous || card.expandedLines !== previous.expandedLines) return card
   const keys = Object.keys(card) as (keyof TuiTranscriptCard)[]
-  if (keys.length !== Object.keys(previous).length || keys.some((key) => key !== 'lines' && key !== 'compactSummary' && card[key] !== previous[key])) return card
+  if (keys.length !== Object.keys(previous).length || keys.some((key) => key !== 'lines' && key !== 'compactSummary' && card[key] !== previous[key]))
+    return card
   return { sharedCardIndex: index, lines: card.lines, compactSummary: card.compactSummary }
 }
 
@@ -769,12 +827,19 @@ function firstLook(key: string): boolean {
 }
 const pageJobs = new Map<number, AbortController>()
 let footprint: ReadFootprint | undefined
-void footprintReader().then(read => { footprint = read })
-function collectIfCrowded() { if ((footprint?.() ?? 0) >= CROWDED_BYTES) collector.now() }
+void footprintReader().then((read) => {
+  footprint = read
+})
+function collectIfCrowded() {
+  if ((footprint?.() ?? 0) >= CROWDED_BYTES) collector.now()
+}
 
 /** A Claude revision names the transcript's size first (claudeTranscriptToken). The other providers' reads need a server that this isolate already runs. */
-const worthPreparingElsewhere = (session: Session, revision: string) => (session.provider ?? 'claude') === 'claude'
-  && !isRemoteAttached() && !wantedTuiEarlierHistory(session) && Number(/^\["claude","(\d+):/.exec(revision)?.[1]) >= WORTH_HANDING_OVER
+const worthPreparingElsewhere = (session: Session, revision: string) =>
+  (session.provider ?? 'claude') === 'claude' &&
+  !isRemoteAttached() &&
+  !wantedTuiEarlierHistory(session) &&
+  Number(/^\["claude","(\d+):/.exec(revision)?.[1]) >= WORTH_HANDING_OVER
 
 self.onmessage = async (event) => {
   const data = event.data
@@ -823,19 +888,26 @@ self.onmessage = async (event) => {
     if (data.kind === 'page') {
       const controller = new AbortController()
       pageJobs.set(data.id, controller)
-      finish = () => { pageJobs.delete(data.id) }
+      finish = () => {
+        pageJobs.delete(data.id)
+      }
       localPluginDiscovery()
       const key = JSON.stringify([cacheKey(data.session), data.revision, data.generation, blockParsersVersion(), data.density, data.showToolCalls])
       let rebuilt = false
-      const page = await pages.read(key, data, async () => {
-        rebuilt = true
-        const compiled = await compileColdDisplay(data, controller.signal, wantedTuiEarlierHistory(data.session))
-        if (compiled) return compiled
-        leases.beforePageBuild(cacheKey(data.session))
-        const { rawMessages } = await readTuiSessionDetailSource(data.session)
-        controller.signal.throwIfAborted()
-        return buildDisplayRows(rawMessages, data)
-      }, controller.signal)
+      const page = await pages.read(
+        key,
+        data,
+        async () => {
+          rebuilt = true
+          const compiled = await compileColdDisplay(data, controller.signal, wantedTuiEarlierHistory(data.session))
+          if (compiled) return compiled
+          leases.beforePageBuild(cacheKey(data.session))
+          const { rawMessages } = await readTuiSessionDetailSource(data.session)
+          controller.signal.throwIfAborted()
+          return buildDisplayRows(rawMessages, data)
+        },
+        controller.signal,
+      )
       self.postMessage({ id: data.id, ok: true, page })
       if (rebuilt && page.cardCount >= 1024) {
         // The paging path drops a full transient graph without a cache
@@ -862,7 +934,9 @@ self.onmessage = async (event) => {
     }
     if (data.kind === 'session-window') {
       const prepared = await readPreparedWindow(data)
-      const sessionWindow = prepared ? { ...prepared, messages: pickMessages(prepared.messages, data.params.only) } : await listViewSessionMessageWindow(data.sessionId, data.params, data.provider, data.providerInstanceId)
+      const sessionWindow = prepared
+        ? { ...prepared, messages: pickMessages(prepared.messages, data.params.only) }
+        : await listViewSessionMessageWindow(data.sessionId, data.params, data.provider, data.providerInstanceId)
       self.postMessage({ id: data.id, ok: true, sessionWindow })
       return
     }
@@ -884,7 +958,7 @@ self.onmessage = async (event) => {
       const raw = await readTuiSubagentMessages(data.session, data.agentId)
       localPluginDiscovery()
       const threaded = buildThreadedMessages(raw)
-      const subagentCards = threaded.map(message => formatTranscriptCard(message, data.density))
+      const subagentCards = threaded.map((message) => formatTranscriptCard(message, data.density))
       self.postMessage({ id: data.id, ok: true, subagentCards })
       return
     }
@@ -913,7 +987,7 @@ self.onmessage = async (event) => {
       return
     }
     if (data.kind === 'warm') {
-      if (await prepareAhead(data) || data.diskOnly) {
+      if ((await prepareAhead(data)) || data.diskOnly) {
         self.postMessage({ id: data.id, ok: true, warmed: true })
         return
       }
@@ -933,34 +1007,43 @@ self.onmessage = async (event) => {
       const cardsVariant = cardsVariantKey(data.density, data.showToolCalls, separateTurnDurations)
       const formatKey = sessionVariantKey(sessionCacheKey, cardsVariant)
       const prev = lastFormattedByKey.get(formatKey)
-      const inputBaseline = data.threadedBaseVariant
-        ? lastFormattedByKey.get(sessionVariantKey(sessionCacheKey, data.threadedBaseVariant))
-        : prev
+      const inputBaseline = data.threadedBaseVariant ? lastFormattedByKey.get(sessionVariantKey(sessionCacheKey, data.threadedBaseVariant)) : prev
       const canApplyPatch = Boolean(
-        inputBaseline
-        && data.previousFormatToken === inputBaseline.formatToken
-        && Number.isInteger(data.threadedPrefix)
-        && Number.isInteger(data.threadedDeleteCount)
-        && (data.threadedPrefix ?? -1) >= 0
-        && (data.threadedDeleteCount ?? -1) >= 0
-        && (data.threadedPrefix ?? 0) + (data.threadedDeleteCount ?? 0) <= inputBaseline.threaded.length
-        && Array.isArray(data.threadedPatch),
+        inputBaseline &&
+        data.previousFormatToken === inputBaseline.formatToken &&
+        Number.isInteger(data.threadedPrefix) &&
+        Number.isInteger(data.threadedDeleteCount) &&
+        (data.threadedPrefix ?? -1) >= 0 &&
+        (data.threadedDeleteCount ?? -1) >= 0 &&
+        (data.threadedPrefix ?? 0) + (data.threadedDeleteCount ?? 0) <= inputBaseline.threaded.length &&
+        Array.isArray(data.threadedPatch),
       )
       const unchangedInput = canApplyPatch && data.threadedDeleteCount === 0 && data.threadedPatch?.length === 0
-      const threaded = canApplyPatch && inputBaseline
-        ? unchangedInput ? inputBaseline.threaded : inputBaseline.threaded.slice(0, data.threadedPrefix).concat(
-            data.threadedPatch ?? [],
-            inputBaseline.threaded.slice((data.threadedPrefix ?? 0) + (data.threadedDeleteCount ?? 0)),
-          )
-        : data.threaded
+      const threaded =
+        canApplyPatch && inputBaseline
+          ? unchangedInput
+            ? inputBaseline.threaded
+            : inputBaseline.threaded
+                .slice(0, data.threadedPrefix)
+                .concat(data.threadedPatch ?? [], inputBaseline.threaded.slice((data.threadedPrefix ?? 0) + (data.threadedDeleteCount ?? 0)))
+          : data.threaded
       if (!threaded) throw new Error('threading worker format delta baseline unavailable')
       const turnDurationLabels = separateTurnDurations ? turnDurationLabelsFor(threaded, data.showToolCalls) : undefined
 
-      const patch = canApplyPatch && prev ? data.threadedPatch ?? [] : null
+      const patch = canApplyPatch && prev ? (data.threadedPatch ?? []) : null
       const sameVariantPatch = canApplyPatch && inputBaseline === prev
       if (sameVariantPatch && prev && unchangedInput) {
         const estimatedRetainedBytes = touchLastFormatted(sessionCacheKey, formatKey, { ...prev, formatToken: data.id })
-        self.postMessage({ id: data.id, ok: true, cardsPatch: [], cardsPrefix: prev.cards.length, cardsDeleteCount: 0, formatToken: data.id, estimatedRetainedBytes, baseFormatToken: prev.formatToken })
+        self.postMessage({
+          id: data.id,
+          ok: true,
+          cardsPatch: [],
+          cardsPrefix: prev.cards.length,
+          cardsDeleteCount: 0,
+          formatToken: data.id,
+          estimatedRetainedBytes,
+          baseFormatToken: prev.formatToken,
+        })
         return
       }
       const patchHasTaskList = patch?.some(hasTaskListBlock) ?? false
@@ -968,12 +1051,7 @@ self.onmessage = async (event) => {
         const threadedPrefix = data.threadedPrefix ?? 0
         const threadedDeleteCount = data.threadedDeleteCount ?? 0
         const nextRange = changedTurnRange(threaded, threadedPrefix, patch.length, threadedDeleteCount > 0)
-        const previousRange = changedTurnRange(
-          prev.threaded,
-          threadedPrefix,
-          threadedDeleteCount,
-          patch.length > 0,
-        )
+        const previousRange = changedTurnRange(prev.threaded, threadedPrefix, threadedDeleteCount, patch.length > 0)
         const replaceStart = Math.min(nextRange.start, previousRange.start)
         const replaceEnd = Math.max(nextRange.end, replaceStart)
         const previousEnd = Math.max(previousRange.end, replaceStart)
@@ -981,10 +1059,7 @@ self.onmessage = async (event) => {
         // The turn around an edit needs fresh timing, but its surviving
         // cards can be retimed cheaply or reused when labels travel apart.
         // Only the actual deletion loses its content-keyed cache entries.
-        pruneCardCacheRange(
-          sessionCacheKey,
-          prev.threaded.slice(threadedPrefix, threadedPrefix + threadedDeleteCount),
-        )
+        pruneCardCacheRange(sessionCacheKey, prev.threaded.slice(threadedPrefix, threadedPrefix + threadedDeleteCount))
         const replacementCards = await formatCards(
           sessionCacheKey,
           threaded.slice(replaceStart, replaceEnd),
@@ -993,10 +1068,7 @@ self.onmessage = async (event) => {
           false,
           separateTurnDurations,
         )
-        const transcriptCards = prev.cards.slice(0, replaceStart).concat(
-          replacementCards,
-          prev.cards.slice(previousEnd),
-        )
+        const transcriptCards = prev.cards.slice(0, replaceStart).concat(replacementCards, prev.cards.slice(previousEnd))
         const estimatedRetainedBytes = touchLastFormatted(sessionCacheKey, formatKey, {
           threaded,
           cards: transcriptCards,
@@ -1012,7 +1084,8 @@ self.onmessage = async (event) => {
           cardsPatch: transcriptCards.slice(cardsPrefix, transcriptCards.length - cardsSuffix),
           cardsPrefix,
           cardsDeleteCount: prev.cards.length - cardsPrefix - cardsSuffix,
-          formatToken: data.id, estimatedRetainedBytes,
+          formatToken: data.id,
+          estimatedRetainedBytes,
           baseFormatToken: prev.formatToken,
           turnDurationPatch: turnDurationLabels && turnDurationPatch(turnDurationLabels, prev.turnDurationLabels),
         })
@@ -1036,14 +1109,23 @@ self.onmessage = async (event) => {
           cardsPatch: transcriptCards.slice(cardsPrefix, transcriptCards.length - cardsSuffix),
           cardsPrefix,
           cardsDeleteCount: prev.cards.length - cardsPrefix - cardsSuffix,
-          formatToken: data.id, estimatedRetainedBytes,
+          formatToken: data.id,
+          estimatedRetainedBytes,
           baseFormatToken: prev.formatToken,
           turnDurationPatch: turnDurationLabels && turnDurationPatch(turnDurationLabels, prev.turnDurationLabels),
         })
         return
       }
       if (canApplyPatch && inputBaseline && data.threadedBaseVariant) {
-        self.postMessage({ id: data.id, ok: true, densityCards: transcriptCards.map((card, index) => densityCardDelivery(card, inputBaseline.cards[index], index)), formatToken: data.id, estimatedRetainedBytes, baseFormatToken: inputBaseline.formatToken, turnDurationLabels })
+        self.postMessage({
+          id: data.id,
+          ok: true,
+          densityCards: transcriptCards.map((card, index) => densityCardDelivery(card, inputBaseline.cards[index], index)),
+          formatToken: data.id,
+          estimatedRetainedBytes,
+          baseFormatToken: inputBaseline.formatToken,
+          turnDurationLabels,
+        })
         return
       }
       self.postMessage({ id: data.id, ok: true, transcriptCards, formatToken: data.id, estimatedRetainedBytes, turnDurationLabels })
@@ -1057,12 +1139,24 @@ self.onmessage = async (event) => {
     const baseline = lastSentByKey.get(sessionCacheKey) ?? coldDeliveries.get(sessionCacheKey)
     // Asked before the read, so a write landing in between makes the next poll read again.
     const revision = await readTuiTranscriptRevision(data.session)
-    if (revision && baseline?.revision === revision && baseline.deliveryToken === data.previousDeliveryToken
-      && baseline.cardsVariant === cardsVariant && baseline.parserVersion === blockParsersVersion()
-      && (!baseline.provisional || firstLook(sessionCacheKey))) {
+    if (
+      revision &&
+      baseline?.revision === revision &&
+      baseline.deliveryToken === data.previousDeliveryToken &&
+      baseline.cardsVariant === cardsVariant &&
+      baseline.parserVersion === blockParsersVersion() &&
+      (!baseline.provisional || firstLook(sessionCacheKey))
+    ) {
       baseline.requestId = Math.max(baseline.requestId, data.id)
-      self.postMessage({ id: data.id, ok: true, info: await readTuiSessionInfo(data.session, baseline.currentModel), unchanged: true,
-        deliveryToken: baseline.deliveryToken, estimatedRetainedBytes: baseline.estimatedRetainedBytes, provisional: baseline.provisional })
+      self.postMessage({
+        id: data.id,
+        ok: true,
+        info: await readTuiSessionInfo(data.session, baseline.currentModel),
+        unchanged: true,
+        deliveryToken: baseline.deliveryToken,
+        estimatedRetainedBytes: baseline.estimatedRetainedBytes,
+        provisional: baseline.provisional,
+      })
       return
     }
     // Still on screen without its diffs: read it for them, or the kept copy would answer for ever.
@@ -1071,17 +1165,35 @@ self.onmessage = async (event) => {
       let prepared = stayed ? null : await loadPrepared(data.session, cardsVariant, revision, IS_TRANSCRIPT_PROCESS)
       // First seen, or left without its diffs until now. One that is growing is followed here instead: every
       // change to it would otherwise reach the reader as a whole new transcript.
-      if (!prepared && (!baseline || (stayed && baseline.revision === revision)) && worthPreparingElsewhere(data.session, revision)
-        && await prepareElsewhere({ session: data.session, density: data.density, showToolCalls: data.showToolCalls, separateTurnDurations, complete: stayed })) {
+      if (
+        !prepared &&
+        (!baseline || (stayed && baseline.revision === revision)) &&
+        worthPreparingElsewhere(data.session, revision) &&
+        (await prepareElsewhere({ session: data.session, density: data.density, showToolCalls: data.showToolCalls, separateTurnDurations, complete: stayed }))
+      ) {
         prepared = await loadPrepared(data.session, cardsVariant, revision, IS_TRANSCRIPT_PROCESS)
         const cold = coldDeliveries.get(sessionCacheKey)
-        if (prepared && !prepared.provisional && cold && cold === baseline && cold.deliveryToken === data.previousDeliveryToken
-          && cold.cardsVariant === cardsVariant && cold.parserVersion === blockParsersVersion() && cold.fingerprint === prepared.fingerprint) {
+        if (
+          prepared &&
+          !prepared.provisional &&
+          cold &&
+          cold === baseline &&
+          cold.deliveryToken === data.previousDeliveryToken &&
+          cold.cardsVariant === cardsVariant &&
+          cold.parserVersion === blockParsersVersion() &&
+          cold.fingerprint === prepared.fingerprint
+        ) {
           discardPrepared(prepared)
           cold.provisional = undefined
           cold.requestId = Math.max(cold.requestId, data.id)
-          self.postMessage({ id: data.id, ok: true, info: await readTuiSessionInfo(data.session, cold.currentModel), unchanged: true,
-            deliveryToken: cold.deliveryToken, estimatedRetainedBytes: cold.estimatedRetainedBytes })
+          self.postMessage({
+            id: data.id,
+            ok: true,
+            info: await readTuiSessionInfo(data.session, cold.currentModel),
+            unchanged: true,
+            deliveryToken: cold.deliveryToken,
+            estimatedRetainedBytes: cold.estimatedRetainedBytes,
+          })
           return
         }
       }
@@ -1093,32 +1205,63 @@ self.onmessage = async (event) => {
         openedPrepared.set(preparedWindowKey(data.session.sessionId, data.session.provider), { session: data.session, cardsVariant })
         if (openedPrepared.size > THREADING_CACHE_LIMIT) openedPrepared.delete(openedPrepared.keys().next().value!)
         rememberColdDelivery(sessionCacheKey, {
-          provisional, revision, currentModel, requestId: data.id, deliveryToken: data.id, cardsVariant, estimatedRetainedBytes,
-          parserVersion: blockParsersVersion(), count: source.rawMessages.length, fingerprint: prepared.fingerprint,
+          provisional,
+          revision,
+          currentModel,
+          requestId: data.id,
+          deliveryToken: data.id,
+          cardsVariant,
+          estimatedRetainedBytes,
+          parserVersion: blockParsersVersion(),
+          count: source.rawMessages.length,
+          fingerprint: prepared.fingerprint,
         })
         const tail = keepTailParts(prepared, OPENED_TAIL)
-        sendSource({ id: data.id, ok: true, info, ...source, deliveryToken: data.id, rawPrefix: 0, threadedPrefix: 0, cardsPrefix: 0,
-          turnDurationLabels, estimatedRetainedBytes, provisional })
+        sendSource({
+          id: data.id,
+          ok: true,
+          info,
+          ...source,
+          deliveryToken: data.id,
+          rawPrefix: 0,
+          threadedPrefix: 0,
+          cardsPrefix: 0,
+          turnDurationLabels,
+          estimatedRetainedBytes,
+          provisional,
+        })
         openedTail = { session: data.session, revision, limit: OPENED_TAIL, window: preparedTail(tail, OPENED_TAIL) }
         return
       }
     }
-    const validator = baseline && baseline.deliveryToken === data.previousDeliveryToken
-      && baseline.cardsVariant === cardsVariant && baseline.validation?.parserVersion === blockParsersVersion()
-      ? baseline.validation : undefined
+    const validator =
+      baseline &&
+      baseline.deliveryToken === data.previousDeliveryToken &&
+      baseline.cardsVariant === cardsVariant &&
+      baseline.validation?.parserVersion === blockParsersVersion()
+        ? baseline.validation
+        : undefined
     let source = await readTuiSessionDetailSource(data.session, {
-      validation: validator, raw: lastSentByKey.get(sessionCacheKey)?.raw, diffsMayFollow: firstLook(sessionCacheKey),
+      validation: validator,
+      raw: lastSentByKey.get(sessionCacheKey)?.raw,
+      diffsMayFollow: firstLook(sessionCacheKey),
     })
     localPluginDiscovery()
     if (source.rawMessages === null) {
       // The worker may have evicted the arrays, or a newer poll may have
       // replaced the delivery while the daemon was checking its pages.
       const current = lastSentByKey.get(sessionCacheKey) ?? coldDeliveries.get(sessionCacheKey)
-      if (current && validator && current.validation === validator && validator.parserVersion === blockParsersVersion()
-        && current.requestId <= data.id) {
+      if (current && validator && current.validation === validator && validator.parserVersion === blockParsersVersion() && current.requestId <= data.id) {
         current.requestId = data.id
-        self.postMessage({ id: data.id, ok: true, info: source.info, unchanged: true, deliveryToken: current.deliveryToken,
-          estimatedRetainedBytes: current.estimatedRetainedBytes, externalWriter: source.externalWriter })
+        self.postMessage({
+          id: data.id,
+          ok: true,
+          info: source.info,
+          unchanged: true,
+          deliveryToken: current.deliveryToken,
+          estimatedRetainedBytes: current.estimatedRetainedBytes,
+          externalWriter: source.externalWriter,
+        })
         return
       }
       source = await readTuiSessionDetailSource(data.session)
@@ -1136,17 +1279,33 @@ self.onmessage = async (event) => {
       const visible = visibleMessages(threadedMessages, data.showToolCalls)
       const { activeForms, taskRegistry } = buildTranscriptTaskContext(visible)
       const durations = separateTurnDurations ? null : computeTurnDurationsMs(visible)
-      const transcriptCards = visible.map((message) => formatTranscriptCard(message, data.density, activeForms, taskRegistry, durations?.get(message.uuid), true))
+      const transcriptCards = visible.map((message) =>
+        formatTranscriptCard(message, data.density, activeForms, taskRegistry, durations?.get(message.uuid), true),
+      )
       sendSource({
-        id: data.id, ok: true, info, ...packTranscriptSource(rawMessages, threadedMessages, transcriptCards), deliveryToken: data.id, rawPrefix: 0, threadedPrefix: 0, cardsPrefix: 0, externalWriter, provisional,
+        id: data.id,
+        ok: true,
+        info,
+        ...packTranscriptSource(rawMessages, threadedMessages, transcriptCards),
+        deliveryToken: data.id,
+        rawPrefix: 0,
+        threadedPrefix: 0,
+        cardsPrefix: 0,
+        externalWriter,
+        provisional,
         turnDurationLabels: separateTurnDurations ? turnDurationLabelsFor(threadedMessages, data.showToolCalls) : undefined,
         estimatedRetainedBytes: workerTranscriptBytes(info, rawMessages, threadedMessages, transcriptCards),
       })
       return
     }
-    if (cold && data.previousDeliveryToken === cold.deliveryToken && cold.cardsVariant === cardsVariant
-      && cold.parserVersion === blockParsersVersion() && cold.count === rawMessages.length
-      && matchesColdTranscript(rawMessages, cold.fingerprint)) {
+    if (
+      cold &&
+      data.previousDeliveryToken === cold.deliveryToken &&
+      cold.cardsVariant === cardsVariant &&
+      cold.parserVersion === blockParsersVersion() &&
+      cold.count === rawMessages.length &&
+      matchesColdTranscript(rawMessages, cold.fingerprint)
+    ) {
       cold.validation = validation
       cold.requestId = data.id
       cold.revision = revision
@@ -1159,8 +1318,14 @@ self.onmessage = async (event) => {
         bun?.gc(false)
       }
       self.postMessage({
-        id: data.id, ok: true, info, unchanged: true, deliveryToken: cold.deliveryToken,
-        estimatedRetainedBytes: cold.estimatedRetainedBytes, externalWriter, provisional,
+        id: data.id,
+        ok: true,
+        info,
+        unchanged: true,
+        deliveryToken: cold.deliveryToken,
+        estimatedRetainedBytes: cold.estimatedRetainedBytes,
+        externalWriter,
+        provisional,
       })
       return
     }
@@ -1174,11 +1339,11 @@ self.onmessage = async (event) => {
     // identity-prefix work left to do. This is the common idle-poll path for
     // providers whose source mtime cannot be gated reliably.
     if (
-      prev
-      && data.previousDeliveryToken === prev.deliveryToken
-      && prev.cardsVariant === cardsVariant
-      && alignedMessages === prev.raw
-      && threadedMessages === prev.threaded
+      prev &&
+      data.previousDeliveryToken === prev.deliveryToken &&
+      prev.cardsVariant === cardsVariant &&
+      alignedMessages === prev.raw &&
+      threadedMessages === prev.threaded
     ) {
       if (prev.provisional && !provisional) void completePrepared(data.session, cardsVariant, revision)
       if (prev.requestId <= data.id) lastSentByKey.set(sessionCacheKey, { ...prev, provisional, requestId: data.id, validation, revision })
@@ -1199,30 +1364,29 @@ self.onmessage = async (event) => {
     const turnDurationLabels = separateTurnDurations ? turnDurationLabelsFor(threadedMessages, data.showToolCalls) : undefined
     const sharedRaw = prev ? sharedIdentityPrefix(alignedMessages, prev.raw) : 0
     const sharedThread = prev ? sharedIdentityPrefix(threadedMessages, prev.threaded) : 0
-    const sharedCards = prev && prev.cardsVariant === cardsVariant
-      ? sharedIdentityPrefix(transcriptCards, prev.cards)
-      : 0
+    const sharedCards = prev && prev.cardsVariant === cardsVariant ? sharedIdentityPrefix(transcriptCards, prev.cards) : 0
     // A token binds the worker baseline to the exact arrays the client still
     // owns. Prefix/length equality proves the transcript is unchanged; the
     // token prevents concurrent reads or a client eviction from reusing a
     // different baseline. Mutations, truncations and card-variant changes all
     // fall through to the array delivery below.
     const canReusePreviousDelivery = Boolean(
-      prev
-      && data.previousDeliveryToken === prev.deliveryToken
-      && prev.cardsVariant === cardsVariant
-      && prev.raw.length === alignedMessages.length
-      && prev.threaded.length === threadedMessages.length
-      && prev.cards.length === transcriptCards.length
-      && sharedRaw === alignedMessages.length
-      && sharedThread === threadedMessages.length
-      && sharedCards === transcriptCards.length,
+      prev &&
+      data.previousDeliveryToken === prev.deliveryToken &&
+      prev.cardsVariant === cardsVariant &&
+      prev.raw.length === alignedMessages.length &&
+      prev.threaded.length === threadedMessages.length &&
+      prev.cards.length === transcriptCards.length &&
+      sharedRaw === alignedMessages.length &&
+      sharedThread === threadedMessages.length &&
+      sharedCards === transcriptCards.length,
     )
     changed = !canReusePreviousDelivery
     const deliveryToken = canReusePreviousDelivery && prev ? prev.deliveryToken : data.id
-    const estimatedRetainedBytes = canReusePreviousDelivery && prev?.estimatedRetainedBytes !== undefined
-      ? prev.estimatedRetainedBytes
-      : workerTranscriptBytes(info, alignedMessages, threadedMessages, transcriptCards)
+    const estimatedRetainedBytes =
+      canReusePreviousDelivery && prev?.estimatedRetainedBytes !== undefined
+        ? prev.estimatedRetainedBytes
+        : workerTranscriptBytes(info, alignedMessages, threadedMessages, transcriptCards)
     if ((lastSentByKey.get(sessionCacheKey)?.requestId ?? cold?.requestId ?? -1) <= data.id) {
       coldDeliveries.delete(sessionCacheKey)
       lastSentByKey.set(sessionCacheKey, {
@@ -1250,9 +1414,7 @@ self.onmessage = async (event) => {
     }
     // Only omit a prefix when this request captured the matching delivery.
     // Concurrent reads and client eviction otherwise receive complete arrays.
-    const suffixOnly = Boolean(prev
-      && data.previousDeliveryToken === prev.deliveryToken
-      && prev.cardsVariant === cardsVariant)
+    const suffixOnly = Boolean(prev && data.previousDeliveryToken === prev.deliveryToken && prev.cardsVariant === cardsVariant)
     seedAppendedMessages(prev?.raw, alignedMessages, sharedRaw)
     const rawPrefix = suffixOnly && prev ? sourceDeliveryPrefix(sharedRaw, prev.raw.length, alignedMessages.length) : sharedRaw
     const threadedPrefix = suffixOnly && prev ? sourceDeliveryPrefix(sharedThread, prev.threaded.length, threadedMessages.length) : sharedThread
@@ -1261,35 +1423,45 @@ self.onmessage = async (event) => {
       suffixOnly ? alignedMessages.slice(rawPrefix) : alignedMessages,
       suffixOnly ? threadedMessages.slice(threadedPrefix) : threadedMessages,
       suffixOnly ? transcriptCards.slice(cardsPrefix) : transcriptCards,
-      threadedMessages, alignedMessages,
+      threadedMessages,
+      alignedMessages,
     )
     // The first read of a session nobody has read since it last changed: keep it for the next. One
     // kept without its diffs is replaced once they are known.
     const prepare = preparedDeliveries && revision && !externalWriter && (!prev || (prev.provisional && !provisional))
-    sendSource({
-      id: data.id,
-      ok: true,
-      info,
-      suffixOnly,
-      sharedRaw,
-      ...packed,
-      deliveryToken,
-      estimatedRetainedBytes,
-      baseDeliveryToken: prev?.deliveryToken,
-      rawPrefix,
-      threadedPrefix,
-      cardsPrefix,
-      externalWriter,
-      provisional,
-      // A suffix delivery is applied to the client's copy of `prev`, so its
-      // labels can be a patch against prev's; anything else carries them whole.
-      turnDurationLabels: suffixOnly ? undefined : turnDurationLabels,
-      turnDurationPatch: suffixOnly && turnDurationLabels ? turnDurationPatch(turnDurationLabels, prev?.turnDurationLabels) : undefined,
-    }, Boolean(prepare) && !suffixOnly)
+    sendSource(
+      {
+        id: data.id,
+        ok: true,
+        info,
+        suffixOnly,
+        sharedRaw,
+        ...packed,
+        deliveryToken,
+        estimatedRetainedBytes,
+        baseDeliveryToken: prev?.deliveryToken,
+        rawPrefix,
+        threadedPrefix,
+        cardsPrefix,
+        externalWriter,
+        provisional,
+        // A suffix delivery is applied to the client's copy of `prev`, so its
+        // labels can be a patch against prev's; anything else carries them whole.
+        turnDurationLabels: suffixOnly ? undefined : turnDurationLabels,
+        turnDurationPatch: suffixOnly && turnDurationLabels ? turnDurationPatch(turnDurationLabels, prev?.turnDurationLabels) : undefined,
+      },
+      Boolean(prepare) && !suffixOnly,
+    )
     if (prepare) {
-      const bytes = encodePrepared({ revision, provisional, currentModel: info?.currentModel ?? null, fingerprint: coldTranscriptFingerprint(alignedMessages),
-        turnDurationLabels, estimatedRetainedBytes,
-        source: suffixOnly ? packTranscriptSource(alignedMessages, threadedMessages, transcriptCards) : packed })
+      const bytes = encodePrepared({
+        revision,
+        provisional,
+        currentModel: info?.currentModel ?? null,
+        fingerprint: coldTranscriptFingerprint(alignedMessages),
+        turnDurationLabels,
+        estimatedRetainedBytes,
+        source: suffixOnly ? packTranscriptSource(alignedMessages, threadedMessages, transcriptCards) : packed,
+      })
       if (bytes) void storePrepared(data.session, cardsVariant, bytes)
     }
   } catch (err) {
@@ -1315,5 +1487,9 @@ startRawHeapSampler('threading')
 // The first request is the session list, and most of what it takes is loading the provider's
 // package. This worker starts before the app has loaded, so do that part meanwhile.
 if (!isRemoteAttached()) {
-  void getConfiguredProvider().then(provider => { if (provider !== 'all') return getSessionAdapter(provider) }).then(collectAfterLoading, () => {})
+  void getConfiguredProvider()
+    .then((provider) => {
+      if (provider !== 'all') return getSessionAdapter(provider)
+    })
+    .then(collectAfterLoading, () => {})
 }

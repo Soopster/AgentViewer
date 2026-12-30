@@ -27,17 +27,29 @@ export function parseWhatsNewLog(output: string): WhatsNewCommit[] {
     if (end < 0) continue
     const [sha, seconds, author, refs, subject, ...bodyParts] = record.slice(0, end).split(FIELD)
     if (!sha || !seconds) continue
-    const tags = (refs ?? '').split(',').map(ref => ref.trim()).filter(ref => ref.startsWith('tag: ')).map(ref => ref.slice(5))
+    const tags = (refs ?? '')
+      .split(',')
+      .map((ref) => ref.trim())
+      .filter((ref) => ref.startsWith('tag: '))
+      .map((ref) => ref.slice(5))
     const files: WhatsNewCommit['files'] = []
     for (const line of record.slice(end + 1).split('\n')) {
       const match = /^(\d+|-)\t(\d+|-)\t(.+)$/.exec(line)
       if (!match) continue
       // A rename prints `old => new` (or `{a => b}`); the destination is what exists now.
-      const path = match[3]!.replace(/\{[^}]* => ([^}]*)\}/, '$1').replace(/^.* => /, '').replace(/\/\//g, '/')
+      const path = match[3]!
+        .replace(/\{[^}]* => ([^}]*)\}/, '$1')
+        .replace(/^.* => /, '')
+        .replace(/\/\//g, '/')
       files.push({ path, added: match[1] === '-' ? 0 : Number(match[1]), removed: match[2] === '-' ? 0 : Number(match[2]) })
     }
     commits.push({
-      sha, subject: subject ?? '', author: author ?? '', timestampMs: Number(seconds) * 1000, tags, files,
+      sha,
+      subject: subject ?? '',
+      author: author ?? '',
+      timestampMs: Number(seconds) * 1000,
+      tags,
+      files,
       body: bodyParts.join(FIELD).trim().slice(0, BODY_LIMIT),
     })
   }
@@ -56,10 +68,18 @@ export async function readWhatsNew(options: WhatsNewReadOptions = {}): Promise<W
   const root = (await findRepoRoot(start)) ?? start
   let stdout: string
   try {
-    ;({ stdout } = await execFileAsync('git', [
-      'log', '--no-merges', `--max-count=${WHATS_NEW_MAX_COMMITS + 1}`, '--decorate=short', '--numstat',
-      `--format=${START}%H${FIELD}%ct${FIELD}%an${FIELD}%D${FIELD}%s${FIELD}%b${END}`,
-    ], { cwd: root, timeout: GIT_TIMEOUT_MS, maxBuffer: 64 * 1024 * 1024, encoding: 'utf8' }))
+    ;({ stdout } = await execFileAsync(
+      'git',
+      [
+        'log',
+        '--no-merges',
+        `--max-count=${WHATS_NEW_MAX_COMMITS + 1}`,
+        '--decorate=short',
+        '--numstat',
+        `--format=${START}%H${FIELD}%ct${FIELD}%an${FIELD}%D${FIELD}%s${FIELD}%b${END}`,
+      ],
+      { cwd: root, timeout: GIT_TIMEOUT_MS, maxBuffer: 64 * 1024 * 1024, encoding: 'utf8' },
+    ))
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error)
     throw new Error(/not a git repository/i.test(message) ? 'This directory is not a git repository.' : `Could not read the history: ${message.split('\n')[0]}`)

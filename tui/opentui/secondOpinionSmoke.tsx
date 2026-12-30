@@ -19,13 +19,41 @@ const turns: TurnCheckpoint[] = [
   { ref: 'r1', sha: 'aaa', createdAt: now - 3_600_000, label: 'add divide', sessionId: 's', provider: 'claude' },
 ]
 const reviewed: SecondOpinionRecord = {
-  id: 'rev1', checkpointSha: 'aaa', untilSha: 'bbb', endTree: 't', turnLabel: 'add divide', sessionId: 's', authorProvider: 'claude',
-  reviewer: 'codex', model: 'gpt-x', auto: false, status: 'done', startedAt: now - 3_000_000, finishedAt: now - 2_900_000, dismissed: [],
+  id: 'rev1',
+  checkpointSha: 'aaa',
+  untilSha: 'bbb',
+  endTree: 't',
+  turnLabel: 'add divide',
+  sessionId: 's',
+  authorProvider: 'claude',
+  reviewer: 'codex',
+  model: 'gpt-x',
+  auto: false,
+  status: 'done',
+  startedAt: now - 3_000_000,
+  finishedAt: now - 2_900_000,
+  dismissed: [],
   review: {
-    summary: 'Adds divide without a zero guard.', unread: [], files: ['math.ts'],
+    summary: 'Adds divide without a zero guard.',
+    unread: [],
+    files: ['math.ts'],
     findings: [
-      { id: 'f1', severity: 'bug', title: 'Division by zero', why: 'b can be zero.', suggestion: 'Guard b.', excerpts: [{ path: 'math.ts', startLine: 6, endLine: 6, lines: ['+  return a / b'] }] },
-      { id: 'f2', severity: 'nit', title: 'Name the export', why: 'Clarity.', suggestion: '', excerpts: [{ path: 'math.ts', startLine: 5, endLine: 5, lines: ['+export function divide(a: number, b: number) {'] }] },
+      {
+        id: 'f1',
+        severity: 'bug',
+        title: 'Division by zero',
+        why: 'b can be zero.',
+        suggestion: 'Guard b.',
+        excerpts: [{ path: 'math.ts', startLine: 6, endLine: 6, lines: ['+  return a / b'] }],
+      },
+      {
+        id: 'f2',
+        severity: 'nit',
+        title: 'Name the export',
+        why: 'Clarity.',
+        suggestion: '',
+        excerpts: [{ path: 'math.ts', startLine: 5, endLine: 5, lines: ['+export function divide(a: number, b: number) {'] }],
+      },
     ],
   },
 }
@@ -41,15 +69,36 @@ const services = {
     read: async (): Promise<SecondOpinionSnapshot> => ({ cwd: '/repo', settings, reviews }),
     start: async (_cwd: string, input: { checkpointSha: string; reviewer?: string }) => {
       calls.push(`start:${input.checkpointSha}:${input.reviewer}`)
-      reviews = [{ ...reviewed, id: 'rev2', checkpointSha: input.checkpointSha, status: 'running', reviewer: input.reviewer as 'codex', review: undefined }, ...reviews]
+      reviews = [
+        { ...reviewed, id: 'rev2', checkpointSha: input.checkpointSha, status: 'running', reviewer: input.reviewer as 'codex', review: undefined },
+        ...reviews,
+      ]
       return { id: 'rev2' }
     },
-    cancel: async (_cwd: string, id: string) => { calls.push(`cancel:${id}`) },
-    dismiss: async (_cwd: string, id: string, finding: string) => { calls.push(`dismiss:${id}:${finding}`); reviews = reviews.map(r => r.id === id ? { ...r, dismissed: [...r.dismissed, finding] } : r) },
-    configure: async (_cwd: string, next: Partial<SecondOpinionSettings>) => { calls.push(`configure:${JSON.stringify(next)}`); settings = { ...settings, ...next }; return settings },
+    cancel: async (_cwd: string, id: string) => {
+      calls.push(`cancel:${id}`)
+    },
+    dismiss: async (_cwd: string, id: string, finding: string) => {
+      calls.push(`dismiss:${id}:${finding}`)
+      reviews = reviews.map((r) => (r.id === id ? { ...r, dismissed: [...r.dismissed, finding] } : r))
+    },
+    configure: async (_cwd: string, next: Partial<SecondOpinionSettings>) => {
+      calls.push(`configure:${JSON.stringify(next)}`)
+      settings = { ...settings, ...next }
+      return settings
+    },
   },
-  composer: { insertText: (text: string) => { inserted.push(text) }, appendDiffNote: () => {} },
-  'open-file': { open: (file: string, line?: number | null) => { opened.push(`${file}:${line}`) } },
+  composer: {
+    insertText: (text: string) => {
+      inserted.push(text)
+    },
+    appendDiffNote: () => {},
+  },
+  'open-file': {
+    open: (file: string, line?: number | null) => {
+      opened.push(`${file}:${line}`)
+    },
+  },
 }
 
 let keys: (key: any) => boolean | void = () => false
@@ -59,16 +108,54 @@ const size = { width: 130, height: 34 }
 function Host() {
   const store = React.useRef(new Map<string, unknown>())
   const scoped = <T,>(name: string, initial: T) => {
-    const [value, setValue] = useState<T>(() => (store.current.has(name) ? store.current.get(name) as T : initial))
-    return [value, (next: T | ((previous: T) => T)) => setValue(previous => { const resolved = typeof next === 'function' ? (next as (p: T) => T)(previous) : next; store.current.set(name, resolved); return resolved })] as const
+    const [value, setValue] = useState<T>(() => (store.current.has(name) ? (store.current.get(name) as T) : initial))
+    return [
+      value,
+      (next: T | ((previous: T) => T)) =>
+        setValue((previous) => {
+          const resolved = typeof next === 'function' ? (next as (p: T) => T)(previous) : next
+          store.current.set(name, resolved)
+          return resolved
+        }),
+    ] as const
   }
-  return <View services={services} theme={DARK_THEME} width={size.width} height={size.height} placement="window" zIndex={1} focused
-    useState={scoped} registerKeys={(h: any) => { if (h) keys = h }} close={() => { closed++ }} setCapture={() => {}} />
+  return (
+    <View
+      services={services}
+      theme={DARK_THEME}
+      width={size.width}
+      height={size.height}
+      placement="window"
+      zIndex={1}
+      focused
+      useState={scoped}
+      registerKeys={(h: any) => {
+        if (h) keys = h
+      }}
+      close={() => {
+        closed++
+      }}
+      setCapture={() => {}}
+    />
+  )
 }
 const t = await testRender(<Host />, size)
-const settle = () => act(async () => { await new Promise(r => setTimeout(r, 60)) })
-const press = async (name: string, sequence = name) => { await act(async () => { keys({ name, sequence, ctrl: false, shift: false }); await new Promise(r => setTimeout(r, 40)) }); await t.flush?.() }
-const frame = async () => { await settle(); await t.renderOnce(); return t.captureCharFrame() }
+const settle = () =>
+  act(async () => {
+    await new Promise((r) => setTimeout(r, 60))
+  })
+const press = async (name: string, sequence = name) => {
+  await act(async () => {
+    keys({ name, sequence, ctrl: false, shift: false })
+    await new Promise((r) => setTimeout(r, 40))
+  })
+  await t.flush?.()
+}
+const frame = async () => {
+  await settle()
+  await t.renderOnce()
+  return t.captureCharFrame()
+}
 
 let screen = await frame()
 assert(screen.includes('TURNS') && screen.includes('FINDINGS'), 'two panes at this width')
@@ -78,7 +165,7 @@ assert(screen.includes('Not reviewed yet. r reviews with codex'), 'an unreviewed
 // Reviewing takes two presses.
 await press('r')
 screen = await frame()
-assert(!calls.some(c => c.startsWith('start')), 'one r starts nothing')
+assert(!calls.some((c) => c.startsWith('start')), 'one r starts nothing')
 assert(screen.includes('Press again'), 'the first r says what the second will do')
 await press('r')
 assert(calls.includes('start:bbb:codex'), 'the second r reviews the selected turn with the default reviewer')
@@ -92,7 +179,10 @@ assert(screen.includes('Division by zero') && screen.includes('return a / b'), '
 assert(screen.includes('1 bug · 1 nit'), 'the header counts open findings by severity')
 await press('right')
 await press('c')
-assert(inserted.length === 1 && inserted[0]!.includes('[bug] Division by zero') && inserted[0]!.includes('math.ts lines 6-6'), 'c hands the finding to the composer with where it is')
+assert(
+  inserted.length === 1 && inserted[0]!.includes('[bug] Division by zero') && inserted[0]!.includes('math.ts lines 6-6'),
+  'c hands the finding to the composer with where it is',
+)
 await press('return')
 assert(opened.includes('math.ts:6'), 'Enter opens the finding where it points')
 await press('x')
@@ -107,7 +197,10 @@ screen = await frame()
 assert(screen.includes('r review (claude)'), 'o switches the next reviewer')
 await press('a')
 screen = await frame()
-assert(calls.some(c => c.startsWith('configure:') && c.includes('"autoReview":true')) && screen.includes('auto-review on'), 'a turns auto-review on and the header says so')
+assert(
+  calls.some((c) => c.startsWith('configure:') && c.includes('"autoReview":true')) && screen.includes('auto-review on'),
+  'a turns auto-review on and the header says so',
+)
 
 await press('escape')
 assert(closed === 1, 'Escape closes')

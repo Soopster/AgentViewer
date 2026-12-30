@@ -30,7 +30,14 @@ function measure(operation: () => number) {
 }
 for (const lines of [100, 10_000, 1_000_000]) {
   const text = 'tool output line\n'.repeat(lines)
-  console.log(JSON.stringify({ workload: 'collapsed-tool-line-count', lines, cap: 26,
-    before: measure(() => baseline(text, 26)), after: measure(() => countLinesUpTo(text, 26)) }))
+  console.log(
+    JSON.stringify({
+      workload: 'collapsed-tool-line-count',
+      lines,
+      cap: 26,
+      before: measure(() => baseline(text, 26)),
+      after: measure(() => countLinesUpTo(text, 26)),
+    }),
+  )
 }
 console.log('Bounded line count parity passed, including trailing lines, CRLF and randomized inputs')

@@ -30,14 +30,16 @@ async function defaultBase(cwd: string): Promise<string> {
 
 /** A body from the commits the PR will carry, so a PR is never opened with an empty or boilerplate description. */
 export async function draftPullRequestBody(cwd: string, base?: string): Promise<string> {
-  const target = base ?? await defaultBase(cwd)
-  const log = await git(cwd, ['log', `origin/${target}..HEAD`, '--format=%s%n%b%n--'])
-    .catch(() => git(cwd, ['log', '-n', '10', '--format=%s%n%b%n--']))
-  const commits = log.split('\n--').map(entry => entry.trim()).filter(Boolean)
+  const target = base ?? (await defaultBase(cwd))
+  const log = await git(cwd, ['log', `origin/${target}..HEAD`, '--format=%s%n%b%n--']).catch(() => git(cwd, ['log', '-n', '10', '--format=%s%n%b%n--']))
+  const commits = log
+    .split('\n--')
+    .map((entry) => entry.trim())
+    .filter(Boolean)
   if (commits.length === 0) return ''
   const [first, ...rest] = commits
   if (rest.length === 0) return first.includes('\n') ? first.split('\n').slice(1).join('\n').trim() : ''
-  return commits.map(entry => `- ${entry.split('\n')[0]}`).join('\n')
+  return commits.map((entry) => `- ${entry.split('\n')[0]}`).join('\n')
 }
 
 export type MergeReadiness = { ok: boolean; reasons: string[] }
@@ -50,9 +52,13 @@ export function assessMerge(view: Record<string, unknown>, auto: boolean): Merge
   if (view.mergeable === 'CONFLICTING') reasons.push('has merge conflicts')
   else if (view.mergeable !== 'MERGEABLE') reasons.push('mergeability is not known yet')
   if (view.reviewDecision === 'CHANGES_REQUESTED') reasons.push('changes were requested')
-  const checks = Array.isArray(view.statusCheckRollup) ? view.statusCheckRollup as Array<Record<string, unknown>> : []
-  const failing = checks.filter(check => ['FAILURE', 'TIMED_OUT', 'CANCELLED', 'ACTION_REQUIRED', 'STARTUP_FAILURE', 'ERROR'].includes(String(check.conclusion ?? check.state ?? '')))
-  const pending = checks.filter(check => ['IN_PROGRESS', 'QUEUED', 'PENDING', 'WAITING', 'EXPECTED'].includes(String(check.status ?? check.state ?? '')) && !check.conclusion)
+  const checks = Array.isArray(view.statusCheckRollup) ? (view.statusCheckRollup as Array<Record<string, unknown>>) : []
+  const failing = checks.filter((check) =>
+    ['FAILURE', 'TIMED_OUT', 'CANCELLED', 'ACTION_REQUIRED', 'STARTUP_FAILURE', 'ERROR'].includes(String(check.conclusion ?? check.state ?? '')),
+  )
+  const pending = checks.filter(
+    (check) => ['IN_PROGRESS', 'QUEUED', 'PENDING', 'WAITING', 'EXPECTED'].includes(String(check.status ?? check.state ?? '')) && !check.conclusion,
+  )
   if (failing.length) reasons.push(`${failing.length} check${failing.length === 1 ? '' : 's'} failing`)
   if (pending.length && !auto) reasons.push(`${pending.length} check${pending.length === 1 ? '' : 's'} still running (use auto-merge to wait)`)
   return { ok: reasons.length === 0, reasons }
@@ -65,7 +71,7 @@ export async function runGithubPrAction(cwd: string, request: GithubPrAction): P
       if (!request.title.trim()) throw new Error('Title is required.')
       const base = request.base ? flagValue(request.base, 'base branch') : undefined
       await git(cwd, ['push', '-u', 'origin', 'HEAD'])
-      const body = request.body ?? await draftPullRequestBody(cwd, base)
+      const body = request.body ?? (await draftPullRequestBody(cwd, base))
       const args = ['pr', 'create', '--title', request.title.trim(), '--body-file', '-']
       if (base) args.push('--base', base)
       if (request.draft) args.push('--draft')
@@ -93,7 +99,8 @@ export async function runGithubPrAction(cwd: string, request: GithubPrAction): P
     case 'checkout': {
       assertNumber(request.number)
       // checkout rewrites the working tree; never do that over uncommitted work.
-      if (await git(cwd, ['status', '--porcelain'])) throw new Error('Working tree has uncommitted changes; commit or stash before checking out a pull request.')
+      if (await git(cwd, ['status', '--porcelain']))
+        throw new Error('Working tree has uncommitted changes; commit or stash before checking out a pull request.')
       result = await runGh(cwd, ['pr', 'checkout', String(request.number)])
       break
     }
@@ -128,16 +135,28 @@ export async function runGithubPrAction(cwd: string, request: GithubPrAction): P
     case 'thread': {
       if (!THREAD_ID.test(request.threadId)) throw new Error('Invalid review thread id.')
       const mutation = request.resolved ? 'resolveReviewThread' : 'unresolveReviewThread'
-      result = await runGh(cwd, ['api', 'graphql', '-f', `query=mutation($id:ID!){${mutation}(input:{threadId:$id}){thread{id}}}`, '-f', `id=${request.threadId}`])
+      result = await runGh(cwd, [
+        'api',
+        'graphql',
+        '-f',
+        `query=mutation($id:ID!){${mutation}(input:{threadId:$id}){thread{id}}}`,
+        '-f',
+        `id=${request.threadId}`,
+      ])
       break
     }
     case 'edit': {
       assertNumber(request.number)
       const args = ['pr', 'edit', String(request.number)]
-      const add = (flag: string, values: string[] | undefined, what: string) => { for (const value of values ?? []) args.push(flag, flagValue(value, what)) }
-      add('--add-reviewer', request.addReviewers, 'reviewer'); add('--remove-reviewer', request.removeReviewers, 'reviewer')
-      add('--add-label', request.addLabels, 'label'); add('--remove-label', request.removeLabels, 'label')
-      add('--add-assignee', request.addAssignees, 'assignee'); add('--remove-assignee', request.removeAssignees, 'assignee')
+      const add = (flag: string, values: string[] | undefined, what: string) => {
+        for (const value of values ?? []) args.push(flag, flagValue(value, what))
+      }
+      add('--add-reviewer', request.addReviewers, 'reviewer')
+      add('--remove-reviewer', request.removeReviewers, 'reviewer')
+      add('--add-label', request.addLabels, 'label')
+      add('--remove-label', request.removeLabels, 'label')
+      add('--add-assignee', request.addAssignees, 'assignee')
+      add('--remove-assignee', request.removeAssignees, 'assignee')
       if (args.length === 3) throw new Error('Nothing to edit.')
       result = await runGh(cwd, args)
       break
@@ -146,5 +165,5 @@ export async function runGithubPrAction(cwd: string, request: GithubPrAction): P
   if (result.code !== 0) throw ghFailure(result, `Pull request ${request.action} failed.`)
   // Everything keyed to this checkout is now suspect: lists, inbox, runs for the new head.
   invalidateGithubCache(cwd)
-  return { url: result.stdout.split('\n').find(line => line.startsWith('https://')) ?? '' }
+  return { url: result.stdout.split('\n').find((line) => line.startsWith('https://')) ?? '' }
 }

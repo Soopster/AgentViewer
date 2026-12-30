@@ -11,7 +11,8 @@ import type { PluginBehaviorModule } from './behavior'
 import type { LocalCommandContext, LocalModContext } from './localPluginRuntime'
 import type { LocalCommandEffects } from './localManifest'
 import type { ModViewContent } from './modViews'
-type Hook<K extends keyof PluginBehaviorModule> = NonNullable<PluginBehaviorModule[K]> extends (context: infer C) => infer R ? (context: C & LocalModContext) => R : never
+type Hook<K extends keyof PluginBehaviorModule> =
+  NonNullable<PluginBehaviorModule[K]> extends (context: infer C) => infer R ? (context: C & LocalModContext) => R : never
 export type ModServerModule = {
   readonly beforeTurn?: Hook<'beforeTurn'>
   readonly afterTurn?: Hook<'afterTurn'>
@@ -24,7 +25,19 @@ export type ModServerModule = {
   readonly tools?: Record<string, (args: Record<string, string | number | boolean>, context: { signal: AbortSignal }) => unknown>
   readonly deactivate?: () => void
   readonly commands?: Readonly<Record<string, (context: LocalCommandContext) => LocalCommandEffects | Promise<LocalCommandEffects>>>
-  readonly widgets?: Readonly<Record<string, (context: LocalModContext & { signal: AbortSignal }) => { title?: string; text?: string; lines?: readonly string[]; tone?: 'info' | 'success' | 'warning' | 'error' } | null | Promise<{ title?: string; text?: string; lines?: readonly string[]; tone?: 'info' | 'success' | 'warning' | 'error' } | null>>>
+  readonly widgets?: Readonly<
+    Record<
+      string,
+      (
+        context: LocalModContext & { signal: AbortSignal },
+      ) =>
+        | { title?: string; text?: string; lines?: readonly string[]; tone?: 'info' | 'success' | 'warning' | 'error' }
+        | null
+        | Promise<{ title?: string; text?: string; lines?: readonly string[]; tone?: 'info' | 'success' | 'warning' | 'error' } | null>
+    >
+  >
   readonly views?: Readonly<Record<string, (context: LocalModContext & { signal: AbortSignal }) => ModViewContent | Promise<ModViewContent>>>
-  readonly actions?: Readonly<Record<string, (context: LocalModContext & { signal: AbortSignal; view: string; item?: string }) => LocalCommandEffects | Promise<LocalCommandEffects>>>
+  readonly actions?: Readonly<
+    Record<string, (context: LocalModContext & { signal: AbortSignal; view: string; item?: string }) => LocalCommandEffects | Promise<LocalCommandEffects>>
+  >
 }

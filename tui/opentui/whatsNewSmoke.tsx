@@ -12,23 +12,74 @@ function assert(condition: unknown, message: string): asserts condition {
 }
 
 const at = (day: number, hour = 12) => new Date(2026, 10, day, hour).getTime()
-const commit = (sha: string, subject: string, when: number, files: WhatsNewCommit['files'], body = ''): WhatsNewCommit => ({ sha, subject, body, author: 'me', timestampMs: when, tags: [], files })
-const fixture = () => buildWhatsNew([
-  commit('aaaaaaa1', 'Add the gallery', at(15), [{ path: 'plugins/adaptive-ui/tui/Gallery.tsx', added: 120, removed: 4 }, { path: 'lib/adaptiveUi/shapes.ts', added: 30, removed: 0 }, { path: 'lib/a/very/deeply/nested/directory/structure/that/goes/on/LongFileNameForClipping.ts', added: 9, removed: 345 }, ...Array.from({ length: 40 }, (_, i) => ({ path: `lib/gen/g${i}.ts`, added: 1, removed: 1 }))], 'People could not find recipes.'),
-  commit('bbbbbbb2', 'Fix a label', at(15, 9), [{ path: 'components/Label.tsx', added: 1, removed: 1 }]),
-  commit('ccccccc3', 'Add live mods', at(14), [{ path: 'lib/mods/live.ts', added: 80, removed: 0 }]),
-  commit('ddddddd4', 'Add a deliberately very long highlight title that cannot fit on one list row ENDMARK', at(14, 8), [{ path: 'lib/long.ts', added: 5, removed: 0 }]),
-])
+const commit = (sha: string, subject: string, when: number, files: WhatsNewCommit['files'], body = ''): WhatsNewCommit => ({
+  sha,
+  subject,
+  body,
+  author: 'me',
+  timestampMs: when,
+  tags: [],
+  files,
+})
+const fixture = () =>
+  buildWhatsNew([
+    commit(
+      'aaaaaaa1',
+      'Add the gallery',
+      at(15),
+      [
+        { path: 'plugins/adaptive-ui/tui/Gallery.tsx', added: 120, removed: 4 },
+        { path: 'lib/adaptiveUi/shapes.ts', added: 30, removed: 0 },
+        { path: 'lib/a/very/deeply/nested/directory/structure/that/goes/on/LongFileNameForClipping.ts', added: 9, removed: 345 },
+        ...Array.from({ length: 40 }, (_, i) => ({ path: `lib/gen/g${i}.ts`, added: 1, removed: 1 })),
+      ],
+      'People could not find recipes.',
+    ),
+    commit('bbbbbbb2', 'Fix a label', at(15, 9), [{ path: 'components/Label.tsx', added: 1, removed: 1 }]),
+    commit('ccccccc3', 'Add live mods', at(14), [{ path: 'lib/mods/live.ts', added: 80, removed: 0 }]),
+    commit('ddddddd4', 'Add a deliberately very long highlight title that cannot fit on one list row ENDMARK', at(14, 8), [
+      { path: 'lib/long.ts', added: 5, removed: 0 },
+    ]),
+  ])
 
 async function run(size: { width: number; height: number }) {
   let keys: (key: any) => boolean | void = () => false
   const read = async () => fixture()
   const t = await testRender(
-    <WhatsNewPopover theme={DARK_THEME as any} accentColor="#7aa2f7" width={size.width} height={size.height} docked read={read} onClose={() => { closed++ }} onNotice={() => {}} onKeyHandlerReady={(h) => { keys = h }} onCopy={(text) => { copied = text }} />,
+    <WhatsNewPopover
+      theme={DARK_THEME as any}
+      accentColor="#7aa2f7"
+      width={size.width}
+      height={size.height}
+      docked
+      read={read}
+      onClose={() => {
+        closed++
+      }}
+      onNotice={() => {}}
+      onKeyHandlerReady={(h) => {
+        keys = h
+      }}
+      onCopy={(text) => {
+        copied = text
+      }}
+    />,
     size,
   )
-  const press = async (name: string, sequence = name) => { await act(async () => { keys({ name, sequence, ctrl: false, shift: false }); await new Promise((r) => setTimeout(r, 30)) }); await t.flush?.() }
-  const frame = async () => { await act(async () => { await new Promise((r) => setTimeout(r, 60)) }); await t.renderOnce(); return t.captureCharFrame() }
+  const press = async (name: string, sequence = name) => {
+    await act(async () => {
+      keys({ name, sequence, ctrl: false, shift: false })
+      await new Promise((r) => setTimeout(r, 30))
+    })
+    await t.flush?.()
+  }
+  const frame = async () => {
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 60))
+    })
+    await t.renderOnce()
+    return t.captureCharFrame()
+  }
   return { t, press, frame }
 }
 let closed = 0
@@ -54,7 +105,10 @@ let copied = ''
   assert(!screen.includes('Label.tsx'), 'a highlight lists only its own files')
 
   await press('c')
-  assert(copied.includes('### Files changed') && copied.includes('plugins/adaptive-ui/tui/Gallery.tsx (+120 −4)'), 'c copies the selected change with its files')
+  assert(
+    copied.includes('### Files changed') && copied.includes('plugins/adaptive-ui/tui/Gallery.tsx (+120 −4)'),
+    'c copies the selected change with its files',
+  )
 
   await press('?', '?')
   screen = await frame()

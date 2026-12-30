@@ -110,11 +110,7 @@ const monotonicNow = () => performance.now()
 
 const TAB: Press = { key: 'tab' }
 const keys = (text: string): Press[] => text.split('').map((key) => ({ key }))
-const OPEN_THREE_TABS: Press[] = [
-  TAB, TAB,
-  { key: 'j' }, { key: 'j' }, TAB, TAB,
-  { key: 'j' }, { key: 'j' }, TAB, TAB,
-]
+const OPEN_THREE_TABS: Press[] = [TAB, TAB, { key: 'j' }, { key: 'j' }, TAB, TAB, { key: 'j' }, { key: 'j' }, TAB, TAB]
 const ADD_COLUMN_SPLIT: Press[] = [{ key: 'b', ctrl: true }, { key: '%' }]
 const ADD_ROW_SPLIT: Press[] = [{ key: 'b', ctrl: true }, { key: '"' }]
 const PAGE_UP: Press = { raw: '\x1b[5~' }
@@ -201,7 +197,10 @@ const SCENARIOS: Scenario[] = [
   {
     name: 'workspace-switch',
     setup: [TAB, TAB, { addWorkspace: true }, { key: 'j' }, { key: 'j' }, TAB, TAB],
-    press: [{ key: 'ARROW_LEFT', shift: true }, { key: 'ARROW_RIGHT', shift: true }],
+    press: [
+      { key: 'ARROW_LEFT', shift: true },
+      { key: 'ARROW_RIGHT', shift: true },
+    ],
     intervalMs: 600,
     seconds: 12,
   },
@@ -259,8 +258,11 @@ const workspaceMemory = only === 'workspace-memory'
 if (workspaceMemory) {
   if (useRealSessions || fixtureSessionCount < 19) throw new Error('workspace-memory requires at least 19 synthetic sessions')
   SCENARIOS.push({
-    name: 'workspace-memory', setup: [{ addWorkspace: true }, { addWorkspace: true }, { addWorkspace: true }],
-    press: [{ idle: true }], intervalMs: 1000, seconds: 25,
+    name: 'workspace-memory',
+    setup: [{ addWorkspace: true }, { addWorkspace: true }, { addWorkspace: true }],
+    press: [{ idle: true }],
+    intervalMs: 1000,
+    seconds: 25,
   })
 }
 
@@ -291,9 +293,7 @@ type ScenarioResult = {
 // ── Parent: fan the scenarios out, one child each ────────────────────────────
 if (!process.env.INPUT_CHILD) {
   const selfPath = fileURLToPath(import.meta.url)
-  const selected = SCENARIOS.filter((scenario) => (
-    !only || scenario.name === only || (only.endsWith('-') && scenario.name.startsWith(only))
-  ))
+  const selected = SCENARIOS.filter((scenario) => !only || scenario.name === only || (only.endsWith('-') && scenario.name.startsWith(only)))
   if (process.env.INPUT_LIST === '1') {
     for (const scenario of SCENARIOS) console.log(scenario.name)
     process.exit(0)
@@ -305,15 +305,27 @@ if (!process.env.INPUT_CHILD) {
   }
   const ms = (value: number) => value.toFixed(1)
   const columns: Array<[string, number]> = [
-    ['frames', 7], ['f-p50', 6], ['f-p95', 6], ['f-worst', 8], ['f-over', 7],
-    ['commits', 8], ['c-over', 7], ['c-worst', 8], ['render', 7], ['commit', 7],
-    ['cards', 6], ['moved', 6], ['slides', 7],
+    ['frames', 7],
+    ['f-p50', 6],
+    ['f-p95', 6],
+    ['f-worst', 8],
+    ['f-over', 7],
+    ['commits', 8],
+    ['c-over', 7],
+    ['c-worst', 8],
+    ['render', 7],
+    ['commit', 7],
+    ['cards', 6],
+    ['moved', 6],
+    ['slides', 7],
   ]
   let measuredScenarios = 0
   let skippedScenarios = 0
   let totalOverBudget = 0
   console.log(`\nframe and render cost per navigation surface (${SECONDS}s at ${PRESS_INTERVAL_MS}ms key repeat unless the scenario says otherwise)`)
-  console.log(`  workload ${useRealSessions ? 'live local sessions' : `hermetic ${fixtureKind} ${fixtureMessageCount}-message/${fixtureSessionCount}-session fixture`}`)
+  console.log(
+    `  workload ${useRealSessions ? 'live local sessions' : `hermetic ${fixtureKind} ${fixtureMessageCount}-message/${fixtureSessionCount}-session fixture`}`,
+  )
   console.log(`  target ${TUI_TARGET_FPS}fps (${formatTuiFrameBudgetMs()}ms budget) · times in ms`)
   console.log('  f-* = whole renderer frames (callbacks + Yoga layout + draw + native diff); c-* = React commits;')
   console.log('  render/commit = worst React render (actualDuration) and worst post-mutation commit; moved = ticks the transcript moved on;')
@@ -321,30 +333,27 @@ if (!process.env.INPUT_CHILD) {
   console.log(`  ${'scenario'.padEnd(27)}${columns.map(([label, width]) => label.padStart(width)).join('')}`)
   for (const scenario of selected) {
     const profileDir = cpuProfile
-      ? process.env.INPUT_CPU_PROFILE_DIR
-        ?? joinPath(osTmpdir(), 'brumby-input-perf-profiles', `${scenario.name}-${Date.now()}`)
+      ? (process.env.INPUT_CPU_PROFILE_DIR ?? joinPath(osTmpdir(), 'brumby-input-perf-profiles', `${scenario.name}-${Date.now()}`))
       : null
     if (profileDir) mkdirSync(profileDir, { recursive: true })
-    const run = spawnSync(
-      'bun',
-      [...(profileDir ? ['--cpu-prof', '--cpu-prof-md', `--cpu-prof-dir=${profileDir}`] : []), selfPath],
-      {
-        env: { ...process.env, INPUT_CHILD: '1', INPUT_SCENARIO: scenario.name },
-        encoding: 'utf8',
-        timeout: 600_000,
-        maxBuffer: 256 * 1024 * 1024,
-      },
-    )
+    const run = spawnSync('bun', [...(profileDir ? ['--cpu-prof', '--cpu-prof-md', `--cpu-prof-dir=${profileDir}`] : []), selfPath], {
+      env: { ...process.env, INPUT_CHILD: '1', INPUT_SCENARIO: scenario.name },
+      encoding: 'utf8',
+      timeout: 600_000,
+      maxBuffer: 256 * 1024 * 1024,
+    })
     if (profileDir) {
       const written = readdirSync(profileDir).map((file) => joinPath(profileDir, file))
-      console.log(written.length > 0
-        ? `CPU profile for ${scenario.name}:\n${written.map((file) => `    ${file}`).join('\n')}`
-        : `CPU profile for ${scenario.name}: nothing was written to ${profileDir}`)
+      console.log(
+        written.length > 0
+          ? `CPU profile for ${scenario.name}:\n${written.map((file) => `    ${file}`).join('\n')}`
+          : `CPU profile for ${scenario.name}: nothing was written to ${profileDir}`,
+      )
     }
     const line = (run.stdout ?? '').split('\n').find((l) => l.startsWith('RESULT '))
     if (!line) {
-      const why = (run.stdout ?? '').split('\n').find((l) => l.startsWith('SKIP '))
-        ?? (run.error ? `SKIP ${run.error.message}` : `SKIP no result (exit ${run.status})`)
+      const why =
+        (run.stdout ?? '').split('\n').find((l) => l.startsWith('SKIP ')) ?? (run.error ? `SKIP ${run.error.message}` : `SKIP no result (exit ${run.status})`)
       console.log(`  ${scenario.name.padEnd(27)} ${why.replace(/^SKIP /, '')}`)
       skippedScenarios += 1
       continue
@@ -353,18 +362,28 @@ if (!process.env.INPUT_CHILD) {
     measuredScenarios += 1
     totalOverBudget += result.over + result.frames.over
     const cells = [
-      String(result.frames.count), ms(result.frames.p50), ms(result.frames.p95), ms(result.frames.worst), String(result.frames.over),
-      String(result.commits), String(result.over), ms(result.worst), ms(result.renderWorst), ms(result.commitWorst),
-      String(result.cards), String(result.moved), String(result.slides),
+      String(result.frames.count),
+      ms(result.frames.p50),
+      ms(result.frames.p95),
+      ms(result.frames.worst),
+      String(result.frames.over),
+      String(result.commits),
+      String(result.over),
+      ms(result.worst),
+      ms(result.renderWorst),
+      ms(result.commitWorst),
+      String(result.cards),
+      String(result.moved),
+      String(result.slides),
     ]
     console.log(`  ${scenario.name.padEnd(27)}${cells.map((cell, index) => cell.padStart(columns[index][1])).join('')}`)
     if (process.env.INPUT_JSON === '1') console.log(`JSON ${JSON.stringify({ scenario: scenario.name, ...result })}`)
-    if (result.memory) console.log(`MEMORY ${JSON.stringify({ scenario: scenario.name, ...result.memory as object })}`)
+    if (result.memory) console.log(`MEMORY ${JSON.stringify({ scenario: scenario.name, ...(result.memory as object) })}`)
   }
   if (measuredScenarios === 0 || skippedScenarios > 0 || totalOverBudget > 0) {
     console.error(
-      `Input performance gate failed: ${totalOverBudget} frame(s)/commit(s) exceeded ${formatTuiFrameBudgetMs()}ms; `
-      + `${skippedScenarios} scenario(s) skipped.`,
+      `Input performance gate failed: ${totalOverBudget} frame(s)/commit(s) exceeded ${formatTuiFrameBudgetMs()}ms; ` +
+        `${skippedScenarios} scenario(s) skipped.`,
     )
     process.exit(1)
   }
@@ -406,7 +425,7 @@ async function sampleRetainedMemory() {
   const usage = { heapSize: heapSize as number, objectCount: objectCount as number, rssBytes: process.memoryUsage.rss() }
   if (!workspaceMemory) return usage
   if (workspaceSources.size < 4) throw new Error('Expected four distinct workspace transcripts')
-  const retained = [...workspaceSources].filter(([, refs]) => refs.some(ref => ref.deref())).map(([key]) => key)
+  const retained = [...workspaceSources].filter(([, refs]) => refs.some((ref) => ref.deref())).map(([key]) => key)
   return { ...usage, visited: workspaceSources.size, retained }
 }
 
@@ -424,7 +443,7 @@ process.env.BRUMBY_TUI_METRICS_HEAP = '0'
 process.env.BRUMBY_TUI_METRICS_LOG = metricsLog
 
 const bunTestSpecifier = 'bun:test'
-const { mock } = await import(bunTestSpecifier) as {
+const { mock } = (await import(bunTestSpecifier)) as {
   mock: { module(specifier: string, factory: () => unknown): void }
 }
 const service = await import('../../lib/tui/service')
@@ -442,7 +461,7 @@ if (useRealSessions) {
 } else {
   const fixedTimestamp = Date.UTC(2026, 0, 1)
   const fixtureModel = 'claude-opus-5-6'
-  const provider = fixtureKind === 'trivial' ? 'codex' as const : 'claude' as const
+  const provider = fixtureKind === 'trivial' ? ('codex' as const) : ('claude' as const)
   // INPUT_FIXTURE_DISTINCT=1: every read builds that session's own transcript,
   // and the harness keeps none of them, so what stays in memory afterwards is
   // what the app retained. Shared objects would make every cache look free.
@@ -483,9 +502,9 @@ if (useRealSessions) {
   const distinctCards = new WeakMap<object, Map<TuiDensity, TuiTranscriptCard[]>>()
   const cardsOf = (threaded: object, density: TuiDensity) => {
     let byDensity = distinctCards.get(threaded)
-    if (!byDensity) distinctCards.set(threaded, byDensity = new Map())
+    if (!byDensity) distinctCards.set(threaded, (byDensity = new Map()))
     let cards = byDensity.get(density)
-    if (!cards) byDensity.set(density, cards = formatTranscriptCards(threaded as typeof threadedMessages, density))
+    if (!cards) byDensity.set(density, (cards = formatTranscriptCards(threaded as typeof threadedMessages, density)))
     return cards
   }
   const ownTranscript = (session: Session, density: TuiDensity) => {
@@ -519,11 +538,9 @@ if (useRealSessions) {
   mock.module('./sessionDetailWorkerClient', () => ({
     ...detailClient,
     readTuiSessionsAsync: async () => sessions,
-    readTuiSessionDetailAsync: async (session: Session, density: TuiDensity, showToolCalls: boolean) => (
-      detailFor(session, density, showToolCalls)
-    ),
-    formatTranscriptCardsAsync: async (_session: Session, threaded: object, density: TuiDensity) => distinct ? cardsOf(threaded, density) : cardsFor(density),
-    getTranscriptCardsSync: (_session: Session, threaded: object, density: TuiDensity) => distinct ? cardsOf(threaded, density) : cardsFor(density),
+    readTuiSessionDetailAsync: async (session: Session, density: TuiDensity, showToolCalls: boolean) => detailFor(session, density, showToolCalls),
+    formatTranscriptCardsAsync: async (_session: Session, threaded: object, density: TuiDensity) => (distinct ? cardsOf(threaded, density) : cardsFor(density)),
+    getTranscriptCardsSync: (_session: Session, threaded: object, density: TuiDensity) => (distinct ? cardsOf(threaded, density) : cardsFor(density)),
     warmTranscriptAsync: async () => {},
     readTuiSubagentSummariesAsync: async () => [],
   }))
@@ -550,7 +567,15 @@ if (useRealSessions) {
 // takes OpenTUI's focus slot, since the root routes keys to it.
 const spacesStore = await import('./spacesStore')
 const spaces: { controller: InstanceType<typeof spacesStore.SpacesController> | null } = { controller: null }
-mock.module('./spacesStore', () => ({ ...spacesStore, SpacesController: class extends spacesStore.SpacesController { constructor() { super(); spaces.controller = this } } }))
+mock.module('./spacesStore', () => ({
+  ...spacesStore,
+  SpacesController: class extends spacesStore.SpacesController {
+    constructor() {
+      super()
+      spaces.controller = this
+    }
+  },
+}))
 const transcriptFocused = () => {
   const values = spaces.controller?.runtime(spaces.controller.activeWorkspace()!).values
   return values?.get('focusedPane') === 'messages' && values.get('splitFocusIndex') !== null
@@ -559,14 +584,7 @@ const { default: OpenTuiApp } = await import('./App')
 
 const profiled = { commits: 0, over: 0, worst: 0, renderWorst: 0, commitWorst: 0, renderTotal: 0, commitTotal: 0 }
 let profileWindowOpen = false
-const recordProfileFrame: ProfilerOnRenderCallback = (
-  _id,
-  _phase,
-  actualDuration,
-  _baseDuration,
-  _startTime,
-  commitTime,
-) => {
+const recordProfileFrame: ProfilerOnRenderCallback = (_id, _phase, actualDuration, _baseDuration, _startTime, commitTime) => {
   if (!profileWindowOpen) return
   // The callback runs after React has applied the renderer mutations. Add the
   // render CPU time to the commit phase elapsed so root AND child-local updates
@@ -580,7 +598,9 @@ const recordProfileFrame: ProfilerOnRenderCallback = (
   profiled.renderTotal += actualDuration
   profiled.commitTotal += commitMs
   if (process.env.INPUT_DEBUG_PROFILE === '1' && durationMs > TUI_FRAME_BUDGET_MS) {
-    console.error(`OVER commit=${durationMs.toFixed(2)}ms render=${actualDuration.toFixed(2)}ms post-mutation=${commitMs.toFixed(2)}ms phase=${_phase} commit#=${profiled.commits}`)
+    console.error(
+      `OVER commit=${durationMs.toFixed(2)}ms render=${actualDuration.toFixed(2)}ms post-mutation=${commitMs.toFixed(2)}ms phase=${_phase} commit#=${profiled.commits}`,
+    )
   }
   profiled.commits += 1
   if (durationMs > TUI_FRAME_BUDGET_MS) profiled.over += 1
@@ -646,7 +666,9 @@ rendererInternals.loop = async () => {
   treeWorst = Math.max(treeWorst, treeMsThisFrame)
   nativeWorst = Math.max(nativeWorst, durationMs - treeMsThisFrame)
   if (process.env.INPUT_DEBUG_PROFILE === '1' && durationMs > TUI_FRAME_BUDGET_MS) {
-    console.error(`OVER #${frameTimes.length} frame=${durationMs.toFixed(2)}ms tree=${treeMsThisFrame.toFixed(2)}ms rest=${(durationMs - treeMsThisFrame).toFixed(2)}ms`)
+    console.error(
+      `OVER #${frameTimes.length} frame=${durationMs.toFixed(2)}ms tree=${treeMsThisFrame.toFixed(2)}ms rest=${(durationMs - treeMsThisFrame).toFixed(2)}ms`,
+    )
   }
 }
 
@@ -692,17 +714,18 @@ const send = async (p: Press) => {
   if ('addWorkspace' in p) {
     const controller = spaces.controller!
     const space = controller.activeSpace()!
-    const sessions = workspaceMemory
-      ? controller.runtime(controller.activeWorkspace()!).values.get('sessions') as Session[] | undefined
-      : undefined
+    const sessions = workspaceMemory ? (controller.runtime(controller.activeWorkspace()!).values.get('sessions') as Session[] | undefined) : undefined
     const session = sessions?.[space.workspaces.length * 6]
     const workspace = controller.addWorkspace(space.id)
     if (workspaceMemory) {
       if (!workspace || !session) throw new Error('Failed to open a distinct fixture session')
       const runtime = controller.runtime(workspace)
       for (const [key, value] of Object.entries({
-        workspaceLaunched: true, workspaceHasSession: true, selectedSessionKey: sessionIdentityKey(session),
-        readerSession: session, openTabSessions: [session],
+        workspaceLaunched: true,
+        workspaceHasSession: true,
+        selectedSessionKey: sessionIdentityKey(session),
+        readerSession: session,
+        openTabSessions: [session],
       })) {
         runtime.persistent.add(key)
         runtime.set(key, value)
@@ -739,21 +762,31 @@ const skip = (why: string): never => {
 
 await settle(3000)
 // Open a session so the reader has a real transcript to lay out.
-await act(async () => { await send({ key: 'j' }) })
+await act(async () => {
+  await send({ key: 'j' })
+})
 await settle(2000)
 
 for (const press of scenario.setup ?? []) {
-  await act(async () => { await send(press) })
+  await act(async () => {
+    await send(press)
+  })
   await settle(workspaceMemory ? 1800 : 200)
 }
 // INPUT_OPEN=git,beads (plugin command ids) measures with those open as windows beside the transcript.
 for (const id of (process.env.INPUT_OPEN ?? '').split(',').filter(Boolean)) {
   const { modAppStore } = await import('../../lib/plugins/modApp')
-  await act(async () => { modAppStore.host()?.runCommand(id) })
+  await act(async () => {
+    modAppStore.host()?.runCommand(id)
+  })
   await settle(1500)
-  await act(async () => { setup.mockInput.pressKey('w', { ctrl: true, shift: true }) })
+  await act(async () => {
+    setup.mockInput.pressKey('w', { ctrl: true, shift: true })
+  })
   await settle(1000)
-  await act(async () => { await setup.mockMouse.click(6, 14) })
+  await act(async () => {
+    await setup.mockMouse.click(6, 14)
+  })
   await settle(500)
 }
 if (process.env.INPUT_OPEN && process.env.INPUT_FRAME) console.log(setup.captureCharFrame())
@@ -788,7 +821,7 @@ const burst = scenario.burst ?? 1
 const memoryBefore = await sampleRetainedMemory()
 let lastScrollTop = transcript()?.scrollTop ?? 0
 let lastWindowFirst = mountedWindow().first
-let minCardIndex = lastWindowFirst == null ? Infinity : cardIndexByKey.get(lastWindowFirst) ?? Infinity
+let minCardIndex = lastWindowFirst == null ? Infinity : (cardIndexByKey.get(lastWindowFirst) ?? Infinity)
 let maxCardIndex = minCardIndex === Infinity ? -Infinity : minCardIndex
 let moved = 0
 let slides = 0
@@ -801,21 +834,53 @@ if (process.env.INPUT_COUNT_NODES === '1') {
   const byType = new Map<string, number>()
   let cards = 0
   let total = 0
-  const walk = (node: ProbeNode) => { total += 1; const t = (node as unknown as { constructor: { name: string } }).constructor.name; byType.set(t, (byType.get(t) ?? 0) + 1); for (const c of node.getChildren()) walk(c) }
-  for (const child of transcript()?.content.getChildren() ?? []) { if (cardKeyOf(child)) { cards += 1; walk(child) } }
+  const walk = (node: ProbeNode) => {
+    total += 1
+    const t = (node as unknown as { constructor: { name: string } }).constructor.name
+    byType.set(t, (byType.get(t) ?? 0) + 1)
+    for (const c of node.getChildren()) walk(c)
+  }
+  for (const child of transcript()?.content.getChildren() ?? []) {
+    if (cardKeyOf(child)) {
+      cards += 1
+      walk(child)
+    }
+  }
   if (process.env.INPUT_DUMP_CARD) {
-    const dump = (node: ProbeNode, depth: number): string => { const n = node as unknown as { constructor: { name: string }; id: string; width: number; height: number; flexDirection?: string }; return `${'  '.repeat(depth)}${n.constructor.name.replace(/Renderable2?$/, '')} ${n.id} ${n.width}x${n.height} ${JSON.stringify(String((node as any).plainText ?? '').slice(0, 50))}\n` + node.getChildren().map((c) => dump(c, depth + 1)).join('') }
+    const dump = (node: ProbeNode, depth: number): string => {
+      const n = node as unknown as { constructor: { name: string }; id: string; width: number; height: number; flexDirection?: string }
+      return (
+        `${'  '.repeat(depth)}${n.constructor.name.replace(/Renderable2?$/, '')} ${n.id} ${n.width}x${n.height} ${JSON.stringify(String((node as any).plainText ?? '').slice(0, 50))}\n` +
+        node
+          .getChildren()
+          .map((c) => dump(c, depth + 1))
+          .join('')
+      )
+    }
     const kids = (transcript()?.content.getChildren() ?? []).filter((c) => cardKeyOf(c))
     for (const index of process.env.INPUT_DUMP_CARD.split(',').map(Number)) console.log(dump(kids[index], 0))
   }
-  console.log(`nodes: ${cards} cards, ${total} renderables (${(total / Math.max(cards, 1)).toFixed(1)}/card)`, JSON.stringify([...byType].sort((a, b) => b[1] - a[1])))
+  console.log(
+    `nodes: ${cards} cards, ${total} renderables (${(total / Math.max(cards, 1)).toFixed(1)}/card)`,
+    JSON.stringify([...byType].sort((a, b) => b[1] - a[1])),
+  )
 }
 if (process.env.INPUT_FOCUS_TRACE === 'detached') {
   // The preview scrolled up under the wheel, then the first focus: what the
   // reader is looking at must stay where it was while the cards expand.
-  for (let i = 0; i < 60; i++) { await act(async () => { await send({ wheel: 'up' } as Press) }); await settle(20) }
+  for (let i = 0; i < 60; i++) {
+    await act(async () => {
+      await send({ wheel: 'up' } as Press)
+    })
+    await settle(20)
+  }
   let last = ''
-  for (let i = 0; i < 40; i++) { await settle(100); const now = `${transcript()?.scrollTop}`; if (now === last) break; last = now }
+  for (let i = 0; i < 40; i++) {
+    await settle(100)
+    const now = `${transcript()?.scrollTop}`
+    if (now === last) break
+    last = now
+  }
   const topRow = () => {
     const sb = transcript()
     if (!sb) return 'none'
@@ -828,10 +893,15 @@ if (process.env.INPUT_FOCUS_TRACE === 'detached') {
     return 'none'
   }
   const before = topRow()
-  await act(async () => { await send({ key: 'tab' } as Press) })
+  await act(async () => {
+    await send({ key: 'tab' } as Press)
+  })
   const samples: string[] = []
   for (let i = 0; i < 40; i++) {
-    await act(async () => { await setup.flush(); await new Promise((resolve) => setTimeout(resolve, 10)) })
+    await act(async () => {
+      await setup.flush()
+      await new Promise((resolve) => setTimeout(resolve, 10))
+    })
     samples.push(topRow())
   }
   console.log('FOCUS TRACE detached before', before, 'frames', [...new Set(samples)].join(' '))
@@ -839,10 +909,15 @@ if (process.env.INPUT_FOCUS_TRACE === 'detached') {
 if (process.env.INPUT_FOCUS_TRACE === '1') {
   // The reader's first focus expands cards in stages at the tail; the viewport
   // must stay on the bottom through every stage.
-  await act(async () => { await send({ key: 'tab' } as Press) })
+  await act(async () => {
+    await send({ key: 'tab' } as Press)
+  })
   const samples: string[] = []
   for (let i = 0; i < 40; i++) {
-    await act(async () => { await setup.flush(); await new Promise((resolve) => setTimeout(resolve, 10)) })
+    await act(async () => {
+      await setup.flush()
+      await new Promise((resolve) => setTimeout(resolve, 10))
+    })
     const sb = transcript()
     if (sb) samples.push(`${sb.scrollHeight - sb.viewport.height - sb.scrollTop}`)
   }
@@ -855,7 +930,10 @@ let pressesSent = 0
 while (monotonicNow() < until) {
   const presses = scenario.thenPress && monotonicNow() - startedAt > seconds * 500 ? scenario.thenPress : scenario.press
   await act(async () => {
-    for (let n = 0; n < burst; n += 1) { await send(presses[i++ % presses.length]); pressesSent += 1 }
+    for (let n = 0; n < burst; n += 1) {
+      await send(presses[i++ % presses.length])
+      pressesSent += 1
+    }
   })
   await settle(intervalMs)
   // Read between frames, outside both clocks.
@@ -894,7 +972,10 @@ const memoryAfter = await sampleRetainedMemory()
 // INPUT_HEAP_SNAPSHOT=<file>: a V8-format heap snapshot after the run, for retainer paths.
 if (process.env.INPUT_HEAP_SNAPSHOT) {
   const { writeFileSync } = await import('fs')
-  writeFileSync(process.env.INPUT_HEAP_SNAPSHOT, (globalThis as unknown as { Bun: { generateHeapSnapshot(format: 'v8'): string } }).Bun.generateHeapSnapshot('v8'))
+  writeFileSync(
+    process.env.INPUT_HEAP_SNAPSHOT,
+    (globalThis as unknown as { Bun: { generateHeapSnapshot(format: 'v8'): string } }).Bun.generateHeapSnapshot('v8'),
+  )
 }
 
 let cards = 0
@@ -903,7 +984,9 @@ try {
     const total = JSON.parse(raw)?.gauges?.readerWindowTotal
     if (typeof total === 'number') cards = Math.max(cards, total)
   }
-} catch { /* gauges are a nicety; the frame numbers are the result */ }
+} catch {
+  /* gauges are a nicety; the frame numbers are the result */
+}
 const result: ScenarioResult = {
   pressesSent,
   output: { cells: terminalOutput.cells, cellsPerPress: Math.round(terminalOutput.cells / Math.max(pressesSent, 1)) },

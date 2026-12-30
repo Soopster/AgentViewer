@@ -13,7 +13,7 @@ export const TODO_STRIP_GLYPH: Record<StripTodo['status'], string> = { completed
 function todosOf(card: TuiTranscriptCard): StripTodo[] | null {
   // Accessing expandedLines materializes deferred tool output. Only inspect
   // possible TodoWrite calls, keeping the line fallback for older cards.
-  if (card.toolNames?.length && !card.toolNames.some(name => canonicalToolName(name) === 'TodoWrite')) return null
+  if (card.toolNames?.length && !card.toolNames.some((name) => canonicalToolName(name) === 'TodoWrite')) return null
   // The worker always leaves TodoWrite bodies open, including legacy cards.
   if (packedLineCount(card) !== undefined) return null
   const lines = card.expandedLines.length > 0 ? card.expandedLines : card.lines
@@ -51,7 +51,12 @@ function findTaskStrip(cards: readonly TuiTranscriptCard[]): TaskStripState | nu
       if (!todos) continue
       const done = todos.filter((todo) => todo.status === 'completed').length
       if (todos.length === 0 || done === todos.length) return null
-      return { done, total: todos.length, active: todos.find((todo) => todo.status === 'in_progress')?.text ?? todos.find((todo) => todo.status === 'pending')?.text ?? null, todos }
+      return {
+        done,
+        total: todos.length,
+        active: todos.find((todo) => todo.status === 'in_progress')?.text ?? todos.find((todo) => todo.status === 'pending')?.text ?? null,
+        todos,
+      }
     }
   }
   return prefix ? latestTaskStrip(prefix) : null

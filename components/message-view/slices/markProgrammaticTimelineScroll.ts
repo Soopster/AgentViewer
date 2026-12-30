@@ -9,7 +9,7 @@ export type UseMarkProgrammaticTimelineScrollGroupContext = {
   programmaticScrollUntilRef: RefObject<number>
   timelineRef: RefObject<HTMLDivElement | null>
   activeTimelineScrollAnchorRef: RefObject<TimelineScrollAnchor | null>
-  rowLayoutRef: { current: TimelineRowLayout; }
+  rowLayoutRef: { current: TimelineRowLayout }
   suppressFollowEvalUntilRef: RefObject<number>
   followBaselineRef: RefObject<{ top: number; height: number } | null>
   commitTimelineScrollTop: (value: number) => void
@@ -24,11 +24,20 @@ export type UseMarkProgrammaticTimelineScrollGroupContext = {
 
 export function useMarkProgrammaticTimelineScrollGroup(ctx: UseMarkProgrammaticTimelineScrollGroupContext) {
   const {
-    programmaticScrollUntilRef, timelineRef, activeTimelineScrollAnchorRef, rowLayoutRef,
-    suppressFollowEvalUntilRef, followBaselineRef, commitTimelineScrollTop, autoFollow, setAutoFollow,
-    markTimelineUserScrolling, scrollRafRef,
+    programmaticScrollUntilRef,
+    timelineRef,
+    activeTimelineScrollAnchorRef,
+    rowLayoutRef,
+    suppressFollowEvalUntilRef,
+    followBaselineRef,
+    commitTimelineScrollTop,
+    autoFollow,
+    setAutoFollow,
+    markTimelineUserScrolling,
+    scrollRafRef,
     scheduleTimelineMeasurementFlushRef,
-    commitTimelineScrollTopIfDrifted, autoFollowRef,
+    commitTimelineScrollTopIfDrifted,
+    autoFollowRef,
   } = ctx
 
   const markProgrammaticTimelineScroll = useCallback((duration = PROGRAMMATIC_SCROLL_SUPPRESSION_MS) => {
@@ -55,15 +64,18 @@ export function useMarkProgrammaticTimelineScrollGroup(ctx: UseMarkProgrammaticT
     commitTimelineScrollTop(node.scrollTop)
   }, [commitTimelineScrollTop, markProgrammaticTimelineScroll])
 
-  const scrollTimelineToBottom = useCallback((behavior: ScrollBehavior = 'auto') => {
-    const node = timelineRef.current
-    if (!node) return
-    const targetTop = Math.max(node.scrollHeight - node.clientHeight, 0)
-    commitTimelineScrollTop(targetTop)
-    suppressFollowEvalUntilRef.current = performance.now() + 200
-    markProgrammaticTimelineScroll(behavior === 'smooth' ? 700 : undefined)
-    node.scrollTo({ top: targetTop, behavior })
-  }, [commitTimelineScrollTop, markProgrammaticTimelineScroll])
+  const scrollTimelineToBottom = useCallback(
+    (behavior: ScrollBehavior = 'auto') => {
+      const node = timelineRef.current
+      if (!node) return
+      const targetTop = Math.max(node.scrollHeight - node.clientHeight, 0)
+      commitTimelineScrollTop(targetTop)
+      suppressFollowEvalUntilRef.current = performance.now() + 200
+      markProgrammaticTimelineScroll(behavior === 'smooth' ? 700 : undefined)
+      node.scrollTo({ top: targetTop, behavior })
+    },
+    [commitTimelineScrollTop, markProgrammaticTimelineScroll],
+  )
 
   const toggleLiveFollow = useCallback(() => {
     const next = !autoFollow
@@ -107,36 +119,42 @@ export function useMarkProgrammaticTimelineScrollGroup(ctx: UseMarkProgrammaticT
     })
   }, [commitTimelineScrollTopIfDrifted, markTimelineUserScrolling])
 
-  const scrollMountedTimelineRowIntoView = useCallback((messageId: string): boolean => {
-    const node = timelineRef.current
-    if (!node) return false
+  const scrollMountedTimelineRowIntoView = useCallback(
+    (messageId: string): boolean => {
+      const node = timelineRef.current
+      if (!node) return false
 
-    let rowNode: HTMLElement | null = null
-    for (const candidate of Array.from(node.querySelectorAll<HTMLElement>('.timeline-row[data-message-id]'))) {
-      if (candidate.dataset.messageId === messageId) {
-        rowNode = candidate
-        break
+      let rowNode: HTMLElement | null = null
+      for (const candidate of Array.from(node.querySelectorAll<HTMLElement>('.timeline-row[data-message-id]'))) {
+        if (candidate.dataset.messageId === messageId) {
+          rowNode = candidate
+          break
+        }
       }
-    }
-    if (!rowNode) return false
+      if (!rowNode) return false
 
-    const nodeRect = node.getBoundingClientRect()
-    const rowRect = rowNode.getBoundingClientRect()
-    const targetTop = Math.max(node.scrollTop + rowRect.top - nodeRect.top - TIMELINE_TARGET_TOP_GUTTER_PX, 0)
-    suppressFollowEvalUntilRef.current = performance.now() + 300
-    autoFollowRef.current = false
-    setAutoFollow(false)
-    if (Math.abs(node.scrollTop - targetTop) > 1) {
-      markProgrammaticTimelineScroll()
-      node.scrollTop = targetTop
-      commitTimelineScrollTop(targetTop)
-    }
-    return true
-  }, [commitTimelineScrollTop, markProgrammaticTimelineScroll])
+      const nodeRect = node.getBoundingClientRect()
+      const rowRect = rowNode.getBoundingClientRect()
+      const targetTop = Math.max(node.scrollTop + rowRect.top - nodeRect.top - TIMELINE_TARGET_TOP_GUTTER_PX, 0)
+      suppressFollowEvalUntilRef.current = performance.now() + 300
+      autoFollowRef.current = false
+      setAutoFollow(false)
+      if (Math.abs(node.scrollTop - targetTop) > 1) {
+        markProgrammaticTimelineScroll()
+        node.scrollTop = targetTop
+        commitTimelineScrollTop(targetTop)
+      }
+      return true
+    },
+    [commitTimelineScrollTop, markProgrammaticTimelineScroll],
+  )
 
   return {
-    markProgrammaticTimelineScroll, restoreTimelineScrollAnchor, scrollTimelineToBottom,
-    toggleLiveFollow, handleTimelineScroll,
+    markProgrammaticTimelineScroll,
+    restoreTimelineScrollAnchor,
+    scrollTimelineToBottom,
+    toggleLiveFollow,
+    handleTimelineScroll,
     scrollMountedTimelineRowIntoView,
   }
 }

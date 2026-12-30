@@ -14,8 +14,9 @@ export function sessionDisplayTitle(...candidates: (string | null | undefined)[]
   for (const candidate of candidates) {
     if (!candidate) continue
     const prompt = promptAsWritten(stripAnsi(candidate))
-    const line = prompt.split(/\r\n?|[\n\u2028\u2029]/u)
-      .map(value => value.replace(/[\p{Cc}]/gu, ' ').trim())
+    const line = prompt
+      .split(/\r\n?|[\n\u2028\u2029]/u)
+      .map((value) => value.replace(/[\p{Cc}]/gu, ' ').trim())
       .find(Boolean)
     if (line) return line
   }

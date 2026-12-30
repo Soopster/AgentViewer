@@ -91,8 +91,23 @@ function notifySoon(): void {
 }
 
 function notifyNow(): void {
-  for (const entry of entries.values()) if (entry.ownerId) updateWorkspaceResource({ id: entry.id, ownerId: entry.ownerId, label: entry.name, running: entry.status === 'running' || entry.status === 'stopping', error: entry.status === 'failed', stop: () => { stopProcess(entry.id); removeProcess(entry.id) } })
-  if (notifyTimer) { clearTimeout(notifyTimer); notifyTimer = null }
+  for (const entry of entries.values())
+    if (entry.ownerId)
+      updateWorkspaceResource({
+        id: entry.id,
+        ownerId: entry.ownerId,
+        label: entry.name,
+        running: entry.status === 'running' || entry.status === 'stopping',
+        error: entry.status === 'failed',
+        stop: () => {
+          stopProcess(entry.id)
+          removeProcess(entry.id)
+        },
+      })
+  if (notifyTimer) {
+    clearTimeout(notifyTimer)
+    notifyTimer = null
+  }
   rebuildSnapshot()
   for (const listener of listeners) listener()
 }
@@ -108,7 +123,9 @@ export function reassignProcess(id: string, sourceId: string, destinationId: str
 
 export function subscribeProcesses(listener: () => void): () => void {
   listeners.add(listener)
-  return () => { listeners.delete(listener) }
+  return () => {
+    listeners.delete(listener)
+  }
 }
 
 export function getProcesses(): readonly ManagedProcess[] {
@@ -130,14 +147,21 @@ function onOutput(entry: Entry, stream: 'stdout' | 'stderr', chunk: string): voi
   const parts = text.split('\n')
   entry.partial[stream] = parts.pop() ?? ''
   // A carriage return redraws the line (progress bars): keep only what it ended as.
-  pushLines(entry, parts.map((part) => stripAnsi(part.slice(part.lastIndexOf('\r') + 1))))
+  pushLines(
+    entry,
+    parts.map((part) => stripAnsi(part.slice(part.lastIndexOf('\r') + 1))),
+  )
   notifySoon()
 }
 
 function flushPartial(entry: Entry): void {
   const rest = [entry.partial.stdout, entry.partial.stderr].filter(Boolean)
   entry.partial = { stdout: '', stderr: '' }
-  if (rest.length > 0) pushLines(entry, rest.map((part) => stripAnsi(part.slice(part.lastIndexOf('\r') + 1))))
+  if (rest.length > 0)
+    pushLines(
+      entry,
+      rest.map((part) => stripAnsi(part.slice(part.lastIndexOf('\r') + 1))),
+    )
 }
 
 function signalGroup(entry: Entry, signal: NodeJS.Signals): void {
@@ -158,7 +182,9 @@ function installExitHook(): void {
 export function addProcess(definition: { name: string; command: string; cwd: string; ownerId?: string; reuse?: boolean }): string {
   if (isWorkspaceClosed(definition.ownerId)) throw new Error('Workspace has been closed')
   const { reuse = true, ...processDefinition } = definition
-  const existing = reuse ? [...entries.values()].find((entry) => entry.command === definition.command && entry.cwd === definition.cwd && entry.ownerId === definition.ownerId) : undefined
+  const existing = reuse
+    ? [...entries.values()].find((entry) => entry.command === definition.command && entry.cwd === definition.cwd && entry.ownerId === definition.ownerId)
+    : undefined
   if (existing) return existing.id
   counter += 1
   const id = `proc-${counter}`
@@ -201,8 +227,10 @@ export function startProcess(id: string): void {
     })
   } catch (error) {
     entry.status = 'failed'
-    entry.startedAt = Date.now(); entry.endedAt = entry.startedAt
-    entry.exitCode = null; entry.signal = null
+    entry.startedAt = Date.now()
+    entry.endedAt = entry.startedAt
+    entry.exitCode = null
+    entry.signal = null
     pushLines(entry, [`— could not start: ${error instanceof Error ? error.message : String(error)}`])
     notifyNow()
     return
@@ -227,7 +255,10 @@ export function startProcess(id: string): void {
   child.once('close', (code, signal) => {
     if (entry.child !== child) return
     flushPartial(entry)
-    if (entry.killTimer) { clearTimeout(entry.killTimer); entry.killTimer = null }
+    if (entry.killTimer) {
+      clearTimeout(entry.killTimer)
+      entry.killTimer = null
+    }
     const stopped = entry.status === 'stopping'
     entry.child = null
     entry.pid = null
@@ -236,7 +267,10 @@ export function startProcess(id: string): void {
     entry.endedAt = Date.now()
     entry.status = stopped || code === 0 ? 'exited' : 'failed'
     pushLines(entry, [`— ${stopped ? 'stopped' : signal ? `killed by ${signal}` : `exit ${code ?? 0}`}`])
-    if (isWorkspaceClosed(entry.ownerId)) { entries.delete(entry.id); forgetWorkspaceResource(entry.id) }
+    if (isWorkspaceClosed(entry.ownerId)) {
+      entries.delete(entry.id)
+      forgetWorkspaceResource(entry.id)
+    }
     notifyNow()
   })
   notifyNow()
@@ -255,7 +289,10 @@ export function stopProcess(id: string): void {
 export function restartProcess(id: string): void {
   const entry = entries.get(id)
   if (!entry) return
-  if (!entry.child) { startProcess(id); return }
+  if (!entry.child) {
+    startProcess(id)
+    return
+  }
   const child = entry.child
   stopProcess(id)
   child.once('close', () => startProcess(id))
@@ -283,10 +320,15 @@ export function removeProcess(id: string): boolean {
 /** Test seam: stop everything and forget it. */
 export async function resetProcessesForTest(): Promise<void> {
   const running = [...entries.values()].filter((entry) => entry.child)
-  await Promise.all(running.map((entry) => new Promise<void>((done) => {
-    entry.child?.once('close', () => done())
-    signalGroup(entry, 'SIGKILL')
-  })))
+  await Promise.all(
+    running.map(
+      (entry) =>
+        new Promise<void>((done) => {
+          entry.child?.once('close', () => done())
+          signalGroup(entry, 'SIGKILL')
+        }),
+    ),
+  )
   entries.clear()
   notifyNow()
 }

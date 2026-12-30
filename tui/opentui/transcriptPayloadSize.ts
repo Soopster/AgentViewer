@@ -13,14 +13,17 @@ export function transcriptPayloadBytes(detail: TuiSessionDetail): number {
   const threaded = detail.threadedMessages
   const cards = detail.transcriptCards ?? threaded
   const sourceSize = raw && threaded && cards ? sources.get(raw)?.get(threaded)?.get(cards) : undefined
-  if (sourceSize !== undefined) { sizes.set(detail, sourceSize); return sourceSize }
+  if (sourceSize !== undefined) {
+    sizes.set(detail, sourceSize)
+    return sourceSize
+  }
   const bytes = graphBytes(detail)
   sizes.set(detail, bytes)
   if (raw && threaded && cards) {
     let byThreaded = sources.get(raw)
-    if (!byThreaded) sources.set(raw, byThreaded = new WeakMap())
+    if (!byThreaded) sources.set(raw, (byThreaded = new WeakMap()))
     let byCards = byThreaded.get(threaded)
-    if (!byCards) byThreaded.set(threaded, byCards = new WeakMap())
+    if (!byCards) byThreaded.set(threaded, (byCards = new WeakMap()))
     byCards.set(cards, bytes)
   }
   return bytes
@@ -29,7 +32,8 @@ export function transcriptPayloadBytes(detail: TuiSessionDetail): number {
 // Check for an accessor without allocating a property descriptor for every
 // field of every message. Only own enumerable keys are visited.
 const lookupGetter: (this: object, key: string) => unknown =
-  Reflect.get(Object.prototype, '__lookupGetter__') ?? function (this: object, key: string) {
+  Reflect.get(Object.prototype, '__lookupGetter__') ??
+  function (this: object, key: string) {
     return Object.getOwnPropertyDescriptor(this, key)?.get
   }
 
@@ -69,12 +73,6 @@ export function transcriptRowBytes(rows: readonly object[]): number {
   return bytes
 }
 
-export function workerTranscriptBytes(
-  info: TuiSessionDetail['info'],
-  raw: readonly object[],
-  threaded: readonly object[],
-  cards: readonly object[],
-): number {
-  return 64 + (info ? graphBytes(info) : 0)
-    + transcriptRowBytes(raw) + transcriptRowBytes(threaded) + transcriptRowBytes(cards)
+export function workerTranscriptBytes(info: TuiSessionDetail['info'], raw: readonly object[], threaded: readonly object[], cards: readonly object[]): number {
+  return 64 + (info ? graphBytes(info) : 0) + transcriptRowBytes(raw) + transcriptRowBytes(threaded) + transcriptRowBytes(cards)
 }

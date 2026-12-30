@@ -11,12 +11,27 @@ export const manifest = {
   group: 'Code & repository',
   renderers: ['tui'],
   stateVersion: 1,
-  surfaces: [{
-    id: 'worktree-new', title: '⎇ New worktree task', pin: null, single: true, windowLabel: 'New worktree task',
-    keys: 'capture', placements: ['overlay'], services: ['worktree-tasks'],
-  }, {
-    id: 'worktree-confirm', title: '⎇ Worktree task', pin: null, single: true, windowLabel: 'Confirm worktree task',
-    keys: 'capture', placements: ['overlay'], services: ['worktree-tasks'],
-  }],
+  surfaces: [
+    {
+      id: 'worktree-new',
+      title: '⎇ New worktree task',
+      pin: null,
+      single: true,
+      windowLabel: 'New worktree task',
+      keys: 'capture',
+      placements: ['overlay'],
+      services: ['worktree-tasks'],
+    },
+    {
+      id: 'worktree-confirm',
+      title: '⎇ Worktree task',
+      pin: null,
+      single: true,
+      windowLabel: 'Confirm worktree task',
+      keys: 'capture',
+      placements: ['overlay'],
+      services: ['worktree-tasks'],
+    },
+  ],
   commands: [],
 } as const satisfies PluginManifest

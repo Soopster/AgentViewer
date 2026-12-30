@@ -31,16 +31,36 @@ export type PrGuide = {
 }
 
 export const PR_GUIDE_SCHEMA: Record<string, unknown> = {
-  type: 'object', additionalProperties: false, required: ['summary', 'stops', 'mechanical'],
+  type: 'object',
+  additionalProperties: false,
+  required: ['summary', 'stops', 'mechanical'],
   properties: {
     summary: { type: 'string' },
-    stops: { type: 'array', maxItems: MAX_STOPS, items: {
-      type: 'object', additionalProperties: false, required: ['title', 'why', 'lookClosely', 'question', 'excerpts'],
-      properties: {
-        title: { type: 'string' }, why: { type: 'string' }, lookClosely: { type: 'boolean' }, question: { type: 'string' },
-        excerpts: { type: 'array', maxItems: MAX_EXCERPTS, items: { type: 'object', additionalProperties: false, required: ['path', 'startLine', 'endLine'], properties: { path: { type: 'string' }, startLine: { type: 'integer' }, endLine: { type: 'integer' } } } },
+    stops: {
+      type: 'array',
+      maxItems: MAX_STOPS,
+      items: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['title', 'why', 'lookClosely', 'question', 'excerpts'],
+        properties: {
+          title: { type: 'string' },
+          why: { type: 'string' },
+          lookClosely: { type: 'boolean' },
+          question: { type: 'string' },
+          excerpts: {
+            type: 'array',
+            maxItems: MAX_EXCERPTS,
+            items: {
+              type: 'object',
+              additionalProperties: false,
+              required: ['path', 'startLine', 'endLine'],
+              properties: { path: { type: 'string' }, startLine: { type: 'integer' }, endLine: { type: 'integer' } },
+            },
+          },
+        },
       },
-    } },
+    },
     mechanical: { type: 'array', items: { type: 'string' } },
   },
 }
@@ -51,7 +71,10 @@ export function numberPatch(patch: string): Array<{ line: number; text: string }
   let next = 0
   for (const text of patch.split('\n')) {
     const hunk = /^@@ -\d+(?:,\d+)? \+(\d+)/.exec(text)
-    if (hunk) { next = Number(hunk[1]); continue }
+    if (hunk) {
+      next = Number(hunk[1])
+      continue
+    }
     if (!next || text.startsWith('\\')) continue
     numbered.push({ line: next, text })
     if (!text.startsWith('-')) next++
@@ -64,8 +87,13 @@ export function selectGuideDiff(files: readonly PullRequestFile[]): { included: 
   const unread: string[] = []
   let used = 0
   for (const file of files) {
-    const text = numberPatch(file.patch ?? '').map(entry => `${entry.line} ${entry.text}`).join('\n')
-    if (!text || text.length > MAX_FILE_CHARS || used + text.length > MAX_DIFF_CHARS) { unread.push(file.filename); continue }
+    const text = numberPatch(file.patch ?? '')
+      .map((entry) => `${entry.line} ${entry.text}`)
+      .join('\n')
+    if (!text || text.length > MAX_FILE_CHARS || used + text.length > MAX_DIFF_CHARS) {
+      unread.push(file.filename)
+      continue
+    }
     used += text.length
     included.push({ file, text })
   }
@@ -85,34 +113,44 @@ export function buildPrGuidePrompt(pr: PullRequestDetail, openThreads: readonly 
     `title: ${pr.title.replace(/\s+/g, ' ')}`,
     `branches: ${pr.headRefName} into ${pr.baseRefName}`,
     `description:\n${(pr.body ?? '').slice(0, 6000)}`,
-    openThreads.length ? `unresolved review conversations:\n${openThreads.slice(0, 20).map(thread => `- ${thread.path}:${thread.line ?? '?'} ${thread.author}: ${thread.body.replace(/\s+/g, ' ').slice(0, 300)}`).join('\n')}` : '',
-    `changed files:\n${pr.files.map(file => `${file.status} ${file.filename} +${file.additions} -${file.deletions}`).join('\n')}`,
+    openThreads.length
+      ? `unresolved review conversations:\n${openThreads
+          .slice(0, 20)
+          .map((thread) => `- ${thread.path}:${thread.line ?? '?'} ${thread.author}: ${thread.body.replace(/\s+/g, ' ').slice(0, 300)}`)
+          .join('\n')}`
+      : '',
+    `changed files:\n${pr.files.map((file) => `${file.status} ${file.filename} +${file.additions} -${file.deletions}`).join('\n')}`,
     unread.length ? `diffs not included (too large): ${unread.join(', ')}` : '',
-    ...included.map(entry => `--- ${entry.file.filename}\n${entry.text}`),
+    ...included.map((entry) => `--- ${entry.file.filename}\n${entry.text}`),
     '</pull_request>',
     'Reply with JSON only, matching the requested schema.',
-  ].filter(Boolean).join('\n\n')
+  ]
+    .filter(Boolean)
+    .join('\n\n')
 }
 
-const text = (value: unknown, max: number) => typeof value === 'string' ? scrubGithubText(value).trim().slice(0, max) : ''
+const text = (value: unknown, max: number) => (typeof value === 'string' ? scrubGithubText(value).trim().slice(0, max) : '')
 
 /** The model's reply made safe to show, or null when it holds no usable stop. */
 export function normalizePrGuide(value: unknown, pr: PullRequestDetail, meta: { repo: string; model: string; writtenAt: number }): PrGuide | null {
   if (!value || typeof value !== 'object') return null
   const raw = value as Record<string, unknown>
   const { included, unread } = selectGuideDiff(pr.files)
-  const shown = new Map(included.map(entry => [entry.file.filename, numberPatch(entry.file.patch)]))
+  const shown = new Map(included.map((entry) => [entry.file.filename, numberPatch(entry.file.patch)]))
   const covered = new Set<string>()
   const stops: PrGuideStop[] = []
-  for (const entry of Array.isArray(raw.stops) ? raw.stops.slice(0, MAX_STOPS) as Array<Record<string, unknown>> : []) {
+  for (const entry of Array.isArray(raw.stops) ? (raw.stops.slice(0, MAX_STOPS) as Array<Record<string, unknown>>) : []) {
     const excerpts: PrGuideExcerpt[] = []
-    for (const wanted of Array.isArray(entry?.excerpts) ? entry.excerpts.slice(0, MAX_EXCERPTS) as Array<Record<string, unknown>> : []) {
+    for (const wanted of Array.isArray(entry?.excerpts) ? (entry.excerpts.slice(0, MAX_EXCERPTS) as Array<Record<string, unknown>>) : []) {
       const path = String(wanted?.path ?? '')
       const start = Number(wanted?.startLine)
       const end = Number(wanted?.endLine)
-      const lines = shown.get(path)?.filter(line => line.line >= start && line.line <= end).slice(0, MAX_EXCERPT_LINES)
+      const lines = shown
+        .get(path)
+        ?.filter((line) => line.line >= start && line.line <= end)
+        .slice(0, MAX_EXCERPT_LINES)
       if (!lines?.length) continue
-      excerpts.push({ path, startLine: lines[0]!.line, endLine: lines.at(-1)!.line, lines: lines.map(line => scrubGithubText(line.text)) })
+      excerpts.push({ path, startLine: lines[0]!.line, endLine: lines.at(-1)!.line, lines: lines.map((line) => scrubGithubText(line.text)) })
       covered.add(path)
     }
     const title = text(entry?.title, 120)
@@ -121,18 +159,24 @@ export function normalizePrGuide(value: unknown, pr: PullRequestDetail, meta: { 
     stops.push({ title, why: text(entry.why, 900), lookClosely: entry.lookClosely === true, question: text(entry.question, 300), excerpts })
   }
   if (!stops.length) return null
-  const changed = new Set(pr.files.map(file => file.filename))
-  const mechanical = (Array.isArray(raw.mechanical) ? raw.mechanical : []).map(String).filter(path => changed.has(path) && !covered.has(path))
+  const changed = new Set(pr.files.map((file) => file.filename))
+  const mechanical = (Array.isArray(raw.mechanical) ? raw.mechanical : []).map(String).filter((path) => changed.has(path) && !covered.has(path))
   return {
-    repo: meta.repo, number: pr.number, headOid: pr.headRefOid, writtenAt: meta.writtenAt, model: meta.model,
-    summary: text(raw.summary, 1200), stops, mechanical: [...new Set(mechanical)],
-    uncovered: [...changed].filter(path => !covered.has(path) && !mechanical.includes(path)),
+    repo: meta.repo,
+    number: pr.number,
+    headOid: pr.headRefOid,
+    writtenAt: meta.writtenAt,
+    model: meta.model,
+    summary: text(raw.summary, 1200),
+    stops,
+    mechanical: [...new Set(mechanical)],
+    uncovered: [...changed].filter((path) => !covered.has(path) && !mechanical.includes(path)),
     unread,
   }
 }
 
 export function buildPrGuideQuestion(pr: Pick<PullRequestDetail, 'number' | 'url'>, stop: PrGuideStop, question = stop.question): string {
-  const where = stop.excerpts.map(excerpt => `- ${excerpt.path} lines ${excerpt.startLine}-${excerpt.endLine}`).join('\n')
+  const where = stop.excerpts.map((excerpt) => `- ${excerpt.path} lines ${excerpt.startLine}-${excerpt.endLine}`).join('\n')
   return [
     question || 'Walk me through this part of the change. Is it right?',
     `About pull request #${pr.number} (${pr.url}), at ${JSON.stringify(stop.title)}:\n${where}`,

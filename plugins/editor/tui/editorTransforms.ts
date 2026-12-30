@@ -63,17 +63,10 @@ function resultForLines(lines: string[], first: number, last: number, selected: 
   const starts = startsFor(content)
   const start = starts[first] ?? content.length
   const lineEnd = last + 1 < starts.length ? starts[last + 1]! - 1 : content.length
-  return selected
-    ? { content, start, end: lineEnd }
-    : { content, start: Math.min(lineEnd, start + column), end: Math.min(lineEnd, start + column) }
+  return selected ? { content, start, end: lineEnd } : { content, start: Math.min(lineEnd, start + column), end: Math.min(lineEnd, start + column) }
 }
 
-export function transformEditorLines(
-  content: string,
-  start: number,
-  end: number,
-  transform: EditorLineTransform,
-): EditorTransformResult {
+export function transformEditorLines(content: string, start: number, end: number, transform: EditorLineTransform): EditorTransformResult {
   const selection = lineSelection(content, start, end)
   const lines = content.split('\n')
   const block = lines.slice(selection.first, selection.last + 1)
@@ -106,10 +99,8 @@ function identifierRange(content: string, offset: number): { start: number; end:
   let end = start
   while (start > 0) {
     const trailing = content.charCodeAt(start - 1)
-    const width = trailing >= 0xDC00 && trailing <= 0xDFFF && start > 1
-      && content.charCodeAt(start - 2) >= 0xD800 && content.charCodeAt(start - 2) <= 0xDBFF
-      ? 2
-      : 1
+    const width =
+      trailing >= 0xdc00 && trailing <= 0xdfff && start > 1 && content.charCodeAt(start - 2) >= 0xd800 && content.charCodeAt(start - 2) <= 0xdbff ? 2 : 1
     if (!identifier.test(content.slice(start - width, start))) break
     start -= width
   }
@@ -123,12 +114,7 @@ function identifierRange(content: string, offset: number): { start: number; end:
   return { start, end }
 }
 
-export function transformEditorCase(
-  content: string,
-  start: number,
-  end: number,
-  mode: 'upper' | 'lower',
-): EditorTransformResult {
+export function transformEditorCase(content: string, start: number, end: number, mode: 'upper' | 'lower'): EditorTransformResult {
   const range = start === end ? identifierRange(content, start) : { start: Math.min(start, end), end: Math.max(start, end) }
   const source = content.slice(range.start, range.end)
   const replacement = mode === 'upper' ? source.toLocaleUpperCase() : source.toLocaleLowerCase()

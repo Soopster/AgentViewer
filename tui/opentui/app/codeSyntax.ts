@@ -18,7 +18,9 @@ const landed = new WeakMap<object, number>()
 
 export function subscribeCodeSyntax(listener: () => void): () => void {
   listeners.add(listener)
-  return () => { listeners.delete(listener) }
+  return () => {
+    listeners.delete(listener)
+  }
 }
 /** Goes up when code that belongs to `owner` has been coloured, so other cards need not be drawn again. */
 export const codeSyntaxVersion = (owner: object) => landed.get(owner) ?? 0
@@ -34,14 +36,24 @@ export class CodeSyntax {
   private drawn = new Map<number, InlineTextSegment[] | null>()
   private drawnFor: { style: SyntaxStyle; fallbackFg: string } | null = null
 
-  constructor(private readonly owner: object, parts: readonly CodePart[]) {
+  constructor(
+    private readonly owner: object,
+    parts: readonly CodePart[],
+  ) {
     const lines = parts.reduce((sum, part) => sum + part.lines.length, 0)
     const starts = new Uint32Array(lines + 1)
     let line = 0
-    for (const part of parts) for (const text of part.lines) { starts[line + 1] = starts[line]! + text.length + 1; line += 1 }
+    for (const part of parts)
+      for (const text of part.lines) {
+        starts[line + 1] = starts[line]! + text.length + 1
+        line += 1
+      }
     this.starts = starts
     this.parts = parts
-    if (starts[lines]! > MAX_CHARS) { this.parts = null; this.state = 'ready' }
+    if (starts[lines]! > MAX_CHARS) {
+      this.parts = null
+      this.state = 'ready'
+    }
   }
 
   /**
@@ -49,13 +61,16 @@ export class CodeSyntax {
    * starts it) and when there is no grammar. `text` is that line, which is not kept here.
    */
   line(index: number, text: string, style: SyntaxStyle, fallbackFg: string): InlineTextSegment[] | null {
-    if (this.state !== 'ready') { this.start(); return null }
+    if (this.state !== 'ready') {
+      this.start()
+      return null
+    }
     if (this.drawnFor?.style !== style || this.drawnFor.fallbackFg !== fallbackFg) {
       this.drawnFor = { style, fallbackFg }
       this.drawn.clear()
     }
     let segments = this.drawn.get(index)
-    if (segments === undefined) this.drawn.set(index, segments = this.draw(index, text, style, fallbackFg))
+    if (segments === undefined) this.drawn.set(index, (segments = this.draw(index, text, style, fallbackFg)))
     return segments
   }
 
@@ -71,14 +86,16 @@ export class CodeSyntax {
       else segments.push({ text: chunk.text, fg, attributes: chunk.attributes })
     }
     // Reassembly must equal the input, or a row would show text that is not there.
-    return segments.map(segment => segment.text).join('') === text ? segments : null
+    return segments.map((segment) => segment.text).join('') === text ? segments : null
   }
 
   private capturesOf(index: number): SimpleHighlight[] | null {
     if (!this.captures || index + 1 >= this.starts.length) return null
     const { offsets, scopes } = this.captures
-    const from = this.starts[index]!, to = this.starts[index + 1]! - 1
-    let low = 0, high = offsets.length / 3
+    const from = this.starts[index]!,
+      to = this.starts[index + 1]! - 1
+    let low = 0,
+      high = offsets.length / 3
     while (low < high) {
       const mid = (low + high) >>> 1
       if (offsets[mid * 3 + 1]! <= from) low = mid + 1
@@ -94,16 +111,20 @@ export class CodeSyntax {
   private start() {
     if (this.state !== 'new') return
     this.state = 'pending'
-    void this.parse(this.parts!).catch(() => { /* The regex tokenizer's colours stay. */ }).finally(() => {
-      this.parts = null
-      this.state = 'ready'
-      landed.set(this.owner, codeSyntaxVersion(this.owner) + 1)
-      for (const listener of listeners) listener()
-    })
+    void this.parse(this.parts!)
+      .catch(() => {
+        /* The regex tokenizer's colours stay. */
+      })
+      .finally(() => {
+        this.parts = null
+        this.state = 'ready'
+        landed.set(this.owner, codeSyntaxVersion(this.owner) + 1)
+        for (const listener of listeners) listener()
+      })
   }
 
   private async parse(parts: readonly CodePart[]) {
-    const { captures, unsupported } = await highlightCodePartsAsync(parts.map(part => ({ text: part.lines.join('\n'), language: part.language })))
+    const { captures, unsupported } = await highlightCodePartsAsync(parts.map((part) => ({ text: part.lines.join('\n'), language: part.language })))
     const nested = new Map<number, SimpleHighlight[]>()
     let first = 0
     for (const [at, part] of parts.entries()) {
@@ -125,7 +146,8 @@ export class CodeSyntax {
       while (line > first && this.starts[line]! - base > start) line -= 1
       while (line + 1 < first + part.lines.length && this.starts[line + 1]! - base <= start) line += 1
       for (let at = line; at < first + part.lines.length && this.starts[at]! - base < end; at += 1) {
-        const from = this.starts[at]! - base, to = this.starts[at + 1]! - base - 1
+        const from = this.starts[at]! - base,
+          to = this.starts[at + 1]! - base - 1
         if (Math.min(end, to) > Math.max(start, from)) into.get(at)!.push([Math.max(start, from) - from, Math.min(end, to) - from, scope, meta])
       }
     }

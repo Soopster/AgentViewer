@@ -14,7 +14,7 @@ function signature(session: Session): string {
 }
 
 export function stabilizeSessionIdentities(previous: Session[], incoming: Session[]): Session[] {
-  const byKey = new Map(previous.map(session => [sessionIdentityKey(session), session]))
+  const byKey = new Map(previous.map((session) => [sessionIdentityKey(session), session]))
   let unchanged = previous.length === incoming.length
   const next = incoming.map((session, index) => {
     const prior = byKey.get(sessionIdentityKey(session))
@@ -27,9 +27,9 @@ export function stabilizeSessionIdentities(previous: Session[], incoming: Sessio
 
 /** Preserve tab order and tabs absent from the current provider/scope query. */
 export function refreshOpenSessionMetadata(tabs: Session[], sessions: Session[]): Session[] {
-  const byKey = new Map(sessions.map(session => [sessionIdentityKey(session), session]))
+  const byKey = new Map(sessions.map((session) => [sessionIdentityKey(session), session]))
   let changed = false
-  const next = tabs.map(tab => {
+  const next = tabs.map((tab) => {
     const updated = byKey.get(sessionIdentityKey(tab)) ?? tab
     if (updated !== tab) changed = true
     return updated

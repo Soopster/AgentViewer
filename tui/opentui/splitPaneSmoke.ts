@@ -23,21 +23,13 @@ import {
 
 const paneA = { sessionKey: 'claude:a', text: 'A' }
 const paneB = { sessionKey: 'codex:b', text: 'B' }
-const grouped = groupItemsBySplitPaneKey(
-  [paneA.sessionKey, paneB.sessionKey],
-  [paneA, paneB],
-  (item) => item.sessionKey,
-  new Map(),
-)
+const grouped = groupItemsBySplitPaneKey([paneA.sessionKey, paneB.sessionKey], [paneA, paneB], (item) => item.sessionKey, new Map())
 assert.deepEqual(grouped.get(paneA.sessionKey), [paneA])
 assert.deepEqual(grouped.get(paneB.sessionKey), [paneB])
 
 const unchanged = [paneA, paneB]
 assert.equal(preserveArrayIdentity(unchanged, [paneA, paneB]), unchanged)
-assert.notEqual(
-  preserveArrayIdentity(unchanged, [paneA, { ...paneB, text: 'updated' }]),
-  unchanged,
-)
+assert.notEqual(preserveArrayIdentity(unchanged, [paneA, { ...paneB, text: 'updated' }]), unchanged)
 
 assert.deepEqual(removeSplitPaneKey(['pane-1', 'pane-2'], 0), ['pane-2'])
 assert.deepEqual(removeSplitPaneKey(['pane-1', 'pane-2'], 1), ['pane-1'])
@@ -132,9 +124,57 @@ assert.equal(adjustSplitReaderShare(0.27, -SPLIT_SHARE_STEP, 0.5), SPLIT_SHARE_M
 // Anti-drift: every prefix key the ⌃B dispatcher in App.tsx accepts must be in
 // the help overlay's table. Adding a chord without documenting it fails here.
 const DISPATCHED_SPLIT_CHORDS = [
-  '%', 'v', '"', 's', 'r', 'space', 'n', 'x', 'u', 'U', 'X', 'L', 'a', 'p', 'b', 'w', 'z', 'q', 'e', 'enter',
-  '<', '>', '=', '+', '-', '[', ']', 'm', 't', ',', '.', '!', 'f', 'S', 'W',
-  'o', 'tab', '←', '→', '↑', '↓', '⇧←', '⇧→', '⇧↑', '⇧↓', ';', '1 … 9', '?', 'esc', '⌃C', '⌃G',
+  '%',
+  'v',
+  '"',
+  's',
+  'r',
+  'space',
+  'n',
+  'x',
+  'u',
+  'U',
+  'X',
+  'L',
+  'a',
+  'p',
+  'b',
+  'w',
+  'z',
+  'q',
+  'e',
+  'enter',
+  '<',
+  '>',
+  '=',
+  '+',
+  '-',
+  '[',
+  ']',
+  'm',
+  't',
+  ',',
+  '.',
+  '!',
+  'f',
+  'S',
+  'W',
+  'o',
+  'tab',
+  '←',
+  '→',
+  '↑',
+  '↓',
+  '⇧←',
+  '⇧→',
+  '⇧↑',
+  '⇧↓',
+  ';',
+  '1 … 9',
+  '?',
+  'esc',
+  '⌃C',
+  '⌃G',
 ]
 const documented = new Set(documentedSplitChordKeys())
 for (const chord of DISPATCHED_SPLIT_CHORDS) {
@@ -227,18 +267,43 @@ for (const provider of newSessionProviders) {
 }
 
 // A running session is never an implicit destination when no window is active.
-assert.equal(resolveComposerTargetSession({ paneTargetKey: null, preferredTargetKey: null, selectedSession: null,
-  runningSessions: [{ sessionId: 'background', provider: 'codex' }], sessions: [], openTabSessions: [], keyOf: composerKey }), null)
+assert.equal(
+  resolveComposerTargetSession({
+    paneTargetKey: null,
+    preferredTargetKey: null,
+    selectedSession: null,
+    runningSessions: [{ sessionId: 'background', provider: 'codex' }],
+    sessions: [],
+    openTabSessions: [],
+    keyOf: composerKey,
+  }),
+  null,
+)
 const activeAccount: Session = { sessionId: 'shared-native-id', provider: 'codex', providerInstanceId: 'work' }
-assert.equal(resolveComposerTargetSession({ paneTargetKey: null, preferredTargetKey: null, selectedSession: activeAccount,
-  runningSessions: [{ sessionId: 'shared-native-id', provider: 'codex', providerInstanceId: 'personal' }],
-  sessions: [activeAccount], openTabSessions: [activeAccount], keyOf: composerKey }), activeAccount)
+assert.equal(
+  resolveComposerTargetSession({
+    paneTargetKey: null,
+    preferredTargetKey: null,
+    selectedSession: activeAccount,
+    runningSessions: [{ sessionId: 'shared-native-id', provider: 'codex', providerInstanceId: 'personal' }],
+    sessions: [activeAccount],
+    openTabSessions: [activeAccount],
+    keyOf: composerKey,
+  }),
+  activeAccount,
+)
 
 const preparationStages: string[] = []
 await runComposerSessionPreparation({
-  refreshSessions: async () => { preparationStages.push('sessions') },
-  prewarmRuntime: async () => { preparationStages.push('runtime') },
-  loadDetail: async () => { preparationStages.push('detail') },
+  refreshSessions: async () => {
+    preparationStages.push('sessions')
+  },
+  prewarmRuntime: async () => {
+    preparationStages.push('runtime')
+  },
+  loadDetail: async () => {
+    preparationStages.push('detail')
+  },
   loadAffordances: async () => {
     assert.deepEqual(new Set(preparationStages), new Set(['sessions', 'runtime', 'detail']))
     preparationStages.push('affordances')
@@ -251,16 +316,32 @@ assert.equal(preparationStages.at(-1), 'affordances', 'composer affordances must
 // ones, and the count only grows.
 const team = [{ sessionKey: 'codex:needs-you' }, { sessionKey: 'claude:lead' }, { sessionKey: 'pi:working' }, { sessionKey: 'codex:idle' }]
 const watchTeam = planTeammateWatch({ targets: team, selectedSessionKey: 'claude:lead', currentPins: [], currentCount: 0, maxPanes: 2 })
-assert.deepEqual(watchTeam.watched.map((entry) => entry.sessionKey), ['codex:needs-you', 'pi:working'], 'the first teammates in priority order get the panes, never the reader')
+assert.deepEqual(
+  watchTeam.watched.map((entry) => entry.sessionKey),
+  ['codex:needs-you', 'pi:working'],
+  'the first teammates in priority order get the panes, never the reader',
+)
 assert.equal(watchTeam.count, 2)
 assert.equal(watchTeam.skipped, 1)
-const watchOne = planTeammateWatch({ targets: [{ sessionKey: 'pi:working' }], selectedSessionKey: 'claude:lead', currentPins: ['codex:other', 'pi:working'], currentCount: 2, maxPanes: 2 })
+const watchOne = planTeammateWatch({
+  targets: [{ sessionKey: 'pi:working' }],
+  selectedSessionKey: 'claude:lead',
+  currentPins: ['codex:other', 'pi:working'],
+  currentCount: 2,
+  maxPanes: 2,
+})
 assert.deepEqual(watchOne.pins, ['pi:working', 'codex:other'], 'a watched teammate moves to the front without dropping the other pane')
 assert.equal(watchOne.count, 2, 'watching one teammate must not close a pane the user opened')
 const watchBeside = planTeammateWatch({ targets: team, selectedSessionKey: 'claude:lead', currentPins: ['claude:lead'], currentCount: 1, maxPanes: 3 })
 assert.deepEqual(watchBeside.pins, ['claude:lead', 'codex:needs-you', 'pi:working'], 'the lead keeps its window, first, with teammates beside it')
 assert.equal(watchBeside.count, 3)
-const watchReader = planTeammateWatch({ targets: [{ sessionKey: 'claude:lead' }], selectedSessionKey: 'claude:lead', currentPins: [], currentCount: 0, maxPanes: 2 })
+const watchReader = planTeammateWatch({
+  targets: [{ sessionKey: 'claude:lead' }],
+  selectedSessionKey: 'claude:lead',
+  currentPins: [],
+  currentCount: 0,
+  maxPanes: 2,
+})
 assert.equal(watchReader.watched.length, 0, 'the reader is already on screen')
 assert.equal(watchReader.count, 0, 'nothing to watch opens no pane')
 

@@ -17,7 +17,7 @@ export async function GET() {
 }
 
 export async function PUT(request: NextRequest) {
-  const body = await request.json().catch(() => null) as { views?: unknown; builtins?: unknown } | null
+  const body = (await request.json().catch(() => null)) as { views?: unknown; builtins?: unknown } | null
   if (!body || (body.views === undefined && body.builtins === undefined)) {
     return NextResponse.json({ error: 'views or builtins is required' }, { status: 400 })
   }

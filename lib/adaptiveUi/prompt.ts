@@ -5,12 +5,31 @@ import { vocabularyMarkdown } from './vocabulary'
 import type { ShapeRecord } from './shapes'
 
 export function ruleIdFor(tool: string): string {
-  return tool.toLowerCase().replace(/^mcp__/, '').replace(/__/g, '.').replace(/[^a-z0-9._-]+/g, '-').replace(/^[^a-z0-9]+/, '').slice(0, 56) || 'card'
+  return (
+    tool
+      .toLowerCase()
+      .replace(/^mcp__/, '')
+      .replace(/__/g, '.')
+      .replace(/[^a-z0-9._-]+/g, '-')
+      .replace(/^[^a-z0-9]+/, '')
+      .slice(0, 56) || 'card'
+  )
 }
 
-export function buildDesignPrompt(shape: Pick<ShapeRecord, 'tool' | 'mcpServer' | 'inputKeys' | 'samples'>, dir: string, preference?: string | null, profile?: string | null): string {
+export function buildDesignPrompt(
+  shape: Pick<ShapeRecord, 'tool' | 'mcpServer' | 'inputKeys' | 'samples'>,
+  dir: string,
+  preference?: string | null,
+  profile?: string | null,
+): string {
   const id = ruleIdFor(shape.tool)
-  const samples = shape.samples.map((sample, index) => `Sample ${index + 1}\ninput: ${JSON.stringify(sample.input)}${sample.result ? `\nresult${sample.result.isError ? ' (error)' : ''}: ${sample.result.text}` : ''}`).join('\n\n') || '(no samples were kept: ask me to run the tool once)'
+  const samples =
+    shape.samples
+      .map(
+        (sample, index) =>
+          `Sample ${index + 1}\ninput: ${JSON.stringify(sample.input)}${sample.result ? `\nresult${sample.result.isError ? ' (error)' : ''}: ${sample.result.text}` : ''}`,
+      )
+      .join('\n\n') || '(no samples were kept: ask me to run the tool once)'
   return [
     `Design a transcript card for the tool \`${shape.tool}\`${shape.mcpServer ? ` (MCP server \`${shape.mcpServer}\`)` : ''}. Today it is drawn by a generic card.`,
     `Write ONE file: ${dir}/${id}.json  with status "draft" (I review it before it is used). Format:`,

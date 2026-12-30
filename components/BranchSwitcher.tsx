@@ -14,10 +14,10 @@ type Props = {
 
 async function readBranchesResponse(response: Response): Promise<GitBranchRef[]> {
   if (!response.ok) {
-    const body = await response.json().catch(() => ({})) as { error?: string }
+    const body = (await response.json().catch(() => ({}))) as { error?: string }
     throw new Error(body.error ?? 'Unable to load branches')
   }
-  const body = await response.json() as { branches?: GitBranchRef[]; error?: string }
+  const body = (await response.json()) as { branches?: GitBranchRef[]; error?: string }
   if (!body.branches) throw new Error(body.error ?? 'Unable to load branches')
   return body.branches
 }
@@ -102,7 +102,7 @@ export default function BranchSwitcher({ cwd, currentBranch, open, onOpenChange,
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ cwd, action: 'switch', branch: branch.name }),
       })
-      const body = await response.json() as { summary?: GitSummary | null; error?: string }
+      const body = (await response.json()) as { summary?: GitSummary | null; error?: string }
       if (!response.ok || !body.summary) throw new Error(body.error ?? `Unable to switch to ${branch.name}`)
       onSwitched(body.summary)
       onOpenChange(false)
@@ -122,7 +122,10 @@ export default function BranchSwitcher({ cwd, currentBranch, open, onOpenChange,
         <input
           autoFocus
           value={query}
-          onChange={(event) => { setQuery(event.target.value); setActiveIndex(0) }}
+          onChange={(event) => {
+            setQuery(event.target.value)
+            setActiveIndex(0)
+          }}
           onKeyDown={(event) => {
             if (event.key === 'ArrowDown') {
               event.preventDefault()
@@ -147,33 +150,47 @@ export default function BranchSwitcher({ cwd, currentBranch, open, onOpenChange,
       </div>
       <div className="brumby-web-branch-switcher-list" role="listbox" aria-label="Local branches">
         {loading ? (
-          <div className="brumby-web-branch-switcher-empty"><LoaderCircle className="brumby-spin" size={15} /> Loading branches…</div>
+          <div className="brumby-web-branch-switcher-empty">
+            <LoaderCircle className="brumby-spin" size={15} /> Loading branches…
+          </div>
         ) : filteredBranches.length === 0 ? (
           <div className="brumby-web-branch-switcher-empty">No matching local branches</div>
-        ) : filteredBranches.map((branch, index) => {
-          const occupiedElsewhere = Boolean(branch.worktreePath && !branch.current)
-          return (
-            <button
-              key={branch.name}
-              type="button"
-              role="option"
-              aria-selected={branch.current}
-              data-active={index === activeIndex ? 'true' : 'false'}
-              disabled={switchingBranch !== null || occupiedElsewhere}
-              title={occupiedElsewhere ? `Checked out in ${branch.worktreePath}` : branch.name}
-              onMouseEnter={() => setActiveIndex(index)}
-              onClick={() => { void switchBranch(branch) }}
-            >
-              <GitBranch aria-hidden size={14} />
-              <span className="brumby-web-branch-switcher-name">{branch.name}</span>
-              {switchingBranch === branch.name ? <LoaderCircle className="brumby-spin" aria-label="Switching" size={14} /> : null}
-              {branch.current ? <span className="brumby-web-branch-switcher-badge"><Check aria-hidden size={11} /> current</span> : null}
-              {occupiedElsewhere ? <span className="brumby-web-branch-switcher-badge">worktree</span> : null}
-            </button>
-          )
-        })}
+        ) : (
+          filteredBranches.map((branch, index) => {
+            const occupiedElsewhere = Boolean(branch.worktreePath && !branch.current)
+            return (
+              <button
+                key={branch.name}
+                type="button"
+                role="option"
+                aria-selected={branch.current}
+                data-active={index === activeIndex ? 'true' : 'false'}
+                disabled={switchingBranch !== null || occupiedElsewhere}
+                title={occupiedElsewhere ? `Checked out in ${branch.worktreePath}` : branch.name}
+                onMouseEnter={() => setActiveIndex(index)}
+                onClick={() => {
+                  void switchBranch(branch)
+                }}
+              >
+                <GitBranch aria-hidden size={14} />
+                <span className="brumby-web-branch-switcher-name">{branch.name}</span>
+                {switchingBranch === branch.name ? <LoaderCircle className="brumby-spin" aria-label="Switching" size={14} /> : null}
+                {branch.current ? (
+                  <span className="brumby-web-branch-switcher-badge">
+                    <Check aria-hidden size={11} /> current
+                  </span>
+                ) : null}
+                {occupiedElsewhere ? <span className="brumby-web-branch-switcher-badge">worktree</span> : null}
+              </button>
+            )
+          })
+        )}
       </div>
-      {error ? <div className="brumby-web-branch-switcher-error" role="alert">{error}</div> : null}
+      {error ? (
+        <div className="brumby-web-branch-switcher-error" role="alert">
+          {error}
+        </div>
+      ) : null}
       <div className="brumby-web-branch-switcher-hint">↑↓ navigate · enter switch · esc close</div>
     </div>
   )

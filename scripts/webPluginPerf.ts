@@ -17,7 +17,10 @@ function measure(workload: string, task: (i: number) => void) {
 }
 
 const sessions = Array.from({ length: 5000 }, (_, i) => ({
-  key: 'codex:' + i, title: 'Test ' + i, cwd: '/test', activity: 'idle' as const,
+  key: 'codex:' + i,
+  title: 'Test ' + i,
+  cwd: '/test',
+  activity: 'idle' as const,
   target: { provider: 'codex' as const, sessionId: String(i) },
 }))
 const app = { ...EMPTY_MOD_APP, instanceId: 'web-test', sessions, commands: modAppCommands('web', '/test', 'codex:0') }
@@ -26,7 +29,7 @@ const off = modAppStore.subscribe(() => changes++)
 measure('plugin-snapshot-idle', () => modAppStore.publish(app))
 assert.equal(changes, 1)
 const frozen = modAppStore.getSnapshot().sessions
-measure('plugin-snapshot-selection', i => modAppStore.publish({ ...app, selectedKey: sessions[i].key }))
+measure('plugin-snapshot-selection', (i) => modAppStore.publish({ ...app, selectedKey: sessions[i].key }))
 assert.equal(changes, 36)
 assert.equal(modAppStore.getSnapshot().sessions, frozen)
 assert.equal(frozen.length, 5000)
@@ -42,12 +45,12 @@ modAppStore.publish({ ...app, sessions: [{ ...running, startedAt: 456 }] })
 assert.equal(modAppStore.getSnapshot().sessions[0].startedAt, 456)
 off()
 const entries = [...PLUGIN_MANIFESTS, ...PROVIDER_PLUGINS]
-measure('plugin-catalog-filter', i => {
+measure('plugin-catalog-filter', (i) => {
   const results = filterPluginManagerEntries(entries, ['', 'a', 'toggle activity', 'git'][i % 4])
   assert.ok(results.length)
 })
 
-const catalog = createActivityCatalog(sessions.map(row => ({ ...row.target, summary: row.title })))
+const catalog = createActivityCatalog(sessions.map((row) => ({ ...row.target, summary: row.title })))
 const outside = { provider: 'codex', providerInstanceId: 'second', sessionId: '4' }
 const runningRefs = [outside, sessions[4].target]
 const ordered = catalog.activityRows({ running: runningRefs })

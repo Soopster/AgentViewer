@@ -27,9 +27,27 @@ import { type TextareaRenderable } from '@opentui/core'
 import { TranscriptDetailCache } from '../../transcriptDetailCache'
 import { formatSessionTitle } from '../../../format'
 import { type ThreadedMessage } from '../../../../lib/threading'
-import { clearComposerQueueTarget, createComposerQueueItemId, rekeyComposerQueueTarget, removeComposerQueueItem, restoreComposerDraftPayload, selectComposerQueueTarget } from '../../../../lib/composerAttachments'
-import { runTuiSessionAction, streamTuiSessionTurn, sendTuiCrossSessionMessage, listTuiRunningSessions, type TuiSessionDetail } from '../../../../lib/tui/service'
-import { extractClaudeStreamToolInputDelta, extractClaudeStreamToolResults, extractClaudeStreamToolUse, normalizeClaudeStreamThreadedMessage } from '../../../../lib/claudeMapper'
+import {
+  clearComposerQueueTarget,
+  createComposerQueueItemId,
+  rekeyComposerQueueTarget,
+  removeComposerQueueItem,
+  restoreComposerDraftPayload,
+  selectComposerQueueTarget,
+} from '../../../../lib/composerAttachments'
+import {
+  runTuiSessionAction,
+  streamTuiSessionTurn,
+  sendTuiCrossSessionMessage,
+  listTuiRunningSessions,
+  type TuiSessionDetail,
+} from '../../../../lib/tui/service'
+import {
+  extractClaudeStreamToolInputDelta,
+  extractClaudeStreamToolResults,
+  extractClaudeStreamToolUse,
+  normalizeClaudeStreamThreadedMessage,
+} from '../../../../lib/claudeMapper'
 import { applyLiveTurnUpdate, createLiveTurnRows, createToolInputReader } from '../../../../lib/liveTurnRows'
 import { hasLiveTurnRows } from '../../../../lib/liveTurnProviders'
 import { normalizeCodexStreamThreadedMessage } from '../../../../lib/codexMapper'
@@ -44,10 +62,43 @@ import { extractPendingPermission, extractPermissionReply, type PendingPermissio
 import { summarizeDurableSessionMessages } from '../../messageFingerprint'
 import { join, resolve } from 'node:path'
 import { isComposerTargetReady } from '../../splitPaneState'
-import { type LiveTurnBaseline, type ComposerPromptPart, type QueuedComposerSend, type ComposerDraftSnapshot, type SseFrame, type TuiLiveToolActivity, type TuiEffort, type TuiMentionResult, type SteeredComposerSend, type TuiCodexApproval, type TuiCopilotPermissionMode, type TuiCopilotContextTier, type ComposerSubmission, type NoticeTone } from '../types'
+import {
+  type LiveTurnBaseline,
+  type ComposerPromptPart,
+  type QueuedComposerSend,
+  type ComposerDraftSnapshot,
+  type SseFrame,
+  type TuiLiveToolActivity,
+  type TuiEffort,
+  type TuiMentionResult,
+  type SteeredComposerSend,
+  type TuiCodexApproval,
+  type TuiCopilotPermissionMode,
+  type TuiCopilotContextTier,
+  type ComposerSubmission,
+  type NoticeTone,
+} from '../types'
 import { notifyAfterMs } from '../behavior'
 import { NATIVE_OSC_ENABLED, liveTextFlushMs, STREAM_STALL_SENTINEL, STREAM_STALL_MS, NOTIFY_AFTER_MS, NOTIFY_PREVIEW_CHARS } from '../timing'
-import { bindClaudeLiveRows, codexLiveTextUuid, makeLiveUserMessage, codexQuestionLiveMessage, streamEventIndex, updateLiveToolThreadInput, applyLiveToolResult, extractCodexLiveToolActivity, applyLiveToolActivity, appendCodexLiveToolOutput, extractStreamingAssistantText, extractStreamingReasoningText, shouldReplaceLiveAssistantText, makeLiveAssistantTextMessage, extractCodexVisibleAssistantText, shouldReplaceCodexVisibleAssistantText, createSseFrameReader } from '../liveStream'
+import {
+  bindClaudeLiveRows,
+  codexLiveTextUuid,
+  makeLiveUserMessage,
+  codexQuestionLiveMessage,
+  streamEventIndex,
+  updateLiveToolThreadInput,
+  applyLiveToolResult,
+  extractCodexLiveToolActivity,
+  applyLiveToolActivity,
+  appendCodexLiveToolOutput,
+  extractStreamingAssistantText,
+  extractStreamingReasoningText,
+  shouldReplaceLiveAssistantText,
+  makeLiveAssistantTextMessage,
+  extractCodexVisibleAssistantText,
+  shouldReplaceCodexVisibleAssistantText,
+  createSseFrameReader,
+} from '../liveStream'
 import { sessionKey } from '../sessionList'
 import { keepEmpty, keepFiltered, touchMapEntry } from '../collections'
 import { CODEX_LIVE_ASSISTANT_UUID, CLAUDE_LIVE_ASSISTANT_UUID_PREFIX } from '../composerConstants'
@@ -59,8 +110,33 @@ export type SendComposerMessageContext = {
   composerTargetSessionRef: React.RefObject<Session | null>
   composerTargetSession: Session | null
   composerSessions: ComposerSessions
-  composerViewActions: { setComposerDraft: (action: React.SetStateAction<string>) => void; setComposerMentionAttachments: React.Dispatch<React.SetStateAction<SendAttachment[]>>; setComposerPromptParts: React.Dispatch<React.SetStateAction<ComposerPromptPart[]>>; setComposerMention: React.Dispatch<React.SetStateAction<{ start: number; query: string; } | null>>; setComposerMentionResults: React.Dispatch<React.SetStateAction<TuiMentionResult[]>>; setComposerMentionDismissedStart: React.Dispatch<React.SetStateAction<number | null>>; setComposerSlashIndex: React.Dispatch<React.SetStateAction<number>>; setComposerSlashDismissed: React.Dispatch<React.SetStateAction<boolean>>; setComposerHistoryIndex: React.Dispatch<React.SetStateAction<number>>; setComposerHistoryOpen: React.Dispatch<React.SetStateAction<boolean>>; setDraftBeforeHistory: React.Dispatch<React.SetStateAction<ComposerDraftSnapshot>>; setFollowTail: React.Dispatch<React.SetStateAction<boolean>>; setPendingNewCount: React.Dispatch<React.SetStateAction<number>>; setUnreadBoundaryKey: React.Dispatch<React.SetStateAction<string | null>>; setHistoryIndex: React.Dispatch<React.SetStateAction<number>>; setPermissionOptionIndex: React.Dispatch<React.SetStateAction<number>>; setContextUsage: React.Dispatch<React.SetStateAction<ContextUsage | null>>; setSessionDetail: React.Dispatch<React.SetStateAction<TuiSessionDetail | null>>; setTuiCopilotMode: React.Dispatch<React.SetStateAction<'interactive' | 'plan' | 'autopilot' | 'shell'>>; }
-  composerViewRefs: { textarea: React.RefObject<TextareaRenderable | null>; storage: React.RefObject<string | null>; attachments: React.RefObject<SendAttachment[]>; parts: React.RefObject<ComposerPromptPart[]>; }
+  composerViewActions: {
+    setComposerDraft: (action: React.SetStateAction<string>) => void
+    setComposerMentionAttachments: React.Dispatch<React.SetStateAction<SendAttachment[]>>
+    setComposerPromptParts: React.Dispatch<React.SetStateAction<ComposerPromptPart[]>>
+    setComposerMention: React.Dispatch<React.SetStateAction<{ start: number; query: string } | null>>
+    setComposerMentionResults: React.Dispatch<React.SetStateAction<TuiMentionResult[]>>
+    setComposerMentionDismissedStart: React.Dispatch<React.SetStateAction<number | null>>
+    setComposerSlashIndex: React.Dispatch<React.SetStateAction<number>>
+    setComposerSlashDismissed: React.Dispatch<React.SetStateAction<boolean>>
+    setComposerHistoryIndex: React.Dispatch<React.SetStateAction<number>>
+    setComposerHistoryOpen: React.Dispatch<React.SetStateAction<boolean>>
+    setDraftBeforeHistory: React.Dispatch<React.SetStateAction<ComposerDraftSnapshot>>
+    setFollowTail: React.Dispatch<React.SetStateAction<boolean>>
+    setPendingNewCount: React.Dispatch<React.SetStateAction<number>>
+    setUnreadBoundaryKey: React.Dispatch<React.SetStateAction<string | null>>
+    setHistoryIndex: React.Dispatch<React.SetStateAction<number>>
+    setPermissionOptionIndex: React.Dispatch<React.SetStateAction<number>>
+    setContextUsage: React.Dispatch<React.SetStateAction<ContextUsage | null>>
+    setSessionDetail: React.Dispatch<React.SetStateAction<TuiSessionDetail | null>>
+    setTuiCopilotMode: React.Dispatch<React.SetStateAction<'interactive' | 'plan' | 'autopilot' | 'shell'>>
+  }
+  composerViewRefs: {
+    textarea: React.RefObject<TextareaRenderable | null>
+    storage: React.RefObject<string | null>
+    attachments: React.RefObject<SendAttachment[]>
+    parts: React.RefObject<ComposerPromptPart[]>
+  }
   showNotice: (tone: NoticeTone, text: string, durationMs?: number) => void
   composerDraft: string
   prepareComposerSubmission: (visibleText: string, attachments: SendAttachment[], parts: ComposerPromptPart[]) => ComposerSubmission
@@ -72,13 +148,19 @@ export type SendComposerMessageContext = {
   reattachedRunningRef: React.MutableRefObject<boolean>
   commitQueuedComposerSends: (next: QueuedComposerSend[]) => void
   queuedComposerSendsRef: React.RefObject<QueuedComposerSend[]>
-  sendComposerMessage: (draftOverride?: string, attachmentsOverride?: SendAttachment[], isRetry?: boolean, promptPartsOverride?: ComposerPromptPart[], retryTurnRequestId?: string) => Promise<void>
+  sendComposerMessage: (
+    draftOverride?: string,
+    attachmentsOverride?: SendAttachment[],
+    isRetry?: boolean,
+    promptPartsOverride?: ComposerPromptPart[],
+    retryTurnRequestId?: string,
+  ) => Promise<void>
   runTuiLocalCommand: (target: Session, text: string) => boolean
   canUseChannelBridge: boolean
   selectedSessionTarget: Session | null
   routeComposerToBridgeRef: React.RefObject<boolean>
   lastBridgeChatIdRef: React.RefObject<string | undefined>
-  setBridgeTranscriptEntries: React.Dispatch<React.SetStateAction<{ kind: 'sent' | 'reply'; text: string; timestamp: string; }[]>>
+  setBridgeTranscriptEntries: React.Dispatch<React.SetStateAction<{ kind: 'sent' | 'reply'; text: string; timestamp: string }[]>>
   canUseIdeBridge: boolean
   routeComposerToIdeRef: React.RefObject<boolean>
   composerAbortRef: React.MutableRefObject<AbortController | null>
@@ -163,36 +245,119 @@ export type SendComposerMessageContext = {
   exitInProgressRef: React.RefObject<boolean>
 }
 
-export async function runSendComposerMessage(ctx: SendComposerMessageContext, draftOverride?: string, attachmentsOverride?: SendAttachment[], isRetry?: boolean, promptPartsOverride?: ComposerPromptPart[], retryTurnRequestId?: string) {
+export async function runSendComposerMessage(
+  ctx: SendComposerMessageContext,
+  draftOverride?: string,
+  attachmentsOverride?: SendAttachment[],
+  isRetry?: boolean,
+  promptPartsOverride?: ComposerPromptPart[],
+  retryTurnRequestId?: string,
+) {
   const {
-    composerTargetSessionRef, composerTargetSession, composerSessions, composerViewActions,
-    composerViewRefs, showNotice, composerDraft, prepareComposerSubmission,
-    composerMentionAttachments, composerPromptParts, composerPaneTargetKey,
-    composerPreparingTargetKeyRef, composerSendState, reattachedRunningRef,
-    commitQueuedComposerSends, queuedComposerSendsRef, sendComposerMessage, runTuiLocalCommand,
-    canUseChannelBridge, selectedSessionTarget, routeComposerToBridgeRef, lastBridgeChatIdRef,
-    setBridgeTranscriptEntries, canUseIdeBridge, routeComposerToIdeRef, composerAbortRef,
-    composerRetryTimerRef, activeComposerTurnRequestIdRef, setSteeredSendNotice,
-    steeredEchoCounterRef, steeredComposerSendsRef, setLiveTranscriptMessages: publishLiveTranscriptMessages,
-    composerRetryCountRef, composerTurnProducedOutputRef, writeWorkspaceDraft,
-    activeComposerSendCleanupRef, setComposerSendState, setComposerSendStartedAt,
-    setComposerWaitingSeed, setComposerError, flushLiveText, pendingLiveTextRef,
-    pendingLiveReasoningRef, liveTextTargetSessionRef, liveTextFlushTimerRef, setComposerLiveText,
-    setComposerLiveReasoning, setComposerThinkingTokens, setLivePromptSuggestion, setLiveStatus,
-    setLiveSubagentText, setLiveOutputTokens, setLiveToolActivities, setPendingPermissions,
-    markSessionRunning, ownedTurnKeyRef, setComposerActivitySessionKey, selectedSessionKeyRef,
-    sessionDetail, sessionDetailCacheRef, liveTranscriptBaselineRef, liveToolIndexesRef,
-    setLocalCommandOutputs, tuiModelOverride, taskBudgetTokens,
-    composerEnableWorkflow, composerFastMode, tuiOpenCodeAgent, tuiEffort, tuiCopilotMode,
-    composerCopilotContextTier, composerPermissionMode, composerCopilotPermissionMode,
-    tuiAddedDirsByKey, tuiCodexModeByKey, composerCodexApproval, sessionContextUsageCacheRef,
-    tuiPermissionModeByKeyRef, setTuiPermissionModeByKey, setOpenTabSessions, setSessions,
-    setComposerPaneTargetKey, setSelectedSessionKey, setComposerLiveTodos, openModelPicker,
-    setTuiModelOverride, openCreatedSession, setComposerLiveSlashCommands, reattachedRunningKeyRef,
-    setReattachedRunning, setSentHistory, setInterruptPressActive, interruptPressTimeoutRef,
-    setAwaitingPersistedTurn, refreshSessions, provider, refreshSelectedSessionDetail, renderer,
-    composerInterruptPendingRef, readWorkspaceDraft, writeWorkspaceDraftParts,
-    readWorkspaceDraftParts, restoreComposerPromptPartExtmarks, clearSessionRunning,
+    composerTargetSessionRef,
+    composerTargetSession,
+    composerSessions,
+    composerViewActions,
+    composerViewRefs,
+    showNotice,
+    composerDraft,
+    prepareComposerSubmission,
+    composerMentionAttachments,
+    composerPromptParts,
+    composerPaneTargetKey,
+    composerPreparingTargetKeyRef,
+    composerSendState,
+    reattachedRunningRef,
+    commitQueuedComposerSends,
+    queuedComposerSendsRef,
+    sendComposerMessage,
+    runTuiLocalCommand,
+    canUseChannelBridge,
+    selectedSessionTarget,
+    routeComposerToBridgeRef,
+    lastBridgeChatIdRef,
+    setBridgeTranscriptEntries,
+    canUseIdeBridge,
+    routeComposerToIdeRef,
+    composerAbortRef,
+    composerRetryTimerRef,
+    activeComposerTurnRequestIdRef,
+    setSteeredSendNotice,
+    steeredEchoCounterRef,
+    steeredComposerSendsRef,
+    setLiveTranscriptMessages: publishLiveTranscriptMessages,
+    composerRetryCountRef,
+    composerTurnProducedOutputRef,
+    writeWorkspaceDraft,
+    activeComposerSendCleanupRef,
+    setComposerSendState,
+    setComposerSendStartedAt,
+    setComposerWaitingSeed,
+    setComposerError,
+    flushLiveText,
+    pendingLiveTextRef,
+    pendingLiveReasoningRef,
+    liveTextTargetSessionRef,
+    liveTextFlushTimerRef,
+    setComposerLiveText,
+    setComposerLiveReasoning,
+    setComposerThinkingTokens,
+    setLivePromptSuggestion,
+    setLiveStatus,
+    setLiveSubagentText,
+    setLiveOutputTokens,
+    setLiveToolActivities,
+    setPendingPermissions,
+    markSessionRunning,
+    ownedTurnKeyRef,
+    setComposerActivitySessionKey,
+    selectedSessionKeyRef,
+    sessionDetail,
+    sessionDetailCacheRef,
+    liveTranscriptBaselineRef,
+    liveToolIndexesRef,
+    setLocalCommandOutputs,
+    tuiModelOverride,
+    taskBudgetTokens,
+    composerEnableWorkflow,
+    composerFastMode,
+    tuiOpenCodeAgent,
+    tuiEffort,
+    tuiCopilotMode,
+    composerCopilotContextTier,
+    composerPermissionMode,
+    composerCopilotPermissionMode,
+    tuiAddedDirsByKey,
+    tuiCodexModeByKey,
+    composerCodexApproval,
+    sessionContextUsageCacheRef,
+    tuiPermissionModeByKeyRef,
+    setTuiPermissionModeByKey,
+    setOpenTabSessions,
+    setSessions,
+    setComposerPaneTargetKey,
+    setSelectedSessionKey,
+    setComposerLiveTodos,
+    openModelPicker,
+    setTuiModelOverride,
+    openCreatedSession,
+    setComposerLiveSlashCommands,
+    reattachedRunningKeyRef,
+    setReattachedRunning,
+    setSentHistory,
+    setInterruptPressActive,
+    interruptPressTimeoutRef,
+    setAwaitingPersistedTurn,
+    refreshSessions,
+    provider,
+    refreshSelectedSessionDetail,
+    renderer,
+    composerInterruptPendingRef,
+    readWorkspaceDraft,
+    writeWorkspaceDraftParts,
+    readWorkspaceDraftParts,
+    restoreComposerPromptPartExtmarks,
+    clearSessionRunning,
     exitInProgressRef,
   } = ctx
   const liveTextBatch = createLiveTextBatch(publishLiveTranscriptMessages, liveTextFlushMs())
@@ -200,8 +365,17 @@ export async function runSendComposerMessage(ctx: SendComposerMessageContext, dr
     liveTextBatch.flush()
     publishLiveTranscriptMessages(update)
   }
-  const isCurrentTarget = () => Boolean(composerTargetSessionRef.current && composerTargetSession && composerSessions.same(sessionKey(composerTargetSessionRef.current), sessionKey(composerTargetSession)))
-  const project = <Args extends unknown[]>(action: (...args: Args) => void) => (...args: Args) => { if (isCurrentTarget()) action(...args) }
+  const isCurrentTarget = () =>
+    Boolean(
+      composerTargetSessionRef.current &&
+      composerTargetSession &&
+      composerSessions.same(sessionKey(composerTargetSessionRef.current), sessionKey(composerTargetSession)),
+    )
+  const project =
+    <Args extends unknown[]>(action: (...args: Args) => void) =>
+    (...args: Args) => {
+      if (isCurrentTarget()) action(...args)
+    }
   const setComposerDraft = project(composerViewActions.setComposerDraft)
   const setComposerMentionAttachments = project(composerViewActions.setComposerMentionAttachments)
   const setComposerPromptParts = project(composerViewActions.setComposerPromptParts)
@@ -221,11 +395,23 @@ export async function runSendComposerMessage(ctx: SendComposerMessageContext, dr
   const setContextUsage = project(composerViewActions.setContextUsage)
   const setSessionDetail = project(composerViewActions.setSessionDetail)
   const setTuiCopilotMode = project(composerViewActions.setTuiCopilotMode)
-  const composerTextareaRef = { get current() { return isCurrentTarget() ? composerViewRefs.textarea.current : null } }
+  const composerTextareaRef = {
+    get current() {
+      return isCurrentTarget() ? composerViewRefs.textarea.current : null
+    },
+  }
   const composerDraftStorageKeyRef = { current: composerViewRefs.storage.current }
-  const scopedRef = <T,>(source: { current: T }) => {
+  const scopedRef = <T>(source: { current: T }) => {
     let saved = source.current
-    return { get current() { return isCurrentTarget() ? source.current : saved }, set current(value: T) { saved = value; if (isCurrentTarget()) source.current = value } }
+    return {
+      get current() {
+        return isCurrentTarget() ? source.current : saved
+      },
+      set current(value: T) {
+        saved = value
+        if (isCurrentTarget()) source.current = value
+      },
+    }
   }
   const composerMentionAttachmentsRef = scopedRef(composerViewRefs.attachments)
   const composerPromptPartsRef = scopedRef(composerViewRefs.parts)
@@ -251,25 +437,26 @@ export async function runSendComposerMessage(ctx: SendComposerMessageContext, dr
     // one case where the send is deliberately blocked and must say why —
     // an unexplained dead Enter key is worse than the message it replaces.
     if (composerPaneTargetKey) {
-      showNotice('error', 'That split pane\'s session is gone — press esc and reopen the composer to retarget')
+      showNotice('error', "That split pane's session is gone — press esc and reopen the composer to retarget")
     }
     return
   }
   const submissionTargetKey = sessionKey(composerTargetSession)
-  if (!isRetry && !isComposerTargetReady({
-    preparingTargetKey: composerPreparingTargetKeyRef.current,
-    targetSession: composerTargetSession,
-    keyOf: sessionKey,
-  })) {
+  if (
+    !isRetry &&
+    !isComposerTargetReady({
+      preparingTargetKey: composerPreparingTargetKeyRef.current,
+      targetSession: composerTargetSession,
+      keyOf: sessionKey,
+    })
+  ) {
     showNotice('info', 'Session is still loading — send will be available when it is ready')
     return
   }
 
   // Codex's /btw: an aside that waits for the running turn rather than
   // steering into it; with nothing running it is simply the next prompt.
-  const btwAside = !isRetry && composerTargetSession.provider === 'codex'
-    ? /^\/btw\s+(\S[\s\S]*)$/.exec(visibleText.trim())
-    : null
+  const btwAside = !isRetry && composerTargetSession.provider === 'codex' ? /^\/btw\s+(\S[\s\S]*)$/.exec(visibleText.trim()) : null
   if (btwAside) {
     if (composerSendState === 'sending' || reattachedRunningRef.current) {
       composerTextareaRef.current?.setText('')
@@ -277,21 +464,22 @@ export async function runSendComposerMessage(ctx: SendComposerMessageContext, dr
       setComposerDraft('')
       setComposerMentionAttachments(keepEmpty)
       setComposerPromptParts(keepEmpty)
-      commitQueuedComposerSends([...queuedComposerSendsRef.current, {
-        id: createComposerQueueItemId(submissionTargetKey),
-        targetKey: submissionTargetKey,
-        text: btwAside[1]!,
-        attachments: submission.attachments,
-        promptParts: submission.promptParts,
-      }])
+      commitQueuedComposerSends([
+        ...queuedComposerSendsRef.current,
+        {
+          id: createComposerQueueItemId(submissionTargetKey),
+          targetKey: submissionTargetKey,
+          text: btwAside[1]!,
+          attachments: submission.attachments,
+          promptParts: submission.promptParts,
+        },
+      ])
       return
     }
     return sendComposerMessage(btwAside[1]!)
   }
 
-  const crossSessionCommand = !isRetry && submission.attachments.length === 0
-    ? parseCrossSessionComposerCommand(trimmed)
-    : null
+  const crossSessionCommand = !isRetry && submission.attachments.length === 0 ? parseCrossSessionComposerCommand(trimmed) : null
   if (crossSessionCommand) {
     composerTextareaRef.current?.setText('')
     setComposerDraft('')
@@ -303,9 +491,10 @@ export async function runSendComposerMessage(ctx: SendComposerMessageContext, dr
     try {
       if (crossSessionCommand.kind === 'list') {
         const targets = await listAddressable(composerTargetSession.sessionId)
-        const summary = targets.length === 0
-          ? 'No other running or recently active sessions are reachable'
-          : targets.map((target) => `${target.name} (${target.provider}${target.running ? ', running' : ''})`).join(' · ')
+        const summary =
+          targets.length === 0
+            ? 'No other running or recently active sessions are reachable'
+            : targets.map((target) => `${target.name} (${target.provider}${target.running ? ', running' : ''})`).join(' · ')
         showNotice('info', summary, 12_000)
         return
       }
@@ -313,9 +502,8 @@ export async function runSendComposerMessage(ctx: SendComposerMessageContext, dr
         showNotice('error', 'Usage: /message <session-name> <message>')
         return
       }
-      const fromName = composerTargetSession.customTitle?.trim()
-        || composerTargetSession.summary?.trim()
-        || `session-${composerTargetSession.sessionId.slice(0, 6)}`
+      const fromName =
+        composerTargetSession.customTitle?.trim() || composerTargetSession.summary?.trim() || `session-${composerTargetSession.sessionId.slice(0, 6)}`
       const result = await sendTuiCrossSessionMessage({
         fromSessionId: composerTargetSession.sessionId,
         fromName,
@@ -326,9 +514,12 @@ export async function runSendComposerMessage(ctx: SendComposerMessageContext, dr
         showNotice('error', result.error || 'The cross-session message was not delivered')
         return
       }
-      showNotice('info', result.mode === 'steered'
-        ? `Delivered to ${result.targetName ?? crossSessionCommand.target}`
-        : `Started a turn for ${result.targetName ?? crossSessionCommand.target}`)
+      showNotice(
+        'info',
+        result.mode === 'steered'
+          ? `Delivered to ${result.targetName ?? crossSessionCommand.target}`
+          : `Started a turn for ${result.targetName ?? crossSessionCommand.target}`,
+      )
     } catch (error) {
       showNotice('error', error instanceof Error ? error.message : 'Cross-session messaging failed')
     }
@@ -370,9 +561,7 @@ export async function runSendComposerMessage(ctx: SendComposerMessageContext, dr
       })
       lastBridgeChatIdRef.current = result.response?.chat_id ?? chatId
       setBridgeTranscriptEntries((prev) => [...prev, { kind: 'sent', text: trimmed, timestamp }])
-      showNotice('info', result.queued
-        ? 'Queued for the live CLI bridge to reconnect'
-        : 'Accepted by the live CLI bridge')
+      showNotice('info', result.queued ? 'Queued for the live CLI bridge to reconnect' : 'Accepted by the live CLI bridge')
     } catch (err) {
       showNotice('error', err instanceof Error ? err.message : 'Failed to reach the channel bridge')
     }
@@ -396,7 +585,10 @@ export async function runSendComposerMessage(ctx: SendComposerMessageContext, dr
       const lineStart = match ? Number(match[2]) : undefined
       const lineEnd = match ? (match[3] ? Number(match[3]) : lineStart) : undefined
       const result = await sendIdeAtMention(readIdeBridgeConfigFromEnv(), filePath, lineStart, lineEnd)
-      showNotice(result.delivered ? 'info' : 'error', result.delivered ? 'Pushed @mention to the IDE session' : 'No `claude` session is connected to the IDE host yet')
+      showNotice(
+        result.delivered ? 'info' : 'error',
+        result.delivered ? 'Pushed @mention to the IDE session' : 'No `claude` session is connected to the IDE host yet',
+      )
     } catch (err) {
       showNotice('error', err instanceof Error ? err.message : 'Failed to reach the IDE host')
     }
@@ -432,14 +624,11 @@ export async function runSendComposerMessage(ctx: SendComposerMessageContext, dr
     const steerTarget = composerTargetSession
     if (trimmed && sendAttachments.length === 0 && steerTarget && !isNativeComposerCommandText(trimmed)) {
       try {
-        const result = await deliverComposerSteer(
-          (payload) => runTuiSessionAction(steerTarget, payload),
-          {
-            message: trimmed,
-            provider: steerTarget.provider,
-            turnRequestId: activeComposerTurnRequestIdRef.current ?? undefined,
-          },
-        )
+        const result = await deliverComposerSteer((payload) => runTuiSessionAction(steerTarget, payload), {
+          message: trimmed,
+          provider: steerTarget.provider,
+          turnRequestId: activeComposerTurnRequestIdRef.current ?? undefined,
+        })
         if (result.delivered === true) {
           setSteeredSendNotice(trimmed)
           // Echo the steered message into the live transcript immediately —
@@ -447,30 +636,28 @@ export async function runSendComposerMessage(ctx: SendComposerMessageContext, dr
           // native CLI. The persisted reconcile replaces this echo when the
           // turn lands.
           steeredEchoCounterRef.current += 1
-          const liveMessageUuid = typeof result.messageUuid === 'string' && result.messageUuid
-            ? result.messageUuid : `live-user-steer-${steeredEchoCounterRef.current}`
+          const liveMessageUuid =
+            typeof result.messageUuid === 'string' && result.messageUuid ? result.messageUuid : `live-user-steer-${steeredEchoCounterRef.current}`
           if (typeof result.messageUuid === 'string') {
-            steeredComposerSendsRef.current = [
-              ...steeredComposerSendsRef.current,
-              { text: trimmed, messageUuid: result.messageUuid, liveMessageUuid },
-            ]
+            steeredComposerSendsRef.current = [...steeredComposerSendsRef.current, { text: trimmed, messageUuid: result.messageUuid, liveMessageUuid }]
           }
-          setLiveTranscriptMessages((prev) => upsertThreadedMessage(prev,
-            makeLiveUserMessage(steerTarget, trimmed, liveMessageUuid),
-          ))
+          setLiveTranscriptMessages((prev) => upsertThreadedMessage(prev, makeLiveUserMessage(steerTarget, trimmed, liveMessageUuid)))
           return
         }
       } catch {
         // Steering is best-effort; the queue below is the reliable path.
       }
     }
-    commitQueuedComposerSends([...queuedComposerSendsRef.current, {
-      id: createComposerQueueItemId(submissionTargetKey),
-      targetKey: submissionTargetKey,
-      text: submission.visibleText,
-      attachments: sendAttachments,
-      promptParts: submission.promptParts,
-    }])
+    commitQueuedComposerSends([
+      ...queuedComposerSendsRef.current,
+      {
+        id: createComposerQueueItemId(submissionTargetKey),
+        targetKey: submissionTargetKey,
+        text: submission.visibleText,
+        attachments: sendAttachments,
+        promptParts: submission.promptParts,
+      },
+    ])
     return
   }
 
@@ -502,9 +689,7 @@ export async function runSendComposerMessage(ctx: SendComposerMessageContext, dr
   const sendPerfStartedAt = performance.now()
   // Stable across automatic transport retries so Codex queue/add can
   // de-duplicate a prompt whose acknowledgement was lost in transit.
-  const turnRequestId = retryTurnRequestId
-    ?? globalThis.crypto?.randomUUID?.()
-    ?? `${sendStartedAt}-${Math.random().toString(36).slice(2)}`
+  const turnRequestId = retryTurnRequestId ?? globalThis.crypto?.randomUUID?.() ?? `${sendStartedAt}-${Math.random().toString(36).slice(2)}`
   let resolveTurnCleanup: () => void = () => {}
   const turnCleanupPromise = new Promise<void>((resolve) => {
     resolveTurnCleanup = resolve
@@ -534,7 +719,9 @@ export async function runSendComposerMessage(ctx: SendComposerMessageContext, dr
   setLiveSubagentText({})
   setLiveOutputTokens(0)
   setLiveToolActivities(keepEmpty)
-  setPendingPermissions(previous => keepFiltered(previous, entry => entry.sessionId !== targetSession.sessionId || (entry.provider ?? 'claude') !== (targetSession.provider ?? 'claude')))
+  setPendingPermissions((previous) =>
+    keepFiltered(previous, (entry) => entry.sessionId !== targetSession.sessionId || (entry.provider ?? 'claude') !== (targetSession.provider ?? 'claude')),
+  )
   setPermissionOptionIndex(0)
   const runningRef: RunningSessionRef = {
     sessionId: targetSession.sessionId,
@@ -555,22 +742,20 @@ export async function runSendComposerMessage(ctx: SendComposerMessageContext, dr
   // baseline of that transcript's length made the new session's rows never
   // count as "after" it, holding every first turn in Syncing until the 12s
   // escape hatch (Codex, every time).
-  const displayedDetailIsTarget = selectedSessionKeyRef.current === targetKey
-    && (!sessionDetail || rawDocument(sessionDetail).belongsTo(targetSession.sessionId))
-  const baselineDetail = targetSession.isPending && !targetSession.conversationId
-    ? null
-    : sessionDetailCacheRef.current.get(targetKey) ?? (displayedDetailIsTarget ? sessionDetail : null)
-  const baselineSummary = (baselineDetail && rawDocument(baselineDetail).checkpoint?.summary)
-    ?? summarizeDurableSessionMessages(baselineDetail?.rawMessages ?? [])
+  const displayedDetailIsTarget =
+    selectedSessionKeyRef.current === targetKey && (!sessionDetail || rawDocument(sessionDetail).belongsTo(targetSession.sessionId))
+  const baselineDetail =
+    targetSession.isPending && !targetSession.conversationId
+      ? null
+      : (sessionDetailCacheRef.current.get(targetKey) ?? (displayedDetailIsTarget ? sessionDetail : null))
+  const baselineSummary =
+    (baselineDetail && rawDocument(baselineDetail).checkpoint?.summary) ?? summarizeDurableSessionMessages(baselineDetail?.rawMessages ?? [])
   liveTranscriptBaselineRef.current.set(targetKey, {
     ...baselineSummary,
     startedAt: sendStartedAt,
   })
   liveToolIndexesRef.current.clear()
-  setLiveTranscriptMessages((prev) => [
-    ...prev.filter((message) => liveMessageSessionKey(message) !== targetKey),
-    makeLiveUserMessage(targetSession, trimmed),
-  ])
+  setLiveTranscriptMessages((prev) => [...prev.filter((message) => liveMessageSessionKey(message) !== targetKey), makeLiveUserMessage(targetSession, trimmed)])
   setLocalCommandOutputs((prev) => {
     const next = prev.filter((message) => liveMessageSessionKey(message) !== targetKey)
     return next.length === prev.length ? prev : next
@@ -595,36 +780,32 @@ export async function runSendComposerMessage(ctx: SendComposerMessageContext, dr
     const res = await streamTuiSessionTurn(
       targetSession,
       {
-        ...prepareComposerTurnRequest(targetSession, {
-          message: trimmed,
-          attachments: sendAttachments.length > 0 ? sendAttachments : undefined,
-        }, {
-          turnRequestId,
-          model: overrideModel,
-          effort: tuiEffort === 'auto' ? undefined : tuiEffort,
-          agent: tuiOpenCodeAgent,
-          mode: tuiCopilotMode,
-          contextTier: composerCopilotContextTier !== 'default' ? composerCopilotContextTier : undefined,
-          permissionMode: targetSession.provider === 'copilot' ? composerCopilotPermissionMode : composerPermissionMode,
-          approvalPolicy: composerCodexApproval,
-          taskBudgetTokens,
-          enableWorkflow: composerEnableWorkflow,
-          fastMode: composerFastMode,
-        }),
-        additionalDirectories: targetSession.provider === 'claude'
-          ? tuiAddedDirsByKey[sessionKey(targetSession)]
-          : undefined,
-        collaborationMode: targetSession.provider === 'codex'
-          ? tuiCodexModeByKey[sessionKey(targetSession)]
-          : undefined,
+        ...prepareComposerTurnRequest(
+          targetSession,
+          {
+            message: trimmed,
+            attachments: sendAttachments.length > 0 ? sendAttachments : undefined,
+          },
+          {
+            turnRequestId,
+            model: overrideModel,
+            effort: tuiEffort === 'auto' ? undefined : tuiEffort,
+            agent: tuiOpenCodeAgent,
+            mode: tuiCopilotMode,
+            contextTier: composerCopilotContextTier !== 'default' ? composerCopilotContextTier : undefined,
+            permissionMode: targetSession.provider === 'copilot' ? composerCopilotPermissionMode : composerPermissionMode,
+            approvalPolicy: composerCodexApproval,
+            taskBudgetTokens,
+            enableWorkflow: composerEnableWorkflow,
+            fastMode: composerFastMode,
+          },
+        ),
+        additionalDirectories: targetSession.provider === 'claude' ? tuiAddedDirsByKey[sessionKey(targetSession)] : undefined,
+        collaborationMode: targetSession.provider === 'codex' ? tuiCodexModeByKey[sessionKey(targetSession)] : undefined,
       },
       controller.signal,
     )
-    noteTuiComposerLatency(
-      targetSession.provider ?? 'claude',
-      'send-to-ack',
-      performance.now() - sendPerfStartedAt,
-    )
+    noteTuiComposerLatency(targetSession.provider ?? 'claude', 'send-to-ack', performance.now() - sendPerfStartedAt)
 
     if (!res.ok) {
       const json = await res.json().catch(() => ({}))
@@ -639,15 +820,14 @@ export async function runSendComposerMessage(ctx: SendComposerMessageContext, dr
     const noteFirstOutput = () => {
       if (firstOutputRecorded) return
       firstOutputRecorded = true
-      noteTuiComposerLatency(
-        targetSession.provider ?? 'claude',
-        'first-output',
-        performance.now() - sendPerfStartedAt,
-      )
+      noteTuiComposerLatency(targetSession.provider ?? 'claude', 'first-output', performance.now() - sendPerfStartedAt)
     }
 
     let liveTextFlushedAt = -Infinity
-    const flushLiveTextNow = () => { liveTextFlushedAt = performance.now(); flushLiveText() }
+    const flushLiveTextNow = () => {
+      liveTextFlushedAt = performance.now()
+      flushLiveText()
+    }
     const scheduleLiveTextFlush = () => {
       liveTextTargetSessionRef.current = targetSession
       // One flush path for every provider: coalesce through a render-loop-
@@ -690,10 +870,12 @@ export async function runSendComposerMessage(ctx: SendComposerMessageContext, dr
           { type: 'bash_output', stdout: stdout.trim(), stderr: stderr.trim() },
         ],
       }
-      setLiveTranscriptMessages((prev) => upsertThreadedMessage(
-        prev.filter((message) => !(message.uuid === 'live-user' && liveMessageSessionKey(message) === sessionKey(liveSession))),
-        bashMessage,
-      ))
+      setLiveTranscriptMessages((prev) =>
+        upsertThreadedMessage(
+          prev.filter((message) => !(message.uuid === 'live-user' && liveMessageSessionKey(message) === sessionKey(liveSession))),
+          bashMessage,
+        ),
+      )
     }
 
     // Stall watchdog. A server that sends heartbeats is never quiet for long, so once one has been
@@ -704,7 +886,10 @@ export async function runSendComposerMessage(ctx: SendComposerMessageContext, dr
 
     const handleFrame = (frame: SseFrame) => {
       // Receiving it already reset the stall race.
-      if (frame.event === 'heartbeat') { stallGuard = true; return }
+      if (frame.event === 'heartbeat') {
+        stallGuard = true
+        return
+      }
       let parsed: unknown = null
       try {
         parsed = JSON.parse(frame.data)
@@ -712,12 +897,11 @@ export async function runSendComposerMessage(ctx: SendComposerMessageContext, dr
         parsed = null
       }
       if (frame.event === 'turn-accepted') {
-        const receipt = parsed && typeof parsed === 'object' ? parsed as Record<string, unknown> : null
+        const receipt = parsed && typeof parsed === 'object' ? (parsed as Record<string, unknown>) : null
         const messageUuid = receipt?.messageUuid
         if ((targetSession.provider === 'claude' || targetSession.provider === 'codex') && typeof messageUuid === 'string' && messageUuid) {
-          const owner = typeof receipt?.sessionId === 'string' && receipt.sessionId
-            ? { ...targetSession, sessionId: receipt.sessionId } : targetSession
-          setLiveTranscriptMessages(previous => acknowledgeComposerMessage(previous, owner, messageUuid))
+          const owner = typeof receipt?.sessionId === 'string' && receipt.sessionId ? { ...targetSession, sessionId: receipt.sessionId } : targetSession
+          setLiveTranscriptMessages((previous) => acknowledgeComposerMessage(previous, owner, messageUuid))
         }
         return
       }
@@ -729,7 +913,7 @@ export async function runSendComposerMessage(ctx: SendComposerMessageContext, dr
         const record = parsed && typeof parsed === 'object' ? (parsed as Record<string, unknown>) : undefined
         const message = record?.error
         const apiErrorStatus = typeof record?.apiErrorStatus === 'number' ? record.apiErrorStatus : undefined
-        const usageLimit = typeof record?.usageLimit === 'string' ? record.usageLimit as UsageLimitKind : undefined
+        const usageLimit = typeof record?.usageLimit === 'string' ? (record.usageLimit as UsageLimitKind) : undefined
         throw new TransientAwareSendError(typeof message === 'string' ? message : 'Unknown agent error', apiErrorStatus, usageLimit)
       }
       if (frame.event === 'context-usage' && parsed) {
@@ -771,13 +955,9 @@ export async function runSendComposerMessage(ctx: SendComposerMessageContext, dr
           }
           composerSessions.rekey(oldKey, newKey)
           if (ownedTurnKeyRef.current === oldKey) ownedTurnKeyRef.current = newKey
-          setComposerActivitySessionKey((current) => current === oldKey ? newKey : current)
+          setComposerActivitySessionKey((current) => (current === oldKey ? newKey : current))
           commitQueuedComposerSends(rekeyComposerQueueTarget(queuedComposerSendsRef.current, oldKey, newKey))
-          setLiveTranscriptMessages((prev) => prev.map((message) =>
-            liveMessageSessionKey(message) === oldKey
-              ? { ...message, sessionId: realId }
-              : message
-          ))
+          setLiveTranscriptMessages((prev) => prev.map((message) => (liveMessageSessionKey(message) === oldKey ? { ...message, sessionId: realId } : message)))
           const currentPermissionModes = tuiPermissionModeByKeyRef.current
           const pendingMode = currentPermissionModes[oldKey]
           if (pendingMode) {
@@ -787,9 +967,9 @@ export async function runSendComposerMessage(ctx: SendComposerMessageContext, dr
             tuiPermissionModeByKeyRef.current = next
             setTuiPermissionModeByKey(next)
           }
-          setOpenTabSessions((prev) => prev.map((s) => sessionKey(s) === oldKey ? updated : s))
-          setSessions((prev) => prev.map((s) => sessionKey(s) === oldKey ? { ...s, sessionId: realId, isPending: false } : s))
-          setComposerPaneTargetKey(current => current === oldKey ? newKey : current)
+          setOpenTabSessions((prev) => prev.map((s) => (sessionKey(s) === oldKey ? updated : s)))
+          setSessions((prev) => prev.map((s) => (sessionKey(s) === oldKey ? { ...s, sessionId: realId, isPending: false } : s)))
+          setComposerPaneTargetKey((current) => (current === oldKey ? newKey : current))
           if (selectedSessionKeyRef.current === oldKey) setSelectedSessionKey(newKey)
         }
         return
@@ -802,7 +982,8 @@ export async function runSendComposerMessage(ctx: SendComposerMessageContext, dr
         composerTurnProducedOutputRef.current = true
         showLiveBash(
           typeof bash.command === 'string' ? bash.command : trimmed.slice(1).trim(),
-          typeof bash.stdout === 'string' ? bash.stdout : '', typeof bash.stderr === 'string' ? bash.stderr : '',
+          typeof bash.stdout === 'string' ? bash.stdout : '',
+          typeof bash.stderr === 'string' ? bash.stderr : '',
         )
         return
       }
@@ -847,12 +1028,7 @@ export async function runSendComposerMessage(ctx: SendComposerMessageContext, dr
           })
         }
         if (!commandResultExpectsTranscript(result)) commandResultWithoutTranscript = true
-        if (
-          result.mode === 'interactive'
-          || result.mode === 'plan'
-          || result.mode === 'autopilot'
-          || result.mode === 'shell'
-        ) {
+        if (result.mode === 'interactive' || result.mode === 'plan' || result.mode === 'autopilot' || result.mode === 'shell') {
           setTuiCopilotMode(result.mode)
         }
         if (typeof result.message === 'string' && result.message.trim()) {
@@ -860,15 +1036,17 @@ export async function runSendComposerMessage(ctx: SendComposerMessageContext, dr
           if (message.includes('\n')) {
             // A listing (/skills, /hooks, /ps …) is output, not a notice: a
             // notice is one line, and the native CLIs print it in the transcript.
-            setLocalCommandOutputs((prev) => upsertThreadedMessage(prev, {
-              role: 'user',
-              uuid: `live-command-result:${sendStartedAt}`,
-              sessionId: liveSession.sessionId,
-              providerInstanceId: targetSession.providerInstanceId,
-              provider: targetSession.provider,
-              timestamp: new Date().toISOString(),
-              blocks: [{ type: 'local_command_stdout', stdout: message }],
-            }))
+            setLocalCommandOutputs((prev) =>
+              upsertThreadedMessage(prev, {
+                role: 'user',
+                uuid: `live-command-result:${sendStartedAt}`,
+                sessionId: liveSession.sessionId,
+                providerInstanceId: targetSession.providerInstanceId,
+                provider: targetSession.provider,
+                timestamp: new Date().toISOString(),
+                blocks: [{ type: 'local_command_stdout', stdout: message }],
+              }),
+            )
           } else {
             showTurnNotice('info', message)
           }
@@ -879,7 +1057,7 @@ export async function runSendComposerMessage(ctx: SendComposerMessageContext, dr
       const parsedRecord = parsed as Record<string, unknown>
       if (parsedRecord.type === 'codex_reasoning') {
         const threaded = normalizeCodexStreamThreadedMessage(parsed, liveSession.sessionId)
-        const block = threaded?.blocks.find(block => block.type === 'thinking')
+        const block = threaded?.blocks.find((block) => block.type === 'thinking')
         if (block?.type === 'thinking') {
           noteFirstOutput()
           setComposerLiveReasoning(block.reasoning?.completedAt === undefined ? block.thinking || 'Thinking…' : '')
@@ -919,16 +1097,14 @@ export async function runSendComposerMessage(ctx: SendComposerMessageContext, dr
             steeredComposerSendsRef.current = steeredComposerSendsRef.current.filter((entry) => entry.messageUuid !== commandUuid)
             setLiveTranscriptMessages((prev) => keepFiltered(prev, (message) => message.uuid !== tracked.liveMessageUuid))
           } else {
-            steeredComposerSendsRef.current = steeredComposerSendsRef.current.map((entry) =>
-              entry.messageUuid === commandUuid ? { ...entry, state } : entry)
+            steeredComposerSendsRef.current = steeredComposerSendsRef.current.map((entry) => (entry.messageUuid === commandUuid ? { ...entry, state } : entry))
           }
         }
       }
       const effectivePermissionMode = targetSession.provider === 'claude' && claudePermissionModeFromFrame(parsedRecord)
       if (effectivePermissionMode) {
         const latest = tuiPermissionModeByKeyRef.current
-        if ((latest[realizedTargetKey] ?? composerPermissionMode) === lastReportedPermissionMode
-          && latest[realizedTargetKey] !== effectivePermissionMode) {
+        if ((latest[realizedTargetKey] ?? composerPermissionMode) === lastReportedPermissionMode && latest[realizedTargetKey] !== effectivePermissionMode) {
           const next = { ...latest, [realizedTargetKey]: effectivePermissionMode }
           tuiPermissionModeByKeyRef.current = next
           setTuiPermissionModeByKey(next)
@@ -972,10 +1148,11 @@ export async function runSendComposerMessage(ctx: SendComposerMessageContext, dr
       if (parsedRecord.type === 'pi_status') {
         if (parsedRecord.status === 'retry_start') setLiveStatus('retrying')
         else if (parsedRecord.status === 'compaction_start' || parsedRecord.status === 'summarization_retry_start') setLiveStatus('compacting')
-        else if (parsedRecord.status === 'retry_end' || parsedRecord.status === 'compaction_end' || parsedRecord.status === 'summarization_retry_end') setLiveStatus(null)
+        else if (parsedRecord.status === 'retry_end' || parsedRecord.status === 'compaction_end' || parsedRecord.status === 'summarization_retry_end')
+          setLiveStatus(null)
         else if (parsedRecord.status === 'title_changed' && typeof parsedRecord.name === 'string') {
           const name = parsedRecord.name
-          setSessionDetail((prev) => prev ? { ...prev, info: prev.info ? { ...prev.info, customTitle: name } : prev.info } : prev)
+          setSessionDetail((prev) => (prev ? { ...prev, info: prev.info ? { ...prev.info, customTitle: name } : prev.info } : prev))
         }
       }
       if (parsedRecord.type === 'stream_event' && typeof parsedRecord.parent_tool_use_id === 'string' && parsedRecord.parent_tool_use_id) {
@@ -1000,8 +1177,7 @@ export async function runSendComposerMessage(ctx: SendComposerMessageContext, dr
 
       // The rest of a sub-agent's frames belong to its own transcript. Its blocks count from zero
       // too, so they would otherwise be written into the main reply's rows.
-      if ((parsedRecord.type === 'stream_event' || parsedRecord.type === 'assistant' || parsedRecord.type === 'user')
-        && parsedRecord.parent_tool_use_id) return
+      if ((parsedRecord.type === 'stream_event' || parsedRecord.type === 'assistant' || parsedRecord.type === 'user') && parsedRecord.parent_tool_use_id) return
 
       const claudeToolUse = extractClaudeStreamToolUse(parsed)
       if (claudeToolUse) {
@@ -1014,19 +1190,23 @@ export async function runSendComposerMessage(ctx: SendComposerMessageContext, dr
           liveToolInputs.set(startIndex, createToolInputReader())
         }
         setLiveToolActivities((prev) => [...prev, { key: claudeToolUse.id, label: claudeToolUse.name, status: 'running' }])
-        setLiveTranscriptMessages((prev) => upsertThreadedMessage(prev, {
-          role: 'assistant',
-          uuid: `live-tool:${claudeToolUse.id}`,
-          timestamp: new Date().toISOString(),
-          sessionId: liveSession.sessionId,
-          providerInstanceId: targetSession.providerInstanceId,
-          provider: targetSession.provider ?? 'claude',
-          blocks: [{
-            type: 'tool_thread',
-            toolUse: claudeToolUse,
-            result: null,
-          }],
-        }))
+        setLiveTranscriptMessages((prev) =>
+          upsertThreadedMessage(prev, {
+            role: 'assistant',
+            uuid: `live-tool:${claudeToolUse.id}`,
+            timestamp: new Date().toISOString(),
+            sessionId: liveSession.sessionId,
+            providerInstanceId: targetSession.providerInstanceId,
+            provider: targetSession.provider ?? 'claude',
+            blocks: [
+              {
+                type: 'tool_thread',
+                toolUse: claudeToolUse,
+                result: null,
+              },
+            ],
+          }),
+        )
       }
 
       const toolInputDelta = extractClaudeStreamToolInputDelta(parsed)
@@ -1062,9 +1242,9 @@ export async function runSendComposerMessage(ctx: SendComposerMessageContext, dr
       const claudeToolResults = extractClaudeStreamToolResults(parsed)
       if (claudeToolResults.length > 0) {
         setLiveTranscriptMessages((prev) => claudeToolResults.reduce(applyLiveToolResult, prev))
-        setLiveToolActivities((prev) => prev.map((activity) => claudeToolResults.some((r) => r.tool_use_id === activity.key)
-          ? { ...activity, status: 'done' }
-          : activity))
+        setLiveToolActivities((prev) =>
+          prev.map((activity) => (claudeToolResults.some((r) => r.tool_use_id === activity.key) ? { ...activity, status: 'done' } : activity)),
+        )
       }
 
       if (targetSession.provider === 'codex') {
@@ -1077,16 +1257,19 @@ export async function runSendComposerMessage(ctx: SendComposerMessageContext, dr
         setLiveTranscriptMessages((prev) => appendCodexLiveToolOutput(prev, parsedRecord, liveSession))
       }
 
-      const codexCompletionItem = parsedRecord.type === 'codex_item_completed' && parsedRecord.item && typeof parsedRecord.item === 'object'
-        ? parsedRecord.item as Record<string, unknown>
-        : null
+      const codexCompletionItem =
+        parsedRecord.type === 'codex_item_completed' && parsedRecord.item && typeof parsedRecord.item === 'object'
+          ? (parsedRecord.item as Record<string, unknown>)
+          : null
       const codexCompletionIsText = codexCompletionItem?.type === 'agentMessage' || codexCompletionItem?.type === 'plan'
 
       if (targetSession.provider === 'claude' && trimmed.startsWith('/') && parsedRecord.type === 'assistant') {
         const synthetic = parsedRecord.message as { model?: unknown; id?: unknown; content?: unknown } | undefined
         if (synthetic?.model === '<synthetic>' && Array.isArray(synthetic.content)) {
           const stdout = synthetic.content
-            .map((block) => (block && typeof block === 'object' && (block as { type?: unknown }).type === 'text' ? String((block as { text?: unknown }).text ?? '') : ''))
+            .map((block) =>
+              block && typeof block === 'object' && (block as { type?: unknown }).type === 'text' ? String((block as { text?: unknown }).text ?? '') : '',
+            )
             .join('\n')
             .trim()
           if (stdout) {
@@ -1110,7 +1293,9 @@ export async function runSendComposerMessage(ctx: SendComposerMessageContext, dr
       }
       if (targetSession.provider === 'claude') {
         if (parsedRecord.type === 'assistant' && !parsedRecord.parent_tool_use_id) {
-          setLiveTranscriptMessages((prev) => bindClaudeLiveRows(prev, parsedRecord, sessionKey(liveSession), trimmed.startsWith('/') ? undefined : liveSession))
+          setLiveTranscriptMessages((prev) =>
+            bindClaudeLiveRows(prev, parsedRecord, sessionKey(liveSession), trimmed.startsWith('/') ? undefined : liveSession),
+          )
           // The block is finished. Block indexes start again with the next
           // model message, whose text must not continue this one.
           liveTextByRow.clear()
@@ -1197,7 +1382,10 @@ export async function runSendComposerMessage(ctx: SendComposerMessageContext, dr
         })
         const raced = await Promise.race([readPromise, stallPromise])
         if (stallTimer) clearTimeout(stallTimer)
-        if (raced === STREAM_STALL_SENTINEL) { streamStalled = true; break }
+        if (raced === STREAM_STALL_SENTINEL) {
+          streamStalled = true
+          break
+        }
         readResult = raced
       } else {
         readResult = await reader.read()
@@ -1227,12 +1415,15 @@ export async function runSendComposerMessage(ctx: SendComposerMessageContext, dr
 
     liveTextBatch.flush()
 
-    setSentHistory((prev) => [...prev, {
-      text: submission.visibleText.trim(),
-      attachments: sendAttachments,
-      promptParts: submission.promptParts,
-      sessionKey: targetKey,
-    }])
+    setSentHistory((prev) => [
+      ...prev,
+      {
+        text: submission.visibleText.trim(),
+        attachments: sendAttachments,
+        promptParts: submission.promptParts,
+        sessionKey: targetKey,
+      },
+    ])
     appendComposerSentHistory(submission.visibleText, targetKey)
     setHistoryIndex(-1)
     setDraftBeforeHistory({ text: '', attachments: [], promptParts: [] })
@@ -1274,18 +1465,13 @@ export async function runSendComposerMessage(ctx: SendComposerMessageContext, dr
     const elapsedMs = Date.now() - sendStartedAt
     if (elapsedMs >= notifyAfterMs()) {
       const firstLine = replyAccumulator.split('\n').find((line) => line.trim().length > 0) ?? ''
-      const preview = firstLine.length > NOTIFY_PREVIEW_CHARS
-        ? `${firstLine.slice(0, NOTIFY_PREVIEW_CHARS - 1)}…`
-        : firstLine || 'Reply ready'
+      const preview = firstLine.length > NOTIFY_PREVIEW_CHARS ? `${firstLine.slice(0, NOTIFY_PREVIEW_CHARS - 1)}…` : firstLine || 'Reply ready'
       // Native OSC FFI: off on Windows, and only when the terminal advertises
       // notification support (capabilities is null when unknown — try anyway).
       // BMP-sanitize the model-generated preview/title before the boundary.
       if (NATIVE_OSC_ENABLED && renderer.capabilities?.notifications !== false) {
         try {
-          renderer.triggerNotification(
-            toBmpSafe(preview),
-            toBmpSafe(`brumby · ${formatSessionTitle(targetSession)}`),
-          )
+          renderer.triggerNotification(toBmpSafe(preview), toBmpSafe(`brumby · ${formatSessionTitle(targetSession)}`))
         } catch {
           // terminal doesn't support OSC notifications — silently ignore
         }
@@ -1363,10 +1549,12 @@ export async function runSendComposerMessage(ctx: SendComposerMessageContext, dr
     let turnStillRunning = false
     if (!(err instanceof TransientAwareSendError)) {
       try {
-        turnStillRunning = (await listTuiRunningSessions()).some((entry) =>
-          entry.sessionId === targetSession.sessionId
-          && entry.provider === (targetSession.provider ?? 'claude'))
-      } catch { /* registry probe is best-effort */ }
+        turnStillRunning = (await listTuiRunningSessions()).some(
+          (entry) => entry.sessionId === targetSession.sessionId && entry.provider === (targetSession.provider ?? 'claude'),
+        )
+      } catch {
+        /* registry probe is best-effort */
+      }
     }
     if (turnStillRunning) {
       setComposerSendState('idle')
@@ -1396,9 +1584,12 @@ export async function runSendComposerMessage(ctx: SendComposerMessageContext, dr
     liveToolIndexesRef.current.clear()
     if (!isCurrentTarget()) {
       const key = sessionKey(targetSession)
-      const restored = restoreComposerDraftPayload({ text: readWorkspaceDraft(key), attachments: [] }, failedQueue, { text: failedDraft, attachments: sendAttachments })
+      const restored = restoreComposerDraftPayload({ text: readWorkspaceDraft(key), attachments: [] }, failedQueue, {
+        text: failedDraft,
+        attachments: sendAttachments,
+      })
       writeWorkspaceDraft(key, restored.text)
-      writeWorkspaceDraftParts(key, [...submission.promptParts, ...failedQueue.flatMap(entry => entry.promptParts), ...readWorkspaceDraftParts(key)])
+      writeWorkspaceDraftParts(key, [...submission.promptParts, ...failedQueue.flatMap((entry) => entry.promptParts), ...readWorkspaceDraftParts(key)])
       showNotice('error', `${formatSessionTitle(targetSession)}: ${errorMessage}`)
       return
     }
@@ -1410,11 +1601,7 @@ export async function runSendComposerMessage(ctx: SendComposerMessageContext, dr
       failedQueue,
       { text: failedDraft, attachments: sendAttachments },
     )
-    const restoredParts = [
-      ...submission.promptParts,
-      ...failedQueue.flatMap((entry) => entry.promptParts),
-      ...composerPromptPartsRef.current,
-    ]
+    const restoredParts = [...submission.promptParts, ...failedQueue.flatMap((entry) => entry.promptParts), ...composerPromptPartsRef.current]
     const restoredDraft = restoredPayload.text
     composerTextareaRef.current?.setText(restoredDraft)
     setComposerDraft(restoredDraft)
@@ -1455,7 +1642,9 @@ export async function runSendComposerMessage(ctx: SendComposerMessageContext, dr
       const next = selectComposerQueueTarget(queuedComposerSendsRef.current, targetKey)[0]
       if (next) {
         commitQueuedComposerSends(removeComposerQueueItem(queuedComposerSendsRef.current, next.id))
-        queueMicrotask(() => { void runSendComposerMessage(ctx, next.text, next.attachments, false, next.promptParts) })
+        queueMicrotask(() => {
+          void runSendComposerMessage(ctx, next.text, next.attachments, false, next.promptParts)
+        })
       }
     }
   }

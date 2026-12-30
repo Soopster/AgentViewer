@@ -3,7 +3,15 @@
 
 export type DetachAnchor = { left: number; top: number; width: number }
 
-type Measured = { x: number; y: number; width: number; height: number; border?: boolean | readonly string[]; getChildren?: () => Measured[]; findDescendantById?: (id: string) => unknown }
+type Measured = {
+  x: number
+  y: number
+  width: number
+  height: number
+  border?: boolean | readonly string[]
+  getChildren?: () => Measured[]
+  findDescendantById?: (id: string) => unknown
+}
 
 /** The popover's own button id (`PopoverDetachButton`); a view that drew one needs no second. */
 export const DETACH_BUTTON_ID = 'popover-detach'
@@ -13,7 +21,7 @@ export const AUTO_DETACH_BUTTON_ID = 'popover-detach-auto'
 const DETACH_SEARCH_DEPTH = 5
 function hasDetachButton(node: Measured, depth: number): boolean {
   if ((node as { id?: string }).id === DETACH_BUTTON_ID) return true
-  return depth > 0 && (node.getChildren?.() ?? []).some(child => hasDetachButton(child, depth - 1))
+  return depth > 0 && (node.getChildren?.() ?? []).some((child) => hasDetachButton(child, depth - 1))
 }
 
 /**

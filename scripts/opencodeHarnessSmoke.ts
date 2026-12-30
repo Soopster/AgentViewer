@@ -1,16 +1,8 @@
 import assert from 'node:assert/strict'
 import type { Event as OpenCodeEvent } from '@opencode-ai/sdk'
-import {
-  enqueueOpenCodeHarnessEvent,
-  normalizeOpenCodeHarnessEvent,
-  type OpenCodeHarnessQueuedEvent,
-} from '../lib/opencodeHarness'
+import { enqueueOpenCodeHarnessEvent, normalizeOpenCodeHarnessEvent, type OpenCodeHarnessQueuedEvent } from '../lib/opencodeHarness'
 import { openCodeMessagesSignature } from '../lib/opencodeMapper'
-import {
-  isOpenCodeAssistantStreamEnvelope,
-  openCodeStreamEnvelope,
-  type OpenCodeMessageRole,
-} from '../lib/opencodeStreamEvents'
+import { isOpenCodeAssistantStreamEnvelope, openCodeStreamEnvelope, type OpenCodeMessageRole } from '../lib/opencodeStreamEvents'
 
 function partUpdated(text: string, partID = 'part'): OpenCodeEvent {
   return {
@@ -27,11 +19,7 @@ function partUpdated(text: string, partID = 'part'): OpenCodeEvent {
   } as OpenCodeEvent
 }
 
-function enqueue(
-  queue: OpenCodeHarnessQueuedEvent[],
-  event: OpenCodeEvent,
-  directory = '/repo',
-): void {
+function enqueue(queue: OpenCodeHarnessQueuedEvent[], event: OpenCodeEvent, directory = '/repo'): void {
   enqueueOpenCodeHarnessEvent(queue, event, directory)
 }
 
@@ -50,43 +38,55 @@ function partDelta(delta: string, field = 'text'): OpenCodeEvent {
 
 {
   const roles = new Map<string, OpenCodeMessageRole>()
-  openCodeStreamEnvelope({
-    type: 'message.updated',
-    properties: {
-      info: { id: 'user-message', sessionID: 'session', role: 'user' },
-    },
-  } as OpenCodeEvent, roles)
-  const userPart = openCodeStreamEnvelope({
-    type: 'message.part.updated',
-    properties: {
-      part: {
-        id: 'user-part',
-        sessionID: 'session',
-        messageID: 'user-message',
-        type: 'text',
-        text: 'Any commits outstanding?',
+  openCodeStreamEnvelope(
+    {
+      type: 'message.updated',
+      properties: {
+        info: { id: 'user-message', sessionID: 'session', role: 'user' },
       },
-    },
-  } as OpenCodeEvent, roles)
+    } as OpenCodeEvent,
+    roles,
+  )
+  const userPart = openCodeStreamEnvelope(
+    {
+      type: 'message.part.updated',
+      properties: {
+        part: {
+          id: 'user-part',
+          sessionID: 'session',
+          messageID: 'user-message',
+          type: 'text',
+          text: 'Any commits outstanding?',
+        },
+      },
+    } as OpenCodeEvent,
+    roles,
+  )
   assert.equal(userPart.messageRole, 'user')
   assert.equal(isOpenCodeAssistantStreamEnvelope(userPart), false, 'submitted user text must not become live assistant output')
 
-  openCodeStreamEnvelope({
-    type: 'message.updated',
-    properties: {
-      info: { id: 'assistant-message', sessionID: 'session', role: 'assistant' },
-    },
-  } as OpenCodeEvent, roles)
-  const assistantDelta = openCodeStreamEnvelope({
-    type: 'message.part.delta',
-    properties: {
-      sessionID: 'session',
-      messageID: 'assistant-message',
-      partID: 'assistant-part',
-      field: 'text',
-      delta: 'No outstanding commits.',
-    },
-  } as unknown as OpenCodeEvent, roles)
+  openCodeStreamEnvelope(
+    {
+      type: 'message.updated',
+      properties: {
+        info: { id: 'assistant-message', sessionID: 'session', role: 'assistant' },
+      },
+    } as OpenCodeEvent,
+    roles,
+  )
+  const assistantDelta = openCodeStreamEnvelope(
+    {
+      type: 'message.part.delta',
+      properties: {
+        sessionID: 'session',
+        messageID: 'assistant-message',
+        partID: 'assistant-part',
+        field: 'text',
+        delta: 'No outstanding commits.',
+      },
+    } as unknown as OpenCodeEvent,
+    roles,
+  )
   assert.equal(assistantDelta.messageRole, 'assistant')
   assert.equal(isOpenCodeAssistantStreamEnvelope(assistantDelta), true)
 }
@@ -135,12 +135,7 @@ function partDelta(delta: string, field = 'text'): OpenCodeEvent {
   enqueue(queue, partUpdated('ab'))
   assert.equal(queue.length, 1, 'adjacent cumulative part snapshots should coalesce')
   const event = queue[0]?.event
-  assert.equal(
-    event?.type === 'message.part.updated' && event.properties.part.type === 'text'
-      ? event.properties.part.text
-      : undefined,
-    'ab',
-  )
+  assert.equal(event?.type === 'message.part.updated' && event.properties.part.type === 'text' ? event.properties.part.text : undefined, 'ab')
 }
 
 {
@@ -164,30 +159,34 @@ function partDelta(delta: string, field = 'text'): OpenCodeEvent {
 }
 
 {
-  const message = (text: string, status: 'running' | 'completed') => [{
-    info: {
-      id: 'message',
-      sessionID: 'session',
-      role: 'assistant',
-      time: { created: 1 },
-      parentID: 'parent',
-      modelID: 'model',
-      providerID: 'provider',
-      mode: 'build',
-      agent: 'build',
-      path: { cwd: '/repo', root: '/repo' },
-      cost: 0,
-      tokens: { input: 0, output: 0, reasoning: 0, cache: { read: 0, write: 0 } },
+  const message = (text: string, status: 'running' | 'completed') => [
+    {
+      info: {
+        id: 'message',
+        sessionID: 'session',
+        role: 'assistant',
+        time: { created: 1 },
+        parentID: 'parent',
+        modelID: 'model',
+        providerID: 'provider',
+        mode: 'build',
+        agent: 'build',
+        path: { cwd: '/repo', root: '/repo' },
+        cost: 0,
+        tokens: { input: 0, output: 0, reasoning: 0, cache: { read: 0, write: 0 } },
+      },
+      parts: [
+        {
+          id: 'part',
+          sessionID: 'session',
+          messageID: 'message',
+          type: 'text',
+          text,
+          ...(status === 'completed' ? { time: { start: 1, end: 2 } } : {}),
+        },
+      ],
     },
-    parts: [{
-      id: 'part',
-      sessionID: 'session',
-      messageID: 'message',
-      type: 'text',
-      text,
-      ...(status === 'completed' ? { time: { start: 1, end: 2 } } : {}),
-    }],
-  }]
+  ]
   const partial = message('hello', 'running')
   const complete = message('hello world', 'completed')
   assert.notEqual(

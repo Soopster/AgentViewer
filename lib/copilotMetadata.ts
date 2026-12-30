@@ -57,9 +57,7 @@ export async function getCopilotStoredMetadata(sessionId: string): Promise<{ tit
   return entryOrNull(store[sessionId])
 }
 
-export async function getCopilotStoredMetadataForSessions(
-  sessionIds: string[],
-): Promise<Record<string, { title: string | null; tag: string | null }>> {
+export async function getCopilotStoredMetadataForSessions(sessionIds: string[]): Promise<Record<string, { title: string | null; tag: string | null }>> {
   const store = await loadMetadataStore()
   const result: Record<string, { title: string | null; tag: string | null }> = {}
   for (const sessionId of sessionIds) {

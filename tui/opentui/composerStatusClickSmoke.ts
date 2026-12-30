@@ -20,7 +20,11 @@ const row = [
   { text: 'main', fg: 'x', action: 'git' as const },
   { text: '  ~1', fg: 'x', action: 'git' as const },
 ]
-const at = (needle: string) => row.map(s => s.text).join('').indexOf(needle)
+const at = (needle: string) =>
+  row
+    .map((s) => s.text)
+    .join('')
+    .indexOf(needle)
 assert.equal(inlineSegmentActionAt(row, 200, at('1 line')), undefined)
 assert.equal(inlineSegmentActionAt(row, 200, at('model:gpt') + 2), 'model')
 assert.equal(inlineSegmentActionAt(row, 200, at('effort:') + 1), 'model')

@@ -19,19 +19,32 @@ const sessions = [session('a', 'Alpha task'), session('b', 'Bravo task'), sessio
 const clicked: string[] = []
 const setup = await testRender(
   <PinnedTabRow
-    sessions={sessions} selectedKey="claude:b" running={new Set(['claude:c'])} theme={DARK_THEME} width={60}
-    onSelect={(s) => clicked.push(s.sessionId)} onMenu={() => {}} onMove={() => {}} onRelease={() => {}}
+    sessions={sessions}
+    selectedKey="claude:b"
+    running={new Set(['claude:c'])}
+    theme={DARK_THEME}
+    width={60}
+    onSelect={(s) => clicked.push(s.sessionId)}
+    onMenu={() => {}}
+    onMove={() => {}}
+    onRelease={() => {}}
     onPress={(_s, _e, click) => click()}
   />,
   { width: 62, height: 2 },
 )
-for (let i = 0; i < 10; i++) await act(async () => { await setup.flush(); await new Promise((resolve) => setTimeout(resolve, 20)) })
+for (let i = 0; i < 10; i++)
+  await act(async () => {
+    await setup.flush()
+    await new Promise((resolve) => setTimeout(resolve, 20))
+  })
 const row = setup.captureCharFrame().split('\n')[0]!
 assert.match(row, /◆ Alpha task/)
 assert.match(row, /◆ Bravo task/)
 assert.match(row, /◆ ● Charlie task/, 'a running pinned tab is marked')
 assert.ok(!row.includes('×'), 'no close button on a pinned chip')
-await act(async () => { await setup.mockMouse.click(row.indexOf('Bravo') + 1, 0) })
+await act(async () => {
+  await setup.mockMouse.click(row.indexOf('Bravo') + 1, 0)
+})
 assert.deepEqual(clicked, ['b'], 'a click selects that chip')
 setup.renderer.destroy()
 console.log('Pinned tab row smoke passed (layout, chips, running mark, no ×, click)')

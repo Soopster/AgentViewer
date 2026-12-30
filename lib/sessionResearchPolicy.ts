@@ -9,7 +9,9 @@ const sessions = new Set<string>()
 export function registerResearchSession(target: SessionIdentity): () => void {
   const key = sessionIdentityKey(target)
   sessions.add(key)
-  return () => { sessions.delete(key) }
+  return () => {
+    sessions.delete(key)
+  }
 }
 export function isResearchSession(target: SessionIdentity): boolean {
   return sessions.has(sessionIdentityKey(target))

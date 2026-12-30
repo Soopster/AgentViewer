@@ -7,7 +7,24 @@
 // JSON on stdout; a failure is JSON on stderr with exit 1, a usage error exits 2,
 // and a `wait` that timed out exits 3 (the same codes as `coord`).
 
-export const SESSION_CLI_VERBS = ['list', 'get', 'read', 'prompt', 'wait', 'interrupt', 'report', 'explain', 'search', 'tool-calls', 'usage', 'compactions', 'commits', 'watch', 'label', 'parent']
+export const SESSION_CLI_VERBS = [
+  'list',
+  'get',
+  'read',
+  'prompt',
+  'wait',
+  'interrupt',
+  'report',
+  'explain',
+  'search',
+  'tool-calls',
+  'usage',
+  'compactions',
+  'commits',
+  'watch',
+  'label',
+  'parent',
+]
 
 const WAIT_STATES = ['working', 'blocked', 'idle']
 const POLL_MS = 1000
@@ -63,12 +80,21 @@ export function parseSessionCliArgs(argv, booleans = new Set(['wait', 'compact',
   const flags = {}
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index]
-    if (!arg.startsWith('--') || arg === '--') { positionals.push(arg); continue }
+    if (!arg.startsWith('--') || arg === '--') {
+      positionals.push(arg)
+      continue
+    }
     const equals = arg.indexOf('=')
     const key = (equals > 0 ? arg.slice(2, equals) : arg.slice(2)).replace(/-/g, '_')
-    if (equals > 0) { flags[key] = arg.slice(equals + 1); continue }
+    if (equals > 0) {
+      flags[key] = arg.slice(equals + 1)
+      continue
+    }
     const next = argv[index + 1]
-    if (booleans.has(key) || next === undefined || next.startsWith('--')) { flags[key] = true; continue }
+    if (booleans.has(key) || next === undefined || next.startsWith('--')) {
+      flags[key] = true
+      continue
+    }
     flags[key] = next
     index += 1
   }
@@ -77,10 +103,7 @@ export function parseSessionCliArgs(argv, booleans = new Set(['wait', 'compact',
 
 /** working while a turn runs, blocked while it waits on the user, otherwise idle. */
 export function classifySessionState(running) {
-  const blockedOn = [
-    ...(running?.pendingPermissions ?? []).map(() => 'permission'),
-    ...(running?.pendingPrompts ?? []).map(() => 'question'),
-  ]
+  const blockedOn = [...(running?.pendingPermissions ?? []).map(() => 'permission'), ...(running?.pendingPrompts ?? []).map(() => 'question')]
   if (blockedOn.length > 0) return { state: 'blocked', waitingOn: blockedOn }
   return { state: running?.running ? 'working' : 'idle', waitingOn: [] }
 }
@@ -134,7 +157,7 @@ async function waitForState(base, id, until, timeoutMs, flags) {
     const state = await readState(base, id, flags)
     if (state.state === until) return { reached: true, ...state }
     if (Date.now() >= deadline) return { reached: false, ...state }
-    await new Promise(resolve => setTimeout(resolve, POLL_MS))
+    await new Promise((resolve) => setTimeout(resolve, POLL_MS))
   }
 }
 
@@ -142,7 +165,10 @@ async function runPrompt(base, id, text, flags) {
   const body = JSON.stringify({ message: text, ...(typeof flags.provider === 'string' ? { provider: flags.provider } : {}) })
   const controller = new AbortController()
   const response = await request(base, `/api/sessions/${encodeURIComponent(id)}/messages`, {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body, signal: controller.signal,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body,
+    signal: controller.signal,
   })
   if (!flags.wait) {
     // The turn runs server-side and survives this client going away.
@@ -201,10 +227,13 @@ export function usageOf(messages) {
 export function compactionsOf(messages) {
   return messages.flatMap((message) => {
     const content = message.message?.content
-    const text = typeof content === 'string' ? content : Array.isArray(content) ? content.map((block) => block?.text ?? '').join('') : message.message?.text ?? ''
-    const found = message.message?.subtype === 'compact_boundary' || message.uuid?.endsWith('-compaction')
-      || (message.type === 'user' && text.startsWith('This session is being continued from a previous conversation'))
-      || /^Context compaction( completed\.)?$/.test(text.trim())
+    const text =
+      typeof content === 'string' ? content : Array.isArray(content) ? content.map((block) => block?.text ?? '').join('') : (message.message?.text ?? '')
+    const found =
+      message.message?.subtype === 'compact_boundary' ||
+      message.uuid?.endsWith('-compaction') ||
+      (message.type === 'user' && text.startsWith('This session is being continued from a previous conversation')) ||
+      /^Context compaction( completed\.)?$/.test(text.trim())
     return found ? [{ messageUuid: message.uuid, timestamp: message.timestamp ?? null, summary: text }] : []
   })
 }
@@ -213,8 +242,17 @@ export function compactionsOf(messages) {
 export function commitsOf(cwd, id, messages) {
   const times = messages.map((message) => Date.parse(message.timestamp ?? '')).filter(Number.isFinite)
   const log = (...filters) => {
-    const out = execFileSync('git', ['-C', cwd, 'log', '--all', '--format=%H%x00%cI%x00%an%x00%s', ...filters], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
-    return out.split('\n').filter(Boolean).map((line) => { const [hash, date, author, subject] = line.split('\0'); return { hash, date, author, subject } })
+    const out = execFileSync('git', ['-C', cwd, 'log', '--all', '--format=%H%x00%cI%x00%an%x00%s', ...filters], {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+    })
+    return out
+      .split('\n')
+      .filter(Boolean)
+      .map((line) => {
+        const [hash, date, author, subject] = line.split('\0')
+        return { hash, date, author, subject }
+      })
   }
   const stamped = log('--fixed-strings', `--grep=:${id}`, '--grep=Agent-Session:', '--all-match').map((commit) => ({ ...commit, evidence: 'trailer' }))
   const during = times.length ? log(`--since=${new Date(Math.min(...times)).toISOString()}`, `--until=${new Date(Math.max(...times)).toISOString()}`) : []
@@ -230,7 +268,10 @@ async function allMessages(base, id, query) {
 export async function runSessionCli(argv) {
   const { positionals, flags } = parseSessionCliArgs(argv)
   const [verb, ...rest] = positionals
-  if (!verb || flags.help || flags.h) { console.log(USAGE); return 0 }
+  if (!verb || flags.help || flags.h) {
+    console.log(USAGE)
+    return 0
+  }
   if (!SESSION_CLI_VERBS.includes(verb)) throw new UsageError(`Unknown session verb: ${verb}`)
   const base = normalizeUrl(String(flags.attach ?? process.env.BRUMBY_ATTACH ?? '3000'))
   const query = providerQuery(flags)
@@ -254,12 +295,20 @@ export async function runSessionCli(argv) {
     else result = { sessionId: id, ...labelSession(id, flags.clear ? [] : labels, { remove, replace: Boolean(flags.clear || flags.replace) }) }
   } else if (verb === 'parent') {
     const id = sessionId(rest[0])
-    result = { sessionId: id, ...(rest[1] || flags.clear ? setParent(id, flags.clear ? null : rest[1]) : readAnnotations()[id] ?? { labels: [], parent: null }) }
+    result = {
+      sessionId: id,
+      ...(rest[1] || flags.clear ? setParent(id, flags.clear ? null : rest[1]) : (readAnnotations()[id] ?? { labels: [], parent: null })),
+    }
   } else if (verb === 'search') {
     const text = rest.join(' ').trim()
     if (!text) throw new UsageError('search needs the text to look for.')
     const params = new URLSearchParams({ q: text, limit: String(numberFlag(flags, 'limit', 25)) })
-    for (const [flag, name] of [['provider', 'provider'], ['tool', 'toolName'], ['role', 'role']]) if (typeof flags[flag] === 'string') params.set(name, flags[flag])
+    for (const [flag, name] of [
+      ['provider', 'provider'],
+      ['tool', 'toolName'],
+      ['role', 'role'],
+    ])
+      if (typeof flags[flag] === 'string') params.set(name, flags[flag])
     result = await json(base, `/api/session-index/search?${params}`)
   } else if (verb === 'compactions') {
     const id = sessionId(rest[0])
@@ -290,7 +339,7 @@ export async function runSessionCli(argv) {
     result = verb === 'usage' ? { sessionId: id, models: usageOf(messages) } : { sessionId: id, toolCalls: toolCallsOf(messages) }
   } else if (verb === 'get') {
     const id = sessionId(rest[0])
-    result = { ...await readState(base, id, flags), ...readAnnotations()[id] }
+    result = { ...(await readState(base, id, flags)), ...readAnnotations()[id] }
   } else if (verb === 'read') {
     const id = sessionId(rest[0])
     const tail = numberFlag(flags, 'tail', 20)
@@ -311,9 +360,12 @@ export async function runSessionCli(argv) {
     if (typeof flags.source !== 'string') throw new UsageError('--source <name> is required.')
     const session = typeof flags.session === 'string' ? sessionId(flags.session) : null
     result = await json(base, '/api/sessions/reports', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        source: flags.source, state: flags.state, sessionId: session,
+        source: flags.source,
+        state: flags.state,
+        sessionId: session,
         ...(flags.seq !== undefined ? { seq: numberFlag(flags, 'seq', 0) } : {}),
         ...(flags.ttl !== undefined ? { ttlMs: numberFlag(flags, 'ttl', 0) } : {}),
       }),
@@ -329,12 +381,15 @@ export async function runSessionCli(argv) {
       result = { agent: manifest.id, ...explainScreen(manifest, screen) }
     } else {
       const found = classifyAnyAgent(screen)
-      result = found ? { agent: found.agent, ...explainScreen(findAgentManifest(found.agent), screen) } : { agent: null, winner: { state: 'unknown', ruleId: null }, matched: [] }
+      result = found
+        ? { agent: found.agent, ...explainScreen(findAgentManifest(found.agent), screen) }
+        : { agent: null, winner: { state: 'unknown', ruleId: null }, matched: [] }
     }
   } else {
     const id = sessionId(rest[0])
     result = await json(base, `/api/sessions/${encodeURIComponent(id)}/interrupt`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(typeof flags.provider === 'string' ? { provider: flags.provider } : {}),
     })
   }
@@ -346,7 +401,9 @@ export async function runSessionCli(argv) {
 
 if (import.meta.url === `file://${process.argv[1]}`) {
   runSessionCli(process.argv.slice(2)).then(
-    (code) => { process.exitCode = code },
+    (code) => {
+      process.exitCode = code
+    },
     (error) => {
       const usage = error instanceof UsageError
       console.error(usage ? `${error.message}\n\n${USAGE}` : JSON.stringify({ error: error instanceof Error ? error.message : String(error) }))

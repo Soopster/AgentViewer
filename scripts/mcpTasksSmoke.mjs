@@ -13,7 +13,9 @@ const daemon = createServer(async (request, response) => {
   const body = await new Promise((resolve) => {
     let value = ''
     request.setEncoding('utf8')
-    request.on('data', (chunk) => { value += chunk })
+    request.on('data', (chunk) => {
+      value += chunk
+    })
     request.on('end', () => resolve(value ? JSON.parse(value) : null))
   })
   response.setHeader('Content-Type', 'application/json')
@@ -38,24 +40,32 @@ const daemon = createServer(async (request, response) => {
   const snapshot = {
     run: { id: 'run-tasks', prompt: 'durable run', status: runStatus, maxAgents: 2, leadAgentId: participant.agentId },
     agents: [participant],
-    tasks: planAwaitingReview ? [{
-      id: 'plan-task',
-      runId: 'run-tasks',
-      title: 'Implement durable workflow',
-      prompt: 'Ship the task adapter',
-      status: 'planned',
-      targetRole: 'teammate',
-      paths: [],
-      blockedBy: [],
-    }] : [],
+    tasks: planAwaitingReview
+      ? [
+          {
+            id: 'plan-task',
+            runId: 'run-tasks',
+            title: 'Implement durable workflow',
+            prompt: 'Ship the task adapter',
+            status: 'planned',
+            targetRole: 'teammate',
+            paths: [],
+            blockedBy: [],
+          },
+        ]
+      : [],
     locks: [],
     messages: [],
-    events: planAwaitingReview ? [{
-      type: 'task.planned',
-      taskId: 'plan-task',
-      summary: 'Persist before returning the task handle',
-      detail: 'Resume the runner after a bridge restart.',
-    }] : [],
+    events: planAwaitingReview
+      ? [
+          {
+            type: 'task.planned',
+            taskId: 'plan-task',
+            summary: 'Persist before returning the task handle',
+            detail: 'Resume the runner after a bridge restart.',
+          },
+        ]
+      : [],
   }
   const actionable = {
     runStatus,
@@ -78,15 +88,17 @@ const daemon = createServer(async (request, response) => {
   }
   if (body?.action === 'wait') {
     await new Promise((resolve) => setTimeout(resolve, body.cursor === 'cancel-test' ? 2_000 : 100))
-    response.end(JSON.stringify({
-      changed: true,
-      timedOut: false,
-      cursor: 'task-event-1',
-      snapshot,
-      inbox: { messages: [], nextCursor: null },
-      events: [],
-      actionable,
-    }))
+    response.end(
+      JSON.stringify({
+        changed: true,
+        timedOut: false,
+        cursor: 'task-event-1',
+        snapshot,
+        inbox: { messages: [], nextCursor: null },
+        events: [],
+        actionable,
+      }),
+    )
     return
   }
   if (body?.action === 'review_plan') {
@@ -189,21 +201,27 @@ try {
 
   const progressToken = 'coord-wait-progress'
   const progressStart = client.notifications.length
-  const blockingWait = await client.request('tools/call', {
-    name: 'coord_wait',
-    arguments: { cursor: 'progress-test', timeout_ms: 1_000 },
-  }, { extensions: {} }, { progressToken })
+  const blockingWait = await client.request(
+    'tools/call',
+    {
+      name: 'coord_wait',
+      arguments: { cursor: 'progress-test', timeout_ms: 1_000 },
+    },
+    { extensions: {} },
+    { progressToken },
+  )
   if (blockingWait.result?.resultType !== 'complete') {
     throw new Error('A client without Tasks support did not receive the blocking coord_wait result')
   }
-  const progress = client.notifications.slice(progressStart).filter((message) => (
-    message.method === 'notifications/progress'
-    && message.params?.progressToken === progressToken
-  ))
-  if (progress.length < 2
-    || progress[0].params.progress !== 0
-    || progress.at(-1).params.progress !== 1_000
-    || progress.some((entry, index) => index > 0 && entry.params.progress <= progress[index - 1].params.progress)) {
+  const progress = client.notifications
+    .slice(progressStart)
+    .filter((message) => message.method === 'notifications/progress' && message.params?.progressToken === progressToken)
+  if (
+    progress.length < 2 ||
+    progress[0].params.progress !== 0 ||
+    progress.at(-1).params.progress !== 1_000 ||
+    progress.some((entry, index) => index > 0 && entry.params.progress <= progress[index - 1].params.progress)
+  ) {
     throw new Error(`Blocking coord_wait did not emit monotonic requested progress: ${JSON.stringify(progress)}`)
   }
 

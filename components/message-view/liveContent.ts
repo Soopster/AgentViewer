@@ -45,17 +45,24 @@ export function readLiveContent({ sessions, ownerKey }: Pick<LiveRowSource, 'ses
 }
 
 /** The turn's last row while nothing is being written: the current thought, or what the turn is waiting for. */
-export function liveAssistantBlocks(content: LiveContent, source: Pick<LiveRowSource, 'showReasoning' | 'activeToolCount' | 'sending'>): ThreadedMessage['blocks'] {
+export function liveAssistantBlocks(
+  content: LiveContent,
+  source: Pick<LiveRowSource, 'showReasoning' | 'activeToolCount' | 'sending'>,
+): ThreadedMessage['blocks'] {
   const reasoning = content.reasoning.trim()
   const tokens = content.tokens > 0 ? formatLiveThinkingTokens(content.tokens) : null
   return [
     ...(source.showReasoning && reasoning ? [{ type: 'thinking' as const, thinking: reasoning }] : []),
     {
       type: 'text' as const,
-      text: source.activeToolCount > 0 ? `Using ${source.activeToolCount} tool${source.activeToolCount === 1 ? '' : 's'}…`
-          : reasoning ? `Thinking…${tokens ? ` (~${tokens} tokens)` : ''}`
-          : source.sending ? `Working…${tokens ? ` (~${tokens} thinking tokens)` : ''}`
-          : 'Waiting for saved response…',
+      text:
+        source.activeToolCount > 0
+          ? `Using ${source.activeToolCount} tool${source.activeToolCount === 1 ? '' : 's'}…`
+          : reasoning
+            ? `Thinking…${tokens ? ` (~${tokens} tokens)` : ''}`
+            : source.sending
+              ? `Working…${tokens ? ` (~${tokens} thinking tokens)` : ''}`
+              : 'Waiting for saved response…',
     },
   ]
 }
@@ -74,8 +81,10 @@ export function useLiveRow(row: TimelineRow): TimelineRow {
     let drawn = status ? row : { ...row, message: revealedMessage(row.message, live.reveal) }
     return {
       subscribe: (listener: () => void) => {
-        const stops = (status ? LIVE_FIELDS : REPLY_FIELDS).map(name => live.sessions.subscribe(live.ownerKey, name, listener))
-        return () => { for (const stop of stops) stop() }
+        const stops = (status ? LIVE_FIELDS : REPLY_FIELDS).map((name) => live.sessions.subscribe(live.ownerKey, name, listener))
+        return () => {
+          for (const stop of stops) stop()
+        }
       },
       read: () => {
         if (status) {
@@ -83,15 +92,15 @@ export function useLiveRow(row: TimelineRow): TimelineRow {
           const before = last as LiveContent | undefined
           if (before && before.reasoning === next.reasoning && before.tokens === next.tokens) return drawn
           last = next
-          return drawn = { ...row, message: { ...row.message, blocks: liveAssistantBlocks(next, live) } }
+          return (drawn = { ...row, message: { ...row.message, blocks: liveAssistantBlocks(next, live) } })
         }
         const reply = live.sessions.get<ThreadedMessage | null>(live.ownerKey, 'liveReply', null)
         if (!reply || reply === last || reply.uuid !== row.message.uuid || !isLonger(reply, row.message)) return drawn
         last = reply
-        const message = revealedMessage(live.showTools ? reply : stripToolCallBlocks([reply])[0] ?? row.message, live.reveal)
+        const message = revealedMessage(live.showTools ? reply : (stripToolCallBlocks([reply])[0] ?? row.message), live.reveal)
         // Held text arriving draws nothing.
         if (live.reveal !== 'live' && written(message) === written(drawn.message) && message.blocks.length === drawn.message.blocks.length) return drawn
-        return drawn = { ...row, message }
+        return (drawn = { ...row, message })
       },
     }
   }, [live, row])
@@ -110,7 +119,7 @@ export function useLiveSubagentText(toolUseId: string): string {
   const source = useContext(LiveSubagentSourceContext)
   const read = () => source?.sessions.get<Record<string, string>>(source.ownerKey, 'liveSubagentText', {})[toolUseId] ?? ''
   const subscribe = useMemo(
-    () => source ? (listener: () => void) => source.sessions.subscribe(source.ownerKey, 'liveSubagentText', listener) : subscribeNothing,
+    () => (source ? (listener: () => void) => source.sessions.subscribe(source.ownerKey, 'liveSubagentText', listener) : subscribeNothing),
     [source],
   )
   return useSyncExternalStore(subscribe, read, read)

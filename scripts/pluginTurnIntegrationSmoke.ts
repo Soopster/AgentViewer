@@ -21,23 +21,40 @@ const checkpointModule = await import('../lib/checkpoints')
 const inboxModule = await import('../lib/sessionInbox')
 mock.module('../lib/extensions/providers/registry', () => ({
   ...providerRegistry,
-  getProviderRuntime: async () => ({ streamTurn: async (request: { body: Record<string, unknown> }) => {
-    submissions++
-    received = request.body
-    if (received.turnRequestId === 'replay') return new Response('event: turn-accepted\ndata: {}\n\n', { headers: { 'Content-Type': 'text/event-stream' } })
-    return new Response('submitted')
-  } }),
+  getProviderRuntime: async () => ({
+    streamTurn: async (request: { body: Record<string, unknown> }) => {
+      submissions++
+      received = request.body
+      if (received.turnRequestId === 'replay') return new Response('event: turn-accepted\ndata: {}\n\n', { headers: { 'Content-Type': 'text/event-stream' } })
+      return new Response('submitted')
+    },
+  }),
 }))
-mock.module('../lib/checkpoints', () => ({ ...checkpointModule, createTurnCheckpoint: async () => { checkpoints++; return null } }))
-mock.module('../lib/sessionInbox', () => ({ ...inboxModule, updateSessionInboxState: async () => { reopens++ } }))
+mock.module('../lib/checkpoints', () => ({
+  ...checkpointModule,
+  createTurnCheckpoint: async () => {
+    checkpoints++
+    return null
+  },
+}))
+mock.module('../lib/sessionInbox', () => ({
+  ...inboxModule,
+  updateSessionInboxState: async () => {
+    reopens++
+  },
+}))
 // The fixture session exists nowhere: a plugin hook asking for its info (project memory looks up a
 // turn's cwd) would otherwise start a real Codex app-server, which then held this process open.
 const readsModule = await import('../lib/sessionReads')
 mock.module('../lib/sessionReads', () => ({ ...readsModule, readViewSessionInfo: async () => null }))
 const { streamViewSessionTurn } = await import('../lib/sessionBackend')
-const send = (body: Record<string, unknown>, signal = new AbortController().signal) => streamViewSessionTurn({
-  provider: 'codex', sessionId: 'fixture', body, signal,
-})
+const send = (body: Record<string, unknown>, signal = new AbortController().signal) =>
+  streamViewSessionTurn({
+    provider: 'codex',
+    sessionId: 'fixture',
+    body,
+    signal,
+  })
 try {
   writePluginSettingsFile({ version: 1, disabled: [] })
   const attachment = createContextAttachment('terminal', 'Build log', 'all good')

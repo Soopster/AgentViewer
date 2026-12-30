@@ -6,8 +6,13 @@ import type { Renderable } from '@opentui/core'
 import { act, testRender } from './testRender'
 import { KeptWindows, KEEP_WINDOW_BYTES } from './KeptWindows'
 
-const fail = (message: string): never => { console.error(message); process.exit(1) }
-const check = (condition: unknown, message: string) => { if (!condition) fail(message) }
+const fail = (message: string): never => {
+  console.error(message)
+  process.exit(1)
+}
+const check = (condition: unknown, message: string) => {
+  if (!condition) fail(message)
+}
 
 const running = new Set<string>()
 const bytes = new Map<string, number>()
@@ -19,23 +24,63 @@ type Shown = { keys: string[]; scope: string; zoomed?: string }
 let show: (shown: Shown) => void = () => {}
 
 function Transcript({ id }: { id: string }) {
-  useEffect(() => { running.add(id); return () => { running.delete(id) } }, [id])
-  return <box id="transcript" flexDirection="column"><text>{`session ${id}`}</text><input id={`field-${id}`} width={20} /></box>
+  useEffect(() => {
+    running.add(id)
+    return () => {
+      running.delete(id)
+    }
+  }, [id])
+  return (
+    <box id="transcript" flexDirection="column">
+      <text>{`session ${id}`}</text>
+      <input id={`field-${id}`} width={20} />
+    </box>
+  )
 }
 function Host() {
   const [{ keys, scope, zoomed }, setShown] = useState<Shown>({ keys: ['a'], scope: 'one' })
   show = setShown
-  return <box id="area" width={60} height={12}>
-    <KeptWindows scope={scope} limit={3} keepMs={KEEP_MS} bytesOf={(key) => bytes.get(key) ?? 0} returnable={(key) => !closed.has(key)} windows={keys.map((key, index) => ({
-      key, keep: !busy.has(key), hold: () => { held.add(key); return () => { held.delete(key) } }, element: <window-slot id={`slot-${key}`} position="absolute" top={index * 3} left={0} width={40} height={3}
-        placed={!zoomed || zoomed === key}><Transcript id={key} /></window-slot>,
-    }))} />
-  </box>
+  return (
+    <box id="area" width={60} height={12}>
+      <KeptWindows
+        scope={scope}
+        limit={3}
+        keepMs={KEEP_MS}
+        bytesOf={(key) => bytes.get(key) ?? 0}
+        returnable={(key) => !closed.has(key)}
+        windows={keys.map((key, index) => ({
+          key,
+          keep: !busy.has(key),
+          hold: () => {
+            held.add(key)
+            return () => {
+              held.delete(key)
+            }
+          },
+          element: (
+            <window-slot id={`slot-${key}`} position="absolute" top={index * 3} left={0} width={40} height={3} placed={!zoomed || zoomed === key}>
+              <Transcript id={key} />
+            </window-slot>
+          ),
+        }))}
+      />
+    </box>
+  )
 }
 
 const setup = await testRender(<Host />, { width: 60, height: 12 })
-const settle = async (ms = 20) => { await act(async () => { await setup.flush(); await new Promise((resolve) => setTimeout(resolve, ms)) }) }
-const go = async (keys: string, scope = 'one', zoomed?: string) => { await act(async () => { show({ keys: [...keys], scope, zoomed }) }); await settle() }
+const settle = async (ms = 20) => {
+  await act(async () => {
+    await setup.flush()
+    await new Promise((resolve) => setTimeout(resolve, ms))
+  })
+}
+const go = async (keys: string, scope = 'one', zoomed?: string) => {
+  await act(async () => {
+    show({ keys: [...keys], scope, zoomed })
+  })
+  await settle()
+}
 const slot = (id: string) => setup.renderer.root.findDescendantById(`slot-${id}`) as Renderable
 const field = (id: string) => setup.renderer.root.findDescendantById(`field-${id}`) as Renderable | undefined
 const shown = () => [...setup.captureCharFrame().matchAll(/session (\w)/g)].map((match) => match[1]).join('')
@@ -43,7 +88,9 @@ await settle()
 
 const a = slot('a')
 const fieldA = field('a')!
-await act(async () => { fieldA.focus() })
+await act(async () => {
+  fieldA.focus()
+})
 await go('b')
 check(shown() === 'b' && !a.isDestroyed, 'the window just left was thrown away')
 check([...running].join('') === 'b', `effects run in: ${[...running]}`)
@@ -96,7 +143,8 @@ closed.add('h')
 await go('j')
 check(h0.isDestroyed, 'a closed tab was kept')
 closed.clear()
-await go('g'); await go('h')
+await go('g')
+await go('h')
 const g1 = slot('g')
 
 // Neither a change it is not told of nor a long absence leaves it there.

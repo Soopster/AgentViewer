@@ -219,8 +219,11 @@ const FILETYPE_BY_BASENAME: Record<string, string> = {
 /** JSX is the JavaScript grammar under the name editors and language servers use. */
 const REPORTED_AS: Record<string, string> = { jsx: 'javascriptreact', javascriptreact: 'javascriptreact' }
 
-const FILETYPE_BY_WORD = new Map(Object.entries(CODE_LANGUAGES).flatMap(([filetype, words]) =>
-  [filetype, ...words.split(' ').filter(Boolean)].map(word => [word, REPORTED_AS[word] ?? filetype] as const)))
+const FILETYPE_BY_WORD = new Map(
+  Object.entries(CODE_LANGUAGES).flatMap(([filetype, words]) =>
+    [filetype, ...words.split(' ').filter(Boolean)].map((word) => [word, REPORTED_AS[word] ?? filetype] as const),
+  ),
+)
 
 export function normalizeCodeFiletype(language: string): string | undefined {
   return FILETYPE_BY_WORD.get(language.trim().replace(/^\./, '').toLowerCase())
@@ -242,7 +245,10 @@ export function detectCodeFiletypeFromPath(filePath?: string): string | undefine
 
 /** Highlights' own names for languages the table lists under another. */
 const LEXER_BY_FILETYPE: Record<string, string> = {
-  commonlisp: 'lisp', glimmer: 'hbs', javascriptreact: 'jsx', typescriptreact: 'tsx',
+  commonlisp: 'lisp',
+  glimmer: 'hbs',
+  javascriptreact: 'jsx',
+  typescriptreact: 'tsx',
 }
 /** Words that share a grammar above but have a lexer of their own, so they must not be widened to it. */
 const OWN_LEXER = new Set('edn gjs gts jsonc less mdx sass svg'.split(' '))

@@ -31,6 +31,11 @@ export function agentId(session: Pick<Session, 'provider' | 'providerInstanceId'
 
 /** 1234567 as "1.2M". */
 export function compact(value: number): string {
-  for (const [size, unit] of [[1e9, 'B'], [1e6, 'M'], [1e3, 'K']] as const) if (value >= size) return `${(value / size).toFixed(value >= size * 100 ? 0 : 1)}${unit}`
+  for (const [size, unit] of [
+    [1e9, 'B'],
+    [1e6, 'M'],
+    [1e3, 'K'],
+  ] as const)
+    if (value >= size) return `${(value / size).toFixed(value >= size * 100 ? 0 : 1)}${unit}`
   return String(Math.round(value))
 }

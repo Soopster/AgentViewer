@@ -11,13 +11,42 @@ import { openEditorSyntaxBuffer, type EditorSyntaxLine } from './editorSyntaxBuf
 
 const THEME = { name: 'Brumby scopes', appearance: 'dark', cssVariables: true, style: {} } as const
 const SNIPPETS = [
-  '/*', '*/', '`', '"', "'", '\n', '\n\n', 'const x = 1', '// note\n', 'é😀漢', '\t', 'function f() {}', '}', '{', '`${a}`',
-  '\n/* multi\nline */\n', '', 'abc', '#', 'return ',
+  '/*',
+  '*/',
+  '`',
+  '"',
+  "'",
+  '\n',
+  '\n\n',
+  'const x = 1',
+  '// note\n',
+  'é😀漢',
+  '\t',
+  'function f() {}',
+  '}',
+  '{',
+  '`${a}`',
+  '\n/* multi\nline */\n',
+  '',
+  'abc',
+  '#',
+  'return ',
 ]
 const SEED_SOURCE = [
-  'import { a } from "b"', '// comment', 'const s = `template ${a}`', '/* block', ' * comment', ' */',
-  'function f(x: number) {', '\treturn x + 1 // 漢字', '}', 'class C { m() { return "é😀" } }', '',
-].join('\n').repeat(40)
+  'import { a } from "b"',
+  '// comment',
+  'const s = `template ${a}`',
+  '/* block',
+  ' * comment',
+  ' */',
+  'function f(x: number) {',
+  '\treturn x + 1 // 漢字',
+  '}',
+  'class C { m() { return "é😀" } }',
+  '',
+]
+  .join('\n')
+  .repeat(40)
 
 let state = 1
 const random = () => (state = (state * 1664525 + 1013904223) >>> 0) / 2 ** 32
@@ -42,7 +71,7 @@ async function settle(painted: Map<number, string>, source: string, label: strin
   const deadline = performance.now() + 8_000
   let got = ''
   while (performance.now() < deadline) {
-    await new Promise(resolve => setTimeout(resolve, 40))
+    await new Promise((resolve) => setTimeout(resolve, 40))
     const rows = want.split('\n').length
     got = Array.from({ length: rows }, (_, line) => painted.get(line) ?? '').join('\n')
     if (got === want) return
@@ -57,7 +86,7 @@ const painted = new Map<number, string>()
 const apply = (lines: EditorSyntaxLine[], full: boolean) => {
   if (full) painted.clear()
   for (const entry of lines) {
-    painted.set(entry.line, entry.highlights.map(h => `${h.startCol}-${h.endCol}:${h.group}`).join(','))
+    painted.set(entry.line, entry.highlights.map((h) => `${h.startCol}-${h.endCol}:${h.group}`).join(','))
   }
 }
 

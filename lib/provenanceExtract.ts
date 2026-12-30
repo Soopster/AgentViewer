@@ -125,11 +125,7 @@ function splitPatchByFile(patch: string): PatchFileSegment[] {
 }
 
 /** The files one tool call modifies, or nothing when it is not a file-modifying tool. */
-export function extractFileEditsFromToolUse(
-  tool: string,
-  input: Record<string, unknown>,
-  toolUseId: string | null,
-): ExtractedFileEdit[] {
+export function extractFileEditsFromToolUse(tool: string, input: Record<string, unknown>, toolUseId: string | null): ExtractedFileEdit[] {
   const lower = tool.toLowerCase()
   const make = (filePath: string, kind: FileEditKind, addedLines: string[], removedLines: string[] = []): ExtractedFileEdit => ({
     toolUseId,
@@ -200,8 +196,13 @@ export function extractFileEditsFromToolUse(
   }
 
   if (
-    lower === 'write' || lower === 'create' || lower === 'write_file' || lower === 'create_file' ||
-    lower === 'writefile' || lower === 'save_file' || lower === 'add_file'
+    lower === 'write' ||
+    lower === 'create' ||
+    lower === 'write_file' ||
+    lower === 'create_file' ||
+    lower === 'writefile' ||
+    lower === 'save_file' ||
+    lower === 'add_file'
   ) {
     const text = firstString(input, ['content', 'file_text', 'contents', 'text', 'source', 'code'])
     return [text ? make(filePath, 'write', splitAdded(text)) : make(filePath, 'touch', [])]

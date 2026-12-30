@@ -10,12 +10,52 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 const FILE = '/repo/src/tabs.ts'
 const now = Date.now()
 const blame = {
-  file: FILE, relPath: 'src/tabs.ts', repoRoot: '/repo', totalLines: 6, truncated: false, lines: [],
-  segments: [{ start: 1, end: 3, edit: { id: 1, provider: 'codex', sessionId: 'codex-a', sessionKey: 'codex:codex-a', sessionTitle: 'Fix tab double render', sessionCwd: '/repo', messageUuid: 'a1', timestampMs: now - 2 * 3_600_000, tool: 'apply_patch', kind: 'patch', prompt: 'switching tabs restores the scroll position before the strip has laid out, fix it', model: 'gpt-5-codex' } }],
+  file: FILE,
+  relPath: 'src/tabs.ts',
+  repoRoot: '/repo',
+  totalLines: 6,
+  truncated: false,
+  lines: [],
+  segments: [
+    {
+      start: 1,
+      end: 3,
+      edit: {
+        id: 1,
+        provider: 'codex',
+        sessionId: 'codex-a',
+        sessionKey: 'codex:codex-a',
+        sessionTitle: 'Fix tab double render',
+        sessionCwd: '/repo',
+        messageUuid: 'a1',
+        timestampMs: now - 2 * 3_600_000,
+        tool: 'apply_patch',
+        kind: 'patch',
+        prompt: 'switching tabs restores the scroll position before the strip has laid out, fix it',
+        model: 'gpt-5-codex',
+      },
+    },
+  ],
   commitSegments: [{ start: 0, end: 5, sha: '0123456789abcdef', author: 'Ada', summary: 'Initial tabs', authorTime: null }],
-  editsConsidered: 1, attributedLines: 3,
+  editsConsidered: 1,
+  attributedLines: 3,
 }
-const cost = { path: 'src/tabs.ts', exists: true, edits: 2, unpricedEdits: 0, spent: 4.2, surviving: 3.15, discarded: 1.05, rewrites: 1, lines: 6, attributedLines: 3, sessions: 1, topModel: 'gpt-5-codex', topProvider: 'codex', byModel: {} }
+const cost = {
+  path: 'src/tabs.ts',
+  exists: true,
+  edits: 2,
+  unpricedEdits: 0,
+  spent: 4.2,
+  surviving: 3.15,
+  discarded: 1.05,
+  rewrites: 1,
+  lines: 6,
+  attributedLines: 3,
+  sessions: 1,
+  topModel: 'gpt-5-codex',
+  topProvider: 'codex',
+  byModel: {},
+}
 const asked = []
 const daemon = createServer((request, response) => {
   const url = new URL(request.url, 'http://x')
@@ -27,7 +67,7 @@ const daemon = createServer((request, response) => {
   response.statusCode = 404
   response.end(JSON.stringify({ error: 'not found' }))
 })
-await new Promise(resolve => daemon.listen(0, '127.0.0.1', resolve))
+await new Promise((resolve) => daemon.listen(0, '127.0.0.1', resolve))
 const port = daemon.address().port
 const launcher = fileURLToPath(new URL('../bin/brumby.mjs', import.meta.url))
 
@@ -36,7 +76,7 @@ function client(url) {
   let buffer = Buffer.alloc(0)
   const waiting = new Map()
   const notes = []
-  child.stdout.on('data', chunk => {
+  child.stdout.on('data', (chunk) => {
     buffer = Buffer.concat([buffer, chunk])
     for (;;) {
       const end = buffer.indexOf('\r\n\r\n')
@@ -45,16 +85,32 @@ function client(url) {
       if (buffer.length < end + 4 + length) return
       const message = JSON.parse(buffer.subarray(end + 4, end + 4 + length).toString())
       buffer = buffer.subarray(end + 4 + length)
-      if (message.id !== undefined && waiting.has(message.id)) { waiting.get(message.id)(message); waiting.delete(message.id) } else notes.push(message)
+      if (message.id !== undefined && waiting.has(message.id)) {
+        waiting.get(message.id)(message)
+        waiting.delete(message.id)
+      } else notes.push(message)
     }
   })
   let next = 1
-  const write = message => { const body = JSON.stringify({ jsonrpc: '2.0', ...message }); child.stdin.write(`Content-Length: ${Buffer.byteLength(body)}\r\n\r\n${body}`) }
+  const write = (message) => {
+    const body = JSON.stringify({ jsonrpc: '2.0', ...message })
+    child.stdin.write(`Content-Length: ${Buffer.byteLength(body)}\r\n\r\n${body}`)
+  }
   return {
     notes,
-    request: (method, params) => new Promise((resolve, reject) => { const id = next++; waiting.set(id, resolve); write({ id, method, params }); setTimeout(() => reject(new Error(`${method} timed out`)), 15_000) }),
+    request: (method, params) =>
+      new Promise((resolve, reject) => {
+        const id = next++
+        waiting.set(id, resolve)
+        write({ id, method, params })
+        setTimeout(() => reject(new Error(`${method} timed out`)), 15_000)
+      }),
     notify: (method, params) => write({ method, params }),
-    close: async () => { write({ id: 999, method: 'shutdown' }); write({ method: 'exit' }); await new Promise(resolve => child.on('exit', resolve)) },
+    close: async () => {
+      write({ id: 999, method: 'shutdown' })
+      write({ method: 'exit' })
+      await new Promise((resolve) => child.on('exit', resolve))
+    },
   }
 }
 
@@ -82,23 +138,23 @@ assert.equal(lenses.length, 1)
 assert.equal(lenses[0].range.start.line, 1)
 assert(lenses[0].command.title.startsWith('◆ Codex · 2h ago · switching tabs'), lenses[0].command.title)
 // Cached: two hovers and a lens read the blame once.
-assert.equal(asked.filter(p => p === '/api/provenance/blame').length, 1, `blame was re-read: ${asked.join(' ')}`)
+assert.equal(asked.filter((p) => p === '/api/provenance/blame').length, 1, `blame was re-read: ${asked.join(' ')}`)
 // A save drops the cache.
 lsp.notify('textDocument/didSave', { textDocument: { uri } })
 await lsp.request('textDocument/hover', { textDocument: { uri }, position: { line: 2, character: 0 } })
-assert.equal(asked.filter(p => p === '/api/provenance/blame').length, 2, 'a save did not refresh the blame')
+assert.equal(asked.filter((p) => p === '/api/provenance/blame').length, 2, 'a save did not refresh the blame')
 await lsp.close()
 
 // No daemon: one message, null answers.
 const closed = createServer()
-await new Promise(resolve => closed.listen(0, '127.0.0.1', resolve))
+await new Promise((resolve) => closed.listen(0, '127.0.0.1', resolve))
 const deadPort = closed.address().port
-await new Promise(resolve => closed.close(resolve))
+await new Promise((resolve) => closed.close(resolve))
 const orphan = client(`http://127.0.0.1:${deadPort}`)
 await orphan.request('initialize', { capabilities: {} })
 assert.equal((await orphan.request('textDocument/hover', { textDocument: { uri }, position: { line: 2, character: 0 } })).result, null)
-assert.deepEqual(await orphan.request('textDocument/codeLens', { textDocument: { uri } }).then(r => r.result), [])
-assert.equal(orphan.notes.filter(note => note.method === 'window/showMessage').length, 1, 'the missing daemon was not reported exactly once')
+assert.deepEqual(await orphan.request('textDocument/codeLens', { textDocument: { uri } }).then((r) => r.result), [])
+assert.equal(orphan.notes.filter((note) => note.method === 'window/showMessage').length, 1, 'the missing daemon was not reported exactly once')
 await orphan.close()
 daemon.close()
 console.log('Agent blame LSP: hover names the session, prompt and cost; lenses mark agent runs; blame cached until save; a missing daemon is reported once.')

@@ -1,6 +1,6 @@
 /** @jsxImportSource @opentui/react */
 import { useDistinctState } from '../../useDistinctState'
-import { useRef,  } from 'react'
+import { useRef } from 'react'
 import { TranscriptDetailCache } from '../../transcriptDetailCache'
 import { type ContextUsage } from '../../../../lib/types'
 
@@ -12,7 +12,9 @@ export function useSessionCaches() {
   const sessionMetadataInFlightRef = useRef(new Set<string>())
 
   return {
-    sessionDetailCacheRef, sessionContextUsageCacheRef, sessionMetadataFetchedAtRef,
+    sessionDetailCacheRef,
+    sessionContextUsageCacheRef,
+    sessionMetadataFetchedAtRef,
     sessionMetadataInFlightRef,
   }
 }

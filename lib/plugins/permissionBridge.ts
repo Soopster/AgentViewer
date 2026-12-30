@@ -33,25 +33,36 @@ export async function askPluginsAboutPermission(
     if (!running && instance === provider) {
       // Some SDK event callbacks lose ambient instance context. A unique running
       // match is safe only for this provider; ambiguous native IDs stay unresolved.
-      try { const unique = getRunningSession(sessionId); if (unique?.provider === provider) running = unique } catch { return null /* ambiguous instance: ask instead of guessing */ }
+      try {
+        const unique = getRunningSession(sessionId)
+        if (unique?.provider === provider) running = unique
+      } catch {
+        return null /* ambiguous instance: ask instead of guessing */
+      }
     }
     let researchAllows = false
-    if (hasResearchToolPolicy(provider, sessionId) || (running?.provider === provider && isResearchSession({ provider, sessionId, providerInstanceId: running.providerInstanceId }))) {
+    if (
+      hasResearchToolPolicy(provider, sessionId) ||
+      (running?.provider === provider && isResearchSession({ provider, sessionId, providerInstanceId: running.providerInstanceId }))
+    ) {
       const tool = request.toolName?.toLowerCase() ?? ''
       const read = (RESEARCH_FILE_TOOLS as readonly string[]).includes(tool)
       // Codex runs these commands inside its enforced read-only, offline sandbox.
       const sandboxedCommand = provider === 'codex' && (request.kind === 'command' || COMMAND_TOOLS.test(tool))
-      if (!read && !sandboxedCommand) return { pluginId: 'research', decision: 'deny', reason: 'Research sessions may only read and search; implementation tools are disabled.' }
+      if (!read && !sandboxedCommand)
+        return { pluginId: 'research', decision: 'deny', reason: 'Research sessions may only read and search; implementation tools are disabled.' }
       researchAllows = true
     }
     const { decidePermissionByPlugins, pluginBehaviorHost } = await import('./serverBehaviors')
     // Preserve research read auto-approval only when every plugin abstains.
     // A deny, ask, failure or cancellation must never fall through to this allow.
-    if (researchAllows) return pluginBehaviorHost().permission({
-      target: { provider, sessionId, providerInstanceId: running?.providerInstanceId ?? instance },
-      request: { ...request, kind: request.kind ?? permissionKind(request.toolName) }, signal,
-      fallbackAllow: { pluginId: 'research', reason: 'Research read-only tool' },
-    })
+    if (researchAllows)
+      return pluginBehaviorHost().permission({
+        target: { provider, sessionId, providerInstanceId: running?.providerInstanceId ?? instance },
+        request: { ...request, kind: request.kind ?? permissionKind(request.toolName) },
+        signal,
+        fallbackAllow: { pluginId: 'research', reason: 'Research read-only tool' },
+      })
     return await decidePermissionByPlugins(
       { provider, sessionId, providerInstanceId: running?.providerInstanceId ?? instance },
       { ...request, kind: request.kind ?? permissionKind(request.toolName) },

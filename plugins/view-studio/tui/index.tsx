@@ -10,7 +10,16 @@ function ViewStudioSurface({ services, theme, registerKeys, runCommand }: TuiPlu
   // The studio's own handler is assigned on every render (it reads the current draft); the host's key routing calls through this ref.
   const keyHandlerRef = useRef<ViewStudioKeyHandler | null>(null)
   useEffect(() => {
-    registerKeys((key) => keyHandlerRef.current?.({ name: key.name, sequence: key.sequence, ctrl: key.ctrl, meta: Boolean((key as { meta?: boolean }).meta), shift: key.shift }) ?? false)
+    registerKeys(
+      (key) =>
+        keyHandlerRef.current?.({
+          name: key.name,
+          sequence: key.sequence,
+          ctrl: key.ctrl,
+          meta: Boolean((key as { meta?: boolean }).meta),
+          shift: key.shift,
+        }) ?? false,
+    )
     return () => registerKeys(null)
   }, [registerKeys])
   return (

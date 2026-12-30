@@ -12,11 +12,7 @@ import {
 } from './codexProtocol'
 import type { InitializeCapabilities } from './codex-schema'
 import type { ThreadSearchParams, ThreadSearchResponse, ThreadSearchResult } from './codex-schema/v2'
-import {
-  currentProviderEnvironment,
-  currentProviderExecutable,
-  currentProviderInstanceId,
-} from './providerInstances'
+import { currentProviderEnvironment, currentProviderExecutable, currentProviderInstanceId } from './providerInstances'
 
 // Coordinator-owned Codex threads declare dynamicTools at thread/start. The
 // app-server gates that field behind the connection-level experimentalApi
@@ -37,8 +33,21 @@ type ServerRequestListener = (request: CodexServerRequest) => boolean
 type DisconnectListener = () => void
 
 /** Requests that leave nothing running or loaded in the app-server. */
-const READS = new Set(['initialize', 'thread/list', 'thread/read', 'thread/turns/list', 'thread/search/stream', 'thread/search/stream/cancel',
-  'model/list', 'skills/list', 'hooks/list', 'app/list', 'plugin/list', 'experimentalFeature/list', 'mcpServerStatus/list'])
+const READS = new Set([
+  'initialize',
+  'thread/list',
+  'thread/read',
+  'thread/turns/list',
+  'thread/search/stream',
+  'thread/search/stream/cancel',
+  'model/list',
+  'skills/list',
+  'hooks/list',
+  'app/list',
+  'plugin/list',
+  'experimentalFeature/list',
+  'mcpServerStatus/list',
+])
 
 class CodexAppServerClient {
   constructor(
@@ -67,7 +76,9 @@ class CodexAppServerClient {
 
   /** An app-server that was only read from is stopped once nobody asks; the next request starts another. */
   private watchIdle() {
-    return createServerIdle(() => { if (this.child) killProcessTree(this.child, 'SIGTERM') })
+    return createServerIdle(() => {
+      if (this.child) killProcessTree(this.child, 'SIGTERM')
+    })
   }
 
   private handleDisconnect(child: ChildProcessWithoutNullStreams, error: Error): void {
@@ -84,7 +95,11 @@ class CodexAppServerClient {
     // corrupt the first frame parsed from the next respawned app-server.
     this.stdoutBuffer = ''
     for (const listener of this.disconnectListeners) {
-      try { listener() } catch { /* a listener throwing must not strand the others */ }
+      try {
+        listener()
+      } catch {
+        /* a listener throwing must not strand the others */
+      }
     }
   }
 
@@ -108,10 +123,7 @@ class CodexAppServerClient {
       this.handleDisconnect(child, new Error(`Failed to start Codex app-server: ${cause.message}`, { cause }))
     })
     child.once('exit', (code, signal) => {
-      this.handleDisconnect(
-        child,
-        new Error(`Codex app-server exited (${code ?? 'null'}${signal ? `/${signal}` : ''})`),
-      )
+      this.handleDisconnect(child, new Error(`Codex app-server exited (${code ?? 'null'}${signal ? `/${signal}` : ''})`))
     })
     return child
   }
@@ -151,7 +163,11 @@ class CodexAppServerClient {
           }
           let handled = false
           for (const listener of this.requestListeners) {
-            try { handled = listener(request) || handled } catch { /* keep routing to other active turns */ }
+            try {
+              handled = listener(request) || handled
+            } catch {
+              /* keep routing to other active turns */
+            }
           }
           if (!handled) {
             this.respondError(request.id, -32601, `Server request method is not supported: ${request.method}`)
@@ -181,14 +197,18 @@ class CodexAppServerClient {
     if (this.initializePromise) return this.initializePromise
 
     const initialization = (async () => {
-      await this.request('initialize', {
-        clientInfo: {
-          name: 'brumby',
-          title: 'Brumby',
-          version: '0.1.0',
+      await this.request(
+        'initialize',
+        {
+          clientInfo: {
+            name: 'brumby',
+            title: 'Brumby',
+            version: '0.1.0',
+          },
+          capabilities: CODEX_INITIALIZE_CAPABILITIES,
         },
-        capabilities: CODEX_INITIALIZE_CAPABILITIES,
-      }, true)
+        true,
+      )
     })()
     const recoverable = initialization.catch((error) => {
       // A transient initialize/auth transport failure must not poison this
@@ -200,10 +220,7 @@ class CodexAppServerClient {
     return recoverable
   }
 
-  async request<M extends CodexClientMethod>(
-    method: M,
-    ...args: CodexRequestArgs<M>
-  ): Promise<CodexResponseFor<M>> {
+  async request<M extends CodexClientMethod>(method: M, ...args: CodexRequestArgs<M>): Promise<CodexResponseFor<M>> {
     const params = args[0]
     const skipInitialize = args[1] ?? false
     this.ensureProcess()
@@ -248,20 +265,18 @@ class CodexAppServerClient {
     }).finally(answered)
   }
 
-  async searchThreads(
-    params: ThreadSearchParams,
-    signal: AbortSignal,
-    partial: (rows: ThreadSearchResult[]) => void,
-  ): Promise<ThreadSearchResponse> {
+  async searchThreads(params: ThreadSearchParams, signal: AbortSignal, partial: (rows: ThreadSearchResult[]) => void): Promise<ThreadSearchResponse> {
     signal.throwIfAborted()
     const id = crypto.randomUUID()
     let child: ChildProcessWithoutNullStreams | null = null
-    const unsubscribe = this.subscribe(event => {
+    const unsubscribe = this.subscribe((event) => {
       if (event.method !== 'thread/search/partial' || event.params.requestId !== id) return
       if (Array.isArray(event.params.data)) partial(event.params.data as ThreadSearchResult[])
     })
     let rejectAbort!: (reason: unknown) => void
-    const aborted = new Promise<never>((_, reject) => { rejectAbort = reject })
+    const aborted = new Promise<never>((_, reject) => {
+      rejectAbort = reject
+    })
     const abort = () => {
       const pending = this.pending.get(id)
       this.pending.delete(id)
@@ -384,14 +399,10 @@ declare global {
 
 export function getCodexClient(): CodexAppServerClient {
   const instanceId = currentProviderInstanceId('codex')
-  const clients = globalThis.__brumbyCodexClients
-    ?? (globalThis.__brumbyCodexClients = new Map<string, CodexAppServerClient>())
+  const clients = globalThis.__brumbyCodexClients ?? (globalThis.__brumbyCodexClients = new Map<string, CodexAppServerClient>())
   const existing = clients.get(instanceId)
   if (existing) return existing
-  const client = new CodexAppServerClient(
-    currentProviderExecutable('codex'),
-    currentProviderEnvironment(),
-  )
+  const client = new CodexAppServerClient(currentProviderExecutable('codex'), currentProviderEnvironment())
   clients.set(instanceId, client)
   return client
 }

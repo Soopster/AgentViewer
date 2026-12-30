@@ -87,9 +87,7 @@ async function symbolsFrom(shape: 'hierarchical' | 'flat'): Promise<{
 }> {
   const serverPath = join(cwd, `${shape}-lsp.mjs`)
   await writeFile(serverPath, serverSource(shape), 'utf8')
-  const client = new EditorLspClient(cwd, 'typescript', sourcePath, [
-    { command: process.execPath, args: [serverPath], name: `${shape}-lsp` },
-  ])
+  const client = new EditorLspClient(cwd, 'typescript', sourcePath, [{ command: process.execPath, args: [serverPath], name: `${shape}-lsp` }])
   try {
     assert(await client.start('class Widget {}\n'), `${shape} server did not start`)
     return {
@@ -107,32 +105,36 @@ try {
   await writeFile(sourcePath, 'class Widget {}\n', 'utf8')
 
   const hierarchical = await symbolsFrom('hierarchical')
-  assert(hierarchical.document.length === 4,
-    `A hierarchical outline must be flattened whole: ${JSON.stringify(hierarchical.document.map((s) => s.name))}`)
+  assert(hierarchical.document.length === 4, `A hierarchical outline must be flattened whole: ${JSON.stringify(hierarchical.document.map((s) => s.name))}`)
   const [widget, render, inner, helper] = hierarchical.document
   assert(widget?.name === 'Widget' && widget.depth === 0, `Top-level symbol wrong: ${JSON.stringify(widget)}`)
-  assert(render?.name === 'render' && render.depth === 1 && render.container === 'Widget' && render.detail === '(): void',
-    `A nested symbol must carry its depth, container and detail: ${JSON.stringify(render)}`)
-  assert(inner?.name === 'inner' && inner.depth === 2 && inner.container === 'render',
-    `Nesting must go deeper than one level: ${JSON.stringify(inner)}`)
-  assert(helper?.name === 'helper' && helper.depth === 0,
-    `A sibling after a nested tree must return to depth 0: ${JSON.stringify(helper)}`)
+  assert(
+    render?.name === 'render' && render.depth === 1 && render.container === 'Widget' && render.detail === '(): void',
+    `A nested symbol must carry its depth, container and detail: ${JSON.stringify(render)}`,
+  )
+  assert(inner?.name === 'inner' && inner.depth === 2 && inner.container === 'render', `Nesting must go deeper than one level: ${JSON.stringify(inner)}`)
+  assert(helper?.name === 'helper' && helper.depth === 0, `A sibling after a nested tree must return to depth 0: ${JSON.stringify(helper)}`)
   // selectionRange, not range: jumping to a class must land on its name, not on
   // the first line of a body that may be hundreds of lines long.
   assert(render.range.start.line === 1, `A symbol must use its selectionRange: ${JSON.stringify(render.range)}`)
   assert(widget.uri.endsWith('/main.ts'), `A hierarchical symbol must inherit the document uri: ${widget.uri}`)
 
   const flat = await symbolsFrom('flat')
-  assert(flat.document.length === 3,
-    `A flat SymbolInformation[] response must also produce an outline: ${JSON.stringify(flat.document)}`)
-  assert(flat.document[1]?.name === 'render' && flat.document[1].container === 'Widget',
-    `A flat response's containerName must survive: ${JSON.stringify(flat.document[1])}`)
-  assert(flat.document.every((symbol) => symbol.range.start.character === 0 && symbol.uri.endsWith('/main.ts')),
-    'A flat response must read its position and uri out of `location`')
+  assert(flat.document.length === 3, `A flat SymbolInformation[] response must also produce an outline: ${JSON.stringify(flat.document)}`)
+  assert(
+    flat.document[1]?.name === 'render' && flat.document[1].container === 'Widget',
+    `A flat response's containerName must survive: ${JSON.stringify(flat.document[1])}`,
+  )
+  assert(
+    flat.document.every((symbol) => symbol.range.start.character === 0 && symbol.uri.endsWith('/main.ts')),
+    'A flat response must read its position and uri out of `location`',
+  )
 
   for (const shape of [hierarchical, flat]) {
-    assert(shape.workspace.length === 1 && shape.workspace[0]?.uri === 'file:///elsewhere/widget.ts',
-      `A workspace symbol must keep its own file's uri: ${JSON.stringify(shape.workspace)}`)
+    assert(
+      shape.workspace.length === 1 && shape.workspace[0]?.uri === 'file:///elsewhere/widget.ts',
+      `A workspace symbol must keep its own file's uri: ${JSON.stringify(shape.workspace)}`,
+    )
     // An empty query makes several servers enumerate the entire workspace.
     assert(shape.empty.length === 0, 'A blank workspace-symbol query must not be sent to the server')
   }

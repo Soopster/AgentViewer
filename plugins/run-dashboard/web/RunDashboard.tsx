@@ -4,18 +4,7 @@ import { sessionSelectionKey as sessionKey } from '@/components/shell/sdk'
 
 import { memo, useMemo, useState } from 'react'
 import type { CSSProperties } from 'react'
-import {
-  AlertTriangle,
-  CheckCircle2,
-  CircleHelp,
-  Clock3,
-  FolderGit2,
-  GitBranch,
-  PlayCircle,
-  Search,
-  TimerReset,
-  Wrench,
-} from 'lucide-react'
+import { AlertTriangle, CheckCircle2, CircleHelp, Clock3, FolderGit2, GitBranch, PlayCircle, Search, TimerReset, Wrench } from 'lucide-react'
 import type { AgentProvider, ApiMessage, ContentBlock, Session, SessionMessage, ToolResultBlock, ToolUseBlock } from '@/lib/types'
 import { getAssistantDisplayName } from '@/lib/provider'
 import { pathBasename } from '@/lib/projectPaths'
@@ -60,8 +49,6 @@ const STATUS_META: Record<RunStatus, { label: string; color: string; icon: typeo
   recent: { label: 'Recent', color: 'var(--cyan)', icon: CheckCircle2 },
 }
 
-
-
 function titleForSession(session: Session): string {
   return session.customTitle || session.summary || session.firstPrompt || session.sessionId
 }
@@ -101,14 +88,17 @@ function compactNumber(value: number): string {
 function textFromContent(content: unknown): string {
   if (typeof content === 'string') return content
   if (!Array.isArray(content)) return ''
-  return content.map((block) => {
-    if (!block || typeof block !== 'object') return ''
-    const record = block as Record<string, unknown>
-    if (record.type === 'text' && typeof record.text === 'string') return record.text
-    if (record.type === 'thinking' && typeof record.thinking === 'string') return record.thinking
-    if (record.type === 'tool_use' && typeof record.name === 'string') return record.name
-    return ''
-  }).filter(Boolean).join(' ')
+  return content
+    .map((block) => {
+      if (!block || typeof block !== 'object') return ''
+      const record = block as Record<string, unknown>
+      if (record.type === 'text' && typeof record.text === 'string') return record.text
+      if (record.type === 'thinking' && typeof record.thinking === 'string') return record.thinking
+      if (record.type === 'tool_use' && typeof record.name === 'string') return record.name
+      return ''
+    })
+    .filter(Boolean)
+    .join(' ')
 }
 
 function contentBlocks(message: SessionMessage): ContentBlock[] {
@@ -191,43 +181,45 @@ function buildRows(sessions: Session[], selectedSession: Session | null, message
   const selectedKey = selectedSession ? sessionKey(selectedSession) : ''
   const selectedStats = activeMessageStats(messages)
 
-  return sessions.map((session) => {
-    const key = sessionKey(session)
-    const isSelected = key === selectedKey
-    const lastActiveMs = timestampMs(session.lastModified ?? session.createdAt)
-    const createdMs = timestampMs(session.createdAt) || lastActiveMs
-    const stats = isSelected ? selectedStats : { currentTool: 'unknown', lastEvent: '', issueCount: 0, tokens: 0 }
-    const issueCount = stats.issueCount
-    const status = statusForSession(session, isSelected && messages.length > 0, issueCount, lastActiveMs)
-    const provider = session.provider ?? 'claude'
-    const ahead = sessionMetaString(session, ['ahead', 'gitAhead'])
-    const behind = sessionMetaString(session, ['behind', 'gitBehind'])
-    const dirty = sessionMetaString(session, ['dirtyFiles', 'changedFiles', 'statusCount'])
-    const branch = sessionMetaString(session, ['gitBranch', 'branch']) || 'unknown'
+  return sessions
+    .map((session) => {
+      const key = sessionKey(session)
+      const isSelected = key === selectedKey
+      const lastActiveMs = timestampMs(session.lastModified ?? session.createdAt)
+      const createdMs = timestampMs(session.createdAt) || lastActiveMs
+      const stats = isSelected ? selectedStats : { currentTool: 'unknown', lastEvent: '', issueCount: 0, tokens: 0 }
+      const issueCount = stats.issueCount
+      const status = statusForSession(session, isSelected && messages.length > 0, issueCount, lastActiveMs)
+      const provider = session.provider ?? 'claude'
+      const ahead = sessionMetaString(session, ['ahead', 'gitAhead'])
+      const behind = sessionMetaString(session, ['behind', 'gitBehind'])
+      const dirty = sessionMetaString(session, ['dirtyFiles', 'changedFiles', 'statusCount'])
+      const branch = sessionMetaString(session, ['gitBranch', 'branch']) || 'unknown'
 
-    return {
-      key,
-      session,
-      title: titleForSession(session),
-      provider,
-      status: status.status,
-      statusReason: status.reason,
-      currentTool: stats.currentTool,
-      elapsed: formatElapsed(createdMs, lastActiveMs),
-      tokens: stats.tokens > 0 ? compactNumber(stats.tokens) : 'n/a',
-      cost: stats.tokens > 0 ? 'tokens only' : 'n/a',
-      branch,
-      worktree: session.cwd ? pathBasename(session.cwd) || session.cwd : 'unknown',
-      dirty: dirty || 'unknown',
-      push: ahead || behind ? `↑${ahead || 0} ↓${behind || 0}` : 'unknown',
-      lastEvent: stats.lastEvent || session.summary || session.firstPrompt || 'No event preview available',
-      lastActiveMs,
-      issueCount,
-    }
-  }).sort((a, b) => {
-    const order: Record<RunStatus, number> = { active: 0, failed: 1, paused: 2, recent: 3 }
-    return order[a.status] - order[b.status] || b.lastActiveMs - a.lastActiveMs
-  })
+      return {
+        key,
+        session,
+        title: titleForSession(session),
+        provider,
+        status: status.status,
+        statusReason: status.reason,
+        currentTool: stats.currentTool,
+        elapsed: formatElapsed(createdMs, lastActiveMs),
+        tokens: stats.tokens > 0 ? compactNumber(stats.tokens) : 'n/a',
+        cost: stats.tokens > 0 ? 'tokens only' : 'n/a',
+        branch,
+        worktree: session.cwd ? pathBasename(session.cwd) || session.cwd : 'unknown',
+        dirty: dirty || 'unknown',
+        push: ahead || behind ? `↑${ahead || 0} ↓${behind || 0}` : 'unknown',
+        lastEvent: stats.lastEvent || session.summary || session.firstPrompt || 'No event preview available',
+        lastActiveMs,
+        issueCount,
+      }
+    })
+    .sort((a, b) => {
+      const order: Record<RunStatus, number> = { active: 0, failed: 1, paused: 2, recent: 3 }
+      return order[a.status] - order[b.status] || b.lastActiveMs - a.lastActiveMs
+    })
 }
 
 function providerTone(provider: AgentProvider): string {
@@ -249,15 +241,7 @@ function StatusBadge({ status, reason }: { status: RunStatus; reason: string }) 
   )
 }
 
-const RunRow = memo(function RunRow({
-  row,
-  selected,
-  onSelectSession,
-}: {
-  row: DashboardRow
-  selected: boolean
-  onSelectSession: (session: Session) => void
-}) {
+const RunRow = memo(function RunRow({ row, selected, onSelectSession }: { row: DashboardRow; selected: boolean; onSelectSession: (session: Session) => void }) {
   return (
     <button
       type="button"
@@ -274,7 +258,9 @@ const RunRow = memo(function RunRow({
           <CircleHelp aria-hidden="true" />
           Why? {row.statusReason}
         </span>
-        <span className="brumby-run-last" title={row.lastEvent}>{row.lastEvent}</span>
+        <span className="brumby-run-last" title={row.lastEvent}>
+          {row.lastEvent}
+        </span>
       </span>
       <span className="brumby-run-cell brumby-run-tool" title={row.currentTool}>
         <Wrench aria-hidden="true" />
@@ -289,7 +275,10 @@ const RunRow = memo(function RunRow({
         {row.branch}
       </span>
       <span className="brumby-run-metrics">
-        <span title="Elapsed time"><Clock3 aria-hidden="true" />{row.elapsed}</span>
+        <span title="Elapsed time">
+          <Clock3 aria-hidden="true" />
+          {row.elapsed}
+        </span>
         <span title="Token estimate">{row.tokens}</span>
         <span title="Cost estimate">{row.cost}</span>
         <span title="Push status">{row.push}</span>
@@ -299,34 +288,27 @@ const RunRow = memo(function RunRow({
   )
 })
 
-export default function RunDashboard({
-  sessions,
-  selectedSession,
-  messages,
-  loading,
-  providerLabel,
-  scopeLabel,
-  onSelectSession,
-}: RunDashboardProps) {
+export default function RunDashboard({ sessions, selectedSession, messages, loading, providerLabel, scopeLabel, onSelectSession }: RunDashboardProps) {
   const [query, setQuery] = useState('')
   const rows = useMemo(() => buildRows(sessions, selectedSession, messages), [messages, selectedSession, sessions])
   const normalizedQuery = query.trim().toLowerCase()
   const filteredRows = useMemo(() => {
     if (!normalizedQuery) return rows
-    return rows.filter((row) => [
-      row.title,
-      row.provider,
-      row.status,
-      row.currentTool,
-      row.worktree,
-      row.branch,
-      row.lastEvent,
-    ].join(' ').toLowerCase().includes(normalizedQuery))
+    return rows.filter((row) =>
+      [row.title, row.provider, row.status, row.currentTool, row.worktree, row.branch, row.lastEvent].join(' ').toLowerCase().includes(normalizedQuery),
+    )
   }, [normalizedQuery, rows])
-  const stats = useMemo(() => rows.reduce((acc, row) => {
-    acc[row.status] += 1
-    return acc
-  }, { active: 0, paused: 0, failed: 0, recent: 0 } as Record<RunStatus, number>), [rows])
+  const stats = useMemo(
+    () =>
+      rows.reduce(
+        (acc, row) => {
+          acc[row.status] += 1
+          return acc
+        },
+        { active: 0, paused: 0, failed: 0, recent: 0 } as Record<RunStatus, number>,
+      ),
+    [rows],
+  )
   const selectedKey = selectedSession ? sessionKey(selectedSession) : ''
 
   return (
@@ -337,7 +319,9 @@ export default function RunDashboard({
             <PlayCircle aria-hidden="true" />
             Run Dashboard
           </h1>
-          <p>{providerLabel} / {scopeLabel ?? 'all projects'} / {rows.length} sessions</p>
+          <p>
+            {providerLabel} / {scopeLabel ?? 'all projects'} / {rows.length} sessions
+          </p>
         </div>
         <div className="brumby-run-statbar">
           {(['active', 'failed', 'paused', 'recent'] as const).map((status) => {
@@ -372,14 +356,9 @@ export default function RunDashboard({
         </div>
         {filteredRows.length === 0 ? (
           <div className="brumby-run-empty">No runs match the current filter.</div>
-        ) : filteredRows.map((row) => (
-          <RunRow
-            key={row.key}
-            row={row}
-            selected={row.key === selectedKey}
-            onSelectSession={onSelectSession}
-          />
-        ))}
+        ) : (
+          filteredRows.map((row) => <RunRow key={row.key} row={row} selected={row.key === selectedKey} onSelectSession={onSelectSession} />)
+        )}
       </section>
     </main>
   )

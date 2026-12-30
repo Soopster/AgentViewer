@@ -98,7 +98,7 @@ export function findFences(input: {
     .map(([owner, lines]) => ({
       owner: records[owner],
       lineCount: lines.length,
-      sample: lines.slice(0, SAMPLE_LINES).map(idx => fileLines[idx]),
+      sample: lines.slice(0, SAMPLE_LINES).map((idx) => fileLines[idx]),
     }))
     .sort((a, b) => b.lineCount - a.lineCount || (b.owner.timestampMs ?? 0) - (a.owner.timestampMs ?? 0))
     .slice(0, MAX_FENCES)
@@ -121,7 +121,7 @@ export function findReverts(input: {
   const now = input.now ?? Date.now()
   const maxAgeMs = input.maxAgeMs ?? FENCE_MAX_AGE_MS
   const putBack = new Set(input.addedLines)
-  const gone = input.removedLines.filter(line => isMeaningfulLine(line) && !putBack.has(line))
+  const gone = input.removedLines.filter((line) => isMeaningfulLine(line) && !putBack.has(line))
   if (gone.length === 0) return []
 
   // The newest edit that added a line owns it. Only a recent other session's is a
@@ -186,13 +186,17 @@ export function formatFenceWarning(filePath: string, fences: Fence[], now = Date
   ]
   fences.forEach((fence, index) => {
     const prompt = excerpt(fence.owner.prompt, PROMPT_EXCERPT)
-    parts.push([
-      `${index + 1}. ${fence.lineCount} line(s) written by ${describeFenceOwner(fence, now)}.`,
-      prompt ? `   That session was asked: "${prompt}"` : '   That session\'s prompt was not recorded.',
-      ...fence.sample.map(line => `   | ${line.trim().slice(0, 160)}`),
-    ].join('\n'))
+    parts.push(
+      [
+        `${index + 1}. ${fence.lineCount} line(s) written by ${describeFenceOwner(fence, now)}.`,
+        prompt ? `   That session was asked: "${prompt}"` : "   That session's prompt was not recorded.",
+        ...fence.sample.map((line) => `   | ${line.trim().slice(0, 160)}`),
+      ].join('\n'),
+    )
   })
-  parts.push('If removing this code is still right, say in one sentence why it is safe given the reason above, then retry the same edit; it will not be held again. If it is not, change your approach.')
+  parts.push(
+    'If removing this code is still right, say in one sentence why it is safe given the reason above, then retry the same edit; it will not be held again. If it is not, change your approach.',
+  )
   return parts.join('\n\n')
 }
 
@@ -205,7 +209,7 @@ export function formatRevertNote(filePath: string, fences: Fence[], warned: bool
     title: `Undid ${providerName(first.owner.provider)}'s work in ${base} (${lines} line${lines === 1 ? '' : 's'})`,
     detail: [
       warned ? 'The agent was shown the reason and went ahead.' : 'No approval was asked, so the agent was not shown the reason first.',
-      ...fences.map(fence => {
+      ...fences.map((fence) => {
         const prompt = excerpt(fence.owner.prompt, 160)
         return `${describeFenceOwner(fence, now)}${prompt ? `: "${prompt}"` : ''}`
       }),

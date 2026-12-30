@@ -28,7 +28,7 @@ type GitContentBody = {
  *  as authority over what gets executed. */
 export async function POST(request: NextRequest) {
   try {
-    const body = await request.json() as GitContentBody
+    const body = (await request.json()) as GitContentBody
     if (!body.cwd || !body.data || typeof body.pane !== 'number') {
       return NextResponse.json({ error: 'invalid' }, { status: 400 })
     }

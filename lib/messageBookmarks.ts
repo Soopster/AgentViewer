@@ -79,18 +79,12 @@ async function updateSession(key: string, change: (existing: MessageBookmark[]) 
   return next
 }
 
-export async function getSessionBookmarks(
-  provider: AgentProvider | undefined,
-  sessionId: string,
-): Promise<MessageBookmark[]> {
+export async function getSessionBookmarks(provider: AgentProvider | undefined, sessionId: string): Promise<MessageBookmark[]> {
   const store = await loadStore()
   return store[storeKey(provider, sessionId)] ?? []
 }
 
-export async function getSessionBookmarkIds(
-  provider: AgentProvider | undefined,
-  sessionId: string,
-): Promise<string[]> {
+export async function getSessionBookmarkIds(provider: AgentProvider | undefined, sessionId: string): Promise<string[]> {
   const records = await getSessionBookmarks(provider, sessionId)
   return records.map((record) => record.uuid)
 }
@@ -110,17 +104,20 @@ export async function setMessageBookmark(input: SetMessageBookmarkInput): Promis
   return updateSession(storeKey(provider, sessionId), (existing) => {
     if (!bookmarked) return existing.filter((record) => record.uuid !== uuid)
     if (existing.some((record) => record.uuid === uuid)) return existing
-    return [...existing, {
-      provider: provider ?? 'claude',
-      sessionId,
-      uuid,
-      role: meta?.role,
-      label: meta?.label,
-      preview: meta?.preview,
-      sessionTitle: meta?.sessionTitle,
-      messageTimestamp: meta?.messageTimestamp,
-      createdAt: Date.now(),
-    }]
+    return [
+      ...existing,
+      {
+        provider: provider ?? 'claude',
+        sessionId,
+        uuid,
+        role: meta?.role,
+        label: meta?.label,
+        preview: meta?.preview,
+        sessionTitle: meta?.sessionTitle,
+        messageTimestamp: meta?.messageTimestamp,
+        createdAt: Date.now(),
+      },
+    ]
   })
 }
 
@@ -134,10 +131,7 @@ export async function listAllBookmarks(): Promise<MessageBookmark[]> {
 }
 
 /** Drop every bookmark for a session (used when a session is deleted). */
-export async function removeSessionBookmarks(
-  provider: AgentProvider | undefined,
-  sessionId: string,
-): Promise<void> {
+export async function removeSessionBookmarks(provider: AgentProvider | undefined, sessionId: string): Promise<void> {
   const key = storeKey(provider, sessionId)
-  if (key in await loadStore()) await updateSession(key, () => [])
+  if (key in (await loadStore())) await updateSession(key, () => [])
 }

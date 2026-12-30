@@ -35,10 +35,7 @@ import type {
 
 const HEARTBEAT_HINT = 'thread/tokenUsage/updated'
 
-export type CodexHarnessEvent =
-  | { type: 'notification'; notification: CodexNotification; threadId?: string }
-  | { type: 'connected' }
-  | { type: 'disconnected' }
+export type CodexHarnessEvent = { type: 'notification'; notification: CodexNotification; threadId?: string } | { type: 'connected' } | { type: 'disconnected' }
 
 export type CodexPlanStep = { step: string; status: string }
 
@@ -230,9 +227,8 @@ class CodexHarness {
         // the previous `typeof status === 'string'` check silently never
         // assigned anything because params.status is an object.
         const params = notification.params as ThreadStatusChangedNotification
-        existing.status = params.status.type === 'active' && params.status.activeFlags.length > 0
-          ? `active:${params.status.activeFlags.join(',')}`
-          : params.status.type
+        existing.status =
+          params.status.type === 'active' && params.status.activeFlags.length > 0 ? `active:${params.status.activeFlags.join(',')}` : params.status.type
         break
       }
       case 'thread/closed': {
@@ -354,8 +350,7 @@ function getHarness(): CodexHarness {
   // subscribed to whichever account was inspected first, losing live events
   // for every subsequent account's composer turns.
   const instanceId = currentProviderInstanceId('codex')
-  const harnesses = globalThis.__brumbyCodexHarnesses
-    ?? (globalThis.__brumbyCodexHarnesses = new Map<string, CodexHarness>())
+  const harnesses = globalThis.__brumbyCodexHarnesses ?? (globalThis.__brumbyCodexHarnesses = new Map<string, CodexHarness>())
   let harness = harnesses.get(instanceId)
   if (!harness) {
     harness = new CodexHarness()

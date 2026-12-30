@@ -67,12 +67,21 @@ export function parseCoordCliArgs(argv, booleans = new Set()) {
   const flags = {}
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index]
-    if (!arg.startsWith('--') || arg === '--') { positionals.push(arg); continue }
+    if (!arg.startsWith('--') || arg === '--') {
+      positionals.push(arg)
+      continue
+    }
     const equals = arg.indexOf('=')
     const key = (equals > 0 ? arg.slice(2, equals) : arg.slice(2)).replace(/-/g, '_')
-    if (equals > 0) { flags[key] = arg.slice(equals + 1); continue }
+    if (equals > 0) {
+      flags[key] = arg.slice(equals + 1)
+      continue
+    }
     const next = argv[index + 1]
-    if (booleans.has(key) || next === undefined || next.startsWith('--')) { flags[key] = true; continue }
+    if (booleans.has(key) || next === undefined || next.startsWith('--')) {
+      flags[key] = true
+      continue
+    }
     flags[key] = next
     index += 1
   }
@@ -85,21 +94,34 @@ export function coerceToolArgs(spec, raw) {
   for (const [key, value] of Object.entries(raw)) {
     const field = spec.fields[key]
     if (!field) throw new UsageError(`${spec.name} has no field "${key}". Fields: ${Object.keys(spec.fields).join(', ') || '(none)'}`)
-    if (typeof value !== 'string' && value !== true) { args[key] = value; continue }
+    if (typeof value !== 'string' && value !== true) {
+      args[key] = value
+      continue
+    }
     if (field.t === 'boolean') args[key] = value === true || value === 'true'
     else if (value === true) throw new UsageError(`--${key.replace(/_/g, '-')} requires a value`)
     else if (field.t === 'number') {
       const number = Number(value)
       if (!Number.isFinite(number)) throw new UsageError(`--${key.replace(/_/g, '-')} must be a number`)
       args[key] = number
-    } else if (field.t === 'stringArray') args[key] = value.split(',').map((part) => part.trim()).filter(Boolean)
+    } else if (field.t === 'stringArray')
+      args[key] = value
+        .split(',')
+        .map((part) => part.trim())
+        .filter(Boolean)
     else if (field.t === 'string' || field.t === 'enum') args[key] = value
     else {
       // Structured fields (decisions, receipts) are JSON on the command line.
-      try { args[key] = JSON.parse(value) } catch { throw new UsageError(`--${key.replace(/_/g, '-')} must be JSON`) }
+      try {
+        args[key] = JSON.parse(value)
+      } catch {
+        throw new UsageError(`--${key.replace(/_/g, '-')} must be JSON`)
+      }
     }
   }
-  const missing = Object.entries(spec.fields).filter(([key, field]) => !field.optional && args[key] === undefined).map(([key]) => key)
+  const missing = Object.entries(spec.fields)
+    .filter(([key, field]) => !field.optional && args[key] === undefined)
+    .map(([key]) => key)
   if (missing.length) throw new UsageError(`${spec.name} requires: ${missing.join(', ')}`)
   return args
 }
@@ -118,7 +140,11 @@ function directoryBindingPath(cwd) {
 }
 
 async function readJson(file) {
-  try { return JSON.parse(await readFile(file, 'utf8')) } catch { return null }
+  try {
+    return JSON.parse(await readFile(file, 'utf8'))
+  } catch {
+    return null
+  }
 }
 
 async function writePrivateJson(file, value) {
@@ -141,7 +167,9 @@ async function resolveIdentity(flags, cwd) {
   const binding = await readJson(directoryBindingPath(cwd))
   const saved = binding?.identityFile ? await readJson(binding.identityFile) : null
   if (!saved?.runId || !saved?.agentId || !saved?.token) {
-    throw new Error('This directory is not bound to a Coordinator run. Start one with `brumby coord run "<goal>"`, join one with `brumby coord join --name <n>`, or pass --identity <file>.')
+    throw new Error(
+      'This directory is not bound to a Coordinator run. Start one with `brumby coord run "<goal>"`, join one with `brumby coord join --name <n>`, or pass --identity <file>.',
+    )
   }
   return { identity: { runId: saved.runId, agentId: saved.agentId, token: saved.token }, identityFile: binding.identityFile, attach: binding.attach }
 }
@@ -156,7 +184,9 @@ async function request(baseUrl, action, body, timeoutMs = 15_000) {
       signal: AbortSignal.timeout(timeoutMs),
     })
   } catch (error) {
-    throw new Error(`Could not reach a brumby daemon at ${baseUrl} (${error instanceof Error ? error.message : String(error)}). Start one in the background with \`brumby daemon start\`, or pass --attach <url|port>.`)
+    throw new Error(
+      `Could not reach a brumby daemon at ${baseUrl} (${error instanceof Error ? error.message : String(error)}). Start one in the background with \`brumby daemon start\`, or pass --attach <url|port>.`,
+    )
   }
   const payload = await response.json().catch(() => null)
   if (!response.ok) throw new Error(payload?.error || `${response.status} ${response.statusText}`)
@@ -180,7 +210,11 @@ async function bind(result, baseUrl, bindDir, { keepSameRun = false } = {}) {
     const current = await readJson(directoryBindingPath(bindDir))
     const holder = current?.identityFile ? await readJson(current.identityFile) : null
     if (holder?.runId === participant.runId && holder.agentId !== participant.agentId) {
-      return { ...shown, directoryBinding: 'kept', hint: `This directory stays bound to ${holder.agentId}. Pass --identity ${JSON.stringify(identityFile)} (or export BRUMBY_COORD_IDENTITY_FILE) on every command as this participant.` }
+      return {
+        ...shown,
+        directoryBinding: 'kept',
+        hint: `This directory stays bound to ${holder.agentId}. Pass --identity ${JSON.stringify(identityFile)} (or export BRUMBY_COORD_IDENTITY_FILE) on every command as this participant.`,
+      }
     }
   }
   await writePrivateJson(directoryBindingPath(bindDir), { identityFile, attach: baseUrl })
@@ -202,7 +236,11 @@ export async function runCoordCli(argv, io = { cwd: process.cwd(), stdout: proce
   if (flags.help) return { text: USAGE }
   const compact = flags.compact === true
   for (const key of ['compact', 'help']) delete flags[key]
-  const take = (key) => { const value = flags[key]; delete flags[key]; return value }
+  const take = (key) => {
+    const value = flags[key]
+    delete flags[key]
+    return value
+  }
   const cwd = path.resolve(typeof flags.cwd === 'string' ? flags.cwd : io.cwd)
   const bindDir = path.resolve(io.cwd)
   const attachFlag = take('attach')
@@ -224,11 +262,14 @@ export async function runCoordCli(argv, io = { cwd: process.cwd(), stdout: proce
 
   if (verb === 'tools') {
     noStray()
-    return { json: COORD_TOOL_SPECS.map((spec) => ({
-      tool: spec.name,
-      fields: Object.fromEntries(Object.entries(spec.fields).map(([key, field]) => [key, `${field.t}${field.optional ? '?' : ''}`])),
-      description: spec.description.split('. ')[0],
-    })), compact }
+    return {
+      json: COORD_TOOL_SPECS.map((spec) => ({
+        tool: spec.name,
+        fields: Object.fromEntries(Object.entries(spec.fields).map(([key, field]) => [key, `${field.t}${field.optional ? '?' : ''}`])),
+        description: spec.description.split('. ')[0],
+      })),
+      compact,
+    }
   }
   if (verb === 'run' || verb === 'join') {
     // Claude Code and Codex mark the shells they run; anything else must say what it is.
@@ -251,19 +292,32 @@ export async function runCoordCli(argv, io = { cwd: process.cwd(), stdout: proce
     const gateCommand = take('gate_command')
     if (!positionals[0] && typeof playbookName !== 'string') throw new UsageError('run requires a goal, or --playbook <name>')
     let playbookArgs
-    if (typeof rawArgs === 'string') { try { playbookArgs = JSON.parse(rawArgs) } catch { throw new UsageError('--args must be JSON') } }
+    if (typeof rawArgs === 'string') {
+      try {
+        playbookArgs = JSON.parse(rawArgs)
+      } catch {
+        throw new UsageError('--args must be JSON')
+      }
+    }
     if (Object.keys(flags).length) throw new UsageError(`Unknown option: --${Object.keys(flags)[0].replace(/_/g, '-')}`)
-    return { json: await bind(await request(baseUrl, 'create_run', {
-      prompt: positionals[0],
-      name: typeof name === 'string' ? name : 'cli-lead',
-      provider: provider ?? 'codex',
-      maxAgents: maxAgents === undefined ? undefined : Number(maxAgents),
-      cwd,
-      gateCommand: typeof gateCommand === 'string' ? gateCommand : undefined,
-      playbookName: typeof playbookName === 'string' ? playbookName : undefined,
-      args: playbookArgs,
-      ...negotiation(),
-    }), baseUrl, bindDir), compact }
+    return {
+      json: await bind(
+        await request(baseUrl, 'create_run', {
+          prompt: positionals[0],
+          name: typeof name === 'string' ? name : 'cli-lead',
+          provider: provider ?? 'codex',
+          maxAgents: maxAgents === undefined ? undefined : Number(maxAgents),
+          cwd,
+          gateCommand: typeof gateCommand === 'string' ? gateCommand : undefined,
+          playbookName: typeof playbookName === 'string' ? playbookName : undefined,
+          args: playbookArgs,
+          ...negotiation(),
+        }),
+        baseUrl,
+        bindDir,
+      ),
+      compact,
+    }
   }
   if (verb === 'runs') {
     noStray()
@@ -275,7 +329,10 @@ export async function runCoordCli(argv, io = { cwd: process.cwd(), stdout: proce
     const { identity, identityFile, baseUrl } = await bound()
     return { json: { runId: identity.runId, agentId: identity.agentId, identityFile, attach: baseUrl }, compact }
   }
-  if (verb === 'status') { noStray(); return { json: await callTool(toolSpec('status'), flags), compact } }
+  if (verb === 'status') {
+    noStray()
+    return { json: await callTool(toolSpec('status'), flags), compact }
+  }
   if (verb === 'inbox') {
     noStray()
     const peek = take('peek')
@@ -291,13 +348,16 @@ export async function runCoordCli(argv, io = { cwd: process.cwd(), stdout: proce
     if (!positionals[0]) throw new UsageError('delegate requires a title')
     const provider = take('provider')
     const model = take('model')
-    return { json: await callTool(toolSpec('delegate'), {
-      detail: positionals[0],
-      ...flags,
-      title: positionals[0],
-      ...(provider === undefined ? {} : { requested_provider: provider }),
-      ...(model === undefined ? {} : { requested_model: model }),
-    }), compact }
+    return {
+      json: await callTool(toolSpec('delegate'), {
+        detail: positionals[0],
+        ...flags,
+        title: positionals[0],
+        ...(provider === undefined ? {} : { requested_provider: provider }),
+        ...(model === undefined ? {} : { requested_model: model }),
+      }),
+      compact,
+    }
   }
   if (verb === 'wait') {
     noStray()
@@ -321,7 +381,11 @@ export async function runCoordCli(argv, io = { cwd: process.cwd(), stdout: proce
   noStray(2)
   let inline = {}
   if (positionals[1] !== undefined) {
-    try { inline = JSON.parse(positionals[1]) } catch { throw new UsageError('The argument after the tool name must be a JSON object') }
+    try {
+      inline = JSON.parse(positionals[1])
+    } catch {
+      throw new UsageError('The argument after the tool name must be a JSON object')
+    }
     if (!inline || typeof inline !== 'object' || Array.isArray(inline)) throw new UsageError('The argument after the tool name must be a JSON object')
   }
   return { json: await callTool(toolSpec(positionals[0]), { ...inline, ...flags }), compact }

@@ -13,14 +13,11 @@ import { formatTranscriptCards, formatTranscriptCard, deferTranscriptCardSearchT
 import { buildInputPerfMessages } from './inputPerfFixture'
 import { rewindCandidate, rewindCandidates } from './rewindTargets'
 import { hasCardCode, hasCardImages, hasCardPatch, packedLineCount, packedMarkdownLength } from './transcriptBodies'
-import {
-  coldTranscriptFingerprint, matchesColdTranscript, installTranscriptSource, packTranscriptSource,
-  sourcePageMetrics,
-} from './transcriptSourcePages'
+import { coldTranscriptFingerprint, matchesColdTranscript, installTranscriptSource, packTranscriptSource, sourcePageMetrics } from './transcriptSourcePages'
 
 const raw = buildInputPerfMessages('realistic', 1600, 'foreground')
 const thread = buildThreadedMessages(raw)
-const cards = thread.map(row => formatTranscriptCard(row, 'balanced', undefined, undefined, undefined, true))
+const cards = thread.map((row) => formatTranscriptCard(row, 'balanced', undefined, undefined, undefined, true))
 const wire = structuredClone(packTranscriptSource(raw, thread, cards))
 assert.ok(wire.sourcePages?.length)
 assert.ok(wire.toolSummaries?.size)
@@ -33,32 +30,44 @@ const doc = RawDocument.build(wire.rawMessages, parts.raw, undefined, 0, false, 
 wire.rawMessages = doc.array()
 assert.equal(disk.usage().resident, 0)
 assert.equal(disk.usage().spilled, wireBytes)
-assert.ok(wire.sourcePages.every(page => !(page.bytes as Uint8Array).byteLength))
+assert.ok(wire.sourcePages.every((page) => !(page.bytes as Uint8Array).byteLength))
 delete wire.sourcePages
 assert.ok(wire.checkpoint)
 installDurableCheckpoint(wire.rawMessages, wire.checkpoint)
 assert.deepEqual(summarizeDurableSessionMessages(wire.rawMessages), summarizeDurableSessionMessages(raw))
-const durable = raw.filter(row => !row.ephemeral)
+const durable = raw.filter((row) => !row.ephemeral)
 for (const count of [0, durable.length - 2, durable.length - 1, durable.length, durable.length + 1]) {
   const progress = persistedTurnProgress(wire.rawMessages, count)
   const start = count < durable.length ? count : Math.max(0, count - 1)
-  assert.equal(progress.assistant, durable.slice(start).some(row => row.type === 'assistant'))
-  assert.equal(progress.user, durable.slice(count).some(row => row.type === 'user'))
+  assert.equal(
+    progress.assistant,
+    durable.slice(start).some((row) => row.type === 'assistant'),
+  )
+  assert.equal(
+    progress.user,
+    durable.slice(count).some((row) => row.type === 'user'),
+  )
   assert.equal(progress.settled, progress.assistant || durable.length - count >= 2)
 }
 const indexed = ThreadDocument.build(wire.threadedMessages, parts.thread, undefined, 0, false, wire.pullRequest)
-const display = wire.transcriptCards.map((card, i) =>
-  deferTranscriptCardSearchText(card, indexed.toolSource(i), wire.toolSummaries?.get(i)))
-assert.ok(display.some(card => packedLineCount(card) !== undefined))
-assert.ok(display.slice(-128).every(card => packedLineCount(card) === undefined))
+const display = wire.transcriptCards.map((card, i) => deferTranscriptCardSearchText(card, indexed.toolSource(i), wire.toolSummaries?.get(i)))
+assert.ok(display.some((card) => packedLineCount(card) !== undefined))
+assert.ok(display.slice(-128).every((card) => packedLineCount(card) === undefined))
 assert.deepEqual(indexed.linkedPr(), findSessionPullRequest(thread))
-assert.deepEqual(indexed.taskRows(), thread.map(taskRegistryMessage).filter(row => row.blocks.length))
+assert.deepEqual(
+  indexed.taskRows(),
+  thread.map(taskRegistryMessage).filter((row) => row.blocks.length),
+)
 
 for (const [i, summary] of wire.toolSummaries!) assert.deepEqual(deferredToolSummary(display[i]!), summary)
 // What every open asks is answered from page headers: whether the transcript was compacted, and the PR it opened.
 assert.equal(doc.compacted, false)
 const compactedRaw = raw.slice()
-compactedRaw[70] = { ...raw.find(row => row.type === 'user')!, uuid: 'compaction', message: { role: 'user', content: 'This session is being continued from a previous conversation that ran out of context.' } } as typeof raw[number]
+compactedRaw[70] = {
+  ...raw.find((row) => row.type === 'user')!,
+  uuid: 'compaction',
+  message: { role: 'user', content: 'This session is being continued from a previous conversation that ran out of context.' },
+} as (typeof raw)[number]
 const compactedWire = structuredClone(packTranscriptSource(compactedRaw, [], []))
 const compactedDoc = RawDocument.build(compactedWire.rawMessages, installTranscriptSource(compactedWire, disk).raw)
 assert.equal(compactedDoc.compacted, true, 'a compaction in a packed page')
@@ -74,7 +83,12 @@ assert.deepEqual(sourcePageMetrics.decoded, { content: 0, blocks: 0, body: 0 })
 const detail = withThreadDocument(withRawDocument({}, doc), indexed)
 const beforeLive = threadDocumentMetrics.compatibilityViews
 const liveIndex = getComposerHistoryIndex(detail, durable.length - 8)
-const recentIds = new Set(durable.slice(-8).filter(row => row.type === 'user').map(row => row.uuid))
+const recentIds = new Set(
+  durable
+    .slice(-8)
+    .filter((row) => row.type === 'user')
+    .map((row) => row.uuid),
+)
 const eagerIndex = indexComposerMessages(thread, recentIds)
 assert.deepEqual(liveIndex.recentUsers, eagerIndex.recentUsers)
 const incoming = [{ ...thread.at(-1)!, uuid: 'fresh-assistant' }, ...thread.slice(-8)]
@@ -93,14 +107,23 @@ assert.equal(sourcePageMetrics.decoded.blocks, 1)
 assert.equal(first.blocks, held)
 assert.deepEqual(Array.from(indexed.array()), thread)
 assert.equal(indexed.array()[parts.thread[0]!.start]!.blocks, held)
-assert.deepEqual(wire.rawMessages.map(row => row.uuid), raw.map(row => row.uuid))
+assert.deepEqual(
+  wire.rawMessages.map((row) => row.uuid),
+  raw.map((row) => row.uuid),
+)
 assert.deepEqual(structuredClone(wire.rawMessages), raw)
 assert.deepEqual(rewindCandidates(wire.rawMessages), rewindCandidates(raw))
 const eager = formatTranscriptCards(thread)
-const closed = display.filter(card => packedLineCount(card) !== undefined)
+const closed = display.filter((card) => packedLineCount(card) !== undefined)
 assert.ok(closed.length)
-assert.deepEqual(display.map(card => card.searchHaystackLower), eager.map(card => card.searchHaystackLower))
-assert.ok(closed.every(card => packedLineCount(card) !== undefined), 'search permanently opened a foreground body')
+assert.deepEqual(
+  display.map((card) => card.searchHaystackLower),
+  eager.map((card) => card.searchHaystackLower),
+)
+assert.ok(
+  closed.every((card) => packedLineCount(card) !== undefined),
+  'search permanently opened a foreground body',
+)
 for (let i = 0; i < display.length; i++) {
   assert.deepEqual(display[i]!.expandedLines, eager[i]!.expandedLines)
   assert.deepEqual(display[i]!.codeBlocks, eager[i]!.codeBlocks)
@@ -119,7 +142,12 @@ assert.ok(!matchesColdTranscript(raw.slice(1), fingerprint))
 const recent = raw.slice()
 recent[recent.length - 1] = { ...raw.at(-1)!, uuid: 'live-edit' }
 let inspectedOldest = false
-Object.defineProperty(recent, 0, { get() { inspectedOldest = true; return raw[0] } })
+Object.defineProperty(recent, 0, {
+  get() {
+    inspectedOldest = true
+    return raw[0]
+  },
+})
 assert.ok(!matchesColdTranscript(recent, fingerprint))
 assert.equal(inspectedOldest, false, 'a tail edit should reject the baseline without visiting old messages')
 const large = structuredClone(raw)
@@ -151,7 +179,11 @@ assert.equal(delivery.transcriptCards[2]!.markdownContent, markdownContent + 2)
 // Patches and inline images can dominate cards with only one visible line.
 // Directory scans need to know they exist without decoding the payload.
 const attachments: typeof eager = Array.from({ length: 512 }, (_, i) => ({
-  ...eager[0]!, key: 'patch-' + i, category: 'diff' as const, lines: [], expandedLines: [],
+  ...eager[0]!,
+  key: 'patch-' + i,
+  category: 'diff' as const,
+  lines: [],
+  expandedLines: [],
   editDiff: '--- a/file\n+++ b/file\n' + ('+line ' + i + '\n').repeat(512),
   images: i % 2 ? ['data:image/png;base64,' + 'YQ=='.repeat(1024) + i] : undefined,
 }))
@@ -167,9 +199,18 @@ assert.equal(payload.transcriptCards.at(-1)!.editDiff, attachments.at(-1)!.editD
 installTranscriptSource(payload, disk)
 const decodedBefore = sourcePageMetrics.decoded.body
 assert.deepEqual(payload.transcriptCards.map(isStreamGhostCard), attachments.map(isStreamGhostCard))
-assert.deepEqual(payload.transcriptCards.map(hasCardImages), attachments.map(row => !!row.images?.length))
-assert.deepEqual(payload.transcriptCards.map(hasCardPatch), attachments.map(row => !!row.editDiff))
-assert.deepEqual(payload.transcriptCards.map(hasCardCode), attachments.map(row => !!row.codeBlocks?.length))
+assert.deepEqual(
+  payload.transcriptCards.map(hasCardImages),
+  attachments.map((row) => !!row.images?.length),
+)
+assert.deepEqual(
+  payload.transcriptCards.map(hasCardPatch),
+  attachments.map((row) => !!row.editDiff),
+)
+assert.deepEqual(
+  payload.transcriptCards.map(hasCardCode),
+  attachments.map((row) => !!row.codeBlocks?.length),
+)
 assert.equal(sourcePageMetrics.decoded.body, decodedBefore, 'visibility opened a patch')
 assert.equal(target.editDiff, attachments[1]!.editDiff)
 const mountedImages = target.images

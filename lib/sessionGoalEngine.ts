@@ -21,12 +21,7 @@ import {
   type SessionGoal,
   type SessionGoalAudit,
 } from './sessionGoals'
-import {
-  listSessionGoalsForSessionId,
-  patchSessionGoal,
-  readSessionGoal,
-  type SessionGoalTarget,
-} from './sessionGoalStore'
+import { listSessionGoalsForSessionId, patchSessionGoal, readSessionGoal, type SessionGoalTarget } from './sessionGoalStore'
 import { getRunningSession, onTurnSettled, type TurnSettledEvent } from './sessionRuntime'
 import { withProviderInstance } from './providerInstances'
 import { listViewSessionMessages } from './sessionReads'
@@ -82,7 +77,7 @@ function scheduleGoalEvaluation(event: TurnSettledEvent): void {
     void runGoalEvaluation(event)
   }, SETTLE_DELAY_MS)
   if (typeof timer === 'object' && timer && 'unref' in timer) {
-    (timer as { unref: () => void }).unref()
+    ;(timer as { unref: () => void }).unref()
   }
   state.timers.set(key, timer)
 }
@@ -140,11 +135,15 @@ async function evaluateSessionGoal(event: TurnSettledEvent): Promise<void> {
   // event drive the next audit instead of racing it.
   if (getRunningSession(event.sessionId, { provider: event.provider, providerInstanceId: event.providerInstanceId })) return
 
-  const messages = await listViewSessionMessages(event.sessionId, {
-    limit: TRANSCRIPT_WINDOW,
-    offset: 0,
-    tail: true,
-  }, event.provider)
+  const messages = await listViewSessionMessages(
+    event.sessionId,
+    {
+      limit: TRANSCRIPT_WINDOW,
+      offset: 0,
+      tail: true,
+    },
+    event.provider,
+  )
 
   const since = goal.lastEvaluatedAt ?? goal.createdAt
   const tokensUsed = goal.tokensUsed + sumSessionGoalTokens(messages, since, goal.createdAt)

@@ -24,22 +24,24 @@ const INBOX_FILE = path.join(process.cwd(), '.brumby-data', 'session-inbox.json'
   mkdirSync(path.dirname(INBOX_FILE), { recursive: true })
   writeFileSync(INBOX_FILE, JSON.stringify({ version: 1, states: { 'claude:claude:elsewhere': { settledAt: 1 } } }))
   const after = await inbox.readSessionInboxStates([{ provider: 'claude', sessionId: 'elsewhere' }])
-  if (after.get('claude:claude:elsewhere')?.settledAt !== 1) throw new Error('A settle written by another process never reached this one: the store cache is held for the process lifetime')
+  if (after.get('claude:claude:elsewhere')?.settledAt !== 1)
+    throw new Error('A settle written by another process never reached this one: the store cache is held for the process lifetime')
 }
 
 const bunTestSpecifier = 'bun:test'
-const { mock } = await import(bunTestSpecifier) as {
+const { mock } = (await import(bunTestSpecifier)) as {
   mock: { module(specifier: string, factory: () => unknown): void }
 }
 
-const session = (id: string, title: string, ageMinutes: number): Session => ({
-  sessionId: id,
-  provider: 'claude',
-  cwd: process.cwd(),
-  summary: title,
-  firstPrompt: title,
-  lastModified: Date.now() - ageMinutes * 60_000,
-} as Session)
+const session = (id: string, title: string, ageMinutes: number): Session =>
+  ({
+    sessionId: id,
+    provider: 'claude',
+    cwd: process.cwd(),
+    summary: title,
+    firstPrompt: title,
+    lastModified: Date.now() - ageMinutes * 60_000,
+  }) as Session
 // Old enough not to read as written by a CLI elsewhere — that mark, and
 // keeping a live session visible, outrank settling.
 const BASE = [session('s-alpha', 'Alpha work', 60), session('s-beta', 'Beta work', 120), session('s-gamma', 'Gamma work', 180)]
@@ -52,8 +54,13 @@ const listSessions = async () => {
   })
 }
 const DETAIL = {
-  info: null, rawMessages: [], threadedMessages: [], transcriptCards: [],
-  transcriptCardsDensity: 'balanced' as const, transcriptCardsShowToolCalls: true, contextUsage: null,
+  info: null,
+  rawMessages: [],
+  threadedMessages: [],
+  transcriptCards: [],
+  transcriptCardsDensity: 'balanced' as const,
+  transcriptCardsShowToolCalls: true,
+  contextUsage: null,
 }
 
 const detailClient = await import('./sessionDetailWorkerClient')
@@ -92,9 +99,15 @@ const fail = (message: string): never => {
   throw new Error(`${message}\n${frame()}`)
 }
 // Rail rows only: the tab strip carries the selected title too.
-const row = (title: string) => frame().split('\n').map((line) => line.slice(0, 38)).find((line) => line.startsWith('│') && line.includes(title)) ?? null
+const row = (title: string) =>
+  frame()
+    .split('\n')
+    .map((line) => line.slice(0, 38))
+    .find((line) => line.startsWith('│') && line.includes(title)) ?? null
 const press = async (sequence: string) => {
-  act(() => { setup.mockInput.pressKey(sequence) })
+  act(() => {
+    setup.mockInput.pressKey(sequence)
+  })
   await settle(300)
 }
 const stored = () => {
@@ -110,7 +123,11 @@ try {
   if (!row('Alpha work')) fail('The rail never listed the sessions')
 
   // ── the footer lists the rail's own keys while it has focus ─────────────
-  const footer = frame().split('\n').filter((line) => line.includes('⌃K commands')).at(-1) ?? ''
+  const footer =
+    frame()
+      .split('\n')
+      .filter((line) => line.includes('⌃K commands'))
+      .at(-1) ?? ''
   if (process.env.DUMP_FRAME) console.log(footer)
   for (const hint of ['j/k select', 'x settle', '/ search', '⌃R rename']) {
     if (!footer.includes(hint)) fail(`The footer does not hint "${hint}" while the rail has focus: ${footer}`)

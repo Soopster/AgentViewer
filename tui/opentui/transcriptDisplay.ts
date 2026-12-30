@@ -1,6 +1,13 @@
 import { buildThreadedMessages, computeTurnDurationsMs, stripToolCallBlocks, type ThreadedMessage } from '../../lib/threading'
 import type { SessionMessage } from '../../lib/types'
-import { blocksNeedTuiAnsi, buildTranscriptTaskContext, ensureTuiAnsiHighlighter, ensureTuiMermaidRenderer, formatTranscriptCard, textNeedsTuiMermaid } from '../format'
+import {
+  blocksNeedTuiAnsi,
+  buildTranscriptTaskContext,
+  ensureTuiAnsiHighlighter,
+  ensureTuiMermaidRenderer,
+  formatTranscriptCard,
+  textNeedsTuiMermaid,
+} from '../format'
 import { hasUnloadedEarlierHistory } from '../../lib/tui/reads'
 import { compactionSummary } from '../../lib/earlierHistory'
 import type { DisplayRows, PageQuery, PageRow } from './transcriptPages'

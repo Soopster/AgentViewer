@@ -5,19 +5,25 @@ import { SidebarRowsContext } from './contexts'
 
 export const SESSION_WINDOW_THRESHOLD = 80
 const BATCH_SIZE = 20
-const observers = new WeakMap<Element, {
-  observer: IntersectionObserver
-  callbacks: Map<Element, (entry: IntersectionObserverEntry) => void>
-}>()
+const observers = new WeakMap<
+  Element,
+  {
+    observer: IntersectionObserver
+    callbacks: Map<Element, (entry: IntersectionObserverEntry) => void>
+  }
+>()
 
 // Share one observer per scroll container, including the collapsed sidebar popover.
 function observeBatch(root: Element, node: Element, callback: (entry: IntersectionObserverEntry) => void) {
   let pool = observers.get(root)
   if (!pool) {
     const callbacks = new Map<Element, (entry: IntersectionObserverEntry) => void>()
-    const observer = new IntersectionObserver(entries => {
-      for (const entry of entries) callbacks.get(entry.target)?.(entry)
-    }, { root, rootMargin: '1000px 0px' })
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) callbacks.get(entry.target)?.(entry)
+      },
+      { root, rootMargin: '1000px 0px' },
+    )
     pool = { observer, callbacks }
     observers.set(root, pool)
   }
@@ -34,11 +40,7 @@ function observeBatch(root: Element, node: Element, callback: (entry: Intersecti
   }
 }
 
-function Batch({ estimate, reveal, children }: {
-  estimate: number
-  reveal: boolean
-  children: () => ReactNode
-}) {
+function Batch({ estimate, reveal, children }: { estimate: number; reveal: boolean; children: () => ReactNode }) {
   const ref = useRef<HTMLDivElement>(null)
   const [visible, setVisible] = useState(false)
   const [measured, setMeasured] = useState<{ estimate: number; height: number } | null>(null)
@@ -49,7 +51,7 @@ function Batch({ estimate, reveal, children }: {
       setVisible(true)
       return
     }
-    return observeBatch(root, node, entry => {
+    return observeBatch(root, node, (entry) => {
       if (entry.isIntersecting) {
         setVisible(true)
         return
@@ -64,10 +66,19 @@ function Batch({ estimate, reveal, children }: {
   }, [estimate])
   const mounted = visible || reveal
   const height = measured?.estimate === estimate ? measured.height : estimate
-  return <div ref={ref} style={mounted ? undefined : { height }}>{mounted && children()}</div>
+  return (
+    <div ref={ref} style={mounted ? undefined : { height }}>
+      {mounted && children()}
+    </div>
+  )
 }
 
-export function SessionBatches<T>({ items, sessionKey, revealKey, children }: {
+export function SessionBatches<T>({
+  items,
+  sessionKey,
+  revealKey,
+  children,
+}: {
   items: readonly T[]
   // Time sort interleaves project headings, which have no session key.
   sessionKey: (item: T) => string | null

@@ -16,9 +16,16 @@ const second = { ...defaultSession, providerInstanceId: 'personal' }
 assert.equal(sessionIdentityKey(defaultSession), `codex:${defaultSession.sessionId}`, 'default persisted keys remain compatible')
 assert.equal(sessionIdentityKey({ ...defaultSession, providerInstanceId: 'codex' }), sessionIdentityKey(defaultSession))
 assert.equal(new Set([defaultSession, first, second].map(sessionIdentityKey)).size, 3)
-assert.notEqual(sessionIdentityKey({ ...first, providerInstanceId: 'a:b' }), sessionIdentityKey({ ...first, providerInstanceId: 'a', sessionId: `b:${first.sessionId}` }))
+assert.notEqual(
+  sessionIdentityKey({ ...first, providerInstanceId: 'a:b' }),
+  sessionIdentityKey({ ...first, providerInstanceId: 'a', sessionId: `b:${first.sessionId}` }),
+)
 assert.deepEqual(sessionVariantParts(sessionVariantKey(sessionIdentityKey(first), 'balanced|1')), [sessionIdentityKey(first), 'balanced|1'])
-assert.notEqual(sessionVariantKey('codex:id|balanced', '1'), sessionVariantKey('codex:id', 'balanced|1'), 'internal variant delimiters cannot alias a native session ID')
+assert.notEqual(
+  sessionVariantKey('codex:id|balanced', '1'),
+  sessionVariantKey('codex:id', 'balanced|1'),
+  'internal variant delimiters cannot alias a native session ID',
+)
 for (const key of [windowSessionKey, transcriptSessionKey, deskSessionKey]) {
   assert.equal(key(first), sessionIdentityKey(first), 'windows, reader and desk share the cache identity')
 }
@@ -31,7 +38,7 @@ assert.ok(cache.has(sessionIdentityKey(first)))
 assert.ok(!cache.has(sessionIdentityKey(second)), 'pinning one instance must not pin its sibling')
 budget.release(sessionIdentityKey(first))
 const reads: string[] = []
-const loader = new TranscriptSessionLoader(async session => {
+const loader = new TranscriptSessionLoader(async (session) => {
   reads.push(sessionIdentityKey(session))
   return { marker: session.providerInstanceId } as unknown as TuiSessionDetail
 })

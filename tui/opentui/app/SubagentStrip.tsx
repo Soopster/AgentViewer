@@ -14,8 +14,20 @@ function entryLabel(entry: SubagentStripEntry, glyphs: ViewSubagentGlyphs, iconS
 }
 
 /** One row naming the latest turn's sub-agents; what does not fit is counted. */
-export function SubagentStrip({ entries, width, theme, onOpen, glyphs = 'default', iconSet }: {
-  entries: readonly SubagentStripEntry[]; width: number; theme: TuiThemePalette; onOpen: (entry: SubagentStripEntry) => void; glyphs?: ViewSubagentGlyphs; iconSet?: ViewIconSet
+export function SubagentStrip({
+  entries,
+  width,
+  theme,
+  onOpen,
+  glyphs = 'default',
+  iconSet,
+}: {
+  entries: readonly SubagentStripEntry[]
+  width: number
+  theme: TuiThemePalette
+  onOpen: (entry: SubagentStripEntry) => void
+  glyphs?: ViewSubagentGlyphs
+  iconSet?: ViewIconSet
 }) {
   const shown: SubagentStripEntry[] = []
   let used = 0
@@ -26,10 +38,26 @@ export function SubagentStrip({ entries, width, theme, onOpen, glyphs = 'default
     shown.push(entry)
   }
   const color = { running: theme.amber, completed: theme.green, failed: theme.red, unknown: theme.muted }
-  return <box id="subagent-strip" height={1} flexShrink={0} paddingX={1} flexDirection="row" backgroundColor={theme.surface}>
-    {shown.map(entry => entry.threadId
-      ? <WindowButton key={entry.id} id={`subagent-strip:${entry.name}`} label={entryLabel(entry, glyphs, iconSet)} theme={theme} foreground={color[entry.state]} background={theme.surface} onPress={() => onOpen(entry)} />
-      : <text key={entry.id} fg={color[entry.state]} wrapMode="none">{entryLabel(entry, glyphs, iconSet)}</text>)}
-    {shown.length < entries.length ? <text fg={theme.dim} wrapMode="none">{` +${entries.length - shown.length}`}</text> : null}
-  </box>
+  return (
+    <box id="subagent-strip" height={1} flexShrink={0} paddingX={1} flexDirection="row" backgroundColor={theme.surface}>
+      {shown.map((entry) =>
+        entry.threadId ? (
+          <WindowButton
+            key={entry.id}
+            id={`subagent-strip:${entry.name}`}
+            label={entryLabel(entry, glyphs, iconSet)}
+            theme={theme}
+            foreground={color[entry.state]}
+            background={theme.surface}
+            onPress={() => onOpen(entry)}
+          />
+        ) : (
+          <text key={entry.id} fg={color[entry.state]} wrapMode="none">
+            {entryLabel(entry, glyphs, iconSet)}
+          </text>
+        ),
+      )}
+      {shown.length < entries.length ? <text fg={theme.dim} wrapMode="none">{` +${entries.length - shown.length}`}</text> : null}
+    </box>
+  )
 }

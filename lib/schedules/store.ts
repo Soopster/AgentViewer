@@ -59,11 +59,14 @@ export function listSchedules(): Schedule[] {
 }
 
 export function runsFor(scheduleId: string, limit = 10): ScheduleRun[] {
-  return readScheduleState().runs.filter(run => run.scheduleId === scheduleId).slice(-limit).reverse()
+  return readScheduleState()
+    .runs.filter((run) => run.scheduleId === scheduleId)
+    .slice(-limit)
+    .reverse()
 }
 
 export function appendRun(run: ScheduleRun): void {
-  updateScheduleState(state => {
+  updateScheduleState((state) => {
     state.runs.push(run)
   })
 }

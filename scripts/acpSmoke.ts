@@ -4,12 +4,7 @@ import { once } from 'node:events'
 import { createInterface } from 'node:readline'
 import { PROTOCOL_VERSION } from '@agentclientprotocol/sdk/unstable'
 
-const child = spawn(process.execPath, [
-  'run',
-  'bin/brumby-acp.ts',
-  '--provider',
-  'claude',
-], {
+const child = spawn(process.execPath, ['run', 'bin/brumby-acp.ts', '--provider', 'claude'], {
   cwd: process.cwd(),
   stdio: ['pipe', 'pipe', 'pipe'],
 })
@@ -17,7 +12,9 @@ const childExit = once(child, 'exit')
 
 let stderr = ''
 child.stderr.setEncoding('utf8')
-child.stderr.on('data', (chunk: string) => { stderr += chunk })
+child.stderr.on('data', (chunk: string) => {
+  stderr += chunk
+})
 
 const responses = new Map<number, (value: Record<string, unknown>) => void>()
 const lines = createInterface({ input: child.stdout })

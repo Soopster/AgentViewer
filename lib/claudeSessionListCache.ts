@@ -44,8 +44,10 @@ type Page = {
 }
 
 // On globalThis: the route that deletes a session and the one that lists them can be separate module instances.
-const state = ((globalThis as { __brumbyClaudeList?: { pages: Map<string, Page>; loaded: boolean } }).__brumbyClaudeList
-  ??= { pages: new Map(), loaded: false })
+const state = ((globalThis as { __brumbyClaudeList?: { pages: Map<string, Page>; loaded: boolean } }).__brumbyClaudeList ??= {
+  pages: new Map(),
+  loaded: false,
+})
 
 export function claudeListCacheKey(params: { limit?: number; offset?: number; dir?: string; includeWorktrees?: boolean }): string {
   return [process.env.CLAUDE_CONFIG_DIR ?? '', params.limit ?? '', params.offset ?? '', params.dir ?? '', params.includeWorktrees ?? ''].join('|')
@@ -57,8 +59,8 @@ export function forgetClaudeListPages(): void {
   state.loaded = true
 }
 
-const sameEntry = (left: ClaudeListEntry, right: ClaudeListEntry) => left.sessionId === right.sessionId
-  && left.lastModified === right.lastModified && left.fileSize === right.fileSize
+const sameEntry = (left: ClaudeListEntry, right: ClaudeListEntry) =>
+  left.sessionId === right.sessionId && left.lastModified === right.lastModified && left.fileSize === right.fileSize
 
 /**
  * The page a full listing would return, from its first `headLimit` entries and the previous page.

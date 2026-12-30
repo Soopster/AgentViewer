@@ -18,24 +18,44 @@ export function syncTuiPluginThemes(): void {
   const wanted = new Map<string, PluginThemeSpec & { tui: NonNullable<PluginThemeSpec['tui']> }>()
   for (const manifest of allPluginManifests()) {
     if (!manifest.themes || !isPluginEnabled(manifest.id)) continue
-    for (const theme of manifest.themes) if (theme.tui) {
-      wanted.set(theme.id, theme as PluginThemeSpec & { tui: NonNullable<PluginThemeSpec['tui']> })
-      if (manifest.themeMenu) packs.set(theme.id, manifest.themeMenu)
-    }
+    for (const theme of manifest.themes)
+      if (theme.tui) {
+        wanted.set(theme.id, theme as PluginThemeSpec & { tui: NonNullable<PluginThemeSpec['tui']> })
+        if (manifest.themeMenu) packs.set(theme.id, manifest.themeMenu)
+      }
   }
   batchTuiThemes(() => {
     for (const [id, unregister] of registered) {
-      if (!wanted.has(id)) { unregister(); registered.delete(id); registeredSpecs.delete(id) }
+      if (!wanted.has(id)) {
+        unregister()
+        registered.delete(id)
+        registeredSpecs.delete(id)
+      }
     }
     for (const [id, theme] of wanted) {
       if (registeredSpecs.get(id) === theme) continue
       registered.get(id)?.()
       const pack = packs.get(id)
-      try { registered.set(id, registerTuiPluginTheme({ ...(pack ? { pack } : {}), id, label: theme.label, category: theme.category, ...theme.tui, ...(theme.tui.label ? { menuLabel: theme.tui.label } : {}) })); registeredSpecs.set(id, theme) }
-      catch { registered.delete(id); registeredSpecs.delete(id) }
+      try {
+        registered.set(
+          id,
+          registerTuiPluginTheme({
+            ...(pack ? { pack } : {}),
+            id,
+            label: theme.label,
+            category: theme.category,
+            ...theme.tui,
+            ...(theme.tui.label ? { menuLabel: theme.tui.label } : {}),
+          }),
+        )
+        registeredSpecs.set(id, theme)
+      } catch {
+        registered.delete(id)
+        registeredSpecs.delete(id)
+      }
     }
   })
-  setViewThemeOptions(THEMES, id => THEME_LABELS[id] ?? id)
+  setViewThemeOptions(THEMES, (id) => THEME_LABELS[id] ?? id)
 }
 
 /** Idempotent: call once at TUI boot. */

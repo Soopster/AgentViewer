@@ -18,7 +18,14 @@ import { blockParsersVersion, subscribeBlockParsers } from '@/lib/blockRegistry'
 import { readJsonResponse } from '@/lib/httpResponse'
 import { useWebViewStyle } from '../webViewStyle'
 import { visibleTranscriptMessages } from '@/lib/transcriptVisibility'
-import { buildThreadedMessages, buildThreadedMessagesIncremental, computeTurnDurationsMs, stripToolCallBlocks, type IncrementalThreadingCache, type ThreadedMessage } from '@/lib/threading'
+import {
+  buildThreadedMessages,
+  buildThreadedMessagesIncremental,
+  computeTurnDurationsMs,
+  stripToolCallBlocks,
+  type IncrementalThreadingCache,
+  type ThreadedMessage,
+} from '@/lib/threading'
 import { measureSync } from '@/lib/clientPerf'
 import { pathBasename } from '@/lib/projectPaths'
 import { type PendingPermission, type PendingQuestionAnswers } from '@/lib/permissions'
@@ -63,15 +70,15 @@ export type UseIngestFileAttachmentsGroupContext = {
   setResumeFromMessageId: Dispatch<SetStateAction<string | null>>
   setComposerCollapsed: Dispatch<SetStateAction<boolean>>
   setHistoryIndex: Dispatch<SetStateAction<number>>
-  draftBeforeHistoryRef: RefObject<{ text: string; cursorPos: number; }>
+  draftBeforeHistoryRef: RefObject<{ text: string; cursorPos: number }>
   prevThreadingRef: RefObject<IncrementalThreadingCache | null>
   messages: SessionMessage[]
-  threadedCacheRef: { current: Map<string, ThreadedMessage>; }
+  threadedCacheRef: { current: Map<string, ThreadedMessage> }
   showTools: boolean
   cardFilter: import('@/tui/viewSpec').ViewCardFilter
-  bridgeTranscriptEntries: { kind: 'sent' | 'reply'; text: string; timestamp: string; }[]
-  taskActiveFormsRef: { current: Map<string, string>; }
-  projectView: { key: string; sessionCount: number; providerMode: 'current' | 'all'; } | undefined
+  bridgeTranscriptEntries: { kind: 'sent' | 'reply'; text: string; timestamp: string }[]
+  taskActiveFormsRef: { current: Map<string, string> }
+  projectView: { key: string; sessionCount: number; providerMode: 'current' | 'all' } | undefined
 }
 
 export function useThreadedTranscript(
@@ -80,54 +87,100 @@ export function useThreadedTranscript(
   threadedCacheRef: UseIngestFileAttachmentsGroupContext['threadedCacheRef'],
 ) {
   const parserVersion = useSyncExternalStore(subscribeBlockParsers, blockParsersVersion, blockParsersVersion)
-  return useMemo(() => measureSync('threading.build', () => {
-    const prev = prevThreadingRef.current
-    const nextMessages = (prev ? buildThreadedMessagesIncremental(messages, prev) : null)
-      ?? buildThreadedMessages(messages)
-    const previous = threadedCacheRef.current
-    const stabilized = nextMessages.map((message) => {
-      const cached = previous.get(threadedMessageKey(message))
-      return cached && threadedMessageEqual(cached, message) ? cached : message
-    })
-    const nextCache = new Map<string, ThreadedMessage>()
-    for (const message of stabilized) nextCache.set(threadedMessageKey(message), message)
-    threadedCacheRef.current = nextCache
-    prevThreadingRef.current = { messages, threaded: stabilized, parserVersion }
-    return stabilized
-  }), [messages, parserVersion, prevThreadingRef, threadedCacheRef])
+  return useMemo(
+    () =>
+      measureSync('threading.build', () => {
+        const prev = prevThreadingRef.current
+        const nextMessages = (prev ? buildThreadedMessagesIncremental(messages, prev) : null) ?? buildThreadedMessages(messages)
+        const previous = threadedCacheRef.current
+        const stabilized = nextMessages.map((message) => {
+          const cached = previous.get(threadedMessageKey(message))
+          return cached && threadedMessageEqual(cached, message) ? cached : message
+        })
+        const nextCache = new Map<string, ThreadedMessage>()
+        for (const message of stabilized) nextCache.set(threadedMessageKey(message), message)
+        threadedCacheRef.current = nextCache
+        prevThreadingRef.current = { messages, threaded: stabilized, parserVersion }
+        return stabilized
+      }),
+    [messages, parserVersion, prevThreadingRef, threadedCacheRef],
+  )
 }
 
 export function useIngestFileAttachmentsGroup(ctx: UseIngestFileAttachmentsGroupContext) {
   const {
-    activeComposerDraftKeyRef, attachmentReadsRef, setSendError, insertContextAttachments,
-    inputTextRef, setInputText, setAttachments, failedSend, sendInFlightRef,
-    awaitingPersistedTurnRef, setFailedSend, textareaRef, session, deleting,
-    sessionCapabilities, setDeleting, setSessionActionError, setSessionActionNotice, onDelete,
-    sessionActionLoading, setSessionActionLoading, setPendingPermissions,
-    commitClaudePermissionSelection, forking, setForking, onFork, forkingMessageId,
-    setForkingMessageId, setResumeFromMessageId, setComposerCollapsed, setHistoryIndex,
-    draftBeforeHistoryRef, prevThreadingRef,
-    messages, threadedCacheRef, showTools, cardFilter, bridgeTranscriptEntries, taskActiveFormsRef,
+    activeComposerDraftKeyRef,
+    attachmentReadsRef,
+    setSendError,
+    insertContextAttachments,
+    inputTextRef,
+    setInputText,
+    setAttachments,
+    failedSend,
+    sendInFlightRef,
+    awaitingPersistedTurnRef,
+    setFailedSend,
+    textareaRef,
+    session,
+    deleting,
+    sessionCapabilities,
+    setDeleting,
+    setSessionActionError,
+    setSessionActionNotice,
+    onDelete,
+    sessionActionLoading,
+    setSessionActionLoading,
+    setPendingPermissions,
+    commitClaudePermissionSelection,
+    forking,
+    setForking,
+    onFork,
+    forkingMessageId,
+    setForkingMessageId,
+    setResumeFromMessageId,
+    setComposerCollapsed,
+    setHistoryIndex,
+    draftBeforeHistoryRef,
+    prevThreadingRef,
+    messages,
+    threadedCacheRef,
+    showTools,
+    cardFilter,
+    bridgeTranscriptEntries,
+    taskActiveFormsRef,
     projectView,
   } = ctx
 
-  const ingestFileAttachments = useCallback(async (files: File[]) => runIngestFileAttachments({
-    activeComposerDraftKeyRef, attachmentReadsRef, setSendError, insertContextAttachments,
-  }, files), [insertContextAttachments, setSendError])
+  const ingestFileAttachments = useCallback(
+    async (files: File[]) =>
+      runIngestFileAttachments(
+        {
+          activeComposerDraftKeyRef,
+          attachmentReadsRef,
+          setSendError,
+          insertContextAttachments,
+        },
+        files,
+      ),
+    [insertContextAttachments, setSendError],
+  )
 
-  const handleComposerPaste = useCallback(async (event: React.ClipboardEvent<HTMLDivElement>) => {
-    const items = event.clipboardData?.items
-    if (!items || items.length === 0) return
-    const files: File[] = []
-    for (const item of Array.from(items)) {
-      if (item.kind !== 'file') continue
-      const file = item.getAsFile()
-      if (file) files.push(file)
-    }
-    if (files.length === 0) return
-    event.preventDefault()
-    await ingestFileAttachments(files)
-  }, [ingestFileAttachments])
+  const handleComposerPaste = useCallback(
+    async (event: React.ClipboardEvent<HTMLDivElement>) => {
+      const items = event.clipboardData?.items
+      if (!items || items.length === 0) return
+      const files: File[] = []
+      for (const item of Array.from(items)) {
+        if (item.kind !== 'file') continue
+        const file = item.getAsFile()
+        if (file) files.push(file)
+      }
+      if (files.length === 0) return
+      event.preventDefault()
+      await ingestFileAttachments(files)
+    },
+    [ingestFileAttachments],
+  )
 
   const [composerDropActive, setComposerDropActive] = useState(false)
   const dropDepthRef = useRef(0)
@@ -149,26 +202,30 @@ export function useIngestFileAttachmentsGroup(ctx: UseIngestFileAttachmentsGroup
     if (dropDepthRef.current === 0) setComposerDropActive(false)
   }, [])
 
-  const handleComposerDrop = useCallback(async (event: React.DragEvent<HTMLDivElement>) => {
-    if (!event.dataTransfer.types.includes('Files')) return
-    event.preventDefault()
-    dropDepthRef.current = 0
-    setComposerDropActive(false)
-    const files = Array.from(event.dataTransfer.files ?? [])
-    if (files.length === 0) return
-    await ingestFileAttachments(files)
-  }, [ingestFileAttachments])
+  const handleComposerDrop = useCallback(
+    async (event: React.DragEvent<HTMLDivElement>) => {
+      if (!event.dataTransfer.types.includes('Files')) return
+      event.preventDefault()
+      dropDepthRef.current = 0
+      setComposerDropActive(false)
+      const files = Array.from(event.dataTransfer.files ?? [])
+      if (files.length === 0) return
+      await ingestFileAttachments(files)
+    },
+    [ingestFileAttachments],
+  )
 
-  const removeAttachment = useCallback((id: string | undefined, index: number) => {
-    if (id) {
-      const next = removeContextReference(inputTextRef.current, id)
-      setInputText(next)
-      inputTextRef.current = next
-    }
-    setAttachments((prev) => prev.filter((attachment, attachmentIndex) => (
-      id ? attachment.id !== id : attachmentIndex !== index
-    )))
-  }, [inputTextRef, setInputText, setAttachments])
+  const removeAttachment = useCallback(
+    (id: string | undefined, index: number) => {
+      if (id) {
+        const next = removeContextReference(inputTextRef.current, id)
+        setInputText(next)
+        inputTextRef.current = next
+      }
+      setAttachments((prev) => prev.filter((attachment, attachmentIndex) => (id ? attachment.id !== id : attachmentIndex !== index)))
+    },
+    [inputTextRef, setInputText, setAttachments],
+  )
 
   const restoreFailedSend = useCallback(() => {
     if (!failedSend || sendInFlightRef.current || awaitingPersistedTurnRef.current) return
@@ -182,44 +239,88 @@ export function useIngestFileAttachmentsGroup(ctx: UseIngestFileAttachmentsGroup
     })
   }, [failedSend, inputTextRef, sendInFlightRef, awaitingPersistedTurnRef, textareaRef, setInputText, setSendError, setAttachments, setFailedSend])
 
-  const handleDeleteSession = useCallback(async () => runHandleDeleteSession({
-    session, deleting, sessionCapabilities, setDeleting, setSessionActionError,
-    setSessionActionNotice, onDelete,
-  }), [deleting, onDelete, session, sessionCapabilities?.deleteSession])
+  const handleDeleteSession = useCallback(
+    async () =>
+      runHandleDeleteSession({
+        session,
+        deleting,
+        sessionCapabilities,
+        setDeleting,
+        setSessionActionError,
+        setSessionActionNotice,
+        onDelete,
+      }),
+    [deleting, onDelete, session, sessionCapabilities?.deleteSession],
+  )
 
-  const runSessionAction = useCallback(async (action: string) => runRunSessionAction({
-    session, sessionActionLoading, setSessionActionLoading, setSessionActionError,
-    setSessionActionNotice, }, action), [session, sessionActionLoading])
+  const runSessionAction = useCallback(
+    async (action: string) =>
+      runRunSessionAction(
+        {
+          session,
+          sessionActionLoading,
+          setSessionActionLoading,
+          setSessionActionError,
+          setSessionActionNotice,
+        },
+        action,
+      ),
+    [session, sessionActionLoading],
+  )
 
-  const respondToPermission = useCallback(async (permission: PendingPermission, response: 'once' | 'always' | 'reject', permissionMode?: 'acceptEdits' | 'default') => runRespondToPermission({
-    setSessionActionLoading, setSessionActionError, setPendingPermissions, session,
-    sessionActionLoading,
-  }, permission, response, permissionMode), [session, sessionActionLoading])
+  const respondToPermission = useCallback(
+    async (permission: PendingPermission, response: 'once' | 'always' | 'reject', permissionMode?: 'acceptEdits' | 'default') =>
+      runRespondToPermission(
+        {
+          setSessionActionLoading,
+          setSessionActionError,
+          setPendingPermissions,
+          session,
+          sessionActionLoading,
+        },
+        permission,
+        response,
+        permissionMode,
+      ),
+    [session, sessionActionLoading],
+  )
 
   // Submit answers to a structured question prompt. Codex keys answers by its
   // schema id; Claude falls back to question text. Arrays stay lossless for
   // Codex/MCP (including custom answers that contain commas).
-  const respondToQuestion = useCallback(async (permission: PendingPermission, answers: PendingQuestionAnswers, options?: QuestionResponseOptions) => runRespondToQuestion({
-    session, sessionActionLoading, setSessionActionLoading, setSessionActionError,
-    setPendingPermissions,
-  }, permission, answers, options), [session, sessionActionLoading])
+  const respondToQuestion = useCallback(
+    async (permission: PendingPermission, answers: PendingQuestionAnswers, options?: QuestionResponseOptions) =>
+      runRespondToQuestion(
+        {
+          session,
+          sessionActionLoading,
+          setSessionActionLoading,
+          setSessionActionError,
+          setPendingPermissions,
+        },
+        permission,
+        answers,
+        options,
+      ),
+    [session, sessionActionLoading],
+  )
 
   // Respond to an ExitPlanMode plan-approval. Approving allows the tool (the SDK
   // exits plan mode for this turn) AND switches the composer + warm query to the
   // chosen mode so subsequent turns aren't back in plan mode. Reject keeps planning.
-  const respondToPlan = useCallback(async (
-    permission: PendingPermission,
-    decision: 'acceptEdits' | 'default' | 'reject',
-  ) => {
-    if (decision === 'reject') {
-      await respondToPermission(permission, 'reject')
-      return
-    }
-    commitClaudePermissionSelection(decision)
-    // The mode rides the approval itself: allowing ExitPlanMode restores the
-    // pre-plan mode, overwriting a mode change sent separately.
-    await respondToPermission(permission, 'once', decision)
-  }, [respondToPermission, commitClaudePermissionSelection])
+  const respondToPlan = useCallback(
+    async (permission: PendingPermission, decision: 'acceptEdits' | 'default' | 'reject') => {
+      if (decision === 'reject') {
+        await respondToPermission(permission, 'reject')
+        return
+      }
+      commitClaudePermissionSelection(decision)
+      // The mode rides the approval itself: allowing ExitPlanMode restores the
+      // pre-plan mode, overwriting a mode change sent separately.
+      await respondToPermission(permission, 'once', decision)
+    },
+    [respondToPermission, commitClaudePermissionSelection],
+  )
 
   const handleFork = useCallback(async () => {
     if (!session || forking) return
@@ -240,17 +341,32 @@ export function useIngestFileAttachmentsGroup(ctx: UseIngestFileAttachmentsGroup
     }
   }, [session, forking, onFork])
 
-  const handleForkFromMessage = useCallback(async (messageId: string) => runHandleForkFromMessage({
-    session, forkingMessageId, sessionCapabilities, setForkingMessageId, setSessionActionError,
-    setSessionActionNotice, onFork,
-  }, messageId), [forkingMessageId, onFork, session, sessionCapabilities?.messageFork])
+  const handleForkFromMessage = useCallback(
+    async (messageId: string) =>
+      runHandleForkFromMessage(
+        {
+          session,
+          forkingMessageId,
+          sessionCapabilities,
+          setForkingMessageId,
+          setSessionActionError,
+          setSessionActionNotice,
+          onFork,
+        },
+        messageId,
+      ),
+    [forkingMessageId, onFork, session, sessionCapabilities?.messageFork],
+  )
 
-  const toggleResumeFromMessage = useCallback((messageId: string) => {
-    if (!sessionCapabilities?.resumeAtMessage) return
-    setResumeFromMessageId((prev) => prev === messageId ? null : messageId)
-    setSessionActionError(null)
-    setSessionActionNotice(null)
-  }, [sessionCapabilities?.resumeAtMessage])
+  const toggleResumeFromMessage = useCallback(
+    (messageId: string) => {
+      if (!sessionCapabilities?.resumeAtMessage) return
+      setResumeFromMessageId((prev) => (prev === messageId ? null : messageId))
+      setSessionActionError(null)
+      setSessionActionNotice(null)
+    },
+    [sessionCapabilities?.resumeAtMessage],
+  )
 
   const focusComposer = useCallback(() => {
     setComposerCollapsed(false)
@@ -262,72 +378,93 @@ export function useIngestFileAttachmentsGroup(ctx: UseIngestFileAttachmentsGroup
     })
   }, [textareaRef])
 
-  const handleReusePrompt = useCallback((text: string) => {
-    const restoredContext = readComposerContext(text)
-    const trimmed = restoredContext.text.trim()
-    if (!trimmed) return
-    setAttachments(prev => mergeComposerAttachments(prev, restoreContextAttachments(restoredContext.records)))
-    setInputText(trimmed)
-    inputTextRef.current = trimmed
-    setHistoryIndex(-1)
-    draftBeforeHistoryRef.current = { text: '', cursorPos: 0 }
-    focusComposer()
-  }, [focusComposer, inputTextRef, setInputText, setAttachments])
+  const handleReusePrompt = useCallback(
+    (text: string) => {
+      const restoredContext = readComposerContext(text)
+      const trimmed = restoredContext.text.trim()
+      if (!trimmed) return
+      setAttachments((prev) => mergeComposerAttachments(prev, restoreContextAttachments(restoredContext.records)))
+      setInputText(trimmed)
+      inputTextRef.current = trimmed
+      setHistoryIndex(-1)
+      draftBeforeHistoryRef.current = { text: '', cursorPos: 0 }
+      focusComposer()
+    },
+    [focusComposer, inputTextRef, setInputText, setAttachments],
+  )
 
-  const handleQuoteMessage = useCallback((text: string) => {
-    const trimmed = text.trim()
-    if (!trimmed) return
-    const quoted = trimmed
-      .split('\n')
-      .map((line) => `> ${line}`)
-      .join('\n')
-    const existing = inputTextRef.current
-    const separator = existing.length > 0 ? (existing.endsWith('\n') ? '' : '\n\n') : ''
-    const next = `${existing}${separator}${quoted}\n\n`
-    setInputText(next)
-    inputTextRef.current = next
-    setHistoryIndex(-1)
-    draftBeforeHistoryRef.current = { text: '', cursorPos: 0 }
-    focusComposer()
-  }, [focusComposer, inputTextRef, setInputText])
+  const handleQuoteMessage = useCallback(
+    (text: string) => {
+      const trimmed = text.trim()
+      if (!trimmed) return
+      const quoted = trimmed
+        .split('\n')
+        .map((line) => `> ${line}`)
+        .join('\n')
+      const existing = inputTextRef.current
+      const separator = existing.length > 0 ? (existing.endsWith('\n') ? '' : '\n\n') : ''
+      const next = `${existing}${separator}${quoted}\n\n`
+      setInputText(next)
+      inputTextRef.current = next
+      setHistoryIndex(-1)
+      draftBeforeHistoryRef.current = { text: '', cursorPos: 0 }
+      focusComposer()
+    },
+    [focusComposer, inputTextRef, setInputText],
+  )
 
-  const handleQuestionAnswerToComposer = useCallback((answer: string) => {
-    const existing = inputTextRef.current
-    const next = `${existing}${existing ? '\n\n' : ''}${answer}\n`
-    setInputText(next)
-    inputTextRef.current = next
-    setHistoryIndex(-1)
-    draftBeforeHistoryRef.current = { text: '', cursorPos: 0 }
-    focusComposer()
-  }, [focusComposer, inputTextRef, setInputText])
+  const handleQuestionAnswerToComposer = useCallback(
+    (answer: string) => {
+      const existing = inputTextRef.current
+      const next = `${existing}${existing ? '\n\n' : ''}${answer}\n`
+      setInputText(next)
+      inputTextRef.current = next
+      setHistoryIndex(-1)
+      draftBeforeHistoryRef.current = { text: '', cursorPos: 0 }
+      focusComposer()
+    },
+    [focusComposer, inputTextRef, setInputText],
+  )
 
-  const handleDiffCommentToComposer = useCallback((prompt: string) => {
-    if (!prompt.trim()) return
-    const label = /File: (.*)/.exec(prompt)?.[1] || 'Diff comment'
-    insertContextAttachments([createContextAttachment('diff', label, prompt)])
-  }, [insertContextAttachments])
+  const handleDiffCommentToComposer = useCallback(
+    (prompt: string) => {
+      if (!prompt.trim()) return
+      const label = /File: (.*)/.exec(prompt)?.[1] || 'Diff comment'
+      insertContextAttachments([createContextAttachment('diff', label, prompt)])
+    },
+    [insertContextAttachments],
+  )
 
-  const handleEditFromMessage = useCallback((messageId: string, text: string) => {
-    const restoredContext = readComposerContext(text)
-    const trimmed = restoredContext.text.trim()
-    if (!trimmed) return
-    setAttachments(prev => mergeComposerAttachments(prev, restoreContextAttachments(restoredContext.records)))
-    setInputText(trimmed)
-    inputTextRef.current = trimmed
-    setHistoryIndex(-1)
-    draftBeforeHistoryRef.current = { text: '', cursorPos: 0 }
-    if (sessionCapabilities?.resumeAtMessage) {
-      setResumeFromMessageId(messageId)
-      setSessionActionNotice('Editing — safe resume armed; the next send will replace from this point in a guarded fork.')
-    }
-    focusComposer()
-  }, [focusComposer, sessionCapabilities?.resumeAtMessage, inputTextRef, setInputText, setAttachments])
+  const handleEditFromMessage = useCallback(
+    (messageId: string, text: string) => {
+      const restoredContext = readComposerContext(text)
+      const trimmed = restoredContext.text.trim()
+      if (!trimmed) return
+      setAttachments((prev) => mergeComposerAttachments(prev, restoreContextAttachments(restoredContext.records)))
+      setInputText(trimmed)
+      inputTextRef.current = trimmed
+      setHistoryIndex(-1)
+      draftBeforeHistoryRef.current = { text: '', cursorPos: 0 }
+      if (sessionCapabilities?.resumeAtMessage) {
+        setResumeFromMessageId(messageId)
+        setSessionActionNotice('Editing — safe resume armed; the next send will replace from this point in a guarded fork.')
+      }
+      focusComposer()
+    },
+    [focusComposer, sessionCapabilities?.resumeAtMessage, inputTextRef, setInputText, setAttachments],
+  )
 
   const threadedFull = useThreadedTranscript(messages, prevThreadingRef, threadedCacheRef)
   const { showThinking, showClaudeSummaries, showBackgroundNotifications, groupImportedTools } = useWebViewStyle()
   const threaded = useMemo(
-    () => visibleTranscriptMessages(showTools ? threadedFull : stripToolCallBlocks(threadedFull),
-      { cardFilter, showThinking, showClaudeSummaries, showBackgroundNotifications, groupImportedTools }),
+    () =>
+      visibleTranscriptMessages(showTools ? threadedFull : stripToolCallBlocks(threadedFull), {
+        cardFilter,
+        showThinking,
+        showClaudeSummaries,
+        showBackgroundNotifications,
+        groupImportedTools,
+      }),
     [threadedFull, showTools, cardFilter, showThinking, showClaudeSummaries, showBackgroundNotifications, groupImportedTools],
   )
   const turnDurations = useMemo(() => computeTurnDurationsMs(threadedFull), [threadedFull])
@@ -365,7 +502,10 @@ export function useIngestFileAttachmentsGroup(ctx: UseIngestFileAttachmentsGroup
     let same = prev.size === next.size
     if (same) {
       for (const [key, value] of next) {
-        if (prev.get(key) !== value) { same = false; break }
+        if (prev.get(key) !== value) {
+          same = false
+          break
+        }
       }
     }
     const result = same ? prev : next
@@ -373,15 +513,36 @@ export function useIngestFileAttachmentsGroup(ctx: UseIngestFileAttachmentsGroup
     return result
   }, [threadedWithBridge])
   const isProject = !!projectView
-  const dirName  = projectView?.key ?? (pathBasename(session?.cwd) || session?.sessionId) ?? ''
+  const dirName = projectView?.key ?? (pathBasename(session?.cwd) || session?.sessionId) ?? ''
 
   return {
-    handleComposerPaste, composerDropActive, handleComposerDragEnter, handleComposerDragOver,
-    handleComposerDragLeave, handleComposerDrop, removeAttachment, restoreFailedSend,
-    handleDeleteSession, runSessionAction, respondToPermission, respondToQuestion, respondToPlan,
-    handleFork, handleForkFromMessage, toggleResumeFromMessage, handleReusePrompt,
-    handleQuoteMessage, handleQuestionAnswerToComposer, handleDiffCommentToComposer,
-    handleEditFromMessage, threadedFull, threaded,
-    turnDurations, threadedWithBridge, taskActiveForms, isProject, dirName,
+    handleComposerPaste,
+    composerDropActive,
+    handleComposerDragEnter,
+    handleComposerDragOver,
+    handleComposerDragLeave,
+    handleComposerDrop,
+    removeAttachment,
+    restoreFailedSend,
+    handleDeleteSession,
+    runSessionAction,
+    respondToPermission,
+    respondToQuestion,
+    respondToPlan,
+    handleFork,
+    handleForkFromMessage,
+    toggleResumeFromMessage,
+    handleReusePrompt,
+    handleQuoteMessage,
+    handleQuestionAnswerToComposer,
+    handleDiffCommentToComposer,
+    handleEditFromMessage,
+    threadedFull,
+    threaded,
+    turnDurations,
+    threadedWithBridge,
+    taskActiveForms,
+    isProject,
+    dirName,
   }
 }

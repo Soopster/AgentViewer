@@ -19,7 +19,8 @@ const keyOf = (sessionId: string) => `${currentProviderInstanceId('claude')}\n${
 
 export function noteClaudeSessionFolder(session: { sessionId: string; cwd?: string; lastModified?: number }): void {
   if (!session.cwd) return
-  const key = keyOf(session.sessionId), known = folders.get(key)
+  const key = keyOf(session.sessionId),
+    known = folders.get(key)
   // One found wanting stays so: a session whose folder is not the one it reports has moved.
   if (known?.dir === session.cwd) return
   folders.delete(key)

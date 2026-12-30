@@ -14,14 +14,17 @@ export type UseInputTextGroupContext = {
 }
 
 export function useInputTextGroup(ctx: UseInputTextGroupContext) {
-  const {
-    composerSessions, composerOwnerKey,
-  } = ctx
+  const { composerSessions, composerOwnerKey } = ctx
 
   const [inputText, setInputText] = useComposerSessionState(composerSessions, composerOwnerKey, 'inputText', '')
   const [sendState, setSendState] = useComposerSessionState<SendState>(composerSessions, composerOwnerKey, 'sendState', 'idle')
   const [sendError, setSendError] = useComposerSessionState<string | null>(composerSessions, composerOwnerKey, 'sendError', null)
-  const [livePromptSuggestion, setLivePromptSuggestion] = useComposerSessionState<string | null>(composerSessions, composerOwnerKey, 'livePromptSuggestion', null)
+  const [livePromptSuggestion, setLivePromptSuggestion] = useComposerSessionState<string | null>(
+    composerSessions,
+    composerOwnerKey,
+    'livePromptSuggestion',
+    null,
+  )
   const [liveStatus, setLiveStatus] = useComposerSessionState<LiveTurnStatus>(composerSessions, composerOwnerKey, 'liveStatus', null)
   const [taskBudgetTokens, setTaskBudgetTokens] = useState<number | null>(null)
   const [enableWorkflow, setEnableWorkflow] = useState(false)
@@ -34,21 +37,38 @@ export function useInputTextGroup(ctx: UseInputTextGroupContext) {
   const [availableModels, setAvailableModels] = useComposerSessionState<SessionModelInfo[]>(composerSessions, composerOwnerKey, 'availableModels', [])
   const [modelsLoading, setModelsLoading] = useComposerSessionState(composerSessions, composerOwnerKey, 'modelsLoading', false)
   const [selectedModel, setSelectedModel] = useComposerSessionState(composerSessions, composerOwnerKey, 'selectedModel', '')
-  const [selectedEffort, setSelectedEffort] = useComposerSessionState<'auto' | ReasoningEffortLevel>(composerSessions, composerOwnerKey, 'selectedEffort', 'auto')
+  const [selectedEffort, setSelectedEffort] = useComposerSessionState<'auto' | ReasoningEffortLevel>(
+    composerSessions,
+    composerOwnerKey,
+    'selectedEffort',
+    'auto',
+  )
   // null means "not known yet", not "default". A cold Copilot session answers
   // its model read from the event journal rather than starting its runtime
   // (lib/adapters/copilot.ts), and the journal does not record the context
   // tier — so the composer must not send a tier it never learned, or the first
   // send would quietly downgrade a long-context session to default.
-  const [selectedCopilotContextTier, setSelectedCopilotContextTier] = useComposerSessionState<CopilotContextTier | null>(composerSessions, composerOwnerKey, 'selectedCopilotContextTier', null)
+  const [selectedCopilotContextTier, setSelectedCopilotContextTier] = useComposerSessionState<CopilotContextTier | null>(
+    composerSessions,
+    composerOwnerKey,
+    'selectedCopilotContextTier',
+    null,
+  )
   const [composerOptions, setComposerOptions] = useComposerSessionState<SessionComposerOptions>(composerSessions, composerOwnerKey, 'composerOptions', {})
   const [selectedAgent, setSelectedAgent] = useComposerSessionState(composerSessions, composerOwnerKey, 'selectedAgent', '')
   const [selectedCopilotMode, setSelectedCopilotMode] = useComposerSessionState(composerSessions, composerOwnerKey, 'selectedCopilotMode', 'interactive')
   // Claude `/permissions` modes — passed through to body.permissionMode on send.
-  const [selectedPermissionMode, setSelectedPermissionMode] = useComposerSessionState<'default' | 'acceptEdits' | 'auto' | 'plan' | 'bypassPermissions' | 'dontAsk'>(composerSessions, composerOwnerKey, 'selectedPermissionMode', 'auto')
+  const [selectedPermissionMode, setSelectedPermissionMode] = useComposerSessionState<
+    'default' | 'acceptEdits' | 'auto' | 'plan' | 'bypassPermissions' | 'dontAsk'
+  >(composerSessions, composerOwnerKey, 'selectedPermissionMode', 'auto')
   // Codex `/approvals` policy — passed through to body.approvalPolicy on send.
   // 'auto' leaves the app-server's configured default untouched.
-  const [selectedCodexApproval, setSelectedCodexApproval] = useComposerSessionState<'auto' | 'untrusted' | 'on-request' | 'never'>(composerSessions, composerOwnerKey, 'selectedCodexApproval', 'auto')
+  const [selectedCodexApproval, setSelectedCodexApproval] = useComposerSessionState<'auto' | 'untrusted' | 'on-request' | 'never'>(
+    composerSessions,
+    composerOwnerKey,
+    'selectedCodexApproval',
+    'auto',
+  )
   // Mirrors the CLI "queue next prompt while streaming" behavior. When a send
   // fires while one is in flight, the draft is captured here and flushed by an
   // effect once the active turn finishes.
@@ -66,31 +86,96 @@ export function useInputTextGroup(ctx: UseInputTextGroupContext) {
   // localStorage in the originating event before yielding back to React. An
   // effect-only write leaves a small page-close window where the newest queue
   // state has rendered but is neither in the ref nor on disk yet.
-  const commitQueuedSends = useCallback((next: QueuedWebSend[]) => {
-    queuedSendsRef.current = next
-    setQueuedSends(next)
-    composerQueueCommitCounterRef.current += 1
-    const commitNumber = composerQueueCommitCounterRef.current
-    const commit = getWebComposerQueueStore().commit(next)
-    setComposerQueueDurability(commit.durability)
-    void commit.settled.then((durability) => {
-      if (composerQueueCommitCounterRef.current === commitNumber) setComposerQueueDurability(durability)
-    })
-  }, [setInputText, setSendState, setSendError, setLivePromptSuggestion, setLiveStatus, setLiveSubagentText, setContextUsage, setSessionInfo, setAvailableModels, setModelsLoading, setSelectedModel, setSelectedEffort, setSelectedCopilotContextTier, setComposerOptions, setSelectedAgent, setSelectedCopilotMode, setSelectedPermissionMode, setSelectedCodexApproval])
+  const commitQueuedSends = useCallback(
+    (next: QueuedWebSend[]) => {
+      queuedSendsRef.current = next
+      setQueuedSends(next)
+      composerQueueCommitCounterRef.current += 1
+      const commitNumber = composerQueueCommitCounterRef.current
+      const commit = getWebComposerQueueStore().commit(next)
+      setComposerQueueDurability(commit.durability)
+      void commit.settled.then((durability) => {
+        if (composerQueueCommitCounterRef.current === commitNumber) setComposerQueueDurability(durability)
+      })
+    },
+    [
+      setInputText,
+      setSendState,
+      setSendError,
+      setLivePromptSuggestion,
+      setLiveStatus,
+      setLiveSubagentText,
+      setContextUsage,
+      setSessionInfo,
+      setAvailableModels,
+      setModelsLoading,
+      setSelectedModel,
+      setSelectedEffort,
+      setSelectedCopilotContextTier,
+      setComposerOptions,
+      setSelectedAgent,
+      setSelectedCopilotMode,
+      setSelectedPermissionMode,
+      setSelectedCodexApproval,
+    ],
+  )
 
   return {
-    inputText, setInputText, sendState, setSendState, sendError, setSendError,
-    livePromptSuggestion, setLivePromptSuggestion, liveStatus, setLiveStatus, taskBudgetTokens,
-    setTaskBudgetTokens, enableWorkflow, setEnableWorkflow, fastMode, setFastMode, setLiveSubagentText,
-    contextUsage, setContextUsage, sessionInfo, setSessionInfo, composerGitSummary,
-    setComposerGitSummary, branchSwitcherOpen, setBranchSwitcherOpen, availableModels,
-    setAvailableModels, modelsLoading, setModelsLoading, selectedModel, setSelectedModel,
-    selectedEffort, setSelectedEffort, selectedCopilotContextTier, setSelectedCopilotContextTier,
-    composerOptions, setComposerOptions, selectedAgent, setSelectedAgent, selectedCopilotMode,
-    setSelectedCopilotMode, selectedPermissionMode, setSelectedPermissionMode,
-    selectedCodexApproval, setSelectedCodexApproval, queuedSends, setQueuedSends, queuedSendsRef,
-    composerQueueStorageReady, setComposerQueueStorageReady, composerQueueDurability,
-    setComposerQueueDurability, composerQueueCommitCounterRef, composerQueueClaimInFlightRef,
-    composerQueueMountedRef, commitQueuedSends,
+    inputText,
+    setInputText,
+    sendState,
+    setSendState,
+    sendError,
+    setSendError,
+    livePromptSuggestion,
+    setLivePromptSuggestion,
+    liveStatus,
+    setLiveStatus,
+    taskBudgetTokens,
+    setTaskBudgetTokens,
+    enableWorkflow,
+    setEnableWorkflow,
+    fastMode,
+    setFastMode,
+    setLiveSubagentText,
+    contextUsage,
+    setContextUsage,
+    sessionInfo,
+    setSessionInfo,
+    composerGitSummary,
+    setComposerGitSummary,
+    branchSwitcherOpen,
+    setBranchSwitcherOpen,
+    availableModels,
+    setAvailableModels,
+    modelsLoading,
+    setModelsLoading,
+    selectedModel,
+    setSelectedModel,
+    selectedEffort,
+    setSelectedEffort,
+    selectedCopilotContextTier,
+    setSelectedCopilotContextTier,
+    composerOptions,
+    setComposerOptions,
+    selectedAgent,
+    setSelectedAgent,
+    selectedCopilotMode,
+    setSelectedCopilotMode,
+    selectedPermissionMode,
+    setSelectedPermissionMode,
+    selectedCodexApproval,
+    setSelectedCodexApproval,
+    queuedSends,
+    setQueuedSends,
+    queuedSendsRef,
+    composerQueueStorageReady,
+    setComposerQueueStorageReady,
+    composerQueueDurability,
+    setComposerQueueDurability,
+    composerQueueCommitCounterRef,
+    composerQueueClaimInFlightRef,
+    composerQueueMountedRef,
+    commitQueuedSends,
   }
 }

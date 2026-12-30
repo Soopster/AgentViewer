@@ -24,7 +24,12 @@ function truncate(value: string, max: number): string {
 }
 
 function firstLine(value: string): string {
-  return value.split('\n').map((line) => line.trim()).find(Boolean) ?? ''
+  return (
+    value
+      .split('\n')
+      .map((line) => line.trim())
+      .find(Boolean) ?? ''
+  )
 }
 
 function contentText(value: unknown): string {
@@ -59,11 +64,7 @@ function blockText(block: ThreadedBlock): string {
   if (block.type === 'local_command_stdout') return block.stdout.trim()
   if (block.type === 'claude_system') {
     const payload = block.payload as Record<string, unknown>
-    const summary = typeof payload.summary === 'string'
-      ? payload.summary
-      : typeof payload.description === 'string'
-      ? payload.description
-      : ''
+    const summary = typeof payload.summary === 'string' ? payload.summary : typeof payload.description === 'string' ? payload.description : ''
     const error = typeof payload.error === 'string' ? payload.error : ''
     return [summary, error].filter(Boolean).join(' ').trim()
   }
@@ -144,11 +145,15 @@ function collectCommands(messages: ThreadedMessage[]): Array<{ command: string; 
       const name = block.toolUse.name.toLowerCase()
       if (name !== 'bash' && name !== 'shell' && name !== 'command') continue
       const input = block.toolUse.input as Record<string, unknown>
-      const command = typeof input.command === 'string'
-        ? input.command.trim()
-        : Array.isArray(input.command)
-        ? input.command.map((part) => String(part)).join(' ').trim()
-        : ''
+      const command =
+        typeof input.command === 'string'
+          ? input.command.trim()
+          : Array.isArray(input.command)
+            ? input.command
+                .map((part) => String(part))
+                .join(' ')
+                .trim()
+            : ''
       if (!command) continue
       commands.push({
         command,
@@ -189,10 +194,7 @@ function collectFileChanges(analyticsFiles: Map<string, number>, git: GitData | 
   return [...entries.entries()]
     .map(([path, value]) => ({
       path,
-      detail: [
-        value.status ? value.status : null,
-        value.count > 0 ? `${value.count} edit${value.count === 1 ? '' : 's'}` : null,
-      ].filter(Boolean).join(' · '),
+      detail: [value.status ? value.status : null, value.count > 0 ? `${value.count} edit${value.count === 1 ? '' : 's'}` : null].filter(Boolean).join(' · '),
     }))
     .sort((a, b) => {
       const aCount = analyticsFiles.get(a.path) ?? 0
@@ -244,13 +246,17 @@ export function buildHandoffBriefMarkdown(input: HandoffBriefInput): string {
   lines.push(`- CWD: \`${truncate(cwd, 120)}\``)
   lines.push(`- Model: \`${truncate(model, 80)}\``)
   if (info?.firstPrompt) lines.push(`- Prompt: ${truncate(info.firstPrompt, 140)}`)
-  lines.push(`- Activity: \`${analytics.messages}\` messages, \`${analytics.toolUses}\` tool uses, \`${analytics.toolErrors}\` tool errors, \`${duration}\`, \`${totalTokens}\` tokens, \`${cost}\``)
+  lines.push(
+    `- Activity: \`${analytics.messages}\` messages, \`${analytics.toolUses}\` tool uses, \`${analytics.toolErrors}\` tool errors, \`${duration}\`, \`${totalTokens}\` tokens, \`${cost}\``,
+  )
   lines.push(`- Git: \`${branch}\`${input.git?.upstream ? ` tracking \`${truncate(input.git.upstream, 80)}\` ↑${input.git.ahead} ↓${input.git.behind}` : ''}`)
   if (input.gitError) {
     lines.push(`- Git status: unavailable (${truncate(input.gitError, 120)})`)
   }
   if (input.git) {
-    lines.push(`- Working tree: \`${input.git.status.length}\` changed, \`${statusCounts.staged}\` staged, \`${statusCounts.unstaged}\` unstaged, \`${statusCounts.untracked}\` untracked`)
+    lines.push(
+      `- Working tree: \`${input.git.status.length}\` changed, \`${statusCounts.staged}\` staged, \`${statusCounts.unstaged}\` unstaged, \`${statusCounts.untracked}\` untracked`,
+    )
   }
 
   lines.push('')
@@ -269,9 +275,7 @@ export function buildHandoffBriefMarkdown(input: HandoffBriefInput): string {
     lines.push('')
     lines.push('## Commands / Tests')
     for (const entry of commands.slice(-6)) {
-      const tag = /(^|\s)(test|vitest|jest|pytest|cargo test|go test|bun test|npm test|pnpm test|yarn test)(\s|$)/i.test(entry.command)
-        ? 'test'
-        : 'cmd'
+      const tag = /(^|\s)(test|vitest|jest|pytest|cargo test|go test|bun test|npm test|pnpm test|yarn test)(\s|$)/i.test(entry.command) ? 'test' : 'cmd'
       lines.push(`- \`${truncate(entry.command, 140)}\` (${tag}${entry.isError ? ', failed' : ''})${entry.result ? ` - ${entry.result}` : ''}`)
     }
   }

@@ -26,7 +26,7 @@ export function diffRowKeys(row: TuiPierreDiffRow | TuiPierreSplitRow): string[]
   return [newLine == null ? null : `new:${newLine}`, oldLine == null ? null : `old:${oldLine}`]
     .filter((key): key is string => key !== null)
     .concat(oldLine == null && newLine == null ? [row.tone === 'file' ? 'file' : `${row.tone}:${row.text ?? ''}`] : [])
-    .map(key => prefix + key)
+    .map((key) => prefix + key)
 }
 
 /** Include hidden headers and inline note heights in the same coordinate system. */
@@ -34,8 +34,10 @@ export function buildDiffGeometry(length: number, height: (index: number) => num
   const tops = new Uint32Array(length + 1)
   for (let index = 0; index < length; index++) tops[index + 1] = tops[index]! + height(index)
   return {
-    length, total: tops[length]!, keys,
-    row: index => index >= 0 && index < length ? { top: tops[index]!, height: tops[index + 1]! - tops[index]! } : undefined,
+    length,
+    total: tops[length]!,
+    keys,
+    row: (index) => (index >= 0 && index < length ? { top: tops[index]!, height: tops[index + 1]! - tops[index]! } : undefined),
     indexOf(key) {
       for (let index = 0; index < length; index++) if (keys(index).includes(key)) return index
       return undefined
@@ -73,7 +75,7 @@ export function captureDiffAnchor(geometry: DiffGeometry, top: number, preferred
   const index = diffRowAt(geometry, top)
   const row = geometry.row(index)
   const keys = row ? geometry.keys(index) : []
-  const ordered = preferredKey && keys.includes(preferredKey) ? [preferredKey, ...keys.filter(key => key !== preferredKey)] : keys
+  const ordered = preferredKey && keys.includes(preferredKey) ? [preferredKey, ...keys.filter((key) => key !== preferredKey)] : keys
   return { keys: ordered, offset: row ? top - row.top : 0, fallbackTop: top }
 }
 

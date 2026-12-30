@@ -53,16 +53,19 @@ export function providerSelectOptions(instances: readonly TuiProviderInstanceCho
   // A provider turned off in the plugin manager has no row; 'all' always has one.
   // `mod` is only a host for provider mods, so with none enabled it has nothing to list.
   const hasProviderMod = instances.some((instance) => instance.provider === 'mod')
-  const options = PROVIDER_SELECT_OPTIONS.filter((option) => option.value === 'all'
-    || (isProviderEnabled(option.value as string) && (option.value !== 'mod' || hasProviderMod)))
+  const options = PROVIDER_SELECT_OPTIONS.filter(
+    (option) => option.value === 'all' || (isProviderEnabled(option.value as string) && (option.value !== 'mod' || hasProviderMod)),
+  )
   if (instances.length === 0) return options
   return options.flatMap((option) => [
     option,
-    ...instances.filter((instance) => instance.provider === option.value).map((instance) => ({
-      name: `  ${instance.label.toUpperCase()}`,
-      description: `  ${option.value} · ${instance.label} only`,
-      value: `${instance.provider}|${instance.providerInstanceId}`,
-    })),
+    ...instances
+      .filter((instance) => instance.provider === option.value)
+      .map((instance) => ({
+        name: `  ${instance.label.toUpperCase()}`,
+        description: `  ${option.value} · ${instance.label} only`,
+        value: `${instance.provider}|${instance.providerInstanceId}`,
+      })),
   ])
 }
 export function providerOptionIndex(options: readonly SelectOption[], provider: ProviderSelection, instanceId: string | null): number {
@@ -87,23 +90,21 @@ const EFFORT_DESCRIPTIONS: Record<TuiEffort, string> = {
   xhigh: 'Extra-high reasoning',
   max: 'Maximum reasoning budget',
 }
-function effortLevelsForModel(
-  provider: ProviderSelection | undefined,
-  model: ModelPickerOption | undefined
-): ReasoningEffortLevel[] {
+function effortLevelsForModel(provider: ProviderSelection | undefined, model: ModelPickerOption | undefined): ReasoningEffortLevel[] {
   if (!provider || provider === 'all' || provider === 'opencode' || model?.supportsEffort === false) return []
-  const allowed: ReasoningEffortLevel[] = provider === 'codex'
-    ? (model?.supportedEffortLevels?.length ? ['low', 'medium', 'high', 'xhigh', 'max'] : ['low', 'medium', 'high'])
-    : provider === 'copilot'
-      ? ['low', 'medium', 'high', 'xhigh']
-      : ['off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max']
+  const allowed: ReasoningEffortLevel[] =
+    provider === 'codex'
+      ? model?.supportedEffortLevels?.length
+        ? ['low', 'medium', 'high', 'xhigh', 'max']
+        : ['low', 'medium', 'high']
+      : provider === 'copilot'
+        ? ['low', 'medium', 'high', 'xhigh']
+        : ['off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max']
   const reported = model?.supportedEffortLevels
   if (!reported || reported.length === 0) return allowed
   return allowed.filter((level) => reported.includes(level))
 }
-export function effortPickerOptions(
-  provider: ProviderSelection | undefined,
-  model: ModelPickerOption | undefined): Array<SelectOption & { value: TuiEffort} > {
+export function effortPickerOptions(provider: ProviderSelection | undefined, model: ModelPickerOption | undefined): Array<SelectOption & { value: TuiEffort }> {
   return [
     { name: 'AUTO', value: 'auto', description: EFFORT_DESCRIPTIONS.auto },
     ...effortLevelsForModel(provider, model).map((level) => ({

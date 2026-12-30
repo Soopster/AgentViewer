@@ -11,7 +11,10 @@ try {
   const controller = new SpacesController(cwd)
   const workspace = controller.activeWorkspace()!
   const runtime = controller.runtime(workspace)
-  const set = (key: string, value: unknown) => { runtime.persistent.add(key); runtime.set(key, value) }
+  const set = (key: string, value: unknown) => {
+    runtime.persistent.add(key)
+    runtime.set(key, value)
+  }
   const a = { sessionId: 'shelf-a', provider: 'claude', cwd, summary: 'Alpha' }
   const b = { sessionId: 'shelf-b', provider: 'claude', cwd, summary: 'Beta' }
   set('openTabSessions', [a, b])
@@ -27,7 +30,10 @@ try {
   assert.deepEqual(runtime.values.get('splitPinnedKeys'), ['claude:shelf-b'], 'shelving a tab frame promotes its sibling')
   assert.equal(runtime.values.get('workspaceHasSession'), false, 'shelving the active reader clears its selection')
   assert.equal((runtime.values.get('shelvedWindowKeys') as Array<{ key: string }>)[0]?.key, 'claude:shelf-a')
-  assert.ok(workspaceOverview(controller)[0]?.children[0]?.children.some(node => node.title === 'Shelf'), 'overview exposes a dedicated shelf group')
+  assert.ok(
+    workspaceOverview(controller)[0]?.children[0]?.children.some((node) => node.title === 'Shelf'),
+    'overview exposes a dedicated shelf group',
+  )
   restoreShelvedWorkspaceWindow(controller, workspace.id, 'claude:shelf-a')
   assert.deepEqual(runtime.values.get('windowStacks'), [['claude:shelf-b', 'claude:shelf-a']], 'restore reattaches the shelved tab')
   assert.deepEqual(runtime.values.get('shelvedWindowKeys'), [])

@@ -26,7 +26,7 @@ export const WEB_BATCH_ROUTES = [
   '/api/spec-kit',
   '/api/views',
 ] as const
-export type WebBatchRoute = typeof WEB_BATCH_ROUTES[number]
+export type WebBatchRoute = (typeof WEB_BATCH_ROUTES)[number]
 
 export const WEB_BATCH_LIMIT = 32
 
@@ -43,7 +43,11 @@ export function matchWebBatchRoute(path: string): { route: WebBatchRoute; sessio
   if (sessionId) {
     const route = `/api/sessions/[sessionId]${rest}`
     if (NOT_SESSIONS.has(sessionId) || !ROUTES.has(route)) return null
-    try { return { route: route as WebBatchRoute, sessionId: decodeURIComponent(sessionId) } } catch { return null }
+    try {
+      return { route: route as WebBatchRoute, sessionId: decodeURIComponent(sessionId) }
+    } catch {
+      return null
+    }
   }
   return ROUTES.has(pathname) && !pathname.includes('[') ? { route: pathname as WebBatchRoute } : null
 }

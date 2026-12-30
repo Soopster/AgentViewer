@@ -20,21 +20,25 @@ const server = http.createServer((request, response) => {
     return json(response, [{ id: 'todo', content: 'Verify', status: 'pending', priority: 'high' }])
   }
   if (url.pathname === '/permission') {
-    return json(response, [{
-      id: 'permission',
-      sessionID: 'session-a',
-      permission: 'bash',
-      patterns: ['npm test'],
-      always: ['npm *'],
-      metadata: { command: 'npm test' },
-    }])
+    return json(response, [
+      {
+        id: 'permission',
+        sessionID: 'session-a',
+        permission: 'bash',
+        patterns: ['npm test'],
+        always: ['npm *'],
+        metadata: { command: 'npm test' },
+      },
+    ])
   }
   if (url.pathname === '/question') {
-    return json(response, [{
-      id: 'question',
-      sessionID: 'session-a',
-      questions: [{ question: 'Continue?', header: 'Confirm', options: [] }],
-    }])
+    return json(response, [
+      {
+        id: 'question',
+        sessionID: 'session-a',
+        questions: [{ question: 'Continue?', header: 'Confirm', options: [] }],
+      },
+    ])
   }
   if (url.pathname === '/global/event') {
     streams.add(response)
@@ -43,10 +47,12 @@ const server = http.createServer((request, response) => {
       'Cache-Control': 'no-cache',
       Connection: 'keep-alive',
     })
-    response.write(`data: ${JSON.stringify({
-      directory: 'global',
-      payload: { type: 'server.connected', properties: {} },
-    })}\n\n`)
+    response.write(
+      `data: ${JSON.stringify({
+        directory: 'global',
+        payload: { type: 'server.connected', properties: {} },
+      })}\n\n`,
+    )
     return
   }
   response.writeHead(404)

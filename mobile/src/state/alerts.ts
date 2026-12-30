@@ -20,11 +20,14 @@ export const askedSearch = createStore<string | null>(null)
 export function startAlerts(): () => void {
   if (!phone) return () => {}
   const services = phone
-  services.setOnNotificationOpened(id => {
+  services.setOnNotificationOpened((id) => {
     const place = readPlace(id)
-    if (place) { openedPlace.set(place); return }
+    if (place) {
+      openedPlace.set(place)
+      return
+    }
     const opened = readAlertId(id)
-    if (!opened || !machines.get().list.some(machine => machine.id === opened.machine)) return
+    if (!opened || !machines.get().list.some((machine) => machine.id === opened.machine)) return
     if (machines.get().active !== opened.machine) selectMachine(opened.machine)
     openedAlert.set(opened)
   })
@@ -32,11 +35,14 @@ export function startAlerts(): () => void {
   let before: Running | null = null
   return activity.subscribe(() => {
     const now = activity.get()
-    if (now.machine !== machine) { machine = now.machine; before = null }
+    if (now.machine !== machine) {
+      machine = now.machine
+      before = null
+    }
     // Unknown while the connection is down. What was known before it is compared afterwards.
     if (!machine || !now.running) return
     for (const { key, kind } of newAlerts(before, now.running, settings.get().alerts)) {
-      const session = sessionList.get().sessions?.find(held => sessionKey(held) === key)
+      const session = sessionList.get().sessions?.find((held) => sessionKey(held) === key)
       services.notify(alertId(machine, key), kind === 'needs' ? 'Needs you' : 'Finished', session ? sessionTitle(session) : 'A session on your computer', kind)
     }
     before = now.running
@@ -58,5 +64,5 @@ export function quietWhileOpen(machine: string, key: string): () => void {
 }
 
 export function findSession(key: string): Session | undefined {
-  return sessionList.get().sessions?.find(session => sessionKey(session) === key)
+  return sessionList.get().sessions?.find((session) => sessionKey(session) === key)
 }

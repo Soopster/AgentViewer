@@ -36,7 +36,22 @@ import type { Later } from './later'
 
 export type SurfaceWindows = ReturnType<typeof useSurfaceWindows>
 
-export function useSurfaceWindows({ props, shell, selection, interaction, lifecycle, rail, geometry, reader, views, sessionActions, position, presentation, layouts, later }: {
+export function useSurfaceWindows({
+  props,
+  shell,
+  selection,
+  interaction,
+  lifecycle,
+  rail,
+  geometry,
+  reader,
+  views,
+  sessionActions,
+  position,
+  presentation,
+  layouts,
+  later,
+}: {
   props: WorkspaceProps
   shell: WorkspaceShell
   selection: SessionSelection
@@ -52,94 +67,153 @@ export function useSurfaceWindows({ props, shell, selection, interaction, lifecy
   layouts: WindowLayouts
   later: Later
 }) {
+  const { selectedSessionKey } = props
   const {
-    selectedSessionKey,
-  } = props
-  const {
-    workspaceContext, workspaceId, windowPresentation, setWindowPresentation, splitPaneCount, splitArrangement,
-    splitReaderLast, windowSplitTree, windowSurfacePeek, setWindowSurfacePeek, windowSurfaces, setWindowSurfaces,
-    windowSurfaceMeta, setWindowSurfaceMeta, popoverTabs, setPopoverTabs, activePopoverTab, setActivePopoverTab,
-    engineeringLayout, setPopoverTabHostKey, pendingSurfaceFocusRef, parkedWindowKeysRef, windowSurfaceKeysRef,
-    windowSurfaceCaptureRef, windowShellSelectionRef, setContextMenu, splitFocusIndex, setSplitFocusIndex,
+    workspaceContext,
+    workspaceId,
+    windowPresentation,
+    setWindowPresentation,
+    splitPaneCount,
+    splitArrangement,
+    splitReaderLast,
+    windowSplitTree,
+    windowSurfacePeek,
+    setWindowSurfacePeek,
+    windowSurfaces,
+    setWindowSurfaces,
+    windowSurfaceMeta,
+    setWindowSurfaceMeta,
+    popoverTabs,
+    setPopoverTabs,
+    activePopoverTab,
+    setActivePopoverTab,
+    engineeringLayout,
+    setPopoverTabHostKey,
+    pendingSurfaceFocusRef,
+    parkedWindowKeysRef,
+    windowSurfaceKeysRef,
+    windowSurfaceCaptureRef,
+    windowShellSelectionRef,
+    setContextMenu,
+    splitFocusIndex,
+    setSplitFocusIndex,
   } = shell
+  const { surfacePanelOpen, setSurfacePanelOpen, setSurfacePanelFocused, surfacePanel, setSurfacePanel, sessions } = selection
   const {
-    surfacePanelOpen, setSurfacePanelOpen, setSurfacePanelFocused, surfacePanel, setSurfacePanel, sessions,
-  } = selection
-  const {
-    setFocusedPane, pluginOverlay, setPluginOverlay, attentionOpen, setAttentionOpen, fileHistoryPath,
-    setFileHistoryPath, setOpenTabSessions, syncingTabSelectionRef, teammatesOpen, teammatesModalOpen,
+    setFocusedPane,
+    pluginOverlay,
+    setPluginOverlay,
+    attentionOpen,
+    setAttentionOpen,
+    fileHistoryPath,
+    setFileHistoryPath,
+    setOpenTabSessions,
+    syncingTabSelectionRef,
+    teammatesOpen,
+    teammatesModalOpen,
   } = interaction
-  const {
-    selectedSessionIdentity,
-  } = lifecycle
-  const {
-    gitRepoCwd,
-  } = rail
-  const {
-    openTabByKey, windowItems, floatingKey, windowStackFor, focusedWindowSurface,
-  } = geometry
-  const {
-    visibleTabSessions,
-  } = reader
-  const {
-    chooseTranscriptView,
-  } = views
-  const {
-    selectTabSession, switchToTab, openTeammatesPanel,
-  } = sessionActions
-  const {
-    showNotice,
-  } = position
-  const {
-    checkpointWindowLayout,
-  } = presentation
-  const {
-    rememberClosedWindow, setWindowArrangement,
-  } = layouts
+  const { selectedSessionIdentity } = lifecycle
+  const { gitRepoCwd } = rail
+  const { openTabByKey, windowItems, floatingKey, windowStackFor, focusedWindowSurface } = geometry
+  const { visibleTabSessions } = reader
+  const { chooseTranscriptView } = views
+  const { selectTabSession, switchToTab, openTeammatesPanel } = sessionActions
+  const { showNotice } = position
+  const { checkpointWindowLayout } = presentation
+  const { rememberClosedWindow, setWindowArrangement } = layouts
 
   // A surface into the layout: out of the side panel, into a window, focused.
   // `another` opens a further window of a kind that can have several; otherwise
   // a kind already in a window is focused there rather than opened twice.
   const pendingEngineeringInspector = useRef(false)
-  const openSurfaceWindow = useStableEvent((kind: WindowSurfaceKind, options: { another?: boolean; fromPanelId?: string; fromTab?: WindowSurfaceId; cwd?: string } = {}) => {
-    if (kind === 'engineering-inspector') {
-      if (!engineeringLayout.active) { pendingEngineeringInspector.current = true; chooseTranscriptView('engineering'); return }
-      engineeringLayout.setPreferences(previous => ({ ...previous, inspectorPlacement: 'window', inspectorOpen: true, inspectorExpanded: false }))
-      const parked = [...parkedWindowKeysRef.current].filter(isSurfaceWindowKey).map(surfaceIdOfKey)
-      const existing = [...popoverTabs, ...parked].find(id => surfaceKindOf(id) === kind)
-      if (existing) {
-        if (popoverTabs.includes(existing)) showPopoverTab(existing)
-        else later.activateWindowTab(surfaceWindowKey(existing))
-        return
+  const openSurfaceWindow = useStableEvent(
+    (kind: WindowSurfaceKind, options: { another?: boolean; fromPanelId?: string; fromTab?: WindowSurfaceId; cwd?: string } = {}) => {
+      if (kind === 'engineering-inspector') {
+        if (!engineeringLayout.active) {
+          pendingEngineeringInspector.current = true
+          chooseTranscriptView('engineering')
+          return
+        }
+        engineeringLayout.setPreferences((previous) => ({ ...previous, inspectorPlacement: 'window', inspectorOpen: true, inspectorExpanded: false }))
+        const parked = [...parkedWindowKeysRef.current].filter(isSurfaceWindowKey).map(surfaceIdOfKey)
+        const existing = [...popoverTabs, ...parked].find((id) => surfaceKindOf(id) === kind)
+        if (existing) {
+          if (popoverTabs.includes(existing)) showPopoverTab(existing)
+          else later.activateWindowTab(surfaceWindowKey(existing))
+          return
+        }
       }
-    }
-    return runOpenSurfaceWindow({ isolatedView: engineeringLayout.active,
-      showNotice, surfacePanel, windowSurfaces, pendingSurfaceFocusRef, setFocusedPane,
-      setWindowSurfaces, popoverTabs, parkedWindowKeysRef, checkpointWindowLayout, pluginOverlay,
-      workspaceContext, windowShellSelectionRef, setSurfacePanel, setSurfacePanelOpen,
-      setSurfacePanelFocused, setWindowSurfaceMeta, gitRepoCwd, windowSplitTree, splitArrangement,
-      splitPaneCount, setWindowArrangement, splitReaderLast,
-    }, kind, options)
-  })
+      return runOpenSurfaceWindow(
+        {
+          isolatedView: engineeringLayout.active,
+          showNotice,
+          surfacePanel,
+          windowSurfaces,
+          pendingSurfaceFocusRef,
+          setFocusedPane,
+          setWindowSurfaces,
+          popoverTabs,
+          parkedWindowKeysRef,
+          checkpointWindowLayout,
+          pluginOverlay,
+          workspaceContext,
+          windowShellSelectionRef,
+          setSurfacePanel,
+          setSurfacePanelOpen,
+          setSurfacePanelFocused,
+          setWindowSurfaceMeta,
+          gitRepoCwd,
+          windowSplitTree,
+          splitArrangement,
+          splitPaneCount,
+          setWindowArrangement,
+          splitReaderLast,
+        },
+        kind,
+        options,
+      )
+    },
+  )
   useEffect(() => {
-    if (engineeringLayout.active && pendingEngineeringInspector.current) { pendingEngineeringInspector.current = false; openSurfaceWindow('engineering-inspector') }
+    if (engineeringLayout.active && pendingEngineeringInspector.current) {
+      pendingEngineeringInspector.current = false
+      openSurfaceWindow('engineering-inspector')
+    }
   }, [engineeringLayout.active, openSurfaceWindow])
   const returningPopoverRef = useRef(false)
   const closeSurfaceWindow = useStableEvent((surface: WindowSurfaceId, moving = false) => {
-    if (surfaceKindOf(surface) === 'engineering-inspector' && !moving) engineeringLayout.setPreferences(previous => ({ ...previous, inspectorPlacement: 'dock', inspectorOpen: false, inspectorExpanded: false }))
+    if (surfaceKindOf(surface) === 'engineering-inspector' && !moving)
+      engineeringLayout.setPreferences((previous) => ({ ...previous, inspectorPlacement: 'dock', inspectorOpen: false, inspectorExpanded: false }))
     if (!moving && !returningPopoverRef.current) {
       if (surfaceKindOf(surface) === 'teammates' && teammatesOpen) closeInteractiveCoordinator()
     }
-    if (floatingKey === surfaceWindowKey(surface)) { later.closeFloatingWindow(!moving); return }
-    if (windowStackFor(surfaceWindowKey(surface))) { later.closeWindowTab(surfaceWindowKey(surface), !moving); return }
+    if (floatingKey === surfaceWindowKey(surface)) {
+      later.closeFloatingWindow(!moving)
+      return
+    }
+    if (windowStackFor(surfaceWindowKey(surface))) {
+      later.closeWindowTab(surfaceWindowKey(surface), !moving)
+      return
+    }
     if (windowSurfacePeek === surface) setWindowSurfacePeek(null)
     if (!moving) rememberClosedWindow(surfaceWindowKey(surface))
     checkpointWindowLayout()
     setWindowSurfaces((current) => keepFiltered(current, (entry) => entry !== surface))
-    setWindowSurfaceMeta((current) => { if (!(surface in current)) return current; const next = { ...current }; delete next[surface]; return next })
+    setWindowSurfaceMeta((current) => {
+      if (!(surface in current)) return current
+      const next = { ...current }
+      delete next[surface]
+      return next
+    })
     windowSurfaceKeysRef.current.delete(surface)
     windowSurfaceCaptureRef.current.delete(surface)
-    setSplitFocusIndex(focusAfterWindowClose(splitFocusIndex, windowItems.findIndex(item => item.kind === 'surface' && item.surface === surface), windowItems.length))
+    setSplitFocusIndex(
+      focusAfterWindowClose(
+        splitFocusIndex,
+        windowItems.findIndex((item) => item.kind === 'surface' && item.surface === surface),
+        windowItems.length,
+      ),
+    )
   })
   // A window's title, naming what it is pinned to.
   const windowSurfaceTitle = (surface: WindowSurfaceId): string => {
@@ -161,47 +235,88 @@ export function useSurfaceWindows({ props, shell, selection, interaction, lifecy
   // `pin` reopens a path-pinned popover (file history) on its path.
   const setPopoverOpen = (kind: WindowSurfaceKind, open: boolean, pin?: SurfaceMeta) => {
     // File history has an overlay slot of its own, above the plugin overlay.
-    if (kind === 'engineering-inspector' && open) { chooseTranscriptView('engineering'); engineeringLayout.setPreferences(previous => ({ ...previous, inspectorPlacement: 'dock', inspectorOpen: true, inspectorExpanded: true })) }
-    else if (kind === 'file-history') setFileHistoryPath(open ? pin?.path ?? null : null)
+    if (kind === 'engineering-inspector' && open) {
+      chooseTranscriptView('engineering')
+      engineeringLayout.setPreferences((previous) => ({ ...previous, inspectorPlacement: 'dock', inspectorOpen: true, inspectorExpanded: true }))
+    } else if (kind === 'file-history') setFileHistoryPath(open ? (pin?.path ?? null) : null)
     // Teammates stay open while windowed (below); every other plugin surface is the overlay.
-    else if (isPluginSurfaceId(kind) && kind !== 'teammates') setPluginOverlay((current) => open ? kind : current === kind ? null : current)
+    else if (isPluginSurfaceId(kind) && kind !== 'teammates') setPluginOverlay((current) => (open ? kind : current === kind ? null : current))
     else if (kind === 'attention') setAttentionOpen(open)
     // Teammates and diagnostics stay open while windowed (their modal is
     // suppressed), so moving between the two forms changes nothing here.
   }
   // The popover open now, if it can become a window. Order is the popovers' own
   // key-routing order, so ⌃⇧W takes the one that is taking the keys.
-  const openPopoverKind = (): PopoverWindowKind | null => (
-    fileHistoryPath && gitRepoCwd ? 'file-history'
-    : pluginOverlay && isPopoverWindowKind(pluginOverlay) ? pluginOverlay
-    : attentionOpen ? 'attention'
-    : teammatesModalOpen ? 'teammates' : null)
+  const openPopoverKind = (): PopoverWindowKind | null =>
+    fileHistoryPath && gitRepoCwd
+      ? 'file-history'
+      : pluginOverlay && isPopoverWindowKind(pluginOverlay)
+        ? pluginOverlay
+        : attentionOpen
+          ? 'attention'
+          : teammatesModalOpen
+            ? 'teammates'
+            : null
   const readerPin = () => ({ session: selectedSessionIdentity, path: fileHistoryPath })
   // A popover into a window, pinned to the reader's session (or nothing),
   // focused. A window already showing it for that pin is focused instead.
   // `placement`: beside the reader (a window in the layout), filling this tab's
   // window area (that window zoomed; ⌃B m restores the layout), or a new
   // workspace tab of its own.
-  const openPopoverWindow = useStableEvent((kind: PopoverWindowKind, pin: SurfaceMeta = pinFor(kind, readerPin()), placement: 'beside' | 'fill' | 'tab' = 'beside') => {
-    if (kind === 'engineering-inspector') { openSurfaceWindow(kind); return }
-    return runOpenPopoverWindow({ isolatedView: engineeringLayout.active,
-    readerPin, teammatesOpen, openTeammatesPanel, setPopoverOpen, openPopoverInNewTab,
-    openPopoverTab, parkedWindowKeysRef, windowSurfaces, windowSurfaceMeta, activateWindowTab: later.activateWindowTab,
-    pendingSurfaceFocusRef, setFocusedPane, setWindowSurfaces, checkpointWindowLayout,
-    workspaceContext, setWindowSurfaceMeta, windowSplitTree, splitArrangement, splitPaneCount,
-    setWindowArrangement, splitReaderLast, showNotice,
-  }, kind, pin, placement)
-  })
+  const openPopoverWindow = useStableEvent(
+    (kind: PopoverWindowKind, pin: SurfaceMeta = pinFor(kind, readerPin()), placement: 'beside' | 'fill' | 'tab' = 'beside') => {
+      if (kind === 'engineering-inspector') {
+        openSurfaceWindow(kind)
+        return
+      }
+      return runOpenPopoverWindow(
+        {
+          isolatedView: engineeringLayout.active,
+          readerPin,
+          teammatesOpen,
+          openTeammatesPanel,
+          setPopoverOpen,
+          openPopoverInNewTab,
+          openPopoverTab,
+          parkedWindowKeysRef,
+          windowSurfaces,
+          windowSurfaceMeta,
+          activateWindowTab: later.activateWindowTab,
+          pendingSurfaceFocusRef,
+          setFocusedPane,
+          setWindowSurfaces,
+          checkpointWindowLayout,
+          workspaceContext,
+          setWindowSurfaceMeta,
+          windowSplitTree,
+          splitArrangement,
+          splitPaneCount,
+          setWindowArrangement,
+          splitReaderLast,
+          showNotice,
+        },
+        kind,
+        pin,
+        placement,
+      )
+    },
+  )
   // A popover in a new workspace tab: the tab's layout is that one window,
   // filling the area — split, tab or float it there like any other.
   const openPopoverInNewTab = useStableEvent((kind: WindowSurfaceKind, pin: SurfaceMeta) => {
     const controller = workspaceContext.controller
-    const pinned = pin.session ? openTabByKey.get(pin.session) ?? sessions.find((entry) => sessionKey(entry) === pin.session) ?? null : null
+    const pinned = pin.session ? (openTabByKey.get(pin.session) ?? sessions.find((entry) => sessionKey(entry) === pin.session) ?? null) : null
     const workspace = controller.addWorkspace(workspaceContext.space.id)
-    if (!workspace) { showNotice('error', 'Could not open a new tab'); return }
+    if (!workspace) {
+      showNotice('error', 'Could not open a new tab')
+      return
+    }
     const runtime = controller.runtime(workspace)
     // Persisted like any workspace state (workspaceWindowMove writes the same way).
-    const write = (key: string, value: unknown) => { runtime.persistent.add(key); runtime.set(key, value) }
+    const write = (key: string, value: unknown) => {
+      runtime.persistent.add(key)
+      runtime.set(key, value)
+    }
     write('workspaceLaunched', true)
     write('windowSurfaces', [kind])
     write('windowSurfaceMeta', { [kind]: pin })
@@ -217,7 +332,7 @@ export function useSurfaceWindows({ props, shell, selection, interaction, lifecy
   const showPopoverTab = useStableEvent((id: WindowSurfaceId) => {
     if (windowPresentation) setWindowPresentation({ ...windowPresentation, target: surfaceWindowKey(id) })
     const focused = splitFocusIndex !== null && splitFocusIndex >= 0 ? windowItems[splitFocusIndex] : null
-    setPopoverTabHostKey(focused?.kind === 'session' ? sessionKey(focused.session) : selectedSessionKey ?? null)
+    setPopoverTabHostKey(focused?.kind === 'session' ? sessionKey(focused.session) : (selectedSessionKey ?? null))
     setActivePopoverTab(id)
     setSplitFocusIndex(null)
     setWindowSurfacePeek(null)
@@ -230,11 +345,17 @@ export function useSurfaceWindows({ props, shell, selection, interaction, lifecy
     setPopoverOpen(kind, false)
     const existing = isPopoverWindowKind(kind)
       ? findPopoverWindow(popoverTabs, windowSurfaceMeta, kind, pin)
-      : MULTI_INSTANCE_SURFACES.has(kind) && from ? null : popoverTabs.find((id) => surfaceKindOf(id) === kind) ?? null
-    if (existing) { showPopoverTab(existing); return }
+      : MULTI_INSTANCE_SURFACES.has(kind) && from
+        ? null
+        : (popoverTabs.find((id) => surfaceKindOf(id) === kind) ?? null)
+    if (existing) {
+      showPopoverTab(existing)
+      return
+    }
     const parked = [...parkedWindowKeysRef.current].filter(isSurfaceWindowKey).map(surfaceIdOfKey)
     const id = nextSurfaceId(kind, new Set([...windowSurfaces, ...parked, ...popoverTabs]))
-    if (isPluginSurfaceId(kind) && (!isPopoverWindowKind(kind) || !POPOVER_WINDOWS[kind].single)) copySurfaceViewState(workspaceContext.runtime, 'root', surfaceViewNamespace(kind, id), getPluginSurface(kind).pluginId)
+    if (isPluginSurfaceId(kind) && (!isPopoverWindowKind(kind) || !POPOVER_WINDOWS[kind].single))
+      copySurfaceViewState(workspaceContext.runtime, 'root', surfaceViewNamespace(kind, id), getPluginSurface(kind).pluginId)
     if (from && from !== id) {
       copySurfaceViewState(workspaceContext.runtime, surfaceViewNamespace(kind, from), surfaceViewNamespace(kind, id))
       const selected = workspaceContext.runtime.values.get(`${surfaceViewNamespace(kind, id)}:process:selectedId`) ?? windowShellSelectionRef.current.get(from)
@@ -254,20 +375,32 @@ export function useSurfaceWindows({ props, shell, selection, interaction, lifecy
       return
     }
     const entry = surfacePanelOpen ? activeSurface(surfacePanel) : null
-    if (!entry) { showNotice('info', 'Focus a window or open the side panel first'); return }
-    setSurfacePanel(current => closeSurfaceIn(current, entry.id))
+    if (!entry) {
+      showNotice('info', 'Focus a window or open the side panel first')
+      return
+    }
+    setSurfacePanel((current) => closeSurfaceIn(current, entry.id))
     if (surfacePanel.surfaces.length <= 1) setSurfacePanelOpen(false)
     openPopoverTab(entry.kind, { cwd: entry.cwd ?? gitRepoCwd }, `panel:${entry.id}`)
   })
   // `keep` leaves a store-backed popover open (it is moving, not closing).
   const closePopoverTab = useStableEvent((id: WindowSurfaceId, keep = false) => {
-    if (!keep) { checkpointWindowLayout(); rememberClosedWindow(surfaceWindowKey(id)) }
+    if (!keep) {
+      checkpointWindowLayout()
+      rememberClosedWindow(surfaceWindowKey(id))
+    }
     const kind = surfaceKindOf(id)
     if (!keep) {
       if (kind === 'teammates' && teammatesOpen) closeInteractiveCoordinator()
     }
     setPopoverTabs((current) => keepFiltered(current, (entry) => entry !== id))
-    if (!keep) setWindowSurfaceMeta((current) => { if (!(id in current)) return current; const next = { ...current }; delete next[id]; return next })
+    if (!keep)
+      setWindowSurfaceMeta((current) => {
+        if (!(id in current)) return current
+        const next = { ...current }
+        delete next[id]
+        return next
+      })
     windowSurfaceKeysRef.current.delete(id)
     windowSurfaceCaptureRef.current.delete(id)
     if (activePopoverTab === id) setActivePopoverTab(null)
@@ -293,11 +426,15 @@ export function useSurfaceWindows({ props, shell, selection, interaction, lifecy
     else openSurfaceWindow(kind as RightPanelSurfaceKind, { fromTab: id, cwd: meta.cwd })
   })
   const openPopoverTabMenu = useStableEvent((id: WindowSurfaceId, point: { x: number; y: number }) => {
-    setContextMenu({ ...point, title: windowSurfaceTitle(id), items: [
-      { label: 'Open as a window', run: () => popoverTabToWindow(id) },
-      { label: 'Open full screen', hint: '⌃⇧W', run: () => popoverTabToFullScreen(id) },
-      { label: 'Close tab', hint: '×', danger: true, run: () => closePopoverTab(id) },
-    ] })
+    setContextMenu({
+      ...point,
+      title: windowSurfaceTitle(id),
+      items: [
+        { label: 'Open as a window', run: () => popoverTabToWindow(id) },
+        { label: 'Open full screen', hint: '⌃⇧W', run: () => popoverTabToFullScreen(id) },
+        { label: 'Close tab', hint: '×', danger: true, run: () => closePopoverTab(id) },
+      ],
+    })
   })
   // A popover tab into another workspace, as a window of its layout.
   const openPopoverTabMoveMenu = useStableEvent((id: WindowSurfaceId) => {
@@ -307,15 +444,34 @@ export function useSurfaceWindows({ props, shell, selection, interaction, lifecy
   // The strip's entry at `index`: a session tab or a popover tab.
   const selectStripIndex = useStableEvent((index: number) => {
     if (syncingTabSelectionRef.current) return
-    if (index < visibleTabSessions.length) { const tab = visibleTabSessions[index]; if (tab) switchToTab(tab); return }
+    if (index < visibleTabSessions.length) {
+      const tab = visibleTabSessions[index]
+      if (tab) switchToTab(tab)
+      return
+    }
     const id = popoverTabs[index - visibleTabSessions.length]
     if (id) showPopoverTab(id)
   })
 
   return {
-    openSurfaceWindow, returningPopoverRef, closeSurfaceWindow, windowSurfaceTitle, pinnedSessionOf, setPopoverOpen,
-    openPopoverKind, readerPin, openPopoverWindow, openPopoverInNewTab, showPopoverTab, openPopoverTab, surfaceToTab,
-    closePopoverTab, popoverTabToFullScreen, popoverTabToWindow, openPopoverTabMenu, openPopoverTabMoveMenu,
+    openSurfaceWindow,
+    returningPopoverRef,
+    closeSurfaceWindow,
+    windowSurfaceTitle,
+    pinnedSessionOf,
+    setPopoverOpen,
+    openPopoverKind,
+    readerPin,
+    openPopoverWindow,
+    openPopoverInNewTab,
+    showPopoverTab,
+    openPopoverTab,
+    surfaceToTab,
+    closePopoverTab,
+    popoverTabToFullScreen,
+    popoverTabToWindow,
+    openPopoverTabMenu,
+    openPopoverTabMoveMenu,
     selectStripIndex,
   } as const
 }

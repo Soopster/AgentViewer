@@ -49,13 +49,22 @@ for (const pty of ['lib/terminalSession.ts', 'lib/ahpTerminals.ts']) {
 // The allocator settings only work when a launcher sets them, so every launcher must; the TUI then
 // drops them, so the shells and agents it starts keep the user's environment.
 const allocator = withTuiAllocatorEnv({ PATH: '/bin', MallocLargeCache: '1' })
-assert(allocator.MIMALLOC_PURGE_DELAY === '0' && allocator.MallocLargeCache === '1', 'allocator settings were not added, or replaced the user\'s own')
+assert(allocator.MIMALLOC_PURGE_DELAY === '0' && allocator.MallocLargeCache === '1', "allocator settings were not added, or replaced the user's own")
 dropTuiAllocatorEnv(allocator)
-assert(JSON.stringify(allocator) === JSON.stringify({ PATH: '/bin', MallocLargeCache: '1' }), 'the TUI passes its allocator settings on, or dropped the user\'s own')
+assert(
+  JSON.stringify(allocator) === JSON.stringify({ PATH: '/bin', MallocLargeCache: '1' }),
+  "the TUI passes its allocator settings on, or dropped the user's own",
+)
 for (const launcher of ['bin/brumby.mjs', 'lib/terminalSession.ts']) {
-  assert(/withTuiAllocatorEnv\(\w/.test(readFileSync(new URL(`../${launcher}`, import.meta.url), 'utf8')), `${launcher} starts the TUI without its allocator settings`)
+  assert(
+    /withTuiAllocatorEnv\(\w/.test(readFileSync(new URL(`../${launcher}`, import.meta.url), 'utf8')),
+    `${launcher} starts the TUI without its allocator settings`,
+  )
 }
-assert(/^dropTuiAllocatorEnv\(\)/m.test(readFileSync(new URL('../tui/opentui/main.tsx', import.meta.url), 'utf8')), 'the TUI keeps its allocator settings for what it starts')
+assert(
+  /^dropTuiAllocatorEnv\(\)/m.test(readFileSync(new URL('../tui/opentui/main.tsx', import.meta.url), 'utf8')),
+  'the TUI keeps its allocator settings for what it starts',
+)
 assert(!/main\.tsx/.test(JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).scripts.tui), 'npm run tui bypasses the launcher')
 
 console.log('inherited identity smoke passed')

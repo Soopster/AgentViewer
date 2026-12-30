@@ -20,11 +20,16 @@ try {
     throw new Error(`Literal project search did not preserve UTF-16 cursor columns: ${JSON.stringify(literal)}`)
   }
 
-  const unsaved = await searchEditorProjectAsync(cwd, 'needle', {
-    regex: false,
-    matchCase: false,
-    wholeWord: false,
-  }, [{ path: 'alpha.ts', content: 'const unsavedNeedle = needle\n' }])
+  const unsaved = await searchEditorProjectAsync(
+    cwd,
+    'needle',
+    {
+      regex: false,
+      matchCase: false,
+      wholeWord: false,
+    },
+    [{ path: 'alpha.ts', content: 'const unsavedNeedle = needle\n' }],
+  )
   const alphaResults = unsaved.filter((result) => result.path === 'alpha.ts')
   if (alphaResults.length !== 2 || alphaResults.some((result) => result.preview.includes('caféValue'))) {
     throw new Error(`Unsaved buffer search did not replace stale disk results: ${JSON.stringify(unsaved)}`)
@@ -39,7 +44,11 @@ try {
   })
   abortController.abort()
   let abortError: unknown
-  try { await abortedSearch } catch (error) { abortError = error }
+  try {
+    await abortedSearch
+  } catch (error) {
+    abortError = error
+  }
   if (!(abortError instanceof Error) || abortError.name !== 'AbortError') {
     throw new Error(`Cancelled project search did not reject promptly: ${String(abortError)}`)
   }

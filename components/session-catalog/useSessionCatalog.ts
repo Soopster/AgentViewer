@@ -46,7 +46,7 @@ export function useSessionCatalog() {
     requestRef.current = request
     const cached = background ? undefined : cacheRef.current.get(key)
     if (cached) {
-      setSessions(previous => stabilizeSessionIdentities(previous, cached))
+      setSessions((previous) => stabilizeSessionIdentities(previous, cached))
       background = true
     }
     setLoading(!background)
@@ -55,10 +55,11 @@ export function useSessionCatalog() {
       try {
         const incoming = await fetchSessionCatalog(query, request.abort.signal)
         if (request.abort.signal.aborted || requestRef.current !== request) return
-        setSessions(previous => stabilizeSessionIdentities(previous, incoming))
+        setSessions((previous) => stabilizeSessionIdentities(previous, incoming))
         setError(null)
         const cache = cacheRef.current
-        cache.delete(key); cache.set(key, incoming)
+        cache.delete(key)
+        cache.set(key, incoming)
         if (cache.size > CATALOG_CACHE_MAX) cache.delete(cache.keys().next().value!)
         // `false` lets the poll back off: each read is real work for the server.
         const read = key + JSON.stringify(incoming)
@@ -82,16 +83,19 @@ export function useSessionCatalog() {
 
   // Async plugin/mutation completions refresh the current query, never the
   // provider or project captured when their operation started.
-  const refresh = useCallback((background = true) => queryRef.current ? load(queryRef.current, background) : Promise.resolve(), [load])
+  const refresh = useCallback((background = true) => (queryRef.current ? load(queryRef.current, background) : Promise.resolve()), [load])
 
-  const update = useCallback((transform: (previous: Session[]) => Session[], target?: SessionIdentity) => {
-    if (!mountedRef.current) return
-    if (target && queryRef.current && !catalogIncludesSessionInstance(queryRef.current, target)) return
-    // A response fetched before an optimistic mutation must not undo it, nor a cached one.
-    cancel()
-    cacheRef.current.clear()
-    setSessions(transform)
-  }, [cancel])
+  const update = useCallback(
+    (transform: (previous: Session[]) => Session[], target?: SessionIdentity) => {
+      if (!mountedRef.current) return
+      if (target && queryRef.current && !catalogIncludesSessionInstance(queryRef.current, target)) return
+      // A response fetched before an optimistic mutation must not undo it, nor a cached one.
+      cancel()
+      cacheRef.current.clear()
+      setSessions(transform)
+    },
+    [cancel],
+  )
 
   return { sessions, loading, error, load, cancel, update, refresh }
 }

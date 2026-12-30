@@ -29,8 +29,7 @@ export function normalizeUnifiedDiff(diff: string): string {
   // Skip any non-standard prefix lines (e.g. "update /path/to/file")
   while (i < raw.length) {
     const l = raw[i]
-    if (l.startsWith('@@') || l.startsWith('---') || l.startsWith('+++')
-        || l.startsWith('diff ') || l.startsWith('index ')) break
+    if (l.startsWith('@@') || l.startsWith('---') || l.startsWith('+++') || l.startsWith('diff ') || l.startsWith('index ')) break
     i++
   }
 
@@ -55,13 +54,14 @@ export function normalizeUnifiedDiff(diff: string): string {
       if (bl === '\\ No newline at end of file') continue
       if (bl.startsWith('-')) oldCount++
       else if (bl.startsWith('+')) newCount++
-      else { oldCount++; newCount++ }
+      else {
+        oldCount++
+        newCount++
+      }
     }
 
     const m = l.match(/@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@(.*)/)
-    out.push(m
-      ? `@@ -${m[1]},${oldCount} +${m[2]},${newCount} @@${m[3] ?? ''}`
-      : l)
+    out.push(m ? `@@ -${m[1]},${oldCount} +${m[2]},${newCount} @@${m[3] ?? ''}` : l)
     out.push(...body)
     i = j
   }
@@ -72,7 +72,9 @@ export function normalizeUnifiedDiff(diff: string): string {
 export function previewDiff(diffText: string, limit: number): TuiTranscriptCardLine[] {
   if (!diffText.trim()) return [line('No diff body recorded.', 'muted')]
 
-  const rawLines = sanitizeLine(diffText).split('\n').map((entry) => entry.trimEnd())
+  const rawLines = sanitizeLine(diffText)
+    .split('\n')
+    .map((entry) => entry.trimEnd())
   const selected: TuiTranscriptCardLine[] = []
   let skipped = 0
 
@@ -86,12 +88,7 @@ export function previewDiff(diffText: string, limit: number): TuiTranscriptCardL
       tone = 'diff_add'
     } else if (rawLine.startsWith('-') && !rawLine.startsWith('---')) {
       tone = 'diff_remove'
-    } else if (
-      rawLine.startsWith('diff --git')
-      || rawLine.startsWith('index ')
-      || rawLine.startsWith('+++ ')
-      || rawLine.startsWith('--- ')
-    ) {
+    } else if (rawLine.startsWith('diff --git') || rawLine.startsWith('index ') || rawLine.startsWith('+++ ') || rawLine.startsWith('--- ')) {
       tone = 'diff_meta'
     }
 
@@ -128,19 +125,14 @@ export function previewFileChange(thread: ToolThread): TuiTranscriptCardLine[] {
   const changes = input.changes ?? []
 
   if (changes.length === 0) {
-    return [
-      line(`tool FileChange: ${typeof input.status === 'string' ? input.status : 'completed'}`, 'tool'),
-      line('No file changes recorded.', 'muted'),
-    ]
+    return [line(`tool FileChange: ${typeof input.status === 'string' ? input.status : 'completed'}`, 'tool'), line('No file changes recorded.', 'muted')]
   }
 
   const first = changes[0]
   const filePath = typeof first.path === 'string' && first.path.trim() ? first.path : 'unknown file'
   const fileName = pathBasename(filePath) || filePath
   const kind = summarizeKind(first.kind)
-  const toolSummary = changes.length > 1
-    ? `tool FileChange: ${fileName} +${changes.length - 1} more`
-    : `tool FileChange: ${fileName}`
+  const toolSummary = changes.length > 1 ? `tool FileChange: ${fileName} +${changes.length - 1} more` : `tool FileChange: ${fileName}`
   const lines: TuiTranscriptCardLine[] = [
     line(toolSummary, 'tool'),
     line(`${kind} ${filePath}`, 'diff_meta'),
@@ -181,7 +173,7 @@ export function synthesizeEditDiff(message: ThreadedMessage): string | undefined
   for (const block of message.blocks) {
     if (block.type !== 'tool_thread') continue
     if (block.result?.fileChanges) {
-      hunks.push(...block.result.fileChanges.files.map(file => file.diff))
+      hunks.push(...block.result.fileChanges.files.map((file) => file.diff))
       continue
     }
     const normalizedBlock = normalizeToolThreadForTui(block)

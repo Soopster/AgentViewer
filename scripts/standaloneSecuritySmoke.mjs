@@ -11,18 +11,31 @@ const root = mkdtempSync(join(tmpdir(), 'brumby-package-'))
 try {
   const script = join(root, 'scripts/finishStandaloneBuild.mjs')
   const bundle = join(root, '.next/standalone')
-  const fixture = path => {
+  const fixture = (path) => {
     mkdirSync(dirname(path), { recursive: true })
     writeFileSync(path, 'fixture')
   }
   mkdirSync(dirname(script))
   copyFileSync(new URL('./finishStandaloneBuild.mjs', import.meta.url), script)
   copyFileSync(new URL('./packageSafety.mjs', import.meta.url), join(root, 'scripts/packageSafety.mjs'))
-  const excluded = ['.git/config', '.claude/settings.json', '.env.local', 'src-tauri/target/debug/app',
-    'tui/opentui/.brumby-data/remote-access.json', 'channels/.claude/settings.local.json',
-    'lib/.npmrc', 'lib/.codex/config.toml', 'lib/.unknown/secret', 'app/.brumby/memory.md',
-    'public/.env', 'public/.ssh/id_rsa', 'lib/linked', 'public/linked', 'unrelated/notes.md']
-  for (const name of excluded.filter(name => !name.endsWith("/linked"))) fixture(join(bundle, name))
+  const excluded = [
+    '.git/config',
+    '.claude/settings.json',
+    '.env.local',
+    'src-tauri/target/debug/app',
+    'tui/opentui/.brumby-data/remote-access.json',
+    'channels/.claude/settings.local.json',
+    'lib/.npmrc',
+    'lib/.codex/config.toml',
+    'lib/.unknown/secret',
+    'app/.brumby/memory.md',
+    'public/.env',
+    'public/.ssh/id_rsa',
+    'lib/linked',
+    'public/linked',
+    'unrelated/notes.md',
+  ]
+  for (const name of excluded.filter((name) => !name.endsWith('/linked'))) fixture(join(bundle, name))
   fixture(join(root, 'public/.env'))
   fixture(join(root, 'public/.ssh/id_rsa'))
   fixture(join(bundle, 'node_modules/sdk/index.js'))
@@ -52,15 +65,14 @@ try {
   // Pin npm's glob ordering against real nested files. The intended hidden
   // metadata must survive the general exclusions.
   copyFileSync(new URL('../package.json', import.meta.url), join(root, 'package.json'))
-  const required = ['channels/.mcp.json', 'app/.well-known/agent-card.json/route.ts',
-    '.agents/skills/coordinate-agents/SKILL.md', 'bin/brumby.mjs']
+  const required = ['channels/.mcp.json', 'app/.well-known/agent-card.json/route.ts', '.agents/skills/coordinate-agents/SKILL.md', 'bin/brumby.mjs']
   for (const name of [...excluded, ...required]) {
     if (!name.endsWith('/linked')) fixture(join(root, name))
   }
-  const [manifest] = JSON.parse(execFileSync('npm', [
-    'pack', '--dry-run', '--ignore-scripts', '--offline', '--json', '--cache', join(root, 'cache'),
-  ], { cwd: root, encoding: 'utf8' }))
-  const files = new Set(manifest.files.map(file => file.path))
+  const [manifest] = JSON.parse(
+    execFileSync('npm', ['pack', '--dry-run', '--ignore-scripts', '--offline', '--json', '--cache', join(root, 'cache')], { cwd: root, encoding: 'utf8' }),
+  )
+  const files = new Set(manifest.files.map((file) => file.path))
   for (const name of required) assert.ok(files.has(name), name)
   for (const name of excluded) assert.ok(!files.has(name), name)
   console.log('Standalone, desktop and npm packaging exclude private workspace data')

@@ -37,7 +37,7 @@ export const NERD_FONT_ICONS = {
   team: '\uf0c0',
   pin: '\uf08d',
   'pin-outline': '\uf006',
-  'more': '\uf141',
+  more: '\uf141',
   sort: '\uf0dc',
   popup: '\uf2d0',
   'powerline-end': '\ue0b0',
@@ -110,7 +110,7 @@ export const SEGMENT_CAPS = {
   flame: { left: NERD_FONT_ICONS['flame-start'], right: NERD_FONT_ICONS['flame-end'], joined: true },
 } as const
 
-export type SegmentCaps = typeof SEGMENT_CAPS[keyof typeof SEGMENT_CAPS]
+export type SegmentCaps = (typeof SEGMENT_CAPS)[keyof typeof SEGMENT_CAPS]
 
 /** The separators an icon set draws between toolbar segments, or null for a flat set. */
 export function iconSetSegmentCaps(iconSet: ViewIconSet | undefined): SegmentCaps | null {
@@ -119,14 +119,26 @@ export function iconSetSegmentCaps(iconSet: ViewIconSet | undefined): SegmentCap
 
 export function tuiIcon(iconSet: ViewIconSet | undefined, name: keyof typeof NERD_FONT_ICONS, fallback: string): string {
   // A name with no icon (one cast to fit, or from a plugin newer than this table) keeps its own glyph.
-  return iconSet && iconSet !== 'standard' ? NERD_FONT_ICONS[name] ?? fallback : fallback
+  return iconSet && iconSet !== 'standard' ? (NERD_FONT_ICONS[name] ?? fallback) : fallback
 }
 
 const CONTROL_ICONS: Readonly<Partial<Record<string, keyof typeof NERD_FONT_ICONS>>> = {
-  '×': 'error', '≡': 'commands', '⊞': 'layout', '⊠': 'layout',
-  '↗': 'expand', '⤢': 'expand', '▣': 'expand', '▭': 'restore',
-  '⧉': 'detach', '⇥': 'dock', '▾': 'dropdown', '+': 'new-session',
-  '★': 'pin', '☆': 'pin-outline', '✓': 'success', '⋯': 'more',
+  '×': 'error',
+  '≡': 'commands',
+  '⊞': 'layout',
+  '⊠': 'layout',
+  '↗': 'expand',
+  '⤢': 'expand',
+  '▣': 'expand',
+  '▭': 'restore',
+  '⧉': 'detach',
+  '⇥': 'dock',
+  '▾': 'dropdown',
+  '+': 'new-session',
+  '★': 'pin',
+  '☆': 'pin-outline',
+  '✓': 'success',
+  '⋯': 'more',
 }
 
 /**
@@ -136,18 +148,53 @@ const CONTROL_ICONS: Readonly<Partial<Record<string, keyof typeof NERD_FONT_ICON
  */
 const GLYPH_ICONS: Readonly<Partial<Record<string, TuiIconName>>> = {
   ...CONTROL_ICONS,
-  '▼': 'tree-open', '▽': 'tree-open',
-  '▶': 'tree-closed', '▸': 'tree-closed', '►': 'tree-closed', '▷': 'tree-closed',
-  '◀': 'arrow-left', '◂': 'arrow-left', '→': 'arrow-right', '←': 'arrow-left',
-  '✔': 'success', '✗': 'error', '✘': 'error',
-  '⚠': 'attention', '▲': 'attention',
-  '●': 'running', '○': 'idle', '◌': 'idle', '◆': 'pin', '◇': 'pin-outline',
-  '⎇': 'branch', '⌕': 'index-search', '⌘': 'commands',
-  '↑': 'ahead', '⇡': 'ahead', '↓': 'behind', '⇣': 'behind',
-  '±': 'diff', '⧗': 'waiting', '⏳': 'waiting', '↻': 'updated', '⟳': 'updated',
-  '☐': 'unchecked', '☑': 'checked', '■': 'stop', '▪': 'stop',
-  '☾': 'snooze', '◷': 'waiting', '›': 'prompt', '»': 'angle-double-right',
-  '?': 'question', '◉': 'running', '◐': 'waiting', '✕': 'error', '✖': 'error', '⑂': 'repository', '❯': 'prompt',
+  '▼': 'tree-open',
+  '▽': 'tree-open',
+  '▶': 'tree-closed',
+  '▸': 'tree-closed',
+  '►': 'tree-closed',
+  '▷': 'tree-closed',
+  '◀': 'arrow-left',
+  '◂': 'arrow-left',
+  '→': 'arrow-right',
+  '←': 'arrow-left',
+  '✔': 'success',
+  '✗': 'error',
+  '✘': 'error',
+  '⚠': 'attention',
+  '▲': 'attention',
+  '●': 'running',
+  '○': 'idle',
+  '◌': 'idle',
+  '◆': 'pin',
+  '◇': 'pin-outline',
+  '⎇': 'branch',
+  '⌕': 'index-search',
+  '⌘': 'commands',
+  '↑': 'ahead',
+  '⇡': 'ahead',
+  '↓': 'behind',
+  '⇣': 'behind',
+  '±': 'diff',
+  '⧗': 'waiting',
+  '⏳': 'waiting',
+  '↻': 'updated',
+  '⟳': 'updated',
+  '☐': 'unchecked',
+  '☑': 'checked',
+  '■': 'stop',
+  '▪': 'stop',
+  '☾': 'snooze',
+  '◷': 'waiting',
+  '›': 'prompt',
+  '»': 'angle-double-right',
+  '?': 'question',
+  '◉': 'running',
+  '◐': 'waiting',
+  '✕': 'error',
+  '✖': 'error',
+  '⑂': 'repository',
+  '❯': 'prompt',
 }
 
 /** The icon set's form of a Standard glyph (`▼`, `✓`, `⚠`, `⎇` …); the glyph itself in Standard or when unknown. */
@@ -160,7 +207,9 @@ export function tuiGlyph(iconSet: ViewIconSet | undefined, glyph: string): strin
 /** A line's leading status glyph (after indentation) in the icon set, for rows built as plain text. */
 export function tuiLeadingGlyph(iconSet: ViewIconSet | undefined, line: string): string {
   if (!iconSet || iconSet === 'standard') return line
-  return line.replace(/^(\s*)(\S)(?=\s)/u, (match, spaces: string, glyph: string) => GLYPH_ICONS[glyph] && glyph !== '?' ? spaces + tuiGlyph(iconSet, glyph) : match)
+  return line.replace(/^(\s*)(\S)(?=\s)/u, (match, spaces: string, glyph: string) =>
+    GLYPH_ICONS[glyph] && glyph !== '?' ? spaces + tuiGlyph(iconSet, glyph) : match,
+  )
 }
 
 /** A tree row's fold marker. */
@@ -172,27 +221,100 @@ export function tuiTreeMarker(iconSet: ViewIconSet | undefined, open: boolean): 
 export function tuiGitStatusIcon(iconSet: ViewIconSet | undefined, status: string): string {
   if (!iconSet || iconSet === 'standard') return status
   const letter = status.trim().charAt(0).toUpperCase()
-  const name: TuiIconName | null = letter === 'M' ? 'modified' : letter === 'A' ? 'added' : letter === 'D' ? 'removed'
-    : letter === 'R' || letter === 'C' ? 'renamed' : letter === '?' ? 'question' : letter === 'U' ? 'attention' : null
+  const name: TuiIconName | null =
+    letter === 'M'
+      ? 'modified'
+      : letter === 'A'
+        ? 'added'
+        : letter === 'D'
+          ? 'removed'
+          : letter === 'R' || letter === 'C'
+            ? 'renamed'
+            : letter === '?'
+              ? 'question'
+              : letter === 'U'
+                ? 'attention'
+                : null
   return name ? status.replace(status.trim().charAt(0), NERD_FONT_ICONS[name]) : status
 }
 
 // File types by extension (seti/dev glyphs, as editors' file trees draw them).
 const FILE_TYPE_ICONS: Readonly<Record<string, string>> = {
-  ts: '\ue628', mts: '\ue628', cts: '\ue628', tsx: '\ue625', jsx: '\ue625',
-  js: '\ue60c', mjs: '\ue60c', cjs: '\ue60c', json: '\ue80b', jsonc: '\ue80b',
-  md: '\ue609', mdx: '\ue609', css: '\ue614', scss: '\ue603', sass: '\ue603', html: '\ue60e', htm: '\ue60e',
-  py: '\ue606', go: '\ue627', rs: '\ue68b', java: '\ue66d', kt: '\ue634', swift: '\ue699', rb: '\ue605', php: '\ue608',
-  c: '\ue649', h: '\ue649', cpp: '\ue646', cc: '\ue646', hpp: '\ue646', lua: '\ue620', vue: '\ue6a0', svg: '\ue698',
-  png: '\ue60d', jpg: '\ue60d', jpeg: '\ue60d', gif: '\ue60d', webp: '\ue60d', ico: '\ue60d',
-  sh: '\ue691', bash: '\ue691', zsh: '\ue691', fish: '\ue691', yml: '\ue6a8', yaml: '\ue6a8', toml: '\ue6b2',
-  xml: '\ue619', csv: '\ue64a', txt: '\ue64e', log: '\ue64e', lock: '\ue672', sql: '\ue7c4', db: '\ue64d', sqlite: '\ue7c4',
-  zip: '\ue6aa', gz: '\ue6aa', tgz: '\ue6aa', pdf: '\ue67d', ttf: '\ue659', otf: '\ue659', woff: '\ue659', woff2: '\ue659',
+  ts: '\ue628',
+  mts: '\ue628',
+  cts: '\ue628',
+  tsx: '\ue625',
+  jsx: '\ue625',
+  js: '\ue60c',
+  mjs: '\ue60c',
+  cjs: '\ue60c',
+  json: '\ue80b',
+  jsonc: '\ue80b',
+  md: '\ue609',
+  mdx: '\ue609',
+  css: '\ue614',
+  scss: '\ue603',
+  sass: '\ue603',
+  html: '\ue60e',
+  htm: '\ue60e',
+  py: '\ue606',
+  go: '\ue627',
+  rs: '\ue68b',
+  java: '\ue66d',
+  kt: '\ue634',
+  swift: '\ue699',
+  rb: '\ue605',
+  php: '\ue608',
+  c: '\ue649',
+  h: '\ue649',
+  cpp: '\ue646',
+  cc: '\ue646',
+  hpp: '\ue646',
+  lua: '\ue620',
+  vue: '\ue6a0',
+  svg: '\ue698',
+  png: '\ue60d',
+  jpg: '\ue60d',
+  jpeg: '\ue60d',
+  gif: '\ue60d',
+  webp: '\ue60d',
+  ico: '\ue60d',
+  sh: '\ue691',
+  bash: '\ue691',
+  zsh: '\ue691',
+  fish: '\ue691',
+  yml: '\ue6a8',
+  yaml: '\ue6a8',
+  toml: '\ue6b2',
+  xml: '\ue619',
+  csv: '\ue64a',
+  txt: '\ue64e',
+  log: '\ue64e',
+  lock: '\ue672',
+  sql: '\ue7c4',
+  db: '\ue64d',
+  sqlite: '\ue7c4',
+  zip: '\ue6aa',
+  gz: '\ue6aa',
+  tgz: '\ue6aa',
+  pdf: '\ue67d',
+  ttf: '\ue659',
+  otf: '\ue659',
+  woff: '\ue659',
+  woff2: '\ue659',
 }
 const FILE_NAME_ICONS: Readonly<Record<string, string>> = {
-  'package.json': '\ue71e', 'package-lock.json': '\ue71e', 'pnpm-lock.yaml': '\ue865', 'bun.lock': '\ue672',
-  dockerfile: '\ue650', makefile: '\ue673', license: '\ue60a', '.gitignore': '\ue65d', '.gitattributes': '\ue702',
-  'tsconfig.json': '\ue69d', 'readme.md': '\ue66a',
+  'package.json': '\ue71e',
+  'package-lock.json': '\ue71e',
+  'pnpm-lock.yaml': '\ue865',
+  'bun.lock': '\ue672',
+  dockerfile: '\ue650',
+  makefile: '\ue673',
+  license: '\ue60a',
+  '.gitignore': '\ue65d',
+  '.gitattributes': '\ue702',
+  'tsconfig.json': '\ue69d',
+  'readme.md': '\ue66a',
 }
 
 /** A file or directory's icon for a tree row; `''` in Standard (trees there draw no icon). */

@@ -31,7 +31,9 @@ function Item({ row }: { row: MachineRow }) {
       <Pressable onPress={row.choose} selected={row.active} layout={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
         <Icon name="computer" size={24} color={theme.text} />
         <View layout={{ flex: 1, gap: 2 }}>
-          <Text fontSize={17} fontWeight="semibold" color={theme.text}>{row.machine.name}</Text>
+          <Text fontSize={17} fontWeight="semibold" color={theme.text}>
+            {row.machine.name}
+          </Text>
           <Text fontSize={13} color={theme.muted}>{`${row.machine.origin} · ${row.machine.scope === 'full' ? 'Full control' : 'Read-only'}`}</Text>
         </View>
         {row.active ? <Icon name="check" size={20} color={theme.accent} /> : null}
@@ -68,34 +70,59 @@ export function Machines() {
         void Keyboard.dismiss()
         navigation.popToTop()
       })
-      .catch((reason: unknown) => { offeredLink.set(null); setError(reason instanceof Error ? reason.message : String(reason)) })
+      .catch((reason: unknown) => {
+        offeredLink.set(null)
+        setError(reason instanceof Error ? reason.message : String(reason))
+      })
       .finally(() => setBusy(false))
   }
   // A link from outside is only an offer: any app or web page can open one.
   let offer: { host: string } | { problem: string } | null = null
   if (offered) {
-    try { offer = { host: new URL(parsePairingLink(offered).origin).host } } catch (reason) { offer = { problem: reason instanceof Error ? reason.message : String(reason) } }
+    try {
+      offer = { host: new URL(parsePairingLink(offered).origin).host }
+    } catch (reason) {
+      offer = { problem: reason instanceof Error ? reason.message : String(reason) }
+    }
   }
 
-  const items = useMemo(() => state.list.map((machine): ListItem<Rows> => ({
-    type: 'machine', key: machine.id,
-    data: {
-      machine, active: machine.id === state.active,
-      choose: () => { selectMachine(machine.id); navigation.popToTop() },
-      remove: () => setRemoving(machine),
-    },
-  })), [state, navigation])
+  const items = useMemo(
+    () =>
+      state.list.map((machine): ListItem<Rows> => ({
+        type: 'machine',
+        key: machine.id,
+        data: {
+          machine,
+          active: machine.id === state.active,
+          choose: () => {
+            selectMachine(machine.id)
+            navigation.popToTop()
+          },
+          remove: () => setRemoving(machine),
+        },
+      })),
+    [state, navigation],
+  )
   const rows = useRows<Rows>(items, ['machine'])
 
   return (
     <Screen>
-      <Header title="Computers" onBack={() => navigation.goBack()}><GlassButton icon="link" label="Pair a computer" onPress={() => setPairing(true)} /></Header>
+      <Header title="Computers" onBack={() => navigation.goBack()}>
+        <GlassButton icon="link" label="Pair a computer" onPress={() => setPairing(true)} />
+      </Header>
       {state.problem ? <Notice text={state.problem} tone="bad" /> : null}
       {error && !pairing ? <Notice text={error} tone="bad" /> : null}
-      <List dataSource={rows} renderers={renderers} estimatedItemSize={estimated(130)} layout={{ flex: 1 }} contentPadding={{ top: 8, bottom: insets.bottom + 16 }} />
+      <List
+        dataSource={rows}
+        renderers={renderers}
+        estimatedItemSize={estimated(130)}
+        layout={{ flex: 1 }}
+        contentPadding={{ top: 8, bottom: insets.bottom + 16 }}
+      />
       {offer ? (
         <Sheet
-          title="Pair this phone?" onClose={() => offeredLink.set(null)}
+          title="Pair this phone?"
+          onClose={() => offeredLink.set(null)}
           text={'host' in offer ? `This gives the phone access to ${offer.host}. Only accept a link you just made yourself.` : offer.problem}
         >
           {'host' in offer ? <Button label={busy ? 'Pairing…' : 'Pair'} tone="primary" disabled={busy} onPress={() => connect(offered!)} /> : null}
@@ -103,21 +130,78 @@ export function Machines() {
         </Sheet>
       ) : pairing ? (
         <Sheet
-          title="Pair a computer" onClose={() => setPairing(false)}
-          text={CAN_SCAN ? 'On your computer open Remote access and choose Phone app. Scan the code it shows, or paste its link.' : "On your computer open Remote access, choose Phone app, and scan the code with this phone's camera app. Or paste the link."}
+          title="Pair a computer"
+          onClose={() => setPairing(false)}
+          text={
+            CAN_SCAN
+              ? 'On your computer open Remote access and choose Phone app. Scan the code it shows, or paste its link.'
+              : "On your computer open Remote access, choose Phone app, and scan the code with this phone's camera app. Or paste the link."
+          }
         >
-          {CAN_SCAN ? <Button label="Scan QR code" icon="scan" tone="primary" disabled={busy} onPress={() => { void Keyboard.dismiss(); setError(null); setPairing(false); setScanning(true) }} /> : null}
-          <TextInput ref={input} placeholder="https://…/pair#token=…" onTextChanged={change => setLink(change.text)} name="Pairing link" layout={{ height: 50, paddingHorizontal: 20 }} style={{ background: theme.card, cornerRadius: 25 }} />
-          {error ? <Text fontSize={14} color={theme.bad} textAlign="center">{error}</Text> : null}
-          <Button label={busy ? 'Pairing…' : 'Pair with link'} tone={CAN_SCAN ? 'plain' : 'primary'} disabled={busy || !link.trim()} onPress={() => connect(link)} />
+          {CAN_SCAN ? (
+            <Button
+              label="Scan QR code"
+              icon="scan"
+              tone="primary"
+              disabled={busy}
+              onPress={() => {
+                void Keyboard.dismiss()
+                setError(null)
+                setPairing(false)
+                setScanning(true)
+              }}
+            />
+          ) : null}
+          <TextInput
+            ref={input}
+            placeholder="https://…/pair#token=…"
+            onTextChanged={(change) => setLink(change.text)}
+            name="Pairing link"
+            layout={{ height: 50, paddingHorizontal: 20 }}
+            style={{ background: theme.card, cornerRadius: 25 }}
+          />
+          {error ? (
+            <Text fontSize={14} color={theme.bad} textAlign="center">
+              {error}
+            </Text>
+          ) : null}
+          <Button
+            label={busy ? 'Pairing…' : 'Pair with link'}
+            tone={CAN_SCAN ? 'plain' : 'primary'}
+            disabled={busy || !link.trim()}
+            onPress={() => connect(link)}
+          />
         </Sheet>
       ) : removing ? (
-        <Sheet title={`Remove ${removing.name}?`} text="This phone forgets its key. To use the computer again, pair it again." height={0.4} onClose={() => setRemoving(null)}>
-          <Button label="Remove" tone="danger" onPress={() => { removeMachine(removing.id); setRemoving(null) }} />
+        <Sheet
+          title={`Remove ${removing.name}?`}
+          text="This phone forgets its key. To use the computer again, pair it again."
+          height={0.4}
+          onClose={() => setRemoving(null)}
+        >
+          <Button
+            label="Remove"
+            tone="danger"
+            onPress={() => {
+              removeMachine(removing.id)
+              setRemoving(null)
+            }}
+          />
           <Button label="Cancel" onPress={() => setRemoving(null)} />
         </Sheet>
       ) : null}
-      {scanning ? <Scanner onClose={() => { setScanning(false); setPairing(true) }} onLink={found => { setScanning(false); offeredLink.set(found) }} /> : null}
+      {scanning ? (
+        <Scanner
+          onClose={() => {
+            setScanning(false)
+            setPairing(true)
+          }}
+          onLink={(found) => {
+            setScanning(false)
+            offeredLink.set(found)
+          }}
+        />
+      ) : null}
     </Screen>
   )
 }

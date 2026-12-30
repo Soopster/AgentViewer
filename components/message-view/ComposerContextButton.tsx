@@ -8,7 +8,12 @@ import type { ContextUsage, Session, SessionMessage } from '@/lib/types'
 
 // The context ring, opening every reading for the session: it does not depend on
 // which of them the view puts on the status line.
-export function ComposerContextButton({ usage, session, messages, costUsd }: {
+export function ComposerContextButton({
+  usage,
+  session,
+  messages,
+  costUsd,
+}: {
   usage: ContextUsage | null
   session: Session | null
   messages: SessionMessage[]
@@ -31,7 +36,12 @@ export function ComposerContextButton({ usage, session, messages, costUsd }: {
 const READING_NAMES: Record<string, string> = { tokens: 'Last reply tokens', cache: 'Cache reads', lines: 'Lines changed', duration: 'Active time' }
 
 // Mounted only while the popover is open, so nothing here is computed or polled otherwise.
-function UsageReadings({ usage, session, messages, costUsd }: {
+function UsageReadings({
+  usage,
+  session,
+  messages,
+  costUsd,
+}: {
   usage: ContextUsage | null
   session: Session | null
   messages: SessionMessage[]
@@ -52,25 +62,54 @@ function UsageReadings({ usage, session, messages, costUsd }: {
         <h4>Context</h4>
         {usage ? (
           <>
-            <p>{usage.totalTokens.toLocaleString()} of {usage.maxTokens.toLocaleString()} tokens · {Math.round(usage.percentage)}%</p>
-            <div className="brumby-web-composer-usage-bar"><div style={{ width: `${Math.max(0, Math.min(100, usage.percentage))}%` }} data-level={usage.percentage > 80 ? 'high' : usage.percentage > 60 ? 'warn' : undefined} /></div>
+            <p>
+              {usage.totalTokens.toLocaleString()} of {usage.maxTokens.toLocaleString()} tokens · {Math.round(usage.percentage)}%
+            </p>
+            <div className="brumby-web-composer-usage-bar">
+              <div
+                style={{ width: `${Math.max(0, Math.min(100, usage.percentage))}%` }}
+                data-level={usage.percentage > 80 ? 'high' : usage.percentage > 60 ? 'warn' : undefined}
+              />
+            </div>
             {categories.length > 0 && (
-              <dl>{categories.map((category) => <div key={category.name}><dt>{category.name}</dt><dd>{category.tokens.toLocaleString()}</dd></div>)}</dl>
+              <dl>
+                {categories.map((category) => (
+                  <div key={category.name}>
+                    <dt>{category.name}</dt>
+                    <dd>{category.tokens.toLocaleString()}</dd>
+                  </div>
+                ))}
+              </dl>
             )}
           </>
-        ) : <p>Unavailable until the provider reports it.</p>}
+        ) : (
+          <p>Unavailable until the provider reports it.</p>
+        )}
       </section>
       {rows.length > 0 && (
         <section>
           <h4>Session</h4>
-          <dl>{rows.map((row) => <div key={row.name}><dt>{row.name}</dt><dd>{row.value}</dd></div>)}</dl>
+          <dl>
+            {rows.map((row) => (
+              <div key={row.name}>
+                <dt>{row.name}</dt>
+                <dd>{row.value}</dd>
+              </div>
+            ))}
+          </dl>
           <small>From the messages loaded here.</small>
         </section>
       )}
       {limits.length > 0 && (
         <section>
           <h4>Plan limits</h4>
-          <dl>{limits.map((entry) => <div key={entry.text} data-tone={entry.tone}><dd>{value(entry.text)}</dd></div>)}</dl>
+          <dl>
+            {limits.map((entry) => (
+              <div key={entry.text} data-tone={entry.tone}>
+                <dd>{value(entry.text)}</dd>
+              </div>
+            ))}
+          </dl>
         </section>
       )}
     </>

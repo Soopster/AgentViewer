@@ -10,10 +10,7 @@ function sanitizeEvent(runId: string, value: unknown): AgentProtocolEvent | null
   return event
 }
 
-export async function GET(
-  request: Request,
-  { params }: { params: Promise<{ runId: string }> },
-) {
+export async function GET(request: Request, { params }: { params: Promise<{ runId: string }> }) {
   const { runId } = await params
   const after = new URL(request.url).searchParams.get('after')
   try {
@@ -30,12 +27,9 @@ export async function GET(
   }
 }
 
-export async function POST(
-  request: NextRequest,
-  { params }: { params: Promise<{ runId: string }> },
-) {
+export async function POST(request: NextRequest, { params }: { params: Promise<{ runId: string }> }) {
   const { runId } = await params
-  const body = await request.json().catch(() => null) as unknown
+  const body = (await request.json().catch(() => null)) as unknown
   const event = sanitizeEvent(runId, body)
   if (!event) return NextResponse.json({ error: 'Invalid protocol event' }, { status: 400 })
   try {

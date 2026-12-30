@@ -15,7 +15,14 @@ import { fitText } from '../../textLayout'
 import { formatSessionTitle } from '../../../format'
 import type { WindowDropZone } from '../../windowLayout'
 import { SPLIT_PANE_MAX, FLOATING_PANE_INDEX } from '../layoutConstants'
-import { runTabWindowOnto, runBreakOutWindowTab, runMoveFloatGesture, runEndFloatGesture, runCancelPointerGesture, runDropSessionOnSurfaceWindow } from '../actions/windows'
+import {
+  runTabWindowOnto,
+  runBreakOutWindowTab,
+  runMoveFloatGesture,
+  runEndFloatGesture,
+  runCancelPointerGesture,
+  runDropSessionOnSurfaceWindow,
+} from '../actions/windows'
 import { replaceWindowKey, stackNeighbour, removeFromStack, stackSuccessor, clampFloatingRect, defaultFloatingRect } from '../../windowTabs'
 import { useCell } from '../../cell'
 import { createCachedLookup } from '../cachedLookup'
@@ -42,13 +49,38 @@ import type { Later } from './later'
 
 // Named here, not read from the lazily loaded picker, so applying a layout can say what it did.
 const WINDOW_LAYOUT_NOTICE_LABELS: Record<WindowLayoutAction, string> = {
-  'reader-left': 'Focused pane on the left', 'reader-right': 'Focused pane on the right', 'reader-top': 'Focused pane on top', 'reader-bottom': 'Focused pane below',
-  fill: 'Zoom focused pane', two: 'Two panes', 'main-stack': 'Focused pane and a stack', grid: 'Grid of four', 'grid-six': 'Grid of six', fullscreen: 'Fullscreen',
+  'reader-left': 'Focused pane on the left',
+  'reader-right': 'Focused pane on the right',
+  'reader-top': 'Focused pane on top',
+  'reader-bottom': 'Focused pane below',
+  fill: 'Zoom focused pane',
+  two: 'Two panes',
+  'main-stack': 'Focused pane and a stack',
+  grid: 'Grid of four',
+  'grid-six': 'Grid of six',
+  fullscreen: 'Fullscreen',
 }
 
 export type WindowMoves = ReturnType<typeof useWindowMoves>
 
-export function useWindowMoves({ props, shell, selection, interaction, lifecycle, rail, composer, geometry, reader, sessionActions, position, presentation, layouts, surfaces, services, later }: {
+export function useWindowMoves({
+  props,
+  shell,
+  selection,
+  interaction,
+  lifecycle,
+  rail,
+  composer,
+  geometry,
+  reader,
+  sessionActions,
+  position,
+  presentation,
+  layouts,
+  surfaces,
+  services,
+  later,
+}: {
   props: WorkspaceProps
   shell: WorkspaceShell
   selection: SessionSelection
@@ -66,70 +98,123 @@ export function useWindowMoves({ props, shell, selection, interaction, lifecycle
   services: PluginServices
   later: Later
 }) {
+  const { selectedSessionKey, setComposerPaneTargetKey } = props
   const {
-    selectedSessionKey, setComposerPaneTargetKey,
-  } = props
-  const {
-    setWorkspaceHasSession, renderer, windowPresentation, setWindowPresentation, fullscreenMode, splitPaneCount,
-    setSplitPaneCount, splitPinnedKeys, setSplitPinnedKeys, splitOrientation, setSplitOrientation, splitReaderShare,
-    setSplitReaderShare, splitArrangement, splitReaderLast, windowSplitTree, setWindowSplitTree, treeDividerDragCell,
-    setTreeDividerDrag, treeDividerCheckpointedRef, treeDividerActivePathRef, windowPickerOpen, setWindowPickerOpen,
-    setOverviewPendingTarget, setWindowSurfacePeek, windowLayoutPreviewCell, savedWindowLayoutsCell, windowSurfaces,
-    setWindowSurfaces, popoverTabs, shownPopoverTab, bodyOrigin, engineeringLayout, pendingSurfaceFocusRef,
-    setWindowOrder, setWindowStacks, floatingWindow, setFloatingWindow, floatGestureRef, setFloatGesturing,
-    parkedWindowKeysRef, windowSurfaceKeysRef, windowSurfaceCaptureRef, setWindowZoom, windowPickerKeyHandlerRef,
-    windowAreaRef, sessionDragCell, setSessionDrag, sessionPressRef, setSessionPressing, splitDividerDraggingCell,
-    setSplitDividerDragging, splitSecondaryShare, setSplitSecondaryShare, splitBottomShare, splitWeights,
-    setSplitWeights, splitDividerPointCell, setSplitDividerPoint, sessionDragImplRef, splitPaneActionsRef,
-    floatGestureImplRef, splitFocusIndex, setSplitFocusIndex,
+    setWorkspaceHasSession,
+    renderer,
+    windowPresentation,
+    setWindowPresentation,
+    fullscreenMode,
+    splitPaneCount,
+    setSplitPaneCount,
+    splitPinnedKeys,
+    setSplitPinnedKeys,
+    splitOrientation,
+    setSplitOrientation,
+    splitReaderShare,
+    setSplitReaderShare,
+    splitArrangement,
+    splitReaderLast,
+    windowSplitTree,
+    setWindowSplitTree,
+    treeDividerDragCell,
+    setTreeDividerDrag,
+    treeDividerCheckpointedRef,
+    treeDividerActivePathRef,
+    windowPickerOpen,
+    setWindowPickerOpen,
+    setOverviewPendingTarget,
+    setWindowSurfacePeek,
+    windowLayoutPreviewCell,
+    savedWindowLayoutsCell,
+    windowSurfaces,
+    setWindowSurfaces,
+    popoverTabs,
+    shownPopoverTab,
+    bodyOrigin,
+    engineeringLayout,
+    pendingSurfaceFocusRef,
+    setWindowOrder,
+    setWindowStacks,
+    floatingWindow,
+    setFloatingWindow,
+    floatGestureRef,
+    setFloatGesturing,
+    parkedWindowKeysRef,
+    windowSurfaceKeysRef,
+    windowSurfaceCaptureRef,
+    setWindowZoom,
+    windowPickerKeyHandlerRef,
+    windowAreaRef,
+    sessionDragCell,
+    setSessionDrag,
+    sessionPressRef,
+    setSessionPressing,
+    splitDividerDraggingCell,
+    setSplitDividerDragging,
+    splitSecondaryShare,
+    setSplitSecondaryShare,
+    splitBottomShare,
+    splitWeights,
+    setSplitWeights,
+    splitDividerPointCell,
+    setSplitDividerPoint,
+    sessionDragImplRef,
+    splitPaneActionsRef,
+    floatGestureImplRef,
+    splitFocusIndex,
+    setSplitFocusIndex,
   } = shell
+  const { sessions, setSelectedSessionKey } = selection
+  const { setError, setFocusedPane, openTabSessions, setOpenTabSessions, tabSelectRef, loader, sessionDetailMtimeRef } = interaction
+  const { clearClosedSession, selectedSession, hasPrimaryFrame } = lifecycle
+  const { selectSidebarSession } = rail
+  const { readerAreaWidth, splitCandidateSessions, windowBudgetHeight, orderedWindowKeys, windowZoom } = composer
   const {
-    sessions, setSelectedSessionKey,
-  } = selection
-  const {
-    setError, setFocusedPane, openTabSessions, setOpenTabSessions, tabSelectRef, loader, sessionDetailMtimeRef,
-  } = interaction
-  const {
-    clearClosedSession, selectedSession, hasPrimaryFrame,
-  } = lifecycle
-  const {
-    selectSidebarSession,
-  } = rail
-  const {
-    readerAreaWidth, splitCandidateSessions, windowBudgetHeight, orderedWindowKeys, windowZoom,
-  } = composer
-  const {
-    primaryLeaf, reconciledSplitTree, splitTreeLimits, windowNumberOffset, windowAreaHeight, fittedWindows,
-    stackedSplit, visibleSplitPaneCount, fittedWindowKeys, openTabByKey, windowItems, laidOutWindowKeys, floatingKey,
-    liveWindowStacks, windowStackFor, windowItemKey, pinIndexOfWindow, focusedWindowItem,
+    primaryLeaf,
+    reconciledSplitTree,
+    splitTreeLimits,
+    windowNumberOffset,
+    windowAreaHeight,
+    fittedWindows,
+    stackedSplit,
+    visibleSplitPaneCount,
+    fittedWindowKeys,
+    openTabByKey,
+    windowItems,
+    laidOutWindowKeys,
+    floatingKey,
+    liveWindowStacks,
+    windowStackFor,
+    windowItemKey,
+    pinIndexOfWindow,
+    focusedWindowItem,
   } = geometry
+  const { visibleTabSessions, pinnedRowCount, refreshSelectedSessionDetail } = reader
+  const { selectTabSession } = sessionActions
+  const { showNotice } = position
+  const { presentWindow, toggleFullscreenMode, checkpointWindowLayout } = presentation
   const {
-    visibleTabSessions, pinnedRowCount, refreshSelectedSessionDetail,
-  } = reader
-  const {
-    selectTabSession,
-  } = sessionActions
-  const {
-    showNotice,
-  } = position
-  const {
-    presentWindow, toggleFullscreenMode, checkpointWindowLayout,
-  } = presentation
-  const {
-    undoWindowLayout, currentPaneTree, rememberClosedWindow, applySplitPaneCount, closeSplitPane,
-    setWindowArrangement, moveSessionTabTo, openSessionMenu, surfaceRestorable,
+    undoWindowLayout,
+    currentPaneTree,
+    rememberClosedWindow,
+    applySplitPaneCount,
+    closeSplitPane,
+    setWindowArrangement,
+    moveSessionTabTo,
+    openSessionMenu,
+    surfaceRestorable,
   } = layouts
-  const {
-    closeSurfaceWindow, closePopoverTab,
-  } = surfaces
-  const {
-    moveStandardSurfaceToPanel,
-  } = services
+  const { closeSurfaceWindow, closePopoverTab } = surfaces
+  const { moveStandardSurfaceToPanel } = services
 
   const moveSurfaceToPanel = useStableEvent((surface: WindowSurfaceId) => {
-    if (surfaceKindOf(surface) !== 'engineering-inspector') { moveStandardSurfaceToPanel(surface); return }
+    if (surfaceKindOf(surface) !== 'engineering-inspector') {
+      moveStandardSurfaceToPanel(surface)
+      return
+    }
     closeSurfaceWindow(surface, true)
-    engineeringLayout.setPreferences(previous => ({ ...previous, inspectorPlacement: 'dock', inspectorOpen: true, inspectorExpanded: false }))
+    engineeringLayout.setPreferences((previous) => ({ ...previous, inspectorPlacement: 'dock', inspectorOpen: true, inspectorExpanded: false }))
     later.focusReaderFromSplit()
   })
 
@@ -138,20 +223,25 @@ export function useWindowMoves({ props, shell, selection, interaction, lifecycle
     if (action.startsWith('reader-')) return movePaneToEdge(currentPaneTree(), focused, action.slice(7) as 'left' | 'right' | 'top' | 'bottom')
     const wanted = action === 'two' ? 2 : action === 'grid-six' ? 6 : action === 'grid' ? 4 : 3
     const keys = [...orderedWindowKeys]
-    const candidates = [...openTabSessions, ...sessions].filter((session, index, all) => all.findIndex(entry => sessionKey(entry) === sessionKey(session)) === index)
-    if (keys.some(key => !isSurfaceWindowKey(key))) for (const candidate of candidates) {
-      if (keys.length >= wanted) break
-      const key = sessionKey(candidate)
-      if (!keys.includes(key) && !parkedWindowKeysRef.current.has(key)) keys.push(key)
-    }
+    const candidates = [...openTabSessions, ...sessions].filter(
+      (session, index, all) => all.findIndex((entry) => sessionKey(entry) === sessionKey(session)) === index,
+    )
+    if (keys.some((key) => !isSurfaceWindowKey(key)))
+      for (const candidate of candidates) {
+        if (keys.length >= wanted) break
+        const key = sessionKey(candidate)
+        if (!keys.includes(key) && !parkedWindowKeysRef.current.has(key)) keys.push(key)
+      }
     return arrangePaneTree(keys, false, action === 'main-stack' ? 'stack' : action === 'grid' || action === 'grid-six' ? 'grid' : 'columns', focused)
   }
   // ⌃B space: tmux's next-layout over the menu's arrangements, remembering where it left off.
   const cycledLayoutRef = useRef(-1)
   const cycleWindowLayout = useStableEvent(() => {
     const order: Array<{ action: WindowLayoutAction; label: string }> = [
-      { action: 'two', label: 'Two panes' }, { action: 'main-stack', label: 'Focused pane and a stack' },
-      { action: 'grid', label: 'Grid of four' }, { action: 'grid-six', label: 'Grid of six' },
+      { action: 'two', label: 'Two panes' },
+      { action: 'main-stack', label: 'Focused pane and a stack' },
+      { action: 'grid', label: 'Grid of four' },
+      { action: 'grid-six', label: 'Grid of six' },
     ]
     cycledLayoutRef.current = (cycledLayoutRef.current + 1) % order.length
     const next = order[cycledLayoutRef.current]!
@@ -159,31 +249,52 @@ export function useWindowMoves({ props, shell, selection, interaction, lifecycle
     showNotice('info', `Layout · ${next.label} · ⌃B space for the next`)
   })
   // Stable, so the picker does not re-register its key handler on every root render.
-  const setWindowPickerKeyHandler = useStableEvent((handler: (key: { name: string; ctrl: boolean; shift: boolean; sequence: string }) => boolean) => { windowPickerKeyHandlerRef.current = handler })
+  const setWindowPickerKeyHandler = useStableEvent((handler: (key: { name: string; ctrl: boolean; shift: boolean; sequence: string }) => boolean) => {
+    windowPickerKeyHandlerRef.current = handler
+  })
   const applyWindowLayout = useStableEvent((action: WindowLayoutAction) => {
     setWindowSurfacePeek(null)
     setWindowPickerOpen(false)
-    if (action === 'fullscreen') { presentWindow('fullscreen'); return }
-    if (action === 'fill') { presentWindow('zoom'); return }
+    if (action === 'fullscreen') {
+      presentWindow('fullscreen')
+      return
+    }
+    if (action === 'fill') {
+      presentWindow('zoom')
+      return
+    }
     const next = planPaneArrangement(action)
-    if (!next) { showNotice('info', 'Open a pane before choosing a layout'); return }
+    if (!next) {
+      showNotice('info', 'Open a pane before choosing a layout')
+      return
+    }
     checkpointWindowLayout()
     setWindowZoom(null)
-    const additions = [...openTabSessions, ...sessions].filter(session => next.keys.includes(sessionKey(session)))
-    setOpenTabSessions(current => [...current, ...additions.filter(session => !current.some(tab => sessionKey(tab) === sessionKey(session)))])
+    const additions = [...openTabSessions, ...sessions].filter((session) => next.keys.includes(sessionKey(session)))
+    setOpenTabSessions((current) => [...current, ...additions.filter((session) => !current.some((tab) => sessionKey(tab) === sessionKey(session)))])
     commitWindowKeys(next.keys, next)
     showNotice('info', `Layout · ${WINDOW_LAYOUT_NOTICE_LABELS[action]}`)
   })
 
   const applyWindowSessionDrop = useStableEvent((session: Session, drop: WindowSessionDrop) => {
     const key = sessionKey(session)
-    const plan = planWindowSessionDrop({
-      arrangement: splitArrangement, orientation: splitOrientation,
-      readerLast: splitReaderLast, count: splitPaneCount, pins: splitPinnedKeys,
-    }, key, drop)
-    if (!plan) { showNotice('info', 'The layout is full · drop on a pane’s middle to replace it'); return }
+    const plan = planWindowSessionDrop(
+      {
+        arrangement: splitArrangement,
+        orientation: splitOrientation,
+        readerLast: splitReaderLast,
+        count: splitPaneCount,
+        pins: splitPinnedKeys,
+      },
+      key,
+      drop,
+    )
+    if (!plan) {
+      showNotice('info', 'The layout is full · drop on a pane’s middle to replace it')
+      return
+    }
     checkpointWindowLayout()
-    setOpenTabSessions((prev) => prev.some((tab) => sessionKey(tab) === key) ? prev : [...prev, session])
+    setOpenTabSessions((prev) => (prev.some((tab) => sessionKey(tab) === key) ? prev : [...prev, session]))
     setSplitPinnedKeys(plan.pins)
     setWindowArrangement(plan.arrangement, plan.readerLast)
     applySplitOrientation(plan.orientation, true)
@@ -219,16 +330,42 @@ export function useWindowMoves({ props, shell, selection, interaction, lifecycle
     else if (!windowSplitTree && splitArrangement === 'split' && keys.length > SPLIT_PANE_MAX) setWindowArrangement('main-stack', splitReaderLast)
   })
   later.commitWindowKeys = commitWindowKeys
-  const windowKeyTitle = (key: string) => (isSurfaceWindowKey(key)
-    ? surfaceTitle(surfaceIdOfKey(key))
-    : (() => { const session = openTabByKey.get(key) ?? sessions.find((entry) => sessionKey(entry) === key); return session ? formatSessionTitle(session) : key })())
+  const windowKeyTitle = (key: string) =>
+    isSurfaceWindowKey(key)
+      ? surfaceTitle(surfaceIdOfKey(key))
+      : (() => {
+          const session = openTabByKey.get(key) ?? sessions.find((entry) => sessionKey(entry) === key)
+          return session ? formatSessionTitle(session) : key
+        })()
   // `key` becomes a tab of `anchor`'s frame, and the frame shows it.
-  const tabWindowOnto = useStableEvent((key: string, anchor: string, session?: Session) => runTabWindowOnto({ isolatedView: engineeringLayout.active,
-    shownPopoverTab, checkpointWindowLayout, liveWindowStacks, laidOutWindowKeys, currentPaneTree,
-    closePopoverTab, setWindowZoom, setWindowStacks, orderedWindowKeys, commitWindowKeys,
-    setOverviewPendingTarget, openTabByKey, setOpenTabSessions, floatingKey, setFloatingWindow,
-    shownFirstWindowKeys, showNotice, windowKeyTitle,
-  }, key, anchor, session))
+  const tabWindowOnto = useStableEvent((key: string, anchor: string, session?: Session) =>
+    runTabWindowOnto(
+      {
+        isolatedView: engineeringLayout.active,
+        shownPopoverTab,
+        checkpointWindowLayout,
+        liveWindowStacks,
+        laidOutWindowKeys,
+        currentPaneTree,
+        closePopoverTab,
+        setWindowZoom,
+        setWindowStacks,
+        orderedWindowKeys,
+        commitWindowKeys,
+        setOverviewPendingTarget,
+        openTabByKey,
+        setOpenTabSessions,
+        floatingKey,
+        setFloatingWindow,
+        shownFirstWindowKeys,
+        showNotice,
+        windowKeyTitle,
+      },
+      key,
+      anchor,
+      session,
+    ),
+  )
   // Show tab `key` in its frame.
   const activateWindowTab = useStableEvent((key: string) => {
     const stack = windowStackFor(key)
@@ -241,7 +378,7 @@ export function useWindowMoves({ props, shell, selection, interaction, lifecycle
       setWorkspaceHasSession(true)
       setComposerPaneTargetKey(key)
       setSelectedSessionKey(key)
-      const index = windowItems.findIndex(item => windowItemKey(item) === frame)
+      const index = windowItems.findIndex((item) => windowItemKey(item) === frame)
       if (index >= 0) setSplitFocusIndex(index)
       setFocusedPane('messages')
     }
@@ -252,7 +389,10 @@ export function useWindowMoves({ props, shell, selection, interaction, lifecycle
     const key = item ? windowItemKey(item) : null
     const stack = key ? windowStackFor(key) : null
     const next = key && stack ? stackNeighbour(stack, key, delta) : null
-    if (!next) { showNotice('info', 'This window has no other tabs · ⌃B t makes it a tab of the one before'); return }
+    if (!next) {
+      showNotice('info', 'This window has no other tabs · ⌃B t makes it a tab of the one before')
+      return
+    }
     activateWindowTab(next)
   })
   const dropWindowSurfaceState = (key: string) => {
@@ -276,26 +416,50 @@ export function useWindowMoves({ props, shell, selection, interaction, lifecycle
   })
   later.closeWindowTab = closeWindowTab
   // ⌃B ! — the tab leaves its frame and becomes a window of its own beside it.
-  const breakOutWindowTab = useStableEvent((key: string) => runBreakOutWindowTab({ isolatedView: engineeringLayout.active,
-    windowStackFor, showNotice, laidOutWindowKeys, currentPaneTree, readerAreaWidth,
-    windowAreaHeight, splitTreeLimits, checkpointWindowLayout, setWindowStacks, liveWindowStacks,
-    setWindowZoom, commitWindowKeys, setOverviewPendingTarget, floatWindowKey,
-  }, key))
+  const breakOutWindowTab = useStableEvent((key: string) =>
+    runBreakOutWindowTab(
+      {
+        isolatedView: engineeringLayout.active,
+        windowStackFor,
+        showNotice,
+        laidOutWindowKeys,
+        currentPaneTree,
+        readerAreaWidth,
+        windowAreaHeight,
+        splitTreeLimits,
+        checkpointWindowLayout,
+        setWindowStacks,
+        liveWindowStacks,
+        setWindowZoom,
+        commitWindowKeys,
+        setOverviewPendingTarget,
+        floatWindowKey,
+      },
+      key,
+    ),
+  )
   // ⌃B t — the focused window becomes a tab of the window before it.
   const tabFocusedWindow = useStableEvent((target: number | null = splitFocusIndex) => {
     if (target === null && shownPopoverTab && windowItems[0]) {
       const id = shownPopoverTab
-      checkpointWindowLayout(); closePopoverTab(id, true)
+      checkpointWindowLayout()
+      closePopoverTab(id, true)
       tabWindowOnto(surfaceWindowKey(id), windowItemKey(windowItems[0]))
       return
     }
-    if (target === FLOATING_PANE_INDEX && floatingKey && windowItems[0]) { tabWindowOnto(floatingKey, windowItemKey(windowItems[0])); return }
+    if (target === FLOATING_PANE_INDEX && floatingKey && windowItems[0]) {
+      tabWindowOnto(floatingKey, windowItemKey(windowItems[0]))
+      return
+    }
     if (target === null || target === FLOATING_PANE_INDEX || !windowItems[target]) {
       showNotice('info', 'Open another pane to create a tab group')
       return
     }
     const anchor = windowItems[target === 0 ? 1 : target - 1]
-    if (!anchor) { showNotice('info', 'No other window to join'); return }
+    if (!anchor) {
+      showNotice('info', 'No other window to join')
+      return
+    }
     const key = windowItemKey(windowItems[target]!)
     tabWindowOnto(key, windowItemKey(anchor))
     setSplitFocusIndex(Math.max(0, target === 0 ? 0 : target - 1))
@@ -313,10 +477,15 @@ export function useWindowMoves({ props, shell, selection, interaction, lifecycle
       const successor = laidOutWindowKeys.has(key) ? stackSuccessor(stack, key) : null
       if (successor) keys = replaceWindowKey(keys, key, successor)
     }
-    if (session && !openTabByKey.has(key)) setOpenTabSessions((prev) => prev.some(tab => sessionKey(tab) === sessionKey(session)) ? prev : [...prev, session])
+    if (session && !openTabByKey.has(key))
+      setOpenTabSessions((prev) => (prev.some((tab) => sessionKey(tab) === sessionKey(session)) ? prev : [...prev, session]))
     const slot = keys.indexOf(key)
     commitWindowKeys(keys.filter((entry) => entry !== key))
-    setFloatingWindow({ key, slot: slot < 0 ? fittedWindowKeys.length : slot, rect: floatingWindow?.key === key ? clampFloatingRect(floatingWindow.rect, area) : defaultFloatingRect(area) })
+    setFloatingWindow({
+      key,
+      slot: slot < 0 ? fittedWindowKeys.length : slot,
+      rect: floatingWindow?.key === key ? clampFloatingRect(floatingWindow.rect, area) : defaultFloatingRect(area),
+    })
     setWindowZoom(null)
     setFocusedPane('messages')
     setSplitFocusIndex(FLOATING_PANE_INDEX)
@@ -347,12 +516,22 @@ export function useWindowMoves({ props, shell, selection, interaction, lifecycle
   const toggleFloatingFocused = useStableEvent((target: number | null = splitFocusIndex) => {
     if (target === null && shownPopoverTab) {
       const id = shownPopoverTab
-      checkpointWindowLayout(); closePopoverTab(id, true); floatWindowKey(surfaceWindowKey(id)); return
+      checkpointWindowLayout()
+      closePopoverTab(id, true)
+      floatWindowKey(surfaceWindowKey(id))
+      return
     }
-    if (target === FLOATING_PANE_INDEX && floatingKey) { dockFloatingWindow(); return }
+    if (target === FLOATING_PANE_INDEX && floatingKey) {
+      dockFloatingWindow()
+      return
+    }
     const item = target === null ? null : windowItems[target]
     if (!item) {
-      if (floatingKey) { setFocusedPane('messages'); setSplitFocusIndex(FLOATING_PANE_INDEX); return }
+      if (floatingKey) {
+        setFocusedPane('messages')
+        setSplitFocusIndex(FLOATING_PANE_INDEX)
+        return
+      }
       showNotice('info', 'Focus a pane to float it')
       return
     }
@@ -368,7 +547,12 @@ export function useWindowMoves({ props, shell, selection, interaction, lifecycle
   const startFloatGesture = (mode: 'move' | 'resize', event: { x: number; y: number }) => {
     // A press always begins a gesture: one still recorded is a release that never arrived.
     if (!floatingWindow || windowPresentation) return
-    floatGestureRef.current = { mode, x: event.x, y: event.y, rect: clampFloatingRect(floatingWindow.rect, { width: readerAreaWidth, height: windowAreaHeight }) }
+    floatGestureRef.current = {
+      mode,
+      x: event.x,
+      y: event.y,
+      rect: clampFloatingRect(floatingWindow.rect, { width: readerAreaWidth, height: windowAreaHeight }),
+    }
     setFloatGesturing(true)
   }
   // Where a floating window let go here would dock: a window's title row
@@ -383,25 +567,74 @@ export function useWindowMoves({ props, shell, selection, interaction, lifecycle
     if (point.x <= area.x || point.x >= area.x + area.width - 1 || point.y >= area.y + area.height - 1) return { kind: 'edge' }
     return null
   }
-  const floatDockHintCell = useCell<{ label: string; rect: { x: number; y: number; width: number; height: number }; x: number; y: number } | null>(null), setFloatDockHint = floatDockHintCell.set
-  const moveFloatGesture = (event: { x: number; y: number }) => runMoveFloatGesture({ isolatedView: engineeringLayout.active,
-    floatGestureRef, floatingWindow, checkpointWindowLayout, floatDockTarget, windowAreaRect,
-    rectOf, dropTargetAt, nestedDropPlan, setFloatDockHint, windowNumberOffset, readerAreaWidth,
-    windowAreaHeight, setFloatingWindow,
-  }, event)
-  floatGestureImplRef.current = { start: (event) => startFloatGesture('move', event), move: (event) => moveFloatGesture(event), end: (event) => endFloatGesture(event) }
-  const endFloatGesture = (event?: { x: number; y: number }) => runEndFloatGesture({ isolatedView: engineeringLayout.active,
-    floatGestureRef, setFloatGesturing, setFloatDockHint, floatingKey, dropTargetAt,
-    nestedDropPlan, setFloatingWindow, applyNestedDrop, floatDockTarget, windowItems,
-    tabWindowOnto, windowItemKey, dockFloatingWindow,
-  }, event)
+  const floatDockHintCell = useCell<{ label: string; rect: { x: number; y: number; width: number; height: number }; x: number; y: number } | null>(null),
+    setFloatDockHint = floatDockHintCell.set
+  const moveFloatGesture = (event: { x: number; y: number }) =>
+    runMoveFloatGesture(
+      {
+        isolatedView: engineeringLayout.active,
+        floatGestureRef,
+        floatingWindow,
+        checkpointWindowLayout,
+        floatDockTarget,
+        windowAreaRect,
+        rectOf,
+        dropTargetAt,
+        nestedDropPlan,
+        setFloatDockHint,
+        windowNumberOffset,
+        readerAreaWidth,
+        windowAreaHeight,
+        setFloatingWindow,
+      },
+      event,
+    )
+  floatGestureImplRef.current = {
+    start: (event) => startFloatGesture('move', event),
+    move: (event) => moveFloatGesture(event),
+    end: (event) => endFloatGesture(event),
+  }
+  const endFloatGesture = (event?: { x: number; y: number }) =>
+    runEndFloatGesture(
+      {
+        isolatedView: engineeringLayout.active,
+        floatGestureRef,
+        setFloatGesturing,
+        setFloatDockHint,
+        floatingKey,
+        dropTargetAt,
+        nestedDropPlan,
+        setFloatingWindow,
+        applyNestedDrop,
+        floatDockTarget,
+        windowItems,
+        tabWindowOnto,
+        windowItemKey,
+        dockFloatingWindow,
+      },
+      event,
+    )
   // Esc during a drag puts everything back as it was when the drag started.
-  const cancelPointerGesture = () => runCancelPointerGesture({ isolatedView: engineeringLayout.active,
-    treeDividerDrag: treeDividerDragCell.get(), setTreeDividerDrag, treeDividerActivePathRef, treeDividerCheckpointedRef,
-    undoWindowLayout, floatGestureRef, setFloatGesturing, setFloatDockHint, setFloatingWindow,
-    sessionPressRef, setSessionPressing, setSessionDrag, splitDividerDragging: splitDividerDraggingCell.get(), splitDividerPoint: splitDividerPointCell.get(),
-    setSplitDividerDragging, setSplitDividerPoint,
-  })
+  const cancelPointerGesture = () =>
+    runCancelPointerGesture({
+      isolatedView: engineeringLayout.active,
+      treeDividerDrag: treeDividerDragCell.get(),
+      setTreeDividerDrag,
+      treeDividerActivePathRef,
+      treeDividerCheckpointedRef,
+      undoWindowLayout,
+      floatGestureRef,
+      setFloatGesturing,
+      setFloatDockHint,
+      setFloatingWindow,
+      sessionPressRef,
+      setSessionPressing,
+      setSessionDrag,
+      splitDividerDragging: splitDividerDraggingCell.get(),
+      splitDividerPoint: splitDividerPointCell.get(),
+      setSplitDividerDragging,
+      setSplitDividerPoint,
+    })
 
   // Set the window order and keep the pins in the same order: sessions fill
   // their slots in pin order, so a pin order that disagreed would undo the move.
@@ -429,74 +662,167 @@ export function useWindowMoves({ props, shell, selection, interaction, lifecycle
   })
   // A surface window dragged by its title: the middle of another window swaps
   // the two, an edge puts it beside that window, the reader cannot take it.
-  const dropSurfaceWindow = useStableEvent((fromPane: number, target: { zone: WindowDropZone | null; pane: number | null; insert: WindowDropZone | null }, point?: { x: number; y: number }) => {
-    if (target.pane === null) {
-      // Only a session can be in the reader; a surface let go over it floats there.
+  const dropSurfaceWindow = useStableEvent(
+    (fromPane: number, target: { zone: WindowDropZone | null; pane: number | null; insert: WindowDropZone | null }, point?: { x: number; y: number }) => {
+      if (target.pane === null) {
+        // Only a session can be in the reader; a surface let go over it floats there.
+        const moving = windowItems[fromPane]
+        if (target.zone && point && moving?.kind === 'surface') floatSurfaceAt(moving.surface, point)
+        return
+      }
+      if (target.pane === fromPane) return
+      if (!target.insert) {
+        swapWindows(fromPane, target.pane)
+        setSplitFocusIndex(target.pane)
+        return
+      }
       const moving = windowItems[fromPane]
-      if (target.zone && point && moving?.kind === 'surface') floatSurfaceAt(moving.surface, point)
-      return
-    }
-    if (target.pane === fromPane) return
-    if (!target.insert) { swapWindows(fromPane, target.pane); setSplitFocusIndex(target.pane); return }
-    const moving = windowItems[fromPane]
-    const anchor = windowItems[target.pane]
-    if (!moving || !anchor) return
-    checkpointWindowLayout()
-    const before = target.insert === 'left' || target.insert === 'top'
-    applyWindowOrder(moveWindowBeside(shownFirstWindowKeys(), windowItemKey(moving), windowItemKey(anchor), before))
-    pendingSurfaceFocusRef.current = moving.kind === 'surface' ? moving.surface : null
-  })
+      const anchor = windowItems[target.pane]
+      if (!moving || !anchor) return
+      checkpointWindowLayout()
+      const before = target.insert === 'left' || target.insert === 'top'
+      applyWindowOrder(moveWindowBeside(shownFirstWindowKeys(), windowItemKey(moving), windowItemKey(anchor), before))
+      pendingSurfaceFocusRef.current = moving.kind === 'surface' ? moving.surface : null
+    },
+  )
   // A session dropped on a surface window: a session already in a pane trades
   // places with it; one from the rail or a tab becomes a pane beside it.
-  const dropSessionOnSurfaceWindow = useStableEvent((session: Session, index: number, edge: WindowDropZone | null, fromPane: number | null) => runDropSessionOnSurfaceWindow({ isolatedView: engineeringLayout.active,
-    windowItems, swapWindows, checkpointWindowLayout, applyWindowOrder, shownFirstWindowKeys,
-    splitPinnedKeys, splitPaneCount, splitArrangement, splitOrientation, splitReaderLast,
-    stackedSplit, showNotice, setOpenTabSessions, setWindowArrangement, applySplitOrientation,
-    setSplitPaneCount, setWindowOrder, setSplitPinnedKeys,
-  }, session, index, edge, fromPane))
+  const dropSessionOnSurfaceWindow = useStableEvent((session: Session, index: number, edge: WindowDropZone | null, fromPane: number | null) =>
+    runDropSessionOnSurfaceWindow(
+      {
+        isolatedView: engineeringLayout.active,
+        windowItems,
+        swapWindows,
+        checkpointWindowLayout,
+        applyWindowOrder,
+        shownFirstWindowKeys,
+        splitPinnedKeys,
+        splitPaneCount,
+        splitArrangement,
+        splitOrientation,
+        splitReaderLast,
+        stackedSplit,
+        showNotice,
+        setOpenTabSessions,
+        setWindowArrangement,
+        applySplitOrientation,
+        setSplitPaneCount,
+        setWindowOrder,
+        setSplitPinnedKeys,
+      },
+      session,
+      index,
+      edge,
+      fromPane,
+    ),
+  )
 
   const findFrame = useMemo(() => createCachedLookup(renderer.root), [renderer])
   const rectOf = (id: string) => {
     // A popover tab holds the reader's place, so the reader's frame is the tab's
     // (the transcript behind it is hidden and has no size of its own).
-    const box = findFrame(id === 'transcript-reader' && shownPopoverTab ? 'popover-tab-frame' : id) as unknown as { x: number; y: number; width: number; height: number } | null
+    const box = findFrame(id === 'transcript-reader' && shownPopoverTab ? 'popover-tab-frame' : id) as unknown as {
+      x: number
+      y: number
+      width: number
+      height: number
+    } | null
     return box ? { x: box.x, y: box.y, width: box.width, height: box.height } : null
   }
   // The same rectangle in the body's coordinates, for drawing an overlay over it.
-  const bodyRect = <R extends { x: number; y: number }>(rect: R | null): R | null => rect ? { ...rect, x: rect.x - bodyOrigin.x, y: rect.y - bodyOrigin.y } : null
+  const bodyRect = <R extends { x: number; y: number }>(rect: R | null): R | null =>
+    rect ? { ...rect, x: rect.x - bodyOrigin.x, y: rect.y - bodyOrigin.y } : null
   const bodyRectOf = (id: string) => bodyRect(rectOf(id))
   const bodyWindowAreaRect = () => bodyRect(windowAreaRect())
   const inside = (rect: { x: number; y: number; width: number; height: number }, point: { x: number; y: number }) =>
     point.x >= rect.x && point.x < rect.x + rect.width && point.y >= rect.y && point.y < rect.y + rect.height
   const {
-    dropTargetAt, windowAreaRect, dropSessionInWindow, floatSurfaceAt, nestedDropPlan,
-    applyNestedDrop, readNestedDragPreview, readProjectedWindowGeometry,
+    dropTargetAt,
+    windowAreaRect,
+    dropSessionInWindow,
+    floatSurfaceAt,
+    nestedDropPlan,
+    applyNestedDrop,
+    readNestedDragPreview,
+    readProjectedWindowGeometry,
   } = useDropTargetAtGroup({
-    visibleSplitPaneCount, renderer, rectOf, inside, windowAreaRef, checkpointWindowLayout,
-    selectTabSession, selectSidebarSession, splitFocusIndex, windowItems, hasPrimaryFrame,
-    floatWindowKey, setFloatingWindow, windowZoom, fullscreenMode, orderedWindowKeys,
-    fittedWindowKeys, windowItemKey, fittedWindows, readerAreaWidth, windowAreaHeight,
-    splitOrientation, splitReaderLast, reconciledSplitTree, windowStackFor, shownPopoverTab,
-    splitTreeLimits, showNotice, openTabByKey, setOpenTabSessions, setWindowStacks,
-    liveWindowStacks, floatingKey, commitWindowKeys, setOverviewPendingTarget, sessionDragCell,
-    windowPickerOpen, windowLayoutPreviewCell, primaryLeaf, splitArrangement, splitPaneCount,
-    splitReaderShare, splitSecondaryShare, splitBottomShare, splitWeights, windowSurfaces,
-    floatingWindow, selectedSessionKey, pinIndexOfWindow, splitPinnedKeys, savedWindowLayoutsCell,
-    sessions, openTabSessions, surfaceRestorable, planPaneArrangement, windowBudgetHeight,
+    visibleSplitPaneCount,
+    renderer,
+    rectOf,
+    inside,
+    windowAreaRef,
+    checkpointWindowLayout,
+    selectTabSession,
+    selectSidebarSession,
+    splitFocusIndex,
+    windowItems,
+    hasPrimaryFrame,
+    floatWindowKey,
+    setFloatingWindow,
+    windowZoom,
+    fullscreenMode,
+    orderedWindowKeys,
+    fittedWindowKeys,
+    windowItemKey,
+    fittedWindows,
+    readerAreaWidth,
+    windowAreaHeight,
+    splitOrientation,
+    splitReaderLast,
+    reconciledSplitTree,
+    windowStackFor,
+    shownPopoverTab,
+    splitTreeLimits,
+    showNotice,
+    openTabByKey,
+    setOpenTabSessions,
+    setWindowStacks,
+    liveWindowStacks,
+    floatingKey,
+    commitWindowKeys,
+    setOverviewPendingTarget,
+    sessionDragCell,
+    windowPickerOpen,
+    windowLayoutPreviewCell,
+    primaryLeaf,
+    splitArrangement,
+    splitPaneCount,
+    splitReaderShare,
+    splitSecondaryShare,
+    splitBottomShare,
+    splitWeights,
+    windowSurfaces,
+    floatingWindow,
+    selectedSessionKey,
+    pinIndexOfWindow,
+    splitPinnedKeys,
+    savedWindowLayoutsCell,
+    sessions,
+    openTabSessions,
+    surfaceRestorable,
+    planPaneArrangement,
+    windowBudgetHeight,
   })
   later.dropSessionInWindow = dropSessionInWindow
 
   splitPaneActionsRef.current = {
     close: (paneIndex) => closeSplitPane(paneIndex),
-    promote: (session) => { const index = windowItems.findIndex(item => item.kind === 'session' && sessionKey(item.session) === sessionKey(session)); if (index >= 0) later.toggleWindowZoom(index) },
-    loadEarlier: (session, direction) => loadEarlierHistory({ loader, refreshSelectedSessionDetail, selectedSession, sessionDetailMtimeRef, showNotice }, session, direction),
+    promote: (session) => {
+      const index = windowItems.findIndex((item) => item.kind === 'session' && sessionKey(item.session) === sessionKey(session))
+      if (index >= 0) later.toggleWindowZoom(index)
+    },
+    loadEarlier: (session, direction) =>
+      loadEarlierHistory({ loader, refreshSelectedSessionDetail, selectedSession, sessionDetailMtimeRef, showNotice }, session, direction),
     fullscreen: () => toggleFullscreenMode(),
     sessionMenu: (session, source, point, paneIndex) => openSessionMenu(session, source, point, paneIndex),
   }
   sessionDragImplRef.current = {
     press: (session, fromPane, event, onClick) => {
       // A floating window's title moves the window rather than dragging its session.
-      if (fromPane === FLOATING_PANE_INDEX) { startFloatGesture('move', event); return }
+      if (fromPane === FLOATING_PANE_INDEX) {
+        startFloatGesture('move', event)
+        return
+      }
       sessionPressRef.current = { session, fromPane, x: event.x, y: event.y, dragging: false, onClick }
       setSessionPressing(true)
     },
@@ -532,7 +858,16 @@ export function useWindowMoves({ props, shell, selection, interaction, lifecycle
         return
       }
       const target = dropTargetAt(event)
-      setSessionDrag({ session: press.session, surface: press.surface, tab: press.tab, reader: press.reader, fromPane: press.fromPane, ...target, x: event.x, y: event.y })
+      setSessionDrag({
+        session: press.session,
+        surface: press.surface,
+        tab: press.tab,
+        reader: press.reader,
+        fromPane: press.fromPane,
+        ...target,
+        x: event.x,
+        y: event.y,
+      })
     },
     release: (event) => {
       const press = sessionPressRef.current
@@ -596,25 +931,68 @@ export function useWindowMoves({ props, shell, selection, interaction, lifecycle
     },
   }
   const dragSplitDividerGroup = useDragSplitDividerGroup({
-    splitDividerPointCell, checkpointWindowLayout, windowAreaRect, setSplitDividerPoint,
-    splitDividerDraggingCell, fittedWindows, rectOf, setSplitWeights, splitSecondaryShare,
-    setSplitSecondaryShare, stackedSplit, splitReaderLast, splitReaderShare, setSplitReaderShare,
-    setSplitDividerDragging, splitArrangement, splitBottomShare, splitWeights, splitPaneCount,
-    applySplitPaneCount, splitCandidateSessions, showNotice, splitOrientation, setSplitOrientation,
-    setError, reconciledSplitTree, splitFocusIndex, setWindowSplitTree,
+    splitDividerPointCell,
+    checkpointWindowLayout,
+    windowAreaRect,
+    setSplitDividerPoint,
+    splitDividerDraggingCell,
+    fittedWindows,
+    rectOf,
+    setSplitWeights,
+    splitSecondaryShare,
+    setSplitSecondaryShare,
+    stackedSplit,
+    splitReaderLast,
+    splitReaderShare,
+    setSplitReaderShare,
+    setSplitDividerDragging,
+    splitArrangement,
+    splitBottomShare,
+    splitWeights,
+    splitPaneCount,
+    applySplitPaneCount,
+    splitCandidateSessions,
+    showNotice,
+    splitOrientation,
+    setSplitOrientation,
+    setError,
+    reconciledSplitTree,
+    splitFocusIndex,
+    setWindowSplitTree,
   })
-  const {
-    applySplitOrientation,
-  } = dragSplitDividerGroup
+  const { applySplitOrientation } = dragSplitDividerGroup
   later.applySplitOrientation = applySplitOrientation
 
   return {
     ...dragSplitDividerGroup,
-    moveSurfaceToPanel, cycleWindowLayout, setWindowPickerKeyHandler, applyWindowLayout, commitWindowKeys,
-    windowKeyTitle, activateWindowTab, stepWindowTab, closeWindowTab, breakOutWindowTab, tabFocusedWindow,
-    floatWindowKey, dockFloatingWindow, closeFloatingWindow, toggleFloatingFocused, floatNewShell, startFloatGesture,
-    floatDockHintCell, moveFloatGesture, endFloatGesture, cancelPointerGesture, shownFirstWindowKeys, rectOf,
-    bodyRect, bodyRectOf, bodyWindowAreaRect, dropSessionInWindow, readNestedDragPreview,
+    moveSurfaceToPanel,
+    cycleWindowLayout,
+    setWindowPickerKeyHandler,
+    applyWindowLayout,
+    commitWindowKeys,
+    windowKeyTitle,
+    activateWindowTab,
+    stepWindowTab,
+    closeWindowTab,
+    breakOutWindowTab,
+    tabFocusedWindow,
+    floatWindowKey,
+    dockFloatingWindow,
+    closeFloatingWindow,
+    toggleFloatingFocused,
+    floatNewShell,
+    startFloatGesture,
+    floatDockHintCell,
+    moveFloatGesture,
+    endFloatGesture,
+    cancelPointerGesture,
+    shownFirstWindowKeys,
+    rectOf,
+    bodyRect,
+    bodyRectOf,
+    bodyWindowAreaRect,
+    dropSessionInWindow,
+    readNestedDragPreview,
     readProjectedWindowGeometry,
   } as const
 }

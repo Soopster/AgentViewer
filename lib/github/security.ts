@@ -61,12 +61,15 @@ const SOURCES: Array<{ kind: GithubAlertKind; path: string; map: (raw: Record<st
 export function fetchGithubSecurity(cwd: string): Promise<GithubSecurity> {
   return cachedGithubRead(githubCacheKey(cwd, 'security'), SECURITY_TTL_MS, async () => {
     const { repo } = await fetchGithubRepoOverview(cwd)
-    const results = await Promise.all(SOURCES.map(source => runGh(cwd, ['api', `repos/${repo}/${source.path}?state=open&per_page=${LIMIT}`])))
+    const results = await Promise.all(SOURCES.map((source) => runGh(cwd, ['api', `repos/${repo}/${source.path}?state=open&per_page=${LIMIT}`])))
     const alerts: GithubAlert[] = []
     const unavailable: GithubAlertKind[] = []
     results.forEach((result, index) => {
       if (result.code !== 0) {
-        if (isFeatureOff(result)) { unavailable.push(SOURCES[index].kind); return }
+        if (isFeatureOff(result)) {
+          unavailable.push(SOURCES[index].kind)
+          return
+        }
         throw ghFailure(result, 'Unable to read security alerts.')
       }
       for (const raw of parseJson<Array<Record<string, unknown>>>(result.stdout, [])) alerts.push(SOURCES[index].map(raw))

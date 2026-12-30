@@ -10,7 +10,10 @@ import { readRawSession } from './rawSession'
 
 type Entry = Record<string, unknown>
 
-export async function readClaudeHistory(sessionId: string, load?: Parameters<typeof readRawSession>[1] extends { load?: infer L } | undefined ? L : never): Promise<SessionMessage[]> {
+export async function readClaudeHistory(
+  sessionId: string,
+  load?: Parameters<typeof readRawSession>[1] extends { load?: infer L } | undefined ? L : never,
+): Promise<SessionMessage[]> {
   const raw = await readRawSession(sessionId, { reveal: true, load })
   const seen = new Set<string>()
   const messages: SessionMessage[] = []
@@ -22,12 +25,14 @@ export async function readClaudeHistory(sessionId: string, load?: Parameters<typ
       seen.add(entry.uuid)
       return true
     })
-    const mapped = normalizeClaudeHistoryMessages(kept.map((entry) => ({
-      ...entry,
-      session_id: sessionId,
-      tool_use_result: entry.toolUseResult,
-      message: entry.type === 'system' ? entry : entry.message,
-    })))
+    const mapped = normalizeClaudeHistoryMessages(
+      kept.map((entry) => ({
+        ...entry,
+        session_id: sessionId,
+        tool_use_result: entry.toolUseResult,
+        message: entry.type === 'system' ? entry : entry.message,
+      })),
+    )
     messages.push(...(subpath ? withOriginKind(mapped, `subagent:${path.basename(subpath).replace(/^agent-/, '')}`) : mapped))
   }
   return sortMessagesChronologically(messages)

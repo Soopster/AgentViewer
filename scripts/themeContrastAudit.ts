@@ -10,8 +10,16 @@ import fs from 'node:fs'
 import { PLUGIN_MANIFESTS } from '../lib/plugins/catalog'
 import type { PluginTuiTheme } from '../lib/plugins/types'
 import {
-  canCarryText, contrastRatio, parseHexColor, readableThemeCss, readableTuiPalette,
-  TUI_TEXT_BACKGROUNDS, TUI_TEXT_FLOORS, WEB_TEXT_BACKGROUNDS, WEB_TEXT_FLOORS, type ThemeCategory,
+  canCarryText,
+  contrastRatio,
+  parseHexColor,
+  readableThemeCss,
+  readableTuiPalette,
+  TUI_TEXT_BACKGROUNDS,
+  TUI_TEXT_FLOORS,
+  WEB_TEXT_BACKGROUNDS,
+  WEB_TEXT_FLOORS,
+  type ThemeCategory,
 } from '../lib/themeReadability'
 import { DARK_THEME, LIGHT_THEME, paletteFromSwatches, type TuiThemePalette } from '../tui/theme'
 
@@ -19,7 +27,14 @@ const raw = process.argv.includes('--raw')
 type Row = { surface: 'web' | 'tui'; theme: string; category: ThemeCategory; fg: string; bg: string; ratio: number; floor: number }
 const rows: Row[] = []
 
-function check(surface: Row['surface'], theme: string, category: ThemeCategory, colors: Map<string, string>, floors: Readonly<Record<string, number>>, backgrounds: readonly string[]) {
+function check(
+  surface: Row['surface'],
+  theme: string,
+  category: ThemeCategory,
+  colors: Map<string, string>,
+  floors: Readonly<Record<string, number>>,
+  backgrounds: readonly string[],
+) {
   for (const [fg, floor] of Object.entries(floors)) {
     const color = parseHexColor(colors.get(fg))
     if (!color) continue
@@ -29,11 +44,18 @@ function check(surface: Row['surface'], theme: string, category: ThemeCategory, 
     }
   }
 }
-const cssVars = (css: string) => new Map([...css.matchAll(/--([\w-]+)\s*:\s*([^;]+);/g)].map(m => [m[1], m[2].trim()] as const))
+const cssVars = (css: string) => new Map([...css.matchAll(/--([\w-]+)\s*:\s*([^;]+);/g)].map((m) => [m[1], m[2].trim()] as const))
 const checkWeb = (theme: string, category: ThemeCategory, css: string) =>
   check('web', theme, category, cssVars(raw ? css : readableThemeCss(css, category, theme)), WEB_TEXT_FLOORS[category], WEB_TEXT_BACKGROUNDS[category])
 const checkTui = (theme: string, category: ThemeCategory, palette: TuiThemePalette) =>
-  check('tui', theme, category, new Map(Object.entries(raw ? palette : readableTuiPalette(palette, category))), TUI_TEXT_FLOORS[category], TUI_TEXT_BACKGROUNDS[category])
+  check(
+    'tui',
+    theme,
+    category,
+    new Map(Object.entries(raw ? palette : readableTuiPalette(palette, category))),
+    TUI_TEXT_FLOORS[category],
+    TUI_TEXT_BACKGROUNDS[category],
+  )
 
 // The built-ins are painted as written (globals.css and tui/theme.ts), so they must pass as written.
 const globals = fs.readFileSync('app/globals.css', 'utf8')
@@ -59,14 +81,16 @@ for (const manifest of PLUGIN_MANIFESTS) {
   }
 }
 
-const fails = rows.filter(row => row.ratio < row.floor).sort((a, b) => a.ratio / a.floor - b.ratio / b.floor)
-const count = (category: ThemeCategory) => rows.filter(row => row.category === category).length
+const fails = rows.filter((row) => row.ratio < row.floor).sort((a, b) => a.ratio / a.floor - b.ratio / b.floor)
+const count = (category: ThemeCategory) => rows.filter((row) => row.category === category).length
 console.log(`${themeCount} themes${raw ? ' as written' : ''}, ${rows.length} pairs checked (light ${count('light')}, dark ${count('dark')})`)
 for (const row of fails) {
-  console.log(`${row.ratio.toFixed(2).padStart(5)}:1 (need ${row.floor})  ${row.surface} ${row.category.padEnd(5)} ${row.theme.padEnd(22)} ${row.fg} on ${row.bg}`)
+  console.log(
+    `${row.ratio.toFixed(2).padStart(5)}:1 (need ${row.floor})  ${row.surface} ${row.category.padEnd(5)} ${row.theme.padEnd(22)} ${row.fg} on ${row.bg}`,
+  )
 }
 if (fails.length) {
-  const themes = new Set(fails.map(row => `${row.surface}:${row.theme}`))
+  const themes = new Set(fails.map((row) => `${row.surface}:${row.theme}`))
   console.log(`\nFAIL: ${fails.length} pair(s) below floor in ${themes.size} theme palette(s)`)
   process.exit(1)
 }

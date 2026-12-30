@@ -13,40 +13,97 @@ let releasePending
 const historyReads = []
 try {
   const bundle = path.join(directory, 'fixture.js')
-  await build({ entryPoints: ['scripts/webRunLaunchPluginBrowserFixture.tsx'], bundle: true, format: 'esm', platform: 'browser', jsx: 'automatic', outfile: bundle, logLevel: 'silent', loader: { '.wasm': 'file' },
+  await build({
+    entryPoints: ['scripts/webRunLaunchPluginBrowserFixture.tsx'],
+    bundle: true,
+    format: 'esm',
+    platform: 'browser',
+    jsx: 'automatic',
+    outfile: bundle,
+    logLevel: 'silent',
+    loader: { '.wasm': 'file' },
     define: { 'process.env': JSON.stringify({ NODE_ENV: 'development' }), 'process.browser': 'true' },
   })
   const script = await readFile(bundle)
   const css = (await readFile('app/globals.css', 'utf8')).replace(/^@import[^;]+;/gm, '').replace(/@font-face\s*\{[^}]*\}/g, '')
   server = createServer((request, response) => {
     response.setHeader('Content-Type', request.url === '/fixture.js' ? 'text/javascript' : 'text/html')
-    response.end(request.url === '/fixture.js' ? script : `<!doctype html><html data-theme="dark"><style>${css}</style><div id="root"></div><script type="module" src="/fixture.js"></script></html>`)
+    response.end(
+      request.url === '/fixture.js'
+        ? script
+        : `<!doctype html><html data-theme="dark"><style>${css}</style><div id="root"></div><script type="module" src="/fixture.js"></script></html>`,
+    )
   })
-  await new Promise((resolve, reject) => { server.once('error', reject); server.listen(0, '127.0.0.1', resolve) })
+  await new Promise((resolve, reject) => {
+    server.once('error', reject)
+    server.listen(0, '127.0.0.1', resolve)
+  })
   const chrome = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
   browser = await chromium.launch({ headless: true, executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE ?? (existsSync(chrome) ? chrome : undefined) })
   const page = await browser.newPage({ viewport: { width: 1500, height: 1100 } })
   page.setDefaultTimeout(15000)
   const errors = []
-  page.on('pageerror', error => errors.push(error.message))
-  const launches = [], pending = [], normalSends = []
-  let failNext = false, delay = false
-  const snapshot = (params, index) => ({ run: { id: `run-${index}`, prompt: params.prompt, status: 'running', provider: params.provider,
-    baseCwd: params.baseCwd, maxAgents: params.maxAgents, autonomy: params.autonomy, acceptanceContract: params.acceptanceContract,
-    requireReview: params.requireReview, requireReceipts: false, review: { status: 'not_required' }, phaseReports: [], learningCandidates: [],
-    createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() }, agents: [], tasks: [], events: [], messages: [], locks: [] })
-  await page.route('**/api/**', async route => {
-    const request = route.request(), url = new URL(request.url())
+  page.on('pageerror', (error) => errors.push(error.message))
+  const launches = [],
+    pending = [],
+    normalSends = []
+  let failNext = false,
+    delay = false
+  const snapshot = (params, index) => ({
+    run: {
+      id: `run-${index}`,
+      prompt: params.prompt,
+      status: 'running',
+      provider: params.provider,
+      baseCwd: params.baseCwd,
+      maxAgents: params.maxAgents,
+      autonomy: params.autonomy,
+      acceptanceContract: params.acceptanceContract,
+      requireReview: params.requireReview,
+      requireReceipts: false,
+      review: { status: 'not_required' },
+      phaseReports: [],
+      learningCandidates: [],
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    },
+    agents: [],
+    tasks: [],
+    events: [],
+    messages: [],
+    locks: [],
+  })
+  await page.route('**/api/**', async (route) => {
+    const request = route.request(),
+      url = new URL(request.url())
     if (url.pathname === '/api/agent-protocol/runs' && request.method() === 'POST') {
-      const params = request.postDataJSON(), index = launches.length
+      const params = request.postDataJSON(),
+        index = launches.length
       launches.push(params)
-      const result = { snapshot: snapshot(params, index), sessions: [{ sessionId: `lead-${index}`, provider: params.provider,
-        providerInstanceId: params.providerInstanceId, cwd: params.baseCwd, summary: 'Fixture lead', isPending: true }] }
-      if (delay) await new Promise(resolve => pending.push(resolve))
-      if (failNext) { failNext = false; return route.fulfill({ status: 500, json: { error: 'Fixture launch refused' } }) }
+      const result = {
+        snapshot: snapshot(params, index),
+        sessions: [
+          {
+            sessionId: `lead-${index}`,
+            provider: params.provider,
+            providerInstanceId: params.providerInstanceId,
+            cwd: params.baseCwd,
+            summary: 'Fixture lead',
+            isPending: true,
+          },
+        ],
+      }
+      if (delay) await new Promise((resolve) => pending.push(resolve))
+      if (failNext) {
+        failNext = false
+        return route.fulfill({ status: 500, json: { error: 'Fixture launch refused' } })
+      }
       return route.fulfill({ json: result })
     }
-    if (url.pathname.endsWith('/playbooks')) return route.fulfill({ json: { playbooks: [{ name: 'recipe', phaseCount: 1, taskCount: 1, path: 'recipe.json', expectsArgs: true, maxAgents: 4 }], invalid: [] } })
+    if (url.pathname.endsWith('/playbooks'))
+      return route.fulfill({
+        json: { playbooks: [{ name: 'recipe', phaseCount: 1, taskCount: 1, path: 'recipe.json', expectsArgs: true, maxAgents: 4 }], invalid: [] },
+      })
     if (request.method() === 'POST' && url.pathname.endsWith('/messages')) {
       normalSends.push(request.postDataJSON())
       return route.fulfill({ contentType: 'text/event-stream', body: 'data: {"type":"done"}\n\n' })
@@ -55,16 +112,22 @@ try {
     return route.fulfill({ json: { runs: [], tasks: [], events: [], models: [], tools: [], permissions: [], commands: [], subagents: [], messages: [] } })
   })
   await page.goto(`http://127.0.0.1:${server.address().port}`, { waitUntil: 'domcontentloaded' })
-  const click = name => page.getByRole('button', { name, exact: true }).click()
+  const click = (name) => page.getByRole('button', { name, exact: true }).click()
   const brief = () => page.getByRole('textbox', { name: 'Outcome and acceptance criteria', exact: true })
   const launch = () => click('Launch workflow')
-  const eventually = async predicate => { for (let attempt = 0; attempt < 100; attempt++) { if (predicate()) return; await new Promise(resolve => setTimeout(resolve, 50)) } assert.ok(predicate()) }
+  const eventually = async (predicate) => {
+    for (let attempt = 0; attempt < 100; attempt++) {
+      if (predicate()) return
+      await new Promise((resolve) => setTimeout(resolve, 50))
+    }
+    assert.ok(predicate())
+  }
   const submitButton = page.getByRole('button', { name: 'Launch workflow', exact: true })
   assert.equal(await submitButton.isDisabled(), true)
   await brief().fill('Retain complete settings')
   assert.equal(await submitButton.isEnabled(), true)
   await page.locator('.brumby-coord-launch-summary button').filter({ hasText: 'Agent limit' }).click()
-  assert.equal(await page.getByLabel('Agent limit', { exact: true }).evaluate(input => input === document.activeElement), true)
+  assert.equal(await page.getByLabel('Agent limit', { exact: true }).evaluate((input) => input === document.activeElement), true)
   await page.getByLabel('Token budget', { exact: false }).fill('0')
   assert.equal(await submitButton.isDisabled(), true)
   await page.getByLabel('Agent limit', { exact: true }).fill('5')
@@ -185,9 +248,11 @@ try {
   assert.equal(normalSends[0].providerInstanceId, 'work')
   assert.equal(launches.length, 10)
   assert.deepEqual(errors, [])
-  console.log('Web run launch: PASS (real form, HTTP adapter, placement defaults/options, provider account isolation, pending duplicate/close/disable/account races, repository command capture, qualified lead opening and normal MessageView send)')
+  console.log(
+    'Web run launch: PASS (real form, HTTP adapter, placement defaults/options, provider account isolation, pending duplicate/close/disable/account races, repository command capture, qualified lead opening and normal MessageView send)',
+  )
 } finally {
   await browser?.close()
-  if (server) await new Promise(resolve => server.close(resolve))
+  if (server) await new Promise((resolve) => server.close(resolve))
   await rm(directory, { recursive: true, force: true })
 }

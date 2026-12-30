@@ -59,9 +59,7 @@ function readCodeBlockFromTool(thread: ToolThread, key: string): TuiTranscriptCo
   if (!content.trim()) return null
   const lineNumbers = parsed.map((entry) => entry.num)
   const hasLineNumbers = lineNumbers.length > 0 && lineNumbers.every((num) => /^\d+$/.test(num))
-  const structuredLineNumbers = summary?.startLine != null
-    ? parsed.map((_, index) => String(summary.startLine! + index))
-    : undefined
+  const structuredLineNumbers = summary?.startLine != null ? parsed.map((_, index) => String(summary.startLine! + index)) : undefined
   return {
     key,
     lang: displayLanguageFromPath(filePath),
@@ -72,7 +70,10 @@ function readCodeBlockFromTool(thread: ToolThread, key: string): TuiTranscriptCo
   }
 }
 
-export function extractCodeBlocksFromBlocks(blocks: ThreadedBlock[], formatExpandedBlock: ExpandedBlockFormatter): {
+export function extractCodeBlocksFromBlocks(
+  blocks: ThreadedBlock[],
+  formatExpandedBlock: ExpandedBlockFormatter,
+): {
   processedLines: TuiTranscriptCardLine[]
   codeBlocks: TuiTranscriptCodeBlock[]
   hasMermaidDiagrams: boolean
@@ -83,9 +84,7 @@ export function extractCodeBlocksFromBlocks(blocks: ThreadedBlock[], formatExpan
   let hasMermaidDiagrams = false
 
   for (const originalBlock of blocks) {
-    const block = originalBlock.type === 'tool_thread'
-      ? normalizeToolThreadForTui(originalBlock)
-      : originalBlock
+    const block = originalBlock.type === 'tool_thread' ? normalizeToolThreadForTui(originalBlock) : originalBlock
 
     if (block.type === 'text' && block.subagentActivity) {
       lines.push(...formatExpandedBlock(block))
@@ -156,7 +155,9 @@ export function extractCodeBlocksFromBlocks(blocks: ThreadedBlock[], formatExpan
       }
     }
     parts.push(contextText.slice(end))
-    const processed = sanitizeLine(parts.join('')).trim().split('\n')
+    const processed = sanitizeLine(parts.join(''))
+      .trim()
+      .split('\n')
       .map((l) => line(l.trimEnd()))
       .filter((l) => l.text.trim().length > 0)
     lines.push(...processed)

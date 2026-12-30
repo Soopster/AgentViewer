@@ -13,7 +13,13 @@ import { TranscriptDetailCache } from '../../transcriptDetailCache'
 import { type TuiTranscriptCard } from '../../../format'
 import { type ThreadedMessage } from '../../../../lib/threading'
 import { type TuiDensity, type TuiThemeMode, type TuiTranscriptView } from '../../../theme'
-import { readTuiProviderInstances, writeTuiTheme, writeTuiThemeFollow, type TuiSessionDetail, type TuiProviderInstanceChoice } from '../../../../lib/tui/service'
+import {
+  readTuiProviderInstances,
+  writeTuiTheme,
+  writeTuiThemeFollow,
+  type TuiSessionDetail,
+  type TuiProviderInstanceChoice,
+} from '../../../../lib/tui/service'
 import { useStableEvent } from '../../useStableEvent'
 import { sessionTranscriptUpdatedAt } from '../../sessionRefreshPolicy'
 import { warmTranscriptAsync } from '../../sessionDetailWorkerClient'
@@ -43,13 +49,19 @@ export type UseRefreshSelectedSessionDetailGroupContext = {
   densityRef: React.RefObject<TuiDensity>
   showToolCallsRef: React.RefObject<boolean>
   sessionDetailCacheRef: React.RefObject<TranscriptDetailCache>
-  navDetailSetAtRef: React.RefObject<{ key: string; at: number; } | null>
+  navDetailSetAtRef: React.RefObject<{ key: string; at: number } | null>
   setSessionDetail: React.Dispatch<React.SetStateAction<TuiSessionDetail | null>>
   setLoadingDetail: React.Dispatch<React.SetStateAction<boolean>>
   selectedSessionKeyRef: React.RefObject<string | null>
   setContextUsage: React.Dispatch<React.SetStateAction<ContextUsage | null>>
   setContextUsageStatus: React.Dispatch<React.SetStateAction<'idle' | 'loading' | 'unavailable' | 'ready'>>
-  refreshSessionMetadata: (session: Session, foreground?: boolean, detailSnapshot?: TuiSessionDetail, cachedDetailSnapshot?: TuiSessionDetail | null, includeContextUsage?: boolean) => void
+  refreshSessionMetadata: (
+    session: Session,
+    foreground?: boolean,
+    detailSnapshot?: TuiSessionDetail,
+    cachedDetailSnapshot?: TuiSessionDetail | null,
+    includeContextUsage?: boolean,
+  ) => void
   setError: React.Dispatch<React.SetStateAction<string | null>>
   detailRequestRef: React.RefObject<number>
   openTabSessionsRef: React.RefObject<Session[]>
@@ -84,7 +96,7 @@ export type UseRefreshSelectedSessionDetailGroupContext = {
   agentToolCursorByGroupKeyCell: Cell<Record<string, string>>
   setAgentToolCursorByGroupKey: React.Dispatch<React.SetStateAction<Record<string, string>>>
   velocityScrollEnabled: boolean
-  velocityScrollStateRef: React.RefObject<{ direction: -1 | 1; streakStart: number; lastEventTime: number; } | null>
+  velocityScrollStateRef: React.RefObject<{ direction: -1 | 1; streakStart: number; lastEventTime: number } | null>
   height: number
   focusMode: boolean
   searchMatchesCell: ReadableCell<number[]>
@@ -106,46 +118,140 @@ export type UseRefreshSelectedSessionDetailGroupContext = {
   themeMode: TuiThemeMode
   setThemeMenuOpen: React.Dispatch<React.SetStateAction<boolean>>
   setThemeMode: React.Dispatch<React.SetStateAction<TuiThemeMode>>
-  themeSlotsRef: React.RefObject<{ light: TuiThemeMode; dark: TuiThemeMode; }>
+  themeSlotsRef: React.RefObject<{ light: TuiThemeMode; dark: TuiThemeMode }>
   themeFollowsTerminalRef: React.RefObject<boolean>
   setThemeFollowsTerminal: React.Dispatch<React.SetStateAction<boolean>>
 }
 
 export function useRefreshSelectedSessionDetailGroup(ctx: UseRefreshSelectedSessionDetailGroupContext) {
   const {
-    sessionsByKeyRef, reattachedRunningKeyRef, runningSessionsRef, loadingDetailRef,
-    backgroundRefreshInFlightRef, liveTranscriptBaselineRef, awaitingPersistedTurnRef,
-    sessionDetailMtimeRef, foregroundLoadInFlightRef, pendingForegroundLoadRef, loader, densityRef,
-    showToolCallsRef, sessionDetailCacheRef, navDetailSetAtRef, setSessionDetail, setLoadingDetail,
-    selectedSessionKeyRef, setContextUsage, setContextUsageStatus, refreshSessionMetadata,
-    setError, detailRequestRef, openTabSessionsRef, sessionContextUsageCacheRef,
-    sessionMetadataFetchedAtRef, pendingLiveTextRef, liveTranscriptStore, ownsComposerStream,
-    setLiveTranscriptMessages, liveToolIndexesRef, setComposerLiveText,
-    setAwaitingPersistedTurn, sessionDetailRef, visibleTranscriptCards, jumpToTranscriptIndex,
-    setFollowTail, setPendingNewCount, setUnreadBoundaryKey, unreadBoundaryIndex, resumeMarkerKeyCell,
-    transcriptIndexByKey, setSidebarSubagentCursor, railBrowse,
-    sidebarEntriesCell, selectedSidebarEntryIndexCell, sidebarSubagentCursorCell, selectedSession,
-    readCursorIndex, setTranscriptCursorKey, groupedToolView, resolvedExpandedKeys,
-    agentToolCursorByGroupKeyCell, setAgentToolCursorByGroupKey, velocityScrollEnabled,
-    velocityScrollStateRef, height, focusMode, searchMatchesCell, searchMatchIndexCell,
-    setSearchMatchIndex, transcriptView, isChatLikeView, expandedCardKeys, collapsedCardKeys,
-    setCollapsedCardKeys, setExpandedCardKeys, setProviderMenuIndex, providerInstances, provider,
-    providerInstanceId, setProviderMenuOpen, setProviderInstances, themeMenuOriginRef, themeMode,
-    setThemeMenuOpen, setThemeMode,
-    themeSlotsRef, themeFollowsTerminalRef, setThemeFollowsTerminal,
+    sessionsByKeyRef,
+    reattachedRunningKeyRef,
+    runningSessionsRef,
+    loadingDetailRef,
+    backgroundRefreshInFlightRef,
+    liveTranscriptBaselineRef,
+    awaitingPersistedTurnRef,
+    sessionDetailMtimeRef,
+    foregroundLoadInFlightRef,
+    pendingForegroundLoadRef,
+    loader,
+    densityRef,
+    showToolCallsRef,
+    sessionDetailCacheRef,
+    navDetailSetAtRef,
+    setSessionDetail,
+    setLoadingDetail,
+    selectedSessionKeyRef,
+    setContextUsage,
+    setContextUsageStatus,
+    refreshSessionMetadata,
+    setError,
+    detailRequestRef,
+    openTabSessionsRef,
+    sessionContextUsageCacheRef,
+    sessionMetadataFetchedAtRef,
+    pendingLiveTextRef,
+    liveTranscriptStore,
+    ownsComposerStream,
+    setLiveTranscriptMessages,
+    liveToolIndexesRef,
+    setComposerLiveText,
+    setAwaitingPersistedTurn,
+    sessionDetailRef,
+    visibleTranscriptCards,
+    jumpToTranscriptIndex,
+    setFollowTail,
+    setPendingNewCount,
+    setUnreadBoundaryKey,
+    unreadBoundaryIndex,
+    resumeMarkerKeyCell,
+    transcriptIndexByKey,
+    setSidebarSubagentCursor,
+    railBrowse,
+    sidebarEntriesCell,
+    selectedSidebarEntryIndexCell,
+    sidebarSubagentCursorCell,
+    selectedSession,
+    readCursorIndex,
+    setTranscriptCursorKey,
+    groupedToolView,
+    resolvedExpandedKeys,
+    agentToolCursorByGroupKeyCell,
+    setAgentToolCursorByGroupKey,
+    velocityScrollEnabled,
+    velocityScrollStateRef,
+    height,
+    focusMode,
+    searchMatchesCell,
+    searchMatchIndexCell,
+    setSearchMatchIndex,
+    transcriptView,
+    isChatLikeView,
+    expandedCardKeys,
+    collapsedCardKeys,
+    setCollapsedCardKeys,
+    setExpandedCardKeys,
+    setProviderMenuIndex,
+    providerInstances,
+    provider,
+    providerInstanceId,
+    setProviderMenuOpen,
+    setProviderInstances,
+    themeMenuOriginRef,
+    themeMode,
+    setThemeMenuOpen,
+    setThemeMode,
+    themeSlotsRef,
+    themeFollowsTerminalRef,
+    setThemeFollowsTerminal,
   } = ctx
 
-  const refreshSelectedSessionDetail = useCallback(async (session: Session, foreground = true) => runRefreshSelectedSessionDetail({
-    sessionsByKeyRef, reattachedRunningKeyRef, runningSessionsRef, loadingDetailRef,
-    backgroundRefreshInFlightRef, liveTranscriptBaselineRef, awaitingPersistedTurnRef,
-    sessionDetailMtimeRef, foregroundLoadInFlightRef, pendingForegroundLoadRef, loader, densityRef,
-    showToolCallsRef, sessionDetailCacheRef, navDetailSetAtRef, setSessionDetail, setLoadingDetail,
-    selectedSessionKeyRef, setContextUsage, setContextUsageStatus, refreshSessionMetadata,
-    setError, refreshSelectedSessionDetail, detailRequestRef, openTabSessionsRef,
-    sessionContextUsageCacheRef, sessionMetadataFetchedAtRef, pendingLiveTextRef,
-    liveTranscriptStore, ownsComposerStream, setLiveTranscriptMessages, liveToolIndexesRef,
-    setComposerLiveText, setAwaitingPersistedTurn, sessionDetailRef,
-  }, session, foreground), [refreshSessionMetadata, loader])
+  const refreshSelectedSessionDetail = useCallback(
+    async (session: Session, foreground = true) =>
+      runRefreshSelectedSessionDetail(
+        {
+          sessionsByKeyRef,
+          reattachedRunningKeyRef,
+          runningSessionsRef,
+          loadingDetailRef,
+          backgroundRefreshInFlightRef,
+          liveTranscriptBaselineRef,
+          awaitingPersistedTurnRef,
+          sessionDetailMtimeRef,
+          foregroundLoadInFlightRef,
+          pendingForegroundLoadRef,
+          loader,
+          densityRef,
+          showToolCallsRef,
+          sessionDetailCacheRef,
+          navDetailSetAtRef,
+          setSessionDetail,
+          setLoadingDetail,
+          selectedSessionKeyRef,
+          setContextUsage,
+          setContextUsageStatus,
+          refreshSessionMetadata,
+          setError,
+          refreshSelectedSessionDetail,
+          detailRequestRef,
+          openTabSessionsRef,
+          sessionContextUsageCacheRef,
+          sessionMetadataFetchedAtRef,
+          pendingLiveTextRef,
+          liveTranscriptStore,
+          ownsComposerStream,
+          setLiveTranscriptMessages,
+          liveToolIndexesRef,
+          setComposerLiveText,
+          setAwaitingPersistedTurn,
+          sessionDetailRef,
+        },
+        session,
+        foreground,
+      ),
+    [refreshSessionMetadata, loader],
+  )
 
   // Worker-only warm for a sidebar neighbour. Never touches display state,
   // detailRequestRef, or loading/error flags — and, critically, never asks for
@@ -206,8 +312,10 @@ export function useRefreshSelectedSessionDetailGroup(ctx: UseRefreshSelectedSess
 
   const focusSidebarEntry = useStableEvent((entry: SidebarEntry | undefined) => {
     if (!entry) return
-    if (entry.type === 'project' || (entry.type === 'subagent' && entry.entry.kind === 'summary')) { railBrowse.cancel(); setSidebarSubagentCursor(entry.key) }
-    else {
+    if (entry.type === 'project' || (entry.type === 'subagent' && entry.entry.kind === 'summary')) {
+      railBrowse.cancel()
+      setSidebarSubagentCursor(entry.key)
+    } else {
       setSidebarSubagentCursor(null)
       const session = sidebarEntrySession(entry)
       if (session) railBrowse.browse(session)
@@ -215,14 +323,18 @@ export function useRefreshSelectedSessionDetailGroup(ctx: UseRefreshSelectedSess
     setError(null)
   })
   const moveSelection = useStableEvent((delta: number) => {
-    const sidebarEntries = sidebarEntriesCell.get(), sidebarSubagentCursor = sidebarSubagentCursorCell.get(), selectedSidebarEntryIndex = selectedSidebarEntryIndexCell.get()
+    const sidebarEntries = sidebarEntriesCell.get(),
+      sidebarSubagentCursor = sidebarSubagentCursorCell.get(),
+      selectedSidebarEntryIndex = selectedSidebarEntryIndexCell.get()
     if (!sidebarEntries.length) return
     const current = sidebarSubagentCursor ?? railBrowse.browsedKeyCell.get() ?? (selectedSession ? sessionKey(selectedSession) : null)
     // The reveal index already locates the highlighted row. A closed reader
     // can retain a different rail cursor, so preserve the fallback in that case.
     const highlighted = sidebarEntries[selectedSidebarEntryIndex]
-    const at = highlighted && sidebarEntrySessionKey(highlighted) === current
-      ? selectedSidebarEntryIndex : sidebarEntries.findIndex(entry => sidebarEntrySessionKey(entry) === current)
+    const at =
+      highlighted && sidebarEntrySessionKey(highlighted) === current
+        ? selectedSidebarEntryIndex
+        : sidebarEntries.findIndex((entry) => sidebarEntrySessionKey(entry) === current)
     const next = sidebarEntries[clamp(Math.max(at, 0) + delta, 0, sidebarEntries.length - 1)]!
     focusSidebarEntry(next)
   })
@@ -240,11 +352,19 @@ export function useRefreshSelectedSessionDetailGroup(ctx: UseRefreshSelectedSess
     }
   })
 
-
-  const moveAgentToolCursor = useStableEvent((delta: -1 | 1) => runMoveAgentToolCursor({
-    groupedToolView, readCursorIndex, visibleTranscriptCards, resolvedExpandedKeys,
-    agentToolCursorByGroupKey: agentToolCursorByGroupKeyCell.get(), setAgentToolCursorByGroupKey,
-  }, delta))
+  const moveAgentToolCursor = useStableEvent((delta: -1 | 1) =>
+    runMoveAgentToolCursor(
+      {
+        groupedToolView,
+        readCursorIndex,
+        visibleTranscriptCards,
+        resolvedExpandedKeys,
+        agentToolCursorByGroupKey: agentToolCursorByGroupKeyCell.get(),
+        setAgentToolCursorByGroupKey,
+      },
+      delta,
+    ),
+  )
 
   // Returns the number of cards to move for one j/k/↑/↓ tick. With velocity
   // scroll off (or on a fresh tap) this is just 1; while the same direction
@@ -292,21 +412,37 @@ export function useRefreshSelectedSessionDetailGroup(ctx: UseRefreshSelectedSess
     jumpToTranscriptIndex(searchMatches[nextMatchIndex] ?? 0)
   })
 
-  const toggleExpansion = useStableEvent((scope: 'selected' | 'parent' = 'selected') => runToggleExpansion({
-    readCursorIndex, visibleTranscriptCards, groupedToolView, resolvedExpandedKeys,
-    agentToolCursorByGroupKey: agentToolCursorByGroupKeyCell.get(), transcriptView, isChatLikeView, expandedCardKeys, collapsedCardKeys,
-    setAgentToolCursorByGroupKey, setCollapsedCardKeys, setExpandedCardKeys,
-  }, scope))
+  const toggleExpansion = useStableEvent((scope: 'selected' | 'parent' = 'selected') =>
+    runToggleExpansion(
+      {
+        readCursorIndex,
+        visibleTranscriptCards,
+        groupedToolView,
+        resolvedExpandedKeys,
+        agentToolCursorByGroupKey: agentToolCursorByGroupKeyCell.get(),
+        transcriptView,
+        isChatLikeView,
+        expandedCardKeys,
+        collapsedCardKeys,
+        setAgentToolCursorByGroupKey,
+        setCollapsedCardKeys,
+        setExpandedCardKeys,
+      },
+      scope,
+    ),
+  )
 
   // The instance list is re-read on open: one added to provider-instances.json
   // while the TUI runs is offered without a restart.
   const openProviderMenu = useStableEvent(() => {
     setProviderMenuIndex(providerOptionIndex(providerSelectOptions(providerInstances), provider, providerInstanceId))
     setProviderMenuOpen(true)
-    void readTuiProviderInstances().then(({ choices }) => {
-      setProviderInstances((current) => (JSON.stringify(current) === JSON.stringify(choices) ? current : choices))
-      setProviderMenuIndex(providerOptionIndex(providerSelectOptions(choices), provider, providerInstanceId))
-    }).catch(() => {})
+    void readTuiProviderInstances()
+      .then(({ choices }) => {
+        setProviderInstances((current) => (JSON.stringify(current) === JSON.stringify(choices) ? current : choices))
+        setProviderMenuIndex(providerOptionIndex(providerSelectOptions(choices), provider, providerInstanceId))
+      })
+      .catch(() => {})
   })
 
   const closeProviderMenu = useCallback(() => {
@@ -336,10 +472,7 @@ export function useRefreshSelectedSessionDetailGroup(ctx: UseRefreshSelectedSess
     themeSlotsRef.current = { ...themeSlotsRef.current, [side]: nextTheme }
     themeFollowsTerminalRef.current = false
     setThemeFollowsTerminal(false)
-    void Promise.all([
-      writeTuiTheme(nextTheme),
-      writeTuiThemeFollow({ follow: false, [side]: nextTheme }),
-    ]).catch((err) => {
+    void Promise.all([writeTuiTheme(nextTheme), writeTuiThemeFollow({ follow: false, [side]: nextTheme })]).catch((err) => {
       setError(err instanceof Error ? err.message : 'Failed to store theme')
     })
     setThemeMenuOpen(false)
@@ -357,10 +490,25 @@ export function useRefreshSelectedSessionDetailGroup(ctx: UseRefreshSelectedSess
   })
 
   return {
-    refreshSelectedSessionDetail, prefetchSessionDetail, jumpToTranscriptTail,
-    jumpToUnreadBoundary, jumpToResumeMarker, focusSidebarEntry, moveSelection, moveCursor,
-    moveAgentToolCursor, velocityScrollStep, moveViewport, jumpToMatchingCard, jumpToSearchMatch,
-    toggleExpansion, openProviderMenu, closeProviderMenu, openThemeMenu, closeThemeMenu,
-    chooseTheme, applyTerminalThemeMode,
+    refreshSelectedSessionDetail,
+    prefetchSessionDetail,
+    jumpToTranscriptTail,
+    jumpToUnreadBoundary,
+    jumpToResumeMarker,
+    focusSidebarEntry,
+    moveSelection,
+    moveCursor,
+    moveAgentToolCursor,
+    velocityScrollStep,
+    moveViewport,
+    jumpToMatchingCard,
+    jumpToSearchMatch,
+    toggleExpansion,
+    openProviderMenu,
+    closeProviderMenu,
+    openThemeMenu,
+    closeThemeMenu,
+    chooseTheme,
+    applyTerminalThemeMode,
   }
 }

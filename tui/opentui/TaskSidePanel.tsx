@@ -66,11 +66,10 @@ function compactText(value: string | undefined): string {
 }
 
 function taskTitle(task: TaskState): string {
-  return compactText(
-    task.status === 'in_progress' && task.activeForm
-      ? task.activeForm
-      : task.subject || task.summary || task.description || task.activeForm,
-  ) || `#${task.id}`
+  return (
+    compactText(task.status === 'in_progress' && task.activeForm ? task.activeForm : task.subject || task.summary || task.description || task.activeForm) ||
+    `#${task.id}`
+  )
 }
 
 function truncate(text: string, max: number): string {
@@ -93,9 +92,7 @@ function formatWorkflowDuration(ms: number): string {
 function workflowMetaLine(run: WorkflowRunSummary): string {
   const parts: string[] = []
   if (run.agentTotal > 0) {
-    parts.push(run.agentRunning > 0
-      ? `${run.agentCompleted}/${run.agentTotal} agents`
-      : `${run.agentTotal} agent${run.agentTotal === 1 ? '' : 's'}`)
+    parts.push(run.agentRunning > 0 ? `${run.agentCompleted}/${run.agentTotal} agents` : `${run.agentTotal} agent${run.agentTotal === 1 ? '' : 's'}`)
     if (run.agentFailed > 0) parts.push(`${run.agentFailed} failed`)
   }
   if (run.totalTokens != null) parts.push(formatWorkflowTokens(run.totalTokens))
@@ -128,15 +125,16 @@ function agentStatusFromResult(result: ToolThread['result']): AgentStatus {
   if (!result) return 'running'
   if (result.is_error) return 'failed'
   const raw = result.content
-  const text = typeof raw === 'string' ? raw
-    : Array.isArray(raw) ? (raw as Array<Record<string, unknown>>).map((c) => c.text ?? '').join('') : ''
+  const text = typeof raw === 'string' ? raw : Array.isArray(raw) ? (raw as Array<Record<string, unknown>>).map((c) => c.text ?? '').join('') : ''
   try {
     const parsed = JSON.parse(text) as Record<string, unknown>
     const s = parsed.status as string | undefined
     if (s === 'completed') return 'completed'
     if (s === 'failed') return 'failed'
     if (s === 'async_launched' || s === 'sub_agent_entered') return 'launched'
-  } catch { /* not JSON */ }
+  } catch {
+    /* not JSON */
+  }
   // Background launches return a plain-text receipt, not JSON.
   if (text.includes('Async agent launched')) return 'launched'
   return result ? 'unknown' : 'running'
@@ -174,21 +172,12 @@ function agentMetaLine(agent: AgentEntry): string {
   return parts.join(' · ')
 }
 
-export function TaskSidePanel({
-  messages,
-  theme,
-  width,
-  height,
-  session,
-  todos: liveTodos,
-  onSelectTask,
-  tab,
-}: Props) {
+export function TaskSidePanel({ messages, theme, width, height, session, todos: liveTodos, onSelectTask, tab }: Props) {
   const liveSubagentText = useLiveSubagentText()
   // ── Tasks ────────────────────────────────────────────────────────────────
   const registry = useMemo(() => {
     const r = buildTaskRegistry(messages)
-    const todos = liveTodos ?? (session as Record<string, unknown>)?.todos as OpenCodeTodo[] | undefined
+    const todos = liveTodos ?? ((session as Record<string, unknown>)?.todos as OpenCodeTodo[] | undefined)
     if (Array.isArray(todos) && todos.length > 0) {
       const todosReg = buildTaskRegistryFromTodos(todos)
       for (const [id, task] of todosReg) r.set(id, task)
@@ -253,12 +242,34 @@ export function TaskSidePanel({
   const subjectW = Math.max(innerW - glyphW - priorityW, 4)
   const agentLabelW = Math.max(innerW - glyphW, 4)
 
-  const borderColor = tab === 'agents'
-    ? (runningAgentCount > 0 ? theme.amber : doneAgentCount > 0 ? theme.green : theme.border)
-    : (inProgressCount > 0 || runningWorkflowCount > 0 ? theme.amber : blockedCount > 0 ? theme.red : doneCount === registry.size && registry.size > 0 ? theme.green : theme.border)
-  const titleColor = tab === 'agents'
-    ? (runningAgentCount > 0 ? theme.amber : doneAgentCount > 0 ? theme.green : theme.violet)
-    : (inProgressCount > 0 || runningWorkflowCount > 0 ? theme.amber : blockedCount > 0 ? theme.red : doneCount === registry.size && registry.size > 0 ? theme.green : theme.cyan)
+  const borderColor =
+    tab === 'agents'
+      ? runningAgentCount > 0
+        ? theme.amber
+        : doneAgentCount > 0
+          ? theme.green
+          : theme.border
+      : inProgressCount > 0 || runningWorkflowCount > 0
+        ? theme.amber
+        : blockedCount > 0
+          ? theme.red
+          : doneCount === registry.size && registry.size > 0
+            ? theme.green
+            : theme.border
+  const titleColor =
+    tab === 'agents'
+      ? runningAgentCount > 0
+        ? theme.amber
+        : doneAgentCount > 0
+          ? theme.green
+          : theme.violet
+      : inProgressCount > 0 || runningWorkflowCount > 0
+        ? theme.amber
+        : blockedCount > 0
+          ? theme.red
+          : doneCount === registry.size && registry.size > 0
+            ? theme.green
+            : theme.cyan
 
   return (
     <SectionFrame
@@ -276,55 +287,43 @@ export function TaskSidePanel({
     >
       {/* Tab header */}
       <box paddingX={1} paddingTop={1} flexDirection="row">
-        <text
-          fg={tab === 'tasks' ? theme.text : theme.dim}
-          wrapMode="none"
-        >
+        <text fg={tab === 'tasks' ? theme.text : theme.dim} wrapMode="none">
           {tab === 'tasks' ? `${registry.size}` : `${agents.length}`}
         </text>
         <text fg={theme.dim} wrapMode="none">
-          {tab === 'tasks'
-            ? (` task${registry.size === 1 ? '' : 's'}`)
-            : (` agent${agents.length === 1 ? '' : 's'}`)}
+          {tab === 'tasks' ? ` task${registry.size === 1 ? '' : 's'}` : ` agent${agents.length === 1 ? '' : 's'}`}
         </text>
-        {tab === 'tasks' && inProgressCount > 0 ? (
-          <text fg={theme.amber} wrapMode="none">{` ·${inProgressCount}`}</text>
-        ) : null}
-        {tab === 'tasks' && blockedCount > 0 ? (
-          <text fg={theme.red} wrapMode="none">{` !${blockedCount}`}</text>
-        ) : null}
-        {tab === 'tasks' && failedCount > 0 ? (
-          <text fg={theme.red} wrapMode="none">{` ×${failedCount}`}</text>
-        ) : null}
-        {tab === 'tasks' && runningWorkflowCount > 0 ? (
-          <text fg={theme.amber} wrapMode="none">{` ⟳${runningWorkflowCount}`}</text>
-        ) : null}
-        {tab === 'agents' && runningAgentCount > 0 ? (
-          <text fg={theme.amber} wrapMode="none">{` ●${runningAgentCount}`}</text>
-        ) : null}
+        {tab === 'tasks' && inProgressCount > 0 ? <text fg={theme.amber} wrapMode="none">{` ·${inProgressCount}`}</text> : null}
+        {tab === 'tasks' && blockedCount > 0 ? <text fg={theme.red} wrapMode="none">{` !${blockedCount}`}</text> : null}
+        {tab === 'tasks' && failedCount > 0 ? <text fg={theme.red} wrapMode="none">{` ×${failedCount}`}</text> : null}
+        {tab === 'tasks' && runningWorkflowCount > 0 ? <text fg={theme.amber} wrapMode="none">{` ⟳${runningWorkflowCount}`}</text> : null}
+        {tab === 'agents' && runningAgentCount > 0 ? <text fg={theme.amber} wrapMode="none">{` ●${runningAgentCount}`}</text> : null}
         <box flexGrow={1} />
-        {tab === 'tasks' && pendingCount > 0 ? (
-          <text fg={theme.dim} wrapMode="none">{`${pendingCount}`}</text>
-        ) : null}
-        {tab === 'tasks' && doneCount > 0 ? (
-          <text fg={theme.green} wrapMode="none">{` ✓${doneCount}`}</text>
-        ) : null}
-        {tab === 'agents' && doneAgentCount > 0 ? (
-          <text fg={theme.green} wrapMode="none">{`✓${doneAgentCount}`}</text>
-        ) : null}
+        {tab === 'tasks' && pendingCount > 0 ? <text fg={theme.dim} wrapMode="none">{`${pendingCount}`}</text> : null}
+        {tab === 'tasks' && doneCount > 0 ? <text fg={theme.green} wrapMode="none">{` ✓${doneCount}`}</text> : null}
+        {tab === 'agents' && doneAgentCount > 0 ? <text fg={theme.green} wrapMode="none">{`✓${doneAgentCount}`}</text> : null}
       </box>
 
       {/* Tab selector row */}
       <box paddingX={1} flexDirection="row">
-        <ClickableTabs tabs={['tasks', 'agents']} numbered={false} gap={1} active={tab === 'tasks' ? 0 : 1} theme={theme} inactiveFg={theme.dim}
-          onSelect={index => {
+        <ClickableTabs
+          tabs={['tasks', 'agents']}
+          numbered={false}
+          gap={1}
+          active={tab === 'tasks' ? 0 : 1}
+          theme={theme}
+          inactiveFg={theme.dim}
+          onSelect={(index) => {
             // ⇧T cycles closed → tasks → agents → closed: agents is one press from tasks, tasks two from agents.
             const target = index === 0 ? 'tasks' : 'agents'
             if (target === tab) return
             dispatchRootKey(keyFromLabel('⇧T')!)
             if (target === 'tasks') setTimeout(() => dispatchRootKey(keyFromLabel('⇧T')!), 16)
-          }} />
-        <box marginLeft={1}><KeyHints hint="⇧T cycle" theme={theme} /></box>
+          }}
+        />
+        <box marginLeft={1}>
+          <KeyHints hint="⇧T cycle" theme={theme} />
+        </box>
       </box>
       <box paddingX={1}>
         <KeyHints hint="+/- width · = expand" theme={theme} />
@@ -368,25 +367,28 @@ export function TaskSidePanel({
                               {run.status === 'in_progress' ? '⟳' : STATUS_GLYPH[run.status]}
                             </text>
                           </box>
-                          <text
-                            fg={run.status === 'failed' ? theme.red : run.status === 'completed' ? theme.dim : theme.text}
-                            wrapMode="none"
-                          >
+                          <text fg={run.status === 'failed' ? theme.red : run.status === 'completed' ? theme.dim : theme.text} wrapMode="none">
                             {truncate(run.name, subjectW)}
                           </text>
                         </box>
                         {meta ? (
                           <box paddingLeft={glyphW}>
-                            <text fg={theme.dim} wrapMode="none">{truncate(meta, subjectW)}</text>
+                            <text fg={theme.dim} wrapMode="none">
+                              {truncate(meta, subjectW)}
+                            </text>
                           </box>
                         ) : null}
                         {run.error ? (
                           <box paddingLeft={glyphW}>
-                            <text fg={theme.red} wrapMode="none">{truncate(run.error, subjectW)}</text>
+                            <text fg={theme.red} wrapMode="none">
+                              {truncate(run.error, subjectW)}
+                            </text>
                           </box>
                         ) : run.activity ? (
                           <box paddingLeft={glyphW}>
-                            <text fg={theme.dim} wrapMode="none">{truncate(run.activity, subjectW)}</text>
+                            <text fg={theme.dim} wrapMode="none">
+                              {truncate(run.activity, subjectW)}
+                            </text>
                           </box>
                         ) : null}
                       </box>
@@ -401,17 +403,11 @@ export function TaskSidePanel({
                   </text>
                   {tasks.map((task) => {
                     const subject = taskTitle(task)
-                    const baseFg = task.status === 'completed' ? theme.dim
-                      : task.status === 'failed' ? theme.red
-                      : group === 'blocked' ? theme.muted
-                      : theme.text
+                    const baseFg =
+                      task.status === 'completed' ? theme.dim : task.status === 'failed' ? theme.red : group === 'blocked' ? theme.muted : theme.text
                     const pColor = priorityColor((task as Record<string, unknown>).priority as string | undefined, theme)
                     return (
-                      <box
-                        key={task.id}
-                        flexDirection="row"
-                        paddingLeft={1}
-                      >
+                      <box key={task.id} flexDirection="row" paddingLeft={1}>
                         <box width={glyphW}>
                           <text fg={statusColor(task.status, theme)} wrapMode="none">
                             {STATUS_GLYPH[task.status]}
@@ -419,7 +415,9 @@ export function TaskSidePanel({
                         </box>
                         <box width={priorityW}>
                           {(task as Record<string, unknown>).priority === 'high' ? (
-                            <text fg={pColor} wrapMode="none">!</text>
+                            <text fg={pColor} wrapMode="none">
+                              !
+                            </text>
                           ) : null}
                         </box>
                         <text fg={baseFg} wrapMode="none">
@@ -432,86 +430,73 @@ export function TaskSidePanel({
               ))}
             </scrollbox>
           )
-        ) : (
-          agents.length === 0 ? (
-            <box flexGrow={1} flexDirection="column" alignItems="center" justifyContent="center" paddingX={1}>
-              <text fg={theme.violet}>◇</text>
-              <box marginTop={1}>
-                <text fg={theme.text}>No agents yet</text>
-              </box>
-              <box marginTop={1} width={Math.max(innerW - 2, 1)}>
-                <text fg={theme.dim} wrapMode="word" textAlign="center" width={Math.max(innerW - 2, 1)}>
-                  Agents started by this session will appear here.
-                </text>
-              </box>
+        ) : agents.length === 0 ? (
+          <box flexGrow={1} flexDirection="column" alignItems="center" justifyContent="center" paddingX={1}>
+            <text fg={theme.violet}>◇</text>
+            <box marginTop={1}>
+              <text fg={theme.text}>No agents yet</text>
             </box>
-          ) : (
-            <scrollbox
-              style={{ height: height - 7 }}
-              backgroundColor={theme.surface}
-              scrollY
-              scrollbarOptions={{
-                trackOptions: { foregroundColor: theme.dim, backgroundColor: theme.surface },
-              }}
-            >
-              {agents.map((agent) => {
-                const label = agent.description
-                  || (agent.subagentType ? agent.subagentType : '')
-                  || 'Agent'
-                const isLive = agent.status === 'running' || agent.status === 'launched'
-                // Live tail while running; task summary once settled.
-                const activityText = isLive
-                  ? (agent.liveText.replace(/\s+/g, ' ').trim() || agent.activeForm || '')
-                  : (agent.summary || '')
-                const activity = activityText ? truncate(activityText, agentLabelW - 4) : null
-                const meta = agentMetaLine(agent)
-                return (
-                  <box key={agent.id} flexDirection="column" paddingLeft={1} marginTop={1}>
-                    <box flexDirection="row">
-                      <box width={glyphW}>
-                        <text fg={agentStatusColor(agent.status, theme)} wrapMode="none">
-                          {agentStatusGlyph(agent.status)}
-                        </text>
-                      </box>
-                      <text
-                        fg={agent.status === 'completed' ? theme.dim : agent.status === 'failed' ? theme.red : theme.text}
-                        wrapMode="none"
-                      >
-                        {truncate(label || agent.subagentType || 'Agent', agentLabelW - glyphW)}
+            <box marginTop={1} width={Math.max(innerW - 2, 1)}>
+              <text fg={theme.dim} wrapMode="word" textAlign="center" width={Math.max(innerW - 2, 1)}>
+                Agents started by this session will appear here.
+              </text>
+            </box>
+          </box>
+        ) : (
+          <scrollbox
+            style={{ height: height - 7 }}
+            backgroundColor={theme.surface}
+            scrollY
+            scrollbarOptions={{
+              trackOptions: { foregroundColor: theme.dim, backgroundColor: theme.surface },
+            }}
+          >
+            {agents.map((agent) => {
+              const label = agent.description || (agent.subagentType ? agent.subagentType : '') || 'Agent'
+              const isLive = agent.status === 'running' || agent.status === 'launched'
+              // Live tail while running; task summary once settled.
+              const activityText = isLive ? agent.liveText.replace(/\s+/g, ' ').trim() || agent.activeForm || '' : agent.summary || ''
+              const activity = activityText ? truncate(activityText, agentLabelW - 4) : null
+              const meta = agentMetaLine(agent)
+              return (
+                <box key={agent.id} flexDirection="column" paddingLeft={1} marginTop={1}>
+                  <box flexDirection="row">
+                    <box width={glyphW}>
+                      <text fg={agentStatusColor(agent.status, theme)} wrapMode="none">
+                        {agentStatusGlyph(agent.status)}
                       </text>
                     </box>
-                    {agent.subagentType && label !== agent.subagentType ? (
-                      <box paddingLeft={glyphW}>
-                        <text fg={theme.dim} wrapMode="none">
-                          {truncate(`[${agent.subagentType}]`, agentLabelW - glyphW)}
-                        </text>
-                      </box>
-                    ) : null}
-                    {meta ? (
-                      <box paddingLeft={glyphW}>
-                        <text fg={theme.dim} wrapMode="none">
-                          {truncate(meta, agentLabelW - glyphW)}
-                        </text>
-                      </box>
-                    ) : null}
-                    {activity ? (
-                      <box paddingLeft={glyphW}>
-                        <text
-                          fg={agent.status === 'failed' ? theme.red : theme.dim}
-                          wrapMode="none"
-                        >
-                          {activity}
-                        </text>
-                      </box>
-                    ) : null}
+                    <text fg={agent.status === 'completed' ? theme.dim : agent.status === 'failed' ? theme.red : theme.text} wrapMode="none">
+                      {truncate(label || agent.subagentType || 'Agent', agentLabelW - glyphW)}
+                    </text>
                   </box>
-                )
-              })}
-            </scrollbox>
-          )
+                  {agent.subagentType && label !== agent.subagentType ? (
+                    <box paddingLeft={glyphW}>
+                      <text fg={theme.dim} wrapMode="none">
+                        {truncate(`[${agent.subagentType}]`, agentLabelW - glyphW)}
+                      </text>
+                    </box>
+                  ) : null}
+                  {meta ? (
+                    <box paddingLeft={glyphW}>
+                      <text fg={theme.dim} wrapMode="none">
+                        {truncate(meta, agentLabelW - glyphW)}
+                      </text>
+                    </box>
+                  ) : null}
+                  {activity ? (
+                    <box paddingLeft={glyphW}>
+                      <text fg={agent.status === 'failed' ? theme.red : theme.dim} wrapMode="none">
+                        {activity}
+                      </text>
+                    </box>
+                  ) : null}
+                </box>
+              )
+            })}
+          </scrollbox>
         )}
       </box>
-
     </SectionFrame>
   )
 }

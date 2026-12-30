@@ -21,7 +21,11 @@ export function createSseParser(onFrame: (frame: SseFrame) => void) {
       if (!data.length) continue
       const raw = data.join('\n')
       let parsed: unknown = raw
-      try { parsed = JSON.parse(raw) } catch { /* plain text, such as [DONE] */ }
+      try {
+        parsed = JSON.parse(raw)
+      } catch {
+        /* plain text, such as [DONE] */
+      }
       onFrame({ event, data: parsed })
     }
     buffer += held

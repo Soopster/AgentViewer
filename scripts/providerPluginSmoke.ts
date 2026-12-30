@@ -12,7 +12,7 @@ const { getConfiguredProvider } = await import('../lib/providerState')
 const { PROVIDER_PLUGINS, providerPluginId, wouldDisableEveryProvider } = await import('../lib/plugins/providerPlugins')
 const { writePluginSettingsFile } = await import('../lib/plugins/settingsFile')
 
-const ids = async () => (await listProviderInstances()).map(instance => instance.provider)
+const ids = async () => (await listProviderInstances()).map((instance) => instance.provider)
 assert.ok((await ids()).includes('codex'), 'on by default')
 
 writePluginSettingsFile({ version: 1, disabled: [providerPluginId('codex')] })
@@ -32,6 +32,6 @@ writePluginSettingsFile({ version: 1, disabled: [] })
 assert.ok((await ids()).includes('codex'), 'turning it back on restores it')
 assert.equal(await getConfiguredProvider(), 'codex', 'and the saved selection with it')
 
-assert.equal(wouldDisableEveryProvider(new Set(PROVIDER_PLUGINS.map(p => p.id))), true)
-assert.equal(wouldDisableEveryProvider(new Set(PROVIDER_PLUGINS.slice(1).map(p => p.id))), false)
+assert.equal(wouldDisableEveryProvider(new Set(PROVIDER_PLUGINS.map((p) => p.id))), true)
+assert.equal(wouldDisableEveryProvider(new Set(PROVIDER_PLUGINS.slice(1).map((p) => p.id))), false)
 console.log(JSON.stringify({ test: 'provider plugins', passed: true }))

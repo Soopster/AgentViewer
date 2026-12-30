@@ -10,13 +10,16 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
-  const body = await request.json().catch(() => null) as Record<string, unknown> | null
+  const body = (await request.json().catch(() => null)) as Record<string, unknown> | null
   const clientId = typeof body?.clientId === 'string' ? body.clientId.slice(0, 80) : ''
   if (!clientId) return NextResponse.json({ error: 'clientId is required' }, { status: 400 })
   const name = typeof body?.name === 'string' && body.name.trim() ? body.name.trim().slice(0, 60) : 'Someone'
   const sessionKey = typeof body?.sessionKey === 'string' ? body.sessionKey.slice(0, 300) : null
-  const presence = await heartbeat({ clientId, name, kind: body?.kind === 'tui' ? 'tui' : 'web', device: await requestDevice(request), sessionKey }, body?.leaving === true)
-  const comments = body?.includeComments === true && body.leaving !== true && typeof body.sessionKey === 'string'
-    ? await readComments(body.sessionKey) : undefined
+  const presence = await heartbeat(
+    { clientId, name, kind: body?.kind === 'tui' ? 'tui' : 'web', device: await requestDevice(request), sessionKey },
+    body?.leaving === true,
+  )
+  const comments =
+    body?.includeComments === true && body.leaving !== true && typeof body.sessionKey === 'string' ? await readComments(body.sessionKey) : undefined
   return NextResponse.json({ presence, comments })
 }

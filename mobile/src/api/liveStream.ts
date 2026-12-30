@@ -28,13 +28,15 @@ export function keepStream(options: {
       const abort = new AbortController()
       current = abort
       let heard = Date.now()
-      const watchdog = setInterval(() => { if (Date.now() - heard > options.stallMs) abort.abort() }, 2000)
+      const watchdog = setInterval(() => {
+        if (Date.now() - heard > options.stallMs) abort.abort()
+      }, 2000)
       let message = 'The connection closed.'
       try {
         const path = await options.path()
         if (stopped) return
         heard = Date.now()
-        await options.client.stream(path, { signal: abort.signal }, frame => {
+        await options.client.stream(path, { signal: abort.signal }, (frame) => {
           if (stopped || abort.signal.aborted) return
           heard = Date.now()
           failures = 0
@@ -57,9 +59,12 @@ export function keepStream(options: {
       if (failures > 0) options.onConnection('offline', message)
       const delay = RETRY_MS[Math.min(failures, RETRY_MS.length - 1)]!
       failures += 1
-      await new Promise<void>(resolve => {
+      await new Promise<void>((resolve) => {
         const timer = setTimeout(resolve, delay)
-        wake = () => { clearTimeout(timer); resolve() }
+        wake = () => {
+          clearTimeout(timer)
+          resolve()
+        }
       })
     }
   }

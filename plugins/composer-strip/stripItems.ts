@@ -21,12 +21,21 @@ export const stripItems: PluginBarItemModule = {
       const service = services.schedules
       if (!service) return () => {}
       const controller = new AbortController()
-      const load = () => service.list(controller.signal).then(schedules => {
-        if (!controller.signal.aborted) emit(nextRunReading(schedules))
-      }).catch(() => { /* the last reading stays */ })
+      const load = () =>
+        service
+          .list(controller.signal)
+          .then((schedules) => {
+            if (!controller.signal.aborted) emit(nextRunReading(schedules))
+          })
+          .catch(() => {
+            /* the last reading stays */
+          })
       // The countdown is read from the next time the list loads: a minute-level cadence is all a strip should cost.
       const stop = startPoll(load, POLL_MS)
-      return () => { controller.abort(); stop() }
+      return () => {
+        controller.abort()
+        stop()
+      }
     },
   },
 }

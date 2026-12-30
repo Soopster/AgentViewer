@@ -13,11 +13,7 @@ import { useDistinctState } from './useDistinctState'
  * stays true while tabs are switched. Resuming Claude also rewrites its
  * transcript. A new session is warmed by the action that creates it.
  */
-export function shouldPrewarmTuiRuntime(
-  provider: AgentProvider | undefined,
-  isPending: boolean,
-  engaged: boolean,
-): boolean {
+export function shouldPrewarmTuiRuntime(provider: AgentProvider | undefined, isPending: boolean, engaged: boolean): boolean {
   if (!engaged) return false
   const resolvedProvider = provider ?? 'claude'
   // Codex resume advances its activity timestamp. Even typing must leave the
@@ -40,7 +36,9 @@ export function composerAffordancesNeedRuntime(provider: AgentProvider | undefin
 export function useComposerEngagement(composerActive: boolean, sessionKey: string | null) {
   const [engagedKey, setEngagedKey] = useDistinctState<string | null>(null)
   const sessionKeyRef = useRef(sessionKey)
-  useEffect(() => { sessionKeyRef.current = sessionKey }, [sessionKey])
+  useEffect(() => {
+    sessionKeyRef.current = sessionKey
+  }, [sessionKey])
   const wasActive = useRef(composerActive)
   useEffect(() => {
     if (composerActive && !wasActive.current) setEngagedKey(sessionKeyRef.current)

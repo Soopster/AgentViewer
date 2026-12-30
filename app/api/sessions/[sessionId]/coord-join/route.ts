@@ -6,12 +6,9 @@ import { readViewSessionInfo } from '@/lib/sessionBackend'
 // Murmur-inspired cooperative join: bind THIS already-open session to an
 // existing Coordinator run as a teammate, no worktree or spawned subprocess.
 // See lib/agentCoordination.ts (joinSessionToCoordinatorRun / drainCooperativeInbox).
-export async function POST(
-  request: NextRequest,
-  { params }: { params: Promise<{ sessionId: string }> },
-) {
+export async function POST(request: NextRequest, { params }: { params: Promise<{ sessionId: string }> }) {
   const { sessionId } = await params
-  const body = await request.json().catch(() => ({})) as Record<string, unknown>
+  const body = (await request.json().catch(() => ({}))) as Record<string, unknown>
   const runId = typeof body.runId === 'string' ? body.runId.trim() : ''
   const name = typeof body.name === 'string' ? body.name.trim() : ''
   if (!runId) return NextResponse.json({ error: 'runId is required' }, { status: 400 })
@@ -33,10 +30,7 @@ export async function POST(
   }
 }
 
-export async function DELETE(
-  _request: NextRequest,
-  { params }: { params: Promise<{ sessionId: string }> },
-) {
+export async function DELETE(_request: NextRequest, { params }: { params: Promise<{ sessionId: string }> }) {
   const { sessionId } = await params
   try {
     const result = await leaveCoordinatorSession(sessionId)

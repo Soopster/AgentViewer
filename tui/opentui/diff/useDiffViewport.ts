@@ -34,7 +34,9 @@ export function useDiffViewport(
       setTop(position)
     }
     bar.on('change', changed)
-    return () => { bar.off('change', changed) }
+    return () => {
+      bar.off('change', changed)
+    }
   }, [scrollRef, visible])
 
   useLayoutEffect(() => {
@@ -47,7 +49,7 @@ export function useDiffViewport(
       if (positions.current.size > 80) positions.current.delete(positions.current.keys().next().value!)
     }
     const previousAnchor = previous?.group === anchorGroup ? captureDiffAnchor(previous.geometry, previous.top, previous.preferredKey) : undefined
-    const retainedAnchor = previousAnchor?.keys.some(key => geometry.indexOf(key) !== undefined) ? previousAnchor : undefined
+    const retainedAnchor = previousAnchor?.keys.some((key) => geometry.indexOf(key) !== undefined) ? previousAnchor : undefined
     const anchor = positions.current.get(documentKey) ?? retainedAnchor
     const jumpIdentity = jumpKey ? JSON.stringify([jumpKey, jumpRevision]) : undefined
     const jumpIndex = jumpKey && jumpIdentity !== lastJump.current ? geometry.indexOf(jumpKey) : undefined
@@ -70,7 +72,9 @@ export function useDiffViewport(
       if (extentStillShort && tries++ < SCROLL_RESTORE_RETRIES) timer = setTimeout(apply, SCROLL_RESTORE_RETRY_MS)
     }
     timer = setTimeout(apply, 0)
-    return () => { clearTimeout(timer) }
+    return () => {
+      clearTimeout(timer)
+    }
   }, [anchorGroup, documentKey, geometry, jumpKey, jumpRevision, onJump, ready, scrollRef, viewportHeight, visible])
 
   return { ...diffRowWindow(geometry, top, viewportHeight), top }

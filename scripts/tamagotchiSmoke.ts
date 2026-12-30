@@ -22,8 +22,13 @@ const signal = new AbortController().signal
 
 function transcript(startedAt: number, id: string, exit?: number, meta?: ToolResultBlock['tool_result_meta']): SessionMessage[] {
   const row = (uuid: string, type: 'user' | 'assistant', content: ApiMessage['content']): SessionMessage => ({
-    uuid, type, session_id: target.sessionId, parent_tool_use_id: null, turnId: id,
-    timestamp: new Date(startedAt).toISOString(), message: { role: type, content },
+    uuid,
+    type,
+    session_id: target.sessionId,
+    parent_tool_use_id: null,
+    turnId: id,
+    timestamp: new Date(startedAt).toISOString(),
+    message: { role: type, content },
   })
   return [
     row('prompt', 'user', 'private prompt'),
@@ -59,11 +64,11 @@ try {
   assert.equal(iridescent.species, ordinary.species)
   assert.equal(iridescent.rarity, ordinary.rarity)
   assert.deepEqual(companionSpriteFrame(profile, 0), profile.art)
-  assert(companionSpriteFrame(profile, 9).some(row => row.includes('–ᴗ–')))
-  assert(companionSpriteFrame(petPresentation(hatched, true, now), 5).some(row => row.includes('›ᴗ›')))
+  assert(companionSpriteFrame(profile, 9).some((row) => row.includes('–ᴗ–')))
+  assert(companionSpriteFrame(petPresentation(hatched, true, now), 5).some((row) => row.includes('›ᴗ›')))
   assert.equal((await store.act('hatch'))?.profileSeed, hatched.profileSeed)
   assert.equal(petPresentation({ ...hatched, profileSeed: 94 << 8 }, false, now).rarity, 'Starlit')
-  assert.equal(new Set([0, 1, 2, 3].map(profileSeed => petPresentation({ ...hatched, profileSeed }, false, now).art.join())).size, 4)
+  assert.equal(new Set([0, 1, 2, 3].map((profileSeed) => petPresentation({ ...hatched, profileSeed }, false, now).art.join())).size, 4)
   assert.equal(petPresentation({ ...hatched, xp: 20 }, false, now).accessory, 'Ribbon')
   assert.equal(petPresentation({ ...hatched, xp: 60 }, false, now).accessory, 'Star pin')
   await store.act('pat')
@@ -117,10 +122,18 @@ try {
   assert.equal((await store.read())?.xp, 18)
   assert.equal(petPresentation({ ...(await store.read())!, xp: 20 }, false, now).stage, 'Buddy')
   assert.equal(petPresentation({ ...(await store.read())!, xp: 60 }, false, now).stage, 'Veteran')
-  await store.turn(target, { id: 'mixed', startedAt: now, checks: [
-    { kind: 'test', command: 'npm test', passed: false },
-    { kind: 'lint', command: 'bun run lint', passed: true },
-  ] }, signal)
+  await store.turn(
+    target,
+    {
+      id: 'mixed',
+      startedAt: now,
+      checks: [
+        { kind: 'test', command: 'npm test', passed: false },
+        { kind: 'lint', command: 'bun run lint', passed: true },
+      ],
+    },
+    signal,
+  )
   assert.equal((await store.read())?.lastReaction.kind, 'fail')
   assert.equal((await store.read())?.xp, 21)
   const trained = (await store.read())!
@@ -141,9 +154,12 @@ try {
   const startedAt = Date.now()
   await behavior.afterTurn!({ target, startedAt, signal, followUps: 0, readMessages: async () => transcript(startedAt, 'hook', 0) })
   assert.equal((await petStore().read())?.xp, 3)
-  await reportInteractions(new Request('http://localhost/api/plugins/ui-interaction', {
-    method: 'POST', body: JSON.stringify({ reports: [{ target, action: 'expand', subject: 'Bash', count: 50 }] }),
-  }))
+  await reportInteractions(
+    new Request('http://localhost/api/plugins/ui-interaction', {
+      method: 'POST',
+      body: JSON.stringify({ reports: [{ target, action: 'expand', subject: 'Bash', count: 50 }] }),
+    }),
+  )
   for (let attempt = 0; attempt < 50 && (await petStore().read())?.xp !== 4; attempt++) await delay(10)
   assert.equal((await petStore().read())?.xp, 4)
   writePluginSettingsFile(DEFAULT_PLUGIN_SETTINGS)

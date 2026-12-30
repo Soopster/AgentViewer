@@ -6,5 +6,9 @@ import { fetchGithubRepoOverview } from '@/lib/github/repo'
 export async function GET(request: NextRequest) {
   const cwd = readGithubCwd(request.nextUrl.searchParams.get('cwd'))
   if (!cwd) return NextResponse.json({ error: 'Invalid working directory.' }, { status: 400 })
-  try { return NextResponse.json({ repo: await fetchGithubRepoOverview(cwd) }) } catch (error) { return githubError(error) }
+  try {
+    return NextResponse.json({ repo: await fetchGithubRepoOverview(cwd) })
+  } catch (error) {
+    return githubError(error)
+  }
 }

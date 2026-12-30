@@ -23,12 +23,7 @@
 // — any agent the user configured a command for — the same adapter: nothing
 // here knows which agent it is talking to.
 
-import {
-  acpCapabilityError,
-  listAcpAgentSessions,
-  loadAcpSessionHistory,
-  readAcpAgentCapabilities,
-} from '../acpCapabilities'
+import { acpCapabilityError, listAcpAgentSessions, loadAcpSessionHistory, readAcpAgentCapabilities } from '../acpCapabilities'
 import { acpModelState, isAcpSessionAlive, peekAcpSession, readAcpMessagesSince } from '../acpClientPool'
 import { mapAcpBufferedMessages } from '../acpMapper'
 import { acpAgentKindOf } from '../acpAgentSpawn'
@@ -76,8 +71,7 @@ export function makeAcpAdapter(provider: AcpProvider): SessionAdapter {
       }
       // Otherwise fall back to the agent's own listing, which is what makes a
       // session selected from the sidebar openable at all.
-      const listed = (await listAcpAgentSessions(agentKind))
-        .find((entry) => String(entry.sessionId) === sessionId)
+      const listed = (await listAcpAgentSessions(agentKind)).find((entry) => String(entry.sessionId) === sessionId)
       if (!listed) return null
       return {
         sessionId,
@@ -97,8 +91,7 @@ export function makeAcpAdapter(provider: AcpProvider): SessionAdapter {
         const { messages } = readAcpMessagesSince(sessionId, -1)
         return { messages: mapAcpBufferedMessages(sessionId, provider, messages) }
       }
-      const listed = (await listAcpAgentSessions(agentKind))
-        .find((entry) => String(entry.sessionId) === sessionId)
+      const listed = (await listAcpAgentSessions(agentKind)).find((entry) => String(entry.sessionId) === sessionId)
       if (listed) {
         const history = await loadAcpSessionHistory(agentKind, sessionId, listed.cwd)
         // Mapped through the SAME function the live path uses. A transcript read
@@ -121,7 +114,7 @@ export function makeAcpAdapter(provider: AcpProvider): SessionAdapter {
         models: (state?.models ?? []).map((model) => ({ value: model.value, displayName: model.name, description: model.description ?? '' })),
         // Only a live session has a current model; the remembered list's was
         // some other session's choice.
-        currentModel: isAcpSessionAlive(sessionId) ? state?.current ?? null : null,
+        currentModel: isAcpSessionAlive(sessionId) ? (state?.current ?? null) : null,
         contextUsage: null,
       }
     },
@@ -132,7 +125,7 @@ export function makeAcpAdapter(provider: AcpProvider): SessionAdapter {
       const error = acpCapabilityError(agentKind)
       const listed = await listAcpAgentSessions(agentKind)
       return {
-        currentModel: alive ? acpModelState(sessionId, agentKind)?.current ?? null : null,
+        currentModel: alive ? (acpModelState(sessionId, agentKind)?.current ?? null) : null,
         sections: [
           {
             id: 'acp',

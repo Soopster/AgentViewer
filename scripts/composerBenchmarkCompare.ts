@@ -1,30 +1,30 @@
 import { readFileSync } from 'node:fs'
 
-import {
-  compareComposerBenchmarks,
-  DEFAULT_COMPOSER_BENCHMARK_THRESHOLDS,
-  parseComposerBenchmarkSummaries,
-} from '../lib/composerBenchmarkComparison'
+import { compareComposerBenchmarks, DEFAULT_COMPOSER_BENCHMARK_THRESHOLDS, parseComposerBenchmarkSummaries } from '../lib/composerBenchmarkComparison'
 
 const rawArgs = process.argv.slice(2)
-const args = new Map(rawArgs.flatMap((arg) => {
-  const match = /^--([^=]+)=(.*)$/.exec(arg)
-  return match ? [[match[1]!, match[2]!] as const] : []
-}))
+const args = new Map(
+  rawArgs.flatMap((arg) => {
+    const match = /^--([^=]+)=(.*)$/.exec(arg)
+    return match ? [[match[1]!, match[2]!] as const] : []
+  }),
+)
 
 if (rawArgs.includes('--help')) {
-  console.log([
-    'Usage: npm run composer:benchmark:compare -- \\',
-    '  --brumby=/tmp/brumby.jsonl --native=/tmp/native.jsonl',
-    '',
-    'Default parity limits:',
-    '  first-event p95 <= native * 1.15 + 50ms',
-    '  completion p95  <= native * 1.10 + 100ms',
-    '  Brumby success rate >= native CLI success rate',
-    '',
-    'Override with --first-event-ratio, --first-event-slack-ms,',
-    '--completion-ratio, or --completion-slack-ms.',
-  ].join('\n'))
+  console.log(
+    [
+      'Usage: npm run composer:benchmark:compare -- \\',
+      '  --brumby=/tmp/brumby.jsonl --native=/tmp/native.jsonl',
+      '',
+      'Default parity limits:',
+      '  first-event p95 <= native * 1.15 + 50ms',
+      '  completion p95  <= native * 1.10 + 100ms',
+      '  Brumby success rate >= native CLI success rate',
+      '',
+      'Override with --first-event-ratio, --first-event-slack-ms,',
+      '--completion-ratio, or --completion-slack-ms.',
+    ].join('\n'),
+  )
   process.exit(0)
 }
 
@@ -47,10 +47,8 @@ const thresholds = {
   completionSlackMs: numericArg('completion-slack-ms', DEFAULT_COMPOSER_BENCHMARK_THRESHOLDS.completionSlackMs),
 }
 const comparisons = compareComposerBenchmarks(
-  parseComposerBenchmarkSummaries(readFileSync(brumbyPath, 'utf8'))
-    .filter((summary) => summary.surface === 'brumby'),
-  parseComposerBenchmarkSummaries(readFileSync(nativePath, 'utf8'))
-    .filter((summary) => summary.surface === 'native-cli'),
+  parseComposerBenchmarkSummaries(readFileSync(brumbyPath, 'utf8')).filter((summary) => summary.surface === 'brumby'),
+  parseComposerBenchmarkSummaries(readFileSync(nativePath, 'utf8')).filter((summary) => summary.surface === 'native-cli'),
   thresholds,
 )
 

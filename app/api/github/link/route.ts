@@ -11,5 +11,7 @@ export async function GET(request: NextRequest) {
     const url = params.get('url')
     if (url) return NextResponse.json({ preview: await fetchGithubLinkPreview(cwd, url) })
     return NextResponse.json({ repo: await readCheckoutRepo(cwd) })
-  } catch (error) { return githubError(error) }
+  } catch (error) {
+    return githubError(error)
+  }
 }

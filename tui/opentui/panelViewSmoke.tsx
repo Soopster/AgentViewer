@@ -10,21 +10,57 @@ import { act, testRender } from './testRender'
 
 const acted: PanelActRequest[] = []
 const document: PanelDocument = {
-  title: 'Imported chats', note: '1 conversation',
+  title: 'Imported chats',
+  note: '1 conversation',
   rows: [{ id: 'r1', label: 'Pasta', detail: 'claude-ai', body: 'Boil it briefly.' }],
-  actions: [{ id: 'import', key: 'i', label: 'Import', input: 'Path' }, { id: 'delete', key: 'd', label: 'Remove', row: true, confirm: 'Remove it?' }],
+  actions: [
+    { id: 'import', key: 'i', label: 'Import', input: 'Path' },
+    { id: 'delete', key: 'd', label: 'Remove', row: true, confirm: 'Remove it?' },
+  ],
 }
-const services = { panels: { read: async () => document, act: async (request: PanelActRequest) => { acted.push(request); return 'done' } } }
+const services = {
+  panels: {
+    read: async () => document,
+    act: async (request: PanelActRequest) => {
+      acted.push(request)
+      return 'done'
+    },
+  },
+}
 let handle: ((key: never) => boolean) | null = null
 
 function Harness() {
-  const [props] = useState(() => ({ theme: getThemePalette('dark'), accent: '#ffffff', width: 100, height: 24, placement: 'overlay', services, close: () => {}, registerKeys: (next: typeof handle) => { handle = next } }) as unknown as TuiPluginViewProps)
+  const [props] = useState(
+    () =>
+      ({
+        theme: getThemePalette('dark'),
+        accent: '#ffffff',
+        width: 100,
+        height: 24,
+        placement: 'overlay',
+        services,
+        close: () => {},
+        registerKeys: (next: typeof handle) => {
+          handle = next
+        },
+      }) as unknown as TuiPluginViewProps,
+  )
   return <PanelView {...props} panel="chat-import" />
 }
 
 const setup = await testRender(<Harness />, { width: 100, height: 24 })
-const settle = async () => { await act(async () => { await new Promise((resolve) => setTimeout(resolve, 40)) }); await setup.renderOnce() }
-const press = async (name: string, sequence = name) => { await act(async () => { handle?.({ name, sequence } as never) }); await settle() }
+const settle = async () => {
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 40))
+  })
+  await setup.renderOnce()
+}
+const press = async (name: string, sequence = name) => {
+  await act(async () => {
+    handle?.({ name, sequence } as never)
+  })
+  await settle()
+}
 
 await settle()
 assert.match(setup.captureCharFrame(), /Pasta/)

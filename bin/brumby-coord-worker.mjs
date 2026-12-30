@@ -8,23 +8,9 @@ import path from 'node:path'
 import { launchDetachedWorker } from './brumby-coord-detached.mjs'
 import { createCoordinatorTurnPacing } from './brumby-coord-pacing.mjs'
 import { fileURLToPath } from 'node:url'
-import {
-  coordinatorStateRoot,
-  observedWorkerActivity,
-  workerLogPath,
-  workerProcessMarker,
-  writeWorkerRecord,
-} from './brumby-coord-state.mjs'
-import {
-  CoordinatorAhpClient,
-  coordinatorTransport,
-} from './brumby-ahp-client.mjs'
-import {
-  ACP_TRANSPORT_PROVIDERS,
-  resolveAcpAgentCommand,
-  parseAcpCommand,
-  runAcpProviderTick,
-} from './brumby-acp-client.mjs'
+import { coordinatorStateRoot, observedWorkerActivity, workerLogPath, workerProcessMarker, writeWorkerRecord } from './brumby-coord-state.mjs'
+import { CoordinatorAhpClient, coordinatorTransport } from './brumby-ahp-client.mjs'
+import { ACP_TRANSPORT_PROVIDERS, resolveAcpAgentCommand, parseAcpCommand, runAcpProviderTick } from './brumby-acp-client.mjs'
 import { scrubInheritedAgentIdentity } from '../lib/inheritedIdentityEnv.mjs'
 import { newWorkerAttempt, reconcileWorkerAttempt, workerAttemptUnresolved, publicWorkerAttempt } from './brumby-coord-attempts.mjs'
 
@@ -58,7 +44,9 @@ let shutdownSignal = null
 let activeProviderChild = null
 let activeProviderKillTimer = null
 let resolveShutdown
-const shutdownRequestedPromise = new Promise((resolve) => { resolveShutdown = resolve })
+const shutdownRequestedPromise = new Promise((resolve) => {
+  resolveShutdown = resolve
+})
 
 function closeAhpClients() {
   for (const client of ahpClients.values()) client.close()
@@ -231,9 +219,7 @@ async function api(baseUrl, action, body, timeoutMs = 65_000, allowDuringShutdow
     method: 'POST',
     headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
     body: JSON.stringify({ action, ...body }),
-    signal: allowDuringShutdown
-      ? AbortSignal.timeout(timeoutMs)
-      : AbortSignal.any([AbortSignal.timeout(timeoutMs), shutdownController.signal]),
+    signal: allowDuringShutdown ? AbortSignal.timeout(timeoutMs) : AbortSignal.any([AbortSignal.timeout(timeoutMs), shutdownController.signal]),
   })
   const payload = await response.json().catch(() => null)
   if (!response.ok) throw new Error(payload?.error || `${response.status} ${response.statusText}`)
@@ -244,12 +230,16 @@ function run(command, args, options = {}) {
   return new Promise((resolve, reject) => {
     const child = spawn(command, args, options)
     child.on('error', reject)
-    child.on('exit', (code, signal) => code === 0 ? resolve() : reject(new Error(`${command} exited ${code ?? signal}`)))
+    child.on('exit', (code, signal) => (code === 0 ? resolve() : reject(new Error(`${command} exited ${code ?? signal}`))))
   })
 }
 
 async function isolatedWorktree(cwd, runId, name) {
-  const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'worker'
+  const slug =
+    name
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '') || 'worker'
   const target = path.join(cwd, '.brumby-data', 'coord-worktrees', runId, slug)
   const branch = `brumby/coord/${runId.slice(0, 8)}/${slug}`
   await mkdir(path.dirname(target), { recursive: true })
@@ -285,14 +275,14 @@ async function workerLog(state, message) {
   const line = `[${new Date().toISOString()}] ${message}\n`
   try {
     await appendWorkerLog(state, line)
-  } catch { /* logging must never stop coordination */ }
+  } catch {
+    /* logging must never stop coordination */
+  }
 }
 
 function appendWorkerLog(state, chunk) {
   const requested = Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk))
-  const data = requested.length > WORKER_LOG_MAX_BYTES
-    ? requested.subarray(requested.length - WORKER_LOG_MAX_BYTES)
-    : requested
+  const data = requested.length > WORKER_LOG_MAX_BYTES ? requested.subarray(requested.length - WORKER_LOG_MAX_BYTES) : requested
   logPendingChunks.push(data)
   logPendingBytes += data.length
   // Provider pipes can outpace a slow or full filesystem. Keep the newest
@@ -311,14 +301,12 @@ function appendWorkerLog(state, chunk) {
       logPendingChunks = []
       logPendingBytes = 0
       logDroppedBytes = 0
-      const droppedNotice = droppedBytes > 0
-        ? Buffer.from(`[provider log truncated: dropped ${droppedBytes} queued bytes]\n`)
-        : Buffer.alloc(0)
+      const droppedNotice = droppedBytes > 0 ? Buffer.from(`[provider log truncated: dropped ${droppedBytes} queued bytes]\n`) : Buffer.alloc(0)
       const requestedBatch = Buffer.concat([droppedNotice, ...pendingChunks])
-      const batch = requestedBatch.length > WORKER_LOG_MAX_BYTES
-        ? requestedBatch.subarray(requestedBatch.length - WORKER_LOG_MAX_BYTES)
-        : requestedBatch
-      const currentSize = await stat(state.logFile).then((entry) => entry.size).catch(() => 0)
+      const batch = requestedBatch.length > WORKER_LOG_MAX_BYTES ? requestedBatch.subarray(requestedBatch.length - WORKER_LOG_MAX_BYTES) : requestedBatch
+      const currentSize = await stat(state.logFile)
+        .then((entry) => entry.size)
+        .catch(() => 0)
       if (currentSize > 0 && currentSize + batch.length > WORKER_LOG_MAX_BYTES) {
         const rotated = `${state.logFile}.1`
         await rm(rotated, { force: true })
@@ -327,7 +315,9 @@ function appendWorkerLog(state, chunk) {
       await appendFile(state.logFile, batch, { mode: 0o600 })
       await chmod(state.logFile, 0o600)
     }
-  })().finally(() => { logDrainPromise = null })
+  })().finally(() => {
+    logDrainPromise = null
+  })
   return logDrainPromise
 }
 
@@ -355,23 +345,18 @@ function classifyProviderFailure(error) {
 
 function providerEventFailure(event) {
   if (!event || typeof event !== 'object') return null
-  const failed = event.type === 'error'
-    || event.type === 'turn.failed'
-    || event.type === 'turn.error'
-    || event.type === 'agent.error'
-    || event.is_error === true
-    || event.isError === true
-    || event.stopReason === 'error'
-    || event.message?.stopReason === 'error'
+  const failed =
+    event.type === 'error' ||
+    event.type === 'turn.failed' ||
+    event.type === 'turn.error' ||
+    event.type === 'agent.error' ||
+    event.is_error === true ||
+    event.isError === true ||
+    event.stopReason === 'error' ||
+    event.message?.stopReason === 'error'
   if (!failed) return null
-  const detail = event.errorMessage
-    || event.message?.errorMessage
-    || event.error?.message
-    || event.message?.error?.message
-    || event.data?.error?.message
-  return typeof detail === 'string' && detail.trim()
-    ? detail.trim()
-    : `provider emitted ${event.type || 'an error event'}`
+  const detail = event.errorMessage || event.message?.errorMessage || event.error?.message || event.message?.error?.message || event.data?.error?.message
+  return typeof detail === 'string' && detail.trim() ? detail.trim() : `provider emitted ${event.type || 'an error event'}`
 }
 
 function isTerminalCoordinatorError(error) {
@@ -416,18 +401,22 @@ function tickPrompt(state, actionable) {
   const skillPath = path.join(state.cwd, '.agents', 'skills', 'coordinate-agents', 'SKILL.md')
   // Only this repository has the skill in its checkout; name the shipped copy too.
   const shippedSkillPath = fileURLToPath(new URL('../.agents/skills/coordinate-agents/SKILL.md', import.meta.url))
-  const skillFallback = shippedSkillPath !== skillPath
-    ? ` If that file is absent, read the copy shipped with Brumby at ${shippedSkillPath} (read-only; its references/ folder sits beside it). Do not search anywhere else for the skill.`
-    : ' Do not search outside this checkout for the skill.'
-  const checkoutGuidance = state.checkoutMode === 'isolated'
-    ? `You are working in an isolated git worktree at ${state.cwd}; stay within granted paths and leave integration to the lead.`
-    : `You are working in the shared checkout at ${state.cwd}; keep writes inside granted non-overlapping paths, preserve existing changes, and do not reset or clean files owned by another participant.`
-  const roleGuidance = state.role === 'lead'
-    ? 'You are the lead: if the board is empty, seed it with independent tasks and explicit dependencies. Supervise and delegate before implementing. Claim lead integration/review work, or work a teammate lane only when no teammate is available.'
-    : 'You are a teammate: answer reply-required mail first, then continue your owned task or claim one unblocked teammate lane. Complete, release, or hand off owned work before going idle.'
-  const statusView = state.role === 'lead' && (!actionable || actionable.needsPlan)
-    ? 'Start with full coord_status to recover the objective and board.'
-    : 'Start with coord_status(view="actionable"). Use full status when you need the roster or board.'
+  const skillFallback =
+    shippedSkillPath !== skillPath
+      ? ` If that file is absent, read the copy shipped with Brumby at ${shippedSkillPath} (read-only; its references/ folder sits beside it). Do not search anywhere else for the skill.`
+      : ' Do not search outside this checkout for the skill.'
+  const checkoutGuidance =
+    state.checkoutMode === 'isolated'
+      ? `You are working in an isolated git worktree at ${state.cwd}; stay within granted paths and leave integration to the lead.`
+      : `You are working in the shared checkout at ${state.cwd}; keep writes inside granted non-overlapping paths, preserve existing changes, and do not reset or clean files owned by another participant.`
+  const roleGuidance =
+    state.role === 'lead'
+      ? 'You are the lead: if the board is empty, seed it with independent tasks and explicit dependencies. Supervise and delegate before implementing. Claim lead integration/review work, or work a teammate lane only when no teammate is available.'
+      : 'You are a teammate: answer reply-required mail first, then continue your owned task or claim one unblocked teammate lane. Complete, release, or hand off owned work before going idle.'
+  const statusView =
+    state.role === 'lead' && (!actionable || actionable.needsPlan)
+      ? 'Start with full coord_status to recover the objective and board.'
+      : 'Start with coord_status(view="actionable"). Use full status when you need the roster or board.'
   return [
     `Continue Coordinator run ${state.runId} as ${state.name || state.agentId} (${state.role || 'participant'}).`,
     `You are ALREADY bound. Keep this run identity. ${statusView}`,
@@ -473,15 +462,24 @@ async function providerTick(state, baseUrl, actionable) {
   if (state.provider === 'claude') {
     command = process.env.CLAUDE_PATH || 'claude'
     args = [
-      '-p', '--verbose', '--output-format', 'stream-json', '--permission-mode', 'auto',
+      '-p',
+      '--verbose',
+      '--output-format',
+      'stream-json',
+      '--permission-mode',
+      'auto',
       // Headless ticks have no human to approve MCP calls: without this
       // pre-allow, permission-mode auto stalls every coordinator tool call
       // and the tick burns its whole turn asking nobody for access.
-      '--allowedTools', 'mcp__brumby__*',
+      '--allowedTools',
+      'mcp__brumby__*',
       ...gitDirectoryArgs,
       ...(state.model ? ['--model', state.model] : []),
-      '--strict-mcp-config', '--mcp-config', JSON.stringify({ mcpServers: { 'brumby': config } }),
-      state.providerSessionId ? '--resume' : '--session-id', state.providerSessionId || randomUUID(),
+      '--strict-mcp-config',
+      '--mcp-config',
+      JSON.stringify({ mcpServers: { brumby: config } }),
+      state.providerSessionId ? '--resume' : '--session-id',
+      state.providerSessionId || randomUUID(),
       prompt,
     ]
     state.providerSessionId ||= args[args.indexOf('--session-id') + 1]
@@ -490,16 +488,27 @@ async function providerTick(state, baseUrl, actionable) {
     // OpenCode reads MCP servers from its config file; OPENCODE_CONFIG points
     // at a worker-owned file so the project's opencode.json stays untouched.
     const configFile = `${state.identityFile}.opencode.json`
-    await writeFile(configFile, JSON.stringify({
-      mcp: {
-        'brumby': { type: 'local', command: [config.command, ...config.args], enabled: true },
-      },
-    }, null, 2), { mode: 0o600 })
+    await writeFile(
+      configFile,
+      JSON.stringify(
+        {
+          mcp: {
+            brumby: { type: 'local', command: [config.command, ...config.args], enabled: true },
+          },
+        },
+        null,
+        2,
+      ),
+      { mode: 0o600 },
+    )
     extraEnv.OPENCODE_CONFIG = configFile
     // Headless ticks cannot answer permission prompts; --auto approves
     // anything not explicitly denied by the user's permission config.
     args = [
-      'run', '--format', 'json', '--auto',
+      'run',
+      '--format',
+      'json',
+      '--auto',
       // OpenCode 2's `run` attaches to a shared background service when one is
       // up, and that service was configured before OPENCODE_CONFIG existed: the
       // brumby server was silently missing, so the teammate had no
@@ -512,14 +521,20 @@ async function providerTick(state, baseUrl, actionable) {
   } else if (state.provider === 'copilot') {
     command = process.env.COPILOT_CLI_PATH || process.env.COPILOT_PATH || 'copilot'
     args = [
-      '-p', prompt,
+      '-p',
+      prompt,
       // Non-interactive mode requires --allow-all-tools; worktree .git files
       // point outside the checkout, so path verification must not prompt either.
-      '--allow-all-tools', '--allow-all-paths', '--no-ask-user', '--no-auto-update',
-      '--output-format', 'json',
+      '--allow-all-tools',
+      '--allow-all-paths',
+      '--no-ask-user',
+      '--no-auto-update',
+      '--output-format',
+      'json',
       ...(state.model ? ['--model', state.model] : []),
-      '--additional-mcp-config', JSON.stringify({
-        mcpServers: { 'brumby': { type: 'local', command: config.command, args: config.args, tools: ['*'] } },
+      '--additional-mcp-config',
+      JSON.stringify({
+        mcpServers: { brumby: { type: 'local', command: config.command, args: config.args, tools: ['*'] } },
       }),
       ...(state.providerSessionId ? ['--resume', state.providerSessionId] : []),
     ]
@@ -528,32 +543,52 @@ async function providerTick(state, baseUrl, actionable) {
     // Pi reaches MCP through the pi-mcp-adapter extension; directTools with no
     // prefix registers coord_* as first-class tools instead of a proxy.
     const configFile = `${state.identityFile}.mcp.json`
-    await writeFile(configFile, JSON.stringify({
-      mcpServers: {
-        'brumby': { command: config.command, args: config.args, directTools: true },
-      },
-      settings: { toolPrefix: 'none' },
-    }, null, 2), { mode: 0o600 })
+    await writeFile(
+      configFile,
+      JSON.stringify(
+        {
+          mcpServers: {
+            brumby: { command: config.command, args: config.args, directTools: true },
+          },
+          settings: { toolPrefix: 'none' },
+        },
+        null,
+        2,
+      ),
+      { mode: 0o600 },
+    )
     // Pi creates the session for a supplied id, so resume needs no output parsing.
     state.providerSessionId ||= randomUUID()
     args = [
-      '-p', '--mode', 'json', '--mcp-config', configFile,
+      '-p',
+      '--mode',
+      'json',
+      '--mcp-config',
+      configFile,
       ...(state.model ? ['--model', state.model] : []),
-      '--session-id', state.providerSessionId, prompt,
+      '--session-id',
+      state.providerSessionId,
+      prompt,
     ]
   } else {
     command = process.env.CODEX_PATH || 'codex'
     const configArgs = [
-      '-c', `mcp_servers.brumby.command=${JSON.stringify(config.command)}`,
-      '-c', `mcp_servers.brumby.args=${JSON.stringify(config.args)}`,
-      '-c', 'mcp_servers.brumby.required=true',
+      '-c',
+      `mcp_servers.brumby.command=${JSON.stringify(config.command)}`,
+      '-c',
+      `mcp_servers.brumby.args=${JSON.stringify(config.args)}`,
+      '-c',
+      'mcp_servers.brumby.required=true',
       // Headless ticks cannot answer Codex's per-MCP-tool approval prompt.
       // `approval_policy="never"` covers command approvals, while MCP servers
       // have their own tool approval mode. Trust only this Coordinator server;
       // all other configured MCP servers retain the user's normal policy.
-      '-c', 'mcp_servers.brumby.default_tools_approval_mode="approve"',
-      '-c', 'approval_policy="never"',
-      '-c', 'sandbox_mode="workspace-write"',
+      '-c',
+      'mcp_servers.brumby.default_tools_approval_mode="approve"',
+      '-c',
+      'approval_policy="never"',
+      '-c',
+      'sandbox_mode="workspace-write"',
       ...gitDirectoryArgs,
       ...(state.model ? ['-c', `model=${JSON.stringify(state.model)}`] : []),
     ]
@@ -624,10 +659,13 @@ async function providerTick(state, baseUrl, actionable) {
       beginProviderTimeout(`exceeded the ${PROVIDER_TURN_TIMEOUT_MS}ms Coordinator provider-turn deadline`)
     }, PROVIDER_TURN_TIMEOUT_MS)
     turnTimeoutTimer.unref?.()
-    const inactivityTimer = setInterval(() => {
-      if (Date.now() - lastProviderActivityAt < PROVIDER_INACTIVITY_TIMEOUT_MS || turnTimedOut) return
-      beginProviderTimeout(`produced no output for ${PROVIDER_INACTIVITY_TIMEOUT_MS}ms`)
-    }, Math.min(5_000, Math.max(50, Math.floor(PROVIDER_INACTIVITY_TIMEOUT_MS / 2))))
+    const inactivityTimer = setInterval(
+      () => {
+        if (Date.now() - lastProviderActivityAt < PROVIDER_INACTIVITY_TIMEOUT_MS || turnTimedOut) return
+        beginProviderTimeout(`produced no output for ${PROVIDER_INACTIVITY_TIMEOUT_MS}ms`)
+      },
+      Math.min(5_000, Math.max(50, Math.floor(PROVIDER_INACTIVITY_TIMEOUT_MS / 2))),
+    )
     inactivityTimer.unref?.()
     const runCheckTimer = setInterval(async () => {
       if (runCheckInFlight || shutdownRequested) return
@@ -668,15 +706,16 @@ async function providerTick(state, baseUrl, actionable) {
         providerReportedError ||= providerEventFailure(event)
         // codex: thread_id · claude: session_id · opencode: sessionID (also
         // nested under info/part) · copilot: sessionId
-        const sessionId = event.thread_id || event.session_id || event.sessionID || event.sessionId
-          || event.info?.sessionID || event.part?.sessionID
+        const sessionId = event.thread_id || event.session_id || event.sessionID || event.sessionId || event.info?.sessionID || event.part?.sessionID
         if (typeof sessionId === 'string' && sessionId && sessionId !== state.providerSessionId) {
           state.providerSessionId = sessionId
           // Serialize identity writes because providers can repeat the session
           // id across several events in the same stdout burst.
           sessionStateSave = sessionStateSave.then(() => persistProviderAttempt({ sessionId }))
         }
-      } catch { /* provider text or partial JSON */ }
+      } catch {
+        /* provider text or partial JSON */
+      }
     }
     child.stdout.on('data', (chunk) => {
       lastProviderActivityAt = Date.now()
@@ -710,13 +749,18 @@ async function providerTick(state, baseUrl, actionable) {
       providerOutput = `${providerOutput}${chunk.toString()}`.slice(-16_000)
     })
     const heartbeat = setInterval(() => {
-      void api(baseUrl, 'progress', {
-        runId: state.runId,
-        agentId: state.agentId,
-        token: state.token,
-        status: 'heartbeat',
-        requestId: `heartbeat-${Date.now()}`,
-      }, 10_000).catch(() => {})
+      void api(
+        baseUrl,
+        'progress',
+        {
+          runId: state.runId,
+          agentId: state.agentId,
+          token: state.token,
+          status: 'heartbeat',
+          requestId: `heartbeat-${Date.now()}`,
+        },
+        10_000,
+      ).catch(() => {})
     }, 45_000)
     heartbeat.unref()
     child.on('error', async (error) => {
@@ -755,9 +799,9 @@ async function providerTick(state, baseUrl, actionable) {
         else if (turnTimedOut) reject(providerTimeoutError())
         else if (code === 0 && !providerReportedError) resolve()
         else {
-          const error = new Error(providerReportedError
-            ? `${command} reported an unsuccessful provider turn: ${providerReportedError}`
-            : `${command} exited ${code ?? signal}`)
+          const error = new Error(
+            providerReportedError ? `${command} reported an unsuccessful provider turn: ${providerReportedError}` : `${command} exited ${code ?? signal}`,
+          )
           error.providerOutput = providerOutput
           reject(error)
         }
@@ -820,10 +864,13 @@ async function acpProviderTick(state, baseUrl, config, prompt, additionalDirecto
     beginProviderTimeout(`exceeded the ${PROVIDER_TURN_TIMEOUT_MS}ms Coordinator provider-turn deadline`)
   }, PROVIDER_TURN_TIMEOUT_MS)
   turnTimeoutTimer.unref?.()
-  const inactivityTimer = setInterval(() => {
-    if (Date.now() - lastActivityAt < PROVIDER_INACTIVITY_TIMEOUT_MS || turnTimedOut) return
-    beginProviderTimeout(`produced no output for ${PROVIDER_INACTIVITY_TIMEOUT_MS}ms`)
-  }, Math.min(5_000, Math.max(50, Math.floor(PROVIDER_INACTIVITY_TIMEOUT_MS / 2))))
+  const inactivityTimer = setInterval(
+    () => {
+      if (Date.now() - lastActivityAt < PROVIDER_INACTIVITY_TIMEOUT_MS || turnTimedOut) return
+      beginProviderTimeout(`produced no output for ${PROVIDER_INACTIVITY_TIMEOUT_MS}ms`)
+    },
+    Math.min(5_000, Math.max(50, Math.floor(PROVIDER_INACTIVITY_TIMEOUT_MS / 2))),
+  )
   inactivityTimer.unref?.()
   let runCheckInFlight = false
   const runCheckTimer = setInterval(async () => {
@@ -844,13 +891,18 @@ async function acpProviderTick(state, baseUrl, config, prompt, additionalDirecto
   }, RUN_CHECK_INTERVAL_MS)
   runCheckTimer.unref?.()
   const heartbeat = setInterval(() => {
-    void api(baseUrl, 'progress', {
-      runId: state.runId,
-      agentId: state.agentId,
-      token: state.token,
-      status: 'heartbeat',
-      requestId: `heartbeat-${Date.now()}`,
-    }, 10_000).catch(() => {})
+    void api(
+      baseUrl,
+      'progress',
+      {
+        runId: state.runId,
+        agentId: state.agentId,
+        token: state.token,
+        status: 'heartbeat',
+        requestId: `heartbeat-${Date.now()}`,
+      },
+      10_000,
+    ).catch(() => {})
   }, 45_000)
   heartbeat.unref()
   const clearTimers = () => {
@@ -865,7 +917,7 @@ async function acpProviderTick(state, baseUrl, config, prompt, additionalDirecto
   try {
     const result = await runAcpProviderTick({
       providerId: state.provider,
-      onSpawn: pid => persistProviderAttempt({ state: 'submitted', pid }),
+      onSpawn: (pid) => persistProviderAttempt({ state: 'submitted', pid }),
       onClose: ({ code, signal }) => persistProviderAttempt({ state: 'closed', exitCode: code, signal }),
       ...(state.acpCommand ? { command: state.acpCommand[0], args: state.acpCommand.slice(1) } : {}),
       cwd: state.cwd,
@@ -910,14 +962,21 @@ async function acpProviderTick(state, baseUrl, config, prompt, additionalDirecto
 }
 
 let options
-try { options = parseArgs(process.argv.slice(2)) } catch (error) { usage(error.message) }
+try {
+  options = parseArgs(process.argv.slice(2))
+} catch (error) {
+  usage(error.message)
+}
 if (!options || options.help) usage()
 // An agent named only by its command is the `acp` provider, so the roster shows
 // it as what it is rather than as whichever built-in provider was the default.
 if (options.acpCommand !== undefined && !options.providerExplicit) options.provider = 'acp'
-if (options.provider === 'acp' && options.acpCommand === undefined && process.env.BRUMBY_ACP_COMMAND?.trim()) options.acpCommand = process.env.BRUMBY_ACP_COMMAND
-if (!['codex', 'claude', 'opencode', 'copilot', 'pi', 'acp'].includes(options.provider)) usage('--provider must be codex, claude, opencode, copilot, pi, or acp')
-if (options.provider === 'acp' && options.acpCommand === undefined && !options.identity) usage('--provider acp needs --acp-command "<cmd>" or BRUMBY_ACP_COMMAND')
+if (options.provider === 'acp' && options.acpCommand === undefined && process.env.BRUMBY_ACP_COMMAND?.trim())
+  options.acpCommand = process.env.BRUMBY_ACP_COMMAND
+if (!['codex', 'claude', 'opencode', 'copilot', 'pi', 'acp'].includes(options.provider))
+  usage('--provider must be codex, claude, opencode, copilot, pi, or acp')
+if (options.provider === 'acp' && options.acpCommand === undefined && !options.identity)
+  usage('--provider acp needs --acp-command "<cmd>" or BRUMBY_ACP_COMMAND')
 if (!['cli', 'acp'].includes(options.transport)) usage('--transport must be cli or acp')
 // A fresh --start/--join with an explicit bad combination is a user mistake —
 // reject it up front. A resumed --identity worker is unattended and may not
@@ -928,7 +987,11 @@ if (!['cli', 'acp'].includes(options.transport)) usage('--transport must be cli 
 let acpCommand
 if (options.acpCommand !== undefined) {
   if (options.transportExplicit && options.transport !== 'acp') usage('--acp-command drives the agent over ACP; drop --transport cli')
-  try { acpCommand = parseAcpCommand(options.acpCommand) } catch (error) { usage(error.message) }
+  try {
+    acpCommand = parseAcpCommand(options.acpCommand)
+  } catch (error) {
+    usage(error.message)
+  }
   options.transport = 'acp'
   options.transportExplicit = true
 }
@@ -954,16 +1017,33 @@ if (options.durationBudget !== undefined) {
   options.durationBudget = durationBudget
 }
 if (options.acceptance !== undefined) {
-  try { options.acceptance = JSON.parse(options.acceptance) } catch { usage('--acceptance must be valid JSON') }
+  try {
+    options.acceptance = JSON.parse(options.acceptance)
+  } catch {
+    usage('--acceptance must be valid JSON')
+  }
   if (!options.acceptance || typeof options.acceptance !== 'object' || Array.isArray(options.acceptance)) usage('--acceptance must be a JSON object')
 }
-if (!options.start && (options.playbook || options.args !== undefined || options.maxAgents !== undefined || options.gateCommand || options.requirePlanApproval || options.requireReview || options.autonomy || options.acceptance || options.tokenBudget || options.durationBudget)) {
+if (
+  !options.start &&
+  (options.playbook ||
+    options.args !== undefined ||
+    options.maxAgents !== undefined ||
+    options.gateCommand ||
+    options.requirePlanApproval ||
+    options.requireReview ||
+    options.autonomy ||
+    options.acceptance ||
+    options.tokenBudget ||
+    options.durationBudget)
+) {
   usage('run policy options require --start')
 }
 if (options.args !== undefined && !options.playbook) usage('--args requires --playbook')
 if (options.shared && !options.join) usage('--shared requires --join; the lead always starts in its current checkout')
 if (options.identity && !options.start && !options.join && options.name) usage('--name cannot rename a resumed --identity worker')
-if (options.reconcileAttempt && (!options.identity || options.start || options.join)) usage('--reconcile-attempt requires resuming an existing --identity worker')
+if (options.reconcileAttempt && (!options.identity || options.start || options.join))
+  usage('--reconcile-attempt requires resuming an existing --identity worker')
 
 if (options.detach) {
   const started = await launchDetachedWorker(process.argv.slice(2).filter((arg) => arg !== '--detach'))
@@ -1031,7 +1111,11 @@ if (options.identity && !options.start && !options.join) {
   }
   let playbookArgs = options.args
   if (typeof playbookArgs === 'string') {
-    try { playbookArgs = JSON.parse(playbookArgs) } catch { /* keep as plain string */ }
+    try {
+      playbookArgs = JSON.parse(playbookArgs)
+    } catch {
+      /* keep as plain string */
+    }
   }
   let result
   try {
@@ -1047,12 +1131,13 @@ if (options.identity && !options.start && !options.join) {
             autonomy: options.autonomy,
             acceptanceContract: options.acceptance,
             requireReview: options.requireReview,
-            budget: options.tokenBudget || options.durationBudget
-              ? {
-                  maxTokens: options.tokenBudget,
-                  maxDurationMinutes: options.durationBudget,
-                }
-              : undefined,
+            budget:
+              options.tokenBudget || options.durationBudget
+                ? {
+                    maxTokens: options.tokenBudget,
+                    maxDurationMinutes: options.durationBudget,
+                  }
+                : undefined,
           }
         : { runId: joinRunId }),
       name: options.name,
@@ -1111,10 +1196,20 @@ await writeWorkerRecord(state.identityFile, {
   providerAttempts: (state.providerAttempts ?? []).map(publicWorkerAttempt),
 })
 if (process.connected) {
-  await new Promise((resolve) => process.send({
-    type: 'coordinator-worker-ready', pid: process.pid, runId: state.runId,
-    agentId: state.agentId, name: state.name, identityFile: state.identityFile, logFile: state.logFile,
-  }, () => resolve()))
+  await new Promise((resolve) =>
+    process.send(
+      {
+        type: 'coordinator-worker-ready',
+        pid: process.pid,
+        runId: state.runId,
+        agentId: state.agentId,
+        name: state.name,
+        identityFile: state.identityFile,
+        logFile: state.logFile,
+      },
+      () => resolve(),
+    ),
+  )
 }
 const heartbeatTimer = setInterval(() => {
   void writeWorkerRecord(state.identityFile, {
@@ -1131,7 +1226,9 @@ async function retryDelay(delay) {
   if (shutdownRequested) return
   let timer
   await Promise.race([
-    new Promise((resolve) => { timer = setTimeout(resolve, delay) }),
+    new Promise((resolve) => {
+      timer = setTimeout(resolve, delay)
+    }),
     shutdownRequestedPromise,
   ])
   if (timer) clearTimeout(timer)
@@ -1139,9 +1236,12 @@ async function retryDelay(delay) {
 
 async function persistProviderAttempt(patch) {
   state.providerAttempt = { ...state.providerAttempt, ...patch, updatedAt: new Date().toISOString() }
-  state.providerAttempts = [state.providerAttempt, ...(state.providerAttempts ?? []).filter(attempt => attempt.id !== state.providerAttempt.id)].slice(0, 10)
+  state.providerAttempts = [state.providerAttempt, ...(state.providerAttempts ?? []).filter((attempt) => attempt.id !== state.providerAttempt.id)].slice(0, 10)
   await saveState(state.identityFile, state)
-  await writeWorkerRecord(state.identityFile, { providerAttempt: publicWorkerAttempt(state.providerAttempt), providerAttempts: state.providerAttempts.map(publicWorkerAttempt) })
+  await writeWorkerRecord(state.identityFile, {
+    providerAttempt: publicWorkerAttempt(state.providerAttempt),
+    providerAttempts: state.providerAttempts.map(publicWorkerAttempt),
+  })
 }
 
 function isTerminal(wait) {
@@ -1160,16 +1260,16 @@ function shouldTick(actionable, role) {
   if ((actionable.inboxCount ?? 0) > 0) return true
   if ((actionable.replyRequiredCount ?? 0) > 0) return true
   const ownedTask = actionable.myTask
-  const ownedTaskReady = Boolean(ownedTask)
-    && !['blocked', 'planned'].includes(ownedTask.status)
-    && ownedTask.planState !== 'awaiting'
+  const ownedTaskReady = Boolean(ownedTask) && !['blocked', 'planned'].includes(ownedTask.status) && ownedTask.planState !== 'awaiting'
   if (role === 'lead') {
-    return (actionable.plansAwaitingReview?.length ?? 0) > 0
-      || actionable.needsPlan === true
-      || ownedTaskReady
-      || (actionable.claimableTasks?.length ?? 0) > 0
-      || actionable.allTasksTerminal === true
-      || actionable.runStatus === 'synthesizing'
+    return (
+      (actionable.plansAwaitingReview?.length ?? 0) > 0 ||
+      actionable.needsPlan === true ||
+      ownedTaskReady ||
+      (actionable.claimableTasks?.length ?? 0) > 0 ||
+      actionable.allTasksTerminal === true ||
+      actionable.runStatus === 'synthesizing'
+    )
   }
   // Ownership alone is not actionable while a blocker or plan gate is open.
   // Another pending task cannot be claimed until the owned lane is released.
@@ -1188,11 +1288,17 @@ const turnPacing = createCoordinatorTurnPacing()
 const role = state.role === 'lead' ? 'lead' : 'teammate'
 
 async function leaveRunBeforeExit(reason, status = 'stopped') {
-  await api(baseUrl, 'leave_run', {
-    ...state,
-    reason,
-    requestId: `worker-leave-${workerInstanceId}`,
-  }, 10_000, true)
+  await api(
+    baseUrl,
+    'leave_run',
+    {
+      ...state,
+      reason,
+      requestId: `worker-leave-${workerInstanceId}`,
+    },
+    10_000,
+    true,
+  )
   finalStatus = status
   await workerLog(state, `${reason}; participant retired from the active roster`)
 }
@@ -1210,14 +1316,20 @@ async function checkpointBeforeExit(detail, unownedReason, allowDuringShutdown =
         return true
       }
       const summary = `${state.provider} worker checkpointed ${ownedTask.id} before supervisor exit`
-      await api(baseUrl, 'handoff_task', {
-        ...state,
-        taskId: ownedTask.id,
-        summary,
-        detail,
-        failureClass: 'supervisor_stopped',
-        requestId: `worker-handoff-${ownedTask.id}-supervisor-stopped-${workerInstanceId}`,
-      }, 10_000, allowDuringShutdown)
+      await api(
+        baseUrl,
+        'handoff_task',
+        {
+          ...state,
+          taskId: ownedTask.id,
+          summary,
+          detail,
+          failureClass: 'supervisor_stopped',
+          requestId: `worker-handoff-${ownedTask.id}-supervisor-stopped-${workerInstanceId}`,
+        },
+        10_000,
+        allowDuringShutdown,
+      )
       finalStatus = 'handed_off'
       await workerLog(state, `${summary}; task returned to board`)
       return true
@@ -1238,11 +1350,7 @@ async function checkpointBeforeExit(detail, unownedReason, allowDuringShutdown =
 }
 
 async function checkpointForSupervisorStop(detail) {
-  await checkpointBeforeExit(
-    detail,
-    `${state.provider} worker retired before supervisor shutdown: ${detail}`,
-    true,
-  )
+  await checkpointBeforeExit(detail, `${state.provider} worker retired before supervisor shutdown: ${detail}`, true)
 }
 
 let lastActivityKey
@@ -1298,8 +1406,7 @@ async function waitForRunnableWork({ pace = true } = {}) {
         waitPacing = { delay, resumeAt: Date.now() + delay }
       }
       const { delay: pacingMs, resumeAt } = waitPacing
-      if (shouldTick(current.actionable, role)
-        && (pacingMs === 0 || turnPacing.changed(current.actionable) || Date.now() >= resumeAt)) return true
+      if (shouldTick(current.actionable, role) && (pacingMs === 0 || turnPacing.changed(current.actionable) || Date.now() >= resumeAt)) return true
       if (pacingMs > 0) await workerLog(state, `unchanged actionable state across successful turns; waiting up to ${pacingMs}ms for change before continuing`)
       for (;;) {
         const waitStarted = Date.now()
@@ -1309,8 +1416,7 @@ async function waitForRunnableWork({ pace = true } = {}) {
         lastActionable = next.actionable ?? lastActionable
         if (isTerminal(next)) return false
         await recordActivity(observedWorkerActivity(next.actionable, shouldTick(next.actionable, role)))
-        if (shouldTick(next.actionable, role)
-          && (pacingMs === 0 || turnPacing.changed(next.actionable) || Date.now() >= resumeAt)) return true
+        if (shouldTick(next.actionable, role) && (pacingMs === 0 || turnPacing.changed(next.actionable) || Date.now() >= resumeAt)) return true
         // A noisy event stream (including worker heartbeats) can make wait
         // return immediately. Bound polling without delaying cancellation by
         // more than 100ms. This also applies to blocked/idle workers, whose
@@ -1348,7 +1454,7 @@ outer: for (;;) {
     break
   }
   if (observeBeforeFirstTurn) {
-    if (!await waitForRunnableWork({ pace: false })) break
+    if (!(await waitForRunnableWork({ pace: false }))) break
     observeBeforeFirstTurn = false
     if (shutdownRequested) continue
   }
@@ -1379,7 +1485,9 @@ outer: for (;;) {
       state.lastFailureClass = classifyProviderFailure(error)
       finalStatus = 'needs_recovery'
       process.exitCode = 1
-      console.error(`Provider attempt ${state.providerAttempt.id} is uncertain; inspect the existing conversation before --reconcile-attempt recovery. Task ownership is retained.`)
+      console.error(
+        `Provider attempt ${state.providerAttempt.id} is uncertain; inspect the existing conversation before --reconcile-attempt recovery. Task ownership is retained.`,
+      )
       break
     }
     if (shutdownRequested) {
@@ -1397,7 +1505,7 @@ outer: for (;;) {
       await workerLog(state, error.message)
       if (options.once) {
         await checkpointBeforeExit(
-          'The bounded supervisor\'s single provider turn was cancelled by the lead while the task was still owned.',
+          "The bounded supervisor's single provider turn was cancelled by the lead while the task was still owned.",
           `${state.provider} worker completed its bounded --once turn without owned work`,
         )
         break
@@ -1470,9 +1578,7 @@ outer: for (;;) {
     // Transient transport failures deserve retries, but not an infinite lease
     // on owned work. After a bounded retry window, checkpoint exactly like a
     // persistent provider failure so another healthy teammate can take over.
-    const durableFailure = failureClass === 'transient_transport'
-      ? providerFailures >= 5
-      : (failureClass !== 'provider_failure' || providerFailures >= 3)
+    const durableFailure = failureClass === 'transient_transport' ? providerFailures >= 5 : failureClass !== 'provider_failure' || providerFailures >= 3
     const ownedTask = current?.actionable?.myTask
     if (ownedTask && (durableFailure || options.once)) {
       const summary = `${state.provider} worker checkpointed ${ownedTask.id} after ${failureClass}`
@@ -1528,7 +1634,7 @@ outer: for (;;) {
     )
     break
   }
-  if (!await waitForRunnableWork()) break
+  if (!(await waitForRunnableWork())) break
 }
 
 await saveState(state.identityFile, state)

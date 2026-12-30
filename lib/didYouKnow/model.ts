@@ -39,7 +39,7 @@ export class FactsRefreshError extends Error {
 }
 
 export function factsErrorFromCode(code: unknown): FactsRefreshError {
-  return new FactsRefreshError(typeof code === 'string' && Object.hasOwn(refreshErrors, code) ? code as FactsErrorCode : 'refresh')
+  return new FactsRefreshError(typeof code === 'string' && Object.hasOwn(refreshErrors, code) ? (code as FactsErrorCode) : 'refresh')
 }
 
 export function factsStatus(snapshot: FactsSnapshot | null, pending: boolean): string | null {

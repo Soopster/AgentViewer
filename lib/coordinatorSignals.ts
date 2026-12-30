@@ -30,14 +30,10 @@ export type CoordinatorSignal = {
   agentId?: string
 }
 
-export function coordinatorSignals(
-  state: CoordinatorInteractiveState | null,
-  reviewed: readonly string[] = [],
-  now = Date.now(),
-): CoordinatorSignal[] {
+export function coordinatorSignals(state: CoordinatorInteractiveState | null, reviewed: readonly string[] = [], now = Date.now()): CoordinatorSignal[] {
   const snapshot = state?.snapshot
   if (!state || !snapshot) return []
-  const nameOf = (agentId?: string) => snapshot.agents.find(agent => agent.id === agentId)?.name ?? 'A teammate'
+  const nameOf = (agentId?: string) => snapshot.agents.find((agent) => agent.id === agentId)?.name ?? 'A teammate'
   const signals: CoordinatorSignal[] = []
   for (const item of coordinatorAttention(snapshot)) {
     if (item.kind === 'result' && reviewed.includes(item.id)) continue
@@ -51,21 +47,41 @@ export function coordinatorSignals(
   }
   for (const item of state.permissions) {
     if (item.agentId === snapshot.run.leadAgentId) continue
-    signals.push({ id: `permission:${item.agentId}:${item.permission.id}`, kind: 'needs-attention',
-      title: `${item.agentName} is waiting for your answer`, detail: item.permission.title, agentId: item.agentId })
+    signals.push({
+      id: `permission:${item.agentId}:${item.permission.id}`,
+      kind: 'needs-attention',
+      title: `${item.agentName} is waiting for your answer`,
+      detail: item.permission.title,
+      agentId: item.agentId,
+    })
   }
   for (const agentId of state.recoveries) {
-    signals.push({ id: `recovery:${agentId}`, kind: 'needs-attention',
-      title: `${nameOf(agentId)} needs recovery`, detail: 'Inspect its transcript before resuming.', agentId })
+    signals.push({
+      id: `recovery:${agentId}`,
+      kind: 'needs-attention',
+      title: `${nameOf(agentId)} needs recovery`,
+      detail: 'Inspect its transcript before resuming.',
+      agentId,
+    })
   }
   for (const agentId of state.settledExecutions ?? []) {
-    signals.push({ id: `settled-execution:${agentId}`, kind: 'needs-attention', title: `${nameOf(agentId)} has a saved result`,
-      detail: 'Inspect and acknowledge the interrupted stream in team recovery; no new turn is needed.', agentId })
+    signals.push({
+      id: `settled-execution:${agentId}`,
+      kind: 'needs-attention',
+      title: `${nameOf(agentId)} has a saved result`,
+      detail: 'Inspect and acknowledge the interrupted stream in team recovery; no new turn is needed.',
+      agentId,
+    })
   }
   for (const agentId of coordinatorStalledAgentIds(state, now)) {
-    const task = snapshot.tasks.find(entry => entry.id === snapshot.agents.find(agent => agent.id === agentId)?.taskId)
-    signals.push({ id: `stalled:${agentId}:${task?.id}:${task?.updatedAt}`, kind: 'needs-attention',
-      title: `${nameOf(agentId)} has not started`, detail: `${task?.title ?? 'Delegated work'} · no provider activity observed; inspect before resending.`, agentId })
+    const task = snapshot.tasks.find((entry) => entry.id === snapshot.agents.find((agent) => agent.id === agentId)?.taskId)
+    signals.push({
+      id: `stalled:${agentId}:${task?.id}:${task?.updatedAt}`,
+      kind: 'needs-attention',
+      title: `${nameOf(agentId)} has not started`,
+      detail: `${task?.title ?? 'Delegated work'} · no provider activity observed; inspect before resending.`,
+      agentId,
+    })
   }
   return signals
 }
@@ -74,12 +90,9 @@ export function coordinatorSignals(
  * Signals that appeared since `previousIds`. A `null` baseline is the first
  * observation and yields nothing, by design (see the file header).
  */
-export function newCoordinatorSignals(
-  previousIds: ReadonlySet<string> | null,
-  signals: readonly CoordinatorSignal[],
-): CoordinatorSignal[] {
+export function newCoordinatorSignals(previousIds: ReadonlySet<string> | null, signals: readonly CoordinatorSignal[]): CoordinatorSignal[] {
   if (!previousIds) return []
-  return signals.filter(signal => !previousIds.has(signal.id))
+  return signals.filter((signal) => !previousIds.has(signal.id))
 }
 
 /**
@@ -89,7 +102,7 @@ export function newCoordinatorSignals(
  * question blocking a teammate is never behind a result that can wait.
  */
 export function coordinatorAttentionPriority(signals: readonly CoordinatorSignal[], unconfirmedRequest = false): number {
-  if (unconfirmedRequest || signals.some(signal => signal.kind === 'needs-attention')) return 2
+  if (unconfirmedRequest || signals.some((signal) => signal.kind === 'needs-attention')) return 2
   return signals.length > 0 ? 1 : 0
 }
 
@@ -125,29 +138,28 @@ export function coordinatorSignalSuppressed(viewing: boolean, terminalFocused: b
  * tier, the most recent task change first. Ties keep roster order, and recency
  * reads the task — not heartbeats — so a quiet roster does not reshuffle.
  */
-export function coordinatorRosterOrder(
-  state: CoordinatorInteractiveState | null,
-  reviewed: readonly string[] = [],
-  now = Date.now(),
-): ProtocolAgent[] {
+export function coordinatorRosterOrder(state: CoordinatorInteractiveState | null, reviewed: readonly string[] = [], now = Date.now()): ProtocolAgent[] {
   const snapshot = state?.snapshot
   if (!state || !snapshot) return []
   const signals = coordinatorSignals(state, reviewed, now)
   const tier = (agent: ProtocolAgent) => {
-    if (agent.status === 'blocked' || signals.some(signal => signal.agentId === agent.id && signal.kind === 'needs-attention')) return 3
-    if (signals.some(signal => signal.agentId === agent.id && signal.kind === 'finished')) return 2
-    if (agent.turnActive || state.runningAgentIds.includes(agent.id) || state.backgroundAgents?.some(entry => entry.agentId === agent.id)) return 1
+    if (agent.status === 'blocked' || signals.some((signal) => signal.agentId === agent.id && signal.kind === 'needs-attention')) return 3
+    if (signals.some((signal) => signal.agentId === agent.id && signal.kind === 'finished')) return 2
+    if (agent.turnActive || state.runningAgentIds.includes(agent.id) || state.backgroundAgents?.some((entry) => entry.agentId === agent.id)) return 1
     return 0
   }
   const changedAt = (agent: ProtocolAgent) => {
-    const times = snapshot.tasks.filter(task => task.ownerAgentId === agent.id).map(task => Date.parse(task.updatedAt)).filter(Number.isFinite)
+    const times = snapshot.tasks
+      .filter((task) => task.ownerAgentId === agent.id)
+      .map((task) => Date.parse(task.updatedAt))
+      .filter(Number.isFinite)
     return times.length ? Math.max(...times) : 0
   }
   return snapshot.agents
-    .filter(agent => agent.role === 'teammate')
+    .filter((agent) => agent.role === 'teammate')
     .map((agent, index) => ({ agent, index, tier: tier(agent), changedAt: changedAt(agent) }))
     .sort((a, b) => b.tier - a.tier || b.changedAt - a.changedAt || a.index - b.index)
-    .map(entry => entry.agent)
+    .map((entry) => entry.agent)
 }
 
 /**
@@ -157,13 +169,15 @@ export function coordinatorRosterOrder(
  */
 export function coordinatorResultIdsForAgent(snapshot: ProtocolRunSnapshot | null | undefined, agentId: string): string[] {
   if (!snapshot) return []
-  return coordinatorAttention(snapshot).filter(item => item.kind === 'result' && item.agentId === agentId).map(item => item.id)
+  return coordinatorAttention(snapshot)
+    .filter((item) => item.kind === 'result' && item.agentId === agentId)
+    .map((item) => item.id)
 }
 
 /** Herdr's Goto-picker states (`b/w/i/d`, plus `unknown`), read from a run snapshot alone. */
 export type CoordinatorPickerState = 'blocked' | 'working' | 'done' | 'idle' | 'unknown'
 export const COORDINATOR_PICKER_FILTERS = ['all', 'blocked', 'working', 'done', 'idle'] as const
-export type CoordinatorPickerFilter = typeof COORDINATOR_PICKER_FILTERS[number]
+export type CoordinatorPickerFilter = (typeof COORDINATOR_PICKER_FILTERS)[number]
 
 /**
  * One agent's state for a list of every team at once, where the interactive
@@ -181,10 +195,10 @@ export function coordinatorPickerState(
   attention = coordinatorAttention(snapshot),
 ): CoordinatorPickerState {
   const ended = ['completed', 'failed', 'stopped'].includes(snapshot.run.status)
-  const items = attention.filter(item => item.agentId === agent.id)
-  if (!ended && (agent.status === 'blocked' || items.some(item => item.kind !== 'result'))) return 'blocked'
+  const items = attention.filter((item) => item.agentId === agent.id)
+  if (!ended && (agent.status === 'blocked' || items.some((item) => item.kind !== 'result'))) return 'blocked'
   if (agent.turnActive || agent.status === 'working') return 'working'
-  if (!ended && items.some(item => item.kind === 'result' && !reviewed.includes(item.id))) return 'done'
+  if (!ended && items.some((item) => item.kind === 'result' && !reviewed.includes(item.id))) return 'done'
   if (agent.taskId && (agent.liveness?.status === 'dead' || agent.liveness?.status === 'stale')) return 'unknown'
   return 'idle'
 }

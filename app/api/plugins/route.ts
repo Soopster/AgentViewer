@@ -15,15 +15,19 @@ export async function GET() {
     local: {
       dir: discovery.dir,
       revision: discovery.revision,
-      plugins: discovery.plugins.map(plugin => plugin.manifest),
-      refused: discovery.refused.map(entry => ({ id: entry.id, dir: entry.dir, problems: entry.problems })),
+      plugins: discovery.plugins.map((plugin) => plugin.manifest),
+      refused: discovery.refused.map((entry) => ({ id: entry.id, dir: entry.dir, problems: entry.problems })),
     },
   })
 }
 
 export async function PATCH(request: NextRequest) {
-  const body = await request.json().catch(() => ({})) as { id?: unknown; enabled?: unknown }
-  const ids = [...PLUGIN_MANIFESTS.map(manifest => manifest.id as string), ...PROVIDER_PLUGINS.map(plugin => plugin.id), ...localPluginDiscovery().plugins.map(plugin => plugin.manifest.id)]
+  const body = (await request.json().catch(() => ({}))) as { id?: unknown; enabled?: unknown }
+  const ids = [
+    ...PLUGIN_MANIFESTS.map((manifest) => manifest.id as string),
+    ...PROVIDER_PLUGINS.map((plugin) => plugin.id),
+    ...localPluginDiscovery().plugins.map((plugin) => plugin.manifest.id),
+  ]
   if (typeof body.id !== 'string' || !ids.includes(body.id)) {
     return NextResponse.json({ error: `id must be one of: ${ids.join(', ')}` }, { status: 400 })
   }

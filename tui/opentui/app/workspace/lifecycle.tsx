@@ -31,54 +31,134 @@ import type { InteractionState } from './interaction'
 
 export type WorkspaceLifecycle = ReturnType<typeof useWorkspaceLifecycle>
 
-export function useWorkspaceLifecycle({ props, shell, selection, interaction }: {
+export function useWorkspaceLifecycle({
+  props,
+  shell,
+  selection,
+  interaction,
+}: {
   props: WorkspaceProps
   shell: WorkspaceShell
   selection: SessionSelection
   interaction: InteractionState
 }) {
+  const { selectedSessionKey } = props
   const {
-    selectedSessionKey,
-  } = props
-  const {
-    workspaceContext, workspaceHasSession, setWorkspaceHasSession, renderer, themeMode, terminalPaletteEpoch,
-    setTerminalPaletteEpoch, density, setTranscriptDiffDraft, setHoveredTranscriptDiffAnchor, viewSpec, focusMode,
-    fullscreenMode, railVisible, tabsEnabled, shownPopoverTab,
+    workspaceContext,
+    workspaceHasSession,
+    setWorkspaceHasSession,
+    renderer,
+    themeMode,
+    terminalPaletteEpoch,
+    setTerminalPaletteEpoch,
+    density,
+    setTranscriptDiffDraft,
+    setHoveredTranscriptDiffAnchor,
+    viewSpec,
+    focusMode,
+    fullscreenMode,
+    railVisible,
+    tabsEnabled,
+    shownPopoverTab,
   } = shell
+  const { setSurfacePanelFocused, sessions, sessionsRef, runningSessionsCell, showToolCalls, otherSpaceOpenSessions, sessionDetail } = selection
   const {
-    setSurfacePanelFocused, sessions, sessionsRef, runningSessionsCell, showToolCalls, otherSpaceOpenSessions,
-    sessionDetail,
-  } = selection
-  const {
-    loadingDetailCell, focusedPane, setFocusedPane, exitConfirmOpenCell, awaitingPersistedTurn, searchMode,
-    sessionSearchMode, expandedCardKeys, collapsedCardKeys, setContextUsage, setContextUsageStatus,
-    setRenameSessionKey, setRenameDraft, composerActive, composerWindowOpen, setComposerWindowOpen, composerDraft,
-    tuiPermissionModeByKeyCell, tuiPermissionModeByKeyRef, openTabSessions, expandedKeysRevisionRef,
-    collapsedKeysRevisionRef, loader, sessionDetailCacheRef, sessionContextUsageCacheRef,
-    sessionMetadataFetchedAtRef, sessionMetadataInFlightRef, composerTextareaRef, composerCursorOffsetRef,
-    liveToolIndexesRef, liveTranscriptBaselineRef, awaitingPersistedTurnRef, loadingDetailRef,
-    backgroundRefreshInFlightRef, sessionDetailMtimeRef, selectedSessionKeyRef, openTabSessionsRef,
-    runningSessionsRef, tabsEnabledRef, exitConfirmOpenRef, densityRef, showToolCallsRef, composerActiveRef,
-    composerDraftRef, searchModeRef, sessionSearchModeRef, composerFocusBlocked,
+    loadingDetailCell,
+    focusedPane,
+    setFocusedPane,
+    exitConfirmOpenCell,
+    awaitingPersistedTurn,
+    searchMode,
+    sessionSearchMode,
+    expandedCardKeys,
+    collapsedCardKeys,
+    setContextUsage,
+    setContextUsageStatus,
+    setRenameSessionKey,
+    setRenameDraft,
+    composerActive,
+    composerWindowOpen,
+    setComposerWindowOpen,
+    composerDraft,
+    tuiPermissionModeByKeyCell,
+    tuiPermissionModeByKeyRef,
+    openTabSessions,
+    expandedKeysRevisionRef,
+    collapsedKeysRevisionRef,
+    loader,
+    sessionDetailCacheRef,
+    sessionContextUsageCacheRef,
+    sessionMetadataFetchedAtRef,
+    sessionMetadataInFlightRef,
+    composerTextareaRef,
+    composerCursorOffsetRef,
+    liveToolIndexesRef,
+    liveTranscriptBaselineRef,
+    awaitingPersistedTurnRef,
+    loadingDetailRef,
+    backgroundRefreshInFlightRef,
+    sessionDetailMtimeRef,
+    selectedSessionKeyRef,
+    openTabSessionsRef,
+    runningSessionsRef,
+    tabsEnabledRef,
+    exitConfirmOpenRef,
+    densityRef,
+    showToolCallsRef,
+    composerActiveRef,
+    composerDraftRef,
+    searchModeRef,
+    sessionSearchModeRef,
+    composerFocusBlocked,
   } = interaction
 
-  useEffect(() => { densityRef.current = density }, [density])
-  useEffect(() => { showToolCallsRef.current = showToolCalls }, [showToolCalls])
-  useEffect(() => { composerActiveRef.current = composerActive }, [composerActive])
-  useEffect(() => { composerDraftRef.current = composerDraft })
-  useCellEffect([tuiPermissionModeByKeyCell], () => { const tuiPermissionModeByKey = tuiPermissionModeByKeyCell.get(); tuiPermissionModeByKeyRef.current = tuiPermissionModeByKey })
-  useEffect(() => { searchModeRef.current = searchMode }, [searchMode])
-  useEffect(() => { sessionSearchModeRef.current = sessionSearchMode }, [sessionSearchMode])
-  useCellEffect([exitConfirmOpenCell], () => { const exitConfirmOpen = exitConfirmOpenCell.get(); exitConfirmOpenRef.current = exitConfirmOpen })
+  useEffect(() => {
+    densityRef.current = density
+  }, [density])
+  useEffect(() => {
+    showToolCallsRef.current = showToolCalls
+  }, [showToolCalls])
+  useEffect(() => {
+    composerActiveRef.current = composerActive
+  }, [composerActive])
+  useEffect(() => {
+    composerDraftRef.current = composerDraft
+  })
+  useCellEffect([tuiPermissionModeByKeyCell], () => {
+    const tuiPermissionModeByKey = tuiPermissionModeByKeyCell.get()
+    tuiPermissionModeByKeyRef.current = tuiPermissionModeByKey
+  })
+  useEffect(() => {
+    searchModeRef.current = searchMode
+  }, [searchMode])
+  useEffect(() => {
+    sessionSearchModeRef.current = sessionSearchMode
+  }, [sessionSearchMode])
+  useCellEffect([exitConfirmOpenCell], () => {
+    const exitConfirmOpen = exitConfirmOpenCell.get()
+    exitConfirmOpenRef.current = exitConfirmOpen
+  })
   // No-op unless BRUMBY_TUI_METRICS=1: reports the sizes of the
   // session-keyed maps/sets most likely to grow unbounded, alongside the
   // process-level memory/GC/loop-delay samples in metricsLogger.ts.
-  useEffect(() => runMetricsGaugeEffect({
-    sessions, runningSessionsRef, sessionDetail, sessionDetailCacheRef, loader,
-    sessionContextUsageCacheRef, sessionMetadataFetchedAtRef, sessionMetadataInFlightRef,
-    liveToolIndexesRef, liveTranscriptBaselineRef,
-    backgroundRefreshInFlightRef, sessionDetailMtimeRef,
-  }), [sessions.length, sessionDetail])
+  useEffect(
+    () =>
+      runMetricsGaugeEffect({
+        sessions,
+        runningSessionsRef,
+        sessionDetail,
+        sessionDetailCacheRef,
+        loader,
+        sessionContextUsageCacheRef,
+        sessionMetadataFetchedAtRef,
+        sessionMetadataInFlightRef,
+        liveToolIndexesRef,
+        liveTranscriptBaselineRef,
+        backgroundRefreshInFlightRef,
+        sessionDetailMtimeRef,
+      }),
+    [sessions.length, sessionDetail],
+  )
   useEffect(() => {
     if (!composerActive && composerWindowOpen) setComposerWindowOpen(false)
   }, [composerActive, composerWindowOpen])
@@ -109,7 +189,9 @@ export function useWorkspaceLifecycle({ props, shell, selection, interaction }: 
     }, 0)
     return () => clearTimeout(timer)
   }, [composerActive, composerFocusBlocked, renderer])
-  useEffect(() => { awaitingPersistedTurnRef.current = awaitingPersistedTurn }, [awaitingPersistedTurn])
+  useEffect(() => {
+    awaitingPersistedTurnRef.current = awaitingPersistedTurn
+  }, [awaitingPersistedTurn])
   // A plugin turned on or off changes which palettes exist, and a stored theme may be waiting for its plugin.
   useEffect(() => subscribePluginThemes(() => setTerminalPaletteEpoch((epoch) => epoch + 1)), [setTerminalPaletteEpoch])
   const effectiveTheme = viewSpec.viewTheme && THEMES.includes(viewSpec.viewTheme) ? viewSpec.viewTheme : themeMode
@@ -169,25 +251,25 @@ export function useWorkspaceLifecycle({ props, shell, selection, interaction }: 
   }, [selectedSessionKey])
 
   useEffect(() => {
-    const pinnedKeys = new Set([
-      selectedSessionKey,
-      ...openTabSessions.map((session) => sessionKey(session)),
-    ].filter((key): key is string => Boolean(key)))
-    pruneSessionCaches(
-      sessionDetailCacheRef.current,
-      sessionContextUsageCacheRef.current,
-      sessionMetadataFetchedAtRef.current,
-      pinnedKeys,
-    )
+    const pinnedKeys = new Set([selectedSessionKey, ...openTabSessions.map((session) => sessionKey(session))].filter((key): key is string => Boolean(key)))
+    pruneSessionCaches(sessionDetailCacheRef.current, sessionContextUsageCacheRef.current, sessionMetadataFetchedAtRef.current, pinnedKeys)
   }, [openTabSessions, selectedSessionKey])
   const themeGroup = useThemeGroup({
-    terminalText: viewSpec.terminalText, neutralEmphasis: viewSpec.neutralEmphasis, terminalCode: viewSpec.terminalCode,
-    themeMode: effectiveTheme, terminalPaletteEpoch, renderer, density, focusMode, fullscreenMode, railVisible,
-    focusedPane, selectedSessionKey, sessions,
+    terminalText: viewSpec.terminalText,
+    neutralEmphasis: viewSpec.neutralEmphasis,
+    terminalCode: viewSpec.terminalCode,
+    themeMode: effectiveTheme,
+    terminalPaletteEpoch,
+    renderer,
+    density,
+    focusMode,
+    fullscreenMode,
+    railVisible,
+    focusedPane,
+    selectedSessionKey,
+    sessions,
   })
-  const {
-    theme, selectedIndex, sessionsByKeyRef,
-  } = themeGroup
+  const { theme, selectedIndex, sessionsByKeyRef } = themeGroup
   useMouseHover(theme.text)
   // The rail's own palette: its surface is the view's rail fill.
   const railIconSet = viewSpec.railIconSet ?? viewSpec.iconSet
@@ -207,7 +289,9 @@ export function useWorkspaceLifecycle({ props, shell, selection, interaction }: 
   // written after every selection, which has rendered already, and as state
   // that write cost the root a second render per switch.
   const workspaceReaderSession = workspaceContext.runtime.get<Session | null>('readerSession', null, true)
-  const setWorkspaceReaderSession = useStableEvent((session: Session | null) => { workspaceContext.runtime.set('readerSession', session) })
+  const setWorkspaceReaderSession = useStableEvent((session: Session | null) => {
+    workspaceContext.runtime.set('readerSession', session)
+  })
   // The rail can retain its cursor after the active reader closes.
   const clearClosedSession = useStableEvent((key: string) => {
     if (key !== selectedSessionKey) return
@@ -215,18 +299,27 @@ export function useWorkspaceLifecycle({ props, shell, selection, interaction }: 
     setWorkspaceReaderSession(null)
   })
   const selectedSession = useMemo<Session | null>(
-    () => !workspaceHasSession ? null : resolveSelectedSession(
-      selectedSessionKey,
-      selectedIndex,
-      sessions,
-      // A row lifted from another Space may be in neither the list nor this workspace's tabs.
-      [...openTabSessions, ...(workspaceReaderSession && sessionKey(workspaceReaderSession) === selectedSessionKey ? [workspaceReaderSession] : []), ...otherSpaceOpenSessions],
-      sessionKey,
-      (session) => Boolean(session.isPending),
-    ),
+    () =>
+      !workspaceHasSession
+        ? null
+        : resolveSelectedSession(
+            selectedSessionKey,
+            selectedIndex,
+            sessions,
+            // A row lifted from another Space may be in neither the list nor this workspace's tabs.
+            [
+              ...openTabSessions,
+              ...(workspaceReaderSession && sessionKey(workspaceReaderSession) === selectedSessionKey ? [workspaceReaderSession] : []),
+              ...otherSpaceOpenSessions,
+            ],
+            sessionKey,
+            (session) => Boolean(session.isPending),
+          ),
     [openTabSessions, otherSpaceOpenSessions, selectedIndex, selectedSessionKey, sessions, workspaceHasSession, workspaceReaderSession],
   )
-  useEffect(() => { if (selectedSession && selectedSession !== workspaceReaderSession) setWorkspaceReaderSession(selectedSession) }, [selectedSession])
+  useEffect(() => {
+    if (selectedSession && selectedSession !== workspaceReaderSession) setWorkspaceReaderSession(selectedSession)
+  }, [selectedSession])
   // Every session is shown in a window, and the selected session is whichever
   // one the focused window shows. A popover tab is the one frame drawn outside
   // the windows, in the slot the split tree keeps for it.
@@ -267,7 +360,14 @@ export function useWorkspaceLifecycle({ props, shell, selection, interaction }: 
 
   return {
     ...themeGroup,
-    railIconSet, railGlyphs, railTheme, workspaceReaderSession, setWorkspaceReaderSession, clearClosedSession,
-    selectedSession, hasPrimaryFrame, selectedSessionIdentity,
+    railIconSet,
+    railGlyphs,
+    railTheme,
+    workspaceReaderSession,
+    setWorkspaceReaderSession,
+    clearClosedSession,
+    selectedSession,
+    hasPrimaryFrame,
+    selectedSessionIdentity,
   } as const
 }

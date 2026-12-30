@@ -33,11 +33,23 @@ export type CodexQuestionnaireKeyContext = {
  */
 export function handleCodexQuestionnaireKeys(ctx: CodexQuestionnaireKeyContext): boolean {
   const {
-    permission, questions, key, sequence, handled, questionFocusIndex,
-    questionOptionIndex, questionFreeformEditing, questionFreeformAnswers,
-    setQuestionFocusIndex, setQuestionOptionIndex, setQuestionSelections,
-    setQuestionFreeformAnswers, setQuestionFreeformEditing, toggleTuiQuestionOption,
-    submitTuiQuestion, respondToTuiPermission,
+    permission,
+    questions,
+    key,
+    sequence,
+    handled,
+    questionFocusIndex,
+    questionOptionIndex,
+    questionFreeformEditing,
+    questionFreeformAnswers,
+    setQuestionFocusIndex,
+    setQuestionOptionIndex,
+    setQuestionSelections,
+    setQuestionFreeformAnswers,
+    setQuestionFreeformEditing,
+    toggleTuiQuestionOption,
+    submitTuiQuestion,
+    respondToTuiPermission,
   } = ctx
   const submitIndex = questions.length
   const focusIndex = clampQuestionTab(permission, questionFocusIndex)
@@ -69,10 +81,12 @@ export function handleCodexQuestionnaireKeys(ctx: CodexQuestionnaireKeyContext):
       return true
     }
     if (key.name === 'backspace' || key.name === 'delete') {
-      handled(() => setQuestionFreeformAnswers((prev) => ({
-        ...prev,
-        [focusIndex]: (prev[focusIndex] ?? '').slice(0, -1),
-      })))
+      handled(() =>
+        setQuestionFreeformAnswers((prev) => ({
+          ...prev,
+          [focusIndex]: (prev[focusIndex] ?? '').slice(0, -1),
+        })),
+      )
       return true
     }
     if (key.sequence && key.sequence.length === 1 && !key.ctrl && !key.meta) {
@@ -95,11 +109,15 @@ export function handleCodexQuestionnaireKeys(ctx: CodexQuestionnaireKeyContext):
       return true
     }
     if (key.name === 'return') {
-      handled(() => { void submitTuiQuestion(permission) })
+      handled(() => {
+        void submitTuiQuestion(permission)
+      })
       return true
     }
     if (key.name === 'escape') {
-      handled(() => { void respondToTuiPermission(permission, 'reject') })
+      handled(() => {
+        void respondToTuiPermission(permission, 'reject')
+      })
       return true
     }
     return true
@@ -107,7 +125,9 @@ export function handleCodexQuestionnaireKeys(ctx: CodexQuestionnaireKeyContext):
 
   const questionRow = question!
   if (questionRow.externalUrl && key.name === 'o' && !key.ctrl && !key.meta) {
-    handled(() => { void openExternalUrl(questionRow.externalUrl!).catch(() => {}) })
+    handled(() => {
+      void openExternalUrl(questionRow.externalUrl!).catch(() => {})
+    })
     return true
   }
   if (key.name === 'left' || (key.name === 'tab' && key.shift)) {
@@ -166,7 +186,9 @@ export function handleCodexQuestionnaireKeys(ctx: CodexQuestionnaireKeyContext):
     return true
   }
   if (key.name === 'escape') {
-    handled(() => { void respondToTuiPermission(permission, 'reject') })
+    handled(() => {
+      void respondToTuiPermission(permission, 'reject')
+    })
     return true
   }
   return true

@@ -12,11 +12,35 @@ import { type Session } from '../../../../lib/types'
 import { fitText } from '../../textLayout'
 import { type WindowSurfaceId } from '../SplitTranscriptPane'
 
-export function SessionDragOverlay({ sessionDrag, rectOf, windowAreaRect, nestedDragPreview, windowNumberOffset, windowKeyTitle, windowItems, hasPrimaryFrame, theme, height, width }: {
-  sessionDrag: { session: Session | null; surface?: WindowSurfaceId; tab?: string; reader?: boolean; fromPane: number | null; zone: WindowDropZone | null; pane: number | null; insert: WindowDropZone | null; title?: boolean; x: number; y: number; } | null
-  rectOf: (id: string) => { x: number; y: number; width: number; height: number; } | null
-  windowAreaRect: () => { x: number; y: number; width: number; height: number; } | null
-  nestedDragPreview: { tree: WindowSplitTree; geometry: { layout: WindowLayout; rects: Map<number, SplitRect>; dividers: SplitDivider[]; }; key: string; } | null
+export function SessionDragOverlay({
+  sessionDrag,
+  rectOf,
+  windowAreaRect,
+  nestedDragPreview,
+  windowNumberOffset,
+  windowKeyTitle,
+  windowItems,
+  hasPrimaryFrame,
+  theme,
+  height,
+  width,
+}: {
+  sessionDrag: {
+    session: Session | null
+    surface?: WindowSurfaceId
+    tab?: string
+    reader?: boolean
+    fromPane: number | null
+    zone: WindowDropZone | null
+    pane: number | null
+    insert: WindowDropZone | null
+    title?: boolean
+    x: number
+    y: number
+  } | null
+  rectOf: (id: string) => { x: number; y: number; width: number; height: number } | null
+  windowAreaRect: () => { x: number; y: number; width: number; height: number } | null
+  nestedDragPreview: { tree: WindowSplitTree; geometry: { layout: WindowLayout; rects: Map<number, SplitRect>; dividers: SplitDivider[] }; key: string } | null
   windowNumberOffset: 1 | 2
   windowKeyTitle: (key: string) => string
   windowItems: WindowItem[]
@@ -25,8 +49,8 @@ export function SessionDragOverlay({ sessionDrag, rectOf, windowAreaRect, nested
   height: number
   width: number
 }) {
-  return (
-    sessionDrag ? (() => {
+  return sessionDrag
+    ? (() => {
         // Where a dragged session would land, and the session itself under the
         // pointer. Drawn only: the press that started the drag holds it, so
         // these boxes take no events of their own.
@@ -35,24 +59,59 @@ export function SessionDragOverlay({ sessionDrag, rectOf, windowAreaRect, nested
         const area = windowAreaRect()
         const previewRect = nestedDragPreview?.geometry.rects.get(nestedDragPreview.tree.keys.indexOf(nestedDragPreview.key))
         const splitting = !sessionDrag.title && Boolean(sessionDrag.insert || (sessionDrag.pane === null && sessionDrag.zone && sessionDrag.zone !== 'center'))
-        const rect = splitting ? (previewRect && area ? { ...previewRect, x: previewRect.x + area.x, y: previewRect.y + area.y } : null) : !sessionDrag.session && !sessionDrag.tab && !paneRect && reader && sessionDrag.zone ? reader
-          : paneRect
-          ? (sessionDrag.title ? { ...paneRect, height: Math.min(paneRect.height, 3) } : sessionDrag.insert ? windowDropZoneRect(paneRect, sessionDrag.insert) : paneRect)
-          : (reader && sessionDrag.zone ? windowDropZoneRect(reader, sessionDrag.zone) : null)
-        const label = sessionDrag.pane !== null && sessionDrag.insert ? `Beside pane ${sessionDrag.pane + windowNumberOffset}`
-          : sessionDrag.pane !== null ? `Replace pane ${sessionDrag.pane + windowNumberOffset}`
-          : !sessionDrag.zone ? 'Drop on the reader or a pane'
-          : sessionDrag.zone === 'center' ? 'Open session'
-          : `Put it ${sessionDrag.zone === 'left' ? 'left of' : sessionDrag.zone === 'right' ? 'right of' : sessionDrag.zone === 'top' ? 'above' : 'below'} the reader`
+        const rect = splitting
+          ? previewRect && area
+            ? { ...previewRect, x: previewRect.x + area.x, y: previewRect.y + area.y }
+            : null
+          : !sessionDrag.session && !sessionDrag.tab && !paneRect && reader && sessionDrag.zone
+            ? reader
+            : paneRect
+              ? sessionDrag.title
+                ? { ...paneRect, height: Math.min(paneRect.height, 3) }
+                : sessionDrag.insert
+                  ? windowDropZoneRect(paneRect, sessionDrag.insert)
+                  : paneRect
+              : reader && sessionDrag.zone
+                ? windowDropZoneRect(reader, sessionDrag.zone)
+                : null
+        const label =
+          sessionDrag.pane !== null && sessionDrag.insert
+            ? `Beside pane ${sessionDrag.pane + windowNumberOffset}`
+            : sessionDrag.pane !== null
+              ? `Replace pane ${sessionDrag.pane + windowNumberOffset}`
+              : !sessionDrag.zone
+                ? 'Drop on the reader or a pane'
+                : sessionDrag.zone === 'center'
+                  ? 'Open session'
+                  : `Put it ${sessionDrag.zone === 'left' ? 'left of' : sessionDrag.zone === 'right' ? 'right of' : sessionDrag.zone === 'top' ? 'above' : 'below'} the reader`
         // fitText pads to its width; trimmed, so the label is as long as what it says.
-        const dragged = sessionDrag.tab ? windowKeyTitle(sessionDrag.tab) : sessionDrag.session ? formatSessionTitle(sessionDrag.session) : surfaceTitle(sessionDrag.surface ?? '')
+        const dragged = sessionDrag.tab
+          ? windowKeyTitle(sessionDrag.tab)
+          : sessionDrag.session
+            ? formatSessionTitle(sessionDrag.session)
+            : surfaceTitle(sessionDrag.surface ?? '')
         const overSurface = sessionDrag.pane !== null && windowItems[sessionDrag.pane]?.kind === 'surface'
-        const shown = splitting ? (nestedDragPreview ? 'Split here' : 'Split does not fit') : hasPrimaryFrame && sessionDrag.pane === null && sessionDrag.zone === 'center' ? 'Add as a tab of window 1' : sessionDrag.reader && sessionDrag.pane !== null ? `Add as a tab of window ${sessionDrag.pane + windowNumberOffset}`
-          : sessionDrag.tab ? (sessionDrag.pane !== null ? `Add as a tab of window ${sessionDrag.pane + windowNumberOffset}` : 'Its own window')
-          : sessionDrag.title && sessionDrag.pane !== null ? `Add as a tab of window ${sessionDrag.pane + windowNumberOffset}`
-          : !sessionDrag.session && sessionDrag.pane === null ? (sessionDrag.zone ? 'Float it here' : 'Drop on a window')
-          : (overSurface || !sessionDrag.session) && sessionDrag.pane !== null && !sessionDrag.insert ? `Add as a tab of window ${sessionDrag.pane + windowNumberOffset}`
-          : label
+        const shown = splitting
+          ? nestedDragPreview
+            ? 'Split here'
+            : 'Split does not fit'
+          : hasPrimaryFrame && sessionDrag.pane === null && sessionDrag.zone === 'center'
+            ? 'Add as a tab of window 1'
+            : sessionDrag.reader && sessionDrag.pane !== null
+              ? `Add as a tab of window ${sessionDrag.pane + windowNumberOffset}`
+              : sessionDrag.tab
+                ? sessionDrag.pane !== null
+                  ? `Add as a tab of window ${sessionDrag.pane + windowNumberOffset}`
+                  : 'Its own window'
+                : sessionDrag.title && sessionDrag.pane !== null
+                  ? `Add as a tab of window ${sessionDrag.pane + windowNumberOffset}`
+                  : !sessionDrag.session && sessionDrag.pane === null
+                    ? sessionDrag.zone
+                      ? 'Float it here'
+                      : 'Drop on a window'
+                    : (overSurface || !sessionDrag.session) && sessionDrag.pane !== null && !sessionDrag.insert
+                      ? `Add as a tab of window ${sessionDrag.pane + windowNumberOffset}`
+                      : label
         const ghost = `⠿ ${fitText(dragged, 28).trimEnd()} · ${shown}`
         return (
           <>
@@ -81,10 +140,12 @@ export function SessionDragOverlay({ sessionDrag, rectOf, windowAreaRect, nested
               backgroundColor={rect ? theme.cyan : theme.surface3}
               paddingX={1}
             >
-              <text fg={rect ? theme.bg : theme.text} wrapMode="none" selectable={false}>{ghost}</text>
+              <text fg={rect ? theme.bg : theme.text} wrapMode="none" selectable={false}>
+                {ghost}
+              </text>
             </box>
           </>
         )
-      })() : null
-  )
+      })()
+    : null
 }

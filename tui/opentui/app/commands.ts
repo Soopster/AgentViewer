@@ -69,8 +69,9 @@ export const COMMANDS: PaletteCommand[] = [
   ...Object.entries(POPOVER_WINDOWS).map(([kind, spec]) => ({ id: `popwin:${kind}`, label: spec.palette, key: '', category: 'View' as const })),
   // A plugin surface that is also a side-panel kind opens as a window from its
   // own metadata; only the host's older kinds above have hand-written entries.
-  ...listPluginSurfaces('tui').filter(surface => surface.placements.includes('panel') && surface.placements.includes('window') && !HAND_LISTED_PANEL_WINDOWS.has(surface.id))
-    .map(surface => ({ id: `panelwin:${surface.id}`, label: surface.windowLabel, key: '', category: 'View' as const })),
+  ...listPluginSurfaces('tui')
+    .filter((surface) => surface.placements.includes('panel') && surface.placements.includes('window') && !HAND_LISTED_PANEL_WINDOWS.has(surface.id))
+    .map((surface) => ({ id: `panelwin:${surface.id}`, label: surface.windowLabel, key: '', category: 'View' as const })),
   { id: 'tab-coordination', label: 'Agent control center in a new tab', key: '', category: 'View' },
   { id: 'tab-editor', label: 'Editor in a new tab', key: '', category: 'View' },
   { id: 'window-float', label: 'Float the focused window (or dock it)', key: '⌃B f', category: 'View' },
@@ -172,11 +173,11 @@ export const COMMANDS: PaletteCommand[] = [
   { id: 'refresh', label: 'Refresh sessions', key: 'r', category: 'App' },
   { id: 'quit', label: 'Quit', key: 'q / Esc / ⌃C', category: 'App' },
 ]
-type TuiCommandEquivalent = { palette: string}  | { notice: string}
+type TuiCommandEquivalent = { palette: string } | { notice: string }
 // Native CLI commands that belong to their terminal UI. Each is answered by the
 // brumby surface that does the same job, or by why there is none, so no
 // command a native user types ends in "cannot run".
-const TUI_COMMAND_EQUIVALENTS: Record<string, { providers?: readonly AgentProvider[]; equivalent: TuiCommandEquivalent} > = {
+const TUI_COMMAND_EQUIVALENTS: Record<string, { providers?: readonly AgentProvider[]; equivalent: TuiCommandEquivalent }> = {
   theme: { equivalent: { palette: 'theme' } },
   keymap: { equivalent: { palette: 'shortcut-guide' } },
   keybindings: { equivalent: { palette: 'shortcut-guide' } },
@@ -193,8 +194,14 @@ const TUI_COMMAND_EQUIVALENTS: Record<string, { providers?: readonly AgentProvid
   'terminal-setup': { providers: ['claude'], equivalent: { notice: 'Not needed here: ⇧⏎ inserts a newline in brumby without terminal setup' } },
   'privacy-settings': { providers: ['claude'], equivalent: { notice: 'Privacy settings live in your claude.ai account settings (Privacy)' } },
   'release-notes': { providers: ['claude'], equivalent: { notice: 'Release notes: github.com/anthropics/claude-code/blob/main/CHANGELOG.md' } },
-  'setup-default-sandbox': { providers: ['codex'], equivalent: { notice: 'Sandbox setup is for Codex on Windows — run /setup-default-sandbox in the codex CLI there' } },
-  'sandbox-add-read-dir': { providers: ['codex'], equivalent: { notice: 'Readable directories belong to the Windows sandbox profile — run /sandbox-add-read-dir in the codex CLI there' } },
+  'setup-default-sandbox': {
+    providers: ['codex'],
+    equivalent: { notice: 'Sandbox setup is for Codex on Windows — run /setup-default-sandbox in the codex CLI there' },
+  },
+  'sandbox-add-read-dir': {
+    providers: ['codex'],
+    equivalent: { notice: 'Readable directories belong to the Windows sandbox profile — run /sandbox-add-read-dir in the codex CLI there' },
+  },
   hotkeys: { providers: ['pi'], equivalent: { palette: 'shortcut-guide' } },
   themes: { providers: ['opencode'], equivalent: { palette: 'theme' } },
   models: { providers: ['opencode'], equivalent: { palette: 'model' } },
@@ -202,11 +209,17 @@ const TUI_COMMAND_EQUIVALENTS: Record<string, { providers?: readonly AgentProvid
   thinking: { providers: ['opencode'], equivalent: { palette: 'thinking' } },
   status: { providers: ['opencode'], equivalent: { palette: 'diagnostics' } },
   agents: { providers: ['opencode'], equivalent: { notice: '⇧Tab switches the OpenCode agent (build, plan, …); the footer shows the current one' } },
-  connect: { providers: ['opencode'], equivalent: { notice: 'Provider sign-in is `opencode auth login` in a terminal; brumby uses the credentials it stores' } },
+  connect: {
+    providers: ['opencode'],
+    equivalent: { notice: 'Provider sign-in is `opencode auth login` in a terminal; brumby uses the credentials it stores' },
+  },
   'scoped-models': { providers: ['pi'], equivalent: { palette: 'model' } },
   changelog: { providers: ['pi'], equivalent: { notice: 'Pi changelog: github.com/badlogic/pi-mono → packages/coding-agent/CHANGELOG.md' } },
   share: { providers: ['pi'], equivalent: { notice: 'Sharing publishes the session to a public gist — run /share in pi itself to do that deliberately' } },
-  approve: { providers: ['codex'], equivalent: { notice: 'Nothing to approve: brumby does not route Codex commands through auto-review, so none are auto-denied' } },
+  approve: {
+    providers: ['codex'],
+    equivalent: { notice: 'Nothing to approve: brumby does not route Codex commands through auto-review, so none are auto-denied' },
+  },
 }
 export function tuiCommandEquivalent(provider: AgentProvider, command: string): TuiCommandEquivalent | null {
   if (provider === 'codex' && command === 'ide') {

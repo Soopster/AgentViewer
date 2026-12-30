@@ -29,7 +29,17 @@ export function popoverFrameCells(docked: boolean): number {
  * paint and receive clicks on that row. The host's unbordered layer uses
  * `inside` because the layer itself is already positioned on the border.
  */
-export function PopoverDetachButton({ theme, onPress, inside = false, id = 'popover-detach' }: { theme: TuiThemePalette; onPress: () => void; inside?: boolean; id?: string }) {
+export function PopoverDetachButton({
+  theme,
+  onPress,
+  inside = false,
+  id = 'popover-detach',
+}: {
+  theme: TuiThemePalette
+  onPress: () => void
+  inside?: boolean
+  id?: string
+}) {
   const iconSet = useTuiPopupIconSet()
   return (
     <box position="absolute" top={inside ? 0 : -1} right={2} height={1} flexDirection="row" zIndex={3}>

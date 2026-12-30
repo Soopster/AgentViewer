@@ -11,6 +11,10 @@ export const specKitLibrary = {
   command: (stage: string) => path.join(pack.libraryDir(), 'commands', `${stage}.md`),
   template: (name: string) => path.join(pack.libraryDir(), 'templates', `${name}.md`),
   version(): string {
-    try { return String((JSON.parse(readFileSync(path.join(pack.libraryDir(), 'VENDOR.json'), 'utf8')) as { version?: string }).version ?? 'unknown') } catch { return 'missing' }
+    try {
+      return String((JSON.parse(readFileSync(path.join(pack.libraryDir(), 'VENDOR.json'), 'utf8')) as { version?: string }).version ?? 'unknown')
+    } catch {
+      return 'missing'
+    }
   },
 }

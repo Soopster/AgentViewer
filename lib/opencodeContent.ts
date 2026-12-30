@@ -31,13 +31,7 @@ export function buildAssistantContent(parts: Part[]) {
   const content: Exclude<ApiMessage['content'], string> = []
   const syntheticResults: SessionMessage[] = []
 
-  const pushSyntheticResult = (
-    part: Part,
-    toolUseId: string,
-    resultContent: unknown,
-    isError = false,
-    attachments: FilePart[] = [],
-  ) => {
+  const pushSyntheticResult = (part: Part, toolUseId: string, resultContent: unknown, isError = false, attachments: FilePart[] = []) => {
     syntheticResults.push({
       type: 'user',
       uuid: `${part.messageID}:${part.id}:result`,
@@ -46,12 +40,17 @@ export function buildAssistantContent(parts: Part[]) {
       provider: 'opencode',
       message: {
         role: 'user',
-        content: [withOpenCodeAttachments({
-          type: 'tool_result',
-          tool_use_id: toolUseId,
-          content: stringify(resultContent),
-          is_error: isError || undefined,
-        }, attachments)],
+        content: [
+          withOpenCodeAttachments(
+            {
+              type: 'tool_result',
+              tool_use_id: toolUseId,
+              content: stringify(resultContent),
+              is_error: isError || undefined,
+            },
+            attachments,
+          ),
+        ],
       },
       timestamp: toIsoTimestamp((part as { state?: { time?: { start?: number } } }).state?.time?.start),
     })
@@ -75,7 +74,13 @@ export function buildAssistantContent(parts: Part[]) {
         })
         if (part.state.status === 'completed' || part.state.status === 'error') {
           const attachments = (part.state as { attachments?: FilePart[] }).attachments ?? []
-          pushSyntheticResult(part, toolUseId, part.state.status === 'completed' ? part.state.output : part.state.error, part.state.status === 'error', attachments)
+          pushSyntheticResult(
+            part,
+            toolUseId,
+            part.state.status === 'completed' ? part.state.output : part.state.error,
+            part.state.status === 'error',
+            attachments,
+          )
         }
         break
       }

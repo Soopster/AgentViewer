@@ -100,8 +100,13 @@ export function ruleHealth(rule: CorrectionRule, now = Date.now()): RuleHealth {
 }
 
 /** Distinct sessions behind a rule's evidence; two are what make a learned rule active on its own. */
-export const evidenceSessions = (rule: Pick<CorrectionRule, 'evidence'>): number => new Set(rule.evidence.map(item => item.sessionKey)).size
+export const evidenceSessions = (rule: Pick<CorrectionRule, 'evidence'>): number => new Set(rule.evidence.map((item) => item.sessionKey)).size
 
 export const HEALTH_LABEL: Record<RuleHealth, string> = {
-  proposed: 'proposed', active: 'active', holding: 'holding', 'not-working': 'not working', muted: 'muted', promoted: 'promoted',
+  proposed: 'proposed',
+  active: 'active',
+  holding: 'holding',
+  'not-working': 'not working',
+  muted: 'muted',
+  promoted: 'promoted',
 }

@@ -11,23 +11,50 @@ import { PullRequestPopover } from '../../plugins/pull-requests/tui/PullRequestP
 const dir = mkdtempSync(path.join(tmpdir(), 'pr-popover-smoke-'))
 process.chdir(dir)
 const listed = {
-  number: 7, title: 'Refine the parser', state: 'OPEN', url: 'https://github.com/octo/repo/pull/7', isDraft: false,
-  author: { login: 'ann' }, headRefName: 'parser', baseRefName: 'main', updatedAt: '2026-01-02T00:00:00Z',
+  number: 7,
+  title: 'Refine the parser',
+  state: 'OPEN',
+  url: 'https://github.com/octo/repo/pull/7',
+  isDraft: false,
+  author: { login: 'ann' },
+  headRefName: 'parser',
+  baseRefName: 'main',
+  updatedAt: '2026-01-02T00:00:00Z',
 }
-const patch = (name: string, lines: number) => `@@ -1,1 +1,${lines + 1} @@\n const ${name} = 0\n${Array.from({ length: lines }, (_, i) => `+const ${name}${i} = ${i}`).join('\n')}`
-const files = ['alpha', 'beta', 'gamma'].map(name => ({ filename: `src/${name}.ts`, status: 'modified', additions: 40, deletions: 0, changes: 40, patch: patch(name, 40) }))
+const patch = (name: string, lines: number) =>
+  `@@ -1,1 +1,${lines + 1} @@\n const ${name} = 0\n${Array.from({ length: lines }, (_, i) => `+const ${name}${i} = ${i}`).join('\n')}`
+const files = ['alpha', 'beta', 'gamma'].map((name) => ({
+  filename: `src/${name}.ts`,
+  status: 'modified',
+  additions: 40,
+  deletions: 0,
+  changes: 40,
+  patch: patch(name, 40),
+}))
 const answers: Record<string, unknown> = {
   list: [listed],
   view: {
-    ...listed, body: 'Splits the parser.', additions: 120, deletions: 0, changedFiles: 3, mergeable: 'MERGEABLE', reviewDecision: '', headRefOid: 'abc123',
-    labels: [], reviews: [{ id: 'r1', author: { login: 'rev' }, body: 'Looks close', state: 'COMMENTED', submittedAt: '2026-01-02T00:00:00Z' }],
-    reviewRequests: [], commits: [], statusCheckRollup: [],
+    ...listed,
+    body: 'Splits the parser.',
+    additions: 120,
+    deletions: 0,
+    changedFiles: 3,
+    mergeable: 'MERGEABLE',
+    reviewDecision: '',
+    headRefOid: 'abc123',
+    labels: [],
+    reviews: [{ id: 'r1', author: { login: 'rev' }, body: 'Looks close', state: 'COMMENTED', submittedAt: '2026-01-02T00:00:00Z' }],
+    reviewRequests: [],
+    commits: [],
+    statusCheckRollup: [],
   },
   files,
   comments: [],
 }
 for (const [name, value] of Object.entries(answers)) writeFileSync(path.join(dir, `${name}.json`), JSON.stringify(value))
-writeFileSync(path.join(dir, 'gh'), `#!/bin/sh
+writeFileSync(
+  path.join(dir, 'gh'),
+  `#!/bin/sh
 case "$1 $2" in
   "auth status") ;;
   "repo view") echo octo/repo ;;
@@ -38,7 +65,9 @@ case "$1 $2" in
   "api repos/octo/repo/"*) cat "${dir}/comments.json" ;;
   *) echo "unexpected gh $*" >&2; exit 1 ;;
 esac
-`, { mode: 0o755 })
+`,
+  { mode: 0o755 },
+)
 process.env.PATH = `${dir}:${process.env.PATH}`
 
 type Key = { name: string; ctrl: boolean; shift: boolean; sequence: string }
@@ -52,8 +81,12 @@ const setup = await testRender(
     width={170}
     height={45}
     onClose={() => {}}
-    onKeyHandlerReady={(handler) => { handleKey = handler }}
-    onAskAgent={(prompt) => { askedPrompt = prompt }}
+    onKeyHandlerReady={(handler) => {
+      handleKey = handler
+    }}
+    onAskAgent={(prompt) => {
+      askedPrompt = prompt
+    }}
   />,
   { width: 170, height: 45 },
 )
@@ -154,13 +187,19 @@ try {
   frame = setup.captureCharFrame()
   if (!frame.includes('Ask the active agent')) throw new Error(`Ask Agent composer did not open:\n${frame}`)
   if (await press('x', { sequence: 'x' })) throw new Error('Ask Agent text input was consumed by the popover key handler')
-  await act(async () => { await setup.mockInput.typeText('check the parser') })
-  act(() => { setup.mockInput.pressEnter() })
+  await act(async () => {
+    await setup.mockInput.typeText('check the parser')
+  })
+  act(() => {
+    setup.mockInput.pressEnter()
+  })
   await flush()
   if (!askedPrompt.includes('Question: check the parser')) throw new Error(`Enter did not submit Ask Agent text:\n${askedPrompt}`)
 
   console.log('PR popover GitPopover-style smoke passed')
 } finally {
-  act(() => { setup.renderer.destroy() })
+  act(() => {
+    setup.renderer.destroy()
+  })
 }
 process.exit(0)

@@ -12,7 +12,10 @@ const PREVIEW_ROWS = 4
 const MAX_ACTIVITIES = 6
 
 const CHECK_GLYPHS: Record<GithubCheckRow['state'], [string, TuiTranscriptLineTone]> = {
-  failure: ['✗', 'result_error'], pending: ['●', 'system'], success: ['✓', 'result_ok'], neutral: ['○', 'dim'],
+  failure: ['✗', 'result_error'],
+  pending: ['●', 'system'],
+  success: ['✓', 'result_ok'],
+  neutral: ['○', 'dim'],
 }
 const CHECK_ORDER: GithubCheckRow['state'][] = ['failure', 'pending', 'success', 'neutral']
 
@@ -22,14 +25,21 @@ const compact = (value: string, max = 160) => {
 }
 
 function activityLines(activity: GithubActivity, expanded: boolean): TuiTranscriptCardLine[] {
-  const tone: TuiTranscriptLineTone = activity.tone === 'danger' ? 'result_error' : activity.tone === 'success' ? 'result_ok' : activity.tone === 'warning' || activity.tone === 'merged' ? 'system' : 'muted'
+  const tone: TuiTranscriptLineTone =
+    activity.tone === 'danger'
+      ? 'result_error'
+      : activity.tone === 'success'
+        ? 'result_ok'
+        : activity.tone === 'warning' || activity.tone === 'merged'
+          ? 'system'
+          : 'muted'
   const glyph = activity.failed ? '✗' : activity.kind === 'commit' ? '◆' : activity.kind === 'push' ? '↑' : activity.tone === 'merged' ? '⑃' : '⑂'
   const lines: TuiTranscriptCardLine[] = [{ text: compact(`${glyph} ${describeGithubActivity(activity)}`), tone }]
   if (activity.facts.length) lines.push({ text: `  ${compact(activity.facts.join(' · '))}`, tone: 'dim' })
   if (activity.checks?.length) {
     // The preview shows only what needs attention; passing checks are already counted in the facts.
     const checks = [...activity.checks].sort((a, b) => CHECK_ORDER.indexOf(a.state) - CHECK_ORDER.indexOf(b.state))
-    const shown = expanded ? checks : checks.filter(check => check.state === 'failure' || check.state === 'pending').slice(0, PREVIEW_CHECKS)
+    const shown = expanded ? checks : checks.filter((check) => check.state === 'failure' || check.state === 'pending').slice(0, PREVIEW_CHECKS)
     for (const check of shown) {
       const [mark, checkTone] = CHECK_GLYPHS[check.state]
       lines.push({ text: `  ${mark} ${compact(check.name, 90)}${check.duration ? `  ${check.duration}` : ''}`, tone: checkTone })
@@ -38,7 +48,8 @@ function activityLines(activity: GithubActivity, expanded: boolean): TuiTranscri
   }
   if (activity.rows?.length) {
     const shown = expanded ? activity.rows : activity.rows.slice(0, PREVIEW_ROWS)
-    for (const row of shown) lines.push({ text: compact(`  ${row.number ? `#${row.number} ` : ''}${row.title}${row.meta ? ` — ${row.meta}` : ''}`), tone: 'muted' })
+    for (const row of shown)
+      lines.push({ text: compact(`  ${row.number ? `#${row.number} ` : ''}${row.title}${row.meta ? ` — ${row.meta}` : ''}`), tone: 'muted' })
     if (activity.rows.length > shown.length) lines.push({ text: `  + ${activity.rows.length - shown.length} more`, tone: 'dim' })
   }
   if (expanded && activity.body) for (const line of activity.body.split('\n')) lines.push({ text: `  │ ${line}`, tone: 'muted' })
@@ -56,7 +67,8 @@ export function formatGithubTool(thread: ToolThread, expanded: boolean, command:
   for (const activity of activities.slice(0, MAX_ACTIVITIES)) lines.push(...activityLines(activity, expanded))
   if (expanded) {
     if (command) lines.push({ text: `$ ${compact(command, 400)}`, tone: 'dim' })
-    for (const line of scrubGithubText(output).split('\n')) if (line.trim()) lines.push({ text: line.replace(/\t/g, '  ').trimEnd().slice(0, 400), tone: 'muted' })
+    for (const line of scrubGithubText(output).split('\n'))
+      if (line.trim()) lines.push({ text: line.replace(/\t/g, '  ').trimEnd().slice(0, 400), tone: 'muted' })
   }
   return lines
 }

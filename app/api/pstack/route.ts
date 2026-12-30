@@ -12,7 +12,7 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  const body = await request.json().catch(() => null) as { cwd?: string; role?: string; line?: string } | null
+  const body = (await request.json().catch(() => null)) as { cwd?: string; role?: string; line?: string } | null
   if (!body?.cwd || !body.role || typeof body.line !== 'string') return NextResponse.json({ error: 'cwd, role and line are required' }, { status: 400 })
   try {
     return NextResponse.json(await pluginService('pstack').savePstackRole(body.cwd, body.role, body.line))

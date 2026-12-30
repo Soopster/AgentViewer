@@ -5,4 +5,8 @@ import { PanelView } from '../../../tui/opentui/shell/sdkPanel'
 
 const SemanticSearch = (props: TuiPluginViewProps) => <PanelView {...props} panel="semantic-search" />
 
-export const module: PluginViewModule<TuiPluginView> = { apiVersion: PLUGIN_API_VERSION, pluginId: 'semantic-search', views: { 'semantic-search': SemanticSearch } }
+export const module: PluginViewModule<TuiPluginView> = {
+  apiVersion: PLUGIN_API_VERSION,
+  pluginId: 'semantic-search',
+  views: { 'semantic-search': SemanticSearch },
+}

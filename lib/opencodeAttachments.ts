@@ -13,9 +13,16 @@ export function openCodeAttachmentImage(file: Pick<FilePart, 'url' | 'mime'>): I
 type AttachmentFile = Pick<FilePart, 'url' | 'mime' | 'filename'>
 
 export function openCodeAttachmentLinks(files: AttachmentFile[]): McpResourceLink[] {
-  return mcpResourceLinks(files.filter(file => !file.url.startsWith('data:')).map(file => ({
-    type: 'resource_link', uri: file.url, name: file.filename || file.url, mimeType: file.mime,
-  })))
+  return mcpResourceLinks(
+    files
+      .filter((file) => !file.url.startsWith('data:'))
+      .map((file) => ({
+        type: 'resource_link',
+        uri: file.url,
+        name: file.filename || file.url,
+        mimeType: file.mime,
+      })),
+  )
 }
 
 export function withOpenCodeAttachments(result: ToolResultBlock, attachments: unknown): ToolResultBlock {
@@ -24,10 +31,16 @@ export function withOpenCodeAttachments(result: ToolResultBlock, attachments: un
     return [{ url: value.url, mime: value.mime, ...(typeof value.filename === 'string' ? { filename: value.filename } : {}) }]
   })
   if (!files.length) return result
-  const images = files.flatMap(file => { const image = openCodeAttachmentImage(file); return image ? [image] : [] })
+  const images = files.flatMap((file) => {
+    const image = openCodeAttachmentImage(file)
+    return image ? [image] : []
+  })
   const links = openCodeAttachmentLinks(files)
-  return { ...result,
-    content: images.length ? [...(typeof result.content === 'string' ? [{ type: 'text' as const, text: result.content }] : result.content), ...images] : result.content,
+  return {
+    ...result,
+    content: images.length
+      ? [...(typeof result.content === 'string' ? [{ type: 'text' as const, text: result.content }] : result.content), ...images]
+      : result.content,
     ...(links.length ? { resourceLinks: links } : {}),
   }
 }
@@ -38,5 +51,5 @@ export function openCodeAttachmentText(file: Pick<FilePart, 'url' | 'filename'>)
   // Text remains useful in plain transcripts; web/terminal markdown can open
   // HTTP links, while server-local paths remain copyable text.
   const label = name.replace(/[\\[\]]/g, '\\$&')
-  return href ? `[file] [${label}](${href.replace(/[()]/g, char => char === '(' ? '%28' : '%29')})` : `[file] ${name}`
+  return href ? `[file] [${label}](${href.replace(/[()]/g, (char) => (char === '(' ? '%28' : '%29'))})` : `[file] ${name}`
 }

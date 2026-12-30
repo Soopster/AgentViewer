@@ -16,13 +16,25 @@ export function createIdeController(service: PluginIdeService) {
   let loading: Promise<void> | null = null
   const listeners = new Set<() => void>()
   let snapshot: { state: IdeState | null; error: string | null } = { state, error }
-  const emit = () => { snapshot = { state, error }; for (const listener of listeners) listener() }
+  const emit = () => {
+    snapshot = { state, error }
+    for (const listener of listeners) listener()
+  }
 
   function refresh(signal?: AbortSignal): Promise<void> {
-    loading ??= service.read(signal)
-      .then(next => { state = next; error = null })
-      .catch(cause => { error = cause instanceof Error ? cause.message : String(cause) })
-      .finally(() => { loading = null; emit() })
+    loading ??= service
+      .read(signal)
+      .then((next) => {
+        state = next
+        error = null
+      })
+      .catch((cause) => {
+        error = cause instanceof Error ? cause.message : String(cause)
+      })
+      .finally(() => {
+        loading = null
+        emit()
+      })
     return loading
   }
 
@@ -53,7 +65,9 @@ export function createIdeController(service: PluginIdeService) {
           else notify('No editor found on this machine to open files in — palette: "Open files in…"', true)
           return
         }
-        try { await open(request, ide, notify) } catch (cause) {
+        try {
+          await open(request, ide, notify)
+        } catch (cause) {
           notify(cause instanceof Error ? cause.message : String(cause), true)
           // The terminal still has an editor of its own; the web has nowhere else to go.
           if (renderer === 'tui') fallback()
@@ -65,18 +79,28 @@ export function createIdeController(service: PluginIdeService) {
   }
 
   return {
-    refresh, choose, activate,
+    refresh,
+    choose,
+    activate,
     /** Opens `path` in the chosen editor now, whatever the route would do (the picker's test). */
     openWith: (request: FileOpenRequest, ide: IdeId) => open(request, ide, null),
     getSnapshot: () => snapshot,
-    subscribe(listener: () => void) { listeners.add(listener); return () => { listeners.delete(listener) } },
+    subscribe(listener: () => void) {
+      listeners.add(listener)
+      return () => {
+        listeners.delete(listener)
+      }
+    },
   }
 }
 
 const controllers = new WeakMap<PluginIdeService, IdeController>()
 export function ideController(service: PluginIdeService): IdeController {
   let controller = controllers.get(service)
-  if (!controller) { controller = createIdeController(service); controllers.set(service, controller) }
+  if (!controller) {
+    controller = createIdeController(service)
+    controllers.set(service, controller)
+  }
   return controller
 }
 

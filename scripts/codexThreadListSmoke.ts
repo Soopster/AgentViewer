@@ -5,10 +5,13 @@ const thread = (id: string, cwd: string, updatedAt = 1) => ({ id, cwd, createdAt
 let clock = 0
 let indexed = [thread('a', '/private/var/x', 2)]
 const asked: boolean[] = []
-const listThreads = createCodexThreadList(async ({ useStateDbOnly }) => {
-  asked.push(useStateDbOnly)
-  return useStateDbOnly ? indexed : [thread('a', '/var/x')]
-}, () => clock)
+const listThreads = createCodexThreadList(
+  async ({ useStateDbOnly }) => {
+    asked.push(useStateDbOnly)
+    return useStateDbOnly ? indexed : [thread('a', '/var/x')]
+  },
+  () => clock,
+)
 
 await listThreads('main', 500)
 const polled = await listThreads('main', 500)

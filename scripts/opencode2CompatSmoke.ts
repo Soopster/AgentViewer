@@ -10,15 +10,7 @@
 // against the live API, not hand-written from the spec.
 
 import assert from 'node:assert/strict'
-import {
-  toV1MessageBundles,
-  toV1Question,
-  toV1Session,
-  toV2FormAnswer,
-  todosFromBundles,
-  type V2FormInfo,
-  type V2Message,
-} from '../lib/opencode2Mapping'
+import { toV1MessageBundles, toV1Question, toV1Session, toV2FormAnswer, todosFromBundles, type V2FormInfo, type V2Message } from '../lib/opencode2Mapping'
 import { OpenCode2EventTranslator, type V2Event } from '../lib/opencode2Events'
 import { mapOpenCodeMessagesToSessionMessages, mapOpenCodeSessionToSession } from '../lib/opencodeMapper'
 import { normalizeOpenCodeHarnessEvent } from '../lib/opencodeHarness'
@@ -74,7 +66,10 @@ assert.deepEqual(
 const assistant = bundles[1]!
 assert.equal(assistant.info.id, ASSISTANT)
 assert.equal((assistant.info as { modelID: string }).modelID, 'mimo-v2.5-free')
-assert.deepEqual(assistant.parts.map((part) => part.type), ['reasoning', 'tool', 'tool', 'text'])
+assert.deepEqual(
+  assistant.parts.map((part) => part.type),
+  ['reasoning', 'tool', 'tool', 'text'],
+)
 
 const [, shellPart, writePart] = assistant.parts as Array<{ type: string; tool?: string; state?: { input?: Record<string, unknown>; output?: string } }>
 assert.equal(shellPart!.tool, 'bash', "v2's `shell` must render as v1's bash card")
@@ -107,7 +102,8 @@ const mapped = mapOpenCodeMessagesToSessionMessages(bundles)
 const toolNames = mapped.flatMap((message) =>
   Array.isArray(message.message.content)
     ? message.message.content.filter((block) => block.type === 'tool_use').map((block) => (block as { name: string }).name)
-    : [])
+    : [],
+)
 assert.deepEqual(toolNames, ['bash', 'write'])
 
 // ── Sessions: what a 2.x server cannot do ───────────────────────────────────
@@ -122,8 +118,11 @@ const v2Session = toV1Session({
   location: { directory: '/repo' },
 })
 assert.equal(v2Session.directory, '/repo')
-assert.equal(mapOpenCodeSessionToSession(v2Session, null).capabilities?.shareSession, false,
-  'OpenCode 2 dropped sharing, so the reflect must not be offered for its sessions')
+assert.equal(
+  mapOpenCodeSessionToSession(v2Session, null).capabilities?.shareSession,
+  false,
+  'OpenCode 2 dropped sharing, so the reflect must not be offered for its sessions',
+)
 assert.equal(
   mapOpenCodeSessionToSession({ ...v2Session, version: '1.18.30' }, null).capabilities?.shareSession,
   true,
@@ -136,16 +135,39 @@ const translator = new OpenCode2EventTranslator()
 const stream: V2Event[] = [
   { type: 'session.execution.started', created: 2_000, data: { sessionID: SESSION } },
   { type: 'session.inbox.delivered', created: 2_010, location: { directory: '/repo' }, data: { sessionID: SESSION, inboxID: 'msg_user2' } },
-  { type: 'session.step.started', created: 2_020, location: { directory: '/repo' }, data: { sessionID: SESSION, agent: 'build', model: { id: 'mimo-v2.5-free', providerID: 'opencode' }, assistantMessageID: ASSISTANT, started: 2_020 } },
+  {
+    type: 'session.step.started',
+    created: 2_020,
+    location: { directory: '/repo' },
+    data: { sessionID: SESSION, agent: 'build', model: { id: 'mimo-v2.5-free', providerID: 'opencode' }, assistantMessageID: ASSISTANT, started: 2_020 },
+  },
   { type: 'session.reasoning.started', created: 2_030, data: { sessionID: SESSION, assistantMessageID: ASSISTANT, ordinal: 0 } },
   { type: 'session.reasoning.delta', created: 2_040, data: { sessionID: SESSION, assistantMessageID: ASSISTANT, ordinal: 0, delta: 'thinking ' } },
   { type: 'session.tool.input.started', created: 2_050, data: { sessionID: SESSION, assistantMessageID: ASSISTANT, id: 'call_shell', name: 'shell' } },
-  { type: 'session.tool.called', created: 2_060, data: { sessionID: SESSION, assistantMessageID: ASSISTANT, id: 'call_shell', input: { command: 'cat README.md' } } },
-  { type: 'session.tool.success', created: 2_070, data: { sessionID: SESSION, assistantMessageID: ASSISTANT, id: 'call_shell', content: [{ type: 'text', text: 'hello from probe' }], metadata: { exit: 0 } } },
+  {
+    type: 'session.tool.called',
+    created: 2_060,
+    data: { sessionID: SESSION, assistantMessageID: ASSISTANT, id: 'call_shell', input: { command: 'cat README.md' } },
+  },
+  {
+    type: 'session.tool.success',
+    created: 2_070,
+    data: { sessionID: SESSION, assistantMessageID: ASSISTANT, id: 'call_shell', content: [{ type: 'text', text: 'hello from probe' }], metadata: { exit: 0 } },
+  },
   { type: 'session.text.started', created: 2_080, data: { sessionID: SESSION, assistantMessageID: ASSISTANT, ordinal: 0 } },
   { type: 'session.text.delta', created: 2_090, data: { sessionID: SESSION, assistantMessageID: ASSISTANT, ordinal: 0, delta: 'Done.' } },
   { type: 'session.text.ended', created: 2_100, data: { sessionID: SESSION, assistantMessageID: ASSISTANT, ordinal: 0, text: 'Done.' } },
-  { type: 'session.step.ended', created: 2_110, data: { sessionID: SESSION, assistantMessageID: ASSISTANT, finish: 'stop', cost: 0, tokens: { input: 9494, output: 24, reasoning: 53, cache: { read: 0, write: 0 } } } },
+  {
+    type: 'session.step.ended',
+    created: 2_110,
+    data: {
+      sessionID: SESSION,
+      assistantMessageID: ASSISTANT,
+      finish: 'stop',
+      cost: 0,
+      tokens: { input: 9494, output: 24, reasoning: 53, cache: { read: 0, write: 0 } },
+    },
+  },
   { type: 'session.execution.succeeded', created: 2_120, data: { sessionID: SESSION } },
 ]
 const translated = stream.flatMap((event) => translator.translate(event))
@@ -178,10 +200,14 @@ assert.ok(
 
 // `message.part.delta` is a real OpenCode 1 event the SDK's `Event` union does
 // not declare — the same reason lib/opencodeHarness.ts reads it through a cast.
-const deltas = translated.filter((entry) => (entry.payload as { type: string }).type === 'message.part.delta')
+const deltas = translated
+  .filter((entry) => (entry.payload as { type: string }).type === 'message.part.delta')
   .map((entry) => (entry.payload as unknown as { properties: { field: string; delta: string; partID: string } }).properties)
-assert.deepEqual(deltas.map((delta) => delta.field), ['reasoning', 'text'],
-  'the thinking channel and the answer are separate fields; mixing them prints reasoning as the reply')
+assert.deepEqual(
+  deltas.map((delta) => delta.field),
+  ['reasoning', 'text'],
+  'the thinking channel and the answer are separate fields; mixing them prints reasoning as the reply',
+)
 
 // The load-bearing agreement: the ids a live frame uses are the ids the history
 // read derives for the same content. If these drift, a streamed card and the
@@ -193,15 +219,30 @@ const streamedIds = translated
 for (const id of streamedIds) {
   assert.ok(historyIds.has(id), `streamed part id ${id} is not one the history read produces`)
 }
-assert.ok(deltas.every((delta) => historyIds.has(delta.partID)), 'a delta names the part it appends to')
+assert.ok(
+  deltas.every((delta) => historyIds.has(delta.partID)),
+  'a delta names the part it appends to',
+)
 
 const streamedTool = translated
-  .map((entry) => entry.payload as unknown as { type: string; properties: { part?: { tool?: string; state?: { status: string; input?: Record<string, unknown> } } } })
+  .map(
+    (entry) =>
+      entry.payload as unknown as { type: string; properties: { part?: { tool?: string; state?: { status: string; input?: Record<string, unknown> } } } },
+  )
   .filter((payload) => payload.properties.part?.tool)
-assert.deepEqual(streamedTool.map((payload) => payload.properties.part!.state!.status), ['pending', 'running', 'completed'])
-assert.deepEqual(streamedTool.map((payload) => payload.properties.part!.tool), ['bash', 'bash', 'bash'])
-assert.deepEqual(streamedTool.at(-1)!.properties.part!.state!.input, { command: 'cat README.md' },
-  'the input arrives with `tool.called` and must survive to the completed frame')
+assert.deepEqual(
+  streamedTool.map((payload) => payload.properties.part!.state!.status),
+  ['pending', 'running', 'completed'],
+)
+assert.deepEqual(
+  streamedTool.map((payload) => payload.properties.part!.tool),
+  ['bash', 'bash', 'bash'],
+)
+assert.deepEqual(
+  streamedTool.at(-1)!.properties.part!.state!.input,
+  { command: 'cat README.md' },
+  'the input arrives with `tool.called` and must survive to the completed frame',
+)
 
 // A failed turn reports why *before* it reports that it ended: the send stream
 // stops at the first of the two, and stopping on idle would drop the reason.
@@ -210,12 +251,11 @@ const failed = new OpenCode2EventTranslator().translate({
   created: 3_000,
   data: { sessionID: SESSION, error: { type: 'provider.quota', message: 'no credits' } },
 })
-assert.deepEqual(failed.map((entry) => entry.payload.type), ['session.error', 'session.status', 'session.idle'])
-assert.match(
-  JSON.stringify(failed[0]!.payload),
-  /no credits/,
-  'the failure reason has to reach the error frame',
+assert.deepEqual(
+  failed.map((entry) => entry.payload.type),
+  ['session.error', 'session.status', 'session.idle'],
 )
+assert.match(JSON.stringify(failed[0]!.payload), /no credits/, 'the failure reason has to reach the error frame')
 
 // A user `!command` runs outside any execution, so v2 sends no execution edge
 // for it — the send stream, which ends on idle, hung until its watchdog. The
@@ -225,42 +265,82 @@ assert.match(
 const userShell = { id: 'sh_user', status: 'running', command: 'echo second', time: { started: 5_000 } }
 const shellTranslator = new OpenCode2EventTranslator()
 const shellStarted = shellTranslator.translate({ type: 'session.shell.started', created: 5_000, data: { sessionID: SESSION, shell: userShell } })
-assert.deepEqual(shellStarted.map((entry) => entry.payload.type), ['message.updated', 'message.part.updated'])
+assert.deepEqual(
+  shellStarted.map((entry) => entry.payload.type),
+  ['message.updated', 'message.part.updated'],
+)
 const shellEnded = shellTranslator.translate({
   type: 'session.shell.ended',
   created: 5_006,
   data: { sessionID: SESSION, shell: { ...userShell, status: 'exited', exit: 0, time: { started: 5_000, completed: 5_006 } }, output: { output: 'second\n' } },
 })
-assert.deepEqual(shellEnded.map((entry) => entry.payload.type), ['message.part.updated', 'message.updated', 'session.status', 'session.idle'],
-  "a user shell's end must be the turn's idle")
+assert.deepEqual(
+  shellEnded.map((entry) => entry.payload.type),
+  ['message.part.updated', 'message.updated', 'session.status', 'session.idle'],
+  "a user shell's end must be the turn's idle",
+)
 const shellCard = (shellEnded[0]!.payload as { properties: { part: { tool?: string; state?: { status?: string; output?: string } } } }).properties.part
 assert.equal(shellCard.tool, 'bash')
 assert.equal(shellCard.state?.status, 'completed')
 assert.equal(shellCard.state?.output, 'second\n')
 const agentShellTranslator = new OpenCode2EventTranslator()
 agentShellTranslator.translate({ type: 'session.execution.started', created: 6_000, data: { sessionID: SESSION } })
-assert.deepEqual(agentShellTranslator.translate({ type: 'session.shell.started', created: 6_001, data: { sessionID: SESSION, shell: { ...userShell, id: 'sh_agent' } } }), [])
-assert.deepEqual(agentShellTranslator.translate({ type: 'session.shell.ended', created: 6_002, data: { sessionID: SESSION, shell: { ...userShell, id: 'sh_agent' } } }), [],
-  "the agent's own shell must not end its execution's turn")
+assert.deepEqual(
+  agentShellTranslator.translate({ type: 'session.shell.started', created: 6_001, data: { sessionID: SESSION, shell: { ...userShell, id: 'sh_agent' } } }),
+  [],
+)
+assert.deepEqual(
+  agentShellTranslator.translate({ type: 'session.shell.ended', created: 6_002, data: { sessionID: SESSION, shell: { ...userShell, id: 'sh_agent' } } }),
+  [],
+  "the agent's own shell must not end its execution's turn",
+)
 
 // v2 has no todo API at all: the tool call is the only record, so the panel is
 // fed from it.
 const todoTranslator = new OpenCode2EventTranslator()
-todoTranslator.translate({ type: 'session.step.started', created: 4_000, data: { sessionID: SESSION, assistantMessageID: 'msg_t', agent: 'build', started: 4_000 } })
-todoTranslator.translate({ type: 'session.tool.input.started', created: 4_010, data: { sessionID: SESSION, assistantMessageID: 'msg_t', id: 'call_todo', name: 'todowrite' } })
+todoTranslator.translate({
+  type: 'session.step.started',
+  created: 4_000,
+  data: { sessionID: SESSION, assistantMessageID: 'msg_t', agent: 'build', started: 4_000 },
+})
+todoTranslator.translate({
+  type: 'session.tool.input.started',
+  created: 4_010,
+  data: { sessionID: SESSION, assistantMessageID: 'msg_t', id: 'call_todo', name: 'todowrite' },
+})
 const todoEvents = todoTranslator.translate({
   type: 'session.tool.called',
   created: 4_020,
-  data: { sessionID: SESSION, assistantMessageID: 'msg_t', id: 'call_todo', input: { todos: [{ id: '1', content: 'do it', status: 'pending', priority: 'high' }] } },
+  data: {
+    sessionID: SESSION,
+    assistantMessageID: 'msg_t',
+    id: 'call_todo',
+    input: { todos: [{ id: '1', content: 'do it', status: 'pending', priority: 'high' }] },
+  },
 })
 assert.ok(todoEvents.some((entry) => entry.payload.type === 'todo.updated'))
 assert.equal(
-  todosFromBundles(toV1MessageBundles([{
-    id: 'msg_t',
-    type: 'assistant',
-    time: { created: 4_000 },
-    content: [{ type: 'tool', id: 'call_todo', name: 'todowrite', state: { status: 'completed', input: { todos: [{ id: '1', content: 'do it', status: 'pending', priority: 'high' }] }, content: [] }, time: { created: 4_000 } }],
-  }], { sessionId: SESSION })).length,
+  todosFromBundles(
+    toV1MessageBundles(
+      [
+        {
+          id: 'msg_t',
+          type: 'assistant',
+          time: { created: 4_000 },
+          content: [
+            {
+              type: 'tool',
+              id: 'call_todo',
+              name: 'todowrite',
+              state: { status: 'completed', input: { todos: [{ id: '1', content: 'do it', status: 'pending', priority: 'high' }] }, content: [] },
+              time: { created: 4_000 },
+            },
+          ],
+        },
+      ],
+      { sessionId: SESSION },
+    ),
+  ).length,
   1,
   'a cold read finds the same todo list the live event carried',
 )
@@ -271,7 +351,14 @@ const permission = new OpenCode2EventTranslator().translate({
   type: 'permission.asked',
   created: 5_000,
   location: { directory: '/repo' },
-  data: { id: 'perm_1', sessionID: SESSION, action: 'edit', resources: ['/repo/file.ts'], save: ['edit'], source: { type: 'tool', messageID: ASSISTANT, id: 'call_edit' } },
+  data: {
+    id: 'perm_1',
+    sessionID: SESSION,
+    action: 'edit',
+    resources: ['/repo/file.ts'],
+    save: ['edit'],
+    source: { type: 'tool', messageID: ASSISTANT, id: 'call_edit' },
+  },
 })[0]!
 // The harness normalizes a `permission.asked` into the shape the shared
 // permission UI consumes; a mistranslation here shows an unanswerable card.
@@ -291,15 +378,38 @@ const form: V2FormInfo = {
   sessionID: SESSION,
   title: 'Pick one',
   fields: [
-    { key: 'approach', title: 'Approach', description: 'Which approach should I take?', type: 'string', options: [{ value: 'a', label: 'Rewrite' }, { value: 'b', label: 'Patch' }] },
-    { key: 'areas', title: 'Areas', type: 'multiselect', options: [{ value: 'ui', label: 'UI' }, { value: 'api', label: 'API' }] },
+    {
+      key: 'approach',
+      title: 'Approach',
+      description: 'Which approach should I take?',
+      type: 'string',
+      options: [
+        { value: 'a', label: 'Rewrite' },
+        { value: 'b', label: 'Patch' },
+      ],
+    },
+    {
+      key: 'areas',
+      title: 'Areas',
+      type: 'multiselect',
+      options: [
+        { value: 'ui', label: 'UI' },
+        { value: 'api', label: 'API' },
+      ],
+    },
     { key: 'notes', title: 'Notes', type: 'string' },
   ],
 }
 const question = toV1Question(form)
 assert.equal(question.id, 'form_1')
-assert.deepEqual(question.questions.map((entry) => entry.header), ['Approach', 'Areas', 'Notes'])
-assert.deepEqual(question.questions[0]!.options.map((option) => option.label), ['Rewrite', 'Patch'])
+assert.deepEqual(
+  question.questions.map((entry) => entry.header),
+  ['Approach', 'Areas', 'Notes'],
+)
+assert.deepEqual(
+  question.questions[0]!.options.map((option) => option.label),
+  ['Rewrite', 'Patch'],
+)
 assert.equal(question.questions[1]!.multiple, true)
 assert.equal(question.questions[2]!.custom, true, 'a field with no options is answered as free text')
 

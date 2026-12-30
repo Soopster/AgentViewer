@@ -8,21 +8,26 @@ try {
   globalThis.fetch = async (input) => {
     const path = String(input)
     calls.push(path)
-    if (path === '/api/web/startup') return new Promise(resolve => { respondToStartup = resolve })
+    if (path === '/api/web/startup')
+      return new Promise((resolve) => {
+        respondToStartup = resolve
+      })
     if (path === '/api/web/batch') return Response.json(null, { status: 404 })
     return Response.json({ source: path })
   }
   const startup = createWebStartupReader()
-  const pending = WEB_STARTUP_PATHS.map(path => startup.read(path))
+  const pending = WEB_STARTUP_PATHS.map((path) => startup.read(path))
   assert.deepEqual(calls, ['/api/web/startup'])
   startup.invalidate('/api/views')
-  const sections = Object.fromEntries(WEB_STARTUP_PATHS.flatMap(path => path === '/api/spaces'
-    ? [] : [[path, { ok: true, status: 200, body: { source: 'startup' } }]]))
+  const sections = Object.fromEntries(
+    WEB_STARTUP_PATHS.flatMap((path) => (path === '/api/spaces' ? [] : [[path, { ok: true, status: 200, body: { source: 'startup' } }]])),
+  )
   respondToStartup(Response.json(sections))
   const results = await Promise.all(pending)
-  assert.deepEqual(results.map(result => (result.body as { source: string }).source), [
-    'startup', 'startup', 'startup', '/api/views', '/api/spaces',
-  ])
+  assert.deepEqual(
+    results.map((result) => (result.body as { source: string }).source),
+    ['startup', 'startup', 'startup', '/api/views', '/api/spaces'],
+  )
   assert.deepEqual(calls, ['/api/web/startup', '/api/web/batch', '/api/views', '/api/spaces'])
   assert.deepEqual((await startup.read('/api/views')).body, { source: '/api/views' })
 } finally {

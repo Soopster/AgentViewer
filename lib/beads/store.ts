@@ -18,7 +18,11 @@ const roots = new Map<string, string>()
 export async function beadsRoot(cwd: string): Promise<string> {
   if (!path.isAbsolute(cwd)) throw new Error('A repository directory is required')
   let root = roots.get(cwd)
-  if (!root) { root = (await findRepoRoot(cwd)) ?? path.resolve(cwd); roots.set(cwd, root); if (roots.size > 200) roots.delete(roots.keys().next().value!) }
+  if (!root) {
+    root = (await findRepoRoot(cwd)) ?? path.resolve(cwd)
+    roots.set(cwd, root)
+    if (roots.size > 200) roots.delete(roots.keys().next().value!)
+  }
   return root
 }
 export const boardFile = (repoRoot: string) => path.join(beadsHome(), `${createHash('sha256').update(repoRoot).digest('hex').slice(0, 32)}.json`)
@@ -28,7 +32,12 @@ const emptyBoard = (): BeadBoard => ({ version: 1, prefix: 'bd', issues: [], eve
 /** Null when the repository has no board yet. A board that does not parse is refused, never overwritten. */
 export async function readBoardFile(repoRoot: string): Promise<BeadBoard | null> {
   let text: string
-  try { text = await readFile(boardFile(repoRoot), 'utf8') } catch (error) { if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null; throw error }
+  try {
+    text = await readFile(boardFile(repoRoot), 'utf8')
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null
+    throw error
+  }
   const value = JSON.parse(text) as BeadBoard
   if (value?.version !== 1 || !Array.isArray(value.issues) || !Array.isArray(value.events)) throw new Error(`${boardFile(repoRoot)} is not a Beads board`)
   return value
@@ -58,18 +67,28 @@ export const formulaDirs = (repoRoot: string) => [path.join(repoRoot, '.brumby',
 
 /** Project formulas first, then the user's, then the built-ins; the first of a name wins. */
 export async function readFormulas(repoRoot: string): Promise<{ formulas: Formula[]; problems: string[] }> {
-  const formulas: Formula[] = [], problems: string[] = []
+  const formulas: Formula[] = [],
+    problems: string[] = []
   for (const dir of formulaDirs(repoRoot)) {
     let names: string[]
-    try { names = await readdir(/* turbopackIgnore: true */ dir) } catch { continue }
-    for (const name of names.filter(item => item.endsWith('.formula.json')).sort().slice(0, 100)) {
+    try {
+      names = await readdir(/* turbopackIgnore: true */ dir)
+    } catch {
+      continue
+    }
+    for (const name of names
+      .filter((item) => item.endsWith('.formula.json'))
+      .sort()
+      .slice(0, 100)) {
       try {
         const formula = parseFormula(JSON.parse(await readFile(path.join(dir, name), 'utf8')))
-        if (!formulas.some(item => item.formula === formula.formula)) formulas.push(formula)
-      } catch (error) { problems.push(`${name}: ${error instanceof Error ? error.message : String(error)}`) }
+        if (!formulas.some((item) => item.formula === formula.formula)) formulas.push(formula)
+      } catch (error) {
+        problems.push(`${name}: ${error instanceof Error ? error.message : String(error)}`)
+      }
     }
   }
-  for (const formula of BUILTIN_FORMULAS) if (!formulas.some(item => item.formula === formula.formula)) formulas.push(formula)
+  for (const formula of BUILTIN_FORMULAS) if (!formulas.some((item) => item.formula === formula.formula)) formulas.push(formula)
   return { formulas, problems }
 }
 
@@ -84,6 +103,6 @@ export async function saveFormula(repoRoot: string, formula: Formula): Promise<s
 
 export async function applyToRepo(repoRoot: string, operation: BeadOperation, by: string, now = Date.now()): Promise<{ board: BeadBoard; result: BeadResult }> {
   const context: BeadContext = { by, now, formulas: operation.type === 'pour' ? (await readFormulas(repoRoot)).formulas : undefined }
-  const { board, value } = await changeBoard(repoRoot, target => applyBeadOperation(target, operation, context))
+  const { board, value } = await changeBoard(repoRoot, (target) => applyBeadOperation(target, operation, context))
   return { board, result: value }
 }

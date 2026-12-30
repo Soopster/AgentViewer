@@ -39,19 +39,28 @@ function snapshot(label: string) {
 }
 
 const marks: ReturnType<typeof snapshot>[] = []
-const report = (label: string) => { marks.push(snapshot(label)) }
+const report = (label: string) => {
+  marks.push(snapshot(label))
+}
 
 report('before mount')
 
 const setup = await testRender(<OpenTuiApp />, { width: 140, height: 44, kittyKeyboard: true })
-await act(async () => { await new Promise((r) => setTimeout(r, 3000)) })
+await act(async () => {
+  await new Promise((r) => setTimeout(r, 3000))
+})
 report('after boot')
 
 for (let step = 0; step < STEPS; step++) {
-  act(() => { setup.mockInput.pressKey('j') })
+  act(() => {
+    setup.mockInput.pressKey('j')
+  })
   const dwellUntil = performance.now() + 700
   while (performance.now() < dwellUntil) {
-    await act(async () => { await setup.flush(); await new Promise((r) => setTimeout(r, 16)) })
+    await act(async () => {
+      await setup.flush()
+      await new Promise((r) => setTimeout(r, 16))
+    })
   }
   if (step === Math.floor(STEPS / 2) - 1) report(`after ${step + 1} opens`)
 }

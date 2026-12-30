@@ -17,19 +17,27 @@ export function createPluginViewRegistry<View>(
   /** Builds a mod's views, which have no static loader. Same validation, enablement and eviction as a built-in's. */
   localModule?: (manifest: LocalPluginManifest) => Promise<PluginViewModule<View>>,
 ) {
-  const supported = manifests.filter(manifest => manifest.renderers.includes(renderer) && manifest.surfaces.length > 0)
+  const supported = manifests.filter((manifest) => manifest.renderers.includes(renderer) && manifest.surfaces.length > 0)
   for (const manifest of supported) {
     if (!loaders[manifest.id as PluginId]) throw new Error(`Plugin ${manifest.id} declares the ${renderer} renderer but has no ${renderer} loader`)
   }
-  const registry = createLazyRegistry<string, PluginViewModule<View>>(
-    loaders as Record<string, () => Promise<PluginViewModule<View>>>,
-    (id, module) => validatePluginViewModule(renderer, manifests.find(manifest => manifest.id === id), module, hostServices),
+  const registry = createLazyRegistry<string, PluginViewModule<View>>(loaders as Record<string, () => Promise<PluginViewModule<View>>>, (id, module) =>
+    validatePluginViewModule(
+      renderer,
+      manifests.find((manifest) => manifest.id === id),
+      module,
+      hostServices,
+    ),
   )
   const deactivate = (id: string) => {
     const loaded = registry.peek(id)
     registry.evict(id)
     disposePluginResources(id)
-    try { loaded?.deactivate?.() } catch (error) { console.error(`Plugin ${id} deactivation failed:`, error) }
+    try {
+      loaded?.deactivate?.()
+    } catch (error) {
+      console.error(`Plugin ${id} deactivation failed:`, error)
+    }
   }
   // Mods: one in-flight or resolved module per id, evicted when the mod is
   // turned off or the mods are re-registered (a changed plugin.json).
@@ -37,25 +45,34 @@ export function createPluginViewRegistry<View>(
   const localLoading = new Map<string, Promise<PluginViewModule<View>>>()
   const deactivateLocal = (id: string) => {
     const loaded = localResolved.get(id)
-    localResolved.delete(id); localLoading.delete(id)
+    localResolved.delete(id)
+    localLoading.delete(id)
     disposePluginResources(id)
-    try { loaded?.deactivate?.() } catch (error) { console.error(`Plugin ${id} deactivation failed:`, error) }
+    try {
+      loaded?.deactivate?.()
+    } catch (error) {
+      console.error(`Plugin ${id} deactivation failed:`, error)
+    }
   }
   const loadLocal = (manifest: LocalPluginManifest) => {
     const resolved = localResolved.get(manifest.id)
     if (resolved) return Promise.resolve(resolved)
     const pending = localLoading.get(manifest.id)
     if (pending) return pending
-    const promise = localModule!(manifest).then(module => {
-      if (localLoading.get(manifest.id) !== promise) {
-        const error = new Error(`Plugin ${manifest.id} was deactivated while loading`)
-        error.name = 'AbortError'
-        throw error
-      }
-      validatePluginViewModule(renderer, manifest, module, hostServices)
-      localResolved.set(manifest.id, module)
-      return module
-    }).finally(() => { if (localLoading.get(manifest.id) === promise) localLoading.delete(manifest.id) })
+    const promise = localModule!(manifest)
+      .then((module) => {
+        if (localLoading.get(manifest.id) !== promise) {
+          const error = new Error(`Plugin ${manifest.id} was deactivated while loading`)
+          error.name = 'AbortError'
+          throw error
+        }
+        validatePluginViewModule(renderer, manifest, module, hostServices)
+        localResolved.set(manifest.id, module)
+        return module
+      })
+      .finally(() => {
+        if (localLoading.get(manifest.id) === promise) localLoading.delete(manifest.id)
+      })
     localLoading.set(manifest.id, promise)
     return promise
   }
@@ -64,11 +81,15 @@ export function createPluginViewRegistry<View>(
     for (const manifest of supported) if (!isPluginEnabled(manifest.id)) deactivate(manifest.id)
     for (const id of [...localResolved.keys(), ...localLoading.keys()]) if (!isPluginEnabled(id)) deactivateLocal(id)
   })
-  const unsubscribeLocal = subscribeLocalPlugins(() => { for (const id of new Set([...localResolved.keys(), ...localLoading.keys()])) deactivateLocal(id) })
+  const unsubscribeLocal = subscribeLocalPlugins(() => {
+    for (const id of new Set([...localResolved.keys(), ...localLoading.keys()])) deactivateLocal(id)
+  })
   return {
     dispose() {
       if (disposed) return
-      disposed = true; unsubscribe(); unsubscribeLocal()
+      disposed = true
+      unsubscribe()
+      unsubscribeLocal()
       for (const manifest of supported) deactivate(manifest.id)
       for (const id of new Set([...localResolved.keys(), ...localLoading.keys()])) deactivateLocal(id)
     },
@@ -79,7 +100,7 @@ export function createPluginViewRegistry<View>(
         return Promise.reject(error)
       }
       if (!Object.hasOwn(loaders, id)) {
-        const local = localModule && listLocalPluginManifests().find(manifest => manifest.id === id && manifest.renderers.includes(renderer))
+        const local = localModule && listLocalPluginManifests().find((manifest) => manifest.id === id && manifest.renderers.includes(renderer))
         if (local) return loadLocal(local)
       }
       return registry.get(id)
@@ -91,7 +112,12 @@ export function createPluginViewRegistry<View>(
 }
 
 /** API mismatches are rejected before a view mounts, never inside it. */
-export function validatePluginViewModule<View>(renderer: PluginRenderer, manifest: PluginManifest | undefined, module: PluginViewModule<View>, hostServices: readonly PluginServiceId[]): void {
+export function validatePluginViewModule<View>(
+  renderer: PluginRenderer,
+  manifest: PluginManifest | undefined,
+  module: PluginViewModule<View>,
+  hostServices: readonly PluginServiceId[],
+): void {
   if (!manifest) throw new Error('Unknown plugin')
   if (!module || module.apiVersion !== PLUGIN_API_VERSION || manifest.apiVersion !== PLUGIN_API_VERSION) {
     throw new Error(`Plugin ${manifest.id} targets API ${String(module?.apiVersion)}; this host supports ${PLUGIN_API_VERSION}`)
@@ -101,20 +127,24 @@ export function validatePluginViewModule<View>(renderer: PluginRenderer, manifes
   for (const surface of manifest.surfaces) {
     const view = module.views[surface.id] as unknown
     // A component is a function, or an object for memo/forwardRef wrappers.
-    if (!view || (typeof view !== 'function' && typeof view !== 'object')) throw new Error(`Plugin ${manifest.id} has no ${renderer} view for surface ${surface.id}`)
-    const missing = surface.services.filter(service => !hostServices.includes(service))
+    if (!view || (typeof view !== 'function' && typeof view !== 'object'))
+      throw new Error(`Plugin ${manifest.id} has no ${renderer} view for surface ${surface.id}`)
+    const missing = surface.services.filter((service) => !hostServices.includes(service))
     if (missing.length) throw new Error(`Plugin ${manifest.id} needs services this host lacks: ${missing.join(', ')}`)
   }
 }
 
 export function pluginStateVersions(manifests: readonly PluginManifest[] = PLUGIN_MANIFESTS): Record<string, number> {
-  return Object.fromEntries(manifests.map(manifest => [manifest.id, manifest.stateVersion]))
+  return Object.fromEntries(manifests.map((manifest) => [manifest.id, manifest.stateVersion]))
 }
 
 /** Resolve the capabilities actually offered to one mounted view. Optional services stay optional. */
-export function resolvePluginServices<T extends object>(surface: { id: string; services: readonly PluginServiceId[]; optionalServices?: readonly PluginServiceId[] }, offered: T): { services: T; error: Error | null } {
+export function resolvePluginServices<T extends object>(
+  surface: { id: string; services: readonly PluginServiceId[]; optionalServices?: readonly PluginServiceId[] },
+  offered: T,
+): { services: T; error: Error | null } {
   const declared = new Set<string>([...surface.services, ...(surface.optionalServices ?? [])])
   const services = Object.fromEntries(Object.entries(offered).filter(([id, value]) => declared.has(id) && value != null)) as T
-  const missing = surface.services.filter(id => !(id in services))
+  const missing = surface.services.filter((id) => !(id in services))
   return { services, error: missing.length ? new Error(`Surface ${surface.id} needs services this view lacks: ${missing.join(', ')}`) : null }
 }

@@ -17,7 +17,9 @@ function FilesSurface({ services, placement, close, target }: WebPluginViewProps
       canInsert={Boolean(composer?.insertPath)}
       sessionId={repository.sessionId ?? undefined}
       provider={repository.provider ?? undefined}
-      onOpenChange={(next) => { if (!next) close() }}
+      onOpenChange={(next) => {
+        if (!next) close()
+      }}
       onInsertPath={composer?.insertPath}
     />
   )

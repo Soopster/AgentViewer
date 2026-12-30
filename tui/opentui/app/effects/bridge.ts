@@ -14,14 +14,12 @@ import { type NoticeTone } from '../types'
 export type PersistBridgeMessagesEffectContext = {
   canUseChannelBridge: boolean
   selectedSessionTarget: Session | null
-  bridgeTranscriptEntries: { kind: 'sent' | 'reply'; text: string; timestamp: string; }[]
+  bridgeTranscriptEntries: { kind: 'sent' | 'reply'; text: string; timestamp: string }[]
   persistedBridgeCountRef: React.RefObject<number>
 }
 
 export function runPersistBridgeMessagesEffect(ctx: PersistBridgeMessagesEffectContext) {
-  const {
-    canUseChannelBridge, selectedSessionTarget, bridgeTranscriptEntries, persistedBridgeCountRef,
-  } = ctx
+  const { canUseChannelBridge, selectedSessionTarget, bridgeTranscriptEntries, persistedBridgeCountRef } = ctx
   if (!canUseChannelBridge || !selectedSessionTarget) return
   const newCount = bridgeTranscriptEntries.length
   const persistedCount = persistedBridgeCountRef.current
@@ -39,21 +37,20 @@ export function runPersistBridgeMessagesEffect(ctx: PersistBridgeMessagesEffectC
       persistedBridgeCountRef.current = newCount
     }
   })().catch(console.error)
-  return () => { cancelled = true }
+  return () => {
+    cancelled = true
+  }
 }
 
 export type LoadBridgeMessagesEffectContext = {
   canUseChannelBridge: boolean
   selectedSessionTarget: Session | null
-  setBridgeTranscriptEntries: React.Dispatch<React.SetStateAction<{ kind: 'sent' | 'reply'; text: string; timestamp: string; }[]>>
+  setBridgeTranscriptEntries: React.Dispatch<React.SetStateAction<{ kind: 'sent' | 'reply'; text: string; timestamp: string }[]>>
   persistedBridgeCountRef: React.RefObject<number>
 }
 
 export function runLoadBridgeMessagesEffect(ctx: LoadBridgeMessagesEffectContext) {
-  const {
-    canUseChannelBridge, selectedSessionTarget, setBridgeTranscriptEntries,
-    persistedBridgeCountRef,
-  } = ctx
+  const { canUseChannelBridge, selectedSessionTarget, setBridgeTranscriptEntries, persistedBridgeCountRef } = ctx
   if (!canUseChannelBridge || !selectedSessionTarget) {
     setBridgeTranscriptEntries(keepEmpty)
     persistedBridgeCountRef.current = 0
@@ -68,27 +65,26 @@ export function runLoadBridgeMessagesEffect(ctx: LoadBridgeMessagesEffectContext
         text: msg.text,
         timestamp: msg.timestamp,
       }))
-      setBridgeTranscriptEntries((current) => current.length === 0 && entries.length === 0 ? current : entries)
+      setBridgeTranscriptEntries((current) => (current.length === 0 && entries.length === 0 ? current : entries))
       persistedBridgeCountRef.current = entries.length
     }
   })().catch(console.error)
-  return () => { isMounted = false }
+  return () => {
+    isMounted = false
+  }
 }
 
 export type BridgeSubscribeEffectContext = {
   canUseChannelBridge: boolean
   channelBridgeOpen: boolean
   routeComposerToBridge: boolean
-  setBridgeTranscriptEntries: React.Dispatch<React.SetStateAction<{ kind: 'sent' | 'reply'; text: string; timestamp: string; }[]>>
+  setBridgeTranscriptEntries: React.Dispatch<React.SetStateAction<{ kind: 'sent' | 'reply'; text: string; timestamp: string }[]>>
   selectedSessionTarget: Session | null
   showNotice: (tone: NoticeTone, text: string, durationMs?: number) => void
 }
 
 export function runBridgeSubscribeEffect(ctx: BridgeSubscribeEffectContext) {
-  const {
-    canUseChannelBridge, channelBridgeOpen, routeComposerToBridge, setBridgeTranscriptEntries,
-    selectedSessionTarget, showNotice,
-  } = ctx
+  const { canUseChannelBridge, channelBridgeOpen, routeComposerToBridge, setBridgeTranscriptEntries, selectedSessionTarget, showNotice } = ctx
   if (!canUseChannelBridge || (!channelBridgeOpen && !routeComposerToBridge)) return
   const config = readBridgeConfigFromEnv()
   let entrySeq = 0
@@ -103,11 +99,7 @@ export function runBridgeSubscribeEffect(ctx: BridgeSubscribeEffectContext) {
     },
     (status) => {
       if (status !== 'connected' || !selectedSessionTarget) return
-      void flushChannelBridgeOutbox(
-        channelBridgeFileOutboxStorage,
-        config,
-        selectedSessionTarget.sessionId,
-      ).then((result) => {
+      void flushChannelBridgeOutbox(channelBridgeFileOutboxStorage, config, selectedSessionTarget.sessionId).then((result) => {
         if (result.error) showNotice('error', `Channel message remains queued: ${result.error.message}`)
       })
     },

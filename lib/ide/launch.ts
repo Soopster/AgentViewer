@@ -12,7 +12,13 @@ type Env = Record<string, string | undefined>
 export type IdeOpenRequest = { readonly path: string; readonly line?: number | null; readonly column?: number | null; readonly cwd?: string | null }
 export type IdeCommand = { readonly argv: readonly string[]; readonly terminal: boolean; readonly label: string }
 
-const isFile = (file: string) => { try { return statSync(file).isFile() } catch { return false } }
+const isFile = (file: string) => {
+  try {
+    return statSync(file).isFile()
+  } catch {
+    return false
+  }
+}
 
 /** A bare command on PATH, or null. */
 export function findOnPath(command: string, env: Env = process.env, platform: NodeJS.Platform = process.platform): string | null {
@@ -32,10 +38,11 @@ function resolveEntry(entry: IdeEntry, env: Env, platform: NodeJS.Platform): str
     if (found) return found
   }
   if (platform !== 'darwin') return null
-  for (const dir of MAC_APP_DIRS(env)) for (const app of entry.macApps) {
-    const full = path.join(dir, app)
-    if (isFile(full)) return full
-  }
+  for (const dir of MAC_APP_DIRS(env))
+    for (const app of entry.macApps) {
+      const full = path.join(dir, app)
+      if (isFile(full)) return full
+    }
   return null
 }
 
@@ -49,7 +56,7 @@ const DETECT_TTL_MS = 10 * 60_000
 export function detectIdes(env: Env = process.env, platform: NodeJS.Platform = process.platform, now = Date.now()) {
   const key = `${platform}\0${env.PATH ?? ''}\0${env.HOME ?? ''}`
   if (detectCache && detectCache.key === key && now - detectCache.at < DETECT_TTL_MS) return detectCache.value
-  const value = IDE_CATALOG.flatMap(entry => {
+  const value = IDE_CATALOG.flatMap((entry) => {
     const executable = resolveEntry(entry, env, platform)
     return executable ? [{ id: entry.id as IdeId, label: entry.label, executable }] : []
   })
@@ -57,7 +64,9 @@ export function detectIdes(env: Env = process.env, platform: NodeJS.Platform = p
   return value
 }
 
-export function resetIdeDetectionCache() { detectCache = null }
+export function resetIdeDetectionCache() {
+  detectCache = null
+}
 
 /** The checkout a file belongs to (a worktree's own root), so a VS Code-family editor uses that window. Walks up for `.git`; no spawn. */
 export function workspaceFor(file: string): string | null {
@@ -74,7 +83,7 @@ const TERMINAL_EDITORS = new Set(['vi', 'vim', 'nvim', 'nano', 'emacs', 'micro',
 const GOTO_EDITORS = new Set(['code', 'cursor', 'windsurf', 'code-insiders', 'codium'])
 const SUFFIX_EDITORS = new Set(['zed', 'subl', 'mate'])
 
-const positive = (value: number | null | undefined) => typeof value === 'number' && Number.isInteger(value) && value > 0 ? value : null
+const positive = (value: number | null | undefined) => (typeof value === 'number' && Number.isInteger(value) && value > 0 ? value : null)
 
 function lineArgs(style: IdeEntry['lineStyle'], file: string, line: number | null, column: number | null): string[] {
   if (!line) return [file]
@@ -88,7 +97,10 @@ export function editorCommand(file: string, line: number | null, env: Env = proc
   const value = env.VISUAL?.trim() || env.EDITOR?.trim()
   if (!value) throw new Error('Neither $VISUAL nor $EDITOR is set')
   const argv = parseAcpCommand(value, '$EDITOR')
-  const name = path.basename(argv[0]!).replace(/\.(exe|cmd|bat)$/i, '').toLowerCase()
+  const name = path
+    .basename(argv[0]!)
+    .replace(/\.(exe|cmd|bat)$/i, '')
+    .toLowerCase()
   const terminal = TERMINAL_EDITORS.has(name)
   if (!line) return { argv: [...argv, file], terminal, label: name }
   if (GOTO_EDITORS.has(name)) return { argv: [...argv, '-g', `${file}:${line}`], terminal: false, label: name }
@@ -109,14 +121,25 @@ export function resolveOpenPath(request: IdeOpenRequest): { file: string; line: 
 }
 
 /** The command that opens `request` in `ide`. `builtin` has none: the host opens its own editor. */
-export function ideCommand(ide: Exclude<IdeId, 'builtin'>, request: IdeOpenRequest, env: Env = process.env, platform: NodeJS.Platform = process.platform): IdeCommand {
+export function ideCommand(
+  ide: Exclude<IdeId, 'builtin'>,
+  request: IdeOpenRequest,
+  env: Env = process.env,
+  platform: NodeJS.Platform = process.platform,
+): IdeCommand {
   const { file, line, column } = resolveOpenPath(request)
   if (ide === 'editor') return editorCommand(file, line, env)
-  const entry = IDE_CATALOG.find(candidate => candidate.id === ide)
+  const entry = IDE_CATALOG.find((candidate) => candidate.id === ide)
   if (!entry) throw new Error(`Unknown editor: ${ide}`)
   const executable = resolveEntry(entry, env, platform)
   if (!executable) throw new Error(`${entry.label} is not installed here — put its \`${entry.commands[0]}\` command on PATH`)
-  const isDirectory = (() => { try { return statSync(file).isDirectory() } catch { return false } })()
+  const isDirectory = (() => {
+    try {
+      return statSync(file).isDirectory()
+    } catch {
+      return false
+    }
+  })()
   if (isDirectory) return { argv: [executable, file], terminal: false, label: entry.label }
   const workspace = entry.lineStyle === 'goto-flag' ? workspaceFor(file) : null
   return { argv: [executable, ...(workspace ? [workspace] : []), ...lineArgs(entry.lineStyle, file, line, column)], terminal: false, label: entry.label }
@@ -128,9 +151,19 @@ export function launchDetached(command: IdeCommand): Promise<void> {
     let child
     try {
       child = spawn(command.argv[0]!, command.argv.slice(1), { detached: true, stdio: 'ignore', windowsHide: true })
-    } catch (error) { reject(error instanceof Error ? error : new Error(String(error))); return }
-    child.once('error', (error: NodeJS.ErrnoException) => reject(new Error(error.code === 'ENOENT' ? `${command.label}: \`${command.argv[0]}\` was not found` : `${command.label} did not start: ${error.message}`)))
-    child.once('spawn', () => { child.unref(); resolve() })
+    } catch (error) {
+      reject(error instanceof Error ? error : new Error(String(error)))
+      return
+    }
+    child.once('error', (error: NodeJS.ErrnoException) =>
+      reject(
+        new Error(error.code === 'ENOENT' ? `${command.label}: \`${command.argv[0]}\` was not found` : `${command.label} did not start: ${error.message}`),
+      ),
+    )
+    child.once('spawn', () => {
+      child.unref()
+      resolve()
+    })
   })
 }
 

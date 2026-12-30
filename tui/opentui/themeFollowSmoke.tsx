@@ -15,7 +15,7 @@ const cwd = mkdtempSync(path.join(tmpdir(), 'brumby-theme-follow-smoke-'))
 process.chdir(cwd)
 
 const bunTestSpecifier = 'bun:test'
-const { mock } = await import(bunTestSpecifier) as {
+const { mock } = (await import(bunTestSpecifier)) as {
   mock: { module(specifier: string, factory: () => unknown): void }
 }
 const detailClient = await import('./sessionDetailWorkerClient')
@@ -76,14 +76,20 @@ await terminalReports('ffff/ffff/ffff', '0000/0000/0000')
 expectTheme('dark', 'a dark terminal with no theme chosen')
 
 // The OS appearance flips: the terminal says so (?997) and answers the re-query.
-await act(async () => { setup.renderer.stdin.emit('data', Buffer.from('\x1b[?997;2n')) })
+await act(async () => {
+  setup.renderer.stdin.emit('data', Buffer.from('\x1b[?997;2n'))
+})
 await terminalReports('0000/0000/0000', 'ffff/ffff/ffff')
 expectTheme('light', 'the terminal turning light')
 
 // Picking a theme by name is a choice, and the terminal no longer overrides it.
-await act(async () => { setup.mockInput.pressKey('t') })
+await act(async () => {
+  setup.mockInput.pressKey('t')
+})
 await settle(300)
-await act(async () => { setup.mockInput.pressEnter() })
+await act(async () => {
+  setup.mockInput.pressEnter()
+})
 await settle(300)
 const chosen = JSON.parse(readFileSync(path.join(cwd, '.brumby-data', 'tui.json'), 'utf8')) as {
   theme?: string
@@ -91,7 +97,9 @@ const chosen = JSON.parse(readFileSync(path.join(cwd, '.brumby-data', 'tui.json'
 }
 if (chosen.themeFollowsTerminal !== false) fail(`choosing a theme left themeFollowsTerminal ${String(chosen.themeFollowsTerminal)}`)
 const afterChoice = paintedBackground()
-await act(async () => { setup.renderer.stdin.emit('data', Buffer.from('\x1b[?997;1n')) })
+await act(async () => {
+  setup.renderer.stdin.emit('data', Buffer.from('\x1b[?997;1n'))
+})
 await terminalReports('ffff/ffff/ffff', '0000/0000/0000')
 if (paintedBackground() !== afterChoice) fail('the terminal turning dark replaced a theme chosen by name')
 

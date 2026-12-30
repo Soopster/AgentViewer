@@ -51,17 +51,18 @@ export async function listLmstudioSessions(): Promise<LmstudioSessionRecord[]> {
     return []
   }
   const records = await Promise.all(
-    files.filter((f) => f.endsWith('.json')).map(async (file) => {
-      try {
-        const raw = await readFile(path.join(DATA_DIR, file), 'utf8')
-        return JSON.parse(raw) as LmstudioSessionRecord
-      } catch {
-        return null
-      }
-    }),
+    files
+      .filter((f) => f.endsWith('.json'))
+      .map(async (file) => {
+        try {
+          const raw = await readFile(path.join(DATA_DIR, file), 'utf8')
+          return JSON.parse(raw) as LmstudioSessionRecord
+        } catch {
+          return null
+        }
+      }),
   )
-  return records.filter((r): r is LmstudioSessionRecord => r !== null)
-    .sort((a, b) => Date.parse(b.lastModified) - Date.parse(a.lastModified))
+  return records.filter((r): r is LmstudioSessionRecord => r !== null).sort((a, b) => Date.parse(b.lastModified) - Date.parse(a.lastModified))
 }
 
 export async function getLmstudioSession(sessionId: string): Promise<LmstudioSessionRecord | null> {
@@ -134,7 +135,7 @@ export async function listLmstudioModels(): Promise<LmstudioModel[]> {
   if (!res.ok) {
     throw new Error(`LM Studio server error (${res.status}). Is LM Studio running with the local server enabled?`)
   }
-  const body = await res.json() as { data?: Array<{ id: string }> }
+  const body = (await res.json()) as { data?: Array<{ id: string }> }
   return (body.data ?? []).map((m) => ({ id: m.id }))
 }
 
@@ -151,10 +152,7 @@ export async function streamLmstudioChatCompletion(
   signal: AbortSignal,
   onDelta: (chunk: LmstudioChatDelta) => void,
 ): Promise<{ text: string; model?: string; usage?: { promptTokens?: number; completionTokens?: number } }> {
-  const messages = [
-    ...history.map((m) => ({ role: m.role, content: m.content })),
-    { role: 'user' as const, content: userText },
-  ]
+  const messages = [...history.map((m) => ({ role: m.role, content: m.content })), { role: 'user' as const, content: userText }]
   const res = await fetch(`${lmstudioBaseUrl()}/chat/completions`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },

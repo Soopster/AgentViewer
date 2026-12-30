@@ -21,19 +21,46 @@ async function refresh(): Promise<boolean | void> {
     const text = JSON.stringify(result)
     if (text === signature) return false
     signature = text
-    marks = new Map(result.map(mark => [`${mark.provider}:${mark.sessionId}`, mark.ids]))
+    marks = new Map(result.map((mark) => [`${mark.provider}:${mark.sessionId}`, mark.ids]))
     for (const listener of listeners) listener()
-  } catch { /* the last marks stay */ }
+  } catch {
+    /* the last marks stay */
+  }
 }
 function subscribe(listener: () => void) {
   listeners.add(listener)
   stop ??= startPoll(refresh, POLL_MS, { maxMs: 60_000 })
-  return () => { listeners.delete(listener); if (!listeners.size && stop) { stop(); stop = null } }
+  return () => {
+    listeners.delete(listener)
+    if (!listeners.size && stop) {
+      stop()
+      stop = null
+    }
+  }
 }
 
 export function SessionBeadMark({ session }: { session: Session }) {
   const key = `${session.provider ?? 'claude'}:${session.sessionId}`
-  const ids = useSyncExternalStore(subscribe, () => marks.get(key), () => undefined)
+  const ids = useSyncExternalStore(
+    subscribe,
+    () => marks.get(key),
+    () => undefined,
+  )
   if (!ids) return null
-  return <span title={`Open Beads issues: ${ids.join(', ')}`} style={{ fontFamily: "'IBM Plex Mono', monospace", fontSize: 10, color: '#38bdf8', border: '1px solid #38bdf855', borderRadius: 999, padding: '0 6px', flexShrink: 0 }}>{beadMarkText(ids)}</span>
+  return (
+    <span
+      title={`Open Beads issues: ${ids.join(', ')}`}
+      style={{
+        fontFamily: "'IBM Plex Mono', monospace",
+        fontSize: 10,
+        color: '#38bdf8',
+        border: '1px solid #38bdf855',
+        borderRadius: 999,
+        padding: '0 6px',
+        flexShrink: 0,
+      }}
+    >
+      {beadMarkText(ids)}
+    </span>
+  )
 }

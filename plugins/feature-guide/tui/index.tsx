@@ -20,7 +20,13 @@ function FeatureGuideSurface({ services, theme, accent, width, height, placement
       onKeyHandlerReady={registerKeys}
       onDetach={detach}
       onRunCommand={runCommand}
-      onCopy={clipboard ? (text) => { void clipboard.write(text) } : undefined}
+      onCopy={
+        clipboard
+          ? (text) => {
+              void clipboard.write(text)
+            }
+          : undefined
+      }
     />
   )
 }

@@ -106,8 +106,7 @@ export async function proxy(request: NextRequest) {
     // drive a session. What counts as driving is declared per route+method in
     // lib/routeScopes.ts — the HTTP method alone gets this wrong in both
     // directions (a POST that only reads, a GET that leaks the pairing token).
-    if (verdict.scope === 'read-only'
-      && requiredScopeFor(request.method, request.nextUrl.pathname) === 'write') {
+    if (verdict.scope === 'read-only' && requiredScopeFor(request.method, request.nextUrl.pathname) === 'write') {
       return NextResponse.json(
         { error: 'This device is paired read-only' },
         { status: 403, headers: isRemoteOrigin && origin ? corsHeaders(origin) : undefined },

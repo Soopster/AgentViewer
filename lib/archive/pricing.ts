@@ -20,7 +20,7 @@ export async function readCustomPricing(): Promise<CustomPricing> {
   }
 }
 
-const number = (value: unknown) => typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : undefined
+const number = (value: unknown) => (typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : undefined)
 
 /** An entry's price; a bare key also matches a provider-prefixed name, and one with `/` matches only exactly. */
 function priceOf(pricing: CustomPricing, model: string) {

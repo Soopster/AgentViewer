@@ -24,7 +24,10 @@ export function startPoll(task: () => unknown, everyMs: number, options: PollOpt
     clearTimeout(timer)
     if (stopped) return
     const wait = isHidden() ? hiddenMs : delay
-    if (wait !== undefined) timer = setTimeout(() => { void run() }, wait)
+    if (wait !== undefined)
+      timer = setTimeout(() => {
+        void run()
+      }, wait)
   }
   const run = async () => {
     if (stopped || running) return
@@ -68,8 +71,10 @@ export function sharedJson(url: string, maxAgeMs = 0): Promise<SharedJson> {
     read: fetchJson(url),
   }
   shared.set(url, entry)
-  const discard = () => { if (shared.get(url) === entry) shared.delete(url) }
-  void entry.read.then(result => {
+  const discard = () => {
+    if (shared.get(url) === entry) shared.delete(url)
+  }
+  void entry.read.then((result) => {
     // In-flight-only readers can release even large responses immediately.
     if (!result.ok || result.body === null || maxAgeMs <= 0) return discard()
     if (shared.get(url) !== entry) return
@@ -96,14 +101,18 @@ export function createSharedPoll<T>(read: () => Promise<T>, everyMs: number, opt
       listeners.add(listener)
       if (replay && latest !== undefined) listener(latest)
       const current = generation
-      stop ??= startPoll(async () => {
-        const value = await read()
-        if (current !== generation) return
-        const active = changed?.(value, latest)
-        latest = value
-        for (const notify of listeners) notify(value)
-        return active
-      }, everyMs, options)
+      stop ??= startPoll(
+        async () => {
+          const value = await read()
+          if (current !== generation) return
+          const active = changed?.(value, latest)
+          latest = value
+          for (const notify of listeners) notify(value)
+          return active
+        },
+        everyMs,
+        options,
+      )
       return () => {
         listeners.delete(listener)
         if (listeners.size) return
@@ -113,6 +122,8 @@ export function createSharedPoll<T>(read: () => Promise<T>, everyMs: number, opt
         latest = undefined
       }
     },
-    get idle() { return listeners.size === 0 },
+    get idle() {
+      return listeners.size === 0
+    },
   }
 }

@@ -23,8 +23,12 @@ const { default: OpenTuiApp } = await import('./App')
 
 const setup = await testRender(<OpenTuiApp />, { width: 180, height: 40, kittyKeyboard: true })
 const settle = async (ms = 700) => {
-  await act(async () => { await new Promise((resolve) => setTimeout(resolve, ms)) })
-  await act(async () => { await setup.flush() })
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, ms))
+  })
+  await act(async () => {
+    await setup.flush()
+  })
 }
 await settle(2500)
 
@@ -62,7 +66,9 @@ if (dock.height !== textarea.height + 2) {
 
 // With an enabled companion, its widget sits in the same status row and its
 // click is handled by the plugin command without requiring composer focus.
-await act(async () => { applyPluginSettings(withPluginEnabled(DEFAULT_PLUGIN_SETTINGS, 'tamagotchi', true)) })
+await act(async () => {
+  applyPluginSettings(withPluginEnabled(DEFAULT_PLUGIN_SETTINGS, 'tamagotchi', true))
+})
 // The plugin is loaded when it is turned on, so how long that takes is the machine's business.
 const findCompanion = () => setup.renderer.root.findDescendantById('plugin-widget-slot:composer-status')
 for (let wait = 0; wait < 60 && !findCompanion(); wait++) await settle(100)
@@ -72,20 +78,30 @@ assert(companion && companion.y === status.y, 'the companion shares the composer
 assert(companion.x + companion.width <= status.x + status.width)
 const baselineHints = drawn.slice(drawn.indexOf('⌃K commands'), status.x + status.width).trimEnd()
 assert(setup.captureCharFrame().split('\n')[status.y]?.includes(baselineHints), 'the widget preserves complete composer shortcuts')
-await act(async () => { await setup.mockMouse.click(companion.x + 4, companion.y) })
+await act(async () => {
+  await setup.mockMouse.click(companion.x + 4, companion.y)
+})
 for (let wait = 0; wait < 60 && !setup.captureCharFrame().includes('[Hatch]'); wait++) await settle(100)
 assert(setup.captureCharFrame().includes('[Hatch]'), 'clicking the composer widget opens Tamagotchi')
-act(() => { setup.mockInput.pressEscape() })
+act(() => {
+  setup.mockInput.pressEscape()
+})
 await settle(200)
-await act(async () => { applyPluginSettings(DEFAULT_PLUGIN_SETTINGS) })
+await act(async () => {
+  applyPluginSettings(DEFAULT_PLUGIN_SETTINGS)
+})
 await settle(200)
 
 // Fullscreen has no border to hide a mismatch: every cell of the draft rows
 // must be one colour, and the status band must meet both screen edges. The
 // dock used to be a different shade from the textarea, a stripe down each side.
-act(() => { setup.mockInput.pressTab() })
+act(() => {
+  setup.mockInput.pressTab()
+})
 await settle(300)
-act(() => { setup.mockInput.pressKey('Z', { shift: true }) })
+act(() => {
+  setup.mockInput.pressKey('Z', { shift: true })
+})
 await settle(500)
 {
   const fsDock = setup.renderer.root.findDescendantById('composer-dock') as unknown as Geometry | null
@@ -104,7 +120,9 @@ await settle(500)
   // Focused, the composer takes a ground of its own — there is no border to
   // light up in fullscreen — and stays one colour doing it.
   const unfocused = [...bgsOf(fsDock.y)][0]
-  act(() => { setup.mockInput.pressKey('c') })
+  act(() => {
+    setup.mockInput.pressKey('c')
+  })
   await settle(400)
   const focusedSpans = setup.captureSpans().lines
   const focusedBgs = new Set<string>()
@@ -116,18 +134,29 @@ await settle(500)
   }
   if (focusedBgs.size !== 1) throw new Error(`Focused fullscreen composer is painted in ${focusedBgs.size} colours: ${[...focusedBgs].join(' | ')}`)
   if ([...focusedBgs][0] === unfocused) throw new Error('A focused fullscreen composer has the same background as an unfocused one')
-  act(() => { setup.mockInput.pressEscape() })
+  act(() => {
+    setup.mockInput.pressEscape()
+  })
   await settle(300)
 }
-act(() => { setup.mockInput.pressKey('Z', { shift: true }) })
+act(() => {
+  setup.mockInput.pressKey('Z', { shift: true })
+})
 await settle(500)
 
 // Chat view docks its own composer inside the reader's frame, with its own
 // border and its own status row — the same rule, a separate implementation.
-act(() => { setup.mockInput.pressKey('v') })
+act(() => {
+  setup.mockInput.pressKey('v')
+})
 await settle(400)
-for (let index = 0; index < 5; index += 1) act(() => { setup.mockInput.pressArrow('down') })
-act(() => { setup.mockInput.pressEnter() })
+for (let index = 0; index < 5; index += 1)
+  act(() => {
+    setup.mockInput.pressArrow('down')
+  })
+act(() => {
+  setup.mockInput.pressEnter()
+})
 await settle(1500)
 
 const chatDock = setup.renderer.root.findDescendantById('composer-dock') as unknown as Geometry | null
@@ -193,30 +222,42 @@ if (/ {4}/.test(gap)) {
   throw new Error(`Blank panel background is painted over the border between the halves:\n${gapRow}`)
 }
 
-act(() => { setup.mockInput.pressKey('c') })
+act(() => {
+  setup.mockInput.pressKey('c')
+})
 await settle(900)
 const focusedEnd = hintEndOf('newline')
 if (focusedEnd > statusRight) {
   throw new Error(`Focused hint runs past the border run's end ${statusRight} (ends ${focusedEnd})`)
 }
 
-await act(async () => { applyPluginSettings(withPluginEnabled(DEFAULT_PLUGIN_SETTINGS, 'tamagotchi', true)) })
+await act(async () => {
+  applyPluginSettings(withPluginEnabled(DEFAULT_PLUGIN_SETTINGS, 'tamagotchi', true))
+})
 await settle(350)
 const chatWidget = setup.renderer.root.findDescendantById('plugin-widget-slot:composer-status')
 assert(chatWidget && chatWidget.y === chatStatus.y, 'the embedded composer also reserves a widget slot')
 assert(setup.captureCharFrame().split('\n')[chatStatus.y]?.includes('newline'))
-act(() => { setup.mockInput.pressKey('o', { ctrl: true }) })
+act(() => {
+  setup.mockInput.pressKey('o', { ctrl: true })
+})
 await settle(350)
 assert(setup.renderer.root.findDescendantById('composer-backdrop:0'), 'the composer window opened')
 const floatingWidget = setup.renderer.root.findDescendantById('plugin-widget-slot:composer-status')
 assert(floatingWidget, 'the composer window reserves its own widget slot')
-await act(async () => { await setup.mockMouse.click(floatingWidget.x + 4, floatingWidget.y) })
+await act(async () => {
+  await setup.mockMouse.click(floatingWidget.x + 4, floatingWidget.y)
+})
 await settle(300)
 assert(setup.captureCharFrame().includes('[Hatch]'), 'the companion opens above the composer window')
 assert(!setup.renderer.root.findDescendantById('composer-backdrop:0'), 'the composer window dismisses before the companion opens')
-await act(async () => { applyPluginSettings(DEFAULT_PLUGIN_SETTINGS) })
+await act(async () => {
+  applyPluginSettings(DEFAULT_PLUGIN_SETTINGS)
+})
 
-act(() => { setup.renderer.destroy() })
+act(() => {
+  setup.renderer.destroy()
+})
 
 type AnimationCase = 'pulse' | 'flash' | 'flash-waiting' | 'steady' | 'status-text' | 'waiting' | 'hidden' | 'settled'
 let setCase: React.Dispatch<React.SetStateAction<AnimationCase>>
@@ -226,9 +267,15 @@ function AnimationFixture() {
   setCase = setMode
   return (
     <WindowVisibleContext value={mode !== 'hidden'}>
-      {mode === 'settled' ? <text>Settled</text> : (
+      {mode === 'settled' ? (
+        <text>Settled</text>
+      ) : (
         <ComposerWaitingStatus
-          startedAt={startedAt} theme={DARK_THEME} seed="test" suffix="12 tokens" width={58}
+          startedAt={startedAt}
+          theme={DARK_THEME}
+          seed="test"
+          suffix="12 tokens"
+          width={58}
           animation={mode === 'flash-waiting' ? 'flash' : mode === 'waiting' || mode === 'hidden' ? 'pulse' : mode}
           message={mode === 'waiting' || mode === 'flash-waiting' ? 'Waiting for your approval' : null}
         />
@@ -238,13 +285,22 @@ function AnimationFixture() {
 }
 const animationTest = await testRender(<AnimationFixture />, { width: 60, height: 6 })
 const waitForFrame = async (ms: number) => {
-  await act(async () => { await new Promise(resolve => setTimeout(resolve, ms)) })
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, ms))
+  })
   await animationTest.flush()
 }
-const statusColor = (glyph = '●') => animationTest.captureSpans().lines[0]?.spans.find(span => span.text.includes(glyph))?.fg.toInts().join(',')
+const statusColor = (glyph = '●') =>
+  animationTest
+    .captureSpans()
+    .lines[0]?.spans.find((span) => span.text.includes(glyph))
+    ?.fg.toInts()
+    .join(',')
 const statusRow = () => animationTest.captureCharFrame().split('\n')[0]
 const show = async (mode: Parameters<typeof setCase>[0]) => {
-  await act(async () => { setCase(mode) })
+  await act(async () => {
+    setCase(mode)
+  })
   await animationTest.flush()
 }
 await waitForFrame(20)
@@ -290,15 +346,17 @@ for (const mode of ['steady', 'status-text', 'flash'] as const) {
   await show(mode)
   const column = statusRow().search(/\d+s/)
   const { frames, runs } = await watchCells(animationTest, 2300)
-  const seconds = runs.filter(run => run.x === column && run.y === 0)
-  assert.ok(seconds.length >= 2 && seconds.every(run => /^\d+s$/.test(run.text)), `${mode}: ${JSON.stringify(runs)}`)
+  const seconds = runs.filter((run) => run.x === column && run.y === 0)
+  assert.ok(seconds.length >= 2 && seconds.every((run) => /^\d+s$/.test(run.text)), `${mode}: ${JSON.stringify(runs)}`)
   assert.ok(frames <= 1, `${mode}: only a longer time draws a frame, not ${frames}`)
 }
 await show('settled')
 await waitForFrame(410)
 assert.match(statusRow(), /Settled/)
 assert.equal(statusColor('✦'), undefined)
-act(() => { animationTest.renderer.destroy() })
+act(() => {
+  animationTest.renderer.destroy()
+})
 
 console.log('composerStatusRowSmoke: ok')
 process.exit(0)

@@ -36,11 +36,7 @@ export function CodeThemeProvider({ children }: { children: React.ReactNode }) {
 
   const value = useMemo(() => ({ themeId, setTheme }), [setTheme, themeId])
 
-  return (
-    <CodeThemeContext.Provider value={value}>
-      {children}
-    </CodeThemeContext.Provider>
-  )
+  return <CodeThemeContext.Provider value={value}>{children}</CodeThemeContext.Provider>
 }
 
 export function useCodeTheme() {

@@ -98,10 +98,10 @@ for (const seedDocument of SEED_DOCUMENTS) {
     editCount += 1
     if (server !== editor) {
       throw new Error(
-        `A server rebuilding from incremental changes diverged from the editor after edit ${editCount}.\n`
-        + `  before: ${JSON.stringify(previous.slice(0, 120))}\n`
-        + `  editor: ${JSON.stringify(editor.slice(0, 120))}\n`
-        + `  server: ${JSON.stringify(server.slice(0, 120))}`,
+        `A server rebuilding from incremental changes diverged from the editor after edit ${editCount}.\n` +
+          `  before: ${JSON.stringify(previous.slice(0, 120))}\n` +
+          `  editor: ${JSON.stringify(editor.slice(0, 120))}\n` +
+          `  server: ${JSON.stringify(server.slice(0, 120))}`,
       )
     }
   }
@@ -191,11 +191,9 @@ process.stdin.on('data', (chunk) => {
   const original = 'const alpha = 1\nconst bravo = 2\nconst charlie = 3\n'
   await writeFile(sourcePath, original, 'utf8')
 
-  const client = new EditorLspClient(cwd, 'typescript', sourcePath, [
-    { command: process.execPath, args: [serverPath], name: 'fake-incremental' },
-  ])
+  const client = new EditorLspClient(cwd, 'typescript', sourcePath, [{ command: process.execPath, args: [serverPath], name: 'fake-incremental' }])
   try {
-    if (!await client.start(original)) throw new Error('Fake incremental server did not start')
+    if (!(await client.start(original))) throw new Error('Fake incremental server did not start')
 
     // A sequence a person would actually produce: type mid-file, delete, paste
     // across lines, and edit next to an astral character.
@@ -220,12 +218,12 @@ process.stdin.on('data', (chunk) => {
     }
     if (documentLabel !== document) {
       throw new Error(
-        'The server\'s document diverged from the editor\'s over a real edit sequence.\n'
-        + `  editor: ${JSON.stringify(document)}\n`
-        + `  server: ${JSON.stringify(documentLabel)}`,
+        "The server's document diverged from the editor's over a real edit sequence.\n" +
+          `  editor: ${JSON.stringify(document)}\n` +
+          `  server: ${JSON.stringify(documentLabel)}`,
       )
     }
-    console.log('A server advertising incremental sync receives ranges, and rebuilds the editor\'s exact document.')
+    console.log("A server advertising incremental sync receives ranges, and rebuilds the editor's exact document.")
   } finally {
     client.stop()
   }
@@ -233,11 +231,9 @@ process.stdin.on('data', (chunk) => {
   // A server that asks for full documents must still get them.
   const fullServerPath = join(cwd, 'full-lsp.mjs')
   await writeFile(fullServerPath, serverSource.replace('change: 2', 'change: 1'), 'utf8')
-  const fullClient = new EditorLspClient(cwd, 'typescript', sourcePath, [
-    { command: process.execPath, args: [fullServerPath], name: 'fake-full' },
-  ])
+  const fullClient = new EditorLspClient(cwd, 'typescript', sourcePath, [{ command: process.execPath, args: [fullServerPath], name: 'fake-full' }])
   try {
-    if (!await fullClient.start(original)) throw new Error('Fake full-sync server did not start')
+    if (!(await fullClient.start(original))) throw new Error('Fake full-sync server did not start')
     const updated = original.replace('bravo = 2', 'bravo = 99')
     fullClient.change(updated)
     const completions = await fullClient.completion({ line: 0, character: 0 })

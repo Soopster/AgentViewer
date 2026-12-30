@@ -14,17 +14,12 @@ export type FleetEntriesContext = {
   sessionsByKeyRef: React.RefObject<Map<string, Session>>
   waitingSessions: WaitingSession[]
   brumbyAttentionNotes: BrumbyAttentionNote[]
-  attentionDone: { key: string; sessionId: string; provider: AgentProvider; sessionKey: string; title: string; createdAt: number; }[]
+  attentionDone: { key: string; sessionId: string; provider: AgentProvider; sessionKey: string; title: string; createdAt: number }[]
 }
 
 export function runFleetEntries(ctx: FleetEntriesContext) {
-  const {
-    attentionItems, runningSessions, sessionsByKeyRef, waitingSessions, brumbyAttentionNotes,
-    attentionDone,
-  } = ctx
-  const needsInputKeys = new Set(
-    attentionItems.filter(attentionItemNeedsInput).map((item) => item.sessionKey),
-  )
+  const { attentionItems, runningSessions, sessionsByKeyRef, waitingSessions, brumbyAttentionNotes, attentionDone } = ctx
+  const needsInputKeys = new Set(attentionItems.filter(attentionItemNeedsInput).map((item) => item.sessionKey))
   const entries: Array<{
     key: string
     sessionId: string
@@ -39,7 +34,7 @@ export function runFleetEntries(ctx: FleetEntriesContext) {
       sessionId: ref.sessionId,
       provider: ref.provider,
       title: session ? formatSessionTitle(session) : ref.sessionId.slice(-8),
-      status: needsInputKeys.has(key) ? 'needs-input' as const : 'running' as const,
+      status: needsInputKeys.has(key) ? ('needs-input' as const) : ('running' as const),
     }
   })
   const liveKeys = new Set(entries.map((entry) => entry.key))
@@ -84,5 +79,5 @@ export function runFleetEntries(ctx: FleetEntriesContext) {
     const rank = (status: string) => (status === 'needs-input' ? 0 : status === 'running' ? 1 : status === 'waiting' ? 2 : 3)
     return rank(a.status) - rank(b.status)
   })
-// eslint-disable-next-line react-hooks/exhaustive-deps
+  // eslint-disable-next-line react-hooks/exhaustive-deps
 }

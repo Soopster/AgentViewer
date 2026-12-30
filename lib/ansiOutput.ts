@@ -45,7 +45,7 @@ export function loadAnsiHighlighter(): Promise<boolean> {
   loading ??= Promise.all([import('@pierre/highlights'), import('@pierre/highlights/themes')])
     .then(([api, themes]) => (runtime = { api, light: themes.pierreLight, dark: themes.pierreDark }))
     .catch(() => null)
-  return loading.then(loaded => loaded != null)
+  return loading.then((loaded) => loaded != null)
 }
 
 /** True once `ansiRuns` can answer synchronously. */
@@ -60,7 +60,7 @@ export function ansiRuns(text: string, appearance: AnsiAppearance): AnsiRun[][] 
   try {
     const theme = appearance === 'light' ? runtime.light : appearance === 'dark' ? runtime.dark : SEMANTIC_THEME
     const result = runtime.api.codeToTokens(text, { lang: 'ansi', theme })
-    return result.tokens.map(line => line.map(token => toRun(token, result.fg)))
+    return result.tokens.map((line) => line.map((token) => toRun(token, result.fg)))
   } catch {
     return null
   }

@@ -40,8 +40,8 @@ export function attachTuiAnsiRuns(lines: TuiTranscriptCardLine[], blocks: readon
     const styled = ansiRuns(text, 'semantic')
     if (!styled) return
     for (const runs of styled) {
-      if (!runs.some(run => run.color || run.background || run.bold || run.italic || run.underline || run.strike)) continue
-      const key = sanitizeLine(runs.map(run => run.text).join('')).trimEnd()
+      if (!runs.some((run) => run.color || run.background || run.bold || run.italic || run.underline || run.strike)) continue
+      const key = sanitizeLine(runs.map((run) => run.text).join('')).trimEnd()
       if (key && !byText.has(key)) byText.set(key, runs)
     }
   }

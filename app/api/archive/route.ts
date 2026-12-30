@@ -8,7 +8,11 @@ import { isAgentProvider } from '@/lib/provider'
 export const maxDuration = 300
 
 // Its progress and its failure are in the next report.
-const scan = (full: boolean) => { void pluginService('archive').scan(full).catch(() => {}) }
+const scan = (full: boolean) => {
+  void pluginService('archive')
+    .scan(full)
+    .catch(() => {})
+}
 
 // The session archive: reports, rescans and session export. POST only, so the
 // route needs write scope: transcripts, secret findings and gists are not for a
@@ -19,7 +23,7 @@ export async function POST(request: Request) {
     if (body.action === 'read' || body.action === 'insight') {
       const query = (body.request ?? {}) as ArchiveRequest
       if (!REPORT_VIEWS[query.report]) return NextResponse.json({ error: 'Unknown report' }, { status: 400 })
-      const text = (value: unknown) => typeof value === 'string' ? value : null
+      const text = (value: unknown) => (typeof value === 'string' ? value : null)
       const session = query.session && isAgentProvider(query.session.provider) && typeof query.session.sessionId === 'string' ? query.session : null
       const request: ArchiveRequest = {
         report: query.report,

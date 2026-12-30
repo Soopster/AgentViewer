@@ -3,18 +3,7 @@ import type { WebComposerQueueDurability } from './webComposerQueue'
 import { liveTurnStatusText, type LiveTurnStatus } from './liveTurnStatus'
 
 export type ComposerRuntimePhase =
-  | 'preparing'
-  | 'ready'
-  | 'sending'
-  | 'streaming'
-  | 'retrying'
-  | 'compacting'
-  | 'reconciling'
-  | 'reattaching'
-  | 'interrupting'
-  | 'blocked'
-  | 'offline'
-  | 'error'
+  'preparing' | 'ready' | 'sending' | 'streaming' | 'retrying' | 'compacting' | 'reconciling' | 'reattaching' | 'interrupting' | 'blocked' | 'offline' | 'error'
 
 export type ComposerTransportState = 'unknown' | 'ready' | 'active' | 'blocked' | 'offline' | 'error'
 export type ComposerTranscriptState = 'idle' | 'live' | 'syncing' | 'cached' | 'error'
@@ -161,9 +150,7 @@ export function deriveComposerRuntimeState(input: ComposerRuntimeInput): Compose
       }
     }
     if (input.hasLiveOutput || input.activeToolCount > 0) {
-      const activity = input.activeToolCount > 0
-        ? ` The agent is using ${input.activeToolCount} tool${input.activeToolCount === 1 ? '' : 's'}.`
-        : ''
+      const activity = input.activeToolCount > 0 ? ` The agent is using ${input.activeToolCount} tool${input.activeToolCount === 1 ? '' : 's'}.` : ''
       return {
         phase: 'streaming',
         transport: 'active',
@@ -212,9 +199,10 @@ export function deriveComposerRuntimeState(input: ComposerRuntimeInput): Compose
     transcript: 'idle',
     queue,
     label: 'Ready',
-    detail: input.queuedCount > 0
-      ? `${input.queuedCount} follow-up${input.queuedCount === 1 ? ' is' : 's are'} saved and ready to send in order.`
-      : 'The runtime is ready for a message.',
+    detail:
+      input.queuedCount > 0
+        ? `${input.queuedCount} follow-up${input.queuedCount === 1 ? ' is' : 's are'} saved and ready to send in order.`
+        : 'The runtime is ready for a message.',
     tone: 'neutral',
   }
 }

@@ -47,8 +47,13 @@ function actorKey(actor: FenceActor): string {
 
 /** One hold per session, file and set of defending edits: the same reason is never shown twice. */
 function warningKey(actor: FenceActor, file: string, fences: Fence[]): string {
-  const owners = fences.map(fence => fence.owner.id).sort((a, b) => a - b).join(',')
-  return createHash('sha1').update(`${actorKey(actor)}\0${file}\0${owners}`).digest('hex')
+  const owners = fences
+    .map((fence) => fence.owner.id)
+    .sort((a, b) => a - b)
+    .join(',')
+  return createHash('sha1')
+    .update(`${actorKey(actor)}\0${file}\0${owners}`)
+    .digest('hex')
 }
 
 /** Whether this session was shown any reason for this file: the revert check names a different edit set. */
@@ -102,9 +107,15 @@ export function codexApprovalAsFileChange(toolName: string, input: Record<string
     if (!raw || typeof raw !== 'object') continue
     const change = raw as Record<string, unknown>
     const inner = (change.update ?? change.add ?? change) as Record<string, unknown>
-    const diff = typeof inner.unified_diff === 'string' ? inner.unified_diff
-      : typeof inner.content === 'string' ? inner.content.split('\n').map(line => `+${line}`).join('\n')
-        : null
+    const diff =
+      typeof inner.unified_diff === 'string'
+        ? inner.unified_diff
+        : typeof inner.content === 'string'
+          ? inner.content
+              .split('\n')
+              .map((line) => `+${line}`)
+              .join('\n')
+          : null
     if (diff) changes.push({ path: filePath, diff })
   }
   return changes.length ? ['FileChange', { changes }] : [toolName, input]
@@ -164,13 +175,9 @@ export type RevertReport = { filePath: string; title: string; detail: string }
  * Each assistant message is judged once per process, so a turn observed twice
  * reports once.
  */
-export async function findTurnReverts(input: {
-  actor: FenceActor
-  messages: SessionMessage[]
-  now?: number
-}): Promise<RevertReport[]> {
+export async function findTurnReverts(input: { actor: FenceActor; messages: SessionMessage[]; now?: number }): Promise<RevertReport[]> {
   const now = input.now ?? Date.now()
-  const fresh = lastTurnMessages(input.messages).filter(message => {
+  const fresh = lastTurnMessages(input.messages).filter((message) => {
     if (message.type !== 'assistant' || !message.uuid) return false
     const key = `${actorKey(input.actor)}\0${message.uuid}`
     if (memory().settled.has(key)) return false

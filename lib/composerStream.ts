@@ -2,7 +2,7 @@ import { isOpenCodeAssistantStreamEnvelope } from './opencodeStreamEvents'
 
 export type SseFrame = { event: string; data: string }
 
-export function extractSseFrames(buffer: string): { frames: SseFrame[]; remaining: string}  {
+export function extractSseFrames(buffer: string): { frames: SseFrame[]; remaining: string } {
   const normalized = buffer.replace(/\r\n/g, '\n')
   const frames: SseFrame[] = []
   let cursor = 0
@@ -72,9 +72,7 @@ export function extractTextContent(content: unknown): string {
     .flatMap((block) => {
       if (!block || typeof block !== 'object') return []
       const record = block as Record<string, unknown>
-      return record.type === 'text' && typeof record.text === 'string'
-        ? [record.text]
-        : []
+      return record.type === 'text' && typeof record.text === 'string' ? [record.text] : []
     })
     .join('\n\n')
     .trim()
@@ -96,9 +94,7 @@ export function extractStreamingAssistantText(payload: unknown): string | null {
   }
 
   if (record.type === 'codex_realtime_transcript') {
-    return record.role === 'assistant' && typeof record.text === 'string'
-      ? record.text
-      : null
+    return record.role === 'assistant' && typeof record.text === 'string' ? record.text : null
   }
 
   if (record.type === 'codex_realtime_item_added') {
@@ -132,9 +128,7 @@ export function extractStreamingAssistantText(payload: unknown): string | null {
     const delta = eventRecord.delta
     if (!delta || typeof delta !== 'object') return null
     const deltaRecord = delta as Record<string, unknown>
-    return deltaRecord.type === 'text_delta' && typeof deltaRecord.text === 'string'
-      ? deltaRecord.text
-      : null
+    return deltaRecord.type === 'text_delta' && typeof deltaRecord.text === 'string' ? deltaRecord.text : null
   }
 
   if (record.type === 'lmstudio_delta' || record.type === 'mod_delta') {
@@ -151,9 +145,7 @@ export function extractStreamingAssistantText(payload: unknown): string | null {
     const propertiesRecord = properties as Record<string, unknown>
     if (eventRecord.type === 'message.part.delta') {
       const field = typeof propertiesRecord.field === 'string' ? propertiesRecord.field : ''
-      return field === 'text' && typeof propertiesRecord.delta === 'string'
-        ? propertiesRecord.delta
-        : null
+      return field === 'text' && typeof propertiesRecord.delta === 'string' ? propertiesRecord.delta : null
     }
 
     if (eventRecord.type !== 'message.part.updated') return null
@@ -162,9 +154,7 @@ export function extractStreamingAssistantText(payload: unknown): string | null {
     if (!part || typeof part !== 'object') return null
     const partRecord = part as Record<string, unknown>
 
-    return partRecord.type === 'text' && typeof partRecord.text === 'string'
-      ? partRecord.text
-      : null
+    return partRecord.type === 'text' && typeof partRecord.text === 'string' ? partRecord.text : null
   }
 
   if (record.type === 'copilot_event') {
@@ -203,14 +193,11 @@ export function extractStreamingAssistantText(payload: unknown): string | null {
         return updateRecord.delta
       }
 
-      if ((updateRecord.type === 'done' || updateRecord.type === 'error')) {
-        const finalMessage = updateRecord.type === 'done'
-          ? updateRecord.message
-          : updateRecord.error
+      if (updateRecord.type === 'done' || updateRecord.type === 'error') {
+        const finalMessage = updateRecord.type === 'done' ? updateRecord.message : updateRecord.error
         if (!finalMessage || typeof finalMessage !== 'object') return null
         const finalRecord = finalMessage as Record<string, unknown>
-        return extractTextContent(finalRecord.content)
-          || (typeof finalRecord.errorMessage === 'string' ? finalRecord.errorMessage : null)
+        return extractTextContent(finalRecord.content) || (typeof finalRecord.errorMessage === 'string' ? finalRecord.errorMessage : null)
       }
     }
 
@@ -219,8 +206,7 @@ export function extractStreamingAssistantText(payload: unknown): string | null {
       if (!message || typeof message !== 'object') return null
       const messageRecord = message as Record<string, unknown>
       return messageRecord.role === 'assistant'
-        ? extractTextContent(messageRecord.content)
-        || (typeof messageRecord.errorMessage === 'string' ? messageRecord.errorMessage : null)
+        ? extractTextContent(messageRecord.content) || (typeof messageRecord.errorMessage === 'string' ? messageRecord.errorMessage : null)
         : null
     }
 
@@ -245,8 +231,7 @@ export function extractStreamingReasoningText(payload: unknown): string | null {
   if (!payload || typeof payload !== 'object') return null
   const record = payload as Record<string, unknown>
 
-  if ((record.type === 'codex_reasoning_delta' || record.type === 'codex_reasoning_summary_delta')
-    && typeof record.delta === 'string') {
+  if ((record.type === 'codex_reasoning_delta' || record.type === 'codex_reasoning_summary_delta') && typeof record.delta === 'string') {
     return record.delta
   }
 
@@ -259,9 +244,7 @@ export function extractStreamingReasoningText(payload: unknown): string | null {
     const delta = eventRecord.delta
     if (!delta || typeof delta !== 'object') return null
     const deltaRecord = delta as Record<string, unknown>
-    return deltaRecord.type === 'thinking_delta' && typeof deltaRecord.thinking === 'string'
-      ? deltaRecord.thinking
-      : null
+    return deltaRecord.type === 'thinking_delta' && typeof deltaRecord.thinking === 'string' ? deltaRecord.thinking : null
   }
 
   if (record.type === 'pi_event') {
@@ -272,9 +255,7 @@ export function extractStreamingReasoningText(payload: unknown): string | null {
     const assistantMessageEvent = eventRecord.assistantMessageEvent
     if (!assistantMessageEvent || typeof assistantMessageEvent !== 'object') return null
     const updateRecord = assistantMessageEvent as Record<string, unknown>
-    return updateRecord.type === 'thinking_delta' && typeof updateRecord.delta === 'string'
-      ? updateRecord.delta
-      : null
+    return updateRecord.type === 'thinking_delta' && typeof updateRecord.delta === 'string' ? updateRecord.delta : null
   }
 
   if (record.type === 'opencode_event') {
@@ -287,9 +268,7 @@ export function extractStreamingReasoningText(payload: unknown): string | null {
     if (!properties || typeof properties !== 'object') return null
     const propertiesRecord = properties as Record<string, unknown>
     const field = typeof propertiesRecord.field === 'string' ? propertiesRecord.field : ''
-    return field === 'reasoning' && typeof propertiesRecord.delta === 'string'
-      ? propertiesRecord.delta
-      : null
+    return field === 'reasoning' && typeof propertiesRecord.delta === 'string' ? propertiesRecord.delta : null
   }
 
   if (record.type === 'copilot_event') {
@@ -300,11 +279,7 @@ export function extractStreamingReasoningText(payload: unknown): string | null {
     const data = eventRecord.data
     if (!data || typeof data !== 'object') return null
     const dataRecord = data as Record<string, unknown>
-    return typeof dataRecord.deltaContent === 'string'
-      ? dataRecord.deltaContent
-      : typeof dataRecord.delta === 'string'
-        ? dataRecord.delta
-        : null
+    return typeof dataRecord.deltaContent === 'string' ? dataRecord.deltaContent : typeof dataRecord.delta === 'string' ? dataRecord.delta : null
   }
 
   return null
@@ -318,9 +293,8 @@ export function shouldReplaceLiveAssistantText(payload: unknown): boolean {
   if (record.type === 'codex_realtime_item_added') return true
   if (record.type === 'codex_item_completed') {
     const item = record.item
-    return !!item && typeof item === 'object' && (
-      (item as Record<string, unknown>).type === 'agentMessage'
-      || (item as Record<string, unknown>).type === 'plan'
+    return (
+      !!item && typeof item === 'object' && ((item as Record<string, unknown>).type === 'agentMessage' || (item as Record<string, unknown>).type === 'plan')
     )
   }
   if (record.type === 'opencode_event') {

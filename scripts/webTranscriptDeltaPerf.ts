@@ -6,8 +6,15 @@ import type { Session, SessionMessage } from '../lib/types'
 
 const session: Session = { sessionId: 's', provider: 'codex', providerInstanceId: 'work' }
 function row(i: number, text = 'output '.repeat(600)): SessionMessage {
-  return { type: 'assistant', uuid: String(i), session_id: 's', provider: 'codex', providerInstanceId: 'work',
-    parent_tool_use_id: null, message: { role: 'assistant', content: text } }
+  return {
+    type: 'assistant',
+    uuid: String(i),
+    session_id: 's',
+    provider: 'codex',
+    providerInstanceId: 'work',
+    parent_tool_use_id: null,
+    message: { role: 'assistant', content: text },
+  }
 }
 const messages = Array.from({ length: 3000 }, (_, i) => row(i))
 const previous = { ...emptySessionTranscript(), messages, count: messages.length }
@@ -27,8 +34,10 @@ assert.equal(delta(2981, appended.slice(1)), 20, 'no redundant frame after curso
 const edited = appended.slice(1)
 edited[5] = row(2986, 'corrected')
 assert.equal(delta(2981, edited), 5)
-assert.deepEqual(applySessionTranscriptWindow(next, { offset: 2986, messages: edited.slice(5) }, session),
-  applySessionTranscriptWindow(next, { offset: 2981, messages: edited }, session))
+assert.deepEqual(
+  applySessionTranscriptWindow(next, { offset: 2986, messages: edited.slice(5) }, session),
+  applySessionTranscriptWindow(next, { offset: 2981, messages: edited }, session),
+)
 assert.equal(delta(2981, edited, true), 0)
 assert.equal(delta(2981, edited.slice(0, 10)), 0)
 assert.equal(delta(50, edited), 0)
@@ -45,9 +54,12 @@ function medianUs(run: () => unknown) {
 }
 for (const payload of [full, compact]) {
   const text = JSON.stringify(payload)
-  console.log({ rows: payload.messages.length, bytes: Buffer.byteLength(text),
+  console.log({
+    rows: payload.messages.length,
+    bytes: Buffer.byteLength(text),
     stringifyUs: medianUs(() => JSON.stringify(payload)),
-    parseAndApplyUs: medianUs(() => applySessionTranscriptWindow(previous, JSON.parse(text), session)) })
+    parseAndApplyUs: medianUs(() => applySessionTranscriptWindow(previous, JSON.parse(text), session)),
+  })
 }
 
 const baseline = buildPendingMessageBaseline(messages, 's')

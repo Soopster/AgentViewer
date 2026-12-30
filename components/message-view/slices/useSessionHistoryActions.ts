@@ -12,9 +12,23 @@ export function useSessionHistoryActions() {
   const [forking, setForking] = useState(false)
   const [forkingMessageId, setForkingMessageId] = useState<string | null>(null)
   return {
-    rewindTargetId, setRewindTargetId, rollbackTurns, setRollbackTurns, resumeFromMessageId,
-    setResumeFromMessageId, previewingRewind, setPreviewingRewind, applyingRewind, setApplyingRewind,
-    rewindPreview, setRewindPreview, rollbackPreview, setRollbackPreview, forking, setForking,
-    forkingMessageId, setForkingMessageId,
+    rewindTargetId,
+    setRewindTargetId,
+    rollbackTurns,
+    setRollbackTurns,
+    resumeFromMessageId,
+    setResumeFromMessageId,
+    previewingRewind,
+    setPreviewingRewind,
+    applyingRewind,
+    setApplyingRewind,
+    rewindPreview,
+    setRewindPreview,
+    rollbackPreview,
+    setRollbackPreview,
+    forking,
+    setForking,
+    forkingMessageId,
+    setForkingMessageId,
   }
 }

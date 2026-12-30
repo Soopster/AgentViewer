@@ -1,7 +1,15 @@
 /** @jsxImportSource @opentui/react */
 // Keeping the reader's place: loading, cursor, search, bookmarks and what is saved of it.
 import { useEffect, useLayoutEffect } from 'react'
-import { runSessionDetailLoadEffect, runOverlaySettleEffect, runDetailRefreshIntervalEffect, runTranscriptCursorEffect, runExpansionResetEffect, runTranscriptScrollSyncEffect, runOptionsEffect } from '../effects/session'
+import {
+  runSessionDetailLoadEffect,
+  runOverlaySettleEffect,
+  runDetailRefreshIntervalEffect,
+  runTranscriptCursorEffect,
+  runExpansionResetEffect,
+  runTranscriptScrollSyncEffect,
+  runOptionsEffect,
+} from '../effects/session'
 import { noteTuiNavLatency } from '../../metricsLogger'
 import { runDraftRestoreEffect, runComposerPreferredTargetEffect } from '../effects/composer'
 import { sessionKey } from '../sessionList'
@@ -37,7 +45,21 @@ import type { Later } from './later'
 
 export type ReaderPosition = ReturnType<typeof useReaderPosition>
 
-export function useReaderPosition({ props, shell, selection, interaction, lifecycle, attention, transcript, rail, composer, geometry, reader, sidebarRows, later }: {
+export function useReaderPosition({
+  props,
+  shell,
+  selection,
+  interaction,
+  lifecycle,
+  attention,
+  transcript,
+  rail,
+  composer,
+  geometry,
+  reader,
+  sidebarRows,
+  later,
+}: {
   props: WorkspaceProps
   shell: WorkspaceShell
   selection: SessionSelection
@@ -52,81 +74,207 @@ export function useReaderPosition({ props, shell, selection, interaction, lifecy
   sidebarRows: SidebarRows
   later: Later
 }) {
+  const { selectedSessionKey, composerPaneTargetKey } = props
   const {
-    selectedSessionKey, composerPaneTargetKey,
-  } = props
-  const {
-    workspaceId, readWorkspaceDraft, writeWorkspaceDraft, readWorkspaceDraftParts, writeWorkspaceDraftParts,
-    renderer, provider, density, pendingTranscriptDiffPrompt, setPendingTranscriptDiffPrompt, isScrollbackView,
-    isStreamView, viewSpec, scrollbackExpandedCell, setScrollbackExpanded, embeddedComposer, fullscreenMode,
-    splitPaneCount, setSplitPaneCount, splitPinnedKeys, setSplitPinnedKeys, watchedRosterRef, watchedCoordinator,
-    engineeringLayout, width, parkedWindowKeysRef, windowAreaRef, windowOverflowRef, splitChordPendingCell,
-    setSplitChordPending, setChordHelp, commandChordPendingCell, setCommandChordPending, splitFocusIndex,
-    setSplitFocusIndex, composerPreferredTargetKey, setComposerPreferredTargetKey, composerPreparingTargetKey,
+    workspaceId,
+    readWorkspaceDraft,
+    writeWorkspaceDraft,
+    readWorkspaceDraftParts,
+    writeWorkspaceDraftParts,
+    renderer,
+    provider,
+    density,
+    pendingTranscriptDiffPrompt,
+    setPendingTranscriptDiffPrompt,
+    isScrollbackView,
+    isStreamView,
+    viewSpec,
+    scrollbackExpandedCell,
+    setScrollbackExpanded,
+    embeddedComposer,
+    fullscreenMode,
+    splitPaneCount,
+    setSplitPaneCount,
+    splitPinnedKeys,
+    setSplitPinnedKeys,
+    watchedRosterRef,
+    watchedCoordinator,
+    engineeringLayout,
+    width,
+    parkedWindowKeysRef,
+    windowAreaRef,
+    windowOverflowRef,
+    splitChordPendingCell,
+    setSplitChordPending,
+    setChordHelp,
+    commandChordPendingCell,
+    setCommandChordPending,
+    splitFocusIndex,
+    setSplitFocusIndex,
+    composerPreferredTargetKey,
+    setComposerPreferredTargetKey,
+    composerPreparingTargetKey,
   } = shell
   const {
-    showSettled, pendingInboxEditsRef, sidebarView, setSidebarWidthPreference, taskPanelWidth, setTaskPanelWidth,
-    setTaskPanelExpanded, sessions, setSessions, showToolCalls, tabDisplay, setSelectedSessionKey,
-    browsedSessionOpenedRef, sessionDetail, setSessionDetail,
+    showSettled,
+    pendingInboxEditsRef,
+    sidebarView,
+    setSidebarWidthPreference,
+    taskPanelWidth,
+    setTaskPanelWidth,
+    setTaskPanelExpanded,
+    sessions,
+    setSessions,
+    showToolCalls,
+    tabDisplay,
+    setSelectedSessionKey,
+    browsedSessionOpenedRef,
+    sessionDetail,
+    setSessionDetail,
   } = selection
   const {
-    loadingSessions, setLoadingDetail, setError, newSessionModalOpen, setPluginOverlay, worktreeModalOpen,
-    setCheckpointFocusPrompt, taskPanelOpen, setSearchMode, setSearchQuery, searchMatchIndexCell,
-    setSearchMatchIndex, cursorRuntime, readTranscriptCursorKey, setTranscriptCursorKey, expandedCardKeys,
-    setExpandedCardKeys, collapsedCardKeys, setCollapsedCardKeys, setBookmarkKeys, pendingBookmarkCursorRef,
-    followTail, setFollowTail, setPendingNewCount, setUnreadBoundaryKey, setResumeMarkerKey, bootstrapped,
-    restoredReaderStateRef, composerActive, setComposerDraft, composerDraftStorageKeyRef, setComposerLiveTodos,
-    setComposerMentionAttachments, composerPromptParts, setComposerPromptParts, composerPromptPartsRef,
-    composerQueueDurableCell, steeredSendNoticeCell, openTabSessions, setOpenTabSessions, sidebarScrollRef,
-    setMeasuredWindowAreaHeight, tabReaderPositionsRef, tabSelectRef, syncingTabSelectionRef, providerSwitchRef,
-    readerStateWriteTimeoutRef, readerStatePersistSignatureRef, expandedKeysRevisionRef, collapsedKeysRevisionRef,
-    previousTranscriptRef, loader, sessionDetailCacheRef, composerTextareaRef, liveTranscriptBaselineRef,
-    awaitingPersistedTurnRef, foregroundLoadInFlightRef, pendingForegroundLoadRef, navSelectStartRef,
-    navPaintedKeyRef, navDetailSetAtRef, sessionDetailMtimeRef, selectedSessionKeyRef, densityRef, showToolCallsRef,
-    composerActiveRef, composerDraftRef, searchModeRef, sessionSearchModeRef,
+    loadingSessions,
+    setLoadingDetail,
+    setError,
+    newSessionModalOpen,
+    setPluginOverlay,
+    worktreeModalOpen,
+    setCheckpointFocusPrompt,
+    taskPanelOpen,
+    setSearchMode,
+    setSearchQuery,
+    searchMatchIndexCell,
+    setSearchMatchIndex,
+    cursorRuntime,
+    readTranscriptCursorKey,
+    setTranscriptCursorKey,
+    expandedCardKeys,
+    setExpandedCardKeys,
+    collapsedCardKeys,
+    setCollapsedCardKeys,
+    setBookmarkKeys,
+    pendingBookmarkCursorRef,
+    followTail,
+    setFollowTail,
+    setPendingNewCount,
+    setUnreadBoundaryKey,
+    setResumeMarkerKey,
+    bootstrapped,
+    restoredReaderStateRef,
+    composerActive,
+    setComposerDraft,
+    composerDraftStorageKeyRef,
+    setComposerLiveTodos,
+    setComposerMentionAttachments,
+    composerPromptParts,
+    setComposerPromptParts,
+    composerPromptPartsRef,
+    composerQueueDurableCell,
+    steeredSendNoticeCell,
+    openTabSessions,
+    setOpenTabSessions,
+    sidebarScrollRef,
+    setMeasuredWindowAreaHeight,
+    tabReaderPositionsRef,
+    tabSelectRef,
+    syncingTabSelectionRef,
+    providerSwitchRef,
+    readerStateWriteTimeoutRef,
+    readerStatePersistSignatureRef,
+    expandedKeysRevisionRef,
+    collapsedKeysRevisionRef,
+    previousTranscriptRef,
+    loader,
+    sessionDetailCacheRef,
+    composerTextareaRef,
+    liveTranscriptBaselineRef,
+    awaitingPersistedTurnRef,
+    foregroundLoadInFlightRef,
+    pendingForegroundLoadRef,
+    navSelectStartRef,
+    navPaintedKeyRef,
+    navDetailSetAtRef,
+    sessionDetailMtimeRef,
+    selectedSessionKeyRef,
+    densityRef,
+    showToolCallsRef,
+    composerActiveRef,
+    composerDraftRef,
+    searchModeRef,
+    sessionSearchModeRef,
   } = interaction
+  const { theme, effectiveFocus, sessionsByKeyRef, selectedSession, selectedSessionIdentity } = lifecycle
   const {
-    theme, effectiveFocus, sessionsByKeyRef, selectedSession, selectedSessionIdentity,
-  } = lifecycle
-  const {
-    selectedSessionTarget, transcriptSession, committedSessionKey, composerTargetSession,
-    composerTargetSessionIdentity, activeQueuedComposerSends, sentHistoryCell, composerAutoTargetingRunning,
-    attentionNeedsInputCount, composerConfig,
+    selectedSessionTarget,
+    transcriptSession,
+    committedSessionKey,
+    composerTargetSession,
+    composerTargetSessionIdentity,
+    activeQueuedComposerSends,
+    sentHistoryCell,
+    composerAutoTargetingRunning,
+    attentionNeedsInputCount,
+    composerConfig,
   } = attention
+  const { transcriptCards, visibleTranscriptCards, transcriptIndexByKey } = transcript
+  const { searchMatchesCell, readCursorIndex, gitRepoCwd, sidebarEntriesCell, sidebarSessionEntriesRef, selectedSidebarEntryIndexCell } = rail
   const {
-    transcriptCards, visibleTranscriptCards, transcriptIndexByKey,
-  } = transcript
-  const {
-    searchMatchesCell, readCursorIndex, gitRepoCwd, sidebarEntriesCell, sidebarSessionEntriesRef,
-    selectedSidebarEntryIndexCell,
-  } = rail
-  const {
-    restoreComposerPromptPartExtmarks, appendDiffCommentPromptToComposer, visibleComposerSending,
-    visibleAwaitingPersistedTurn, visibleLiveText, visibleComposerErrorCell, turnRunningForComposer,
-    composerKeysTargetTurn, statusBarInDock, maxTaskPanelWidth, maxSidebarWidth, sidebarWidth, previewWindowRef,
+    restoreComposerPromptPartExtmarks,
+    appendDiffCommentPromptToComposer,
+    visibleComposerSending,
+    visibleAwaitingPersistedTurn,
+    visibleLiveText,
+    visibleComposerErrorCell,
+    turnRunningForComposer,
+    composerKeysTargetTurn,
+    statusBarInDock,
+    maxTaskPanelWidth,
+    maxSidebarWidth,
+    sidebarWidth,
+    previewWindowRef,
   } = composer
+  const { treeGeometry, visibleSplitPaneCount, floatingKey, composerDockTextareaWidth } = geometry
   const {
-    treeGeometry, visibleSplitPaneCount, floatingKey, composerDockTextareaWidth,
-  } = geometry
-  const {
-    showHorizontalTabs, pinnedRowCount, runningTabKeys, tabWidth, tabOptions, activeStripIndex, refreshSessions,
-    refreshSelectedSessionDetail, prefetchSessionDetail,
+    showHorizontalTabs,
+    pinnedRowCount,
+    runningTabKeys,
+    tabWidth,
+    tabOptions,
+    activeStripIndex,
+    refreshSessions,
+    refreshSelectedSessionDetail,
+    prefetchSessionDetail,
   } = reader
-  const {
-    revealSidebarRow,
-  } = sidebarRows
+  const { revealSidebarRow } = sidebarRows
 
   useEffect(() => {
     if (!bootstrapped || !selectedSessionTarget || selectedSession?.isPending) return
     return loader.retainReader(selectedSessionTarget, density, showToolCalls)
   }, [bootstrapped, loader, selectedSessionTarget, selectedSession?.isPending, density, showToolCalls])
 
-  useEffect(() => runSessionDetailLoadEffect({
-    bootstrapped, selectedSessionTarget, selectedSession, setSessionDetail, setLoadingDetail,
-    setError, navSelectStartRef, sessionsByKeyRef, loader, densityRef, showToolCallsRef,
-    sessionDetailMtimeRef, sessionDetailCacheRef, awaitingPersistedTurnRef,
-    liveTranscriptBaselineRef, refreshSelectedSessionDetail, browsedSessionOpenedRef,
-  }), [bootstrapped, loader, refreshSelectedSessionDetail, selectedSession?.isPending, selectedSessionIdentity, selectedSessionTarget])
+  useEffect(
+    () =>
+      runSessionDetailLoadEffect({
+        bootstrapped,
+        selectedSessionTarget,
+        selectedSession,
+        setSessionDetail,
+        setLoadingDetail,
+        setError,
+        navSelectStartRef,
+        sessionsByKeyRef,
+        loader,
+        densityRef,
+        showToolCallsRef,
+        sessionDetailMtimeRef,
+        sessionDetailCacheRef,
+        awaitingPersistedTurnRef,
+        liveTranscriptBaselineRef,
+        refreshSelectedSessionDetail,
+        browsedSessionOpenedRef,
+      }),
+    [bootstrapped, loader, refreshSelectedSessionDetail, selectedSession?.isPending, selectedSessionIdentity, selectedSessionTarget],
+  )
 
   // Close the nav-latency sample: this effect runs after the commit that put the
   // newly-selected session's transcript on screen, so it measures what the user
@@ -152,25 +300,47 @@ export function useReaderPosition({ props, shell, selection, interaction, lifecy
   // each step re-checks that no real open is (or is about to be) running —
   // the threading worker is serial, so a prefetch posted ahead of a real open
   // would delay it.
-  useEffect(() => runOverlaySettleEffect({
-    bootstrapped, committedSessionKey, sidebarSessionEntriesRef, foregroundLoadInFlightRef,
-    pendingForegroundLoadRef, selectedSessionKeyRef, prefetchSessionDetail,
-  }), [bootstrapped, committedSessionKey, prefetchSessionDetail])
+  useEffect(
+    () =>
+      runOverlaySettleEffect({
+        bootstrapped,
+        committedSessionKey,
+        sidebarSessionEntriesRef,
+        foregroundLoadInFlightRef,
+        pendingForegroundLoadRef,
+        selectedSessionKeyRef,
+        prefetchSessionDetail,
+      }),
+    [bootstrapped, committedSessionKey, prefetchSessionDetail],
+  )
 
   // Clear stale live todos on session switch
   useEffect(() => {
-    setComposerLiveTodos((current) => current.length === 0 ? current : [])
+    setComposerLiveTodos((current) => (current.length === 0 ? current : []))
   }, [selectedSessionIdentity])
 
   // Drafts follow the effective send target, not merely the primary reader.
   // A pane-targeted composer must never inherit or clear another session's
   // draft just because that session remains selected behind the overlay.
-  useEffect(() => runDraftRestoreEffect({
-    composerTargetSessionIdentity, composerDraftStorageKeyRef, composerTextareaRef,
-    composerDraftRef, writeWorkspaceDraft, writeWorkspaceDraftParts, composerPromptPartsRef,
-    setComposerMentionAttachments, readWorkspaceDraft, readWorkspaceDraftParts,
-    setComposerPromptParts, setComposerDraft, restoreComposerPromptPartExtmarks,
-  }), [composerTargetSessionIdentity])
+  useEffect(
+    () =>
+      runDraftRestoreEffect({
+        composerTargetSessionIdentity,
+        composerDraftStorageKeyRef,
+        composerTextareaRef,
+        composerDraftRef,
+        writeWorkspaceDraft,
+        writeWorkspaceDraftParts,
+        composerPromptPartsRef,
+        setComposerMentionAttachments,
+        readWorkspaceDraft,
+        readWorkspaceDraftParts,
+        setComposerPromptParts,
+        setComposerDraft,
+        restoreComposerPromptPartExtmarks,
+      }),
+    [composerTargetSessionIdentity],
+  )
 
   useEffect(() => {
     if (!pendingTranscriptDiffPrompt || composerTargetSessionIdentity !== pendingTranscriptDiffPrompt.target) return
@@ -189,7 +359,7 @@ export function useReaderPosition({ props, shell, selection, interaction, lifecy
     // A closed reader leaves no selected session but keeps its key as the rail's cursor. Replacing
     // that key here overrode the focus-follow selection made in the same commit, and the closed
     // session was put straight back on screen; only a key that names no session needs a fallback.
-    if (selectedSessionKey && sessions.some(session => sessionKey(session) === selectedSessionKey)) return
+    if (selectedSessionKey && sessions.some((session) => sessionKey(session) === selectedSessionKey)) return
     setSelectedSessionKey(sessionKey(sessions[0]))
   }, [selectedSession, selectedSessionKey, sessions])
 
@@ -206,35 +376,79 @@ export function useReaderPosition({ props, shell, selection, interaction, lifecy
     }
   }, [bootstrapped, loadingSessions, provider, refreshSessions])
 
-  useEffect(() => runDetailRefreshIntervalEffect({
-    bootstrapped, selectedSessionTarget, selectedSession, providerSwitchRef, composerActiveRef,
-    composerDraftRef, searchModeRef, sessionSearchModeRef, refreshSelectedSessionDetail,
-  }), [bootstrapped, refreshSelectedSessionDetail, selectedSession?.isPending, selectedSessionIdentity, selectedSessionTarget])
+  useEffect(
+    () =>
+      runDetailRefreshIntervalEffect({
+        bootstrapped,
+        selectedSessionTarget,
+        selectedSession,
+        providerSwitchRef,
+        composerActiveRef,
+        composerDraftRef,
+        searchModeRef,
+        sessionSearchModeRef,
+        refreshSelectedSessionDetail,
+      }),
+    [bootstrapped, refreshSelectedSessionDetail, selectedSession?.isPending, selectedSessionIdentity, selectedSessionTarget],
+  )
 
-  useEffect(() => runTranscriptCursorEffect({
-    committedSessionKey, tabReaderPositionsRef, setTranscriptCursorKey, setExpandedCardKeys,
-    setCollapsedCardKeys, setFollowTail, setPendingNewCount, setUnreadBoundaryKey,
-    setResumeMarkerKey, setSearchMode, setScrollbackExpanded, setSearchQuery, setSearchMatchIndex,
-    restoredReaderStateRef, applyRestoredReaderState: () => { syncTranscriptScroll(); persistReaderState() }, workspaceId: engineeringLayout.active ? `${workspaceId}:engineering` : workspaceId,
-  }), [committedSessionKey, engineeringLayout.active])
+  useEffect(
+    () =>
+      runTranscriptCursorEffect({
+        committedSessionKey,
+        tabReaderPositionsRef,
+        setTranscriptCursorKey,
+        setExpandedCardKeys,
+        setCollapsedCardKeys,
+        setFollowTail,
+        setPendingNewCount,
+        setUnreadBoundaryKey,
+        setResumeMarkerKey,
+        setSearchMode,
+        setScrollbackExpanded,
+        setSearchQuery,
+        setSearchMatchIndex,
+        restoredReaderStateRef,
+        applyRestoredReaderState: () => {
+          syncTranscriptScroll()
+          persistReaderState()
+        },
+        workspaceId: engineeringLayout.active ? `${workspaceId}:engineering` : workspaceId,
+      }),
+    [committedSessionKey, engineeringLayout.active],
+  )
 
-  useEffect(() => runExpansionResetEffect({
-    transcriptCards, setExpandedCardKeys, setCollapsedCardKeys,
-  }), [transcriptCards])
+  useEffect(
+    () =>
+      runExpansionResetEffect({
+        transcriptCards,
+        setExpandedCardKeys,
+        setCollapsedCardKeys,
+      }),
+    [transcriptCards],
+  )
 
-  const syncTranscriptScroll = useStableEvent(() => runTranscriptScrollSyncEffect({
-    transcriptCards, previousTranscriptRef, committedSessionKey, setTranscriptCursorKey,
-    setPendingNewCount, setUnreadBoundaryKey, restoredReaderState: restoredReaderStateRef.current, transcriptIndexByKey,
-    visibleTranscriptCards, setFollowTail, setResumeMarkerKey, setComposerLiveTodos, followTail,
-    readCursorIndex,
-  }))
-  useEffect(() => { syncTranscriptScroll() }, [
-    followTail,
-    committedSessionKey,
-    transcriptCards,
-    visibleTranscriptCards,
-    transcriptIndexByKey,
-  ])
+  const syncTranscriptScroll = useStableEvent(() =>
+    runTranscriptScrollSyncEffect({
+      transcriptCards,
+      previousTranscriptRef,
+      committedSessionKey,
+      setTranscriptCursorKey,
+      setPendingNewCount,
+      setUnreadBoundaryKey,
+      restoredReaderState: restoredReaderStateRef.current,
+      transcriptIndexByKey,
+      visibleTranscriptCards,
+      setFollowTail,
+      setResumeMarkerKey,
+      setComposerLiveTodos,
+      followTail,
+      readCursorIndex,
+    }),
+  )
+  useEffect(() => {
+    syncTranscriptScroll()
+  }, [followTail, committedSessionKey, transcriptCards, visibleTranscriptCards, transcriptIndexByKey])
 
   // Load bookmarks for the session whose transcript is actually displayed.
   // Keyed on the committed (debounced) session, not the live selection, so
@@ -242,12 +456,21 @@ export function useReaderPosition({ props, shell, selection, interaction, lifecy
   // bookmarkKeys (a transcriptChildren dep) while an older transcript shows.
   useEffect(() => {
     const target = transcriptSession
-    if (!target) { setBookmarkKeys(keepEmpty); return }
+    if (!target) {
+      setBookmarkKeys(keepEmpty)
+      return
+    }
     let cancelled = false
     void readTuiSessionBookmarkIds({ sessionId: target.sessionId, provider: target.provider } as Session)
-      .then((ids) => { if (!cancelled) setBookmarkKeys((current) => sameKeys(current, ids) ? current : new Set(ids)) })
-      .catch(() => { if (!cancelled) setBookmarkKeys(keepEmpty) })
-    return () => { cancelled = true }
+      .then((ids) => {
+        if (!cancelled) setBookmarkKeys((current) => (sameKeys(current, ids) ? current : new Set(ids)))
+      })
+      .catch(() => {
+        if (!cancelled) setBookmarkKeys(keepEmpty)
+      })
+    return () => {
+      cancelled = true
+    }
   }, [committedSessionKey])
 
   // Land on a bookmark target once its session transcript has loaded. Runs
@@ -266,18 +489,26 @@ export function useReaderPosition({ props, shell, selection, interaction, lifecy
 
   // Saves the reader position, debounced. Run when its inputs change, and when
   // the cursor moves (the cursor is not root state, so it is subscribed to).
-  const persistReaderState = useStableEvent(() => runPersistReaderState({
-    readerStateWriteTimeoutRef, selectedSessionKey, restoredReaderState: restoredReaderStateRef.current, readTranscriptCursorKey,
-    followTail, expandedKeysRevisionRef, collapsedKeysRevisionRef, readerStatePersistSignatureRef,
-    transcriptCards, expandedCardKeys, collapsedCardKeys, workspaceId: engineeringLayout.active ? `${workspaceId}:engineering` : workspaceId, setError,
-  }))
-  useEffect(() => { persistReaderState() }, [
-    collapsedCardKeys,
-    expandedCardKeys,
-    followTail,
-    selectedSessionKey,
-    transcriptCards,
-  ])
+  const persistReaderState = useStableEvent(() =>
+    runPersistReaderState({
+      readerStateWriteTimeoutRef,
+      selectedSessionKey,
+      restoredReaderState: restoredReaderStateRef.current,
+      readTranscriptCursorKey,
+      followTail,
+      expandedKeysRevisionRef,
+      collapsedKeysRevisionRef,
+      readerStatePersistSignatureRef,
+      transcriptCards,
+      expandedCardKeys,
+      collapsedCardKeys,
+      workspaceId: engineeringLayout.active ? `${workspaceId}:engineering` : workspaceId,
+      setError,
+    }),
+  )
+  useEffect(() => {
+    persistReaderState()
+  }, [collapsedCardKeys, expandedCardKeys, followTail, selectedSessionKey, transcriptCards])
   useEffect(() => {
     const unsubscribe = cursorRuntime.subscribe(engineeringLayout.active ? 'engineering:transcriptCursorKey' : 'transcriptCursorKey', persistReaderState)
     return () => {
@@ -286,8 +517,11 @@ export function useReaderPosition({ props, shell, selection, interaction, lifecy
     }
   }, [cursorRuntime, engineeringLayout.active])
 
-  const activeSearchKeyCell = useDerivedCell([searchMatchesCell, searchMatchIndexCell],
-    () => visibleTranscriptCards[searchMatchesCell.get()[searchMatchIndexCell.get()] ?? -1]?.key ?? null, [visibleTranscriptCards])
+  const activeSearchKeyCell = useDerivedCell(
+    [searchMatchesCell, searchMatchIndexCell],
+    () => visibleTranscriptCards[searchMatchesCell.get()[searchMatchIndexCell.get()] ?? -1]?.key ?? null,
+    [visibleTranscriptCards],
+  )
   useCellEffect([searchMatchesCell], () => {
     const searchMatches = searchMatchesCell.get()
     if (searchMatches.length === 0) {
@@ -312,7 +546,8 @@ export function useReaderPosition({ props, shell, selection, interaction, lifecy
   // Entering the composer cancels an outgoing reader chord. A fresh Ctrl+B
   // while editing can still open the workspace switcher or window commands.
   useEffect(() => {
-    const splitChordPending = splitChordPendingCell.get(), commandChordPending = commandChordPendingCell.get()
+    const splitChordPending = splitChordPendingCell.get(),
+      commandChordPending = commandChordPendingCell.get()
     if (!composerActive) return
     if (splitChordPending) setSplitChordPending(false)
     if (commandChordPending) setCommandChordPending(false)
@@ -322,7 +557,8 @@ export function useReaderPosition({ props, shell, selection, interaction, lifecy
   // shell, terminal multiplexer, focus change) must not leave the next ordinary
   // key trapped as a command indefinitely.
   useCellEffect([commandChordPendingCell, splitChordPendingCell], () => {
-    const splitChordPending = splitChordPendingCell.get(), commandChordPending = commandChordPendingCell.get()
+    const splitChordPending = splitChordPendingCell.get(),
+      commandChordPending = commandChordPendingCell.get()
     if (!splitChordPending && !commandChordPending) return
     const timeout = setTimeout(() => {
       setSplitChordPending(false)
@@ -337,7 +573,8 @@ export function useReaderPosition({ props, shell, selection, interaction, lifecy
   // the key you were reaching for resolves the chord and takes the panel with
   // it; a self-revealed panel never consumes that key (see the dismiss branch).
   useCellEffect([commandChordPendingCell, splitChordPendingCell], () => {
-    const splitChordPending = splitChordPendingCell.get(), commandChordPending = commandChordPendingCell.get()
+    const splitChordPending = splitChordPendingCell.get(),
+      commandChordPending = commandChordPendingCell.get()
     const pending = splitChordPending ? SPLIT_CHORD_MAP : commandChordPending ? COMMAND_CHORD_MAP : null
     if (!pending) {
       setChordHelp((current) => (current && !current.dismissOnKey ? null : current))
@@ -358,7 +595,10 @@ export function useReaderPosition({ props, shell, selection, interaction, lifecy
   useEffect(() => {
     if (splitFocusIndex === null) return
     // Leaving full screen hands the keys to the selected session's window.
-    if (splitFocusIndex === FULLSCREEN_PANE_INDEX && !fullscreenMode) { later.focusReaderFromSplit(); return }
+    if (splitFocusIndex === FULLSCREEN_PANE_INDEX && !fullscreenMode) {
+      later.focusReaderFromSplit()
+      return
+    }
     const floatingFocused = splitFocusIndex === FLOATING_PANE_INDEX && floatingKey !== null
     const fullscreenFocused = splitFocusIndex === FULLSCREEN_PANE_INDEX && fullscreenMode
     if (composerActive || (splitFocusIndex >= visibleSplitPaneCount && !floatingFocused && !fullscreenFocused)) setSplitFocusIndex(null)
@@ -383,56 +623,90 @@ export function useReaderPosition({ props, shell, selection, interaction, lifecy
     return () => clearTimeout(timer)
   })
 
-  useEffect(() => runComposerPreferredTargetEffect({
-    composerPreferredTargetKey, selectedSessionKey, composerActive, composerPreparingTargetKey,
-    newSessionModalOpen, worktreeModalOpen, setComposerPreferredTargetKey,
-  }), [composerPreparingTargetKey, composerActive, composerPreferredTargetKey, newSessionModalOpen, selectedSessionKey, worktreeModalOpen])
+  useEffect(
+    () =>
+      runComposerPreferredTargetEffect({
+        composerPreferredTargetKey,
+        selectedSessionKey,
+        composerActive,
+        composerPreparingTargetKey,
+        newSessionModalOpen,
+        worktreeModalOpen,
+        setComposerPreferredTargetKey,
+      }),
+    [composerPreparingTargetKey, composerActive, composerPreferredTargetKey, newSessionModalOpen, selectedSessionKey, worktreeModalOpen],
+  )
 
   // Reconcile window pins against the open tabs:
   //   · a pin whose tab was closed is dropped (the previewed session excepted)
   //   · short lists fill from the remaining tabs in tab order
-  useEffect(() => runSplitPinnedFillEffect({
-    splitPaneCount, setSplitPinnedKeys, parkedWindowKeysRef, openTabSessions, selectedSessionKey: selectedSessionIdentity, previewWindowRef,
-  }), [openTabSessions, selectedSessionIdentity, splitPaneCount])
+  useEffect(
+    () =>
+      runSplitPinnedFillEffect({
+        splitPaneCount,
+        setSplitPinnedKeys,
+        parkedWindowKeysRef,
+        openTabSessions,
+        selectedSessionKey: selectedSessionIdentity,
+        previewWindowRef,
+      }),
+    [openTabSessions, selectedSessionIdentity, splitPaneCount],
+  )
 
   // New participants append once; gates/status polls never reorder or focus.
   // Explicitly closed panes stay closed on subsequent refreshes.
   const updateWatchedRoster = useStableEvent((watchedCoordinator: ProtocolRunSnapshot | null) => {
-    if (!watchedCoordinator) { watchedRosterRef.current = null; return }
+    if (!watchedCoordinator) {
+      watchedRosterRef.current = null
+      return
+    }
     const previous = watchedRosterRef.current
     if (!previous || previous.runId !== watchedCoordinator.run.id) {
-      watchedRosterRef.current = { runId: watchedCoordinator.run.id, keys: new Set(planCoordinatorWorkspace(watchedCoordinator, sessionsByKeyRef.current).targets.map(target => target.sessionKey)) }
+      watchedRosterRef.current = {
+        runId: watchedCoordinator.run.id,
+        keys: new Set(planCoordinatorWorkspace(watchedCoordinator, sessionsByKeyRef.current).targets.map((target) => target.sessionKey)),
+      }
       return
     }
     const readable = planCoordinatorWorkspace(watchedCoordinator, sessionsByKeyRef.current).targets
-    const added = readable.filter(target => !previous.keys.has(target.sessionKey))
+    const added = readable.filter((target) => !previous.keys.has(target.sessionKey))
     for (const target of readable) previous.keys.add(target.sessionKey)
-    const targets = added.filter(target => target.sessionKey !== selectedSessionKey && !splitPinnedKeys.includes(target.sessionKey))
+    const targets = added.filter((target) => target.sessionKey !== selectedSessionKey && !splitPinnedKeys.includes(target.sessionKey))
     if (!targets.length) return
-    setOpenTabSessions(current => {
+    setOpenTabSessions((current) => {
       const keys = new Set(current.map(sessionKey))
-      return [...current, ...targets.filter(target => !keys.has(target.sessionKey)).map(target => target.session)]
+      return [...current, ...targets.filter((target) => !keys.has(target.sessionKey)).map((target) => target.session)]
     })
-    setSplitPinnedKeys(current => [...current, ...targets.map(target => target.sessionKey)])
-    setSplitPaneCount(current => current + targets.length)
+    setSplitPinnedKeys((current) => [...current, ...targets.map((target) => target.sessionKey)])
+    setSplitPaneCount((current) => current + targets.length)
   })
-  useEffect(() => { updateWatchedRoster(watchedCoordinator) }, [watchedCoordinator])
+  useEffect(() => {
+    updateWatchedRoster(watchedCoordinator)
+  }, [watchedCoordinator])
 
   // Keep open-tab metadata in sync when the current provider's sessions list
   // refreshes (e.g. title updates from polling). Tabs for *other* providers
   // are left untouched — they retain whatever snapshot was captured when the
   // user last visited them.
-  useEffect(() => runOpenTabsOrderEffect({
-    sessions, setOpenTabSessions,
-  }), [sessions])
+  useEffect(
+    () =>
+      runOpenTabsOrderEffect({
+        sessions,
+        setOpenTabSessions,
+      }),
+    [sessions],
+  )
 
   // Sync tab-select visual position when active tab changes
   useEffect(() => {
     if (!tabSelectRef.current || activeStripIndex < 0) return
     syncingTabSelectionRef.current = true
     // The strip holds the tabs after the pinned row's.
-    try { tabSelectRef.current.setSelectedIndex(Math.max(activeStripIndex - pinnedRowCount, 0)) }
-    finally { syncingTabSelectionRef.current = false }
+    try {
+      tabSelectRef.current.setSelectedIndex(Math.max(activeStripIndex - pinnedRowCount, 0))
+    } finally {
+      syncingTabSelectionRef.current = false
+    }
   }, [activeStripIndex, showHorizontalTabs, pinnedRowCount])
 
   // Animate the running tabs' spinner IMPERATIVELY, through the renderable's
@@ -445,12 +719,23 @@ export function useReaderPosition({ props, shell, selection, interaction, lifecy
   // React owns the `options` prop, so a root render repaints the plain names;
   // the next tick puts the frame back. Applying one immediately is what keeps
   // that invisible.
-  useEffect(() => runOptionsEffect({
-    renderer, tabSelectRef, runningTabKeys, tabOptions, tabWidth: tabPaintWidth(tabDisplay.tabStyle, tabWidth), activity: tabDisplay.tabActivity, truncate: tabDisplay.tabTruncate,
-  }), [runningTabKeys, tabOptions, showHorizontalTabs, tabWidth, tabDisplay.tabStyle, tabDisplay.tabActivity, tabDisplay.tabTruncate])
+  useEffect(
+    () =>
+      runOptionsEffect({
+        renderer,
+        tabSelectRef,
+        runningTabKeys,
+        tabOptions,
+        tabWidth: tabPaintWidth(tabDisplay.tabStyle, tabWidth),
+        activity: tabDisplay.tabActivity,
+        truncate: tabDisplay.tabTruncate,
+      }),
+    [runningTabKeys, tabOptions, showHorizontalTabs, tabWidth, tabDisplay.tabStyle, tabDisplay.tabActivity, tabDisplay.tabTruncate],
+  )
 
   useCellEffect([selectedSidebarEntryIndexCell, sidebarEntriesCell], () => {
-    const sidebarEntries = sidebarEntriesCell.get(), selectedSidebarEntryIndex = selectedSidebarEntryIndexCell.get()
+    const sidebarEntries = sidebarEntriesCell.get(),
+      selectedSidebarEntryIndex = selectedSidebarEntryIndexCell.get()
     const entry = sidebarEntries[selectedSidebarEntryIndex]
     if (!entry) return
     const prev = sidebarEntries[selectedSidebarEntryIndex - 1]
@@ -468,36 +753,68 @@ export function useReaderPosition({ props, shell, selection, interaction, lifecy
     if (viewSpec.cardFilter !== 'prose' && !isStreamView && viewSpec.toolGrouping !== 'agents') return
     if (visibleTranscriptCards.length === 0) return
     const cursorKey = readTranscriptCursorKey()
-    const isVisible = cursorKey
-      ? visibleTranscriptCards.some((c) => c.key === cursorKey)
-      : false
+    const isVisible = cursorKey ? visibleTranscriptCards.some((c) => c.key === cursorKey) : false
     if (!isVisible) {
       setTranscriptCursorKey(visibleTranscriptCards[visibleTranscriptCards.length - 1].key)
     }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [viewSpec])
   const footerSegmentsGroup = useFooterSegmentsGroup({
-    briefHints: viewSpec.briefHints, hintsLeft: viewSpec.stripLayout === 'hints-left',
-    composerActive, composerKeysTargetTurn, effectiveFocus, sidebarView, isScrollbackView,
-    scrollbackExpandedCell, commandChordPendingCell, theme, splitChordPendingCell, attentionNeedsInputCount,
-    width, statusBarInDock, composerDockTextareaWidth, splitFocusIndex, visibleComposerErrorCell,
-    activeQueuedComposerSends, composerQueueDurableCell, visibleAwaitingPersistedTurn,
-    embeddedComposer, turnRunningForComposer, steeredSendNoticeCell, visibleComposerSending,
-    visibleLiveText, composerPaneTargetKey, composerTargetSession,
-    composerAutoTargetingRunning, composerConfig, sentHistoryCell, sidebarWidth, maxSidebarWidth,
-    setSidebarWidthPreference, setError, taskPanelOpen, taskPanelWidth, maxTaskPanelWidth,
-    setTaskPanelExpanded, setTaskPanelWidth, selectedSession, setSessions, pendingInboxEditsRef,
-    showSettled, gitRepoCwd, sessionDetail, setCheckpointFocusPrompt, setPluginOverlay,
+    briefHints: viewSpec.briefHints,
+    hintsLeft: viewSpec.stripLayout === 'hints-left',
+    composerActive,
+    composerKeysTargetTurn,
+    effectiveFocus,
+    sidebarView,
+    isScrollbackView,
+    scrollbackExpandedCell,
+    commandChordPendingCell,
+    theme,
+    splitChordPendingCell,
+    attentionNeedsInputCount,
+    width,
+    statusBarInDock,
+    composerDockTextareaWidth,
+    splitFocusIndex,
+    visibleComposerErrorCell,
+    activeQueuedComposerSends,
+    composerQueueDurableCell,
+    visibleAwaitingPersistedTurn,
+    embeddedComposer,
+    turnRunningForComposer,
+    steeredSendNoticeCell,
+    visibleComposerSending,
+    visibleLiveText,
+    composerPaneTargetKey,
+    composerTargetSession,
+    composerAutoTargetingRunning,
+    composerConfig,
+    sentHistoryCell,
+    sidebarWidth,
+    maxSidebarWidth,
+    setSidebarWidthPreference,
+    setError,
+    taskPanelOpen,
+    taskPanelWidth,
+    maxTaskPanelWidth,
+    setTaskPanelExpanded,
+    setTaskPanelWidth,
+    selectedSession,
+    setSessions,
+    pendingInboxEditsRef,
+    showSettled,
+    gitRepoCwd,
+    sessionDetail,
+    setCheckpointFocusPrompt,
+    setPluginOverlay,
   })
-  const {
-    openTurnCheckpoint,
-    showNotice,
-  } = footerSegmentsGroup
+  const { openTurnCheckpoint, showNotice } = footerSegmentsGroup
   later.showNotice = showNotice
   useEffect(() => registerTurnSummaryOpener(openTurnCheckpoint), [])
 
   return {
     ...footerSegmentsGroup,
-    activeSearchKeyCell, promotePreviewToTab,
+    activeSearchKeyCell,
+    promotePreviewToTab,
   } as const
 }

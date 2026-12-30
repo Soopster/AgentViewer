@@ -2,7 +2,16 @@
 
 import { useSpaces } from '@/components/spaces/useSpaces'
 import { useWorkspaceNavigation } from '@/components/spaces/useWorkspaceNavigation'
-import { NEW_SPACE_ID, SidebarSpaces, SpacesManager, WorkspaceBar, useLiveSessionStates, useSpacesShortcuts, workspaceBadges, type SpacesManagerRequest } from '@/components/spaces/SpacesUi'
+import {
+  NEW_SPACE_ID,
+  SidebarSpaces,
+  SpacesManager,
+  WorkspaceBar,
+  useLiveSessionStates,
+  useSpacesShortcuts,
+  workspaceBadges,
+  type SpacesManagerRequest,
+} from '@/components/spaces/SpacesUi'
 import { LEGACY_SESSION_PROVIDER } from '@/lib/extensions/providers/catalog'
 import { usePluginDashboards, usePluginDashboardCommands } from '@/components/shell/usePluginDashboards'
 import type { PluginDashboardId } from '@/lib/plugins/dashboard'
@@ -24,7 +33,13 @@ import { useTeamAttention } from '@/components/shell/useTeamAttention'
 import { useProviderSelection } from '@/components/provider-selection/useProviderSelection'
 import { useSessionTranscript } from '@/components/session-reader/useSessionTranscript'
 import { useProjectTranscript } from '@/components/session-reader/useProjectTranscript'
-import { createSessionMetadataCallbacks, createSessionDeleteCallback, patchSessionList, removeSessionFromList, type SessionMetadataPatch } from '@/components/session-catalog/actions'
+import {
+  createSessionMetadataCallbacks,
+  createSessionDeleteCallback,
+  patchSessionList,
+  removeSessionFromList,
+  type SessionMetadataPatch,
+} from '@/components/session-catalog/actions'
 import { sessionIdentityKey, type SessionIdentity } from '@/lib/sessionIdentity'
 import { useSessionCatalog } from '@/components/session-catalog/useSessionCatalog'
 import { useSessionCatalogQuery } from '@/components/session-catalog/useSessionCatalogQuery'
@@ -58,7 +73,7 @@ import { onDemandDialog } from '@/components/shell/onDemandDialog'
 const CommandPalette = onDemandDialog(() => import('@/components/CommandPalette'))
 const PluginSurfaceHost = dynamic(() => import('@/components/shell/PluginSurfaceHost'), { ssr: false })
 const PluginManager = onDemandDialog(() => import('@/components/shell/PluginManager'))
-const PluginWidgetHost = dynamic(() => import('@/components/shell/PluginWidgetHost').then(module => module.PluginWidgetHost), { ssr: false })
+const PluginWidgetHost = dynamic(() => import('@/components/shell/PluginWidgetHost').then((module) => module.PluginWidgetHost), { ssr: false })
 const RightPanel = dynamic(() => import('@/components/RightPanel'), { ssr: false })
 
 type SessionScopeMode = 'all' | 'project'
@@ -68,37 +83,80 @@ type ComposerInsertRequest = {
 }
 
 export default function Home() {
-  return <WebStartupProvider><Brumby /></WebStartupProvider>
+  return (
+    <WebStartupProvider>
+      <Brumby />
+    </WebStartupProvider>
+  )
 }
 
 function Brumby() {
   const {
-    sessions, loading: catalogLoading, error: catalogError,
-    load: loadCatalog, cancel: cancelCatalog, update: updateCatalog, refresh: fetchSessions,
+    sessions,
+    loading: catalogLoading,
+    error: catalogError,
+    load: loadCatalog,
+    cancel: cancelCatalog,
+    update: updateCatalog,
+    refresh: fetchSessions,
   } = useSessionCatalog()
   const {
-    provider, providerInstanceId, instances: providerInstances, ready: providerReady,
-    switching: switchingProvider, error: providerError, adopt: adoptProvider, select: selectProvider, currentTarget: currentProviderTarget,
+    provider,
+    providerInstanceId,
+    instances: providerInstances,
+    ready: providerReady,
+    switching: switchingProvider,
+    error: providerError,
+    adopt: adoptProvider,
+    select: selectProvider,
+    currentTarget: currentProviderTarget,
   } = useProviderSelection()
   const loadingSessions = !providerReady || catalogLoading
-  const {
-    creating: creatingNewSession, error: sessionsError, clearError: clearCreationError, create: createSession,
-  } = useSessionCreation()
+  const { creating: creatingNewSession, error: sessionsError, clearError: clearCreationError, create: createSession } = useSessionCreation()
   const [sessionScope, setSessionScope] = useState<SessionScopeMode>('all')
   const {
-    selectedSession, openTabSessions, selectedTabKey, selectedProject, targetMessage, dashboardTab,
-    sessionListScrollRequest, empty: navigationEmpty,
-    openSession: navigateSession, openProject: navigateProject, openDashboard: navigateDashboard,
-    setDashboardTab, scrollToSession: scrollSessionListToSession, closeTab: closeNavigationTab,
-    clear: clearNavigation, updateProjectSessions, patch: patchNavigation, remove: removeNavigation,
-    materialize: materializeNavigation, addTab: addNavigationTab, pinTab, moveTab, pinnedTabKeys,
-    isActiveTab, isCurrentSession, isDashboardContext, isEmpty: navigationIsEmpty, currentProjectDir, currentSession, captureIntent, invalidateIntent,
-    restore: restoreNavigation, navigationState,
+    selectedSession,
+    openTabSessions,
+    selectedTabKey,
+    selectedProject,
+    targetMessage,
+    dashboardTab,
+    sessionListScrollRequest,
+    empty: navigationEmpty,
+    openSession: navigateSession,
+    openProject: navigateProject,
+    openDashboard: navigateDashboard,
+    setDashboardTab,
+    scrollToSession: scrollSessionListToSession,
+    closeTab: closeNavigationTab,
+    clear: clearNavigation,
+    updateProjectSessions,
+    patch: patchNavigation,
+    remove: removeNavigation,
+    materialize: materializeNavigation,
+    addTab: addNavigationTab,
+    pinTab,
+    moveTab,
+    pinnedTabKeys,
+    isActiveTab,
+    isCurrentSession,
+    isDashboardContext,
+    isEmpty: navigationIsEmpty,
+    currentProjectDir,
+    currentSession,
+    captureIntent,
+    invalidateIntent,
+    restore: restoreNavigation,
+    navigationState,
   } = useBrumbyNavigation({ sessions, provider, scope: sessionScope })
   const [includeWorktrees, setIncludeWorktrees] = useState(true)
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false)
   // A repository-pinned plugin surface (Git) open as an overlay on the active project.
-  const [repositoryOverlay, setRepositoryOverlay] = useState<{ surface: PluginSurfaceId; cwd: string; launch?: import('../lib/plugins/runLaunch').PluginRunLaunchService } | null>(null)
+  const [repositoryOverlay, setRepositoryOverlay] = useState<{
+    surface: PluginSurfaceId
+    cwd: string
+    launch?: import('../lib/plugins/runLaunch').PluginRunLaunchService
+  } | null>(null)
   const [dashboardRun, setDashboardRun] = useState<string | null>(null)
   const [composerInsertRequest, setComposerInsertRequest] = useState<ComposerInsertRequest | null>(null)
   const composerInsertRequestRef = useRef(0)
@@ -118,37 +176,62 @@ function Brumby() {
   const documentVisible = useDocumentVisible()
   // Spaces and workspaces, shared with the terminal app: each workspace keeps its own tabs and selection.
   const spaces = useSpaces(documentVisible)
-  const revealInOtherWorkspace = useWorkspaceNavigation({ spaces, navigation: navigationState, restore: restoreNavigation, scope: sessionScope, setScope: setSessionScope })
+  const revealInOtherWorkspace = useWorkspaceNavigation({
+    spaces,
+    navigation: navigationState,
+    restore: restoreNavigation,
+    scope: sessionScope,
+    setScope: setSessionScope,
+  })
   const [spacesManager, setSpacesManager] = useState<SpacesManagerRequest | null>(null)
   const openSpacesManager = useCallback((request: SpacesManagerRequest) => setSpacesManager(request), [])
   useSpacesShortcuts(spaces, openSpacesManager)
   const liveSessionStates = useLiveSessionStates(documentVisible)
-  const workspaceBadgeMarks = useMemo(() => workspaceBadges(spaces.spaces, spaces.activeWorkspace?.id ?? null, openTabSessions, liveSessionStates),
-    [spaces.spaces, spaces.activeWorkspace?.id, openTabSessions, liveSessionStates])
-  const spaceProjectDirs = useMemo(() => [...new Set(sessions.map(session => session.cwd).filter((cwd): cwd is string => !!cwd))].sort(), [sessions])
-  const spacesCommands = useMemo(() => ({
-    openManager: () => setSpacesManager({}),
-    newSpace: () => setSpacesManager({ initialId: NEW_SPACE_ID }),
-    newWorkspace: () => { if (spaces.activeSpace) void spaces.addWorkspace(spaces.activeSpace.id).catch(() => {}) },
-    stepWorkspace: (delta: -1 | 1) => {
-      const space = spaces.activeSpace
-      if (!space || space.workspaces.length < 2) return
-      const at = space.workspaces.findIndex(workspace => workspace.id === spaces.activeWorkspace?.id)
-      spaces.activate(space.id, space.workspaces[(at + delta + space.workspaces.length) % space.workspaces.length]!.id)
-    },
-  }), [spaces])
+  const workspaceBadgeMarks = useMemo(
+    () => workspaceBadges(spaces.spaces, spaces.activeWorkspace?.id ?? null, openTabSessions, liveSessionStates),
+    [spaces.spaces, spaces.activeWorkspace?.id, openTabSessions, liveSessionStates],
+  )
+  const spaceProjectDirs = useMemo(() => [...new Set(sessions.map((session) => session.cwd).filter((cwd): cwd is string => !!cwd))].sort(), [sessions])
+  const spacesCommands = useMemo(
+    () => ({
+      openManager: () => setSpacesManager({}),
+      newSpace: () => setSpacesManager({ initialId: NEW_SPACE_ID }),
+      newWorkspace: () => {
+        if (spaces.activeSpace) void spaces.addWorkspace(spaces.activeSpace.id).catch(() => {})
+      },
+      stepWorkspace: (delta: -1 | 1) => {
+        const space = spaces.activeSpace
+        if (!space || space.workspaces.length < 2) return
+        const at = space.workspaces.findIndex((workspace) => workspace.id === spaces.activeWorkspace?.id)
+        spaces.activate(space.id, space.workspaces[(at + delta + space.workspaces.length) % space.workspaces.length]!.id)
+      },
+    }),
+    [spaces],
+  )
   const {
-    messages: sessionMessages, loading: loadingSessionMessages, earlierHistory,
-    error: transcriptError, retry: retryTranscript,
-    externalWriter: codexExternalWriter, todos: openCodeTodosForView, plan: codexPlanForView,
-    load: loadSessionTranscript, clear: clearSessionTranscript,
+    messages: sessionMessages,
+    loading: loadingSessionMessages,
+    earlierHistory,
+    error: transcriptError,
+    retry: retryTranscript,
+    externalWriter: codexExternalWriter,
+    todos: openCodeTodosForView,
+    plan: codexPlanForView,
+    load: loadSessionTranscript,
+    clear: clearSessionTranscript,
   } = useSessionTranscript({ session: selectedProject ? null : selectedSession, visible: documentVisible })
   const {
-    messages: projectMessages, loading: loadingProjectMessages,
-    load: loadProjectTranscript, clear: clearProjectTranscript,
+    messages: projectMessages,
+    loading: loadingProjectMessages,
+    load: loadProjectTranscript,
+    clear: clearProjectTranscript,
   } = useProjectTranscript({
-    dir: selectedProject?.dir ?? null, provider, providerInstanceId, includeWorktrees,
-    visible: documentVisible, onSessions: updateProjectSessions,
+    dir: selectedProject?.dir ?? null,
+    provider,
+    providerInstanceId,
+    includeWorktrees,
+    visible: documentVisible,
+    onSessions: updateProjectSessions,
   })
   const messages = selectedProject ? projectMessages : sessionMessages
   const loadingMessages = selectedProject ? loadingProjectMessages : loadingSessionMessages
@@ -165,36 +248,45 @@ function Brumby() {
   // its fields actually changes — otherwise <MessageView /> sees a new object
   // on every parent render.
   const projectViewProp = useMemo(
-    () => (selectedProject
-      ? {
-          key: selectedProject.key,
-          sessionCount: selectedProject.sessions.length,
-          providerMode: (provider === 'all' ? 'all' : 'current') as 'all' | 'current',
-        }
-      : undefined),
+    () =>
+      selectedProject
+        ? {
+            key: selectedProject.key,
+            sessionCount: selectedProject.sessions.length,
+            providerMode: (provider === 'all' ? 'all' : 'current') as 'all' | 'current',
+          }
+        : undefined,
     [provider, selectedProject],
   )
   const canMaximizeMessageView = !dashboardSelected && !selectedProject && !!selectedSession
   const {
-    paneCollapsed: messagePaneCollapsed, maximized: isMessageViewMaximized, fullscreen: messageViewFullscreen,
-    togglePane: toggleMessagePane, toggleMaximized: toggleMessageViewMaximized, enterFullscreen: enterMessageViewFullscreen,
+    paneCollapsed: messagePaneCollapsed,
+    maximized: isMessageViewMaximized,
+    fullscreen: messageViewFullscreen,
+    togglePane: toggleMessagePane,
+    toggleMaximized: toggleMessageViewMaximized,
+    enterFullscreen: enterMessageViewFullscreen,
   } = useReaderPresentation(canMaximizeMessageView)
 
-  const openGitPopover = useCallback(() => { dispatchPluginCommand('git') }, [])
+  const openGitPopover = useCallback(() => {
+    dispatchPluginCommand('git')
+  }, [])
   // Commands whose surface is pinned to a repository open on the active project;
   // session-pinned ones are the message view's.
-  useEffect(() => subscribePluginCommands((commandId) => {
-    const command = getPluginCommand(commandId)
-    if (!command || command.placement === 'panel' || !command.renderers.includes('web') || !isPluginSurfaceId(command.opens)) return false
-    if (getPluginSurface(command.opens).pin !== 'cwd' || !activeProjectDir || !isPluginEnabled(command.pluginId)) return false
-    setRepositoryOverlay({ surface: command.opens, cwd: activeProjectDir })
-    return true
-  }), [activeProjectDir])
-
-
+  useEffect(
+    () =>
+      subscribePluginCommands((commandId) => {
+        const command = getPluginCommand(commandId)
+        if (!command || command.placement === 'panel' || !command.renderers.includes('web') || !isPluginSurfaceId(command.opens)) return false
+        if (getPluginSurface(command.opens).pin !== 'cwd' || !activeProjectDir || !isPluginEnabled(command.pluginId)) return false
+        setRepositoryOverlay({ surface: command.opens, cwd: activeProjectDir })
+        return true
+      }),
+    [activeProjectDir],
+  )
 
   const consumeComposerInsertRequest = useCallback((requestId: number) => {
-    setComposerInsertRequest((current) => current?.requestId === requestId ? null : current)
+    setComposerInsertRequest((current) => (current?.requestId === requestId ? null : current))
   }, [])
 
   const insertFilePathToComposer = useCallback((path: string) => {
@@ -212,63 +304,96 @@ function Brumby() {
   }, [clearCreationError, clearProjectTranscript, navigateDashboard])
 
   const openCommandPalette = useCallback(() => setCommandPaletteOpen(true), [])
-  const openCoordinator = useCallback((runId?: string) => {
-    clearCreationError()
-    clearProjectTranscript()
-    setDashboardRun(runId ?? null)
-    navigateDashboard('agents')
-  }, [clearCreationError, clearProjectTranscript, navigateDashboard])
+  const openCoordinator = useCallback(
+    (runId?: string) => {
+      clearCreationError()
+      clearProjectTranscript()
+      setDashboardRun(runId ?? null)
+      navigateDashboard('agents')
+    },
+    [clearCreationError, clearProjectTranscript, navigateDashboard],
+  )
 
   const pluginDashboards = usePluginDashboards({ includeDisabled: true })
-  const openPluginDashboard = useCallback((id: PluginDashboardId) => {
-    clearCreationError()
-    clearProjectTranscript()
-    setDashboardRun(null)
-    navigateDashboard(id)
-  }, [clearCreationError, clearProjectTranscript, navigateDashboard])
+  const openPluginDashboard = useCallback(
+    (id: PluginDashboardId) => {
+      clearCreationError()
+      clearProjectTranscript()
+      setDashboardRun(null)
+      navigateDashboard(id)
+    },
+    [clearCreationError, clearProjectTranscript, navigateDashboard],
+  )
   usePluginDashboardCommands(openPluginDashboard)
-
 
   const catalogProjectDir = sessionScope === 'project' ? activeProjectDir : null
   const catalogIncludesWorktrees = catalogProjectDir ? includeWorktrees : true
-  const catalogQuery = useMemo(() => ({
-    provider, providerInstanceId, projectDir: catalogProjectDir, includeWorktrees: catalogIncludesWorktrees,
-  }), [provider, providerInstanceId, catalogProjectDir, catalogIncludesWorktrees])
-  useSessionCatalogQuery({ query: catalogQuery, enabled: providerReady, visible: documentVisible,
-    load: loadCatalog, cancel: cancelCatalog })
+  const catalogQuery = useMemo(
+    () => ({
+      provider,
+      providerInstanceId,
+      projectDir: catalogProjectDir,
+      includeWorktrees: catalogIncludesWorktrees,
+    }),
+    [provider, providerInstanceId, catalogProjectDir, catalogIncludesWorktrees],
+  )
+  useSessionCatalogQuery({ query: catalogQuery, enabled: providerReady, visible: documentVisible, load: loadCatalog, cancel: cancelCatalog })
 
   const insertTextToComposer = useCallback((text: string) => {
     composerInsertRequestRef.current += 1
     setComposerInsertRequest({ requestId: composerInsertRequestRef.current, text })
   }, [])
   // Links a pull request to the selected session, which then settles itself when the PR merges.
-  const linkPullRequestToSession = useCallback((pr: { repo: string; number: number; url: string; cwd: string }) => {
-    const target = selectedSession
-    if (!target) return
-    void fetch(`/api/sessions/${encodeURIComponent(target.sessionId)}/inbox`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        action: 'link-pr',
-        provider: target.provider,
-        providerInstanceId: target.providerInstanceId,
-        linkedPr: pr,
-      }),
-    }).then(() => { void fetchSessions() }).catch(() => {})
-  }, [selectedSession, fetchSessions])
+  const linkPullRequestToSession = useCallback(
+    (pr: { repo: string; number: number; url: string; cwd: string }) => {
+      const target = selectedSession
+      if (!target) return
+      void fetch(`/api/sessions/${encodeURIComponent(target.sessionId)}/inbox`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'link-pr',
+          provider: target.provider,
+          providerInstanceId: target.providerInstanceId,
+          linkedPr: pr,
+        }),
+      })
+        .then(() => {
+          void fetchSessions()
+        })
+        .catch(() => {})
+    },
+    [selectedSession, fetchSessions],
+  )
   // What a repository-pinned plugin surface (Git, Files, pull requests) is given on the active project.
   const liveSession = selectedSession && !selectedSession.isPending ? selectedSession : null
   const linkedPrNumber = selectedSession?.inbox?.linkedPr?.number
-  const repositoryServices = useMemo<WebPluginServices | null>(() => (activeProjectDir ? {
-    repository: { cwd: activeProjectDir, sessionId: liveSession?.sessionId ?? null, provider: liveSession?.provider ?? null },
-    // A question for the agent always has a composer to go to; a file path only a session's.
-    composer: { insertText: insertTextToComposer, ...(!selectedProject && selectedSession ? { insertPath: insertFilePathToComposer } : {}) },
-    'session-pull-request': { linkedNumber: linkedPrNumber, ...(selectedSession ? { link: linkPullRequestToSession } : {}) },
-  } : null), [activeProjectDir, liveSession?.sessionId, liveSession?.provider, selectedProject, selectedSession, insertFilePathToComposer, insertTextToComposer, linkedPrNumber, linkPullRequestToSession])
+  const repositoryServices = useMemo<WebPluginServices | null>(
+    () =>
+      activeProjectDir
+        ? {
+            repository: { cwd: activeProjectDir, sessionId: liveSession?.sessionId ?? null, provider: liveSession?.provider ?? null },
+            // A question for the agent always has a composer to go to; a file path only a session's.
+            composer: { insertText: insertTextToComposer, ...(!selectedProject && selectedSession ? { insertPath: insertFilePathToComposer } : {}) },
+            'session-pull-request': { linkedNumber: linkedPrNumber, ...(selectedSession ? { link: linkPullRequestToSession } : {}) },
+          }
+        : null,
+    [
+      activeProjectDir,
+      liveSession?.sessionId,
+      liveSession?.provider,
+      selectedProject,
+      selectedSession,
+      insertFilePathToComposer,
+      insertTextToComposer,
+      linkedPrNumber,
+      linkPullRequestToSession,
+    ],
+  )
 
   // Opt-in client perf monitor (?perf=1 or localStorage 'brumby:perf'=1).
   useEffect(() => startClientPerf(), [])
-  const toggleCommandPalette = useCallback(() => setCommandPaletteOpen(previous => !previous), [])
+  const toggleCommandPalette = useCallback(() => setCommandPaletteOpen((previous) => !previous), [])
   useShellShortcuts({
     repositoryAvailable: !!activeProjectDir,
     onToggleRightPanel: rightPanel.toggle,
@@ -283,131 +408,181 @@ function Brumby() {
     if (navigationEmpty && navigationIsEmpty()) clearTranscripts()
   }, [navigationEmpty, navigationIsEmpty, clearTranscripts])
 
-  const selectSession = useCallback(async (session: Session, nextTargetMessageId?: string) => {
-    clearCreationError()
-    const nextProvider = session.provider ?? LEGACY_SESSION_PROVIDER
-    const nextProviderInstanceId = session.providerInstanceId ?? nextProvider
-    adoptProvider(nextProvider, nextProviderInstanceId)
-    if (nextProvider !== provider || nextProviderInstanceId !== providerInstanceId) {
-      setSessionScope('all')
-    }
-    // One commit: apart, the reader drew the session being left with nothing in
-    // it, threw its rows away, and then drew the next one.
-    let loaded: Promise<void> | undefined
-    startTransition(() => {
-      navigateSession(session, nextTargetMessageId)
-      clearProjectTranscript()
-      loaded = loadSessionTranscript(session, nextTargetMessageId)
-    })
-    await loaded
-  }, [clearCreationError, adoptProvider, clearProjectTranscript, loadSessionTranscript, provider, providerInstanceId, navigateSession])
-
-  const selectOpenTab = useCallback((session: Session) => {
-    scrollSessionListToSession(session)
-    void selectSession(session)
-  }, [scrollSessionListToSession, selectSession])
-
-  const selectCommandPaletteSession = useCallback((session: Session, nextTargetMessageId?: string) => {
-    scrollSessionListToSession(session)
-    void selectSession(session, nextTargetMessageId)
-  }, [scrollSessionListToSession, selectSession])
-
-  // The `session-navigation` service: plugins name a session, the page selects it.
-  const openSessionFromPlugin = useCallback((ref: PluginSessionRef, messageUuid?: string) => {
-    const session = { ...ref.createdSession, sessionId: ref.sessionId, provider: ref.provider, ...(ref.providerInstanceId ? { providerInstanceId: ref.providerInstanceId } : {}) } as Session
-    const show = () => selectCommandPaletteSession(session, messageUuid)
-    if (!revealInOtherWorkspace(session, show)) show()
-  }, [selectCommandPaletteSession, revealInOtherWorkspace])
-
-  const openWorkspaceSession = useCallback((session: Session, workspaceId: string) => {
-    const show = () => selectCommandPaletteSession(session)
-    if (!revealInOtherWorkspace(session, show, workspaceId)) show()
-  }, [selectCommandPaletteSession, revealInOtherWorkspace])
-
-  const closeTab = useCallback((sessionKey: string) => {
-    const { wasActive, adjacent } = closeNavigationTab(sessionKey)
-    if (!wasActive) return
-    clearCreationError()
-    if (adjacent) void selectSession(adjacent)
-    else clearTranscripts()
-  }, [closeNavigationTab, clearCreationError, clearTranscripts, selectSession])
-  // The tab strip as the Tab manager plugin's `session-tabs` service (the TUI serves the same contract).
-  const sessionTabs = useMemo<PluginSessionTabs>(() => ({
-    sessions: openTabSessions,
-    pinned: new Set(pinnedTabKeys),
-    selectedKey: selectedTabKey,
-    keyOf: sessionSelectionKey,
-    togglePin: (session) => { pinTab(sessionSelectionKey(session)); return true },
-    move: (session, delta) => moveTab(sessionSelectionKey(session), delta),
-    close: (session) => closeTab(sessionSelectionKey(session)),
-    select: selectOpenTab,
-  }), [openTabSessions, pinnedTabKeys, selectedTabKey, pinTab, moveTab, closeTab, selectOpenTab])
-
-  const selectProject = useCallback(async (projectDir: string, projectName: string, projectSessions: Session[]) => {
-    clearCreationError()
-    let loading: ReturnType<typeof loadProjectTranscript> | undefined
-    startTransition(() => {
-      navigateProject({ key: projectName, dir: projectDir, sessions: projectSessions })
-      clearSessionTranscript()
-      loading = loadProjectTranscript(projectDir)
-    })
-    const loaded = await loading
-    if (loaded) updateProjectSessions(projectDir, loaded)
-  }, [clearCreationError, navigateProject, clearSessionTranscript, loadProjectTranscript, updateProjectSessions])
-
-  const applySessionMetadata = useCallback((target: SessionIdentity, patch: SessionMetadataPatch) => {
-    const update = (previous: Session[]) => patchSessionList(previous, target, patch)
-    updateCatalog(update, target)
-    patchNavigation(target, patch)
-  }, [updateCatalog, patchNavigation])
-  const { onRename: handleRename, onTag: handleTag } = useMemo(
-    () => createSessionMetadataCallbacks(applySessionMetadata), [applySessionMetadata],
+  const selectSession = useCallback(
+    async (session: Session, nextTargetMessageId?: string) => {
+      clearCreationError()
+      const nextProvider = session.provider ?? LEGACY_SESSION_PROVIDER
+      const nextProviderInstanceId = session.providerInstanceId ?? nextProvider
+      adoptProvider(nextProvider, nextProviderInstanceId)
+      if (nextProvider !== provider || nextProviderInstanceId !== providerInstanceId) {
+        setSessionScope('all')
+      }
+      // One commit: apart, the reader drew the session being left with nothing in
+      // it, threw its rows away, and then drew the next one.
+      let loaded: Promise<void> | undefined
+      startTransition(() => {
+        navigateSession(session, nextTargetMessageId)
+        clearProjectTranscript()
+        loaded = loadSessionTranscript(session, nextTargetMessageId)
+      })
+      await loaded
+    },
+    [clearCreationError, adoptProvider, clearProjectTranscript, loadSessionTranscript, provider, providerInstanceId, navigateSession],
   )
 
+  const selectOpenTab = useCallback(
+    (session: Session) => {
+      scrollSessionListToSession(session)
+      void selectSession(session)
+    },
+    [scrollSessionListToSession, selectSession],
+  )
+
+  const selectCommandPaletteSession = useCallback(
+    (session: Session, nextTargetMessageId?: string) => {
+      scrollSessionListToSession(session)
+      void selectSession(session, nextTargetMessageId)
+    },
+    [scrollSessionListToSession, selectSession],
+  )
+
+  // The `session-navigation` service: plugins name a session, the page selects it.
+  const openSessionFromPlugin = useCallback(
+    (ref: PluginSessionRef, messageUuid?: string) => {
+      const session = {
+        ...ref.createdSession,
+        sessionId: ref.sessionId,
+        provider: ref.provider,
+        ...(ref.providerInstanceId ? { providerInstanceId: ref.providerInstanceId } : {}),
+      } as Session
+      const show = () => selectCommandPaletteSession(session, messageUuid)
+      if (!revealInOtherWorkspace(session, show)) show()
+    },
+    [selectCommandPaletteSession, revealInOtherWorkspace],
+  )
+
+  const openWorkspaceSession = useCallback(
+    (session: Session, workspaceId: string) => {
+      const show = () => selectCommandPaletteSession(session)
+      if (!revealInOtherWorkspace(session, show, workspaceId)) show()
+    },
+    [selectCommandPaletteSession, revealInOtherWorkspace],
+  )
+
+  const closeTab = useCallback(
+    (sessionKey: string) => {
+      const { wasActive, adjacent } = closeNavigationTab(sessionKey)
+      if (!wasActive) return
+      clearCreationError()
+      if (adjacent) void selectSession(adjacent)
+      else clearTranscripts()
+    },
+    [closeNavigationTab, clearCreationError, clearTranscripts, selectSession],
+  )
+  // The tab strip as the Tab manager plugin's `session-tabs` service (the TUI serves the same contract).
+  const sessionTabs = useMemo<PluginSessionTabs>(
+    () => ({
+      sessions: openTabSessions,
+      pinned: new Set(pinnedTabKeys),
+      selectedKey: selectedTabKey,
+      keyOf: sessionSelectionKey,
+      togglePin: (session) => {
+        pinTab(sessionSelectionKey(session))
+        return true
+      },
+      move: (session, delta) => moveTab(sessionSelectionKey(session), delta),
+      close: (session) => closeTab(sessionSelectionKey(session)),
+      select: selectOpenTab,
+    }),
+    [openTabSessions, pinnedTabKeys, selectedTabKey, pinTab, moveTab, closeTab, selectOpenTab],
+  )
+
+  const selectProject = useCallback(
+    async (projectDir: string, projectName: string, projectSessions: Session[]) => {
+      clearCreationError()
+      let loading: ReturnType<typeof loadProjectTranscript> | undefined
+      startTransition(() => {
+        navigateProject({ key: projectName, dir: projectDir, sessions: projectSessions })
+        clearSessionTranscript()
+        loading = loadProjectTranscript(projectDir)
+      })
+      const loaded = await loading
+      if (loaded) updateProjectSessions(projectDir, loaded)
+    },
+    [clearCreationError, navigateProject, clearSessionTranscript, loadProjectTranscript, updateProjectSessions],
+  )
+
+  const applySessionMetadata = useCallback(
+    (target: SessionIdentity, patch: SessionMetadataPatch) => {
+      const update = (previous: Session[]) => patchSessionList(previous, target, patch)
+      updateCatalog(update, target)
+      patchNavigation(target, patch)
+    },
+    [updateCatalog, patchNavigation],
+  )
+  const { onRename: handleRename, onTag: handleTag } = useMemo(() => createSessionMetadataCallbacks(applySessionMetadata), [applySessionMetadata])
+
   // A background materialization updates its copies without stealing focus.
-  const handleFork = useCallback((newSessionId: string, sourceSession: Session | null = selectedSession) => {
-    if (!sourceSession?.provider) return
-    const follow = isCurrentSession(sourceSession)
-    if (sourceSession.isPending) {
-      const materialized: Session = { ...sourceSession, sessionId: newSessionId, isPending: false, lastModified: Date.now() }
-      materializeNavigation(sourceSession, materialized)
-      updateCatalog(previous => materializeSessionList(previous, sourceSession, materialized), sourceSession)
-      if (follow) void selectSession(materialized)
-      return
-    }
-    const forked: Session = {
-      sessionId: newSessionId, provider: sourceSession.provider,
-      providerInstanceId: sourceSession.providerInstanceId, providerDisplayName: sourceSession.providerDisplayName,
-      providerAccentColor: sourceSession.providerAccentColor,
-    }
-    if (follow) void selectSession(forked)
-    else addNavigationTab(forked)
-  }, [isCurrentSession, materializeNavigation, updateCatalog, selectSession, addNavigationTab, selectedSession])
+  const handleFork = useCallback(
+    (newSessionId: string, sourceSession: Session | null = selectedSession) => {
+      if (!sourceSession?.provider) return
+      const follow = isCurrentSession(sourceSession)
+      if (sourceSession.isPending) {
+        const materialized: Session = { ...sourceSession, sessionId: newSessionId, isPending: false, lastModified: Date.now() }
+        materializeNavigation(sourceSession, materialized)
+        updateCatalog((previous) => materializeSessionList(previous, sourceSession, materialized), sourceSession)
+        if (follow) void selectSession(materialized)
+        return
+      }
+      const forked: Session = {
+        sessionId: newSessionId,
+        provider: sourceSession.provider,
+        providerInstanceId: sourceSession.providerInstanceId,
+        providerDisplayName: sourceSession.providerDisplayName,
+        providerAccentColor: sourceSession.providerAccentColor,
+      }
+      if (follow) void selectSession(forked)
+      else addNavigationTab(forked)
+    },
+    [isCurrentSession, materializeNavigation, updateCatalog, selectSession, addNavigationTab, selectedSession],
+  )
 
-  const removeSession = useCallback((target: SessionIdentity) => {
-    const remove = (previous: Session[]) => removeSessionFromList(previous, target)
-    updateCatalog(remove, target)
-    const dashboardContext = isDashboardContext(target)
-    if (dashboardContext || isActiveTab(target)) clearCreationError()
-    removeNavigation(target)
-    if (dashboardContext) clearSessionTranscript()
-  }, [updateCatalog, isDashboardContext, isActiveTab, clearCreationError, removeNavigation, clearSessionTranscript])
-  const handleDelete = useMemo(() => createSessionDeleteCallback({
-    remove: removeSession,
-    isActive: isActiveTab,
-    clearActive: clearTranscripts,
-  }), [removeSession, isActiveTab, clearTranscripts])
+  const removeSession = useCallback(
+    (target: SessionIdentity) => {
+      const remove = (previous: Session[]) => removeSessionFromList(previous, target)
+      updateCatalog(remove, target)
+      const dashboardContext = isDashboardContext(target)
+      if (dashboardContext || isActiveTab(target)) clearCreationError()
+      removeNavigation(target)
+      if (dashboardContext) clearSessionTranscript()
+    },
+    [updateCatalog, isDashboardContext, isActiveTab, clearCreationError, removeNavigation, clearSessionTranscript],
+  )
+  const handleDelete = useMemo(
+    () =>
+      createSessionDeleteCallback({
+        remove: removeSession,
+        isActive: isActiveTab,
+        clearActive: clearTranscripts,
+      }),
+    [removeSession, isActiveTab, clearTranscripts],
+  )
 
-  const startNewSession = useCallback(async (scratch: boolean) => {
-    const isCurrent = captureIntent()
-    const target = sessionCreationTarget({
-      ...currentProviderTarget(), session: currentSession(), projectDir: scratch ? null : currentProjectDir(),
-    })
-    const draft = await createSession(scratch ? { ...target, cwd: undefined, scratch: true } : target, { isCurrent })
-    if (!draft) return
-    if (isCurrent()) await selectSession(draft)
-    else addNavigationTab(draft)
-  }, [captureIntent, currentProviderTarget, currentSession, currentProjectDir, createSession, selectSession, addNavigationTab])
+  const startNewSession = useCallback(
+    async (scratch: boolean) => {
+      const isCurrent = captureIntent()
+      const target = sessionCreationTarget({
+        ...currentProviderTarget(),
+        session: currentSession(),
+        projectDir: scratch ? null : currentProjectDir(),
+      })
+      const draft = await createSession(scratch ? { ...target, cwd: undefined, scratch: true } : target, { isCurrent })
+      if (!draft) return
+      if (isCurrent()) await selectSession(draft)
+      else addNavigationTab(draft)
+    },
+    [captureIntent, currentProviderTarget, currentSession, currentProjectDir, createSession, selectSession, addNavigationTab],
+  )
   const handleNewSession = useCallback(() => startNewSession(false), [startNewSession])
   const handleNewScratchSession = useCallback(() => startNewSession(true), [startNewSession])
   // The page's own actions, for the Omni bar's `shell-overview` service.
@@ -417,26 +592,44 @@ function Brumby() {
   const shellPr = selectedSession?.inbox?.linkedPr
   const shellPrCwd = shellPr?.cwd ?? selectedSession?.cwd
   // Keyed on the pull request itself: a listing hands out a new object every poll.
-  const shellLinkedPr = useMemo(() => shellPr && shellPrCwd ? { ...shellPr, cwd: shellPrCwd } : undefined, [shellPr?.url, shellPr?.number, shellPr?.repo, shellPrCwd])
-  const shellActions = useMemo(() => ({
-    linkedPr: shellLinkedPr,
-    insertText: insertTextToComposer,
-    openPalette: openCommandPalette,
-    newSession: () => { void handleNewSession() },
-    openSpaces: () => openSpacesManager({ quickSwitch: true }),
-    spaces: spaces.loaded ? { id: activeSpaceId, name: activeSpaceName, workspace: activeWorkspaceName } : undefined,
-  }), [openCommandPalette, handleNewSession, openSpacesManager, spaces.loaded, activeSpaceId, activeSpaceName, activeWorkspaceName, shellLinkedPr, insertTextToComposer])
+  const shellLinkedPr = useMemo(
+    () => (shellPr && shellPrCwd ? { ...shellPr, cwd: shellPrCwd } : undefined),
+    [shellPr?.url, shellPr?.number, shellPr?.repo, shellPrCwd],
+  )
+  const shellActions = useMemo(
+    () => ({
+      linkedPr: shellLinkedPr,
+      insertText: insertTextToComposer,
+      openPalette: openCommandPalette,
+      newSession: () => {
+        void handleNewSession()
+      },
+      openSpaces: () => openSpacesManager({ quickSwitch: true }),
+      spaces: spaces.loaded ? { id: activeSpaceId, name: activeSpaceName, workspace: activeWorkspaceName } : undefined,
+    }),
+    [
+      openCommandPalette,
+      handleNewSession,
+      openSpacesManager,
+      spaces.loaded,
+      activeSpaceId,
+      activeSpaceName,
+      activeWorkspaceName,
+      shellLinkedPr,
+      insertTextToComposer,
+    ],
+  )
 
-  const handleChangeProvider = useCallback(async (
-    nextProvider: ProviderSelection,
-    nextProviderInstanceId?: string,
-  ) => {
-    clearCreationError()
-    invalidateIntent()
-    if (!await selectProvider(nextProvider, nextProviderInstanceId)) return
-    clearNavigation()
-    clearTranscripts()
-  }, [clearCreationError, invalidateIntent, clearTranscripts, selectProvider, clearNavigation])
+  const handleChangeProvider = useCallback(
+    async (nextProvider: ProviderSelection, nextProviderInstanceId?: string) => {
+      clearCreationError()
+      invalidateIntent()
+      if (!(await selectProvider(nextProvider, nextProviderInstanceId))) return
+      clearNavigation()
+      clearTranscripts()
+    },
+    [clearCreationError, invalidateIntent, clearTranscripts, selectProvider, clearNavigation],
+  )
 
   // ── Right-hand surface panel ────────────────────────────────────────────────
   // A docked view uses the plugin's shared component and the current reader target.
@@ -458,59 +651,103 @@ function Brumby() {
   }, [activeProjectDir, panelSession])
 
   const openRightPanelSurface = rightPanel.openSurface
-  useEffect(() => subscribePluginCommands((commandId, _input, target) => {
-    const command = getPluginCommand(commandId)
-    if (command?.placement !== 'panel' || command.webReader || !command.renderers.includes('web')
-      || !isPluginPanelSurfaceId(command.opens) || !isPluginEnabled(command.pluginId)
-      || !rightPanelAvailability[command.opens]) return false
-    if (target && (!panelSession || sessionIdentityKey(target) !== sessionIdentityKey(panelSession))) return false
-    openRightPanelSurface(command.opens)
-    return true
-  }), [openRightPanelSurface, panelSession, rightPanelAvailability])
+  useEffect(
+    () =>
+      subscribePluginCommands((commandId, _input, target) => {
+        const command = getPluginCommand(commandId)
+        if (
+          command?.placement !== 'panel' ||
+          command.webReader ||
+          !command.renderers.includes('web') ||
+          !isPluginPanelSurfaceId(command.opens) ||
+          !isPluginEnabled(command.pluginId) ||
+          !rightPanelAvailability[command.opens]
+        )
+          return false
+        if (target && (!panelSession || sessionIdentityKey(target) !== sessionIdentityKey(panelSession))) return false
+        openRightPanelSurface(command.opens)
+        return true
+      }),
+    [openRightPanelSurface, panelSession, rightPanelAvailability],
+  )
 
   // The control center (Coordination plugin) in the side panel and the run dashboard.
-  const panelCoordinationServices = useMemo<WebPluginServices>(() => ({
-    coordination: {
-      provider,
-      selectedSession,
-      openSession: selectCommandPaletteSession,
-      sessionsChanged: () => { void fetchSessions() },
-    },
-  }), [provider, selectedSession, selectCommandPaletteSession, fetchSessions])
-  const workspaceNavigation = useMemo<NonNullable<WebPluginServices['workspace-navigation']>>(() => ({
-    openGit(cwd) { setRepositoryOverlay({ surface: 'diff', cwd }) },
-    openRun(id) {
-      if (!isPluginEnabled('coordination')) throw new Error('Enable the Coordination plugin to open a team.')
-      setRepositoryOverlay(null)
-      setDashboardRun(id)
-      clearCreationError()
-      clearProjectTranscript()
-      navigateDashboard('agents')
-    },
-    openWorkflow(cwd, launch) {
-      if (!isPluginEnabled('coordination')) throw new Error('Enable the Coordination plugin to start a team.')
-      setRepositoryOverlay({ surface: 'new-workflow', cwd, launch })
-    },
-  }), [navigateDashboard, clearCreationError, clearProjectTranscript])
-  const dashboardCoordinationServices = useMemo<WebPluginServices>(() => ({
-    coordination: {
-      ...panelCoordinationServices.coordination!,
-      initialRunId: dashboardRun ?? undefined,
-      sessionsChanged: () => { void fetchSessions(false) },
-    },
-  }), [panelCoordinationServices, fetchSessions, dashboardRun])
+  const panelCoordinationServices = useMemo<WebPluginServices>(
+    () => ({
+      coordination: {
+        provider,
+        selectedSession,
+        openSession: selectCommandPaletteSession,
+        sessionsChanged: () => {
+          void fetchSessions()
+        },
+      },
+    }),
+    [provider, selectedSession, selectCommandPaletteSession, fetchSessions],
+  )
+  const workspaceNavigation = useMemo<NonNullable<WebPluginServices['workspace-navigation']>>(
+    () => ({
+      openGit(cwd) {
+        setRepositoryOverlay({ surface: 'diff', cwd })
+      },
+      openRun(id) {
+        if (!isPluginEnabled('coordination')) throw new Error('Enable the Coordination plugin to open a team.')
+        setRepositoryOverlay(null)
+        setDashboardRun(id)
+        clearCreationError()
+        clearProjectTranscript()
+        navigateDashboard('agents')
+      },
+      openWorkflow(cwd, launch) {
+        if (!isPluginEnabled('coordination')) throw new Error('Enable the Coordination plugin to start a team.')
+        setRepositoryOverlay({ surface: 'new-workflow', cwd, launch })
+      },
+    }),
+    [navigateDashboard, clearCreationError, clearProjectTranscript],
+  )
+  const dashboardCoordinationServices = useMemo<WebPluginServices>(
+    () => ({
+      coordination: {
+        ...panelCoordinationServices.coordination!,
+        initialRunId: dashboardRun ?? undefined,
+        sessionsChanged: () => {
+          void fetchSessions(false)
+        },
+      },
+    }),
+    [panelCoordinationServices, fetchSessions, dashboardRun],
+  )
   // What every dashboard plugin may use; each receives only what it declares.
-  const dashboardServices = useMemo<WebPluginServices>(() => ({
-    session: { session: selectedSession },
-    coordination: dashboardCoordinationServices.coordination,
-    'workspace-navigation': workspaceNavigation,
-    'session-navigation': { open: openSessionFromPlugin },
-    'session-fleet': {
-      sessions, selected: selectedSession, selectedMessages: messages, loading: loadingSessions,
-      providerLabel: provider, scopeLabel: sessionScope === 'project' ? activeProjectName : null,
-      select: selectSession,
-    },
-  }), [selectedSession, dashboardCoordinationServices, workspaceNavigation, openSessionFromPlugin, sessions, messages, loadingSessions, provider, sessionScope, activeProjectName, selectSession])
+  const dashboardServices = useMemo<WebPluginServices>(
+    () => ({
+      session: { session: selectedSession },
+      coordination: dashboardCoordinationServices.coordination,
+      'workspace-navigation': workspaceNavigation,
+      'session-navigation': { open: openSessionFromPlugin },
+      'session-fleet': {
+        sessions,
+        selected: selectedSession,
+        selectedMessages: messages,
+        loading: loadingSessions,
+        providerLabel: provider,
+        scopeLabel: sessionScope === 'project' ? activeProjectName : null,
+        select: selectSession,
+      },
+    }),
+    [
+      selectedSession,
+      dashboardCoordinationServices,
+      workspaceNavigation,
+      openSessionFromPlugin,
+      sessions,
+      messages,
+      loadingSessions,
+      provider,
+      sessionScope,
+      activeProjectName,
+      selectSession,
+    ],
+  )
   const openPluginManager = useCallback(() => setPluginManagerOpen(true), [])
   // The palette's props, shared with the publisher that offers its actions to the Omni bar.
   const paletteActionProps: PaletteActionsInput = {
@@ -541,10 +778,14 @@ function Brumby() {
     spacesCommands: spacesCommands,
   }
   const contextServices = useMemo<WebPluginServices>(() => {
-    const navigation = { 'session-navigation': { open: (ref: PluginSessionRef, messageUuid?: string) => {
-      if (messageUuid && rightPanel.expanded) rightPanel.toggleExpanded()
-      openSessionFromPlugin(ref, messageUuid)
-    } } }
+    const navigation = {
+      'session-navigation': {
+        open: (ref: PluginSessionRef, messageUuid?: string) => {
+          if (messageUuid && rightPanel.expanded) rightPanel.toggleExpanded()
+          openSessionFromPlugin(ref, messageUuid)
+        },
+      },
+    }
     if (!panelSession) return navigation
     const jumpTo = (uuid: string) => selectCommandPaletteSession(panelSession, uuid)
     return {
@@ -552,67 +793,96 @@ function Brumby() {
       session: { session: panelSession },
       composer: {
         insertPath: insertFilePathToComposer,
-        attachContext: (attachment) => { window.dispatchEvent(new CustomEvent('brumby:insert-context', { detail: attachment })) },
+        attachContext: (attachment) => {
+          window.dispatchEvent(new CustomEvent('brumby:insert-context', { detail: attachment }))
+        },
       },
       'task-control': panelSession.isPending ? { jumpTo } : createWebTaskControls(panelSession, () => isCurrentSession(panelSession), jumpTo),
     }
-  }, [panelSession, openSessionFromPlugin, insertFilePathToComposer, isCurrentSession, selectCommandPaletteSession, rightPanel.expanded, rightPanel.toggleExpanded])
+  }, [
+    panelSession,
+    openSessionFromPlugin,
+    insertFilePathToComposer,
+    isCurrentSession,
+    selectCommandPaletteSession,
+    rightPanel.expanded,
+    rightPanel.toggleExpanded,
+  ])
 
   return (
     <CodeThemeProvider>
-    <ApplicationPluginHost teamAttention={teamAttention} sessions={sessions} selectedSession={selectedSession} cwd={activeProjectDir} insertText={insertTextToComposer} openSession={openSessionFromPlugin} sessionTabs={sessionTabs} sessionFleet={dashboardServices['session-fleet']} shellActions={shellActions} />
-    <SidebarProvider defaultOpen>
-      <div suppressHydrationWarning style={{ display: 'flex', height: '100vh' }}>
-        {!isMessageViewMaximized && <Sidebar variant="inset">
-          <SessionList
-            openSessions={openTabSessions}
-            sessions={sessions}
-            loading={loadingSessions}
-            error={sessionsError ?? providerError ?? catalogError}
-            provider={provider}
-            providerInstanceId={providerInstanceId}
-            providerInstances={providerInstances}
-            switchingProvider={switchingProvider || !providerReady}
-            selectedId={selectedTabKey}
-            selectedProject={selectedProject?.dir ?? null}
-            selectedDashboard={dashboardSelected ? dashboardTab : null}
-            teamAttention={teamAttention}
-            scrollToSessionRequest={sessionListScrollRequest}
-            onSelect={selectSession}
-            onSelectProject={selectProject}
-            onRename={handleRename}
-            onTag={handleTag}
-            onChangeProvider={handleChangeProvider}
-            scopeMode={sessionScope}
-            scopeProjectName={activeProjectName}
-            canScopeToProject={!!activeProjectDir}
-            includeWorktrees={includeWorktrees}
-            onChangeScope={setSessionScope}
-            onToggleWorktrees={setIncludeWorktrees}
-            onOpenCommandPalette={openCommandPalette}
-            onOpenCoordinator={openCoordinator}
-            canOpenGit={!!activeProjectDir}
-            onOpenGit={openGitPopover}
-            onNewSession={handleNewSession}
-            onNewScratchSession={handleNewScratchSession}
-            creatingSession={creatingNewSession}
-            spacesSlot={spaces.loaded ? <SidebarSpaces spaces={spaces} badges={workspaceBadgeMarks} onManage={openSpacesManager} /> : null}
-          />
-        </Sidebar>}
-        {rightPanel.open && rightPanel.expanded && !isMessageViewMaximized ? null : messagePaneCollapsed && !isMessageViewMaximized ? (
-          <CollapsedReaderPane onExpand={toggleMessagePane} />
-        ) : (
-          <ReaderPane>
+      <ApplicationPluginHost
+        teamAttention={teamAttention}
+        sessions={sessions}
+        selectedSession={selectedSession}
+        cwd={activeProjectDir}
+        insertText={insertTextToComposer}
+        openSession={openSessionFromPlugin}
+        sessionTabs={sessionTabs}
+        sessionFleet={dashboardServices['session-fleet']}
+        shellActions={shellActions}
+      />
+      <SidebarProvider defaultOpen>
+        <div suppressHydrationWarning style={{ display: 'flex', height: '100vh' }}>
+          {!isMessageViewMaximized && (
+            <Sidebar variant="inset">
+              <SessionList
+                openSessions={openTabSessions}
+                sessions={sessions}
+                loading={loadingSessions}
+                error={sessionsError ?? providerError ?? catalogError}
+                provider={provider}
+                providerInstanceId={providerInstanceId}
+                providerInstances={providerInstances}
+                switchingProvider={switchingProvider || !providerReady}
+                selectedId={selectedTabKey}
+                selectedProject={selectedProject?.dir ?? null}
+                selectedDashboard={dashboardSelected ? dashboardTab : null}
+                teamAttention={teamAttention}
+                scrollToSessionRequest={sessionListScrollRequest}
+                onSelect={selectSession}
+                onSelectProject={selectProject}
+                onRename={handleRename}
+                onTag={handleTag}
+                onChangeProvider={handleChangeProvider}
+                scopeMode={sessionScope}
+                scopeProjectName={activeProjectName}
+                canScopeToProject={!!activeProjectDir}
+                includeWorktrees={includeWorktrees}
+                onChangeScope={setSessionScope}
+                onToggleWorktrees={setIncludeWorktrees}
+                onOpenCommandPalette={openCommandPalette}
+                onOpenCoordinator={openCoordinator}
+                canOpenGit={!!activeProjectDir}
+                onOpenGit={openGitPopover}
+                onNewSession={handleNewSession}
+                onNewScratchSession={handleNewScratchSession}
+                creatingSession={creatingNewSession}
+                spacesSlot={spaces.loaded ? <SidebarSpaces spaces={spaces} badges={workspaceBadgeMarks} onManage={openSpacesManager} /> : null}
+              />
+            </Sidebar>
+          )}
+          {rightPanel.open && rightPanel.expanded && !isMessageViewMaximized ? null : messagePaneCollapsed && !isMessageViewMaximized ? (
+            <CollapsedReaderPane onExpand={toggleMessagePane} />
+          ) : (
+            <ReaderPane>
               {!isMessageViewMaximized && <ReaderPaneCollapseButton onClick={toggleMessagePane} />}
               {!isMessageViewMaximized && <WorkspaceBar spaces={spaces} badges={workspaceBadgeMarks} onManage={openSpacesManager} />}
               {!isMessageViewMaximized && <WebTopBar {...shellActions} />}
               <ViewTransition key={messageAreaKey} enter="fade-in" exit="fade-out" default="none">
                 {dashboardSelected ? (
                   <DashboardViews value={dashboardTab} onValueChange={setDashboardTab}>
-                    {pluginDashboards.map(dashboard => <DashboardView key={dashboard.id} value={dashboard.id as DashboardTab}>
-                      <PluginSurfaceHost surfaceId={dashboard.surface} placement="window" sessionKey={null}
-                        services={dashboardServices} onClose={openRunDashboard} />
-                    </DashboardView>)}
+                    {pluginDashboards.map((dashboard) => (
+                      <DashboardView key={dashboard.id} value={dashboard.id as DashboardTab}>
+                        <PluginSurfaceHost
+                          surfaceId={dashboard.surface}
+                          placement="window"
+                          sessionKey={null}
+                          services={dashboardServices}
+                          onClose={openRunDashboard}
+                        />
+                      </DashboardView>
+                    ))}
                   </DashboardViews>
                 ) : (
                   <MessageView
@@ -648,7 +918,17 @@ function Brumby() {
                   />
                 )}
               </ViewTransition>
-              {spacesManager ? <SpacesManager spaces={spaces} request={spacesManager} projectDirs={spaceProjectDirs} badges={workspaceBadgeMarks} activeTabs={openTabSessions} onOpenSession={openWorkspaceSession} onClose={() => setSpacesManager(null)} /> : null}
+              {spacesManager ? (
+                <SpacesManager
+                  spaces={spaces}
+                  request={spacesManager}
+                  projectDirs={spaceProjectDirs}
+                  badges={workspaceBadgeMarks}
+                  activeTabs={openTabSessions}
+                  onOpenSession={openWorkspaceSession}
+                  onClose={() => setSpacesManager(null)}
+                />
+              ) : null}
               <PaletteActionsPublisher {...paletteActionProps} />
               {commandPaletteOpen ? (
                 <CommandPalette
@@ -660,56 +940,75 @@ function Brumby() {
                   onSelectProject={selectProject}
                 />
               ) : null}
-          </ReaderPane>
-        )}
-        {rightPanel.open && !isMessageViewMaximized ? (
-          <RightPanel
-            surfaces={rightPanel.surfaces}
-            activeId={rightPanel.activeId}
-            width={rightPanel.width}
-            expanded={rightPanel.expanded}
-            availability={rightPanelAvailability}
-            unavailableHints={rightPanelHints}
-            onOpenSurface={rightPanel.openSurface}
-            onActivate={rightPanel.activate}
-            onClose={rightPanel.close}
-            onCloseAll={rightPanel.closeAll}
-            onCollapse={rightPanel.collapse}
-            onToggleExpanded={rightPanel.toggleExpanded}
-            onWidthChange={rightPanel.setWidth}
-            surfaceTitle={panelSurfaceTitle}
-          >
-            {rightPanel.surfaces.map(surface => <RightPanelContent key={surface.id} surfaceId={surface.id}>
-              <PanelPluginSurface surface={surface} repositoryServices={repositoryServices} contextServices={contextServices}
-                coordinationServices={panelCoordinationServices} sessionMessages={sessionMessages} unavailableHint={rightPanelHints[surface.kind]}
-                onClose={rightPanel.close} onBrowserNavigate={rightPanel.setBrowserUrl} />
-            </RightPanelContent>)}
-          </RightPanel>
-        ) : null}
-        {repositoryOverlay ? (
-          <PluginSurfaceHost
-            surfaceId={repositoryOverlay.surface}
-            placement="overlay"
-            sessionKey={null}
-            cwd={repositoryOverlay.cwd}
-            services={{
-              ...(repositoryOverlay.cwd === activeProjectDir ? repositoryServices : {}),
-              repository: repositoryOverlay.cwd === activeProjectDir && repositoryServices?.repository
-                ? repositoryServices.repository
-                : { cwd: repositoryOverlay.cwd, sessionId: null, provider: null },
-              ...(repositoryOverlay.launch ? { 'run-launch': repositoryOverlay.launch, 'workspace-navigation': workspaceNavigation } : {}),
-            }}
-            onClose={() => setRepositoryOverlay(null)}
-          />
-        ) : null}
-        {pluginManagerOpen ? <PluginManager open onClose={() => setPluginManagerOpen(false)}
-          context={{ hasSession: Boolean(liveSession && !selectedProject && !dashboardSelected), hasRepository: Boolean(activeProjectDir), provider: selectedSession?.provider ?? (provider === 'all' ? undefined : provider) }} /> : null}
-        <PluginWidgetHost slot="top-center" />
-        <PluginWidgetHost slot="composer-status" />
-        <PluginWidgetHost slot="viewport" />
-        {!isMessageViewMaximized ? <PluginWidgetHost slot="corner" /> : null}
-      </div>
-    </SidebarProvider>
+            </ReaderPane>
+          )}
+          {rightPanel.open && !isMessageViewMaximized ? (
+            <RightPanel
+              surfaces={rightPanel.surfaces}
+              activeId={rightPanel.activeId}
+              width={rightPanel.width}
+              expanded={rightPanel.expanded}
+              availability={rightPanelAvailability}
+              unavailableHints={rightPanelHints}
+              onOpenSurface={rightPanel.openSurface}
+              onActivate={rightPanel.activate}
+              onClose={rightPanel.close}
+              onCloseAll={rightPanel.closeAll}
+              onCollapse={rightPanel.collapse}
+              onToggleExpanded={rightPanel.toggleExpanded}
+              onWidthChange={rightPanel.setWidth}
+              surfaceTitle={panelSurfaceTitle}
+            >
+              {rightPanel.surfaces.map((surface) => (
+                <RightPanelContent key={surface.id} surfaceId={surface.id}>
+                  <PanelPluginSurface
+                    surface={surface}
+                    repositoryServices={repositoryServices}
+                    contextServices={contextServices}
+                    coordinationServices={panelCoordinationServices}
+                    sessionMessages={sessionMessages}
+                    unavailableHint={rightPanelHints[surface.kind]}
+                    onClose={rightPanel.close}
+                    onBrowserNavigate={rightPanel.setBrowserUrl}
+                  />
+                </RightPanelContent>
+              ))}
+            </RightPanel>
+          ) : null}
+          {repositoryOverlay ? (
+            <PluginSurfaceHost
+              surfaceId={repositoryOverlay.surface}
+              placement="overlay"
+              sessionKey={null}
+              cwd={repositoryOverlay.cwd}
+              services={{
+                ...(repositoryOverlay.cwd === activeProjectDir ? repositoryServices : {}),
+                repository:
+                  repositoryOverlay.cwd === activeProjectDir && repositoryServices?.repository
+                    ? repositoryServices.repository
+                    : { cwd: repositoryOverlay.cwd, sessionId: null, provider: null },
+                ...(repositoryOverlay.launch ? { 'run-launch': repositoryOverlay.launch, 'workspace-navigation': workspaceNavigation } : {}),
+              }}
+              onClose={() => setRepositoryOverlay(null)}
+            />
+          ) : null}
+          {pluginManagerOpen ? (
+            <PluginManager
+              open
+              onClose={() => setPluginManagerOpen(false)}
+              context={{
+                hasSession: Boolean(liveSession && !selectedProject && !dashboardSelected),
+                hasRepository: Boolean(activeProjectDir),
+                provider: selectedSession?.provider ?? (provider === 'all' ? undefined : provider),
+              }}
+            />
+          ) : null}
+          <PluginWidgetHost slot="top-center" />
+          <PluginWidgetHost slot="composer-status" />
+          <PluginWidgetHost slot="viewport" />
+          {!isMessageViewMaximized ? <PluginWidgetHost slot="corner" /> : null}
+        </div>
+      </SidebarProvider>
     </CodeThemeProvider>
   )
 }

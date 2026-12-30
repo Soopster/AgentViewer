@@ -141,7 +141,9 @@ export async function queryCrossSessionAnalytics(
   const aggregateRows: AggRow[] = []
   for (const chunk of chunkArray(sessionKeys, 500)) {
     const placeholders = chunk.map(() => '?').join(', ')
-    const rows = db.prepare(`
+    const rows = db
+      .prepare(
+        `
       SELECT
         strftime('%Y-%m-%d', m.timestamp_ms/1000.0, 'unixepoch') AS day,
         m.model AS model,
@@ -158,7 +160,9 @@ export async function queryCrossSessionAnalytics(
         AND m.timestamp_ms IS NOT NULL
         AND m.timestamp_ms BETWEEN ? AND ?
       GROUP BY day, m.model, s.provider, s.cwd
-    `).all(...chunk, fromMs, toMs) as Row[]
+    `,
+      )
+      .all(...chunk, fromMs, toMs) as Row[]
     for (const row of rows) {
       const day = optionalString(row.day)
       if (!day) continue
@@ -178,13 +182,16 @@ export async function queryCrossSessionAnalytics(
     }
   }
 
-  const dailyMap = new Map<string, {
-    messages: number
-    tokens: number
-    cost: number
-    inputTokens: number
-    cacheReadTokens: number
-  }>()
+  const dailyMap = new Map<
+    string,
+    {
+      messages: number
+      tokens: number
+      cost: number
+      inputTokens: number
+      cacheReadTokens: number
+    }
+  >()
   const dailyByModelMap = new Map<string, Map<string, number>>()
   const providerMap = new Map<AgentProvider, { provider: AgentProvider; sessions: number; messages: number; tokens: number; cost: number }>()
   const projectMap = new Map<string, { cwd: string; name: string; sessions: number; messages: number; tokens: number; cost: number }>()
@@ -275,7 +282,9 @@ export async function queryCrossSessionAnalytics(
   const heatmap: Array<{ dow: number; hour: number; messages: number }> = []
   for (const chunk of chunkArray(sessionKeys, 500)) {
     const placeholders = chunk.map(() => '?').join(', ')
-    const rows = db.prepare(`
+    const rows = db
+      .prepare(
+        `
       SELECT
         CAST(strftime('%w', m.timestamp_ms/1000.0, 'unixepoch') AS INTEGER) AS dow,
         CAST(strftime('%H', m.timestamp_ms/1000.0, 'unixepoch') AS INTEGER) AS hour,
@@ -285,7 +294,9 @@ export async function queryCrossSessionAnalytics(
         AND m.timestamp_ms IS NOT NULL
         AND m.timestamp_ms BETWEEN ? AND ?
       GROUP BY dow, hour
-    `).all(...chunk, fromMs, toMs) as Row[]
+    `,
+      )
+      .all(...chunk, fromMs, toMs) as Row[]
     for (const row of rows) {
       const dow = toFiniteNumber(row.dow)
       const hour = toFiniteNumber(row.hour)
@@ -307,7 +318,9 @@ export async function queryCrossSessionAnalytics(
   const toolMap = new Map<string, { count: number; errors: number }>()
   for (const chunk of chunkArray(sessionKeys, 500)) {
     const placeholders = chunk.map(() => '?').join(', ')
-    const rows = db.prepare(`
+    const rows = db
+      .prepare(
+        `
       SELECT mt.name AS name, COUNT(*) AS count, SUM(mt.is_error) AS errors
       FROM message_tools mt
       JOIN messages m ON m.key = mt.message_key
@@ -315,7 +328,9 @@ export async function queryCrossSessionAnalytics(
         AND m.timestamp_ms IS NOT NULL
         AND m.timestamp_ms BETWEEN ? AND ?
       GROUP BY mt.name
-    `).all(...chunk, fromMs, toMs) as Row[]
+    `,
+      )
+      .all(...chunk, fromMs, toMs) as Row[]
     for (const row of rows) {
       const name = optionalString(row.name)
       if (!name) continue
@@ -330,14 +345,18 @@ export async function queryCrossSessionAnalytics(
   const originMap = new Map<string, number>()
   for (const chunk of chunkArray(sessionKeys, 500)) {
     const placeholders = chunk.map(() => '?').join(', ')
-    const rows = db.prepare(`
+    const rows = db
+      .prepare(
+        `
       SELECT m.origin_kind AS kind, COUNT(*) AS count
       FROM messages m
       WHERE m.session_key IN (${placeholders})
         AND m.timestamp_ms IS NOT NULL
         AND m.timestamp_ms BETWEEN ? AND ?
       GROUP BY m.origin_kind
-    `).all(...chunk, fromMs, toMs) as Row[]
+    `,
+      )
+      .all(...chunk, fromMs, toMs) as Row[]
     for (const row of rows) {
       const kind = optionalString(row.kind) ?? '(none)'
       originMap.set(kind, (originMap.get(kind) ?? 0) + toFiniteNumber(row.count))
@@ -350,7 +369,9 @@ export async function queryCrossSessionAnalytics(
   const latencyByDay = new Map<string, number[]>()
   for (const chunk of chunkArray(sessionKeys, 500)) {
     const placeholders = chunk.map(() => '?').join(', ')
-    const rows = db.prepare(`
+    const rows = db
+      .prepare(
+        `
       SELECT day, latency_ms FROM (
         SELECT
           strftime('%Y-%m-%d', m.timestamp_ms/1000.0, 'unixepoch') AS day,
@@ -363,7 +384,9 @@ export async function queryCrossSessionAnalytics(
           AND m.timestamp_ms BETWEEN ? AND ?
       )
       WHERE type = 'assistant' AND prev_type = 'user' AND latency_ms IS NOT NULL AND latency_ms > 0 AND latency_ms <= ?
-    `).all(...chunk, fromMs, toMs, LATENCY_CAP_MS) as Row[]
+    `,
+      )
+      .all(...chunk, fromMs, toMs, LATENCY_CAP_MS) as Row[]
     for (const row of rows) {
       const day = optionalString(row.day)
       const ms = toFiniteNumber(row.latency_ms)
@@ -382,9 +405,7 @@ export async function queryCrossSessionAnalytics(
     })
     .sort((a, b) => a.day.localeCompare(b.day))
 
-  const cacheHitRate = totalInput + totalCacheRead > 0
-    ? totalCacheRead / (totalInput + totalCacheRead)
-    : 0
+  const cacheHitRate = totalInput + totalCacheRead > 0 ? totalCacheRead / (totalInput + totalCacheRead) : 0
 
   // Cache savings: what cache reads would have cost at full input price minus the cache-read price.
   let cacheSavings = 0
@@ -408,7 +429,9 @@ export async function queryCrossSessionAnalytics(
   const sessionAgg = new Map<string, SessionAgg>()
   for (const chunk of chunkArray(sessionKeys, 500)) {
     const placeholders = chunk.map(() => '?').join(', ')
-    const rows = db.prepare(`
+    const rows = db
+      .prepare(
+        `
       SELECT
         m.session_key AS session_key,
         m.model AS model,
@@ -422,7 +445,9 @@ export async function queryCrossSessionAnalytics(
         AND m.timestamp_ms IS NOT NULL
         AND m.timestamp_ms BETWEEN ? AND ?
       GROUP BY m.session_key, m.model
-    `).all(...chunk, fromMs, toMs) as Row[]
+    `,
+      )
+      .all(...chunk, fromMs, toMs) as Row[]
     for (const row of rows) {
       const key = optionalString(row.session_key)
       if (!key) continue
@@ -461,9 +486,7 @@ export async function queryCrossSessionAnalytics(
     .slice(0, 15)
 
   // Build daily array with running cumulative cost, per-day cache hit rate, and cost-per-message.
-  const dailySorted = [...dailyMap.entries()]
-    .map(([day, bucket]) => ({ day, ...bucket }))
-    .sort((a, b) => a.day.localeCompare(b.day))
+  const dailySorted = [...dailyMap.entries()].map(([day, bucket]) => ({ day, ...bucket })).sort((a, b) => a.day.localeCompare(b.day))
   let running = 0
   const daily = dailySorted.map((d) => {
     running += d.cost
@@ -482,8 +505,7 @@ export async function queryCrossSessionAnalytics(
   })
 
   // Pivot per-(day, model) tokens into a wide row format for stacked area charts.
-  const modelKeys = [...new Set([...dailyByModelMap.values()].flatMap((m) => [...m.keys()]))]
-    .sort((a, b) => a.localeCompare(b))
+  const modelKeys = [...new Set([...dailyByModelMap.values()].flatMap((m) => [...m.keys()]))].sort((a, b) => a.localeCompare(b))
   const dailyByModel = [...dailyByModelMap.entries()]
     .map(([day, perModel]) => {
       const row: Record<string, string | number> & { day: string } = { day }
@@ -586,9 +608,7 @@ export async function queryCrossSessionAnalytics(
       avgCostPerSession,
     },
     daily,
-    sessionsPerDay: [...sessionsPerDayMap.entries()]
-      .map(([day, sessions]) => ({ day, sessions }))
-      .sort((a, b) => a.day.localeCompare(b.day)),
+    sessionsPerDay: [...sessionsPerDayMap.entries()].map(([day, sessions]) => ({ day, sessions })).sort((a, b) => a.day.localeCompare(b.day)),
     hourHeatmap,
     providers: [...providerMap.values()].sort((a, b) => b.messages - a.messages),
     projects: [...projectMap.values()].sort((a, b) => b.messages - a.messages).slice(0, 25),
@@ -601,9 +621,7 @@ export async function queryCrossSessionAnalytics(
     modelKeys,
     dailyByModel,
     latency,
-    origins: [...originMap.entries()]
-      .map(([kind, count]) => ({ kind, count }))
-      .sort((a, b) => b.count - a.count || a.kind.localeCompare(b.kind)),
+    origins: [...originMap.entries()].map(([kind, count]) => ({ kind, count })).sort((a, b) => b.count - a.count || a.kind.localeCompare(b.kind)),
     roleMix,
     durationBuckets,
     streak,

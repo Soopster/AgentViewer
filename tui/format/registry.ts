@@ -25,18 +25,21 @@ export function registerTuiToolFormatter(toolNames: readonly string[], formatter
   version++
   return () => {
     for (const name of toolNames) {
-      const rest = (entries.get(name) ?? []).filter(entry => entry.id !== id)
-      if (rest.length) entries.set(name, rest); else entries.delete(name)
+      const rest = (entries.get(name) ?? []).filter((entry) => entry.id !== id)
+      if (rest.length) entries.set(name, rest)
+      else entries.delete(name)
     }
     version++
   }
 }
 
 /** Changes whenever a formatter is added or removed; a cache of formatted cards must key on it. */
-export function tuiToolFormattersVersion(): number { return version }
+export function tuiToolFormattersVersion(): number {
+  return version
+}
 
 export function hasExpandedToolFormatter(name: string): boolean {
-  return entries.get(name)?.some(entry => entry.formatter.expanded !== undefined) ?? false
+  return entries.get(name)?.some((entry) => entry.formatter.expanded !== undefined) ?? false
 }
 
 function run(thread: ToolThread, mode: 'preview' | 'expanded'): TuiTranscriptCardLine[] | null {
@@ -47,7 +50,9 @@ function run(thread: ToolThread, mode: 'preview' | 'expanded'): TuiTranscriptCar
     try {
       const lines = stack[at]!.formatter[mode]?.(thread)
       if (lines) return [...lines]
-    } catch { /* a faulty plugin formatter must not blank the transcript */ }
+    } catch {
+      /* a faulty plugin formatter must not blank the transcript */
+    }
   }
   return null
 }

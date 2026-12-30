@@ -35,7 +35,19 @@ type Props = {
 }
 
 /** The dedicated row for pinned tabs: one chip each, `◆ title`, no close button — a pinned tab is closed by unpinning it. */
-export const PinnedTabRow = React.memo(function PinnedTabRow({ sessions, selectedKey, running, theme, width, onSelect, onMenu, onPress, onMove, onRelease, background = theme.bg }: Props) {
+export const PinnedTabRow = React.memo(function PinnedTabRow({
+  sessions,
+  selectedKey,
+  running,
+  theme,
+  width,
+  onSelect,
+  onMenu,
+  onPress,
+  onMove,
+  onRelease,
+  background = theme.bg,
+}: Props) {
   const { chipWidth, shown } = pinnedChipLayout(sessions.length, width)
   return (
     <box id="pinned-tab-row" flexDirection="row" height={1} flexShrink={0} paddingX={1} overflow="hidden" backgroundColor={background}>
@@ -50,13 +62,19 @@ export const PinnedTabRow = React.memo(function PinnedTabRow({ sessions, selecte
             marginRight={1}
             backgroundColor={selected ? theme.surface : background}
             onMouseDown={(event) => {
-              if (event.button === 2) { event.stopPropagation(); onMenu(session, event); return }
+              if (event.button === 2) {
+                event.stopPropagation()
+                onMenu(session, event)
+                return
+              }
               if (event.button !== 0) return
               event.stopPropagation()
               onPress(session, event, () => onSelect(session))
             }}
             onMouseDrag={(event) => onMove(event)}
-            onMouseUp={(event) => { if (event.button === 0) onRelease(event) }}
+            onMouseUp={(event) => {
+              if (event.button === 0) onRelease(event)
+            }}
           >
             <text fg={selected ? theme.cyan : theme.muted} wrapMode="none" selectable={false}>
               {fitText(`◆ ${running.has(key) ? '● ' : ''}${formatSessionTitle(session)}`, chipWidth)}

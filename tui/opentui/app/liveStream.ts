@@ -1,4 +1,7 @@
-import { extractStreamingAssistantText as extractSharedAssistantText, shouldReplaceLiveAssistantText as shouldReplaceSharedAssistantText } from '../../../lib/composerStream'
+import {
+  extractStreamingAssistantText as extractSharedAssistantText,
+  shouldReplaceLiveAssistantText as shouldReplaceSharedAssistantText,
+} from '../../../lib/composerStream'
 export { createSseFrameReader, extractSseFrames, extractStreamingReasoningText } from '../../../lib/composerStream'
 import type { PendingPermission, PendingQuestionAnswers } from '../../../lib/permissions'
 import type { ThreadedMessage } from '../../../lib/threading'
@@ -7,7 +10,16 @@ import type { TuiLiveToolActivity } from './types'
 import { liveMessageSessionKey } from '../liveTranscriptState'
 import { persistedTurnProgress } from '../messageFingerprint'
 import { extractCodexTurnPlanText, holdsTool } from '../../../lib/liveStreamRows'
-export { appendCodexLiveToolOutput, bindClaudeLiveRows, codexLiveTextUuid, extractCodexVisibleAssistantText, makeLiveAssistantTextMessage, shouldReplaceCodexVisibleAssistantText, streamEventIndex, updateLiveToolThreadInput } from '../../../lib/liveStreamRows'
+export {
+  appendCodexLiveToolOutput,
+  bindClaudeLiveRows,
+  codexLiveTextUuid,
+  extractCodexVisibleAssistantText,
+  makeLiveAssistantTextMessage,
+  shouldReplaceCodexVisibleAssistantText,
+  streamEventIndex,
+  updateLiveToolThreadInput,
+} from '../../../lib/liveStreamRows'
 
 // Append-only reasoning/thinking deltas, kept separate from the answer so the
 // composer can stream them as a distinct dim channel (matching the native CLIs).
@@ -30,15 +42,11 @@ export function extractStreamingAssistantText(payload: unknown): string | null {
   }
 
   if (record.type === 'codex_realtime_transcript_delta') {
-    return record.role === 'assistant' && typeof record.delta === 'string'
-      ? record.delta
-      : null
+    return record.role === 'assistant' && typeof record.delta === 'string' ? record.delta : null
   }
 
   if (record.type === 'codex_realtime_transcript_done') {
-    return record.role === 'assistant' && typeof record.text === 'string'
-      ? record.text
-      : null
+    return record.role === 'assistant' && typeof record.text === 'string' ? record.text : null
   }
 
   return extractSharedAssistantText(payload)
@@ -46,8 +54,7 @@ export function extractStreamingAssistantText(payload: unknown): string | null {
 export function shouldReplaceLiveAssistantText(payload: unknown): boolean {
   if (!payload || typeof payload !== 'object') return false
   const { type } = payload as Record<string, unknown>
-  return type === 'codex_error' || type === 'codex_turn_plan_updated'
-    || type === 'codex_realtime_transcript_done' || shouldReplaceSharedAssistantText(payload)
+  return type === 'codex_error' || type === 'codex_turn_plan_updated' || type === 'codex_realtime_transcript_done' || shouldReplaceSharedAssistantText(payload)
 }
 // Attach a tool's real result to its live card. Until this lands the card
 // keeps `result: null`, which the formatters render as a compact running
@@ -58,9 +65,7 @@ export function applyLiveToolResult(messages: ThreadedMessage[], result: ToolRes
     if (!holdsTool(message, result.tool_use_id)) return message
     return {
       ...message,
-      blocks: message.blocks.map((block) => block.type === 'tool_thread' && !block.result
-        ? { ...block, result }
-        : block),
+      blocks: message.blocks.map((block) => (block.type === 'tool_thread' && !block.result ? { ...block, result } : block)),
     }
   })
 }
@@ -71,13 +76,9 @@ function codexLiveToolLabel(item: Record<string, unknown>): string | null {
     case 'fileChange':
       return 'FileChange'
     case 'mcpToolCall':
-      return typeof item.tool === 'string' && item.tool.trim()
-        ? item.tool
-        : 'MCP'
+      return typeof item.tool === 'string' && item.tool.trim() ? item.tool : 'MCP'
     case 'dynamicToolCall':
-      return typeof item.tool === 'string' && item.tool.trim()
-        ? item.tool
-        : 'DynamicTool'
+      return typeof item.tool === 'string' && item.tool.trim() ? item.tool : 'DynamicTool'
     case 'collabAgentToolCall':
       return 'Agent'
     case 'webSearch':
@@ -101,11 +102,8 @@ export function extractCodexLiveToolActivity(payload: Record<string, unknown>): 
   const itemRecord = item as Record<string, unknown>
   const label = codexLiveToolLabel(itemRecord)
   if (!label) return null
-  const itemId = typeof itemRecord.id === 'string' && itemRecord.id
-    ? itemRecord.id
-    : typeof payload.itemId === 'string' && payload.itemId
-      ? payload.itemId
-      : label
+  const itemId =
+    typeof itemRecord.id === 'string' && itemRecord.id ? itemRecord.id : typeof payload.itemId === 'string' && payload.itemId ? payload.itemId : label
   return {
     key: itemId,
     label,
@@ -115,18 +113,14 @@ export function extractCodexLiveToolActivity(payload: Record<string, unknown>): 
 export function applyLiveToolActivity(prev: TuiLiveToolActivity[], activity: TuiLiveToolActivity): TuiLiveToolActivity[] {
   const existingIndex = prev.findIndex((entry) => entry.key === activity.key)
   if (existingIndex === -1) return [...prev, activity]
-  return prev.map((entry, index) => index === existingIndex ? activity : entry)
+  return prev.map((entry, index) => (index === existingIndex ? activity : entry))
 }
 function codexQuestionMessageUuid(permissionId: string): string {
   return `live-tool:codex-question:${permissionId}`
 }
-export function codexQuestionLiveMessage(
-  permission: PendingPermission,
-  targetSession: Session): ThreadedMessage | null {
+export function codexQuestionLiveMessage(permission: PendingPermission, targetSession: Session): ThreadedMessage | null {
   const questions = permission.questions ?? []
-  if (permission.provider !== 'codex'
-    || permission.toolName !== 'item/tool/requestUserInput'
-    || questions.length === 0) return null
+  if (permission.provider !== 'codex' || permission.toolName !== 'item/tool/requestUserInput' || questions.length === 0) return null
 
   const toolUseId = `${codexQuestionMessageUuid(permission.id)}:tool`
   return {
@@ -134,56 +128,68 @@ export function codexQuestionLiveMessage(
     uuid: codexQuestionMessageUuid(permission.id),
     sessionId: permission.sessionId ?? targetSession.sessionId,
     provider: 'codex',
-    blocks: [{
-      type: 'tool_thread',
-      toolUse: {
-        type: 'tool_use',
-        id: toolUseId,
-        name: 'AskUserQuestion',
-        input: {
-          questions: questions.map((question) => ({
-            id: question.id,
-            header: question.header,
-            question: question.question,
-            multiSelect: question.multiSelect,
-            options: question.options,
-          })),
+    blocks: [
+      {
+        type: 'tool_thread',
+        toolUse: {
+          type: 'tool_use',
+          id: toolUseId,
+          name: 'AskUserQuestion',
+          input: {
+            questions: questions.map((question) => ({
+              id: question.id,
+              header: question.header,
+              question: question.question,
+              multiSelect: question.multiSelect,
+              options: question.options,
+            })),
+          },
         },
+        result: null,
       },
-      result: null,
-    }],
+    ],
   }
 }
 export function completeCodexQuestionLiveMessage(
   messages: ThreadedMessage[],
   permission: PendingPermission,
-  answers: PendingQuestionAnswers | null): ThreadedMessage[] {
+  answers: PendingQuestionAnswers | null,
+): ThreadedMessage[] {
   if (permission.provider !== 'codex' || permission.toolName !== 'item/tool/requestUserInput') return messages
   const messageUuid = codexQuestionMessageUuid(permission.id)
   const toolUseId = `${messageUuid}:tool`
-  const displayAnswers = Object.fromEntries((permission.questions ?? []).flatMap((question) => {
-    const values = answers?.[question.id ?? question.question]
-    return values && values.length > 0 ? [[question.question, values.join(', ')]] : []
-  }))
-  return messages.map((message) => message.uuid !== messageUuid ? message : {
-    ...message,
-    blocks: message.blocks.map((block) => block.type !== 'tool_thread' || block.toolUse.id !== toolUseId ? block : {
-      ...block,
-      result: {
-        type: 'tool_result',
-        tool_use_id: toolUseId,
-        content: answers ? JSON.stringify({ answers: displayAnswers }) : 'Question skipped by user.',
-        is_error: answers ? undefined : true,
-      },
+  const displayAnswers = Object.fromEntries(
+    (permission.questions ?? []).flatMap((question) => {
+      const values = answers?.[question.id ?? question.question]
+      return values && values.length > 0 ? [[question.question, values.join(', ')]] : []
     }),
-  })
+  )
+  return messages.map((message) =>
+    message.uuid !== messageUuid
+      ? message
+      : {
+          ...message,
+          blocks: message.blocks.map((block) =>
+            block.type !== 'tool_thread' || block.toolUse.id !== toolUseId
+              ? block
+              : {
+                  ...block,
+                  result: {
+                    type: 'tool_result',
+                    tool_use_id: toolUseId,
+                    content: answers ? JSON.stringify({ answers: displayAnswers }) : 'Question skipped by user.',
+                    is_error: answers ? undefined : true,
+                  },
+                },
+          ),
+        },
+  )
 }
 export function hasLiveAssistantMessage(messages: ThreadedMessage[], key: string): boolean {
   return messages.some((message) => liveMessageSessionKey(message) === key && message.role === 'assistant')
 }
 export function isLiveAssistantTextMessage(message: ThreadedMessage): boolean {
-  return message.role === 'assistant'
-    && message.blocks.some((block) => block.type === 'text' && block.text.length > 0)
+  return message.role === 'assistant' && message.blocks.some((block) => block.type === 'text' && block.text.length > 0)
 }
 export function hasPersistedAssistantAfterBaseline(rawMessages: import('../../../lib/types').SessionMessage[], baselineCount: number): boolean {
   return persistedTurnProgress(rawMessages, baselineCount).assistant

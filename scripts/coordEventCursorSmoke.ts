@@ -8,10 +8,15 @@ import path from 'node:path'
 const root = await mkdtemp(path.join(tmpdir(), 'coord-cursor-'))
 process.chdir(root)
 const coordination = await import('../lib/agentCoordination')
-const identity = (await coordination.createExternalProtocolRun({
-  prompt: 'Verify the event cursor', provider: 'codex', baseCwd: root,
-  participantName: 'cursor-smoke', maxAgents: 2,
-})).participant
+const identity = (
+  await coordination.createExternalProtocolRun({
+    prompt: 'Verify the event cursor',
+    provider: 'codex',
+    baseCwd: root,
+    participantName: 'cursor-smoke',
+    maxAgents: 2,
+  })
+).participant
 
 const before = await coordination.readProtocolRun(identity.runId)
 assert.ok(before?.eventCursor && /^\d+$/.test(before.eventCursor), 'snapshot carries a numeric cursor')
@@ -38,8 +43,13 @@ const taskId = task.task?.id ?? task.taskId
 assert.ok(taskId)
 const mark = (await coordination.readProtocolRun(identity.runId))!.eventCursor!
 await coordination.appendProtocolEvent({
-  version: (await import('../lib/agentProtocol')).AGENT_PROTOCOL_VERSION, runId: identity.runId, agentId: identity.agentId,
-  type: 'agent.attempt', taskId, summary: 'retry', payload: { reason: 'retry', ordinal: 2, provider: 'codex', failureClass: 'rate_limit' },
+  version: (await import('../lib/agentProtocol')).AGENT_PROTOCOL_VERSION,
+  runId: identity.runId,
+  agentId: identity.agentId,
+  type: 'agent.attempt',
+  taskId,
+  summary: 'retry',
+  payload: { reason: 'retry', ordinal: 2, provider: 'codex', failureClass: 'rate_limit' },
 })
 const attempts = await coordination.listProtocolAttempts(identity.runId, taskId)
 assert.equal(attempts.length, 1)

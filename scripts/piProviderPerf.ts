@@ -4,13 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { performance } from 'node:perf_hooks'
 import { randomUUID } from 'node:crypto'
-import {
-  createPiAgentSession,
-  evictPiAgentSession,
-  getPiSessionMessages,
-  listPiSessions,
-  openPiAgentSession,
-} from '../lib/piClient'
+import { createPiAgentSession, evictPiAgentSession, getPiSessionMessages, listPiSessions, openPiAgentSession } from '../lib/piClient'
 
 async function timed<T>(run: () => Promise<T>): Promise<{ value: T; ms: number }> {
   const startedAt = performance.now()
@@ -23,9 +17,7 @@ const cachedList = await timed(() => listPiSessions())
 assert.strictEqual(cachedList.value, coldList.value)
 
 await new Promise((resolve) => setTimeout(resolve, 1_025))
-const coalesced = await timed(() => Promise.all(
-  Array.from({ length: 20 }, () => listPiSessions()),
-))
+const coalesced = await timed(() => Promise.all(Array.from({ length: 20 }, () => listPiSessions())))
 assert.ok(coalesced.value.every((sessions) => sessions === coalesced.value[0]))
 
 const sessionRoot = await mkdtemp(join(tmpdir(), 'brumby-pi-perf-'))
@@ -37,9 +29,7 @@ try {
   process.env.PI_SESSION_DIR = sessionRoot
   const transcriptId = randomUUID()
   const timestamp = '2026-08-21T00:00:00.000Z'
-  const transcriptEntries: object[] = [
-    { type: 'session', version: 3, id: transcriptId, timestamp, cwd: sessionRoot },
-  ]
+  const transcriptEntries: object[] = [{ type: 'session', version: 3, id: transcriptId, timestamp, cwd: sessionRoot }]
   for (let index = 0; index < 5_000; index += 1) {
     transcriptEntries.push({
       type: 'message',
@@ -60,16 +50,8 @@ try {
 
   process.env.BRUMBY_DISABLE_SESSION_INDEX = '1'
   const { listViewSessionMessageWindow } = await import('../lib/sessionBackend')
-  const mappedWindow = await timed(() => listViewSessionMessageWindow(
-    transcriptId,
-    { offset: 0, limit: 5_000 },
-    'pi',
-  ))
-  const hotWindow = await timed(() => listViewSessionMessageWindow(
-    transcriptId,
-    { offset: 0, limit: 5_000 },
-    'pi',
-  ))
+  const mappedWindow = await timed(() => listViewSessionMessageWindow(transcriptId, { offset: 0, limit: 5_000 }, 'pi'))
+  const hotWindow = await timed(() => listViewSessionMessageWindow(transcriptId, { offset: 0, limit: 5_000 }, 'pi'))
   assert.equal(mappedWindow.value.messages.length, 5_000)
   assert.strictEqual(hotWindow.value.messages[0], mappedWindow.value.messages[0])
 
@@ -94,10 +76,7 @@ try {
   // is reported but intentionally not gated because extension/package setup is
   // machine-dependent.
   assert.ok(metrics.cachedListMs < 10, `cached Pi list exceeded 10ms: ${metrics.cachedListMs}ms`)
-  assert.ok(
-    metrics.cachedTranscript5000Ms < 10,
-    `cached 5000-message Pi transcript exceeded 10ms: ${metrics.cachedTranscript5000Ms}ms`,
-  )
+  assert.ok(metrics.cachedTranscript5000Ms < 10, `cached 5000-message Pi transcript exceeded 10ms: ${metrics.cachedTranscript5000Ms}ms`)
   assert.ok(metrics.warmSessionMs < 10, `warm Pi session open exceeded 10ms: ${metrics.warmSessionMs}ms`)
   assert.ok(metrics.hotWindow5000Ms < 10, `hot 5000-message Pi window exceeded 10ms: ${metrics.hotWindow5000Ms}ms`)
   console.log(JSON.stringify(metrics, null, 2))

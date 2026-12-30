@@ -20,8 +20,7 @@ const SCAN_BLOCK = 4096
 function commonPrefixLength(before: string, after: string): number {
   const shortest = Math.min(before.length, after.length)
   let index = 0
-  while (index + SCAN_BLOCK <= shortest
-    && before.substring(index, index + SCAN_BLOCK) === after.substring(index, index + SCAN_BLOCK)) {
+  while (index + SCAN_BLOCK <= shortest && before.substring(index, index + SCAN_BLOCK) === after.substring(index, index + SCAN_BLOCK)) {
     index += SCAN_BLOCK
   }
   while (index < shortest && before.charCodeAt(index) === after.charCodeAt(index)) index += 1
@@ -32,13 +31,13 @@ function commonPrefixLength(before: string, after: string): number {
 function commonSuffixLength(before: string, after: string, start: number): number {
   const limit = Math.min(before.length - start, after.length - start)
   let length = 0
-  while (length + SCAN_BLOCK <= limit
-    && before.substring(before.length - length - SCAN_BLOCK, before.length - length)
-      === after.substring(after.length - length - SCAN_BLOCK, after.length - length)) {
+  while (
+    length + SCAN_BLOCK <= limit &&
+    before.substring(before.length - length - SCAN_BLOCK, before.length - length) === after.substring(after.length - length - SCAN_BLOCK, after.length - length)
+  ) {
     length += SCAN_BLOCK
   }
-  while (length < limit
-    && before.charCodeAt(before.length - length - 1) === after.charCodeAt(after.length - length - 1)) {
+  while (length < limit && before.charCodeAt(before.length - length - 1) === after.charCodeAt(after.length - length - 1)) {
     length += 1
   }
   return length
@@ -72,14 +71,7 @@ function rowAt(starts: readonly number[], offset: number): number {
  * it shift by the edit's length delta — so a keystroke costs one binary search
  * and a handful of integer adds instead of a fresh pass over the whole buffer.
  */
-export function advanceLineStarts(
-  beforeStarts: readonly number[],
-  after: string,
-  start: number,
-  oldEnd: number,
-  newEnd: number,
-  startRow: number,
-): number[] {
+export function advanceLineStarts(beforeStarts: readonly number[], after: string, start: number, oldEnd: number, newEnd: number, startRow: number): number[] {
   const starts = beforeStarts.slice(0, startRow + 1)
   for (let index = after.indexOf('\n', start); index >= 0 && index < newEnd; index = after.indexOf('\n', index + 1)) {
     starts.push(index + 1)
@@ -104,11 +96,7 @@ export function advanceLineStarts(
  * already holds is what keeps the cost proportional to the edit. Omitting it is
  * correct but rebuilds the table, which is a full pass over `before`.
  */
-export function editorSyntaxEdit(
-  before: string,
-  after: string,
-  beforeStarts?: readonly number[],
-): TreeSitterEdit | null {
+export function editorSyntaxEdit(before: string, after: string, beforeStarts?: readonly number[]): TreeSitterEdit | null {
   if (before === after) return null
   const start = commonPrefixLength(before, after)
   const suffix = commonSuffixLength(before, after, start)

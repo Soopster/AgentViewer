@@ -36,6 +36,7 @@ npm run tui:navperf            # session-navigation latency against your real lo
 npm run tui:inputperf          # per-keystroke render cost for each navigation surface
 npm run tui:streamperf         # CPU and render cost while a turn streams (reply, subagent, tool input)
 npm run tui:ink                # legacy Ink TUI
+bun fmt                        # format the code (settings in bunfig.toml, exclusions in .prettierignore); --check to only look
 ```
 
 Three lockfiles coexist: `package-lock.json` (npm, primary), `bun.lock` (Bun, used by `npm run tui`), and `pnpm-lock.yaml` (pnpm, optional). `pnpm-workspace.yaml` only declares pnpm `allowBuilds` policy — this is **not** a workspace/monorepo. Keep all three lockfiles in sync when bumping dependencies.
@@ -125,6 +126,7 @@ Terminal
 - Streamed text never goes in root state or props. Before adding a poll or an animation, check that it neither renders the root nor draws a frame on each tick; movement uses `AnimatedCells`.
 - No `startTransition`, no `React.lazy` (use `lazyComponent.tsx`), and no `<span>` inside `<text>` (use `<SpanText>`).
 - Do not set `NODE_ENV` for the TUI, and never call `Bun.shrink()` on the render thread.
+- `bun fmt` squeezes runs of spaces in JSX text, which the terminal shows. Write aligned text as a string: `{'01  BRIEF'}`.
 - Use BMP-safe glyphs (`●` U+25CF, not `⏺`): astral characters are cut on Windows.
 - Only the composer may hold focus while it is open, and no printable key may be a global shortcut ahead of it.
 - Smokes import `testRender` and `act` from `tui/opentui/testRender.tsx`, never from the library.

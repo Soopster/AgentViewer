@@ -34,7 +34,7 @@ function fakeSession(options: {
             outcome: options.outcome ?? 'success',
             restoredFiles: ['/repo/a.ts', '/repo/b.ts'],
             skippedFiles: [],
-            ...((options.outcome === 'checkpoint-cleanup-failed' || options.outcome === 'snapshot-prune-failed')
+            ...(options.outcome === 'checkpoint-cleanup-failed' || options.outcome === 'snapshot-prune-failed'
               ? { error: 'cleanup warning' }
               : options.outcome === 'truncation-failed'
                 ? { error: 'truncate failed' }

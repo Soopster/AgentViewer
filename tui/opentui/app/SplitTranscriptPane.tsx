@@ -41,7 +41,13 @@ import { useRenderer } from '@opentui/react'
 import { formatSessionTitle, type TuiTranscriptCard } from '../../format'
 import { type ThreadedMessage } from '../../../lib/threading'
 import { type TuiDensity, type TuiThemePalette, type TuiTranscriptView } from '../../theme'
-import { readTuiSessionBookmarkIds, toggleTuiSessionBookmark, type TuiSessionDetail, type TuiDiffLayout, type TuiTranscriptWidth } from '../../../lib/tui/service'
+import {
+  readTuiSessionBookmarkIds,
+  toggleTuiSessionBookmark,
+  type TuiSessionDetail,
+  type TuiDiffLayout,
+  type TuiTranscriptWidth,
+} from '../../../lib/tui/service'
 import { useWindowVisible } from '../windowActivity'
 import { type TranscriptBlockRestore } from '../VirtualTranscriptRows'
 import { useTranscriptWindowChrome, useWindowChromeRows, type WindowChromeStore } from '../windowChrome'
@@ -58,7 +64,14 @@ import { useStableEvent } from '../useStableEvent'
 import { type CardLandmark, type AgentToolGroupCard, type DensityState } from './types'
 import { EMPTY_EXPANDED_KEYS } from './timing'
 import { doubleClickMs } from './behavior'
-import { scrollbackTailSize, READER_CARD_WINDOW, SPLIT_PANE_CARD_WINDOW, READER_FIXUP_RETRY_MS, FLOATING_PANE_INDEX, messageScrollAccel } from './layoutConstants'
+import {
+  scrollbackTailSize,
+  READER_CARD_WINDOW,
+  SPLIT_PANE_CARD_WINDOW,
+  READER_FIXUP_RETRY_MS,
+  FLOATING_PANE_INDEX,
+  messageScrollAccel,
+} from './layoutConstants'
 import { clamp } from './util'
 import { liveHookStatus } from './derived/composerStatus'
 import { ComposerWaitingStatus, Spinner, TuiErrorBoundary } from './chrome'
@@ -66,8 +79,26 @@ import { createLiveCardFormatter, mergeLiveCards } from './liveCards'
 import { sessionKey } from './sessionList'
 import { transcriptAccent, mixHexColor, diffHoverBackground, turnSummaryMouseProps, streamLandmarkText, streamCompletedTurnHint } from './transcriptStyle'
 import { readerRowCard, findReaderCard, findToolRow, paintReaderHover } from './readerRows'
-import { isFinalReply, groupStreamToolCards, agentToolCardsFor, stickyPromptText, lightweightTranscriptRows, visibleCardsForTranscriptView, resolveExpandedCardKeys, cardFoldsByDefault, scrollbackParkedCursorKey } from './transcriptRows'
-import { cardRevealTop, type ReaderScrollFixup, type ReaderWindowGauge, type ReaderWindowOutput, type TranscriptWindowInputs, useReaderWindowSliding, TranscriptWindowBody } from './TranscriptWindowBody'
+import {
+  isFinalReply,
+  groupStreamToolCards,
+  agentToolCardsFor,
+  stickyPromptText,
+  lightweightTranscriptRows,
+  visibleCardsForTranscriptView,
+  resolveExpandedCardKeys,
+  cardFoldsByDefault,
+  scrollbackParkedCursorKey,
+} from './transcriptRows'
+import {
+  cardRevealTop,
+  type ReaderScrollFixup,
+  type ReaderWindowGauge,
+  type ReaderWindowOutput,
+  type TranscriptWindowInputs,
+  useReaderWindowSliding,
+  TranscriptWindowBody,
+} from './TranscriptWindowBody'
 import { SectionFrame } from './borders'
 import { EarlierHistoryStrip } from './EarlierHistoryStrip'
 import { HISTORY_GAP, type HistoryDirection } from '../../../lib/earlierHistory'
@@ -92,7 +123,14 @@ export const SPLIT_PANE_EMPTY_LIVE: ThreadedMessage[] = []
 export const noopSelectCard = () => {}
 
 // A pinned session's detail handed to whatever renders it, or why there is none.
-export function PinnedSessionDetail({ session, density, showToolCalls, shouldYield, theme, children }: {
+export function PinnedSessionDetail({
+  session,
+  density,
+  showToolCalls,
+  shouldYield,
+  theme,
+  children,
+}: {
   session: Session | null
   density: TuiDensity
   showToolCalls: boolean
@@ -101,7 +139,7 @@ export function PinnedSessionDetail({ session, density, showToolCalls, shouldYie
   children: (detail: TuiSessionDetail, session: Session) => React.ReactNode
 }) {
   const { detail, status } = usePinnedSessionDetail(session, density, showToolCalls, shouldYield)
-  if (status === 'gone' || !session) return <text fg={theme.dim}>  That session is no longer available.</text>
+  if (status === 'gone' || !session) return <text fg={theme.dim}>{'  That session is no longer available.'}</text>
   if (!detail) return <text fg={theme.dim}>{status === 'error' ? '  Could not read the session.' : '  Loading…'}</text>
   return <>{children(detail, session)}</>
 }
@@ -113,19 +151,20 @@ export function shouldPollSplitPaneDetail(
   lastModified: number | undefined,
   active: boolean,
 ): boolean {
-  return active
-    || previous === null
-    || previous.key !== key
-    || previous.variant !== variant
-    || lastModified === undefined
-    || previous.lastModified < lastModified
+  return (
+    active || previous === null || previous.key !== key || previous.variant !== variant || lastModified === undefined || previous.lastModified < lastModified
+  )
 }
 
 const liveCard = createLiveCardFormatter()
 
 const WindowChromeOutlet = React.memo(function WindowChromeOutlet({ store, width }: { store: WindowChromeStore; width: number }) {
   const chrome = useSyncExternalStore(store.subscribe, store.get)
-  return chrome ? <box flexDirection="column" flexShrink={0}>{chrome.render(width)}</box> : null
+  return chrome ? (
+    <box flexDirection="column" flexShrink={0}>
+      {chrome.render(width)}
+    </box>
+  ) : null
 })
 
 // Imperative scroll surface a focused pane hands to the root key dispatcher.
@@ -173,7 +212,13 @@ export type SplitPaneHandle = {
 // Sticky prompt header: the last user prompt whose card has scrolled above the
 // viewport's top edge. Read after paint because scroll position is not React
 // state; it sets state only on a change, so an idle window does not re-render.
-export function useStickyPromptKey(scrollRef: React.RefObject<ScrollBoxRenderable | null>, cards: TuiTranscriptCard[], enabled: boolean, includeContainingTurn = false, preferredKey: string | null = null): string | null {
+export function useStickyPromptKey(
+  scrollRef: React.RefObject<ScrollBoxRenderable | null>,
+  cards: TuiTranscriptCard[],
+  enabled: boolean,
+  includeContainingTurn = false,
+  preferredKey: string | null = null,
+): string | null {
   const renderer = useRenderer()
   const [stickyKey, setStickyKey] = useDistinctState<string | null>(null)
   useEffect(() => {
@@ -197,8 +242,14 @@ export function useStickyPromptKey(scrollRef: React.RefObject<ScrollBoxRenderabl
       if (!sb || sb.isDestroyed) return
       const scrollTop = sb.scrollTop
       const children = sb.content.getChildren()
-      if (lastTop === scrollTop && lastHeight === sb.scrollHeight && lastViewport === sb.viewport.height
-        && childCount === children.length && firstChild === children[0]?.id) return
+      if (
+        lastTop === scrollTop &&
+        lastHeight === sb.scrollHeight &&
+        lastViewport === sb.viewport.height &&
+        childCount === children.length &&
+        firstChild === children[0]?.id
+      )
+        return
       lastTop = scrollTop
       lastHeight = sb.scrollHeight
       lastViewport = sb.viewport.height
@@ -237,22 +288,56 @@ export function useStickyPromptKey(scrollRef: React.RefObject<ScrollBoxRenderabl
   return stickyKey
 }
 
-export function StickyPromptHeader({ card, theme, accent, width, label = 'prompt' }: { card: TuiTranscriptCard; theme: TuiThemePalette; accent: string; width: number; label?: 'prompt' | 'bar' | 'none' }) {
+export function StickyPromptHeader({
+  card,
+  theme,
+  accent,
+  width,
+  label = 'prompt',
+}: {
+  card: TuiTranscriptCard
+  theme: TuiThemePalette
+  accent: string
+  width: number
+  label?: 'prompt' | 'bar' | 'none'
+}) {
   const mark = label === 'prompt' ? '▌ PROMPT  ' : label === 'bar' ? '▌ ' : ''
   // A prompt's first line can be a single word ("Do") with the request on the
   // lines below it; the header reads them as one.
   return (
-    <box id="sticky-header" position="absolute" top={0} left={1} width={Math.max(width - 4, 12)} height={1}
-      flexDirection="row" zIndex={5} backgroundColor={theme.userBg} overflow="hidden">
-      <text fg={accent} attributes={TextAttributes.BOLD} wrapMode="none" width={mark.length} flexShrink={0}>{mark}</text>
-      <text fg={theme.text} attributes={TextAttributes.BOLD} wrapMode="none">{fitText(stickyPromptText(card), Math.max(width - 4 - mark.length, 2))}</text>
+    <box
+      id="sticky-header"
+      position="absolute"
+      top={0}
+      left={1}
+      width={Math.max(width - 4, 12)}
+      height={1}
+      flexDirection="row"
+      zIndex={5}
+      backgroundColor={theme.userBg}
+      overflow="hidden"
+    >
+      <text fg={accent} attributes={TextAttributes.BOLD} wrapMode="none" width={mark.length} flexShrink={0}>
+        {mark}
+      </text>
+      <text fg={theme.text} attributes={TextAttributes.BOLD} wrapMode="none">
+        {fitText(stickyPromptText(card), Math.max(width - 4 - mark.length, 2))}
+      </text>
     </box>
   )
 }
 
 // The rule under a finished turn at the tail of a stream view: the closing
 // "Worked for … · n files" summary, clickable like the ones between turns.
-export function StreamTurnFooter({ landmark, theme, densityState, transcriptWidth, width, plainTurnSummary, ruleGlyph }: {
+export function StreamTurnFooter({
+  landmark,
+  theme,
+  densityState,
+  transcriptWidth,
+  width,
+  plainTurnSummary,
+  ruleGlyph,
+}: {
   landmark: CardLandmark
   theme: TuiThemePalette
   densityState: DensityState
@@ -264,10 +349,10 @@ export function StreamTurnFooter({ landmark, theme, densityState, transcriptWidt
   // The same box a stream card draws its own turn rule in, so the closing rule
   // shares the column's edge instead of hugging the pane's while the text
   // above it is centered.
-  const footerWidth = transcriptWidth === 'full'
-    ? Math.max(width - 5, 12)
-    : Math.max(transcriptMeasure(Math.max(width - 4, 16) - densityState.bodyIndent, transcriptWidth), 16)
-      + densityState.bodyIndent
+  const footerWidth =
+    transcriptWidth === 'full'
+      ? Math.max(width - 5, 12)
+      : Math.max(transcriptMeasure(Math.max(width - 4, 16) - densityState.bodyIndent, transcriptWidth), 16) + densityState.bodyIndent
   return (
     <box
       key="stream-turn-footer"
@@ -283,10 +368,18 @@ export function StreamTurnFooter({ landmark, theme, densityState, transcriptWidt
   )
 }
 
-export type TranscriptDiffControls = Pick<TranscriptWindowInputs,
-  | 'diffNotes' | 'diffDraft' | 'hoveredDiffAnchor' | 'diffPlainCardKeys'
-  | 'diffHiddenLineNumberCardKeys' | 'diffHiddenHunkHeaderCardKeys' | 'diffRowCursorByCardKey'
-  | 'diffSelectionAnchorByCardKey' | 'setDiffRowCursor' | 'setDiffSelectionAnchor'
+export type TranscriptDiffControls = Pick<
+  TranscriptWindowInputs,
+  | 'diffNotes'
+  | 'diffDraft'
+  | 'hoveredDiffAnchor'
+  | 'diffPlainCardKeys'
+  | 'diffHiddenLineNumberCardKeys'
+  | 'diffHiddenHunkHeaderCardKeys'
+  | 'diffRowCursorByCardKey'
+  | 'diffSelectionAnchorByCardKey'
+  | 'setDiffRowCursor'
+  | 'setDiffSelectionAnchor'
 > & {
   footer?: React.ContextType<typeof DiffFooterContext>
   activateDiffHover: (anchor: string, position?: { namespace: string; scrollTop: number | null }, active?: boolean) => void
@@ -362,9 +455,17 @@ export type SplitTranscriptPaneProps = {
   /** A card's follow-up questions, opened by clicking it in SCROLLBACK. */
   onOpenAsyncQuestions: (session: Session, card: TuiTranscriptCard) => void
   /** A floating window moves by its title (App's float gesture). */
-  floatGesture: { start: (event: { x: number; y: number }) => void; move: (event: { x: number; y: number }) => void; end: (event: { x: number; y: number }) => void }
+  floatGesture: {
+    start: (event: { x: number; y: number }) => void
+    move: (event: { x: number; y: number }) => void
+    end: (event: { x: number; y: number }) => void
+  }
   /** Dragging the pane by its title onto the window area (App's shared press/move/release). */
-  sessionDrag: { press: (session: Session, fromPane: number | null, event: { x: number; y: number }, onClick?: () => void) => void; move: (event: { x: number; y: number }) => void; release: (event: { x: number; y: number }) => void }
+  sessionDrag: {
+    press: (session: Session, fromPane: number | null, event: { x: number; y: number }, onClick?: () => void) => void
+    move: (event: { x: number; y: number }) => void
+    release: (event: { x: number; y: number }) => void
+  }
   // True while the reader is opening a session. The threading worker is
   // serial, and a pane's poll is a FULL detail read — the same shape the
   // neighbour prefetch was reshaped to avoid — so a pane posted ahead of a
@@ -377,7 +478,7 @@ const lastErrorByCards = new WeakMap<readonly TuiTranscriptCard[], TuiTranscript
 function lastPersistedError(cards: readonly TuiTranscriptCard[]) {
   const cached = lastErrorByCards.get(cards)
   if (cached !== undefined) return cached
-  const error = cards.findLast(card => card.lines.some(line => line.tone === 'result_error')) ?? null
+  const error = cards.findLast((card) => card.lines.some((line) => line.tone === 'result_error')) ?? null
   lastErrorByCards.set(cards, error)
   return error
 }
@@ -466,9 +567,15 @@ export function SplitTranscriptPaneInner({
   const searchQuery = useDerived(searchQueryCell ? [searchQueryCell] : [], () => searchQueryCell?.get() ?? '')
   const activeSearchKey = useCellValue(activeSearchKeyCell)
   const background = process.env.BRUMBY_TUI_PAGED_TRANSCRIPTS !== '0' && !selected && !searchQuery && !focused && !active
-  const indexed = background && !lightweight && !foldedTurns.size && viewSpec.flow === 'stream'
-    && viewSpec.cursor === 'none' && viewSpec.cardFilter === 'no-system' && viewSpec.toolGrouping === 'stream'
-    && !['activity-log', 'compact-counts', 'command-previews', 'tree-previews'].includes(viewSpec.toolRows)
+  const indexed =
+    background &&
+    !lightweight &&
+    !foldedTurns.size &&
+    viewSpec.flow === 'stream' &&
+    viewSpec.cursor === 'none' &&
+    viewSpec.cardFilter === 'no-system' &&
+    viewSpec.toolGrouping === 'stream' &&
+    !['activity-log', 'compact-counts', 'command-previews', 'tree-previews'].includes(viewSpec.toolRows)
   // Ask for overlapping windows at half-window intervals, not on every
   // wheel tick. The settled tail only needs one reader window.
   const pageOffset = useSyncExternalStore(windowStore.subscribe, () => {
@@ -477,24 +584,51 @@ export function SplitTranscriptPaneInner({
     const step = Math.max(1, READER_CARD_WINDOW >> 1)
     return Math.max(0, Math.floor(start / step) * step - step)
   })
-  const { cards, status, error, range, detail: persistedPaneDetail } = useTranscriptCards({
-    session, density, showToolCalls, focused, active,
+  const {
+    cards,
+    status,
+    error,
+    range,
+    detail: persistedPaneDetail,
+  } = useTranscriptCards({
+    session,
+    density,
+    showToolCalls,
+    focused,
+    active,
     shouldYield: shouldYieldToForeground,
-    scrollback: indexed ? { showThinking: viewSpec.showThinking, showSubagents: viewSpec.showSubagents,
-      showClaudeSummaries: viewSpec.showClaudeSummaries, showBackgroundNotifications: viewSpec.showBackgroundNotifications } : undefined,
+    scrollback: indexed
+      ? {
+          showThinking: viewSpec.showThinking,
+          showSubagents: viewSpec.showSubagents,
+          showClaudeSummaries: viewSpec.showClaudeSummaries,
+          showBackgroundNotifications: viewSpec.showBackgroundNotifications,
+        }
+      : undefined,
     offset: pageOffset,
-    pageSize: !background ? undefined
-      : indexed ? (pageOffset === undefined ? scrollbackTailSize(height, paneCount) : READER_CARD_WINDOW * 2)
-      : streamGrouping && followTail && loadedCount === SPLIT_PANE_CARD_WINDOW ? loadedCount : 'all',
+    pageSize: !background
+      ? undefined
+      : indexed
+        ? pageOffset === undefined
+          ? scrollbackTailSize(height, paneCount)
+          : READER_CARD_WINDOW * 2
+        : streamGrouping && followTail && loadedCount === SPLIT_PANE_CARD_WINDOW
+          ? loadedCount
+          : 'all',
   })
   const scrollRef = useRef<ScrollBoxRenderable>(null)
   const pointedDiffKey = useRef<string | null>(null)
-  const [initialScrollTop] = useState(() => initialPosition?.scrollTop ?? (legacy?.get(`ref:pane:${key}:scroll`) as { current: number | null } | undefined)?.current ?? null)
+  const [initialScrollTop] = useState(
+    () => initialPosition?.scrollTop ?? (legacy?.get(`ref:pane:${key}:scroll`) as { current: number | null } | undefined)?.current ?? null,
+  )
   const capturePanePositionRef = useRef(() => {})
   useLayoutEffect(() => {
     const capture = () => capturePanePositionRef.current()
     paneWorkspace?.runtime.flushers.add(capture)
-    return () => { capture(); paneWorkspace?.runtime.flushers.delete(capture) }
+    return () => {
+      capture()
+      paneWorkspace?.runtime.flushers.delete(capture)
+    }
   }, [key, paneWorkspace?.runtime])
   const visible = useWindowVisible()
   // An idle pane has no provider echoes to reconcile. Building this index
@@ -511,10 +645,10 @@ export function SplitTranscriptPaneInner({
   // cards win over persisted ones with the same key, so the poll that finally
   // lands the message doesn't render it twice.
   const liveCards = useMemo(
-    () => !paneMessageIndex ? [] : visibleComposerMessages(liveMessages, paneMessageIndex).map((message) => liveCard(message, density)),
+    () => (!paneMessageIndex ? [] : visibleComposerMessages(liveMessages, paneMessageIndex).map((message) => liveCard(message, density))),
     [liveMessages, density, paneMessageIndex],
   )
-  const liveOrder = useMemo(() => liveMessages.map(message => message.uuid), [liveMessages])
+  const liveOrder = useMemo(() => liveMessages.map((message) => message.uuid), [liveMessages])
   // A pane reads in the reader's own view. For the stream views that means the
   // reader's shaping too: bookkeeping rows dropped, tool calls grouped into
   // activity rows, and no "No visible content" stop for every tool-only
@@ -530,7 +664,7 @@ export function SplitTranscriptPaneInner({
   runningRef.current = running
   const foldedTurnsRef = useRef(foldedTurns)
   foldedTurnsRef.current = foldedTurns
-  useEffect(() => setFoldedTurns(previous => previous.size ? new Set() : previous), [session.sessionId, session.provider, session.providerInstanceId])
+  useEffect(() => setFoldedTurns((previous) => (previous.size ? new Set() : previous)), [session.sessionId, session.provider, session.providerInstanceId])
   const scrollbackPage = useMemo(() => {
     if (!range?.directory) return null
     const grouped = groupStreamToolCards(range.cards)
@@ -549,14 +683,15 @@ export function SplitTranscriptPaneInner({
   // push history out of the window while a turn streams. Kept with the
   // window's position, so a remount does not drop the pages already loaded.
   const lightStart = lightView && !scrollbackPage ? Math.max(0, fullPaneCards.length - liveCards.length - loadedCount) : 0
-  const allPaneCards = useMemo(() => scrollbackPage?.cards
-    ?? foldTurnActivity(lightStart > 0 ? fullPaneCards.slice(lightStart) : fullPaneCards, foldedTurns, running),
-  [scrollbackPage, fullPaneCards, lightStart, foldedTurns, running])
+  const allPaneCards = useMemo(
+    () => scrollbackPage?.cards ?? foldTurnActivity(lightStart > 0 ? fullPaneCards.slice(lightStart) : fullPaneCards, foldedTurns, running),
+    [scrollbackPage, fullPaneCards, lightStart, foldedTurns, running],
+  )
   const indexedRef = useRef(false)
   indexedRef.current = Boolean(scrollbackPage)
   const fullCardsRef = useRef(fullPaneCards)
   fullCardsRef.current = fullPaneCards
-  const hiddenCount = lightStart + (scrollbackPage ? 0 : range?.start ?? 0)
+  const hiddenCount = lightStart + (scrollbackPage ? 0 : (range?.start ?? 0))
   const lightRef = useRef({ light: lightView, start: hiddenCount })
   lightRef.current = { light: lightView, start: hiddenCount }
 
@@ -564,12 +699,13 @@ export function SplitTranscriptPaneInner({
   const activityReport = useMemo(() => {
     if (range && !liveCards.length && !hasLiveText && status === 'ready') return { version: range.version, errorVersion: range.errorVersion }
     const last = liveCards.at(-1) ?? cards.at(-1)
-    const errorCard = liveCards.findLast(card => card.lines.some(line => line.tone === 'result_error')) ?? persistedError
+    const errorCard = liveCards.findLast((card) => card.lines.some((line) => line.tone === 'result_error')) ?? persistedError
     return {
       version: compactStableFingerprint([cards.length, last?.key, last?.searchText, hasLiveText]),
-      errorVersion: status === 'error' ? `load:${compactStableFingerprint(error)}` : errorCard ? compactStableFingerprint([errorCard.key, errorCard.searchText]) : null,
+      errorVersion:
+        status === 'error' ? `load:${compactStableFingerprint(error)}` : errorCard ? compactStableFingerprint([errorCard.key, errorCard.searchText]) : null,
     }
-  // Keyed on the turn's shape, not its text: a badge does not need every flush, and each report is a commit.
+    // Keyed on the turn's shape, not its text: a badge does not need every flush, and each report is a commit.
   }, [cards, range, persistedError, liveShape, hasLiveText, status, error])
   useEffect(() => {
     if (status !== 'loading') onActivity(key, activityReport.version, activityReport.errorVersion)
@@ -577,16 +713,22 @@ export function SplitTranscriptPaneInner({
 
   // Cursor: null means "following the tail". Set once the reader focuses this
   // pane and moves, which is also what detaches tail-follow.
-  const [cursorKey, setCursorKey] = useState<string | null>(initialPosition?.state.cursorKey ?? (legacy?.get(`pane:${key}:cursorKey`) as string | null | undefined) ?? null)
+  const [cursorKey, setCursorKey] = useState<string | null>(
+    initialPosition?.state.cursorKey ?? (legacy?.get(`pane:${key}:cursorKey`) as string | null | undefined) ?? null,
+  )
   // Expansion as the reader keeps it: per-card overrides of the view's
   // default, so cards that arrive later fold or open by that default.
   const [expandedCardKeys, setExpandedCardKeys] = useState<ReadonlySet<string>>(() => new Set(initialPosition?.state.expandedKeys))
   const [collapsedCardKeys, setCollapsedCardKeys] = useState<ReadonlySet<string>>(() => new Set(initialPosition?.state.collapsedKeys))
-  const compactToolFailures = paneStreamLike && (['compact-counts', 'command-previews', 'tree-previews'].includes(viewSpec.toolRows) || viewSpec.agentCards !== 'none' && viewSpec.toolRows === 'activity-log')
+  const compactToolFailures =
+    paneStreamLike &&
+    (['compact-counts', 'command-previews', 'tree-previews'].includes(viewSpec.toolRows) ||
+      (viewSpec.agentCards !== 'none' && viewSpec.toolRows === 'activity-log'))
   const prefix = projectedPrefix(allPaneCards)
-  const prefixKeys = useMemo(() => prefix && resolveExpandedCardKeys(prefix, transcriptView, paneStreamLike,
-    expandedCardKeys, collapsedCardKeys, lightView, compactToolFailures),
-  [prefix, transcriptView, paneStreamLike, expandedCardKeys, collapsedCardKeys, lightView, compactToolFailures])
+  const prefixKeys = useMemo(
+    () => prefix && resolveExpandedCardKeys(prefix, transcriptView, paneStreamLike, expandedCardKeys, collapsedCardKeys, lightView, compactToolFailures),
+    [prefix, transcriptView, paneStreamLike, expandedCardKeys, collapsedCardKeys, lightView, compactToolFailures],
+  )
   const expandedKeys = useMemo(() => {
     // A directory with unique keys can answer a fold query directly.
     // Duplicate keys still need the ordinary union across all occurrences.
@@ -594,18 +736,22 @@ export function SplitTranscriptPaneInner({
     if (positions?.unique) {
       const hasCard = (card: TuiTranscriptCard) =>
         cardFoldsByDefault(card, transcriptView, paneStreamLike, lightView, compactToolFailures)
-          ? expandedCardKeys.has(card.key) : !collapsedCardKeys.has(card.key)
-      return { hasCard, has: (key: string) => {
-        const index = positions.first(key)
-        return index !== undefined && hasCard(allPaneCards[index]!)
-      } }
+          ? expandedCardKeys.has(card.key)
+          : !collapsedCardKeys.has(card.key)
+      return {
+        hasCard,
+        has: (key: string) => {
+          const index = positions.first(key)
+          return index !== undefined && hasCard(allPaneCards[index]!)
+        },
+      }
     }
     const tail = prefix ? allPaneCards.slice(prefix.length) : allPaneCards
     const keys = resolveExpandedCardKeys(tail, transcriptView, paneStreamLike, expandedCardKeys, collapsedCardKeys, lightView, compactToolFailures)
     if (!prefixKeys || !prefix) return keys
     // A duplicate in the tail can open an earlier card with the same key.
     // Keep set-union semantics and rebuild geometry in that case.
-    const shared = !tail.some(card => keys.has(card.key) && !prefixKeys.has(card.key) && firstCardIndex(prefix, card.key) >= 0)
+    const shared = !tail.some((card) => keys.has(card.key) && !prefixKeys.has(card.key) && firstCardIndex(prefix, card.key) >= 0)
     return { has: (key: string) => keys.has(key) || prefixKeys.has(key), prefixKeys: shared ? prefixKeys : undefined }
   }, [prefix, prefixKeys, allPaneCards, transcriptView, paneStreamLike, expandedCardKeys, collapsedCardKeys, lightView, compactToolFailures])
   // SCROLLBACK folds everything or nothing (e), with clicked exceptions.
@@ -613,7 +759,9 @@ export function SplitTranscriptPaneInner({
   const keepsExpansion = initialPosition?.expansionView === transcriptView
   const [expansionView, setExpansionView] = useState(transcriptView)
   const [scrollbackExpanded, setScrollbackExpanded] = useState(keepsExpansion && (initialPosition?.scrollbackExpanded ?? false))
-  const [scrollbackToggledKeys, setScrollbackToggledKeys] = useState<ReadonlySet<string>>(() => new Set(keepsExpansion ? initialPosition?.scrollbackToggledKeys : undefined))
+  const [scrollbackToggledKeys, setScrollbackToggledKeys] = useState<ReadonlySet<string>>(
+    () => new Set(keepsExpansion ? initialPosition?.scrollbackToggledKeys : undefined),
+  )
   if (expansionView !== transcriptView) {
     setExpansionView(transcriptView)
     setScrollbackExpanded(false)
@@ -645,9 +793,15 @@ export function SplitTranscriptPaneInner({
   useEffect(() => {
     let cancelled = false
     void readTuiSessionBookmarkIds({ sessionId: session.sessionId, provider: session.provider } as Session)
-      .then((ids) => { if (!cancelled) setBookmarkedKeys(ids.length ? new Set(ids) : EMPTY_EXPANDED_KEYS) })
-      .catch(() => { if (!cancelled) setBookmarkedKeys(EMPTY_EXPANDED_KEYS) })
-    return () => { cancelled = true }
+      .then((ids) => {
+        if (!cancelled) setBookmarkedKeys(ids.length ? new Set(ids) : EMPTY_EXPANDED_KEYS)
+      })
+      .catch(() => {
+        if (!cancelled) setBookmarkedKeys(EMPTY_EXPANDED_KEYS)
+      })
+    return () => {
+      cancelled = true
+    }
   }, [key, session.provider, session.sessionId])
 
   const navigationHandle = useRef<SplitPaneHandle | null>(null)
@@ -655,15 +809,17 @@ export function SplitTranscriptPaneInner({
   // short reply. That layout scroll must not be interpreted as a wheel
   // gesture that resumes following and skips to the newest prompt.
   const promptJumpRef = useRef<string | null>(null)
-  const selectPaneCard = useCallback((cardKey: string) => {
-    setCursorKey(cardKey)
-    onActivate(paneIndex)
-  }, [onActivate, paneIndex])
+  const selectPaneCard = useCallback(
+    (cardKey: string) => {
+      setCursorKey(cardKey)
+      onActivate(paneIndex)
+    },
+    [onActivate, paneIndex],
+  )
 
   // A search hit can sit inside a grouped tool row; the row is what the cursor lands on.
   const cardMatches = (card: TuiTranscriptCard, query: string): boolean =>
-    searchHaystack(card).includes(query)
-    || ((card as AgentToolGroupCard).agentToolCards ?? []).some((tool) => searchHaystack(tool).includes(query))
+    searchHaystack(card).includes(query) || ((card as AgentToolGroupCard).agentToolCards ?? []).some((tool) => searchHaystack(tool).includes(query))
   // The handle is registered once per pane index; every method reads through a
   // ref so it never goes stale as cards stream in.
   useEffect(() => {
@@ -744,9 +900,12 @@ export function SplitTranscriptPaneInner({
           const nested = nestedToolRef.current
           const tools = group && nested.expanded.has(group.key) ? agentToolCardsFor(group) : []
           if (tools.length > 0) {
-            const at = tools.findIndex(tool => tool.key === nested.cursors[group!.key])
+            const at = tools.findIndex((tool) => tool.key === nested.cursors[group!.key])
             const target = at === -1 ? (delta > 0 ? 0 : -1) : at + delta
-            if (target >= 0 && target < tools.length) { nested.select(group!.key, tools[target]!.key); return }
+            if (target >= 0 && target < tools.length) {
+              nested.select(group!.key, tools[target]!.key)
+              return
+            }
           }
         }
         const next = clamp(cursorIndexNow() + delta, 0, list.length - 1)
@@ -774,7 +933,7 @@ export function SplitTranscriptPaneInner({
         if (!card) return
         const nested = nestedToolRef.current
         const tools = nested.expanded.has(card.key) ? agentToolCardsFor(card) : []
-        const selected = tools.find(tool => tool.key === nested.cursors[card.key])
+        const selected = tools.find((tool) => tool.key === nested.cursors[card.key])
         toggleFullToolOutput((selected ?? card).key)
       },
       toggleExpandedAtCursor: (scope = 'selected') => {
@@ -785,18 +944,30 @@ export function SplitTranscriptPaneInner({
         if (card.key.startsWith(summaryPrefix)) {
           // The folded-activity row stands in for its turn: e on it unfolds the turn.
           const promptKey = card.key.slice(summaryPrefix.length)
-          setFoldedTurns(previous => { const next = new Set(previous); next.delete(promptKey); return next })
+          setFoldedTurns((previous) => {
+            const next = new Set(previous)
+            next.delete(promptKey)
+            return next
+          })
           return
         }
         if (card.role === 'user') {
           const index = list.indexOf(card)
-          const liveTurn = runningRef.current && !list.slice(index + 1).some(item => item.role === 'user')
-          const hasActivity = list.slice(index + 1).findIndex(item => item.role === 'user') !== 0
+          const liveTurn = runningRef.current && !list.slice(index + 1).some((item) => item.role === 'user')
+          const hasActivity = list.slice(index + 1).findIndex((item) => item.role === 'user') !== 0
           // A live turn is never folded, and a prompt with no activity has nothing to fold:
           // e then keeps its old job of expanding the prompt card itself.
-          if (!liveTurn && hasActivity && (foldedTurnsRef.current.has(card.key) || list.slice(index + 1).some(item => item.category === 'technical' || item.thinkingTranscript))) {
+          if (
+            !liveTurn &&
+            hasActivity &&
+            (foldedTurnsRef.current.has(card.key) || list.slice(index + 1).some((item) => item.category === 'technical' || item.thinkingTranscript))
+          ) {
             setFollowTail(false)
-            setFoldedTurns(previous => { const next = new Set(previous); if (!next.delete(card.key)) next.add(card.key); return next })
+            setFoldedTurns((previous) => {
+              const next = new Set(previous)
+              if (!next.delete(card.key)) next.add(card.key)
+              return next
+            })
             return
           }
         }
@@ -811,11 +982,14 @@ export function SplitTranscriptPaneInner({
           return next
         }
         const nested = nestedToolRef.current
-        const tool = scope === 'selected' && isExpanded
-          ? agentToolCardsFor(card).find(item => item.key === nested.cursors[card.key]) : undefined
+        const tool = scope === 'selected' && isExpanded ? agentToolCardsFor(card).find((item) => item.key === nested.cursors[card.key]) : undefined
         if (tool) {
           // A tool in an expanded group is open unless it was folded by name.
-          setCollapsedCardKeys((current) => { const next = new Set(current); if (!next.delete(tool.key)) next.add(tool.key); return next })
+          setCollapsedCardKeys((current) => {
+            const next = new Set(current)
+            if (!next.delete(tool.key)) next.add(tool.key)
+            return next
+          })
           return
         }
         reportCardToolInteraction(card, !isExpanded, sessionRef.current)
@@ -912,7 +1086,10 @@ export function SplitTranscriptPaneInner({
     }
     navigationHandle.current = handle
     registerHandle(paneIndex, handle)
-    return () => { navigationHandle.current = null; registerHandle(paneIndex, null, handle) }
+    return () => {
+      navigationHandle.current = null
+      registerHandle(paneIndex, null, handle)
+    }
   }, [paneIndex, registerHandle])
 
   // Following the tail pins the bottom once the tail window has mounted — on
@@ -951,11 +1128,17 @@ export function SplitTranscriptPaneInner({
       unsubscribe()
       if (!reveal()) timer = setTimeout(scroll, 16)
     }
-    const afterLayout = () => { if (timer) clearTimeout(timer); timer = setTimeout(scroll, 0) }
+    const afterLayout = () => {
+      if (timer) clearTimeout(timer)
+      timer = setTimeout(scroll, 0)
+    }
     const unsubscribe = subscribeTranscriptEvent(paneRenderer.root, LayoutEvents.LAYOUT_CHANGED, afterLayout)
     reveal()
     timer = setTimeout(scroll, 50)
-    return () => { unsubscribe(); if (timer) clearTimeout(timer) }
+    return () => {
+      unsubscribe()
+      if (timer) clearTimeout(timer)
+    }
   }, [visible, cursorKey, allPaneCards, paneRenderer, followTail])
 
   // The viewport is restored from the store as it is when this runs, not as
@@ -963,30 +1146,49 @@ export function SplitTranscriptPaneInner({
   // its previous instance has written where it was.
   const paneRestored = useRef(false)
   const restoreHold = useRef(Boolean(initialPosition && !followTail))
-  const blockRestore = useRef<TranscriptBlockRestore | null>(initialPosition?.blockAnchorKey ? { id: initialPosition.blockAnchorKey, offset: initialPosition.blockAnchorOffset ?? 0 } : null)
+  const blockRestore = useRef<TranscriptBlockRestore | null>(
+    initialPosition?.blockAnchorKey ? { id: initialPosition.blockAnchorKey, offset: initialPosition.blockAnchorOffset ?? 0 } : null,
+  )
   useEffect(() => {
     if (!visible || status === 'loading' || paneRestored.current || !allPaneCards.length) return
-    if (followTail) { paneRestored.current = true; restoreHold.current = false; blockRestore.current = null; return }
+    if (followTail) {
+      paneRestored.current = true
+      restoreHold.current = false
+      blockRestore.current = null
+      return
+    }
     let tries = 0
     let timer: ReturnType<typeof setTimeout>
     const restore = () => {
       const sb = scrollRef.current
       const position = positions.current.get(key) ?? initialPosition
       const saved = position?.scrollTop ?? initialScrollTop
-      if (!sb || saved == null) { restoreHold.current = false; blockRestore.current = null; return }
+      if (!sb || saved == null) {
+        restoreHold.current = false
+        blockRestore.current = null
+        return
+      }
       let anchor = position?.anchorKey ? findReaderCard(sb.content, `card:${position.anchorKey}`) : undefined
       if (!anchor && position?.anchorKey && tries++ < 120) {
         const index = firstCardIndex(allPaneCards, position.anchorKey)
-        if (index >= 0) { windowStore.set(Math.max(0, index - 2)); timer = setTimeout(restore, READER_FIXUP_RETRY_MS); return }
+        if (index >= 0) {
+          windowStore.set(Math.max(0, index - 2))
+          timer = setTimeout(restore, READER_FIXUP_RETRY_MS)
+          return
+        }
       }
       const block = anchor && blockRestore.current ? anchor.findDescendantById(blockRestore.current.id) : undefined
       const loading = anchor?.findDescendantById('transcript-block-loading')
-      if ((blockRestore.current && !block || loading || !windowGaugeRef.current.settled) && tries++ < 120) {
+      if (((blockRestore.current && !block) || loading || !windowGaugeRef.current.settled) && tries++ < 120) {
         timer = setTimeout(restore, READER_FIXUP_RETRY_MS)
         return
       }
-      const target = block && block.height > 0 ? block.y - sb.content.y - (blockRestore.current?.offset ?? 0)
-        : anchor && anchor.height > 0 ? anchor.y - sb.content.y - position!.anchorOffset : saved
+      const target =
+        block && block.height > 0
+          ? block.y - sb.content.y - (blockRestore.current?.offset ?? 0)
+          : anchor && anchor.height > 0
+            ? anchor.y - sb.content.y - position!.anchorOffset
+            : saved
       sb.scrollTo(Math.max(0, target))
       blockRestore.current = null
       paneRestored.current = true
@@ -999,13 +1201,21 @@ export function SplitTranscriptPaneInner({
   // changes, so a remount (a window moving) starts from it.
   useEffect(() => {
     const sb = scrollRef.current
-    const previous = positions.current.get(key)
-      ?? (sb ? { ...transcriptViewportPosition(sb), windowStart: windowGaugeRef.current.start, state: { followTail, cursorKey, topKey: null, expandedKeys: [], collapsedKeys: [] } } : null)
+    const previous =
+      positions.current.get(key) ??
+      (sb
+        ? {
+            ...transcriptViewportPosition(sb),
+            windowStart: windowGaugeRef.current.start,
+            state: { followTail, cursorKey, topKey: null, expandedKeys: [], collapsedKeys: [] },
+          }
+        : null)
     if (!previous) return
     rememberTranscriptWindowPosition(positions.current, key, {
       ...previous,
       state: { ...previous.state, followTail, cursorKey, expandedKeys: [...expandedCardKeys], collapsedKeys: [...collapsedCardKeys] },
-      scrollbackExpanded, expansionView: transcriptView,
+      scrollbackExpanded,
+      expansionView: transcriptView,
       scrollbackToggledKeys: [...scrollbackToggledKeys],
       loadedCount,
     })
@@ -1015,19 +1225,31 @@ export function SplitTranscriptPaneInner({
     const hasCards = cards.length > 0
     capturePanePositionRef.current = () => {
       const sb = scrollRef.current
-      if (!visible || !sb || sb.viewport.height <= 0 || sb.viewport.width <= 0 || status === 'loading' || !hasCards || (!followTail && !paneRestored.current && initialScrollTop !== null)) return
+      if (
+        !visible ||
+        !sb ||
+        sb.viewport.height <= 0 ||
+        sb.viewport.width <= 0 ||
+        status === 'loading' ||
+        !hasCards ||
+        (!followTail && !paneRestored.current && initialScrollTop !== null)
+      )
+        return
       const viewport = transcriptViewportPosition(sb)
       const previous = positions.current.get(key)
       rememberTranscriptWindowPosition(positions.current, key, {
-        ...previous, ...viewport,
+        ...previous,
+        ...viewport,
         state: {
           followTail: followTail && sb.scrollTop >= Math.max(0, sb.scrollHeight - sb.viewport.height) - 1,
-          cursorKey, topKey: viewport.anchorKey,
+          cursorKey,
+          topKey: viewport.anchorKey,
           expandedKeys: [...expandedCardKeys],
           collapsedKeys: [...collapsedCardKeys],
         },
         windowStart: windowGaugeRef.current.start,
-        scrollbackExpanded, expansionView: transcriptView,
+        scrollbackExpanded,
+        expansionView: transcriptView,
         scrollbackToggledKeys: [...scrollbackToggledKeys],
         loadedCount,
       })
@@ -1123,9 +1345,10 @@ export function SplitTranscriptPaneInner({
     if (hoveredRowRef.current?.node === target) return
     clearTranscriptHover()
     if (!target) return
-    const color = target.id.startsWith('collapsed-diff-header:') || target.id.startsWith('expanded-diff-header:')
-      ? diffHoverBackground(theme.surface, theme)
-      : mixHexColor(theme.cyan, theme.surface, 0.14) ?? theme.surface3
+    const color =
+      target.id.startsWith('collapsed-diff-header:') || target.id.startsWith('expanded-diff-header:')
+        ? diffHoverBackground(theme.surface, theme)
+        : (mixHexColor(theme.cyan, theme.surface, 0.14) ?? theme.surface3)
     hoveredRowRef.current = paintReaderHover(target, color)
   }
   const releaseTranscript = (event: MouseEvent) => {
@@ -1143,12 +1366,12 @@ export function SplitTranscriptPaneInner({
       const header = hit.findDescendantById(`expanded-diff-header:${cardKey}`)
       if (!header || event.y !== header.y || event.x < header.x || event.x >= header.x + header.width) return
       setFollowTail(false)
-      setExpandedCardKeys(current => {
+      setExpandedCardKeys((current) => {
         const next = new Set(current)
         next.delete(cardKey)
         return next
       })
-      setCollapsedCardKeys(current => new Set(current).add(cardKey))
+      setCollapsedCardKeys((current) => new Set(current).add(cardKey))
       return
     }
     // One tool row of a group folds or opens on its own; a click on its body, below the first row, is left alone.
@@ -1167,7 +1390,10 @@ export function SplitTranscriptPaneInner({
       })
       return
     }
-    if (card?.asyncQuestions?.length) { onOpenAsyncQuestions(session, card); return }
+    if (card?.asyncQuestions?.length) {
+      onOpenAsyncQuestions(session, card)
+      return
+    }
     if (!card || !(card.autoFold || agentToolCardsFor(card).length > 0)) return
     if (windowOutputRef.current.scrollbackExpandedKeys?.has(cardKey)) {
       const header = card.category === 'diff' ? hit.findDescendantById(`expanded-diff-header:${cardKey}`) : null
@@ -1189,14 +1415,22 @@ export function SplitTranscriptPaneInner({
   // Lightweight panes mount a suffix. Navigate the whole loaded history so
   // jumpCursor can page older turns in, even if the suffix has no prompt.
   const navigationCards = lightStart > 0 ? fullPaneCards : allPaneCards
-  const stickyKey = useStickyPromptKey(scrollRef, allPaneCards, visible && (viewSpec.promptNavigation || (stickyHeaders && !lightView)),
-    viewSpec.promptNavigation, viewSpec.promptNavigation && !followTail ? cursorKey : null)
-  const navigationKey = viewSpec.promptNavigation ? stickyKey ?? cursorKey : cursorKey
+  const stickyKey = useStickyPromptKey(
+    scrollRef,
+    allPaneCards,
+    visible && (viewSpec.promptNavigation || (stickyHeaders && !lightView)),
+    viewSpec.promptNavigation,
+    viewSpec.promptNavigation && !followTail ? cursorKey : null,
+  )
+  const navigationKey = viewSpec.promptNavigation ? (stickyKey ?? cursorKey) : cursorKey
   const turnFooter = useMemo(
-    () => (!running && viewSpec.completedTurnHint && !(viewSpec.timingBeforeReply && viewPlainTurnSummary(viewSpec) && isFinalReply(allPaneCards.at(-1))) ? streamCompletedTurnHint(allPaneCards, viewPlainTurnSummary(viewSpec), viewSpec.timeFormat) : null),
+    () =>
+      !running && viewSpec.completedTurnHint && !(viewSpec.timingBeforeReply && viewPlainTurnSummary(viewSpec) && isFinalReply(allPaneCards.at(-1)))
+        ? streamCompletedTurnHint(allPaneCards, viewPlainTurnSummary(viewSpec), viewSpec.timeFormat)
+        : null,
     [running, viewSpec.timingBeforeReply, viewSpec.completedTurnHint, viewSpec.turnBoundaries, viewSpec.timeFormat, viewSpec.wording, allPaneCards],
   )
-  const stickyCard = stickyKey ? allPaneCards[firstCardIndex(allPaneCards, stickyKey)] ?? null : null
+  const stickyCard = stickyKey ? (allPaneCards[firstCardIndex(allPaneCards, stickyKey)] ?? null) : null
 
   // Focus changes intentionally do not touch cursorKey, followTail, or the
   // scrollbox. Each pane owns its viewport, so cycling reader → pane → pane
@@ -1221,7 +1455,7 @@ export function SplitTranscriptPaneInner({
     if (!viewSpec.agentWaiting || running || hasLiveText) return 0
     const entry = subagentSessionOf(liveSubagentsCell.get(), session)
     // A turn another program runs is over once its transcript ends in a reply.
-    return !entry || (entry.external && !isFinalReply(allPaneCards.findLast(card => !card.subagentDepth))) ? 0 : entry.agents.length
+    return !entry || (entry.external && !isFinalReply(allPaneCards.findLast((card) => !card.subagentDepth))) ? 0 : entry.agents.length
   })
   const statusRowCount = hasLiveText || showRunningRow || waitingAgents ? 1 : 0
   // Exact row budget, or the frame shrinks: border (2) + meta row (1) + the
@@ -1237,48 +1471,67 @@ export function SplitTranscriptPaneInner({
   // The Session insights plugin owns the track markers and the task strip.
   const insightsOn = !useDisabledPlugins().has('session-insights')
   const markersOn = insightsOn && viewSpec.scrollbar === 'markers'
-  const taskStrip = useMemo(() => !insightsOn ? null : range?.directory
-    ? range.directory.task : latestTaskStrip(allPaneCards), [insightsOn, allPaneCards, range])
+  const taskStrip = useMemo(
+    () => (!insightsOn ? null : range?.directory ? range.directory.task : latestTaskStrip(allPaneCards)),
+    [insightsOn, allPaneCards, range],
+  )
   const [taskStripOpen, setTaskStripOpen] = useState(false)
   const stripRows = taskStripRows(taskStrip, taskStripOpen)
-  const navigationRows = viewSpec.promptNavigation && allPaneCards.length ? promptNavigationRows(Math.max(20, innerWidth - (frameless ? FULLSCREEN_EXIT_WIDTH : 0))) : 0
-  const subagents = useMemo(() => viewSpec.agentList === 'strip' ? latestTurnSubagents(allPaneCards, running) : [], [allPaneCards, running, viewSpec.agentList])
+  const navigationRows =
+    viewSpec.promptNavigation && allPaneCards.length ? promptNavigationRows(Math.max(20, innerWidth - (frameless ? FULLSCREEN_EXIT_WIDTH : 0))) : 0
+  const subagents = useMemo(
+    () => (viewSpec.agentList === 'strip' ? latestTurnSubagents(allPaneCards, running) : []),
+    [allPaneCards, running, viewSpec.agentList],
+  )
   const subagentRows = subagents.length ? 1 : 0
   const [earlierLoading, setEarlierLoading] = useState(false)
   const earlierSource = persistedPaneDetail && rawDocument(persistedPaneDetail)
-  const canLoadEarlier = useMemo(() => range?.earlierHidden || (earlierSource && hasUnloadedEarlierHistory(session, () => earlierSource.compacted)),
-    [range, earlierSource, session, earlierLoading])
+  const canLoadEarlier = useMemo(
+    () => range?.earlierHidden || (earlierSource && hasUnloadedEarlierHistory(session, () => earlierSource.compacted)),
+    [range, earlierSource, session, earlierLoading],
+  )
   const laterParts = useMemo(() => wantedTuiEarlierHistory(session)?.from ?? 0, [session, range, persistedPaneDetail, earlierLoading])
   const earlierRows = canLoadEarlier || laterParts || earlierLoading ? 1 : 0
   const gapLeft = useRef<{ gap: string; above: string } | null>(null)
   const moveHistory = useStableEvent((direction: HistoryDirection) => {
     // From the row that stands for what was put away, reading goes on with what takes its place.
-    const gap = direction === 'later' ? allPaneCards.findIndex(card => card.key.startsWith(`${HISTORY_GAP}:`)) : -1
+    const gap = direction === 'later' ? allPaneCards.findIndex((card) => card.key.startsWith(`${HISTORY_GAP}:`)) : -1
     const row = gap > 0 ? scrollRef.current && findReaderCard(scrollRef.current.content, `card:${allPaneCards[gap]!.key}`) : undefined
     const view = scrollRef.current?.viewport
-    gapLeft.current = row && view && row.y < view.y + view.height && row.y + row.height > view.y ? { gap: allPaneCards[gap]!.key, above: allPaneCards[gap - 1]!.key } : null
+    gapLeft.current =
+      row && view && row.y < view.y + view.height && row.y + row.height > view.y ? { gap: allPaneCards[gap]!.key, above: allPaneCards[gap - 1]!.key } : null
     setEarlierLoading(true)
     void onLoadEarlier(session, direction).finally(() => setEarlierLoading(false))
   })
-  const bodyRows = Math.max(calculateSplitPaneBodyRows(height + 2 - frameExtent, statusRowCount) - headerRows - footerRows - stripRows - navigationRows - subagentRows - earlierRows, 1)
+  const bodyRows = Math.max(
+    calculateSplitPaneBodyRows(height + 2 - frameExtent, statusRowCount) - headerRows - footerRows - stripRows - navigationRows - subagentRows - earlierRows,
+    1,
+  )
   const windowGaugeRef = useRef<ReaderWindowGauge>({ start: 0, end: 0, total: 0, settled: true })
   // The window holding the selected transcript reports its card window, which
   // is what `tui:inputperf`'s cards column reads.
-  useEffect(() => visible && chromeHost ? registerTuiMetricsGauge(() => ({
-    readerWindowStart: windowGaugeRef.current.start,
-    readerWindowEnd: windowGaugeRef.current.end,
-    readerWindowTotal: windowGaugeRef.current.total,
-  })) : undefined, [visible, chromeHost])
+  useEffect(
+    () =>
+      visible && chromeHost
+        ? registerTuiMetricsGauge(() => ({
+            readerWindowStart: windowGaugeRef.current.start,
+            readerWindowEnd: windowGaugeRef.current.end,
+            readerWindowTotal: windowGaugeRef.current.total,
+          }))
+        : undefined,
+    [visible, chromeHost],
+  )
   const windowOutputRef = useRef<ReaderWindowOutput>({ start: 0, cardDisplayData: [], scrollbackExpandedKeys: null })
   const scrollFixupRef = useRef<ReaderScrollFixup | null>(null)
-  const cursorIndex = useMemo(() => cursorKey ? firstCardIndex(allPaneCards, cursorKey) : allPaneCards.length - 1, [allPaneCards, cursorKey])
-  useEffect(() => { onCursorChange?.(cursorKey) }, [onCursorChange, cursorKey])
-  useEffect(() => { onFollowChange?.(followTail) }, [onFollowChange, followTail])
-  const searchMatchIndexes = useMemo(
-    () => transcriptSearchMatches(allPaneCards, searchQuery),
-    [allPaneCards, searchQuery],
-  )
-  const activeMatch = activeSearchKey ? searchMatchIndexes.findIndex(index => allPaneCards[index]?.key === activeSearchKey) : -1
+  const cursorIndex = useMemo(() => (cursorKey ? firstCardIndex(allPaneCards, cursorKey) : allPaneCards.length - 1), [allPaneCards, cursorKey])
+  useEffect(() => {
+    onCursorChange?.(cursorKey)
+  }, [onCursorChange, cursorKey])
+  useEffect(() => {
+    onFollowChange?.(followTail)
+  }, [onFollowChange, followTail])
+  const searchMatchIndexes = useMemo(() => transcriptSearchMatches(allPaneCards, searchQuery), [allPaneCards, searchQuery])
+  const activeMatch = activeSearchKey ? searchMatchIndexes.findIndex((index) => allPaneCards[index]?.key === activeSearchKey) : -1
   // A scroll is the reading position: at the bottom it follows the tail again,
   // elsewhere it parks the invisible cursor on what is on screen.
   const settleScrollRef = useRef((_sb: ScrollBoxRenderable, _top: number, _limit: number) => {})
@@ -1312,7 +1565,8 @@ export function SplitTranscriptPaneInner({
       const moved = lastTop >= 0 && (followTail ? scrollTop < lastTop && scrollHeight >= lastHeight : scrollTop !== lastTop)
       lastTop = scrollTop
       lastHeight = scrollHeight
-      if (moved && (!promptJumpRef.current || promptJumpRef.current !== cursorKeyRef.current)) settleScrollRef.current(sb, scrollTop, Math.max(scrollHeight - sb.viewport.height, 0))
+      if (moved && (!promptJumpRef.current || promptJumpRef.current !== cursorKeyRef.current))
+        settleScrollRef.current(sb, scrollTop, Math.max(scrollHeight - sb.viewport.height, 0))
     }
     read()
     return subscribeTranscriptEvent(paneRenderer, 'frame', read)
@@ -1323,8 +1577,17 @@ export function SplitTranscriptPaneInner({
   const onRead = useStableEvent(() => setRead(true))
   useReaderWindowSliding({
     onRead,
-    store: windowStore, scrollRef, gaugeRef: windowGaugeRef, fixupRef: scrollFixupRef,
-    cards: allPaneCards, cursorKey, cursorIndex, followTail, setFollowTail, active: visible, holdRef: restoreHold,
+    store: windowStore,
+    scrollRef,
+    gaugeRef: windowGaugeRef,
+    fixupRef: scrollFixupRef,
+    cards: allPaneCards,
+    cursorKey,
+    cursorIndex,
+    followTail,
+    setFollowTail,
+    active: visible,
+    holdRef: restoreHold,
     scrollbackSyncedKeyRef: paneScrollbackLike ? scrollbackSyncedCursorKeyRef : undefined,
   })
   useEffect(() => {
@@ -1334,7 +1597,10 @@ export function SplitTranscriptPaneInner({
     const next = allPaneCards[firstCardIndex(allPaneCards, left.above) + 1]
     if (next) navigationHandle.current?.jumpToKey(next.key, false)
   }, [allPaneCards])
-  const jumpToMarker = useStableEvent((cardKey: string) => { onActivate(paneIndex); navigationHandle.current?.jumpToKey(cardKey, false) })
+  const jumpToMarker = useStableEvent((cardKey: string) => {
+    onActivate(paneIndex)
+    navigationHandle.current?.jumpToKey(cardKey, false)
+  })
   const jumpToPrompt = useStableEvent((cardKey: string) => {
     jumpToMarker(cardKey)
     promptJumpRef.current = cardKey
@@ -1350,67 +1616,128 @@ export function SplitTranscriptPaneInner({
     const sb = scrollRef.current
     if (!card || !sb) return
     const row = findReaderCard(sb.content, `card:${card.key}`)
-    if (!row) { navigationHandle.current?.jumpToKey(card.key, false); return }
+    if (!row) {
+      navigationHandle.current?.jumpToKey(card.key, false)
+      return
+    }
     const top = row.y - sb.content.y + offset
     const limit = Math.max(sb.scrollHeight - sb.viewport.height, 0)
     sb.scrollTo(Math.max(0, Math.min(top, limit)))
     settleScrollRef.current(sb, sb.scrollTop, limit)
   })
-  const thinkingFullKeys = useMemo(() => thinkingMode
-    ? new Set(allPaneCards.filter(card => card.lines.some(line => line.tone === 'thinking')).map(card => card.key))
-    : EMPTY_EXPANDED_KEYS, [allPaneCards, thinkingMode])
+  const thinkingFullKeys = useMemo(
+    () =>
+      thinkingMode ? new Set(allPaneCards.filter((card) => card.lines.some((line) => line.tone === 'thinking')).map((card) => card.key)) : EMPTY_EXPANDED_KEYS,
+    [allPaneCards, thinkingMode],
+  )
   const since = useSinceYouLeft({
-    sessionKey: key, cards: allPaneCards, ready: status !== 'loading' && status !== 'error',
-    reading: visible && followTail, seenAt: session.inbox?.seenAt ?? 0,
+    sessionKey: key,
+    cards: allPaneCards,
+    ready: status !== 'loading' && status !== 'error',
+    reading: visible && followTail,
+    seenAt: session.inbox?.seenAt ?? 0,
   })
-  const sinceIndex = useMemo(() => since ? firstCardIndex(allPaneCards, since.cardKey) : -1, [allPaneCards, since])
+  const sinceIndex = useMemo(() => (since ? firstCardIndex(allPaneCards, since.cardKey) : -1), [allPaneCards, since])
   const openOutline = useStableEvent(() => {
     const rows = turnOutlineRows(navigationCards, promptNavigationPreview)
     if (!rows.length) return
     const { current } = promptNavigationState(navigationCards, navigationKey, followTail)
     openTurnOutline({
-      owner: key, rows, index: current, partial: hiddenCount > lightStart,
+      owner: key,
+      rows,
+      index: current,
+      partial: hiddenCount > lightStart,
       onJump: jumpToPrompt,
     })
   })
   const selectedWindow = useStableEvent(() => selected)
-  useEffect(() => visible ? registerTranscriptWindow({
-    selected: selectedWindow,
-    has: cardKey => cardsRef.current.some(card => card.key === cardKey),
-    jumpToKey: cardKey => navigationHandle.current?.jumpToKey(cardKey, false),
-    session: () => sessionRef.current,
-    openOutline,
-  }) : undefined, [visible, selectedWindow, openOutline])
+  useEffect(
+    () =>
+      visible
+        ? registerTranscriptWindow({
+            selected: selectedWindow,
+            has: (cardKey) => cardsRef.current.some((card) => card.key === cardKey),
+            jumpToKey: (cardKey) => navigationHandle.current?.jumpToKey(cardKey, false),
+            session: () => sessionRef.current,
+            openOutline,
+          })
+        : undefined,
+    [visible, selectedWindow, openOutline],
+  )
   useEffect(() => () => closeTurnOutline(key), [key, visible])
   const openStripEntry = useStableEvent((entry: SubagentStripEntry) => {
     if (entry.threadId) openSubagent(sessionRef.current, { path: entry.name, threadId: entry.threadId, kind: 'interacted' })
   })
-  const activatePaneDiffHover = useCallback((anchor: string, active?: boolean) => diffControls.activateDiffHover(anchor, { namespace: key, scrollTop: scrollRef.current?.scrollTop ?? null }, active), [diffControls.activateDiffHover, key])
-  const openPaneDiffNote = useCallback((selection: SelectedLineRange, cardKey?: string) => diffControls.openDiffNote(key, selection, cardKey), [diffControls.openDiffNote, key])
-  const sendPaneDiffNote = useCallback((...args: Parameters<TranscriptWindowInputs['sendDiffNoteToComposer']>) => diffControls.sendDiffNoteToComposer(key, ...args), [diffControls.sendDiffNoteToComposer, key])
+  const activatePaneDiffHover = useCallback(
+    (anchor: string, active?: boolean) => diffControls.activateDiffHover(anchor, { namespace: key, scrollTop: scrollRef.current?.scrollTop ?? null }, active),
+    [diffControls.activateDiffHover, key],
+  )
+  const openPaneDiffNote = useCallback(
+    (selection: SelectedLineRange, cardKey?: string) => diffControls.openDiffNote(key, selection, cardKey),
+    [diffControls.openDiffNote, key],
+  )
+  const sendPaneDiffNote = useCallback(
+    (...args: Parameters<TranscriptWindowInputs['sendDiffNoteToComposer']>) => diffControls.sendDiffNoteToComposer(key, ...args),
+    [diffControls.sendDiffNoteToComposer, key],
+  )
   const windowInputs: TranscriptWindowInputs = {
     // In a grid, focus alone: what each pane was read for once is most of what the grid mounts.
-    viewportRows: bodyRows, read: read && (paneCount <= 2 || focused),
+    viewportRows: bodyRows,
+    read: read && (paneCount <= 2 || focused),
     resident: scrollbackPage?.resident,
     paneCount,
     blockRestore,
-    visibleTranscriptCards: allPaneCards, windowStore, followTail,
-    isScrollbackView: paneScrollbackLike, scrollbackExpanded, scrollbackToggledKeys,
-    resolvedExpandedKeys: expandedKeys, thinkingFullKeys, expandedCardKeys, collapsedCardKeys,
-    transcriptView, viewSpec, focused, isPreviewMode: false,
-    isChatLikeView: paneStreamLike, isContinuousView: viewSpec.messageLayout === 'continuous',
-    groupedToolView: viewSpec.toolGrouping !== 'none' || viewSpec.toolRows === 'compact-counts', liveCardCount: liveCards.length, turnRunning: running,
-    resumeMarkerIndex: -1, unreadBoundaryIndex: sinceIndex, pendingNewCount: 0, unreadLabel: since?.label,
-    provider: session.provider ?? 'claude', shouldEnableSyntaxHighlighting,
-    searchMatches: searchMatchIndexes, searchMatchIndex: Math.max(activeMatch, 0), bookmarkKeys: bookmarkedKeys,
-    agentToolCursorByGroupKey, transcriptCursorKey: cursorKey,
+    visibleTranscriptCards: allPaneCards,
+    windowStore,
+    followTail,
+    isScrollbackView: paneScrollbackLike,
+    scrollbackExpanded,
+    scrollbackToggledKeys,
+    resolvedExpandedKeys: expandedKeys,
+    thinkingFullKeys,
+    expandedCardKeys,
+    collapsedCardKeys,
+    transcriptView,
+    viewSpec,
+    focused,
+    isPreviewMode: false,
+    isChatLikeView: paneStreamLike,
+    isContinuousView: viewSpec.messageLayout === 'continuous',
+    groupedToolView: viewSpec.toolGrouping !== 'none' || viewSpec.toolRows === 'compact-counts',
+    liveCardCount: liveCards.length,
+    turnRunning: running,
+    resumeMarkerIndex: -1,
+    unreadBoundaryIndex: sinceIndex,
+    pendingNewCount: 0,
+    unreadLabel: since?.label,
+    provider: session.provider ?? 'claude',
+    shouldEnableSyntaxHighlighting,
+    searchMatches: searchMatchIndexes,
+    searchMatchIndex: Math.max(activeMatch, 0),
+    bookmarkKeys: bookmarkedKeys,
+    agentToolCursorByGroupKey,
+    transcriptCursorKey: cursorKey,
     cursorIndex,
-    sessionKey: key, readerWindowGaugeRef: windowGaugeRef, readerWindowOutputRef: windowOutputRef,
-    readerScrollFixupRef: scrollFixupRef, transcriptScrollRef: scrollRef,
-    theme, densityState, syntaxStyle, rightPaneWidth: width + 2 - frameExtent, onSelectCard: selectPaneCard,
-    thinkingMode, diffLayout, imessageStyle, transcriptWidth, onSelectAgentTool,
-    ...diffControls, noteNamespace: key,
-    activateDiffHover: activatePaneDiffHover, openDiffNote: openPaneDiffNote, sendDiffNoteToComposer: sendPaneDiffNote,
+    sessionKey: key,
+    readerWindowGaugeRef: windowGaugeRef,
+    readerWindowOutputRef: windowOutputRef,
+    readerScrollFixupRef: scrollFixupRef,
+    transcriptScrollRef: scrollRef,
+    theme,
+    densityState,
+    syntaxStyle,
+    rightPaneWidth: width + 2 - frameExtent,
+    onSelectCard: selectPaneCard,
+    thinkingMode,
+    diffLayout,
+    imessageStyle,
+    transcriptWidth,
+    onSelectAgentTool,
+    ...diffControls,
+    noteNamespace: key,
+    activateDiffHover: activatePaneDiffHover,
+    openDiffNote: openPaneDiffNote,
+    sendDiffNoteToComposer: sendPaneDiffNote,
     linkCwd: session.cwd ?? undefined,
   }
 
@@ -1431,18 +1758,32 @@ export function SplitTranscriptPaneInner({
       // straight to a pane, and nothing else on screen says which is which.
       // The title carries what the pane's own header row used to: which
       // session, and the state worth knowing without focusing it.
-      title={frameless ? undefined : fitText(
-        joinMeta([
-          attentionBadge,
-          coordinatorLabel,
-          paneCount > 1 ? `${paneNumber} · ${formatSessionTitle(session)}` : viewSpec.singlePaneTitle || !tabbed ? formatSessionTitle(session) : null,
-          running ? 'running' : null,
-          followTail ? null : 'paused',
-        ]),
-        Math.max(width - 4, 8),
-      // fitText pads to width; padding would paint over the border.
-      ).trimEnd()}
-      titleColor={attentionBadge?.includes('?') ? theme.amber : attentionBadge?.includes('! error') ? theme.red : attentionBadge ? theme.cyan : running ? theme.green : accent}
+      title={
+        frameless
+          ? undefined
+          : fitText(
+              joinMeta([
+                attentionBadge,
+                coordinatorLabel,
+                paneCount > 1 ? `${paneNumber} · ${formatSessionTitle(session)}` : viewSpec.singlePaneTitle || !tabbed ? formatSessionTitle(session) : null,
+                running ? 'running' : null,
+                followTail ? null : 'paused',
+              ]),
+              Math.max(width - 4, 8),
+              // fitText pads to width; padding would paint over the border.
+            ).trimEnd()
+      }
+      titleColor={
+        attentionBadge?.includes('?')
+          ? theme.amber
+          : attentionBadge?.includes('! error')
+            ? theme.red
+            : attentionBadge
+              ? theme.cyan
+              : running
+                ? theme.green
+                : accent
+      }
       ref={paneFrameRef}
       id={selected && visible ? 'transcript-reader' : undefined}
       onMouseDown={(event) => {
@@ -1456,8 +1797,14 @@ export function SplitTranscriptPaneInner({
         // The title row drags a window; a double-click zooms a tiled frame.
         if (paneFrameRef.current && event.y === paneFrameRef.current.y) {
           // A floating window's title moves it.
-          if (paneIndex === FLOATING_PANE_INDEX) { floatGesture.start(event); return }
-          if (isDoubleClick(titleClickRef, event)) { onPromotePane(session); return }
+          if (paneIndex === FLOATING_PANE_INDEX) {
+            floatGesture.start(event)
+            return
+          }
+          if (isDoubleClick(titleClickRef, event)) {
+            onPromotePane(session)
+            return
+          }
           sessionDrag.press(session, paneIndex, event)
         }
       }}
@@ -1465,28 +1812,70 @@ export function SplitTranscriptPaneInner({
       onMouseUp={(event) => (paneIndex === FLOATING_PANE_INDEX ? floatGesture.end(event) : sessionDrag.release(event))}
     >
       <box position="absolute" top={-1} right={1} height={1} flexDirection="row" zIndex={3} visible={!frameless}>
-        <WindowButton id={selected ? 'reader-window-menu' : `split-pane-menu:${paneIndex}`} label=" ≡ " theme={theme} onPress={point => onContextMenu(session, 'pane', point, paneIndex)} />
+        <WindowButton
+          id={selected ? 'reader-window-menu' : `split-pane-menu:${paneIndex}`}
+          label=" ≡ "
+          theme={theme}
+          onPress={(point) => onContextMenu(session, 'pane', point, paneIndex)}
+        />
         <WindowButton id={selected ? 'reader-window-layout' : `split-pane-layout:${paneIndex}`} label=" ⊞ layout " theme={theme} onPress={onOpenLayout} />
         <WindowButton id={selected ? 'reader-window-fullscreen' : `split-pane-promote:${paneIndex}`} label=" ⤢ " theme={theme} onPress={promoteThisPane} />
         <WindowButton id={selected ? 'reader-window-close' : `split-pane-close:${paneIndex}`} label=" × " theme={theme} tone="danger" onPress={closeThisPane} />
       </box>
       {header ? <WindowChromeOutlet store={header} width={width} /> : null}
-      {navigationRows ? <PromptNavigation cards={navigationCards} currentKey={navigationKey} following={followTail} width={innerWidth} reserveRight={frameless ? FULLSCREEN_EXIT_WIDTH : 0} theme={theme} onOutline={openOutline}
-        onJump={jumpToPrompt}
-        onLatest={() => { onActivate(paneIndex); navigationHandle.current?.cursorToEdge('last') }} /> : null}
-      {earlierRows ? <EarlierHistoryStrip width={innerWidth} theme={theme} loading={earlierLoading} earlier={!!canLoadEarlier} laterParts={laterParts} onMove={moveHistory} /> : null}
-      {subagentRows ? <SubagentStrip entries={subagents} width={innerWidth} theme={theme} onOpen={openStripEntry} glyphs={viewSpec.subagentGlyphs} iconSet={viewSpec.transcriptIconSet ?? viewSpec.iconSet} /> : null}
+      {navigationRows ? (
+        <PromptNavigation
+          cards={navigationCards}
+          currentKey={navigationKey}
+          following={followTail}
+          width={innerWidth}
+          reserveRight={frameless ? FULLSCREEN_EXIT_WIDTH : 0}
+          theme={theme}
+          onOutline={openOutline}
+          onJump={jumpToPrompt}
+          onLatest={() => {
+            onActivate(paneIndex)
+            navigationHandle.current?.cursorToEdge('last')
+          }}
+        />
+      ) : null}
+      {earlierRows ? (
+        <EarlierHistoryStrip
+          width={innerWidth}
+          theme={theme}
+          loading={earlierLoading}
+          earlier={!!canLoadEarlier}
+          laterParts={laterParts}
+          onMove={moveHistory}
+        />
+      ) : null}
+      {subagentRows ? (
+        <SubagentStrip
+          entries={subagents}
+          width={innerWidth}
+          theme={theme}
+          onOpen={openStripEntry}
+          glyphs={viewSpec.subagentGlyphs}
+          iconSet={viewSpec.transcriptIconSet ?? viewSpec.iconSet}
+        />
+      ) : null}
       <box flexGrow={1} paddingX={1} overflow="hidden">
         {status === 'error' ? (
-          <text fg={theme.red} wrapMode="none">{fitText(error ?? 'Failed to load transcript', innerWidth)}</text>
+          <text fg={theme.red} wrapMode="none">
+            {fitText(error ?? 'Failed to load transcript', innerWidth)}
+          </text>
         ) : status === 'loading' && allPaneCards.length === 0 ? (
           <Spinner label={fitText('Loading…', innerWidth)} fg={theme.dim} />
         ) : allPaneCards.length === 0 && viewSpec.centerWelcome ? (
           <box width="100%" height={bodyRows} alignItems="center" justifyContent="center">
-            <text fg={theme.text} wrapMode="none">{fitText(`What should we build in ${session.cwd?.split(/[\/]/).filter(Boolean).at(-1) || 'this project'}?`, innerWidth)}</text>
+            <text fg={theme.text} wrapMode="none">
+              {fitText(`What should we build in ${session.cwd?.split(/[\/]/).filter(Boolean).at(-1) || 'this project'}?`, innerWidth)}
+            </text>
           </box>
         ) : allPaneCards.length === 0 ? (
-          <text fg={theme.dim} wrapMode="none">{fitText('No messages yet', innerWidth)}</text>
+          <text fg={theme.dim} wrapMode="none">
+            {fitText('No messages yet', innerWidth)}
+          </text>
         ) : (
           <scrollbox
             ref={scrollRef}
@@ -1501,7 +1890,9 @@ export function SplitTranscriptPaneInner({
             scrollAcceleration={messageScrollAccel(viewSpec.wheelScroll)}
             viewportCulling
             scrollbarOptions={scrollbarOptions}
-            onMouseScroll={() => { promptJumpRef.current = null }}
+            onMouseScroll={() => {
+              promptJumpRef.current = null
+            }}
             onMouseDown={pressTranscript}
             onMouseUp={releaseTranscript}
             onMouseOver={hoverTranscript}
@@ -1519,42 +1910,90 @@ export function SplitTranscriptPaneInner({
               <DiffFooterContext.Provider value={diffControls.footer ?? null}>
                 <TranscriptWindowBody inputs={windowInputs} />
               </DiffFooterContext.Provider>
-              {turnFooter ? <StreamTurnFooter landmark={turnFooter} theme={theme} densityState={densityState} transcriptWidth={transcriptWidth} width={width} ruleGlyph={viewSpec.turnRuleGlyph} plainTurnSummary={viewPlainTurnSummary(viewSpec)} /> : null}
+              {turnFooter ? (
+                <StreamTurnFooter
+                  landmark={turnFooter}
+                  theme={theme}
+                  densityState={densityState}
+                  transcriptWidth={transcriptWidth}
+                  width={width}
+                  ruleGlyph={viewSpec.turnRuleGlyph}
+                  plainTurnSummary={viewPlainTurnSummary(viewSpec)}
+                />
+              ) : null}
             </TuiErrorBoundary>
           </scrollbox>
         )}
-        {scrollbarVisible && visible && allPaneCards.length > 0 ? <TranscriptScrollbar scrollRef={scrollRef} heightsRef={windowGaugeRef} cards={allPaneCards} rows={bodyRows} theme={theme} focused={focused} markers={markersOn && allPaneCards.length > 1}
-          style={viewSpec.scrollbarStyle} iconSet={viewSpec.scrollbarIconSet ?? viewSpec.iconSet}
-          onJump={viewSpec.scrollMarkerJump ? jumpToMarker : undefined} onSeek={seekScrollbar} /> : null}
-        {stickyCard && !viewSpec.promptNavigation ? <StickyPromptHeader card={stickyCard} theme={theme} accent={accent} width={width} label={viewSpec.stickyPromptLabel} /> : null}
+        {scrollbarVisible && visible && allPaneCards.length > 0 ? (
+          <TranscriptScrollbar
+            scrollRef={scrollRef}
+            heightsRef={windowGaugeRef}
+            cards={allPaneCards}
+            rows={bodyRows}
+            theme={theme}
+            focused={focused}
+            markers={markersOn && allPaneCards.length > 1}
+            style={viewSpec.scrollbarStyle}
+            iconSet={viewSpec.scrollbarIconSet ?? viewSpec.iconSet}
+            onJump={viewSpec.scrollMarkerJump ? jumpToMarker : undefined}
+            onSeek={seekScrollbar}
+          />
+        ) : null}
+        {stickyCard && !viewSpec.promptNavigation ? (
+          <StickyPromptHeader card={stickyCard} theme={theme} accent={accent} width={width} label={viewSpec.stickyPromptLabel} />
+        ) : null}
         <TurnOutlinePanel owner={key} width={innerWidth} rows={bodyRows} theme={theme} />
       </box>
-      {taskStrip ? <TaskStrip state={taskStrip} open={taskStripOpen} onToggle={() => setTaskStripOpen((value) => !value)} theme={theme} accent={accent} width={innerWidth} /> : null}
+      {taskStrip ? (
+        <TaskStrip
+          state={taskStrip}
+          open={taskStripOpen}
+          onToggle={() => setTaskStripOpen((value) => !value)}
+          theme={theme}
+          accent={accent}
+          width={innerWidth}
+        />
+      ) : null}
       {hasLiveText ? (
         <box paddingX={1} height={1}>
           <LiveReplyLine accent={accent} width={innerWidth} />
         </box>
       ) : showRunningRow ? (
         <box paddingX={1} height={1}>
-          {viewSpec.workingAnimation === 'spinner'
-            ? <Spinner label={fitText('working…', Math.max(innerWidth - 2, 8))} fg={theme.dim} />
-            : <ComposerWaitingStatus
-              startedAt={null} seed={key} suffix={liveHookStatus(liveMessages, key)} theme={theme}
-              width={Math.max(innerWidth - 2, 8)} animation={viewSpec.workingAnimation}
+          {viewSpec.workingAnimation === 'spinner' ? (
+            <Spinner label={fitText('working…', Math.max(innerWidth - 2, 8))} fg={theme.dim} />
+          ) : (
+            <ComposerWaitingStatus
+              startedAt={null}
+              seed={key}
+              suffix={liveHookStatus(liveMessages, key)}
+              theme={theme}
+              width={Math.max(innerWidth - 2, 8)}
+              animation={viewSpec.workingAnimation}
               message={attentionBadge?.includes('? input') ? 'Waiting for your input' : null}
-            />}
+            />
+          )}
         </box>
-      ) : waitingAgents ? <WaitingForAgents count={waitingAgents} theme={theme} /> : null}
+      ) : waitingAgents ? (
+        <WaitingForAgents count={waitingAgents} theme={theme} />
+      ) : null}
       {footer ? <WindowChromeOutlet store={footer} width={width} /> : null}
-      {frameless ? null : <SessionPrStrip session={session} theme={theme} windowId={selected ? 'reader' : `split-pane-${paneIndex}`}
-        width={focused ? width - 4 : width - 38} />}
+      {frameless ? null : (
+        <SessionPrStrip session={session} theme={theme} windowId={selected ? 'reader' : `split-pane-${paneIndex}`} width={focused ? width - 4 : width - 38} />
+      )}
       {/* Key hints sit in the bottom border, as the composer's status does. */}
       <box position="absolute" bottom={-1} left={1} height={1} backgroundColor={theme.surface} visible={!frameless && !focused}>
         <text fg={theme.dim} wrapMode="none">
           {` ${(focused
-            ? fitText(running ? 'j/k card  e fold  o output  y copy  b mark  c send  ⌃C stop  x zoom  esc focus' : 'j/k card  e fold  o output  y copy  b mark  Q reply  c send  x zoom  esc focus', innerWidth - 2)
-            // An unfocused pane says how to reach it.
-            : fitText(`⌃B ${paneNumber} focus  ·  ⌃B n next session`, innerWidth - 2)).trimEnd()} `}
+            ? fitText(
+                running
+                  ? 'j/k card  e fold  o output  y copy  b mark  c send  ⌃C stop  x zoom  esc focus'
+                  : 'j/k card  e fold  o output  y copy  b mark  Q reply  c send  x zoom  esc focus',
+                innerWidth - 2,
+              )
+            : // An unfocused pane says how to reach it.
+              fitText(`⌃B ${paneNumber} focus  ·  ⌃B n next session`, innerWidth - 2)
+          ).trimEnd()} `}
         </text>
       </box>
     </SectionFrame>

@@ -83,24 +83,24 @@ function asString(value: unknown): string | null {
 }
 
 function asStatus(value: unknown): SessionGoalStatus {
-  return SESSION_GOAL_STATUSES.includes(value as SessionGoalStatus) ? value as SessionGoalStatus : 'paused'
+  return SESSION_GOAL_STATUSES.includes(value as SessionGoalStatus) ? (value as SessionGoalStatus) : 'paused'
 }
 
 export function sanitizeSessionGoal(value: unknown, fallbackProvider?: AgentProvider, fallbackSessionId?: string): SessionGoal | null {
   if (!value || typeof value !== 'object') return null
   const record = value as Record<string, unknown>
   const sessionId = asString(record.sessionId) ?? fallbackSessionId
-  const provider = asString(record.provider) as AgentProvider | null ?? fallbackProvider ?? null
+  const provider = (asString(record.provider) as AgentProvider | null) ?? fallbackProvider ?? null
   const objective = asString(record.objective)
   if (!sessionId || !provider || !objective) return null
   const now = new Date().toISOString()
   const status = asStatus(record.status)
-  const tokenBudget = typeof record.tokenBudget === 'number' && Number.isFinite(record.tokenBudget) && record.tokenBudget > 0
-    ? Math.floor(record.tokenBudget)
-    : null
-  const maxContinuations = typeof record.maxContinuations === 'number' && Number.isFinite(record.maxContinuations) && record.maxContinuations > 0
-    ? Math.floor(record.maxContinuations)
-    : DEFAULT_MAX_CONTINUATIONS
+  const tokenBudget =
+    typeof record.tokenBudget === 'number' && Number.isFinite(record.tokenBudget) && record.tokenBudget > 0 ? Math.floor(record.tokenBudget) : null
+  const maxContinuations =
+    typeof record.maxContinuations === 'number' && Number.isFinite(record.maxContinuations) && record.maxContinuations > 0
+      ? Math.floor(record.maxContinuations)
+      : DEFAULT_MAX_CONTINUATIONS
   return {
     provider,
     ...(asString(record.providerInstanceId) ? { providerInstanceId: asString(record.providerInstanceId)! } : {}),
@@ -108,19 +108,14 @@ export function sanitizeSessionGoal(value: unknown, fallbackProvider?: AgentProv
     objective: objective.slice(0, MAX_OBJECTIVE_LENGTH),
     status,
     tokenBudget,
-    tokensUsed: typeof record.tokensUsed === 'number' && Number.isFinite(record.tokensUsed) && record.tokensUsed >= 0
-      ? Math.floor(record.tokensUsed)
-      : 0,
-    continuations: typeof record.continuations === 'number' && Number.isFinite(record.continuations) && record.continuations >= 0
-      ? Math.floor(record.continuations)
-      : 0,
+    tokensUsed: typeof record.tokensUsed === 'number' && Number.isFinite(record.tokensUsed) && record.tokensUsed >= 0 ? Math.floor(record.tokensUsed) : 0,
+    continuations:
+      typeof record.continuations === 'number' && Number.isFinite(record.continuations) && record.continuations >= 0 ? Math.floor(record.continuations) : 0,
     maxContinuations,
     createdAt: asString(record.createdAt) ?? now,
     updatedAt: asString(record.updatedAt) ?? now,
     lastNote: asString(record.lastNote),
-    lastDecision: record.lastDecision === 'continue' || record.lastDecision === 'complete' || record.lastDecision === 'blocked'
-      ? record.lastDecision
-      : null,
+    lastDecision: record.lastDecision === 'continue' || record.lastDecision === 'complete' || record.lastDecision === 'blocked' ? record.lastDecision : null,
     lastEvaluatedAt: asString(record.lastEvaluatedAt),
     error: asString(record.error),
   }
@@ -132,19 +127,20 @@ export function isSessionGoalLive(goal: SessionGoal | null | undefined): goal is
 }
 
 function messageUsageTokens(message: SessionMessage): number {
-  const usage = (message.message as {
-    usage?: {
-      input_tokens?: number
-      output_tokens?: number
-      cache_read_input_tokens?: number | null
-      cache_creation_input_tokens?: number | null
-    }
-  } | undefined)?.usage
+  const usage = (
+    message.message as
+      | {
+          usage?: {
+            input_tokens?: number
+            output_tokens?: number
+            cache_read_input_tokens?: number | null
+            cache_creation_input_tokens?: number | null
+          }
+        }
+      | undefined
+  )?.usage
   if (!usage) return 0
-  return (usage.input_tokens ?? 0)
-    + (usage.output_tokens ?? 0)
-    + (usage.cache_read_input_tokens ?? 0)
-    + (usage.cache_creation_input_tokens ?? 0)
+  return (usage.input_tokens ?? 0) + (usage.output_tokens ?? 0) + (usage.cache_read_input_tokens ?? 0) + (usage.cache_creation_input_tokens ?? 0)
 }
 
 /**
@@ -171,9 +167,7 @@ export function textOfMessage(message: SessionMessage): string {
   if (typeof content === 'string') return content.trim()
   if (!Array.isArray(content)) return ''
   return content
-    .map((block) => block && block.type === 'text' && typeof (block as { text?: unknown }).text === 'string'
-      ? (block as { text: string }).text
-      : '')
+    .map((block) => (block && block.type === 'text' && typeof (block as { text?: unknown }).text === 'string' ? (block as { text: string }).text : ''))
     .filter(Boolean)
     .join('\n')
     .trim()
@@ -245,12 +239,7 @@ export function parseSessionGoalAudit(value: unknown): SessionGoalAudit | null {
   return { decision, note, ...(nextPrompt ? { nextPrompt } : {}) }
 }
 
-export function buildGoalAuditPrompt(input: {
-  goal: SessionGoal
-  lastAssistant: string
-  lastUser: string
-  transcriptTail?: string
-}): string {
+export function buildGoalAuditPrompt(input: { goal: SessionGoal; lastAssistant: string; lastUser: string; transcriptTail?: string }): string {
   const { goal, lastAssistant, lastUser, transcriptTail } = input
   const budget = goal.tokenBudget
     ? `${goal.tokensUsed.toLocaleString()} of ${goal.tokenBudget.toLocaleString()} tokens used`
@@ -274,5 +263,7 @@ export function buildGoalAuditPrompt(input: {
     '- continue when there is a concrete next step the agent can take on its own.',
     '- Never invent work outside the objective.',
     'Return the JSON object described by the schema.',
-  ].filter(Boolean).join('\n')
+  ]
+    .filter(Boolean)
+    .join('\n')
 }

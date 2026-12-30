@@ -18,17 +18,36 @@ function Harness() {
     const timer = setInterval(() => setTick((value) => value + 1), 20)
     return () => clearInterval(timer)
   }, [])
-  return <box><text>{tick}</text><FileViewerPopover
-    cwd={workspace} theme={DARK_THEME} width={120} height={30}
-    syntaxStyle={syntaxStyle} velocityScrollEnabled={false}
-    onClose={() => {}} onToggleVelocityScroll={() => {}}
-    onKeyHandlerReady={(handler) => { handleKey = handler }}
-  /></box>
+  return (
+    <box>
+      <text>{tick}</text>
+      <FileViewerPopover
+        cwd={workspace}
+        theme={DARK_THEME}
+        width={120}
+        height={30}
+        syntaxStyle={syntaxStyle}
+        velocityScrollEnabled={false}
+        onClose={() => {}}
+        onToggleVelocityScroll={() => {}}
+        onKeyHandlerReady={(handler) => {
+          handleKey = handler
+        }}
+      />
+    </box>
+  )
 }
 
 await writeFile(join(workspace, 'a.txt'), 'FIRST_FILE_CONTENTS')
 await writeFile(join(workspace, 'b.txt'), 'SECOND_FILE_CONTENTS')
-const setup = await testRenderWithSyntaxStyle(syntaxStyleDefinitions, (style) => { syntaxStyle = style; return (<Harness />) }, { width: 120, height: 30 })
+const setup = await testRenderWithSyntaxStyle(
+  syntaxStyleDefinitions,
+  (style) => {
+    syntaxStyle = style
+    return <Harness />
+  },
+  { width: 120, height: 30 },
+)
 async function expectContents(contents: string) {
   const deadline = performance.now() + 3000
   while (performance.now() < deadline) {

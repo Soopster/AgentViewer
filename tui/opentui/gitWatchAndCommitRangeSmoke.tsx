@@ -54,13 +54,23 @@ try {
   await writeFile(join(cwd, 'tracked.txt'), 'dirty before watch\n')
 
   const setup = await testRender(
-    <GitPopover cwd={cwd} theme={DARK_THEME} width={120} height={40} onClose={() => {}}
-      onKeyHandlerReady={(handler) => { handleKey = handler }} />,
+    <GitPopover
+      cwd={cwd}
+      theme={DARK_THEME}
+      width={120}
+      height={40}
+      onClose={() => {}}
+      onKeyHandlerReady={(handler) => {
+        handleKey = handler
+      }}
+    />,
     { width: 120, height: 40 },
   )
   try {
     await flush(setup)
-    await act(async () => { handleKey?.(press('W', 'W')) })
+    await act(async () => {
+      handleKey?.(press('W', 'W'))
+    })
     await flush(setup)
     await writeFile(join(cwd, 'tracked.txt'), 'changed while watching\n')
     await flush(setup, 4500)
@@ -68,19 +78,30 @@ try {
     if (!frame.includes('changed while watching')) throw new Error(`Watch mode did not refresh changed file content:\n${frame}`)
     if (!frame.includes('LIVE')) throw new Error(`Watch mode indicator is missing:\n${frame}`)
 
-    await act(async () => { handleKey?.(press('4', '4')) })
+    await act(async () => {
+      handleKey?.(press('4', '4'))
+    })
     await flush(setup)
-    await act(async () => { handleKey?.(press('v')) })
+    await act(async () => {
+      handleKey?.(press('v'))
+    })
     await flush(setup)
-    await act(async () => { handleKey?.(press('j')) })
+    await act(async () => {
+      handleKey?.(press('j'))
+    })
     await flush(setup)
-    await act(async () => { handleKey?.(press('return', '\r')) })
+    await act(async () => {
+      handleKey?.(press('return', '\r'))
+    })
     await flush(setup, 700)
     frame = setup.captureCharFrame()
     if (!frame.includes('Commit range')) throw new Error(`Selected commit range was not opened as the review source:\n${frame}`)
     if (!frame.includes('second.txt') || !frame.includes('tracked.txt')) throw new Error(`Commit range should list files from both selected commits:\n${frame}`)
   } finally {
-    await act(async () => { handleKey?.(press('W', 'W')); await setup.flush() })
+    await act(async () => {
+      handleKey?.(press('W', 'W'))
+      await setup.flush()
+    })
     setup.renderer.destroy()
   }
   console.log('Git watch refresh and contiguous commit-range review smoke passed')

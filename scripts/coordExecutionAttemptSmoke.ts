@@ -18,7 +18,9 @@ if (!phase) {
   execFileSync('git', ['-C', cwd, 'add', '.'])
   execFileSync('git', ['-C', cwd, '-c', 'user.name=Smoke', '-c', 'user.email=smoke@example.test', 'commit', '-qm', 'fixture'])
   for (const step of ['reject', 'reopen']) execFileSync(process.execPath, [fileURLToPath(import.meta.url), step, cwd], { timeout: 20000, stdio: 'inherit' })
-  console.log('Execution attempts passed: provider rejection, explicit cooldown gate, immutable session/instance/claim bindings, restart persistence, no replay, role gate and unknown reset evidence.')
+  console.log(
+    'Execution attempts passed: provider rejection, explicit cooldown gate, immutable session/instance/claim bindings, restart persistence, no replay, role gate and unknown reset evidence.',
+  )
 } else {
   process.chdir(process.argv[3]!)
   const { mock } = await (0, eval)('import("bun:test")')
@@ -30,20 +32,28 @@ if (!phase) {
     },
     readViewSessionInfo: async () => JSON.parse(readFileSync('native.json', 'utf8')),
     readViewSessionRunning: () => ({ running: false, pendingPermissions: [], pendingPrompts: [] }),
-    streamViewSessionTurn: async () => { starts++; return new Response('', { status: 429, headers: { 'retry-after': '3600' } }) },
+    streamViewSessionTurn: async () => {
+      starts++
+      return new Response('', { status: 429, headers: { 'retry-after': '3600' } })
+    },
   }))
   const coord = await import('../lib/agentCoordination')
   if (phase === 'reject') await coord.configureInteractiveCoordinator({ sessionId: 'lead-chat', provider: 'codex', cwd: process.cwd() })
   const lead = await coord.sessionCoordinatorIdentity('lead-chat', 'codex')
   let agentId: string
   if (phase === 'reject') {
-    const created = await coord.createExternalProtocolTask(lead, { assignTo: 'auto', title: 'Keep this assignment', detail: 'Reject with provider cooldown', paths: ['lane.ts'] })
+    const created = await coord.createExternalProtocolTask(lead, {
+      assignTo: 'auto',
+      title: 'Keep this assignment',
+      detail: 'Reject with provider cooldown',
+      paths: ['lane.ts'],
+    })
     agentId = created.delegation!.agentId
     writeFileSync('ids.json', JSON.stringify({ agentId }))
     for (let i = 0; i < 500; i++) {
       const status = await coord.readExternalProtocolStatus(lead)
-      if (status.snapshot.tasks.find(task => task.id === created.task!.id)?.status === 'blocked') break
-      await new Promise(resolve => setTimeout(resolve, 10))
+      if (status.snapshot.tasks.find((task) => task.id === created.task!.id)?.status === 'blocked') break
+      await new Promise((resolve) => setTimeout(resolve, 10))
     }
   } else agentId = JSON.parse(readFileSync('ids.json', 'utf8')).agentId
   const inspection = await coord.inspectExternalProtocolRecovery(lead, agentId)
@@ -57,8 +67,14 @@ if (!phase) {
   assert.equal(attempt.claimGeneration, execution.recoveryClaim!.claimGeneration)
   assert.equal(attempt.taskId, execution.taskId)
   assert.equal(execution.cooldown!.active, true)
-  assert.equal(executionCooldown([attempt], { sessionId: attempt.sessionId, provider: attempt.provider, providerInstanceId: 'other-account', taskId: attempt.taskId }), null)
-  assert.equal(executionCooldown([{ ...attempt, retryAt: null }], { sessionId: attempt.sessionId, provider: attempt.provider, taskId: attempt.taskId })!.resetKnown, false)
+  assert.equal(
+    executionCooldown([attempt], { sessionId: attempt.sessionId, provider: attempt.provider, providerInstanceId: 'other-account', taskId: attempt.taskId }),
+    null,
+  )
+  assert.equal(
+    executionCooldown([{ ...attempt, retryAt: null }], { sessionId: attempt.sessionId, provider: attempt.provider, taskId: attempt.taskId })!.resetKnown,
+    false,
+  )
   await assert.rejects(coord.resumeInteractiveAgent(lead, agentId, false, execution.recoveryClaim!), /cooldown remains active/)
   if (phase === 'reject') {
     const worker = globalThis.__brumbyCoordinatorControllers!.get(lead.runId)!.sdkIdentities.get(agentId)!

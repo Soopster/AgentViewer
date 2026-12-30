@@ -41,15 +41,16 @@ export function workerProcessMarker(identityFile) {
 }
 
 const workerRecordWrites = new Map()
-const WORKER_RETENTION_MS = Math.max(
-  1,
-  Number(process.env.BRUMBY_COORD_WORKER_RETENTION_DAYS) || 30,
-) * 86_400_000
+const WORKER_RETENTION_MS = Math.max(1, Number(process.env.BRUMBY_COORD_WORKER_RETENTION_DAYS) || 30) * 86_400_000
 
 async function writeWorkerRecordNow(identityFile, patch) {
   const file = workerRecordPath(identityFile)
   let current = {}
-  try { current = JSON.parse(await readFile(file, 'utf8')) } catch { /* first write or corrupt stale record */ }
+  try {
+    current = JSON.parse(await readFile(file, 'utf8'))
+  } catch {
+    /* first write or corrupt stale record */
+  }
   const record = { ...current, ...patch, identityFile: path.resolve(identityFile), updatedAt: new Date().toISOString() }
   await mkdir(path.dirname(file), { recursive: true, mode: 0o700 })
   const temporary = `${file}.${process.pid}.${randomUUID()}.tmp`
@@ -72,7 +73,11 @@ export async function writeWorkerRecord(identityFile, patch) {
 
 async function collectRecordFiles(directory, output) {
   let entries = []
-  try { entries = await readdir(directory, { withFileTypes: true }) } catch { return }
+  try {
+    entries = await readdir(directory, { withFileTypes: true })
+  } catch {
+    return
+  }
   for (const entry of entries) {
     const absolute = path.join(directory, entry.name)
     if (entry.isDirectory()) await collectRecordFiles(absolute, output)
@@ -114,9 +119,8 @@ function readProcessDetails(pid) {
   const started = spawnSync('ps', ['-p', String(pid), '-o', 'lstart='], { encoding: 'utf8', timeout: 2_000 })
   return {
     commandLine: command.status === 0 ? String(command.stdout || '').trim() : '',
-    startedAt: started.status === 0 && Number.isFinite(Date.parse(String(started.stdout || '').trim()))
-      ? Date.parse(String(started.stdout || '').trim())
-      : null,
+    startedAt:
+      started.status === 0 && Number.isFinite(Date.parse(String(started.stdout || '').trim())) ? Date.parse(String(started.stdout || '').trim()) : null,
   }
 }
 
@@ -128,12 +132,12 @@ function readProcessDetails(pid) {
 export function managedWorkerProcess(pid, record = {}) {
   if (!Number.isInteger(pid) || pid <= 0) return false
   const details = readProcessDetails(pid)
-  const durableMarker = typeof record.identityFile === 'string'
-    ? workerProcessMarker(record.identityFile)
-    : null
+  const durableMarker = typeof record.identityFile === 'string' ? workerProcessMarker(record.identityFile) : null
   const markerMatches = Boolean(durableMarker && details.commandLine.includes(durableMarker))
-  const commandMatches = markerMatches || details.commandLine.includes('brumby-coord-worker.mjs')
-    || (details.commandLine.includes('brumby.mjs') && details.commandLine.includes('coord') && details.commandLine.includes('worker'))
+  const commandMatches =
+    markerMatches ||
+    details.commandLine.includes('brumby-coord-worker.mjs') ||
+    (details.commandLine.includes('brumby.mjs') && details.commandLine.includes('coord') && details.commandLine.includes('worker'))
   if (!commandMatches) return false
   const recordedStartedAt = Date.parse(String(record.startedAt || ''))
   if (!markerMatches && Number.isFinite(recordedStartedAt) && details.startedAt !== null) {
@@ -198,12 +202,13 @@ export async function resolveWorkerRecord(selector, root = coordinatorStateRoot(
   const resolved = path.resolve(/* turbopackIgnore: true */ selector || '.')
   const exact = records.find((record) => record.identityFile && path.resolve(record.identityFile) === resolved)
   if (exact) return exact
-  const matches = records.filter((record) => (
-    record.agentId === selector
-    || record.name === selector
-    || record.runId === selector
-    || String(record.identityFile ?? '').endsWith(`${path.sep}${selector}.json`)
-  ))
+  const matches = records.filter(
+    (record) =>
+      record.agentId === selector ||
+      record.name === selector ||
+      record.runId === selector ||
+      String(record.identityFile ?? '').endsWith(`${path.sep}${selector}.json`),
+  )
   if (matches.length === 1) return matches[0]
   if (matches.length > 1) throw new Error(`Worker selector is ambiguous: ${selector}`)
   throw new Error(`Coordinator worker not found: ${selector}`)

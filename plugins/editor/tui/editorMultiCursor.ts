@@ -30,9 +30,13 @@ function normalized(range: EditorCursorRange, contentLength: number): EditorCurs
 // after the text beneath it moved, so every range is widened to whole code
 // points before it is used. A caret stays a caret — both ends snap the same way.
 function snapRangeToCodePoints(content: string, range: EditorCursorRange): EditorCursorRange {
-  const splits = (offset: number) => offset > 0 && offset < content.length
-    && content.charCodeAt(offset - 1) >= 0xD800 && content.charCodeAt(offset - 1) <= 0xDBFF
-    && content.charCodeAt(offset) >= 0xDC00 && content.charCodeAt(offset) <= 0xDFFF
+  const splits = (offset: number) =>
+    offset > 0 &&
+    offset < content.length &&
+    content.charCodeAt(offset - 1) >= 0xd800 &&
+    content.charCodeAt(offset - 1) <= 0xdbff &&
+    content.charCodeAt(offset) >= 0xdc00 &&
+    content.charCodeAt(offset) <= 0xdfff
   const start = splits(range.start) ? range.start - 1 : range.start
   return { start, end: range.start === range.end ? start : splits(range.end) ? range.end + 1 : range.end }
 }
@@ -43,10 +47,8 @@ function identifierRange(content: string, offset: number): EditorCursorRange | n
   let end = start
   while (start > 0) {
     const trailing = content.charCodeAt(start - 1)
-    const width = trailing >= 0xDC00 && trailing <= 0xDFFF && start > 1
-      && content.charCodeAt(start - 2) >= 0xD800 && content.charCodeAt(start - 2) <= 0xDBFF
-      ? 2
-      : 1
+    const width =
+      trailing >= 0xdc00 && trailing <= 0xdfff && start > 1 && content.charCodeAt(start - 2) >= 0xd800 && content.charCodeAt(start - 2) <= 0xdbff ? 2 : 1
     const character = content.slice(start - width, start)
     if (!identifier.test(content.slice(start - width, start))) break
     start -= width
@@ -143,10 +145,7 @@ export function addEditorCursorOnAdjacentLine(
   return { ranges: [...ranges, { start: offset, end: offset }], activeIndex: ranges.length }
 }
 
-export function splitEditorSelectionIntoLineEndCursors(
-  content: string,
-  selection: EditorCursorRange,
-): EditorMultiCursorState {
+export function splitEditorSelectionIntoLineEndCursors(content: string, selection: EditorCursorRange): EditorMultiCursorState {
   const range = normalized(selection, content.length)
   const starts = lineStarts(content)
   const firstLine = lineIndexAt(starts, range.start)
@@ -168,12 +167,14 @@ export function updateEditorBlockSelection(
   const starts = lineStarts(content)
   const cursorLine = lineIndexAt(starts, Math.max(0, Math.min(content.length, cursorOffset)))
   const cursorColumn = cursorOffset - starts[cursorLine]!
-  const next = block ? { ...block } : {
-    anchorLine: cursorLine,
-    anchorColumn: cursorColumn,
-    headLine: cursorLine,
-    headColumn: cursorColumn,
-  }
+  const next = block
+    ? { ...block }
+    : {
+        anchorLine: cursorLine,
+        anchorColumn: cursorColumn,
+        headLine: cursorLine,
+        headColumn: cursorColumn,
+      }
   if (direction === 'left') next.headColumn = Math.max(0, next.headColumn - 1)
   if (direction === 'right') next.headColumn += 1
   if (direction === 'up') next.headLine = Math.max(0, next.headLine - 1)
@@ -190,10 +191,12 @@ export function updateEditorBlockSelection(
     const lineLength = lineEnd - lineStart
     // Snapped here too, so the highlighted rectangle is exactly what an edit
     // through it will consume rather than half a code point less.
-    ranges.push(snapRangeToCodePoints(content, {
-      start: lineStart + Math.min(startColumn, lineLength),
-      end: lineStart + Math.min(endColumn, lineLength),
-    }))
+    ranges.push(
+      snapRangeToCodePoints(content, {
+        start: lineStart + Math.min(startColumn, lineLength),
+        end: lineStart + Math.min(endColumn, lineLength),
+      }),
+    )
     if (line === next.headLine) activeIndex = ranges.length - 1
   }
   return { block: next, cursors: { ranges, activeIndex } }
@@ -217,13 +220,15 @@ export function applyEditorMultiCursorEdit(
   state: EditorMultiCursorState,
   edit: EditorMultiCursorEdit,
 ): { content: string; state: EditorMultiCursorState } {
-  const edits = state.ranges.map((rawRange, index) => {
-    let range = snapRangeToCodePoints(content, normalized(rawRange, content.length))
-    const replacement = typeof edit === 'object' ? edit.insert : ''
-    if (range.start === range.end && edit === 'backspace') range = { start: previousGraphemeOffset(content, range.start), end: range.end }
-    if (range.start === range.end && edit === 'delete') range = { start: range.start, end: nextGraphemeOffset(content, range.end) }
-    return { ...range, replacement, caretOffset: typeof edit === 'object' ? edit.caretOffset ?? replacement.length : 0, index }
-  }).sort((left, right) => left.start - right.start || left.end - right.end)
+  const edits = state.ranges
+    .map((rawRange, index) => {
+      let range = snapRangeToCodePoints(content, normalized(rawRange, content.length))
+      const replacement = typeof edit === 'object' ? edit.insert : ''
+      if (range.start === range.end && edit === 'backspace') range = { start: previousGraphemeOffset(content, range.start), end: range.end }
+      if (range.start === range.end && edit === 'delete') range = { start: range.start, end: nextGraphemeOffset(content, range.end) }
+      return { ...range, replacement, caretOffset: typeof edit === 'object' ? (edit.caretOffset ?? replacement.length) : 0, index }
+    })
+    .sort((left, right) => left.start - right.start || left.end - right.end)
 
   const nonOverlapping: typeof edits = []
   for (const candidate of edits) {

@@ -19,12 +19,18 @@ import { applyPluginSettings, readPluginSettings, withPluginEnabled } from '../.
 process.chdir(mkdtempSync(path.join(tmpdir(), 'brumby-scrollback-smoke-')))
 
 const bunTestSpecifier = 'bun:test'
-const { mock } = await import(bunTestSpecifier) as {
+const { mock } = (await import(bunTestSpecifier)) as {
   mock: { module(specifier: string, factory: () => unknown): void }
 }
 
-const view = process.env.SCROLLBACK_VIEW === 'antigravity' ? 'antigravity' : process.env.SCROLLBACK_VIEW === 'claude-code' ? 'claude-code'
-  : process.env.SCROLLBACK_VIEW === 'codex' ? 'codex' : 'scrollback'
+const view =
+  process.env.SCROLLBACK_VIEW === 'antigravity'
+    ? 'antigravity'
+    : process.env.SCROLLBACK_VIEW === 'claude-code'
+      ? 'claude-code'
+      : process.env.SCROLLBACK_VIEW === 'codex'
+        ? 'codex'
+        : 'scrollback'
 const viewLabel = view === 'claude-code' ? 'CLAUDE' : view.toUpperCase()
 
 const SESSION = {
@@ -53,11 +59,13 @@ const card = (key: string, role: 'user' | 'assistant', lines: string[]): TuiTran
 // reply, and a reply cut off by the viewport's top edge is what a stray
 // scroll-into-view would visibly pull back down.
 const REPLY_ROWS = 7
-const REPLIES = Array.from({ length: 20 }, (_, reply) => card(
-  `scrollback-reply-${reply}`,
-  'assistant',
-  Array.from({ length: REPLY_ROWS }, (_, row) => `reply ${String(reply).padStart(2, '0')} row ${row}`),
-))
+const REPLIES = Array.from({ length: 20 }, (_, reply) =>
+  card(
+    `scrollback-reply-${reply}`,
+    'assistant',
+    Array.from({ length: REPLY_ROWS }, (_, row) => `reply ${String(reply).padStart(2, '0')} row ${row}`),
+  ),
+)
 if (view === 'scrollback') {
   const lines = ['Memory report', '', '### Latest measurements', '', '| View | Optimized |', '|---|---:|', '| Scrollback | **738 MiB** |']
   REPLIES[18] = { ...card('memory-report', 'assistant', lines), markdownContent: lines.join('\n') }
@@ -77,13 +85,25 @@ const TOOL: TuiTranscriptCard = {
   category: 'technical',
   autoFold: true,
   lines: [{ text: 'tool Bash: pwd', tone: 'tool' }],
-  expandedLines: [{ text: 'tool Bash: pwd', tone: 'tool' }, { text: '/srv/pool-checkout', tone: 'result_ok' }, ...PREVIEW_LINES.map(text => ({ text, tone: 'muted' as const })), { text: 'second-output-row', tone: 'result_ok' }],
+  expandedLines: [
+    { text: 'tool Bash: pwd', tone: 'tool' },
+    { text: '/srv/pool-checkout', tone: 'result_ok' },
+    ...PREVIEW_LINES.map((text) => ({ text, tone: 'muted' as const })),
+    { text: 'second-output-row', tone: 'result_ok' },
+  ],
 }
 
 const FAILED: TuiTranscriptCard = {
-  ...TOOL, key: 'failed-command',
-  lines: [{ text: 'tool Bash: false', tone: 'tool' }, { text: 'exit code 1', tone: 'result_error' }],
-  expandedLines: [{ text: 'tool Bash: false', tone: 'tool' }, { text: 'exit code 1', tone: 'result_error' }],
+  ...TOOL,
+  key: 'failed-command',
+  lines: [
+    { text: 'tool Bash: false', tone: 'tool' },
+    { text: 'exit code 1', tone: 'result_error' },
+  ],
+  expandedLines: [
+    { text: 'tool Bash: false', tone: 'tool' },
+    { text: 'exit code 1', tone: 'result_error' },
+  ],
 }
 
 const REASONING: TuiTranscriptCard = {
@@ -92,23 +112,50 @@ const REASONING: TuiTranscriptCard = {
   thinkingTranscript: true,
   autoFold: true,
   lines: [{ text: 'Thought for 2s', tone: 'thinking' }],
-  expandedLines: [{ text: 'Thought for 2s', tone: 'thinking' }, { text: 'Reasoning fixture', tone: 'thinking' }],
+  expandedLines: [
+    { text: 'Thought for 2s', tone: 'thinking' },
+    { text: 'Reasoning fixture', tone: 'thinking' },
+  ],
 }
 
 const EDIT: TuiTranscriptCard = {
   ...card('scrollback-edit', 'assistant', ['tool Edit: pool.ts']),
   category: 'diff',
   autoFold: true,
-  editDiff: ['diff --git a/pool.ts b/pool.ts', '--- a/pool.ts', '+++ b/pool.ts', '@@ -62,6 +62,10 @@', ' before1', ' before2', ' before3',
-    '-old', '+one', '+two', '+three', '+four', '+five', ' after1', ' after2', ''].join('\n'),
+  editDiff: [
+    'diff --git a/pool.ts b/pool.ts',
+    '--- a/pool.ts',
+    '+++ b/pool.ts',
+    '@@ -62,6 +62,10 @@',
+    ' before1',
+    ' before2',
+    ' before3',
+    '-old',
+    '+one',
+    '+two',
+    '+three',
+    '+four',
+    '+five',
+    ' after1',
+    ' after2',
+    '',
+  ].join('\n'),
 }
 
 const DETAIL = {
   info: null,
   rawMessages: [],
   threadedMessages: [],
-  transcriptCards: [USER, ...(view === 'claude-code' ? [EDIT] : []), ...REPLIES, ...(view === 'codex' || view === 'antigravity' ? [REASONING] : []), TOOL, ...(view === 'claude-code' ? [FAILED] : []), LAST],
-  transcriptCardsDensity: view !== 'scrollback' ? 'dense' as const : 'balanced' as const,
+  transcriptCards: [
+    USER,
+    ...(view === 'claude-code' ? [EDIT] : []),
+    ...REPLIES,
+    ...(view === 'codex' || view === 'antigravity' ? [REASONING] : []),
+    TOOL,
+    ...(view === 'claude-code' ? [FAILED] : []),
+    LAST,
+  ],
+  transcriptCardsDensity: view !== 'scrollback' ? ('dense' as const) : ('balanced' as const),
   transcriptCardsShowToolCalls: true,
   contextUsage: null,
 }
@@ -146,8 +193,7 @@ if (view === 'claude-code') {
   const useState = workspace.useWorkspaceState
   mock.module('./workspaceContext', () => ({
     ...workspace,
-    useWorkspaceState: (key: string, initial: unknown, persist?: boolean) =>
-      useState(key, key === 'composerHeightPreference' ? 4 : initial, persist),
+    useWorkspaceState: (key: string, initial: unknown, persist?: boolean) => useState(key, key === 'composerHeightPreference' ? 4 : initial, persist),
   }))
 }
 const { default: OpenTuiApp } = await import('./App')
@@ -171,7 +217,11 @@ const limit = () => Math.max(scroll().scrollHeight - scroll().viewport.height, 0
 // A window that follows the tail stays pinned to the bottom of its scrollbox;
 // its tab chip no longer carries a `paused` state, so the position is the evidence.
 const followsTail = () => scroll().scrollTop >= limit() - 1
-const rowWith = (needle: string) => setup.captureCharFrame().split('\n').find((row) => row.includes(needle))
+const rowWith = (needle: string) =>
+  setup
+    .captureCharFrame()
+    .split('\n')
+    .find((row) => row.includes(needle))
 
 const fail = (message: string): never => {
   throw new Error(`${message}\n${setup.captureCharFrame()}`)
@@ -180,14 +230,18 @@ const fail = (message: string): never => {
 // be free to turn a held key into more than a row.
 const press = async (key: string, times = 1) => {
   for (let i = 0; i < times; i += 1) {
-    act(() => { setup.mockInput.pressKey(key) })
+    act(() => {
+      setup.mockInput.pressKey(key)
+    })
     await settle()
   }
 }
 
 try {
   await settle(2500)
-  act(() => { setup.mockInput.pressEnter() })
+  act(() => {
+    setup.mockInput.pressEnter()
+  })
   await settle(600)
 
   if (process.env.DUMP_FRAME) console.log(setup.captureCharFrame())
@@ -200,7 +254,8 @@ try {
     if (!root.findDescendantById('omni-bar') || rowWith('▌ PROMPT')) fail(`${viewLabel} must retain the Omni Bar without a sticky prompt`)
     if (view === 'antigravity' && !rowWith('? for shortcuts')?.includes('auto · auto ·')) fail('Missing left shortcuts and right settings')
     const dock = root.findDescendantById('composer-dock')
-    if (!dock || dock.x < 1 || !rowWith(view === 'antigravity' ? 'auto · auto ·' : '▶▶ auto')) fail(`${viewLabel} must keep the prompt and permission status beside the rail`)
+    if (!dock || dock.x < 1 || !rowWith(view === 'antigravity' ? 'auto · auto ·' : '▶▶ auto'))
+      fail(`${viewLabel} must keep the prompt and permission status beside the rail`)
   } else {
     const rows = setup.captureCharFrame().split('\n')
     // The window's top border is its title row.
@@ -215,53 +270,83 @@ try {
     if (!omni || omni.y !== 0 || omni.height !== 1) fail('Omni bar did not reserve exactly the top row')
     const enabledViewport = scroll().viewport.height
     const { omniLayoutStore } = await import('../../plugins/omni-bar/tui/storage')
-    await act(async () => { omniLayoutStore.setAppearance({ border: true }) })
+    await act(async () => {
+      omniLayoutStore.setAppearance({ border: true })
+    })
     await settle()
-    if (setup.renderer.root.findDescendantById('omni-bar')?.height !== 2 || !setup.captureCharFrame().split('\n')[1]?.includes('────')) fail('Omni bar did not paint its bottom border')
+    if (setup.renderer.root.findDescendantById('omni-bar')?.height !== 2 || !setup.captureCharFrame().split('\n')[1]?.includes('────'))
+      fail('Omni bar did not paint its bottom border')
     if (scroll().viewport.height !== enabledViewport - 1) fail('Omni bar border did not reserve one extra row')
-    await act(async () => { omniLayoutStore.setAppearance({ border: false }) })
+    await act(async () => {
+      omniLayoutStore.setAppearance({ border: false })
+    })
     await settle()
     if (scroll().viewport.height !== enabledViewport) fail('Hiding the Omni bar border did not give the row back')
     const enabledSettings = readPluginSettings()
-    await act(async () => { applyPluginSettings(withPluginEnabled(enabledSettings, 'omni-bar', false)) })
+    await act(async () => {
+      applyPluginSettings(withPluginEnabled(enabledSettings, 'omni-bar', false))
+    })
     await settle()
     if (setup.renderer.root.findDescendantById('omni-bar')) fail('Disabled omni bar remained mounted')
-    if (scroll().viewport.height !== enabledViewport + 1) fail(`Disabling omni bar did not return its row to the transcript (${enabledViewport} → ${scroll().viewport.height})`)
+    if (scroll().viewport.height !== enabledViewport + 1)
+      fail(`Disabling omni bar did not return its row to the transcript (${enabledViewport} → ${scroll().viewport.height})`)
     if (!rowWith('▌ PROMPT  Explain the pool.')) fail('Disabling omni bar lost the sticky prompt')
     if (!followsTail()) fail('Disabling omni bar lost follow-tail')
-    await act(async () => { applyPluginSettings(enabledSettings) })
+    await act(async () => {
+      applyPluginSettings(enabledSettings)
+    })
     await settle(300)
     if (scroll().viewport.height !== enabledViewport) fail('Re-enabling omni bar did not reserve exactly one row')
     if (!rowWith('▌ PROMPT  Explain the pool.') || !followsTail()) fail('Re-enabling omni bar lost prompt or follow-tail')
     // Mouse opens the real palette; the plugin command opens its keyboard action menu.
     const commands = setup.renderer.root.findDescendantById('omni-bar:commands')!
-    await act(async () => { await setup.mockMouse.click(commands.x + 1, commands.y) })
+    await act(async () => {
+      await setup.mockMouse.click(commands.x + 1, commands.y)
+    })
     await settle()
     if (!setup.renderer.root.findDescendantById('command-palette')) fail('Omni commands did not open the palette')
-    await act(async () => { await setup.mockInput.typeText('Omni bar actions') })
+    await act(async () => {
+      await setup.mockInput.typeText('Omni bar actions')
+    })
     await settle()
-    await act(async () => { setup.mockInput.pressEnter() })
+    await act(async () => {
+      setup.mockInput.pressEnter()
+    })
     await settle(400)
     if (!setup.renderer.root.findDescendantById('omni-bar-actions')) fail('Omni action command did not open its plugin surface')
     // Walk to the Attention row wherever the list puts it: plugins add actions to it.
     const actionsBox = setup.renderer.root.findDescendantById('omni-bar-actions') as unknown as { x: number; y: number; width: number; height: number }
-    const actionRows = setup.captureCharFrame().split('\n').slice(actionsBox.y + 1, actionsBox.y + actionsBox.height - 1).map((row) => row.slice(actionsBox.x, actionsBox.x + actionsBox.width))
+    const actionRows = setup
+      .captureCharFrame()
+      .split('\n')
+      .slice(actionsBox.y + 1, actionsBox.y + actionsBox.height - 1)
+      .map((row) => row.slice(actionsBox.x, actionsBox.x + actionsBox.width))
     // Its label names the jump; with nobody waiting it opens the inbox.
     const attentionIndex = actionRows.findIndex((row) => /waited longest|Attention/i.test(row))
     if (attentionIndex < 0) fail('Omni bar actions do not list Attention')
     for (let step = 0; step < attentionIndex; step += 1) {
-      await act(async () => { setup.mockInput.pressArrow('down') })
+      await act(async () => {
+        setup.mockInput.pressArrow('down')
+      })
       await settle()
     }
-    await act(async () => { setup.mockInput.pressEnter() })
+    await act(async () => {
+      setup.mockInput.pressEnter()
+    })
     await settle()
     if (!rowWith('Attention')) fail('Keyboard action did not open attention inbox')
-    await act(async () => { setup.mockInput.pressEscape() })
+    await act(async () => {
+      setup.mockInput.pressEscape()
+    })
     await settle()
-    await act(async () => { setup.mockInput.pressKey('Z', { shift: true }) })
+    await act(async () => {
+      setup.mockInput.pressKey('Z', { shift: true })
+    })
     await settle()
     if (setup.renderer.root.findDescendantById('omni-bar')) fail('Fullscreen kept the omni bar visible')
-    await act(async () => { setup.mockInput.pressKey('Z', { shift: true }) })
+    await act(async () => {
+      setup.mockInput.pressKey('Z', { shift: true })
+    })
     await settle(600)
     if (!setup.renderer.root.findDescendantById('omni-bar')) fail('Leaving fullscreen did not restore the omni bar')
     if (process.env.STICKY_HEADER_SMOKE_ONLY) {
@@ -307,7 +392,8 @@ try {
   if (view === 'scrollback') {
     const rows = setup.captureCharFrame().split('\n')
     if (rows.some((row) => row.includes('shift+tab to cycle'))) fail('The permission mode took a row of its own')
-    if (!rows.some((row) => (row.trimStart().startsWith('└') || row.trimStart().startsWith('╰')) && row.includes('▶▶ auto'))) fail('The dock border does not show the permission mode')
+    if (!rows.some((row) => (row.trimStart().startsWith('└') || row.trimStart().startsWith('╰')) && row.includes('▶▶ auto')))
+      fail('The dock border does not show the permission mode')
   }
 
   // ── nothing is highlighted ───────────────────────────────────────────────
@@ -321,7 +407,11 @@ try {
   // The first manual scroll measures grouped commands and can adjust scrollHeight.
   // Check the actual painted row as well as its distance from the settled tail.
   // A row well above the tail, which three rows of scrolling cannot push off the pane.
-  const markerRow = () => setup.captureCharFrame().split('\n').findIndex(row => row.includes('reply 19 row 0'))
+  const markerRow = () =>
+    setup
+      .captureCharFrame()
+      .split('\n')
+      .findIndex((row) => row.includes('reply 19 row 0'))
   const initialMarkerRow = markerRow()
   if (initialMarkerRow < 0) fail('The row used to measure scrolling is not on screen')
   const paneTop = (scroll() as unknown as { y: number }).y
@@ -354,7 +444,9 @@ try {
   // ── paging, and the position holds ───────────────────────────────────────
   // Leaving the tail parks the hidden cursor on a visible message; revealing
   // that cursor would pull a reply cut by the top edge fully into view.
-  act(() => { setup.mockInput.pressKey('u', { ctrl: true }) })
+  act(() => {
+    setup.mockInput.pressKey('u', { ctrl: true })
+  })
   await settle(500)
   const halfPage = Math.ceil((scroll().viewport.height - 2) / 2)
   if (scroll().scrollTop !== bottom - 2 - halfPage) {
@@ -367,7 +459,9 @@ try {
   for (let pages = 1; pages <= 2; pages += 1) {
     const before = scroll().scrollTop
     // No mock name for PageUp; pressKey would type the letters.
-    act(() => { setup.renderer.stdin.emit('data', Buffer.from('\x1b[5~')) })
+    act(() => {
+      setup.renderer.stdin.emit('data', Buffer.from('\x1b[5~'))
+    })
     await settle(500)
     const expected = Math.max(before - (scroll().viewport.height - 2), 0)
     if (scroll().scrollTop !== expected) {
@@ -378,7 +472,9 @@ try {
 
   // ── the bottom follows the tail again ────────────────────────────────────
   for (let i = 0; i < 12 && scroll().scrollTop < limit(); i += 1) {
-    act(() => { setup.mockInput.pressKey('d', { ctrl: true }) })
+    act(() => {
+      setup.mockInput.pressKey('d', { ctrl: true })
+    })
     await settle()
   }
   if (scroll().scrollTop !== limit()) fail('SCROLLBACK could not scroll back to the bottom')
@@ -403,7 +499,9 @@ try {
   // The dense/full-width Claude pane puts the initial row inside the scrollbox
   // selection edge. Use the same reply's interior to isolate focus behavior.
   const clickRow = view !== 'scrollback' ? target + 2 : target
-  await act(async () => { await setup.mockMouse.click(60, clickRow) })
+  await act(async () => {
+    await setup.mockMouse.click(60, clickRow)
+  })
   await settle(400)
   if (scroll().scrollTop !== beforeClick) fail(`A click in SCROLLBACK moved the transcript: ${beforeClick} → ${scroll().scrollTop}`)
 
@@ -419,12 +517,17 @@ try {
     if (rowWith('Thought for 2s')) fail('Codex showed collapsed reasoning')
     if (!rowWith('▸ Ran pwd') || rowWith('preview row three')) fail('Codex did not collapse the command to a single line')
     const completion = rowWith('Worked for 18s •')
-    if (setup.captureCharFrame().indexOf('Worked for 18s •') > setup.captureCharFrame().indexOf('That is the whole pool.')) fail('Timing should precede the final reply')
+    if (setup.captureCharFrame().indexOf('Worked for 18s •') > setup.captureCharFrame().indexOf('That is the whole pool.'))
+      fail('Timing should precede the final reply')
     if (!completion || completion.includes('done') || completion.includes('tool calls')) fail('Codex did not render the duration and clock line')
-    act(() => { setup.mockInput.pressKey('o', { ctrl: true }) })
+    act(() => {
+      setup.mockInput.pressKey('o', { ctrl: true })
+    })
     await settle(600)
     if (!rowWith('second-output-row') || !rowWith('Reasoning fixture')) fail('Ctrl+O did not reveal the Codex command and reasoning')
-    act(() => { setup.mockInput.pressKey('o', { ctrl: true }) })
+    act(() => {
+      setup.mockInput.pressKey('o', { ctrl: true })
+    })
     await settle(600)
     if (rowWith('second-output-row') || rowWith('Reasoning fixture')) fail('Ctrl+O did not restore the Codex command preview')
   }
@@ -446,15 +549,23 @@ try {
     if (!input?.focused) fail('Composer did not take focus')
     await press('x')
     checkRuledInput()
-    act(() => { setup.mockInput.pressBackspace() })
+    act(() => {
+      setup.mockInput.pressBackspace()
+    })
     await settle()
-    act(() => { setup.mockInput.pressEscape() })
+    act(() => {
+      setup.mockInput.pressEscape()
+    })
     await settle()
     if (!rowWith('for 18s · done')?.includes('✻')) fail('Claude did not show the settled turn summary')
-    act(() => { setup.mockInput.pressKey('o', { ctrl: true }) })
+    act(() => {
+      setup.mockInput.pressKey('o', { ctrl: true })
+    })
     await settle(600)
     if (!rowWith('second-output-row') || !rowWith('exit code 1')) fail('Ctrl+O did not expand the Claude transcript')
-    act(() => { setup.mockInput.pressKey('o', { ctrl: true }) })
+    act(() => {
+      setup.mockInput.pressKey('o', { ctrl: true })
+    })
     await settle(600)
     if (rowWith('second-output-row')) fail('Ctrl+O did not refold the Claude transcript')
   }
@@ -467,7 +578,11 @@ try {
   if (rowWith('second-output-row')) fail('SCROLLBACK e did not fold the transcript again')
 
   // ── a click unfolds one item, and only a click ───────────────────────────
-  const rowIndex = (needle: string) => setup.captureCharFrame().split('\n').findIndex((row) => row.includes(needle))
+  const rowIndex = (needle: string) =>
+    setup
+      .captureCharFrame()
+      .split('\n')
+      .findIndex((row) => row.includes(needle))
   const column = (needle: string) => setup.captureCharFrame().split('\n')[rowIndex(needle)]!.indexOf(needle)
   {
     const foldedToolLabel = view === 'antigravity' ? 'Ran (pwd)' : view === 'claude-code' ? 'Ran 2 shell commands · 1 failed' : 'Ran pwd'
@@ -475,14 +590,18 @@ try {
     const dragRow = rowIndex(foldedToolLabel)
     if (dragRow < 0) fail('No folded tool row on screen to click')
     const x = column(foldedToolLabel)
-    await act(async () => { await setup.mockMouse.drag(x, dragRow, x + 6, dragRow) })
+    await act(async () => {
+      await setup.mockMouse.drag(x, dragRow, x + 6, dragRow)
+    })
     await settle(400)
     if (rowWith('second-output-row')) fail('A drag across a folded tool row expanded it')
 
     // Selection can scroll the native viewport. Click where the heading is now.
     const y = rowIndex(foldedToolLabel)
     if (y < 0) fail('Selection scrolled away the folded command')
-    await act(async () => { await setup.mockMouse.click(column(foldedToolLabel), y) })
+    await act(async () => {
+      await setup.mockMouse.click(column(foldedToolLabel), y)
+    })
     await settle(600)
     if (!rowWith('second-output-row')) fail('A click on a folded tool row did not expand it')
     // Sticking to the bottom would push the clicked item up by what it grew.
@@ -491,38 +610,52 @@ try {
     if (!rowWith('reply 19 row 6')) fail('Expanding one item disturbed its neighbours')
 
     // Its output is selectable text, not a fold button.
-    await act(async () => { await setup.mockMouse.click(column('second-output-row'), rowIndex('second-output-row')) })
+    await act(async () => {
+      await setup.mockMouse.click(column('second-output-row'), rowIndex('second-output-row'))
+    })
     await settle(400)
     if (!rowWith('second-output-row')) fail('A click inside an expanded item folded it')
 
-    await act(async () => { await setup.mockMouse.click(column(expandedLabel), rowIndex(expandedLabel)) })
+    await act(async () => {
+      await setup.mockMouse.click(column(expandedLabel), rowIndex(expandedLabel))
+    })
     await settle(600)
-    if (rowWith('second-output-row')) fail('A click on an expanded item\'s first row did not fold it')
+    if (rowWith('second-output-row')) fail("A click on an expanded item's first row did not fold it")
 
     // And `e` still means everything, whatever was clicked before.
-    await act(async () => { await setup.mockMouse.click(column(foldedToolLabel), rowIndex(foldedToolLabel)) })
+    await act(async () => {
+      await setup.mockMouse.click(column(foldedToolLabel), rowIndex(foldedToolLabel))
+    })
     await settle(600)
     await press('e')
     await settle(600)
     // Expanding everything makes the transcript longer and the view may move off the row; look for it.
-    act(() => { scroll().scrollTop = scroll().scrollHeight })
+    act(() => {
+      scroll().scrollTop = scroll().scrollHeight
+    })
     await settle(400)
     if (!rowWith('second-output-row')) fail('Expand-all folded an item a click had opened')
     await press('e')
     await settle(600)
-    act(() => { scroll().scrollTop = scroll().scrollHeight })
+    act(() => {
+      scroll().scrollTop = scroll().scrollHeight
+    })
     await settle(400)
     if (rowWith('second-output-row')) fail('Fold-all left an item a click had opened')
   }
 
   if (view !== 'scrollback') {
-    act(() => { scroll().scrollTop = 0 })
+    act(() => {
+      scroll().scrollTop = 0
+    })
     await settle(400)
-    if (view === 'claude-code' && (!rowWith('Updated pool.ts +5 -1')
-      || !rowWith('before1')?.includes('62') || !rowWith('after2')?.includes('71'))) fail('Incomplete detailed edit preview')
+    if (view === 'claude-code' && (!rowWith('Updated pool.ts +5 -1') || !rowWith('before1')?.includes('62') || !rowWith('after2')?.includes('71')))
+      fail('Incomplete detailed edit preview')
     if (view === 'claude-code') {
       const clickRow = async (text: string) => {
-        await act(async () => { await setup.mockMouse.click(column(text), rowIndex(text)) })
+        await act(async () => {
+          await setup.mockMouse.click(column(text), rowIndex(text))
+        })
         await settle(400)
       }
       await clickRow('Updated pool.ts')
@@ -544,14 +677,17 @@ try {
 
   if (view === 'scrollback') {
     await press('v')
-    act(() => { setup.mockInput.pressTab() })
+    act(() => {
+      setup.mockInput.pressTab()
+    })
     await settle()
     if (!rowWith('● lightweight')) fail('Lightweight mode did not turn on')
-    act(() => { setup.mockInput.pressEscape() })
+    act(() => {
+      setup.mockInput.pressEscape()
+    })
     await settle(500)
     await press('G')
-    if (!rowWith('Latest measurements') || rowWith('### Latest measurements')
-      || !rowWith('738 MiB')?.includes('│Scrollback│') || rowWith('|---|')) {
+    if (!rowWith('Latest measurements') || rowWith('### Latest measurements') || !rowWith('738 MiB')?.includes('│Scrollback│') || rowWith('|---|')) {
       fail('Lightweight Scrollback lost the heading or table on a folded reply')
     }
     if (rowWith('second-output-row')) fail('Rendering Markdown expanded the tool output')
@@ -568,10 +704,17 @@ try {
   // ── the neighbouring STREAM view still has its cursor ────────────────────
   // SCROLLBACK shares STREAM's render path and its chrome flag; STREAM sits
   // six rows above it in the view menu.
-  act(() => { setup.mockInput.pressKey('v') })
+  act(() => {
+    setup.mockInput.pressKey('v')
+  })
   await settle()
-  for (let i = 0; i < (view === 'antigravity' ? 9 : view === 'claude-code' ? 8 : view === 'codex' ? 7 : 6); i += 1) act(() => { setup.mockInput.pressArrow('up') })
-  act(() => { setup.mockInput.pressEnter() })
+  for (let i = 0; i < (view === 'antigravity' ? 9 : view === 'claude-code' ? 8 : view === 'codex' ? 7 : 6); i += 1)
+    act(() => {
+      setup.mockInput.pressArrow('up')
+    })
+  act(() => {
+    setup.mockInput.pressEnter()
+  })
   await settle(400)
   await press('G')
   await settle(400)
@@ -579,7 +722,9 @@ try {
   if (!streamRow) fail('STREAM did not render the tail')
   if (!streamRow!.includes('❯')) fail('STREAM lost its card cursor; SCROLLBACK must not redefine it')
 
-  console.log(`${viewLabel} transcript smoke passed (no cursor, row scrolling, stable position, tail re-follow, click does not select, expand all, click to expand, STREAM unchanged)`)
+  console.log(
+    `${viewLabel} transcript smoke passed (no cursor, row scrolling, stable position, tail re-follow, click does not select, expand all, click to expand, STREAM unchanged)`,
+  )
 } finally {
   setup.renderer.destroy?.()
 }

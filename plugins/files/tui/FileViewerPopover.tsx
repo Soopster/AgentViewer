@@ -67,9 +67,41 @@ const VELOCITY_SCROLL_RESET_MS = 160
 const VELOCITY_SCROLL_RAMP_MS = 700
 const VELOCITY_SCROLL_MAX_STEP = 8
 const TEXT_EXTENSIONS = new Set([
-  '.c', '.cc', '.cpp', '.css', '.csv', '.env', '.go', '.h', '.hpp', '.html', '.ini', '.java', '.js', '.json',
-  '.jsx', '.log', '.lua', '.md', '.mjs', '.py', '.rb', '.rs', '.scss', '.sh', '.sql', '.svg', '.toml', '.ts',
-  '.tsx', '.txt', '.vue', '.xml', '.yaml', '.yml', '.zsh',
+  '.c',
+  '.cc',
+  '.cpp',
+  '.css',
+  '.csv',
+  '.env',
+  '.go',
+  '.h',
+  '.hpp',
+  '.html',
+  '.ini',
+  '.java',
+  '.js',
+  '.json',
+  '.jsx',
+  '.log',
+  '.lua',
+  '.md',
+  '.mjs',
+  '.py',
+  '.rb',
+  '.rs',
+  '.scss',
+  '.sh',
+  '.sql',
+  '.svg',
+  '.toml',
+  '.ts',
+  '.tsx',
+  '.txt',
+  '.vue',
+  '.xml',
+  '.yaml',
+  '.yml',
+  '.zsh',
 ])
 
 type IconTone = 'folder' | 'code' | 'config' | 'document' | 'media' | 'archive' | 'git' | 'lock' | 'default'
@@ -88,15 +120,15 @@ const FILE_ICONS_BY_NAME: Readonly<Record<string, FileIcon>> = {
   'bun.lock': { glyph: '\uf023', tone: 'lock' },
   'cargo.lock': { glyph: '\ue7a8', tone: 'lock' },
   'cargo.toml': { glyph: '\ue7a8', tone: 'config' },
-  'dockerfile': { glyph: '\uf308', tone: 'config' },
+  dockerfile: { glyph: '\uf308', tone: 'config' },
   'go.mod': { glyph: '\ue626', tone: 'config' },
   'go.sum': { glyph: '\ue626', tone: 'lock' },
-  'license': { glyph: '\uf084', tone: 'document' },
-  'makefile': { glyph: '\ue673', tone: 'config' },
+  license: { glyph: '\uf084', tone: 'document' },
+  makefile: { glyph: '\ue673', tone: 'config' },
   'package-lock.json': { glyph: '\ue71e', tone: 'lock' },
   'package.json': { glyph: '\ue71e', tone: 'config' },
   'pnpm-lock.yaml': { glyph: '\uf023', tone: 'lock' },
-  'readme': { glyph: '\uf48a', tone: 'document' },
+  readme: { glyph: '\uf48a', tone: 'document' },
   'readme.md': { glyph: '\uf48a', tone: 'document' },
   'tsconfig.json': { glyph: '\ue628', tone: 'config' },
 }
@@ -167,32 +199,43 @@ function entryIcon(entry: FileEntry): FileIcon {
 
 function iconColor(icon: FileIcon, theme: TuiThemePalette): string {
   switch (icon.tone) {
-    case 'folder': return theme.cyan
-    case 'code': return theme.violet
-    case 'config': return theme.amber
-    case 'document': return theme.muted
-    case 'media': return theme.pink
-    case 'archive': return theme.red
-    case 'git': return theme.green
-    case 'lock': return theme.amber
-    default: return theme.dim
+    case 'folder':
+      return theme.cyan
+    case 'code':
+      return theme.violet
+    case 'config':
+      return theme.amber
+    case 'document':
+      return theme.muted
+    case 'media':
+      return theme.pink
+    case 'archive':
+      return theme.red
+    case 'git':
+      return theme.green
+    case 'lock':
+      return theme.amber
+    default:
+      return theme.dim
   }
 }
 
 async function readDirectory(path: string, showHidden: boolean, sortMode: SortMode): Promise<FileEntry[]> {
   const dirents = await readdir(path, { withFileTypes: true })
   const visible = showHidden ? dirents : dirents.filter((entry) => !entry.name.startsWith('.'))
-  const entries = await Promise.all(visible.slice(0, MAX_DIRECTORY_ENTRIES).map(async (entry): Promise<FileEntry> => {
-    const entryPath = join(path, entry.name)
-    const info = await stat(entryPath).catch(() => null)
-    return {
-      name: entry.name,
-      path: entryPath,
-      kind: entry.isDirectory() ? 'directory' : entry.isFile() ? 'file' : entry.isSymbolicLink() ? 'symlink' : 'other',
-      size: info?.size ?? 0,
-      modified: info?.mtimeMs ?? 0,
-    }
-  }))
+  const entries = await Promise.all(
+    visible.slice(0, MAX_DIRECTORY_ENTRIES).map(async (entry): Promise<FileEntry> => {
+      const entryPath = join(path, entry.name)
+      const info = await stat(entryPath).catch(() => null)
+      return {
+        name: entry.name,
+        path: entryPath,
+        kind: entry.isDirectory() ? 'directory' : entry.isFile() ? 'file' : entry.isSymbolicLink() ? 'symlink' : 'other',
+        size: info?.size ?? 0,
+        modified: info?.mtimeMs ?? 0,
+      }
+    }),
+  )
   return entries.sort((a, b) => {
     if (a.kind === 'directory' && b.kind !== 'directory') return -1
     if (a.kind !== 'directory' && b.kind === 'directory') return 1
@@ -202,11 +245,7 @@ async function readDirectory(path: string, showHidden: boolean, sortMode: SortMo
   })
 }
 
-async function loadPreview(
-  entry: FileEntry | null,
-  showHidden: boolean,
-  sortMode: SortMode,
-): Promise<Preview> {
+async function loadPreview(entry: FileEntry | null, showHidden: boolean, sortMode: SortMode): Promise<Preview> {
   if (!entry) return { kind: 'empty', message: 'Empty directory' }
   try {
     if (entry.kind === 'directory') {
@@ -281,22 +320,37 @@ export function FileViewerPopover({
         setEntries(next)
         const selectedPath = pendingSelection.current
         pendingSelection.current = null
-        setCursor(Math.max(0, next.findIndex(entry => entry.path === selectedPath)))
+        setCursor(
+          Math.max(
+            0,
+            next.findIndex((entry) => entry.path === selectedPath),
+          ),
+        )
         listScrollRef.current?.scrollTo(0)
       })
       .catch((error) => {
         if (!cancelled) setPreview({ kind: 'error', message: error instanceof Error ? error.message : 'Unable to read directory' })
       })
-      .finally(() => { if (!cancelled) setLoading(false) })
-    return () => { cancelled = true }
+      .finally(() => {
+        if (!cancelled) setLoading(false)
+      })
+    return () => {
+      cancelled = true
+    }
   }, [directory, refreshVersion, showHidden, sortMode])
 
   useEffect(() => {
     let cancelled = false
     void readDirectory(dirname(directory), showHidden, sortMode)
-      .then((next) => { if (!cancelled) setParentEntries(next) })
-      .catch(() => { if (!cancelled) setParentEntries([]) })
-    return () => { cancelled = true }
+      .then((next) => {
+        if (!cancelled) setParentEntries(next)
+      })
+      .catch(() => {
+        if (!cancelled) setParentEntries([])
+      })
+    return () => {
+      cancelled = true
+    }
   }, [directory, refreshVersion, showHidden, sortMode])
 
   const filteredEntries = useMemo(() => {
@@ -378,21 +432,35 @@ export function FileViewerPopover({
     setDirectory(path)
   }, [])
 
-  const activateMouseEntry = useCallback((entry: FileEntry) => {
-    if (entry.kind === 'directory') { browseDirectory(entry.path); return }
-    if (directorySelect) return
-    if (onEditPath) { onEditPath(entry.path); onClose() }
-    else if (onInsertPath) { onInsertPath(entry.path); onClose() }
-  }, [browseDirectory, directorySelect, onEditPath, onInsertPath, onClose])
+  const activateMouseEntry = useCallback(
+    (entry: FileEntry) => {
+      if (entry.kind === 'directory') {
+        browseDirectory(entry.path)
+        return
+      }
+      if (directorySelect) return
+      if (onEditPath) {
+        onEditPath(entry.path)
+        onClose()
+      } else if (onInsertPath) {
+        onInsertPath(entry.path)
+        onClose()
+      }
+    },
+    [browseDirectory, directorySelect, onEditPath, onInsertPath, onClose],
+  )
 
-  const clickEntry = useCallback((entry: FileEntry, index: number) => {
-    setCursor(index)
-    setPreviewFocused(false)
-    const now = performance.now()
-    const double = lastClick.current?.path === entry.path && now - lastClick.current.time < 400
-    lastClick.current = double ? null : { path: entry.path, time: now }
-    if (double) activateMouseEntry(entry)
-  }, [activateMouseEntry])
+  const clickEntry = useCallback(
+    (entry: FileEntry, index: number) => {
+      setCursor(index)
+      setPreviewFocused(false)
+      const now = performance.now()
+      const double = lastClick.current?.path === entry.path && now - lastClick.current.time < 400
+      lastClick.current = double ? null : { path: entry.path, time: now }
+      if (double) activateMouseEntry(entry)
+    },
+    [activateMouseEntry],
+  )
 
   // Descend into the highlighted directory (browse without selecting).
   const navigateInto = useCallback(() => {
@@ -420,93 +488,151 @@ export function FileViewerPopover({
     }
   }, [directorySelect, navigateInto, onClose, onInsertPath, onSelectDirectory, selectedEntry])
 
-  const velocityScrollStep = useCallback((direction: -1 | 1): number => {
-    if (!velocityScrollEnabled) return 1
-    const now = performance.now()
-    const state = velocityScrollStateRef.current
-    if (!state || state.direction !== direction || now - state.lastEventTime > VELOCITY_SCROLL_RESET_MS) {
-      velocityScrollStateRef.current = { direction, streakStart: now, lastEventTime: now }
-      return 1
-    }
-    state.lastEventTime = now
-    const progress = Math.max(0, Math.min(1, (now - state.streakStart) / VELOCITY_SCROLL_RAMP_MS))
-    return Math.max(1, Math.round(1 + (VELOCITY_SCROLL_MAX_STEP - 1) * progress * progress))
-  }, [velocityScrollEnabled])
-
-  const handleKey = useCallback((key: FileViewerKeyEvent) => {
-    if (filterMode) {
-      if (key.name === 'escape') { setFilterMode(false); setFilter(''); return }
-      if (key.name === 'return') { setFilterMode(false); return }
-      if (key.name === 'backspace') { setFilter((value) => value.slice(0, -1)); setCursor(0); return }
-      if (!key.ctrl && key.sequence.length === 1 && key.sequence >= ' ') {
-        setFilter((value) => value + key.sequence)
-        setCursor(0)
+  const velocityScrollStep = useCallback(
+    (direction: -1 | 1): number => {
+      if (!velocityScrollEnabled) return 1
+      const now = performance.now()
+      const state = velocityScrollStateRef.current
+      if (!state || state.direction !== direction || now - state.lastEventTime > VELOCITY_SCROLL_RESET_MS) {
+        velocityScrollStateRef.current = { direction, streakStart: now, lastEventTime: now }
+        return 1
       }
-      return
-    }
-    if (key.name === 'escape') {
-      if (previewExpanded) { setPreviewExpanded(false); return }
-      onClose()
-      return
-    }
-    if (key.sequence === 'q') { onClose(); return }
-    if (key.name === 'tab') {
-      if (!previewExpanded) setPreviewFocused((value) => !value)
-      return
-    }
-    if (key.sequence === '/') { setFilterMode(true); setFilter(''); return }
-    if (key.sequence === '.') { setShowHidden((value) => !value); return }
-    if (key.sequence === 's') {
-      setSortMode((value) => value === 'name' ? 'modified' : value === 'modified' ? 'size' : 'name')
-      return
-    }
-    if ((key.name === 'v' && key.shift) || key.sequence === 'V') {
-      velocityScrollStateRef.current = null
-      onToggleVelocityScroll()
-      return
-    }
-    if (key.sequence === 'e' && preview.kind !== 'directory' && preview.kind !== 'empty' && preview.kind !== 'error') {
-      setPreviewExpanded((value) => !value)
-      setPreviewFocused(true)
-      return
-    }
-    if (key.sequence === 'E' && selectedEntry?.kind === 'file' && onEditPath) {
-      onEditPath(selectedEntry.path)
-      onClose()
-      return
-    }
-    if (key.sequence === 'r') { setRefreshVersion((value) => value + 1); return }
-    // Folder-picker mode: `o` chooses the directory currently being browsed.
-    if (directorySelect && key.sequence === 'o') { onSelectDirectory?.(directory); onClose(); return }
-    if (key.name === 'left' || key.sequence === 'h' || key.name === 'backspace') {
-      if (previewExpanded) setPreviewExpanded(false)
-      else goParent()
-      return
-    }
-    // In folder-picker mode l/→ still descends so subfolders stay reachable;
-    // Enter is reserved for choosing the highlighted directory.
-    if (key.name === 'right' || key.sequence === 'l') {
-      if (directorySelect) navigateInto()
-      else enterSelected()
-      return
-    }
-    if (key.name === 'return') { enterSelected(); return }
-    const direction = key.name === 'up' || key.sequence === 'k' ? -1 : key.name === 'down' || key.sequence === 'j' ? 1 : 0
-    if (direction !== 0) {
-      const step = velocityScrollStep(direction)
-      if (previewFocused) previewScrollRef.current?.scrollBy(direction * step)
-      else setCursor((value) => Math.max(0, Math.min(filteredEntries.length - 1, value + direction * step)))
-      return
-    }
-    if (key.ctrl && key.name === 'u') previewScrollRef.current?.scrollBy(-10)
-    if (key.ctrl && key.name === 'd') previewScrollRef.current?.scrollBy(10)
-    if (key.sequence === 'g') previewFocused ? previewScrollRef.current?.scrollTo(0) : setCursor(0)
-    if (key.sequence === 'G') previewFocused
-      ? previewScrollRef.current?.scrollTo(Number.MAX_SAFE_INTEGER)
-      : setCursor(Math.max(0, filteredEntries.length - 1))
-  }, [directory, directorySelect, enterSelected, filterMode, filteredEntries.length, goParent, navigateInto, onClose, onEditPath, onSelectDirectory, onToggleVelocityScroll, preview, previewExpanded, previewFocused, selectedEntry, velocityScrollStep])
+      state.lastEventTime = now
+      const progress = Math.max(0, Math.min(1, (now - state.streakStart) / VELOCITY_SCROLL_RAMP_MS))
+      return Math.max(1, Math.round(1 + (VELOCITY_SCROLL_MAX_STEP - 1) * progress * progress))
+    },
+    [velocityScrollEnabled],
+  )
 
-  useEffect(() => { onKeyHandlerReady(handleKey) }, [handleKey, onKeyHandlerReady])
+  const handleKey = useCallback(
+    (key: FileViewerKeyEvent) => {
+      if (filterMode) {
+        if (key.name === 'escape') {
+          setFilterMode(false)
+          setFilter('')
+          return
+        }
+        if (key.name === 'return') {
+          setFilterMode(false)
+          return
+        }
+        if (key.name === 'backspace') {
+          setFilter((value) => value.slice(0, -1))
+          setCursor(0)
+          return
+        }
+        if (!key.ctrl && key.sequence.length === 1 && key.sequence >= ' ') {
+          setFilter((value) => value + key.sequence)
+          setCursor(0)
+        }
+        return
+      }
+      if (key.name === 'escape') {
+        if (previewExpanded) {
+          setPreviewExpanded(false)
+          return
+        }
+        onClose()
+        return
+      }
+      if (key.sequence === 'q') {
+        onClose()
+        return
+      }
+      if (key.name === 'tab') {
+        if (!previewExpanded) setPreviewFocused((value) => !value)
+        return
+      }
+      if (key.sequence === '/') {
+        setFilterMode(true)
+        setFilter('')
+        return
+      }
+      if (key.sequence === '.') {
+        setShowHidden((value) => !value)
+        return
+      }
+      if (key.sequence === 's') {
+        setSortMode((value) => (value === 'name' ? 'modified' : value === 'modified' ? 'size' : 'name'))
+        return
+      }
+      if ((key.name === 'v' && key.shift) || key.sequence === 'V') {
+        velocityScrollStateRef.current = null
+        onToggleVelocityScroll()
+        return
+      }
+      if (key.sequence === 'e' && preview.kind !== 'directory' && preview.kind !== 'empty' && preview.kind !== 'error') {
+        setPreviewExpanded((value) => !value)
+        setPreviewFocused(true)
+        return
+      }
+      if (key.sequence === 'E' && selectedEntry?.kind === 'file' && onEditPath) {
+        onEditPath(selectedEntry.path)
+        onClose()
+        return
+      }
+      if (key.sequence === 'r') {
+        setRefreshVersion((value) => value + 1)
+        return
+      }
+      // Folder-picker mode: `o` chooses the directory currently being browsed.
+      if (directorySelect && key.sequence === 'o') {
+        onSelectDirectory?.(directory)
+        onClose()
+        return
+      }
+      if (key.name === 'left' || key.sequence === 'h' || key.name === 'backspace') {
+        if (previewExpanded) setPreviewExpanded(false)
+        else goParent()
+        return
+      }
+      // In folder-picker mode l/→ still descends so subfolders stay reachable;
+      // Enter is reserved for choosing the highlighted directory.
+      if (key.name === 'right' || key.sequence === 'l') {
+        if (directorySelect) navigateInto()
+        else enterSelected()
+        return
+      }
+      if (key.name === 'return') {
+        enterSelected()
+        return
+      }
+      const direction = key.name === 'up' || key.sequence === 'k' ? -1 : key.name === 'down' || key.sequence === 'j' ? 1 : 0
+      if (direction !== 0) {
+        const step = velocityScrollStep(direction)
+        if (previewFocused) previewScrollRef.current?.scrollBy(direction * step)
+        else setCursor((value) => Math.max(0, Math.min(filteredEntries.length - 1, value + direction * step)))
+        return
+      }
+      if (key.ctrl && key.name === 'u') previewScrollRef.current?.scrollBy(-10)
+      if (key.ctrl && key.name === 'd') previewScrollRef.current?.scrollBy(10)
+      if (key.sequence === 'g') previewFocused ? previewScrollRef.current?.scrollTo(0) : setCursor(0)
+      if (key.sequence === 'G')
+        previewFocused ? previewScrollRef.current?.scrollTo(Number.MAX_SAFE_INTEGER) : setCursor(Math.max(0, filteredEntries.length - 1))
+    },
+    [
+      directory,
+      directorySelect,
+      enterSelected,
+      filterMode,
+      filteredEntries.length,
+      goParent,
+      navigateInto,
+      onClose,
+      onEditPath,
+      onSelectDirectory,
+      onToggleVelocityScroll,
+      preview,
+      previewExpanded,
+      previewFocused,
+      selectedEntry,
+      velocityScrollStep,
+    ],
+  )
+
+  useEffect(() => {
+    onKeyHandlerReady(handleKey)
+  }, [handleKey, onKeyHandlerReady])
 
   // Docked the panel already reserves its own margins, so the popover fills the
   // box it is given; floating it insets by the scrim's 2-cell gutter.
@@ -547,162 +673,292 @@ export function FileViewerPopover({
     >
       {!docked && onDetach && !directorySelect ? <PopoverDetachButton theme={theme} onPress={onDetach} /> : null}
       <box height={1} paddingX={1} backgroundColor={theme.surface2} flexDirection="row" overflow="hidden">
-        <text id="files-root" fg={theme.dim} selectable={false} onMouseDown={event => { if (event.button === 0) { event.stopPropagation(); browseDirectory('/') } }}>/</text>
-        {parentSegments.map((segment, index) => <text key={`${segment}:${index}`} id={`files-ancestor:${index}`} flexShrink={0} selectable={false} wrapMode="none"
-          fg={index === parentSegments.length - 1 ? theme.cyan : theme.muted}
-          onMouseDown={event => { if (event.button === 0) { event.stopPropagation(); browseDirectory('/' + parentSegments.slice(0, index + 1).join('/')) } }}>{`${segment}/`}</text>)}
+        <text
+          id="files-root"
+          fg={theme.dim}
+          selectable={false}
+          onMouseDown={(event) => {
+            if (event.button === 0) {
+              event.stopPropagation()
+              browseDirectory('/')
+            }
+          }}
+        >
+          /
+        </text>
+        {parentSegments.map((segment, index) => (
+          <text
+            key={`${segment}:${index}`}
+            id={`files-ancestor:${index}`}
+            flexShrink={0}
+            selectable={false}
+            wrapMode="none"
+            fg={index === parentSegments.length - 1 ? theme.cyan : theme.muted}
+            onMouseDown={(event) => {
+              if (event.button === 0) {
+                event.stopPropagation()
+                browseDirectory('/' + parentSegments.slice(0, index + 1).join('/'))
+              }
+            }}
+          >{`${segment}/`}</text>
+        ))}
       </box>
       <box flexDirection="row" height={contentH}>
-        {!previewExpanded && !narrow ? <box width={leftW} border borderStyle="single" borderColor={theme.border} title=" Parent " flexDirection="column">
-          <text fg={theme.dim}>{fitText(parentPath, leftW - 2)}</text>
-          <scrollbox id="files-parent-scroll" ref={parentScrollRef} scrollY style={{ height: contentH - 3 }}>
-            <WindowedRows rows={parentEntries} height={contentH} scrollRef={parentScrollRef}>{(entry) => {
-              const selected = entry.path === directory
-              const icon = entryIcon(entry)
-              return (
-                <SpanText key={entry.path} id={`files-parent:${entry.name}`} selectable={false} wrapMode="none" onMouseDown={event => {
-                  if (event.button !== 0) return
-                  event.stopPropagation()
-                  if (entry.kind === 'directory') browseDirectory(entry.path)
-                  else browseDirectory(parentPath, entry.path)
-                }}>
-                  <span fg={selected ? theme.cyan : theme.dim}>{`${selected ? '›' : ' '} `}</span>
-                  <span fg={iconColor(icon, theme)}>{`${icon.glyph} `}</span>
-                  <span fg={selected ? theme.text : entry.kind === 'directory' ? theme.cyan : theme.muted}>{fitText(entry.name, leftW - 6)}</span>
-                </SpanText>
-              )
-            }}</WindowedRows>
-          </scrollbox>
-        </box> : null}
-        {!previewExpanded ? <box width={middleW} onMouseDown={event => { if (event.button === 0) setPreviewFocused(false) }} border borderStyle="single" borderColor={!previewFocused ? theme.cyan : theme.border} title={` ${filteredEntries.length} items `}>
-          {loading ? <text fg={theme.dim}>Loading…</text> : (
-            <scrollbox id="files-list-scroll" scrollY ref={listScrollRef} style={{ height: contentH - 2 }}>
-              <WindowedRows rows={filteredEntries} height={contentH} scrollRef={listScrollRef}>{(entry, index) => {
-                const selected = index === cursor
-                const meta = entry.kind === 'directory' ? '' : formatSize(entry.size)
-                const nameWidth = Math.max(4, middleW - meta.length - 7)
-                const icon = entryIcon(entry)
-                return (
-                  <box key={entry.path} id={`files-entry:${entry.name}`} height={1} flexShrink={0} flexDirection="row" backgroundColor={selected ? theme.surface3 : undefined}
-                    onMouseDown={event => { if (event.button === 0) { event.stopPropagation(); clickEntry(entry, index) } }}>
-                    <SpanText wrapMode="none" selectable={false}>
+        {!previewExpanded && !narrow ? (
+          <box width={leftW} border borderStyle="single" borderColor={theme.border} title=" Parent " flexDirection="column">
+            <text fg={theme.dim}>{fitText(parentPath, leftW - 2)}</text>
+            <scrollbox id="files-parent-scroll" ref={parentScrollRef} scrollY style={{ height: contentH - 3 }}>
+              <WindowedRows rows={parentEntries} height={contentH} scrollRef={parentScrollRef}>
+                {(entry) => {
+                  const selected = entry.path === directory
+                  const icon = entryIcon(entry)
+                  return (
+                    <SpanText
+                      key={entry.path}
+                      id={`files-parent:${entry.name}`}
+                      selectable={false}
+                      wrapMode="none"
+                      onMouseDown={(event) => {
+                        if (event.button !== 0) return
+                        event.stopPropagation()
+                        if (entry.kind === 'directory') browseDirectory(entry.path)
+                        else browseDirectory(parentPath, entry.path)
+                      }}
+                    >
                       <span fg={selected ? theme.cyan : theme.dim}>{`${selected ? '›' : ' '} `}</span>
                       <span fg={iconColor(icon, theme)}>{`${icon.glyph} `}</span>
-                      <span fg={selected ? theme.text : entry.kind === 'directory' ? theme.cyan : theme.text}>{fitText(entry.name, nameWidth)}</span>
+                      <span fg={selected ? theme.text : entry.kind === 'directory' ? theme.cyan : theme.muted}>{fitText(entry.name, leftW - 6)}</span>
                     </SpanText>
-                    <box flexGrow={1} />
-                    <text fg={theme.dim} selectable={false}>{meta}</text>
-                  </box>
-                )
-              }}</WindowedRows>
+                  )
+                }}
+              </WindowedRows>
             </scrollbox>
-          )}
-        </box> : null}
-        <box id="files-preview" width={previewW} onMouseDown={event => { if (event.button === 0) setPreviewFocused(true) }} onMouseScroll={() => setPreviewFocused(true)} border borderStyle="single" borderColor={previewFocused ? theme.cyan : theme.border} title={` ${fitText(selectedEntry?.name ?? 'Preview', previewW - 6)} `}>
-          {previewLoading ? <text fg={theme.dim}>Loading preview…</text> : preview.kind === 'directory' ? (
+          </box>
+        ) : null}
+        {!previewExpanded ? (
+          <box
+            width={middleW}
+            onMouseDown={(event) => {
+              if (event.button === 0) setPreviewFocused(false)
+            }}
+            border
+            borderStyle="single"
+            borderColor={!previewFocused ? theme.cyan : theme.border}
+            title={` ${filteredEntries.length} items `}
+          >
+            {loading ? (
+              <text fg={theme.dim}>Loading…</text>
+            ) : (
+              <scrollbox id="files-list-scroll" scrollY ref={listScrollRef} style={{ height: contentH - 2 }}>
+                <WindowedRows rows={filteredEntries} height={contentH} scrollRef={listScrollRef}>
+                  {(entry, index) => {
+                    const selected = index === cursor
+                    const meta = entry.kind === 'directory' ? '' : formatSize(entry.size)
+                    const nameWidth = Math.max(4, middleW - meta.length - 7)
+                    const icon = entryIcon(entry)
+                    return (
+                      <box
+                        key={entry.path}
+                        id={`files-entry:${entry.name}`}
+                        height={1}
+                        flexShrink={0}
+                        flexDirection="row"
+                        backgroundColor={selected ? theme.surface3 : undefined}
+                        onMouseDown={(event) => {
+                          if (event.button === 0) {
+                            event.stopPropagation()
+                            clickEntry(entry, index)
+                          }
+                        }}
+                      >
+                        <SpanText wrapMode="none" selectable={false}>
+                          <span fg={selected ? theme.cyan : theme.dim}>{`${selected ? '›' : ' '} `}</span>
+                          <span fg={iconColor(icon, theme)}>{`${icon.glyph} `}</span>
+                          <span fg={selected ? theme.text : entry.kind === 'directory' ? theme.cyan : theme.text}>{fitText(entry.name, nameWidth)}</span>
+                        </SpanText>
+                        <box flexGrow={1} />
+                        <text fg={theme.dim} selectable={false}>
+                          {meta}
+                        </text>
+                      </box>
+                    )
+                  }}
+                </WindowedRows>
+              </scrollbox>
+            )}
+          </box>
+        ) : null}
+        <box
+          id="files-preview"
+          width={previewW}
+          onMouseDown={(event) => {
+            if (event.button === 0) setPreviewFocused(true)
+          }}
+          onMouseScroll={() => setPreviewFocused(true)}
+          border
+          borderStyle="single"
+          borderColor={previewFocused ? theme.cyan : theme.border}
+          title={` ${fitText(selectedEntry?.name ?? 'Preview', previewW - 6)} `}
+        >
+          {previewLoading ? (
+            <text fg={theme.dim}>Loading preview…</text>
+          ) : preview.kind === 'directory' ? (
             <scrollbox id="files-preview-scroll" scrollY ref={previewScrollRef} style={{ height: contentH - 2 }}>
-              <WindowedRows rows={preview.entries} height={contentH} scrollRef={previewScrollRef}>{(entry) => {
-                const icon = entryIcon(entry)
-                return (
-                  <SpanText key={entry.path} id={`files-preview-entry:${entry.name}`} wrapMode="none" selectable={false} onMouseDown={event => {
-                    if (event.button !== 0 || !selectedEntry) return
-                    event.stopPropagation()
-                    browseDirectory(selectedEntry.path, entry.path)
-                  }}>
-                    <span fg={iconColor(icon, theme)}>{`${icon.glyph} `}</span>
-                    <span fg={entry.kind === 'directory' ? theme.cyan : theme.muted}>{fitText(entry.name, previewW - 5)}</span>
-                  </SpanText>
-                )
-              }}</WindowedRows>
+              <WindowedRows rows={preview.entries} height={contentH} scrollRef={previewScrollRef}>
+                {(entry) => {
+                  const icon = entryIcon(entry)
+                  return (
+                    <SpanText
+                      key={entry.path}
+                      id={`files-preview-entry:${entry.name}`}
+                      wrapMode="none"
+                      selectable={false}
+                      onMouseDown={(event) => {
+                        if (event.button !== 0 || !selectedEntry) return
+                        event.stopPropagation()
+                        browseDirectory(selectedEntry.path, entry.path)
+                      }}
+                    >
+                      <span fg={iconColor(icon, theme)}>{`${icon.glyph} `}</span>
+                      <span fg={entry.kind === 'directory' ? theme.cyan : theme.muted}>{fitText(entry.name, previewW - 5)}</span>
+                    </SpanText>
+                  )
+                }}
+              </WindowedRows>
             </scrollbox>
-          ) : preview.kind === 'text' ? (() => {
-            const totalLines = preview.lines.length
-            const windowStart = Math.min(previewWindowStart, Math.max(0, totalLines - PREVIEW_WINDOW_LINES))
-            const windowEnd = Math.min(windowStart + PREVIEW_WINDOW_LINES, totalLines)
-            const windowLines = preview.lines.slice(windowStart, windowEnd)
-            const windowContent = windowLines.join('\n')
-            const topSpacerH = windowStart
-            const bottomSpacerH = totalLines - windowEnd
+          ) : preview.kind === 'text' ? (
+            (() => {
+              const totalLines = preview.lines.length
+              const windowStart = Math.min(previewWindowStart, Math.max(0, totalLines - PREVIEW_WINDOW_LINES))
+              const windowEnd = Math.min(windowStart + PREVIEW_WINDOW_LINES, totalLines)
+              const windowLines = preview.lines.slice(windowStart, windowEnd)
+              const windowContent = windowLines.join('\n')
+              const topSpacerH = windowStart
+              const bottomSpacerH = totalLines - windowEnd
 
-            return (
-              <scrollbox id="files-preview-scroll" scrollY ref={previewScrollRef} style={{ height: contentH - 2 }}>
-                <box flexDirection="row">
-                  <box width={lineNumberWidth + 1} flexDirection="column">
-                    <box height={topSpacerH} />
-                    {windowLines.map((_, index) => (
-                      <text key={windowStart + index} fg={theme.dim} wrapMode="none">
-                        {`${String(windowStart + index + 1).padStart(lineNumberWidth)} `}
-                      </text>
-                    ))}
-                    <box height={bottomSpacerH} />
-                  </box>
-                  {previewFiletype ? (
-                    <box flexGrow={1} flexDirection="column">
+              return (
+                <scrollbox id="files-preview-scroll" scrollY ref={previewScrollRef} style={{ height: contentH - 2 }}>
+                  <box flexDirection="row">
+                    <box width={lineNumberWidth + 1} flexDirection="column">
                       <box height={topSpacerH} />
-                      <code
-                        treeSitterClient={displayHighlightClient}
-                        content={windowContent}
-                        filetype={previewFiletype}
-                        syntaxStyle={syntaxStyle}
-                        drawUnstyledText={true}
-                        selectable
-                        style={{ height: windowLines.length }}
-                        width={Math.max(12, previewW - lineNumberWidth - 4)}
-                      />
-                      <box height={bottomSpacerH} />
-                    </box>
-                  ) : (
-                    <box flexGrow={1} flexDirection="column">
-                      <box height={topSpacerH} />
-                      {windowLines.map((line, index) => (
-                        <text key={windowStart + index} fg={theme.text} wrapMode="none" selectable>
-                          {fitText(line.replace(/\t/g, '  '), previewW - lineNumberWidth - 4)}
+                      {windowLines.map((_, index) => (
+                        <text key={windowStart + index} fg={theme.dim} wrapMode="none">
+                          {`${String(windowStart + index + 1).padStart(lineNumberWidth)} `}
                         </text>
                       ))}
                       <box height={bottomSpacerH} />
                     </box>
-                  )}
-                </box>
-                {preview.truncated ? <text fg={theme.amber}>… preview truncated</text> : null}
-              </scrollbox>
-            )
-          })() : preview.kind === 'binary' ? (
+                    {previewFiletype ? (
+                      <box flexGrow={1} flexDirection="column">
+                        <box height={topSpacerH} />
+                        <code
+                          treeSitterClient={displayHighlightClient}
+                          content={windowContent}
+                          filetype={previewFiletype}
+                          syntaxStyle={syntaxStyle}
+                          drawUnstyledText={true}
+                          selectable
+                          style={{ height: windowLines.length }}
+                          width={Math.max(12, previewW - lineNumberWidth - 4)}
+                        />
+                        <box height={bottomSpacerH} />
+                      </box>
+                    ) : (
+                      <box flexGrow={1} flexDirection="column">
+                        <box height={topSpacerH} />
+                        {windowLines.map((line, index) => (
+                          <text key={windowStart + index} fg={theme.text} wrapMode="none" selectable>
+                            {fitText(line.replace(/\t/g, '  '), previewW - lineNumberWidth - 4)}
+                          </text>
+                        ))}
+                        <box height={bottomSpacerH} />
+                      </box>
+                    )}
+                  </box>
+                  {preview.truncated ? <text fg={theme.amber}>… preview truncated</text> : null}
+                </scrollbox>
+              )
+            })()
+          ) : preview.kind === 'binary' ? (
             <box padding={1} flexDirection="column">
               <text fg={theme.violet}>Binary preview</text>
               <text fg={theme.muted}>{preview.extension}</text>
               <text fg={theme.dim}>{formatSize(preview.size)}</text>
             </box>
-          ) : <text fg={preview.kind === 'error' ? theme.red : theme.dim}>{preview.message}</text>}
+          ) : (
+            <text fg={preview.kind === 'error' ? theme.red : theme.dim}>{preview.message}</text>
+          )}
         </box>
       </box>
       <box height={1} flexShrink={0} flexDirection="row" paddingX={1} backgroundColor={theme.surface2}>
-        {([
-          ['parent', ' ↑ ', goParent],
-          ['open', directorySelect ? ' Choose ' : ' Open ', () => directorySelect ? enterSelected() : selectedEntry && activateMouseEntry(selectedEntry)],
-          ...(directorySelect ? [['choose-here', ' Here ', () => { onSelectDirectory?.(directory); onClose() }]] as const : []),
-          ['hidden', showHidden ? ' .* ' : ' . ', () => setShowHidden(value => !value)],
-          ['sort', ' ⇅ ', () => setSortMode(value => value === 'name' ? 'modified' : value === 'modified' ? 'size' : 'name')],
-          ['refresh', ' ↻ ', () => setRefreshVersion(value => value + 1)],
-          ['expand', previewExpanded ? ' ↙ ' : ' ⤢ ', () => { setPreviewExpanded(value => !value); setPreviewFocused(true) }],
-          ['close', ' × ', onClose],
-        ] as const).map(([id, label, action]) => <box key={id} id={`files-action:${id}`} width={label.length} flexShrink={0} onMouseDown={event => {
-          if (event.button === 0) { event.stopPropagation(); action() }
-        }}><text fg={theme.cyan} selectable={false} wrapMode="none">{label}</text></box>)}
+        {(
+          [
+            ['parent', ' ↑ ', goParent],
+            ['open', directorySelect ? ' Choose ' : ' Open ', () => (directorySelect ? enterSelected() : selectedEntry && activateMouseEntry(selectedEntry))],
+            ...(directorySelect
+              ? ([
+                  [
+                    'choose-here',
+                    ' Here ',
+                    () => {
+                      onSelectDirectory?.(directory)
+                      onClose()
+                    },
+                  ],
+                ] as const)
+              : []),
+            ['hidden', showHidden ? ' .* ' : ' . ', () => setShowHidden((value) => !value)],
+            ['sort', ' ⇅ ', () => setSortMode((value) => (value === 'name' ? 'modified' : value === 'modified' ? 'size' : 'name'))],
+            ['refresh', ' ↻ ', () => setRefreshVersion((value) => value + 1)],
+            [
+              'expand',
+              previewExpanded ? ' ↙ ' : ' ⤢ ',
+              () => {
+                setPreviewExpanded((value) => !value)
+                setPreviewFocused(true)
+              },
+            ],
+            ['close', ' × ', onClose],
+          ] as const
+        ).map(([id, label, action]) => (
+          <box
+            key={id}
+            id={`files-action:${id}`}
+            width={label.length}
+            flexShrink={0}
+            onMouseDown={(event) => {
+              if (event.button === 0) {
+                event.stopPropagation()
+                action()
+              }
+            }}
+          >
+            <text fg={theme.cyan} selectable={false} wrapMode="none">
+              {label}
+            </text>
+          </box>
+        ))}
       </box>
       <box height={1} paddingX={1} backgroundColor={theme.surface2}>
         <SpanText wrapMode="none">
           <span fg={filterMode ? theme.amber : theme.cyan}>{filterMode ? `/${filter}` : 'j/k'}</span>
-          <span fg={theme.muted}>{filterMode
-            ? '  type to filter · enter accept · esc clear'
-            : directorySelect
-              ? ` move  l open  enter choose dir  o choose here  / filter  . hidden  q cancel`
-              : ` move  h/l open  / filter  . hidden  s sort  tab preview  e ${previewExpanded ? 'restore' : 'expand'}  E edit  V velocity  q close`}</span>
-          {!filterMode ? <span fg={velocityScrollEnabled ? theme.green : theme.dim}>{`  [${sortMode} · vel ${velocityScrollEnabled ? 'on' : 'off'}]`}</span> : null}
+          <span fg={theme.muted}>
+            {filterMode
+              ? '  type to filter · enter accept · esc clear'
+              : directorySelect
+                ? ` move  l open  enter choose dir  o choose here  / filter  . hidden  q cancel`
+                : ` move  h/l open  / filter  . hidden  s sort  tab preview  e ${previewExpanded ? 'restore' : 'expand'}  E edit  V velocity  q close`}
+          </span>
+          {!filterMode ? (
+            <span fg={velocityScrollEnabled ? theme.green : theme.dim}>{`  [${sortMode} · vel ${velocityScrollEnabled ? 'on' : 'off'}]`}</span>
+          ) : null}
         </SpanText>
       </box>
       <box height={1} paddingX={1}>
         <text fg={theme.dim} wrapMode="none">
-          {selectedEntry ? fitText(`${selectedEntry.path}${selectedEntry.kind === 'file' ? `  ${formatSize(selectedEntry.size)}` : ''}`, popW - 4) : 'No selection'}
+          {selectedEntry
+            ? fitText(`${selectedEntry.path}${selectedEntry.kind === 'file' ? `  ${formatSize(selectedEntry.size)}` : ''}`, popW - 4)
+            : 'No selection'}
         </text>
       </box>
     </box>

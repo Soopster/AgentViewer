@@ -9,16 +9,14 @@ import { keepFiltered } from '../collections'
 
 export type CoordWatchEffectContext = {
   coordWatchIds: string[]
-  coordWatchStateRef: React.RefObject<Map<string, { status: string; blockedAgents: Set<string>; }>>
+  coordWatchStateRef: React.RefObject<Map<string, { status: string; blockedAgents: Set<string> }>>
   setCoordWatchIds: React.Dispatch<React.SetStateAction<string[]>>
   showNotice: (tone: NoticeTone, text: string, durationMs?: number) => void
   notifyTeamEvent: (title: string, body: string) => void
 }
 
 export function runCoordWatchEffect(ctx: CoordWatchEffectContext) {
-  const {
-    coordWatchIds, coordWatchStateRef, setCoordWatchIds, showNotice, notifyTeamEvent,
-  } = ctx
+  const { coordWatchIds, coordWatchStateRef, setCoordWatchIds, showNotice, notifyTeamEvent } = ctx
   if (coordWatchIds.length === 0) return
   let cancelled = false
   const tick = async () => {
@@ -52,6 +50,11 @@ export function runCoordWatchEffect(ctx: CoordWatchEffectContext) {
     }
   }
   void tick()
-  const timer = setInterval(() => { void tick() }, 5000)
-  return () => { cancelled = true; clearInterval(timer) }
+  const timer = setInterval(() => {
+    void tick()
+  }, 5000)
+  return () => {
+    cancelled = true
+    clearInterval(timer)
+  }
 }

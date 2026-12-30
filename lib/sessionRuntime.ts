@@ -75,7 +75,9 @@ function turnSettledListeners(): Set<TurnSettledListener> {
 /** Observe settled turns. Returns an unsubscribe function. */
 export function onTurnSettled(listener: TurnSettledListener): () => void {
   turnSettledListeners().add(listener)
-  return () => { turnSettledListeners().delete(listener) }
+  return () => {
+    turnSettledListeners().delete(listener)
+  }
 }
 
 function notifyTurnSettled(event: TurnSettledEvent): void {
@@ -140,7 +142,7 @@ export type RuntimeSessionTarget = { provider: AgentProvider; providerInstanceId
 function runtimeKey(sessionId: string, entries: ReadonlyMap<string, unknown> = runningSessions, target?: RuntimeSessionTarget): string {
   const active = currentProviderInstance()
   const provider = target?.provider ?? active?.provider
-  const instance = target ? target.providerInstanceId ?? target.provider : active?.id ?? provider
+  const instance = target ? (target.providerInstanceId ?? target.provider) : (active?.id ?? provider)
   if (provider) return JSON.stringify([provider, instance, sessionId])
   let match: string | undefined
   for (const key of entries.keys()) {
@@ -164,12 +166,14 @@ migrateRuntimeKeys(runningSessions)
 migrateRuntimeKeys(waitingSessions)
 migrateRuntimeKeys(getSessionRuntimeState().waitingObservations!)
 
-const runningListeners = getSessionRuntimeState().runningListeners ??= new Set()
+const runningListeners = (getSessionRuntimeState().runningListeners ??= new Set())
 
 /** Told when a turn starts or leaves the registry. */
 export function onRunningSessionsChanged(listener: () => void): () => void {
   runningListeners.add(listener)
-  return () => { runningListeners.delete(listener) }
+  return () => {
+    runningListeners.delete(listener)
+  }
 }
 
 export function setRunningSession(sessionId: string, session: RunningSession): void {
@@ -183,7 +187,12 @@ export function setRunningSession(sessionId: string, session: RunningSession): v
   const startedAt = prior?.startedAt ?? session.startedAt ?? Date.now()
   runningSessions.set(key, instance && instance !== session.provider ? { ...session, providerInstanceId: instance, startedAt } : { ...session, startedAt })
   if (!prior) for (const listener of runningListeners) listener()
-  if (!prior || (session.requestId !== undefined && prior.requestId !== session.requestId)) publishPluginRuntimeEvent({ type: 'turn.started', source: 'runtime-registry', target: { provider: session.provider, sessionId, ...(instance ? { providerInstanceId: instance } : {}) } })
+  if (!prior || (session.requestId !== undefined && prior.requestId !== session.requestId))
+    publishPluginRuntimeEvent({
+      type: 'turn.started',
+      source: 'runtime-registry',
+      target: { provider: session.provider, sessionId, ...(instance ? { providerInstanceId: instance } : {}) },
+    })
   const pendingKey = currentProviderInstance() ? key : pendingInterrupts.has(key) ? key : sessionId
   const pending = pendingInterrupts.get(pendingKey)
   if (pending && session.requestId === pending.requestId) {
@@ -245,7 +254,11 @@ export function clearRunningSession(sessionId: string, requestId?: string): bool
   const deleted = runningSessions.delete(key)
   if (deleted) {
     for (const listener of runningListeners) listener()
-    publishPluginRuntimeEvent({ type: 'turn.settled', source: 'runtime-registry', target: { provider: running.provider, sessionId, ...(running.providerInstanceId ? { providerInstanceId: running.providerInstanceId } : {}) } })
+    publishPluginRuntimeEvent({
+      type: 'turn.settled',
+      source: 'runtime-registry',
+      target: { provider: running.provider, sessionId, ...(running.providerInstanceId ? { providerInstanceId: running.providerInstanceId } : {}) },
+    })
     notifyTurnSettled({
       sessionId,
       provider: running.provider,
@@ -283,7 +296,7 @@ export async function interruptRunningSession(sessionId: string, requestId?: str
     if (pending?.requestId === requestId) pendingInterrupts.delete(key)
   }, PENDING_INTERRUPT_TTL_MS)
   if (typeof timer === 'object' && timer && 'unref' in timer) {
-    (timer as { unref: () => void }).unref()
+    ;(timer as { unref: () => void }).unref()
   }
   pendingInterrupts.set(key, { requestId, timer })
 }
@@ -295,7 +308,12 @@ export async function interruptRunningSession(sessionId: string, requestId?: str
  * set when the provider stamps the delivered message (Claude), so clients can
  * correlate command_lifecycle frames and interrupt still_queued receipts.
  */
-export async function steerRunningSession(sessionId: string, text: string, requestId?: string, target?: RuntimeSessionTarget): Promise<{ delivered: boolean; messageUuid?: string }> {
+export async function steerRunningSession(
+  sessionId: string,
+  text: string,
+  requestId?: string,
+  target?: RuntimeSessionTarget,
+): Promise<{ delivered: boolean; messageUuid?: string }> {
   const running = getRunningSession(sessionId, target)
   if (!running?.steer) return { delivered: false }
   if (requestId && running.requestId !== requestId) return { delivered: false }
@@ -376,7 +394,10 @@ export function getSessionRuntimeDiagnostics(): { steerReceipts: number } {
  * (the turn keeps running with detachOnClientAbort). `process-local`: only
  * reflects turns started in this process.
  */
-export function getRunningSessionInfo(sessionId: string, target?: RuntimeSessionTarget): {
+export function getRunningSessionInfo(
+  sessionId: string,
+  target?: RuntimeSessionTarget,
+): {
   running: boolean
   provider?: AgentProvider
   canSteer: boolean
@@ -399,9 +420,12 @@ export function getRunningSessionInfo(sessionId: string, target?: RuntimeSession
  * that track liveness across sessions (reattach, attention inbox, fleet view).
  */
 export function listRunningSessionRefs(): Array<{ sessionId: string; provider: AgentProvider; providerInstanceId?: string; startedAt?: number }> {
-  return Array.from(runningSessions, ([key, running]) => ({ sessionId: key.startsWith('[') ? JSON.parse(key)[2] as string : key, provider: running.provider,
+  return Array.from(runningSessions, ([key, running]) => ({
+    sessionId: key.startsWith('[') ? (JSON.parse(key)[2] as string) : key,
+    provider: running.provider,
     ...(running.providerInstanceId ? { providerInstanceId: running.providerInstanceId } : {}),
-    ...(running.startedAt ? { startedAt: running.startedAt } : {}) }))
+    ...(running.startedAt ? { startedAt: running.startedAt } : {}),
+  }))
 }
 
 /** False when there is no live turn or the message has already started: nothing was cancelled. */

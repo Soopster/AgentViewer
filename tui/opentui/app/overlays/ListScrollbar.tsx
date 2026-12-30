@@ -16,7 +16,15 @@ export function scrollbarThumb(total: number, rows: number, start: number): { fr
   return { from, to: from + size }
 }
 
-export function ListScrollbar({ id, total, rows, start, theme, onJump, draggable = false }: {
+export function ListScrollbar({
+  id,
+  total,
+  rows,
+  start,
+  theme,
+  onJump,
+  draggable = false,
+}: {
   id: string
   total: number
   rows: number
@@ -38,24 +46,47 @@ export function ListScrollbar({ id, total, rows, start, theme, onJump, draggable
     onJump(Math.round(Math.max(0, Math.min(1, cell / Math.max(1, rows - thumbSize))) * maxStart))
   }
   return (
-    <box ref={track} id={id} width={1} height={rows} flexShrink={0} flexDirection="column"
-      onMouseDown={draggable ? (event) => {
-        if (event.button !== 0) return
-        const cell = event.y - (track.current?.y ?? 0)
-        if (cell >= thumb.from && cell < thumb.to) {
-          event.stopPropagation()
-          grab.current = cell - thumb.from
-        } else {
-          grab.current = Math.floor(thumbSize / 2)
-          seek(event, grab.current)
-        }
-      } : (event) => {
-        event.stopPropagation()
-        const cell = event.y - (track.current?.y ?? 0)
-        if (event.button === 0) onJump(Math.round((cell / Math.max(rows - 1, 1)) * maxStart))
-      }}
-      onMouseDrag={draggable ? (event) => { if (grab.current !== null) seek(event, grab.current) } : undefined}
-      onMouseUp={draggable ? () => { grab.current = null } : undefined}>
+    <box
+      ref={track}
+      id={id}
+      width={1}
+      height={rows}
+      flexShrink={0}
+      flexDirection="column"
+      onMouseDown={
+        draggable
+          ? (event) => {
+              if (event.button !== 0) return
+              const cell = event.y - (track.current?.y ?? 0)
+              if (cell >= thumb.from && cell < thumb.to) {
+                event.stopPropagation()
+                grab.current = cell - thumb.from
+              } else {
+                grab.current = Math.floor(thumbSize / 2)
+                seek(event, grab.current)
+              }
+            }
+          : (event) => {
+              event.stopPropagation()
+              const cell = event.y - (track.current?.y ?? 0)
+              if (event.button === 0) onJump(Math.round((cell / Math.max(rows - 1, 1)) * maxStart))
+            }
+      }
+      onMouseDrag={
+        draggable
+          ? (event) => {
+              if (grab.current !== null) seek(event, grab.current)
+            }
+          : undefined
+      }
+      onMouseUp={
+        draggable
+          ? () => {
+              grab.current = null
+            }
+          : undefined
+      }
+    >
       {/* One text for the track, not two elements for each of its rows. */}
       <SpanText fg={theme.border} width={1} height={rows} selectable={false}>
         {'│\n'.repeat(thumb.from)}

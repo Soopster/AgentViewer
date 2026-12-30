@@ -14,7 +14,10 @@ export function followWhileRunning(join: (controller: AbortController) => Promis
   let timer: ReturnType<typeof setTimeout> | undefined
   const attempt = async (left: number) => {
     // A hidden window needs its connection less than the others do; it joins when it is looked at.
-    if (document.visibilityState === 'hidden') { timer = setTimeout(() => void attempt(left), RETRY_MS); return }
+    if (document.visibilityState === 'hidden') {
+      timer = setTimeout(() => void attempt(left), RETRY_MS)
+      return
+    }
     const controller = new AbortController()
     current.current = controller
     const joined = await join(controller)
@@ -23,7 +26,10 @@ export function followWhileRunning(join: (controller: AbortController) => Promis
   }
   void attempt(TRIES)
   // Joining ends "running elsewhere", which is what this effect waits on, so it must not end the join.
-  return () => { stopped = true; clearTimeout(timer) }
+  return () => {
+    stopped = true
+    clearTimeout(timer)
+  }
 }
 
 /** Lets go of a joined turn when its session is left, or its window has been hidden a while. */

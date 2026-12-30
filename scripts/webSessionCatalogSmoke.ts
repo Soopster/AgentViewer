@@ -7,16 +7,25 @@ import type { Session } from '../lib/types'
 const work: Session = { sessionId: 'shared', provider: 'codex', providerInstanceId: 'work', customTitle: 'Work', lastModified: 1 }
 const personal: Session = { ...work, providerInstanceId: 'personal', customTitle: 'Personal' }
 const original = [work, personal]
-assert.equal(stabilizeSessionIdentities(original, original.map(value => ({ ...value }))), original)
+assert.equal(
+  stabilizeSessionIdentities(
+    original,
+    original.map((value) => ({ ...value })),
+  ),
+  original,
+)
 const reordered = stabilizeSessionIdentities(original, [{ ...personal }, { ...work }])
 assert.deepEqual(reordered, [personal, work])
 assert.equal(reordered[0], personal)
 assert.equal(reordered[1], work)
 assert.notEqual(reordered, original, 'list reorder must not return the old array')
 for (const change of [
-  { customTitle: 'Updated without activity timestamp' }, { tag: 'updated' },
-  { inbox: { pinnedAt: 42 } }, { providerAccentColor: '#fff' },
-  { capabilities: getProviderCapabilities('codex') }, { transcriptUpdatedAt: 2 },
+  { customTitle: 'Updated without activity timestamp' },
+  { tag: 'updated' },
+  { inbox: { pinnedAt: 42 } },
+  { providerAccentColor: '#fff' },
+  { capabilities: getProviderCapabilities('codex') },
+  { transcriptUpdatedAt: 2 },
   { futureProviderField: { nested: true } },
 ]) {
   const incoming: Session = { ...work, ...change }
@@ -52,5 +61,7 @@ try {
   assert.equal(seen[1]!.searchParams.has('providerInstanceId'), false)
   assert.equal(seen[1]!.searchParams.get('dir'), '/path with spaces')
   assert.equal(seen[1]!.searchParams.get('includeWorktrees'), 'false')
-} finally { globalThis.fetch = previousFetch }
+} finally {
+  globalThis.fetch = previousFetch
+}
 console.log('Web session catalog: full metadata, reorder, instance identity, stable tabs, and query contracts passed')

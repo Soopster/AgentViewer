@@ -13,8 +13,9 @@ import { testRender, act } from './testRender'
 
 const CODE = '```ts\nconst answer = 42\n```'
 const NARROW = '| File | Lines |\n| --- | --- |\n| a.ts | 12 |'
-const WIDE = '| Provider | What it reads | How it resumes | Where it keeps history |\n| --- | --- | --- | --- |\n'
-  + '| Claude | sessions through its SDK | `resume` with the folder | in its own store |\n| Codex | threads from the app server | a cached thread | |'
+const WIDE =
+  '| Provider | What it reads | How it resumes | Where it keeps history |\n| --- | --- | --- | --- |\n' +
+  '| Claude | sessions through its SDK | `resume` with the folder | in its own store |\n| Codex | threads from the app server | a cached thread | |'
 const WIDTH = 60
 
 async function draw(content: string, code: ViewSpec['codeBlocks'], tables: ViewSpec['tableLayout'], structured = false, steps = [content]) {
@@ -25,35 +26,63 @@ async function draw(content: string, code: ViewSpec['codeBlocks'], tables: ViewS
     const [text, setText] = React.useState(steps[0]!)
     show = setText
     const syntaxStyle = useMemo(() => buildSyntaxStyle(DARK_THEME, renderer.nativeScene), [renderer])
-    const props = { content: text, syntaxStyle, fg: DARK_THEME.text, width: WIDTH, borderColor: DARK_THEME.border, streaming: steps.length > 1,
-      selectionColors: { selectionBg: DARK_THEME.surface3, selectionFg: DARK_THEME.text } }
-    return <box width={WIDTH} flexDirection="column">{structured
-      ? buildMarkdownBlocks(content, 4096, 0).map(block => <MarkdownBlockBody key={block.key} {...props} block={block} />)
-      : <NativeSelectableMarkdown {...props} />}</box>
+    const props = {
+      content: text,
+      syntaxStyle,
+      fg: DARK_THEME.text,
+      width: WIDTH,
+      borderColor: DARK_THEME.border,
+      streaming: steps.length > 1,
+      selectionColors: { selectionBg: DARK_THEME.surface3, selectionFg: DARK_THEME.text },
+    }
+    return (
+      <box width={WIDTH} flexDirection="column">
+        {structured ? (
+          buildMarkdownBlocks(content, 4096, 0).map((block) => <MarkdownBlockBody key={block.key} {...props} block={block} />)
+        ) : (
+          <NativeSelectableMarkdown {...props} />
+        )}
+      </box>
+    )
   }
   const setup = await testRender(<Body />, { width: WIDTH, height: 24 })
   try {
     for (const step of steps) {
       act(() => show(step))
-      for (let turn = 0; turn < 6; turn++) await act(async () => { await new Promise(done => setTimeout(done, 15)); await setup.flush() })
+      for (let turn = 0; turn < 6; turn++)
+        await act(async () => {
+          await new Promise((done) => setTimeout(done, 15))
+          await setup.flush()
+        })
     }
-    const lines = setup.captureCharFrame().split('\n').map(line => line.trimEnd())
+    const lines = setup
+      .captureCharFrame()
+      .split('\n')
+      .map((line) => line.trimEnd())
     if (process.env.PANELS_SHOW) console.log(lines.join('\n').trimEnd(), '\n---')
     return lines
-  } finally { act(() => setup.renderer.destroy()) }
+  } finally {
+    act(() => setup.renderer.destroy())
+  }
 }
 
 for (const structured of [false, true]) {
   const path = structured ? 'large document' : 'short reply'
-  assert.ok(!(await draw(CODE, 'plain', 'grid', structured)).some(line => line.trim() === 'ts'), `${path}: plain code has no header`)
+  assert.ok(!(await draw(CODE, 'plain', 'grid', structured)).some((line) => line.trim() === 'ts'), `${path}: plain code has no header`)
   const card = await draw(CODE, 'card', 'grid', structured)
   assert.deepEqual(card.slice(0, 2), [' ts', ' const answer = 42'], `${path}: code under its language`)
-  assert.ok((await draw(NARROW, 'plain', 'auto', structured)).some(line => /│/.test(line)), `${path}: a table that fits stays a grid`)
-  assert.ok((await draw(WIDE, 'plain', 'grid', structured)).some(line => /│/.test(line)), `${path}: grid never stacks`)
+  assert.ok(
+    (await draw(NARROW, 'plain', 'auto', structured)).some((line) => /│/.test(line)),
+    `${path}: a table that fits stays a grid`,
+  )
+  assert.ok(
+    (await draw(WIDE, 'plain', 'grid', structured)).some((line) => /│/.test(line)),
+    `${path}: grid never stacks`,
+  )
   const records = await draw(WIDE, 'plain', 'auto', structured)
-  assert.ok(!records.some(line => /│/.test(line)), `${path}: a wide table has no grid`)
+  assert.ok(!records.some((line) => /│/.test(line)), `${path}: a wide table has no grid`)
   assert.match(records[0]!, /^ Provider +Claude$/, `${path}: each value sits beside its column's name`)
-  assert.equal(records.filter(line => line.startsWith(' Where it keeps')).length, 1, `${path}: an empty cell takes no line`)
+  assert.equal(records.filter((line) => line.startsWith(' Where it keeps')).length, 1, `${path}: an empty cell takes no line`)
   assert.match((await draw(NARROW, 'plain', 'records', structured))[0]!, /^ File +a\.ts$/, `${path}: records stacks every table`)
 }
 

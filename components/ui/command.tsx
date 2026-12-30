@@ -16,7 +16,17 @@ type CommandDialogProps = React.PropsWithChildren<{
   ref?: React.Ref<HTMLDivElement>
 }>
 
-function CommandDialog({ ref, open, onOpenChange, className, centered = false, insetPadding = '28px 32px 32px', style, ariaLabel = 'Command palette', children }: CommandDialogProps) {
+function CommandDialog({
+  ref,
+  open,
+  onOpenChange,
+  className,
+  centered = false,
+  insetPadding = '28px 32px 32px',
+  style,
+  ariaLabel = 'Command palette',
+  children,
+}: CommandDialogProps) {
   const isOpenRef = React.useRef(open)
 
   React.useEffect(() => {
@@ -49,7 +59,7 @@ function CommandDialog({ ref, open, onOpenChange, className, centered = false, i
       style={{
         padding: insetPadding,
         background: 'rgba(0, 0, 0, 0.4)',
-        backdropFilter: 'none'
+        backdropFilter: 'none',
       }}
       onMouseDown={handleBackdropClick}
       role="presentation"
@@ -88,10 +98,7 @@ Command.displayName = 'Command'
 
 function CommandInput({ ref, className, style, ...props }: React.ComponentProps<typeof Input>) {
   return (
-    <div
-      className="shrink-0 rounded-[12px] border border-[var(--border)] bg-[var(--surface)]"
-      style={{ padding: 10 }}
-    >
+    <div className="shrink-0 rounded-[12px] border border-[var(--border)] bg-[var(--surface)]" style={{ padding: 10 }}>
       <Input
         ref={ref}
         className={cn(
@@ -120,51 +127,27 @@ function CommandList({ ref, className, style, ...props }: React.ComponentProps<'
 CommandList.displayName = 'CommandList'
 
 function CommandEmpty({ ref, className, ...props }: React.ComponentProps<'div'>) {
-  return (
-    <div
-      ref={ref}
-      data-slot="command-empty"
-      className={cn(
-        'px-3 py-8 text-center font-mono text-[12px] text-[var(--text-3)]',
-        className,
-      )}
-      {...props}
-    />
-  )
+  return <div ref={ref} data-slot="command-empty" className={cn('px-3 py-8 text-center font-mono text-[12px] text-[var(--text-3)]', className)} {...props} />
 }
 CommandEmpty.displayName = 'CommandEmpty'
 
-function CommandGroup({
-  ref,
-  className,
-  heading,
-  children,
-  style,
-  ...props
-}: React.ComponentProps<'div'> & { heading?: string }) {
+function CommandGroup({ ref, className, heading, children, style, ...props }: React.ComponentProps<'div'> & { heading?: string }) {
   return (
     <div ref={ref} data-slot="command-group" className={cn('mb-2.5', className)} style={style} {...props}>
       {heading ? (
-        <div
-          className="font-mono text-[10px] text-[var(--text-3)]"
-          style={{ padding: '1px 8px 6px' }}
-        >
+        <div className="font-mono text-[10px] text-[var(--text-3)]" style={{ padding: '1px 8px 6px' }}>
           {heading}
         </div>
       ) : null}
-      <div className="grid" style={{ gap: 2 }}>{children}</div>
+      <div className="grid" style={{ gap: 2 }}>
+        {children}
+      </div>
     </div>
   )
 }
 CommandGroup.displayName = 'CommandGroup'
 
-function CommandItem({
-  ref,
-  className,
-  active,
-  style,
-  ...props
-}: React.ComponentProps<'button'> & { active?: boolean }) {
+function CommandItem({ ref, className, active, style, ...props }: React.ComponentProps<'button'> & { active?: boolean }) {
   return (
     <button
       ref={ref}
@@ -184,37 +167,13 @@ function CommandItem({
 CommandItem.displayName = 'CommandItem'
 
 function CommandSeparator({ ref, className, ...props }: React.ComponentProps<'div'>) {
-  return (
-    <div
-      ref={ref}
-      data-slot="command-separator"
-      className={cn('my-2.5 h-px bg-[var(--border)]', className)}
-      {...props}
-    />
-  )
+  return <div ref={ref} data-slot="command-separator" className={cn('my-2.5 h-px bg-[var(--border)]', className)} {...props} />
 }
 CommandSeparator.displayName = 'CommandSeparator'
 
 function CommandShortcut({ ref, className, ...props }: React.ComponentProps<'span'>) {
-  return (
-    <span
-      ref={ref}
-      data-slot="command-shortcut"
-      className={cn('ml-auto font-mono text-[10px] text-[var(--text-3)]', className)}
-      {...props}
-    />
-  )
+  return <span ref={ref} data-slot="command-shortcut" className={cn('ml-auto font-mono text-[10px] text-[var(--text-3)]', className)} {...props} />
 }
 CommandShortcut.displayName = 'CommandShortcut'
 
-export {
-  Command,
-  CommandDialog,
-  CommandEmpty,
-  CommandGroup,
-  CommandInput,
-  CommandItem,
-  CommandList,
-  CommandSeparator,
-  CommandShortcut,
-}
+export { Command, CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, CommandSeparator, CommandShortcut }

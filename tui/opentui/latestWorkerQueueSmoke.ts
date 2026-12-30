@@ -4,7 +4,12 @@ import { createKeyedWorkerQueue, createLatestWorkerQueue } from './latestWorkerQ
 
 const defer = () => {
   let release!: () => void
-  return { promise: new Promise<void>((resolve) => { release = resolve }), release }
+  return {
+    promise: new Promise<void>((resolve) => {
+      release = resolve
+    }),
+    release,
+  }
 }
 
 // ── superseding ────────────────────────────────────────────────────────────
@@ -23,7 +28,9 @@ const defer = () => {
       ran.push(request)
       await gate
     },
-    supersede: (dropped, replacement) => { superseded.push([dropped, replacement]) },
+    supersede: (dropped, replacement) => {
+      superseded.push([dropped, replacement])
+    },
   })
 
   queue.push({ key: 'a', request: 'a1' })
@@ -34,14 +41,19 @@ const defer = () => {
 
   assert.deepEqual(ran, ['a1'], 'Only one request is in flight at a time')
   assert.equal(queue.size, 1, 'Three queued requests for one key collapse to one pending slot')
-  assert.deepEqual(superseded, [['a2', 'a3'], ['a3', 'a4']],
-    'Each replaced request is reported once, with the request that replaced it')
+  assert.deepEqual(
+    superseded,
+    [
+      ['a2', 'a3'],
+      ['a3', 'a4'],
+    ],
+    'Each replaced request is reported once, with the request that replaced it',
+  )
 
   gate = Promise.resolve()
   first.release()
   await new Promise((resolve) => setTimeout(resolve, 0))
-  assert.deepEqual(ran, ['a1', 'a4'],
-    'The intermediate requests are never dispatched — only the newest survives')
+  assert.deepEqual(ran, ['a1', 'a4'], 'The intermediate requests are never dispatched — only the newest survives')
 }
 
 // ── a dispatched request is not superseded ─────────────────────────────────
@@ -69,15 +81,16 @@ const defer = () => {
 {
   const ran: string[] = []
   const queue = createLatestWorkerQueue<string>({
-    run: async (request) => { ran.push(request) },
+    run: async (request) => {
+      ran.push(request)
+    },
     supersede: () => {},
   })
   queue.push({ key: 'x', request: 'x1' })
   queue.push({ key: 'y', request: 'y1' })
   queue.push({ key: 'z', request: 'z1' })
   await new Promise((resolve) => setTimeout(resolve, 0))
-  assert.deepEqual(ran, ['x1', 'y1', 'z1'],
-    'Different keys never supersede each other and keep submission order')
+  assert.deepEqual(ran, ['x1', 'y1', 'z1'], 'Different keys never supersede each other and keep submission order')
 }
 
 // ── a failing request does not wedge the queue ─────────────────────────────
@@ -92,15 +105,16 @@ const defer = () => {
       if (request === 'boom') throw new Error('worker died')
     },
     supersede: () => {},
-    onError: (error) => { reported.push(error instanceof Error ? error.message : String(error)) },
+    onError: (error) => {
+      reported.push(error instanceof Error ? error.message : String(error))
+    },
   })
   queue.push({ key: 'k', request: 'boom' })
   await new Promise((resolve) => setTimeout(resolve, 0))
   queue.push({ key: 'k', request: 'after' })
   await new Promise((resolve) => setTimeout(resolve, 0))
   assert.deepEqual(ran, ['boom', 'after'], 'A rejected dispatch must not wedge the queue')
-  assert.deepEqual(reported, ['worker died'],
-    'The rejection is reported rather than escaping as an unhandled rejection, which is fatal under Bun')
+  assert.deepEqual(reported, ['worker died'], 'The rejection is reported rather than escaping as an unhandled rejection, which is fatal under Bun')
 }
 
 // ── per-key queues run concurrently ────────────────────────────────────────
@@ -121,8 +135,7 @@ const defer = () => {
   queue.push({ key: 'a', request: 'a1' })
   queue.push({ key: 'b', request: 'b1' })
   queue.push({ key: 'a', request: 'a2' })
-  assert.deepEqual(started, ['a1', 'b1'],
-    'Different keys start immediately; a second request for one key waits')
+  assert.deepEqual(started, ['a1', 'b1'], 'Different keys start immediately; a second request for one key waits')
   assert.equal(queue.activeKeys, 2)
 
   gates.get('a1')!()
@@ -152,20 +165,36 @@ const defer = () => {
     },
     supersede: (dropped, replacement) => {
       const next = replacement.done
-      replacement.done = (value) => { next(value); dropped.done(value) }
+      replacement.done = (value) => {
+        next(value)
+        dropped.done(value)
+      }
     },
   })
 
-  const track = (id: string) => new Promise<string>((resolve) => {
-    queue.push({ key: 'shared', request: { id, done: (value) => { settled.push(`${id}<-${value}`); resolve(value) } } })
-  })
+  const track = (id: string) =>
+    new Promise<string>((resolve) => {
+      queue.push({
+        key: 'shared',
+        request: {
+          id,
+          done: (value) => {
+            settled.push(`${id}<-${value}`)
+            resolve(value)
+          },
+        },
+      })
+    })
 
   const first = track('first')
   const dropped = track('dropped')
   const latest = track('latest')
   gate.release()
-  assert.deepEqual(await Promise.all([first, dropped, latest]), ['first', 'latest', 'latest'],
-    'The dropped request is answered by the one that replaced it, never left pending')
+  assert.deepEqual(
+    await Promise.all([first, dropped, latest]),
+    ['first', 'latest', 'latest'],
+    'The dropped request is answered by the one that replaced it, never left pending',
+  )
   assert.deepEqual(settled, ['first<-first', 'latest<-latest', 'dropped<-latest'])
 }
 

@@ -9,14 +9,7 @@ type Props = {
 
 function BrandSvg({ children, size }: { children: React.ReactNode; size: number }) {
   return (
-    <svg
-      aria-hidden="true"
-      viewBox="0 0 24 24"
-      width={size}
-      height={size}
-      fill="none"
-      xmlns="http://www.w3.org/2000/svg"
-    >
+    <svg aria-hidden="true" viewBox="0 0 24 24" width={size} height={size} fill="none" xmlns="http://www.w3.org/2000/svg">
       {children}
     </svg>
   )
@@ -32,10 +25,7 @@ export default function ProviderIcon({ provider, size = 18, className }: Props) 
     case 'claude-acp':
       mark = (
         <BrandSvg size={size}>
-          <path
-            fill="currentColor"
-            d="M4.25 20 10.15 4h3.7l5.9 16h-3.45l-1.24-3.7H8.92L7.68 20H4.25Zm5.7-6.75h4.06L12 7.24l-2.05 6.01Z"
-          />
+          <path fill="currentColor" d="M4.25 20 10.15 4h3.7l5.9 16h-3.45l-1.24-3.7H8.92L7.68 20H4.25Zm5.7-6.75h4.06L12 7.24l-2.05 6.01Z" />
         </BrandSvg>
       )
       break

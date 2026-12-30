@@ -1,13 +1,7 @@
 import { realpath, stat } from 'node:fs/promises'
 import { basename, dirname, isAbsolute, join, relative, sep } from 'node:path'
 import { registerProviderDiagnostics } from './providerDiagnostics'
-import type {
-  SessionManager,
-  SessionInfo as PiSessionInfo,
-  SessionEntry,
-  AgentSession,
-  SettingsManager,
-} from '@earendil-works/pi-coding-agent'
+import type { SessionManager, SessionInfo as PiSessionInfo, SessionEntry, AgentSession, SettingsManager } from '@earendil-works/pi-coding-agent'
 import type { AgentMessage } from '@earendil-works/pi-agent-core'
 import { getCoordinatorPiTools } from './coordinatorProviderBindings'
 import { appendPiActivity, beginPiActivity, completePiActivity, failPiActivity, updatePiActivity } from './piActivity'
@@ -102,20 +96,15 @@ export function piSessionScopedSettings(settingsManager: SettingsManager): Setti
 // only a recent working set instead of retaining one path string per session
 // for the lifetime of the Brumby server.
 const PI_SESSION_PATH_CACHE_MAX = 1024
-const sessionPathCache = globalThis.__brumbyPiSessionPathCache
-  ?? (globalThis.__brumbyPiSessionPathCache = new Map<string, string>())
+const sessionPathCache = globalThis.__brumbyPiSessionPathCache ?? (globalThis.__brumbyPiSessionPathCache = new Map<string, string>())
 const PI_SESSION_LIST_CACHE_TTL_MS = 1000
 const PI_SESSION_LIST_CACHE_MAX = 16
-const sessionListCache = globalThis.__brumbyPiSessionListCache
-  ?? (globalThis.__brumbyPiSessionListCache = new Map<string, PiSessionListCacheEntry>())
-const sessionListInflight = globalThis.__brumbyPiSessionListInflight
-  ?? (globalThis.__brumbyPiSessionListInflight = new Map<string, Promise<PiSessionInfo[]>>())
-const piSessionOperations = globalThis.__brumbyPiSessionOperations
-  ?? (globalThis.__brumbyPiSessionOperations = new Map<string, PiSessionOperationEntry>())
+const sessionListCache = globalThis.__brumbyPiSessionListCache ?? (globalThis.__brumbyPiSessionListCache = new Map<string, PiSessionListCacheEntry>())
+const sessionListInflight = globalThis.__brumbyPiSessionListInflight ?? (globalThis.__brumbyPiSessionListInflight = new Map<string, Promise<PiSessionInfo[]>>())
+const piSessionOperations = globalThis.__brumbyPiSessionOperations ?? (globalThis.__brumbyPiSessionOperations = new Map<string, PiSessionOperationEntry>())
 const PI_SESSION_ENTRY_CACHE_MAX = 8
 const PI_SESSION_ENTRY_CACHE_MAX_ENTRIES = 20_000
-const piSessionEntryCache = globalThis.__brumbyPiSessionEntryCache
-  ?? (globalThis.__brumbyPiSessionEntryCache = new Map<string, PiSessionEntryCacheEntry>())
+const piSessionEntryCache = globalThis.__brumbyPiSessionEntryCache ?? (globalThis.__brumbyPiSessionEntryCache = new Map<string, PiSessionEntryCacheEntry>())
 
 /**
  * Reserve one mutation/turn lane before any asynchronous session setup. This
@@ -205,9 +194,9 @@ function wrapPiError(error: unknown): Error {
   if (/ENOENT|not found|no.*session/i.test(detail)) {
     return new Error(
       `Failed to access Pi sessions. Options:\n` +
-      `  • Set PI_SESSION_DIR to point to your Pi sessions directory\n` +
-      `  • Ensure Pi has been used in this project directory\n` +
-      `Original error: ${detail}`,
+        `  • Set PI_SESSION_DIR to point to your Pi sessions directory\n` +
+        `  • Ensure Pi has been used in this project directory\n` +
+        `Original error: ${detail}`,
     )
   }
   return new Error(`Pi provider error. ${detail}`)
@@ -235,9 +224,7 @@ export async function listPiSessions(cwd?: string): Promise<PiSessionListEntry[]
   const request = (async () => {
     try {
       const { SessionManager } = await loadPiSdk()
-      const sessions = cwd
-        ? await SessionManager.list(cwd, process.env.PI_SESSION_DIR)
-        : await SessionManager.listAll(process.env.PI_SESSION_DIR)
+      const sessions = cwd ? await SessionManager.list(cwd, process.env.PI_SESSION_DIR) : await SessionManager.listAll(process.env.PI_SESSION_DIR)
       rememberPiSessions(sessions)
       if ((globalThis.__brumbyPiSessionListGeneration ?? 0) === generation) {
         cachePiSessionList(key, sessions)
@@ -248,9 +235,11 @@ export async function listPiSessions(cwd?: string): Promise<PiSessionListEntry[]
     }
   })()
   sessionListInflight.set(key, request)
-  request.finally(() => {
-    if (sessionListInflight.get(key) === request) sessionListInflight.delete(key)
-  }).catch(() => {})
+  request
+    .finally(() => {
+      if (sessionListInflight.get(key) === request) sessionListInflight.delete(key)
+    })
+    .catch(() => {})
   return request
 }
 
@@ -294,12 +283,8 @@ export async function openPiSessionManager(sessionId: string): Promise<SessionMa
 function cachePiSessionEntries(sessionId: string, entry: PiSessionEntryCacheEntry): void {
   piSessionEntryCache.delete(sessionId)
   piSessionEntryCache.set(sessionId, entry)
-  let retainedEntries = Array.from(piSessionEntryCache.values())
-    .reduce((total, cached) => total + cached.entries.length, 0)
-  while (
-    piSessionEntryCache.size > PI_SESSION_ENTRY_CACHE_MAX
-    || retainedEntries > PI_SESSION_ENTRY_CACHE_MAX_ENTRIES
-  ) {
+  let retainedEntries = Array.from(piSessionEntryCache.values()).reduce((total, cached) => total + cached.entries.length, 0)
+  while (piSessionEntryCache.size > PI_SESSION_ENTRY_CACHE_MAX || retainedEntries > PI_SESSION_ENTRY_CACHE_MAX_ENTRIES) {
     const oldest = piSessionEntryCache.keys().next().value
     if (typeof oldest !== 'string') break
     retainedEntries -= piSessionEntryCache.get(oldest)?.entries.length ?? 0
@@ -311,8 +296,7 @@ function cachePiSessionEntries(sessionId: string, entry: PiSessionEntryCacheEntr
 export function piSessionEntryCacheDiagnostics(): { sessions: number; entries: number } {
   return {
     sessions: piSessionEntryCache.size,
-    entries: Array.from(piSessionEntryCache.values())
-      .reduce((total, cached) => total + cached.entries.length, 0),
+    entries: Array.from(piSessionEntryCache.values()).reduce((total, cached) => total + cached.entries.length, 0),
   }
 }
 
@@ -400,7 +384,9 @@ export async function openPiSubagentSessionManager(parentId: string, sessionFile
     const manager = SessionManager.open(child)
     const header = manager.getHeader()
     return header && header.id !== parentId ? manager : undefined
-  } catch { return undefined }
+  } catch {
+    return undefined
+  }
 }
 
 export async function getPiSessionMessages(sessionId: string): Promise<AgentMessage[]> {
@@ -423,8 +409,7 @@ export async function getPiSessionEntries(sessionId: string): Promise<SessionEnt
 // same id must share one construction: without dedup, a retry racing the first
 // send builds a second AgentSession for the same session and orphans one (the
 // pool keeps only the last), leaking its subscriptions and drifting ids.
-const piSessionInflight = globalThis.__brumbyPiSessionInflight
-  ?? (globalThis.__brumbyPiSessionInflight = new Map<string, Promise<AgentSession>>())
+const piSessionInflight = globalThis.__brumbyPiSessionInflight ?? (globalThis.__brumbyPiSessionInflight = new Map<string, Promise<AgentSession>>())
 
 export async function createPiAgentSession(cwd: string, options: { id?: string } = {}): Promise<AgentSession> {
   // Idempotent for a requested id: a prewarm (composer focus) and the first
@@ -446,12 +431,10 @@ export async function createPiAgentSession(cwd: string, options: { id?: string }
     try {
       const sdk = await loadPiSdk()
       const { DefaultPackageManager, SessionManager, SettingsManager, createAgentSession, getAgentDir } = sdk
-      const sessionManager = options.id
-        ? SessionManager.create(cwd, process.env.PI_SESSION_DIR, { id: options.id })
-        : undefined
+      const sessionManager = options.id ? SessionManager.create(cwd, process.env.PI_SESSION_DIR, { id: options.id }) : undefined
       const settingsManager = piSessionScopedSettings(SettingsManager.create(cwd))
       const pluginTools = piPluginToolIds()
-      const customTools = [...(options.id ? await getCoordinatorPiTools(options.id) : []), ...await loadPiPluginTools(pluginTools)]
+      const customTools = [...(options.id ? await getCoordinatorPiTools(options.id) : []), ...(await loadPiPluginTools(pluginTools))]
       updatePiActivity(activityToken, 'resolving-packages', 'Checking Pi extensions and packages')
       const missingPackages = new DefaultPackageManager({ cwd, agentDir: getAgentDir(), settingsManager })
         .listConfiguredPackages()
@@ -506,8 +489,7 @@ export async function createPiAgentSession(cwd: string, options: { id?: string }
 // after `PI_SESSION_TTL_MS` of inactivity to bound memory.
 const PI_SESSION_TTL_MS = 5 * 60 * 1000
 const PI_SESSION_POOL_MAX = 3
-const piSessionPool = globalThis.__brumbyPiSessionPool
-  ?? (globalThis.__brumbyPiSessionPool = new Map<string, PiPoolEntry>())
+const piSessionPool = globalThis.__brumbyPiSessionPool ?? (globalThis.__brumbyPiSessionPool = new Map<string, PiPoolEntry>())
 
 type PiPoolSnapshotEntry = { sessionId: string; lastUsed: number; isStreaming: boolean }
 
@@ -520,11 +502,7 @@ type PiPoolSnapshotEntry = { sessionId: string; lastUsed: number; isStreaming: b
  * Exported so the memory policy can be regression-tested without importing
  * the heavyweight Pi SDK or constructing real AgentSessions.
  */
-export function selectPiPoolEvictions(
-  entries: readonly PiPoolSnapshotEntry[],
-  maxEntries = PI_SESSION_POOL_MAX,
-  protectedSessionId?: string,
-): string[] {
+export function selectPiPoolEvictions(entries: readonly PiPoolSnapshotEntry[], maxEntries = PI_SESSION_POOL_MAX, protectedSessionId?: string): string[] {
   return selectIdleProviderPoolEvictions(
     entries.map((entry) => ({
       key: entry.sessionId,
@@ -603,7 +581,7 @@ function schedulePiEviction(sessionId: string): void {
   }, PI_SESSION_TTL_MS)
   // Don't keep the event loop alive solely for eviction.
   if (typeof entry.timer === 'object' && entry.timer && 'unref' in entry.timer) {
-    (entry.timer as { unref: () => void }).unref()
+    ;(entry.timer as { unref: () => void }).unref()
   }
 }
 
@@ -629,7 +607,7 @@ export async function openPiAgentSession(sessionId: string, refreshPluginTools =
       const sm = await openPiSessionManager(sessionId)
       const sdk = await loadPiSdk()
       const { DefaultPackageManager, SettingsManager, createAgentSession, getAgentDir } = sdk
-      const customTools = [...await getCoordinatorPiTools(sessionId), ...await loadPiPluginTools(pluginTools)]
+      const customTools = [...(await getCoordinatorPiTools(sessionId)), ...(await loadPiPluginTools(pluginTools))]
       const settingsManager = piSessionScopedSettings(SettingsManager.create(sm.getCwd()))
       updatePiActivity(activityToken, 'resolving-packages', 'Checking Pi extensions and packages')
       const missingPackages = new DefaultPackageManager({ cwd: sm.getCwd(), agentDir: getAgentDir(), settingsManager })
@@ -717,9 +695,7 @@ export async function refreshPiSessionCache(cwd?: string): Promise<void> {
   clearPiSessionListCache()
   const generation = globalThis.__brumbyPiSessionListGeneration ?? 0
   const { SessionManager } = await loadPiSdk()
-  const sessions = cwd
-    ? await SessionManager.list(cwd, process.env.PI_SESSION_DIR)
-    : await SessionManager.listAll(process.env.PI_SESSION_DIR)
+  const sessions = cwd ? await SessionManager.list(cwd, process.env.PI_SESSION_DIR) : await SessionManager.listAll(process.env.PI_SESSION_DIR)
   rememberPiSessions(sessions)
   if ((globalThis.__brumbyPiSessionListGeneration ?? 0) === generation) {
     cachePiSessionList(piSessionListKey(cwd), sessions)
@@ -760,11 +736,8 @@ export async function deletePiSession(sessionId: string): Promise<void> {
     if (piSessionPool.get(sessionId)?.session.isStreaming) {
       throw new Error('Cannot delete Pi session while turn is active.')
     }
-    const sessions = sessionPathCache.has(sessionId)
-      ? null
-      : await listPiSessions().catch(() => [])
-    const sessionPath = sessionPathCache.get(sessionId)
-      ?? sessions?.find((session) => session.id === sessionId)?.path
+    const sessions = sessionPathCache.has(sessionId) ? null : await listPiSessions().catch(() => [])
+    const sessionPath = sessionPathCache.get(sessionId) ?? sessions?.find((session) => session.id === sessionId)?.path
     if (!sessionPath) throw new Error(`Pi session not found: ${sessionId}`)
 
     await evictPiAgentSession(sessionId)
@@ -778,4 +751,9 @@ export async function deletePiSession(sessionId: string): Promise<void> {
   }
 }
 
-registerProviderDiagnostics('pi:client', () => ({ piPool: piPoolSize(), piOperations: piSessionOperationCount(), piEntryCacheSessions: piSessionEntryCacheDiagnostics().sessions, piEntryCacheEntries: piSessionEntryCacheDiagnostics().entries }))
+registerProviderDiagnostics('pi:client', () => ({
+  piPool: piPoolSize(),
+  piOperations: piSessionOperationCount(),
+  piEntryCacheSessions: piSessionEntryCacheDiagnostics().sessions,
+  piEntryCacheEntries: piSessionEntryCacheDiagnostics().entries,
+}))

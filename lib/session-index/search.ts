@@ -4,7 +4,15 @@ import type { SessionMessage } from '../types'
 import { optionalString, toFiniteNumber, toNullableTimestamp, messageType, chunkArray } from './rows'
 import { rowToSessionRecord } from './sessionRecords'
 import { selectFilteredSessions } from './sessionQueries'
-import type { IndexReader, Row, PersistedSessionRecord, PersistedMessageRecord, PersistedSearchParams, PersistedSearchResponse, PersistedSearchResult } from './types'
+import type {
+  IndexReader,
+  Row,
+  PersistedSessionRecord,
+  PersistedMessageRecord,
+  PersistedSearchParams,
+  PersistedSearchResponse,
+  PersistedSearchResult,
+} from './types'
 
 const MAX_SNIPPET_CHARS = 260
 const SHORT_QUERY_TERM_WINDOW = 180
@@ -102,16 +110,9 @@ function compactTermWindow(text: string, terms: string[]): number | null {
 }
 
 function metadataText(session: PersistedSessionRecord): string {
-  return [
-    session.title,
-    session.summary,
-    session.customTitle,
-    session.firstPrompt,
-    session.cwd,
-    session.tag,
-    session.provider,
-    session.sessionId,
-  ].filter(Boolean).join('\n')
+  return [session.title, session.summary, session.customTitle, session.firstPrompt, session.cwd, session.tag, session.provider, session.sessionId]
+    .filter(Boolean)
+    .join('\n')
 }
 
 function scoreText(text: string, normalizedQuery: string, terms: string[], usefulTerms: string[]): number {
@@ -141,10 +142,11 @@ function snippetForText(text: string, normalizedQuery: string, terms: string[]):
   const lowerRaw = text.toLowerCase()
   let index = normalizedQuery ? lowerRaw.indexOf(normalizedQuery) : -1
   if (index < 0) {
-    index = terms
-      .map((term) => lowerRaw.indexOf(term))
-      .filter((value) => value >= 0)
-      .sort((a, b) => a - b)[0] ?? 0
+    index =
+      terms
+        .map((term) => lowerRaw.indexOf(term))
+        .filter((value) => value >= 0)
+        .sort((a, b) => a - b)[0] ?? 0
   }
   // Generous raw window — collapsing whitespace below may shorten this further.
   const rawWindowChars = MAX_SNIPPET_CHARS * 4
@@ -155,10 +157,11 @@ function snippetForText(text: string, normalizedQuery: string, terms: string[]):
   const lower = collapsed.toLowerCase()
   let snippetIndex = normalizedQuery ? lower.indexOf(normalizedQuery) : -1
   if (snippetIndex < 0) {
-    snippetIndex = terms
-      .map((term) => lower.indexOf(term))
-      .filter((value) => value >= 0)
-      .sort((a, b) => a - b)[0] ?? 0
+    snippetIndex =
+      terms
+        .map((term) => lower.indexOf(term))
+        .filter((value) => value >= 0)
+        .sort((a, b) => a - b)[0] ?? 0
   }
   const start = Math.max(0, snippetIndex - Math.floor(MAX_SNIPPET_CHARS / 3))
   const end = Math.min(collapsed.length, start + MAX_SNIPPET_CHARS)
@@ -322,8 +325,13 @@ export async function queryPersistedSessions(readRows: IndexReader, params: Pers
   const terms = tokenizeQuery(query)
   const usefulTerms = meaningfulTerms(terms)
   const messagesOnly = params.messagesOnly === true
-  const hasSessionFilter = (params.provider && params.provider !== 'all') || Boolean(normalizeProjectPath(params.dir))
-    || Number.isFinite(params.sinceMs) || Number.isFinite(params.untilMs) || params.hasError === true || Boolean(params.touchedFile?.trim())
+  const hasSessionFilter =
+    (params.provider && params.provider !== 'all') ||
+    Boolean(normalizeProjectPath(params.dir)) ||
+    Number.isFinite(params.sinceMs) ||
+    Number.isFinite(params.untilMs) ||
+    params.hasError === true ||
+    Boolean(params.touchedFile?.trim())
 
   // Fast path: messagesOnly with no session-narrowing filter — query messages
   // directly, then hydrate only the sessions referenced by matched candidates.
@@ -336,7 +344,14 @@ export async function queryPersistedSessions(readRows: IndexReader, params: Pers
     sessions = await selectSessionsByKeys(readRows, candidateSessionKeys)
   } else {
     sessions = await selectFilteredSessions(readRows, params)
-    candidates = await selectMessageCandidates(readRows, sessions.map((session) => session.key), normalizedQuery, terms, params.role, params.toolName)
+    candidates = await selectMessageCandidates(
+      readRows,
+      sessions.map((session) => session.key),
+      normalizedQuery,
+      terms,
+      params.role,
+      params.toolName,
+    )
   }
   const sessionByKey = new Map(sessions.map((session) => [session.key, session]))
   const resultsBySession = new Map<string, PersistedSearchResult>()
@@ -376,9 +391,7 @@ export async function queryPersistedSessions(readRows: IndexReader, params: Pers
     .map((result) => ({
       ...result,
       score: Math.max(result.score, 0) + result.matches.length * 15,
-      matches: result.matches
-        .sort((a, b) => b.score - a.score || (b.timestampMs ?? 0) - (a.timestampMs ?? 0))
-        .slice(0, 5),
+      matches: result.matches.sort((a, b) => b.score - a.score || (b.timestampMs ?? 0) - (a.timestampMs ?? 0)).slice(0, 5),
     }))
     .sort((a, b) => b.score - a.score || (b.session.lastMessageAt ?? 0) - (a.session.lastMessageAt ?? 0))
 

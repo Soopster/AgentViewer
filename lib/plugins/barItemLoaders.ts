@@ -3,8 +3,11 @@
 import { PLUGIN_MANIFESTS } from './catalog'
 import { createBarItemRegistry } from './barItems'
 
-export const barItemPlugins = createBarItemRegistry({
-  'focus-mode': async () => (await import('../../plugins/focus-mode/barItems')).barItems,
-  beads: async () => (await import('../../plugins/beads/barItems')).barItems,
-  schedules: async () => (await import('../../plugins/schedules/barItems')).barItems,
-}, PLUGIN_MANIFESTS)
+export const barItemPlugins = createBarItemRegistry(
+  {
+    'focus-mode': async () => (await import('../../plugins/focus-mode/barItems')).barItems,
+    beads: async () => (await import('../../plugins/beads/barItems')).barItems,
+    schedules: async () => (await import('../../plugins/schedules/barItems')).barItems,
+  },
+  PLUGIN_MANIFESTS,
+)

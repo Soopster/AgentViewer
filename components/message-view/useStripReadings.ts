@@ -19,13 +19,20 @@ function usePolled<T>(url: string | null, everyMs: number): T | null {
     let live = true
     const load = () => {
       if (document.visibilityState === 'hidden') return
-      void sharedJson(url, 1000).then(response => {
-        if (response.ok && live) setRead({ url, value: response.body as T })
-      }).catch(() => { /* the last reading stays */ })
+      void sharedJson(url, 1000)
+        .then((response) => {
+          if (response.ok && live) setRead({ url, value: response.body as T })
+        })
+        .catch(() => {
+          /* the last reading stays */
+        })
     }
     load()
     const timer = setInterval(load, everyMs)
-    return () => { live = false; clearInterval(timer) }
+    return () => {
+      live = false
+      clearInterval(timer)
+    }
   }, [url, everyMs])
   // Another session's reading is never shown under this one.
   return read && read.url === url ? read.value : null
@@ -33,17 +40,23 @@ function usePolled<T>(url: string | null, everyMs: number): T | null {
 
 export function usePlanLimits(session: Session | null | undefined, enabled: boolean) {
   const claude = enabled && session?.provider === 'claude' && !session.isPending
-  return usePolled<{ limits: ClaudePlanLimits | null }>(claude
-    ? `/api/sessions/${encodeURIComponent(session.sessionId)}/plan-limits?providerInstanceId=${encodeURIComponent(session.providerInstanceId ?? 'default')}`
-    : null, LIMITS_POLL_MS)?.limits
+  return usePolled<{ limits: ClaudePlanLimits | null }>(
+    claude
+      ? `/api/sessions/${encodeURIComponent(session.sessionId)}/plan-limits?providerInstanceId=${encodeURIComponent(session.providerInstanceId ?? 'default')}`
+      : null,
+    LIMITS_POLL_MS,
+  )?.limits
 }
 
 export function useStripReadings(session: Session | null | undefined, wants: { limits: boolean; pr: boolean }): StripStatEntry[] {
   const limits = usePlanLimits(session, wants.limits)
   const linked = wants.pr ? session?.inbox?.linkedPr : undefined
   const cwd = linked?.cwd ?? session?.cwd
-  const pr = usePolled<{ pr: GithubPrDetail }>(linked && cwd
-    ? `/api/github/prs?cwd=${encodeURIComponent(cwd)}&number=${linked.number}&repo=${encodeURIComponent(githubRepoArgument(linked.url, linked.repo))}`
-    : null, PR_POLL_MS)
+  const pr = usePolled<{ pr: GithubPrDetail }>(
+    linked && cwd
+      ? `/api/github/prs?cwd=${encodeURIComponent(cwd)}&number=${linked.number}&repo=${encodeURIComponent(githubRepoArgument(linked.url, linked.repo))}`
+      : null,
+    PR_POLL_MS,
+  )
   return [...stripLimitEntries(limits?.windows ?? []), ...(pr?.pr ? [stripPrEntry(pr.pr)] : [])]
 }

@@ -21,7 +21,7 @@ export function formatElapsedClock(ms: number): string {
 }
 export function formatModelChipValue(value: string): string {
   try {
-    const parsed = JSON.parse(value) as { modelID?: unknown; modelId?: unknown; id?: unknown} 
+    const parsed = JSON.parse(value) as { modelID?: unknown; modelId?: unknown; id?: unknown }
     for (const candidate of [parsed.modelID, parsed.modelId, parsed.id]) {
       if (typeof candidate === 'string' && candidate.trim()) return candidate
     }

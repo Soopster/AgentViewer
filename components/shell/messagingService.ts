@@ -5,16 +5,18 @@ export const webMessaging: PluginMessagingService = {
   async list(exclude, signal) {
     const query = exclude ? `?exclude=${encodeURIComponent(exclude)}` : ''
     const response = await fetch(`/api/agents${query}`, { cache: 'no-store', signal })
-    const data = await response.json() as { sessions?: AddressableSession[]; error?: string }
+    const data = (await response.json()) as { sessions?: AddressableSession[]; error?: string }
     if (!response.ok) throw new Error(data.error || `Session discovery failed with HTTP ${response.status}`)
     return data.sessions ?? []
   },
   async send({ toName, ...params }, signal) {
     const response = await fetch('/api/agents/message', {
-      method: 'POST', signal, headers: { 'Content-Type': 'application/json' },
+      method: 'POST',
+      signal,
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ to: toName, ...params }),
     })
-    const data = await response.json() as SendCrossSessionMessageResult
+    const data = (await response.json()) as SendCrossSessionMessageResult
     if (!response.ok) throw new Error(data.error || `Delivery failed with HTTP ${response.status}`)
     return data
   },

@@ -18,7 +18,16 @@ import { prepareGitFileTree, gitFileTreeDirectories as allDirPaths } from '../..
 import { describeOperation, isConflictEntry, renameOriginLabel } from '../../../lib/gitWorkspaceStatus'
 import { fetchGitData, fetchGitPaneContent, type GitData, type GitDiffSource, type GitStatusEntry, type GitTurnRef } from '../../../lib/gitProvider'
 import { fetchSourceDiff, fetchSourceStatus, listGitTurnsForMenu } from '../../../lib/gitDiffSources'
-import { DIFF_SOURCE_HEAD_ITEMS, diffSourceKey, diffSourceLabel, isSameSelection, resolveDiffSource, turnMenuItems, type DiffSourceMenuItem, type DiffSourceSelection } from '../../../lib/gitDiffSourceMenu'
+import {
+  DIFF_SOURCE_HEAD_ITEMS,
+  diffSourceKey,
+  diffSourceLabel,
+  isSameSelection,
+  resolveDiffSource,
+  turnMenuItems,
+  type DiffSourceMenuItem,
+  type DiffSourceSelection,
+} from '../../../lib/gitDiffSourceMenu'
 import { readGitWatchFingerprint, runGitCommand } from '../../../lib/gitNodeProvider'
 import { buildDiffCommentComposerPrompt } from '../../../lib/diffCommentComposer'
 import {
@@ -58,10 +67,57 @@ import { readTuiDiffReviewState, tuiDiffReviewStorageKey, writeTuiDiffReviewStat
 type PaneId = 0 | 1 | 2 | 3 | 4
 
 const REVIEW_HELP: readonly ShortcutHelpGroup[] = [
-  { title: 'Navigation', rows: [['Tab / Shift+Tab', 'Move focus between files and diff'], ['j/k or ↑/↓', 'Move in the focused pane'], ['h/l or ←/→', 'Fold folders or pan the diff'], ['Enter', 'Toggle folder'], ['t', 'Choose comparison source'], ['W', 'Toggle watching'], ['r', 'Refresh'], ['Esc', 'Back / close']] },
-  { title: 'Diff display', rows: [['v', 'Toggle plain / parsed diff'], ['s / S', 'Cycle layout / restore automatic layout'], ['z', 'Toggle line wrapping'], ['T', 'Cycle tab width'], ['n', 'Toggle line numbers'], ['m', 'Toggle hunk headers'], ['{ / }', 'Previous / next hunk'], ['e / c', 'Expand / collapse context'], ['/', 'Filter files'], ['Ctrl+F', 'Find in diff'], ['Ctrl+R / Ctrl+G', 'Previous / next match'], ['y / Y', 'Copy new / old selection']] },
-  { title: 'Review', rows: [['Shift+j/k', 'Extend selected range'], ['a', 'Add note'], ['x', 'Delete note'], ['R', 'Open checklist'], ['A', 'Send note to composer'], ['Ctrl+A', 'Ask agent about selection (when available)']] },
-  { title: 'File pane', rows: [['[ / ]', 'Resize file pane'], ['w', 'Toggle wide pane'], ['-', 'Hide file pane'], ['1–4', 'Select section (standalone view)'], ['p', 'Open pull requests']] },
+  {
+    title: 'Navigation',
+    rows: [
+      ['Tab / Shift+Tab', 'Move focus between files and diff'],
+      ['j/k or ↑/↓', 'Move in the focused pane'],
+      ['h/l or ←/→', 'Fold folders or pan the diff'],
+      ['Enter', 'Toggle folder'],
+      ['t', 'Choose comparison source'],
+      ['W', 'Toggle watching'],
+      ['r', 'Refresh'],
+      ['Esc', 'Back / close'],
+    ],
+  },
+  {
+    title: 'Diff display',
+    rows: [
+      ['v', 'Toggle plain / parsed diff'],
+      ['s / S', 'Cycle layout / restore automatic layout'],
+      ['z', 'Toggle line wrapping'],
+      ['T', 'Cycle tab width'],
+      ['n', 'Toggle line numbers'],
+      ['m', 'Toggle hunk headers'],
+      ['{ / }', 'Previous / next hunk'],
+      ['e / c', 'Expand / collapse context'],
+      ['/', 'Filter files'],
+      ['Ctrl+F', 'Find in diff'],
+      ['Ctrl+R / Ctrl+G', 'Previous / next match'],
+      ['y / Y', 'Copy new / old selection'],
+    ],
+  },
+  {
+    title: 'Review',
+    rows: [
+      ['Shift+j/k', 'Extend selected range'],
+      ['a', 'Add note'],
+      ['x', 'Delete note'],
+      ['R', 'Open checklist'],
+      ['A', 'Send note to composer'],
+      ['Ctrl+A', 'Ask agent about selection (when available)'],
+    ],
+  },
+  {
+    title: 'File pane',
+    rows: [
+      ['[ / ]', 'Resize file pane'],
+      ['w', 'Toggle wide pane'],
+      ['-', 'Hide file pane'],
+      ['1–4', 'Select section (standalone view)'],
+      ['p', 'Open pull requests'],
+    ],
+  },
 ]
 
 const PANE_TITLES: Record<PaneId, string> = {
@@ -76,12 +132,7 @@ const PANE_TITLES: Record<PaneId, string> = {
 // Panel scrollbar
 // ---------------------------------------------------------------------------
 
-function PanelScrollbar({ total, viewportH, scrollTop, theme }: {
-  total: number
-  viewportH: number
-  scrollTop: number
-  theme: TuiThemePalette
-}) {
+function PanelScrollbar({ total, viewportH, scrollTop, theme }: { total: number; viewportH: number; scrollTop: number; theme: TuiThemePalette }) {
   if (total <= viewportH) return null
   const thumbH = Math.max(1, Math.round((viewportH / total) * viewportH))
   const maxTop = Math.max(1, total - viewportH)
@@ -140,21 +191,15 @@ function splitSideBg(side: TuiSplitRowSide, theme: TuiThemePalette): string | un
   return undefined
 }
 
-function nextHunkRowIndex(
-  rows: Array<TuiPierreDiffRow | TuiPierreSplitRow>,
-  currentIndex: number,
-  direction: 1 | -1,
-  showHunkHeaders: boolean,
-): number | null {
+function nextHunkRowIndex(rows: Array<TuiPierreDiffRow | TuiPierreSplitRow>, currentIndex: number, direction: 1 | -1, showHunkHeaders: boolean): number | null {
   if (rows.length === 0) return null
-  const hunkIndexes = rows
-    .map((row, index) => row.tone === 'hunk' ? index : -1)
-    .filter((index) => index >= 0)
+  const hunkIndexes = rows.map((row, index) => (row.tone === 'hunk' ? index : -1)).filter((index) => index >= 0)
   if (hunkIndexes.length === 0) return null
 
-  const next = direction > 0
-    ? hunkIndexes.find((index) => index > currentIndex) ?? hunkIndexes[0]
-    : [...hunkIndexes].reverse().find((index) => index < currentIndex) ?? hunkIndexes[hunkIndexes.length - 1]
+  const next =
+    direction > 0
+      ? (hunkIndexes.find((index) => index > currentIndex) ?? hunkIndexes[0])
+      : ([...hunkIndexes].reverse().find((index) => index < currentIndex) ?? hunkIndexes[hunkIndexes.length - 1])
   if (showHunkHeaders) return next
 
   for (let index = next + 1; index < rows.length; index += 1) {
@@ -192,11 +237,32 @@ function renderSplitSide(
   const bg = splitSideBg(side, theme)
   const indicator = splitSideIndicator(side)
   const code = (
-      <DiffCodeText gutter={[...(divider ? [divider] : []), ...(showLineNumbers ? [{ text: `${formatDiffLineNumber(side.lineNum, gutterDigits)} `, fg: theme.dim }] : []), { text: ` ${indicator} `, fg }]}
-        text={side.text || ' '} spans={side.spans} searchQuery={searchQuery} searchFg={theme.bg} searchBg={theme.amber} columns={textW} tabWidth={tabWidth} wrap={wrap} offset={offset} fg={fg} />
+    <DiffCodeText
+      gutter={[
+        ...(divider ? [divider] : []),
+        ...(showLineNumbers ? [{ text: `${formatDiffLineNumber(side.lineNum, gutterDigits)} `, fg: theme.dim }] : []),
+        { text: ` ${indicator} `, fg },
+      ]}
+      text={side.text || ' '}
+      spans={side.spans}
+      searchQuery={searchQuery}
+      searchFg={theme.bg}
+      searchBg={theme.amber}
+      columns={textW}
+      tabWidth={tabWidth}
+      wrap={wrap}
+      offset={offset}
+      fg={fg}
+    />
   )
   // Most lines are unchanged ones, and an element that paints nothing is still native memory.
-  return bg ? <box width={sideW} height={height} flexShrink={0} flexDirection="row" backgroundColor={bg}>{code}</box> : code
+  return bg ? (
+    <box width={sideW} height={height} flexShrink={0} flexDirection="row" backgroundColor={bg}>
+      {code}
+    </box>
+  ) : (
+    code
+  )
 }
 
 // ─── Inline note rendering helpers ───────────────────────────────────────────
@@ -267,7 +333,10 @@ function diffSelectionSpanFromRowRange(
     if ((rows[index]!.filePath ?? filePath ?? 'git diff') !== selectedPath) continue
     const point = diffSelectionPointForRow(rows[index]!)
     if (!point) continue
-    if (!startPoint) { startPoint = point; lo = index }
+    if (!startPoint) {
+      startPoint = point
+      lo = index
+    }
     endPoint = point
     hi = index
   }
@@ -343,8 +412,10 @@ function diffSpanText(rows: Array<TuiPierreDiffRow | TuiPierreSplitRow>, startIn
 const ASK_MENU_TEXT = SELECTION_ASK_INTENTS.map(({ key, label }) => `${key} ${label.toLowerCase()}`).join(' · ')
 
 function reviewFileContext(rows: TuiPierreDiffRow[], filePath: string): string {
-  return rows.filter(row => row.filePath === filePath)
-    .map(row => `${row.indicator ?? ''}${row.text}`).join('\n')
+  return rows
+    .filter((row) => row.filePath === filePath)
+    .map((row) => `${row.indicator ?? ''}${row.text}`)
+    .join('\n')
 }
 
 function renderNoteDraft(draft: DraftNote, width: number, filePath: string | null, theme: TuiThemePalette) {
@@ -371,38 +442,57 @@ function renderNoteDraft(draft: DraftNote, width: number, filePath: string | nul
   )
 }
 
-function renderNoteCard(
-  note: DiffNote,
-  width: number,
-  filePath: string | null,
-  theme: TuiThemePalette,
-  lineLabel: string,
-  onSendToComposer?: () => void,
-) {
+function renderNoteCard(note: DiffNote, width: number, filePath: string | null, theme: TuiThemePalette, lineLabel: string, onSendToComposer?: () => void) {
   if (!note.text) return null
   const header = [filePath ?? '', lineLabel].filter(Boolean).join(' ')
   return (
-    <box width={width} height={3 + note.text.split('\n').length + (onSendToComposer ? 1 : 0)} flexShrink={0} flexDirection="column" border borderStyle="single" borderColor={theme.violet} paddingX={1}>
+    <box
+      width={width}
+      height={3 + note.text.split('\n').length + (onSendToComposer ? 1 : 0)}
+      flexShrink={0}
+      flexDirection="column"
+      border
+      borderStyle="single"
+      borderColor={theme.violet}
+      paddingX={1}
+    >
       <box flexDirection="row">
         <text fg={theme.violet} wrapMode="none">
-          {fitTerminalText(`${note.author === 'agent' ? 'Agent note' : 'Note'}${note.replies?.length ? ` (${note.replies.length} replies · R)` : ''}${header ? ` — ${header}` : ''}`, width - 6)}
+          {fitTerminalText(
+            `${note.author === 'agent' ? 'Agent note' : 'Note'}${note.replies?.length ? ` (${note.replies.length} replies · R)` : ''}${header ? ` — ${header}` : ''}`,
+            width - 6,
+          )}
         </text>
         <box flexGrow={1} />
         {onSendToComposer ? (
-          <text fg={theme.green} wrapMode="none"> A:composer</text>
+          <text fg={theme.green} wrapMode="none">
+            {' '}
+            A:composer
+          </text>
         ) : null}
-        <text fg={theme.dim} wrapMode="none"> x:del</text>
+        <text fg={theme.dim} wrapMode="none">
+          {' '}
+          x:del
+        </text>
       </box>
       <box>
-        <text fg={theme.text} wrapMode="none">{note.text}</text>
+        <text fg={theme.text} wrapMode="none">
+          {note.text}
+        </text>
       </box>
       {onSendToComposer ? (
         <box flexDirection="row">
           <box flexGrow={1} />
-          <text fg={theme.green} wrapMode="none" onMouseUp={(event) => {
-            event.stopPropagation()
-            onSendToComposer()
-          }}>Send to composer</text>
+          <text
+            fg={theme.green}
+            wrapMode="none"
+            onMouseUp={(event) => {
+              event.stopPropagation()
+              onSendToComposer()
+            }}
+          >
+            Send to composer
+          </text>
         </box>
       ) : null}
     </box>
@@ -423,7 +513,7 @@ const EMPTY_DIFF_ROWS: TuiPierreDiffRow[] = []
 const EMPTY_SPLIT_ROWS: TuiPierreSplitRow[] = []
 
 const LEFT_PANE_MIN_WIDTH = 24
-const DIFF_BADGE_WIDTH = 3  // "[+]" badge column reserved on each stack-view diff row
+const DIFF_BADGE_WIDTH = 3 // "[+]" badge column reserved on each stack-view diff row
 const LEFT_PANE_DEFAULT_MAX_WIDTH = 40
 const LEFT_PANE_RIGHT_MIN_WIDTH = 44
 const LEFT_PANE_EXPANDED_RATIO = 0.5
@@ -473,13 +563,37 @@ export function GitPopover(props: GitPopoverProps) {
   return <GitBrowser {...props} />
 }
 
-export function GitReviewPopover({ embedded = false, initialSource, initialFilePath, refreshRevision, onWorkspace, cwd, sessionId, scopeLabel, zIndex = 50, docked = false, onDetach, theme, width, height, onClose, onKeyHandlerReady, onSendDiffNoteToComposer, onAskAgent, onClipboardWrite, onKeyCaptureChange }: GitPopoverProps) {
+export function GitReviewPopover({
+  embedded = false,
+  initialSource,
+  initialFilePath,
+  refreshRevision,
+  onWorkspace,
+  cwd,
+  sessionId,
+  scopeLabel,
+  zIndex = 50,
+  docked = false,
+  onDetach,
+  theme,
+  width,
+  height,
+  onClose,
+  onKeyHandlerReady,
+  onSendDiffNoteToComposer,
+  onAskAgent,
+  onClipboardWrite,
+  onKeyCaptureChange,
+}: GitPopoverProps) {
   const icons = useTuiIcons()
   const visible = useWindowVisible()
   const reviewSearchEditingRef = useRef(false)
   const reviewActionKeyRef = useRef<(key: ReviewActionKey) => boolean>(() => false)
   const focusDiff = useCallback(() => setFocusSide('right'), [])
-  const selectSearchRow = useCallback((index: number) => { setDiffCursorRow(index); setDiffSelectionAnchorRow(null) }, [])
+  const selectSearchRow = useCallback((index: number) => {
+    setDiffCursorRow(index)
+    setDiffSelectionAnchorRow(null)
+  }, [])
   const repoCwd = cwd || process.cwd()
   const [data, setData] = useState<GitData | null>(null)
   // The watcher already fetched this exact snapshot's patch for comparison.
@@ -509,7 +623,10 @@ export function GitReviewPopover({ embedded = false, initialSource, initialFileP
       return match
     }
   }, [normalizedFilter, data])
-  const closeFileFilter = useCallback(() => { filterEditingRef.current = false; setFilterEditing(false) }, [])
+  const closeFileFilter = useCallback(() => {
+    filterEditingRef.current = false
+    setFilterEditing(false)
+  }, [])
   const [showLineNumbers, setShowLineNumbers] = useState(true)
   const [showHunkHeaders, setShowHunkHeaders] = useState(true)
   const [diffCursorRow, setDiffCursorRow] = useState(0)
@@ -526,7 +643,8 @@ export function GitReviewPopover({ embedded = false, initialSource, initialFileP
   const [askSpan, setAskSpan] = useState<Omit<SelectionAskInput, 'intent'> | null>(null)
   const openFileFilter = useCallback(() => {
     if (draftNote) return
-    filterEditingRef.current = true; setFilterEditing(true)
+    filterEditingRef.current = true
+    setFilterEditing(true)
   }, [draftNote])
   const [leftPaneMode, setLeftPaneMode] = useState<LeftPaneMode>('normal')
   const [leftPaneWidth, setLeftPaneWidth] = useState(LEFT_PANE_DEFAULT_MAX_WIDTH)
@@ -576,13 +694,12 @@ export function GitReviewPopover({ embedded = false, initialSource, initialFileP
     [turns],
   )
 
-  const diffSource = useMemo<GitDiffSource>(
-    () => resolveDiffSource(sourceSelection, turns),
-    [sourceSelection, turns],
-  )
+  const diffSource = useMemo<GitDiffSource>(() => resolveDiffSource(sourceSelection, turns), [sourceSelection, turns])
   const sourceKey = diffSourceKey(diffSource)
   const activeSourceKeyRef = useRef(sourceKey)
-  useLayoutEffect(() => { activeSourceKeyRef.current = sourceKey }, [sourceKey])
+  useLayoutEffect(() => {
+    activeSourceKeyRef.current = sourceKey
+  }, [sourceKey])
   const noteScope = JSON.stringify([repoCwd, sourceKey])
   const reviewStateKey = tuiDiffReviewStorageKey(repoCwd, sourceKey)
   const reviewStateHydratedRef = useRef<string | null>(null)
@@ -600,32 +717,49 @@ export function GitReviewPopover({ embedded = false, initialSource, initialFileP
   useEffect(() => {
     if (reviewStateHydratedRef.current !== reviewStateKey) return
     const notes = readTuiDiffReviewState(reviewStateKey).notes
-    writeTuiDiffReviewState(reviewStateKey, { preferences: {
-      layoutMode: diffLayoutMode, wrap: wrapDiffLines, tabWidth: diffTabWidth,
-      horizontalOffset, showLineNumbers, showHunkHeaders,
-    }, notes })
+    writeTuiDiffReviewState(reviewStateKey, {
+      preferences: {
+        layoutMode: diffLayoutMode,
+        wrap: wrapDiffLines,
+        tabWidth: diffTabWidth,
+        horizontalOffset,
+        showLineNumbers,
+        showHunkHeaders,
+      },
+      notes,
+    })
   }, [diffLayoutMode, diffTabWidth, horizontalOffset, noteScope, reviewStateKey, showHunkHeaders, showLineNumbers, wrapDiffLines])
   const sourceLabel = diffSourceLabel(sourceSelection, turns)
   // Conflicts are counted from the working tree alone: another source's file
   // list has no unmerged entries to count.
-  const operationNotice = useMemo(() => data ? describeOperation({
-    operation: data.operation ?? null,
-    conflicts: sourceSelection.kind === 'working' ? data.status.filter(entry => isConflictEntry(entry.x, entry.y)).length : 0,
-  }) : null, [data, sourceSelection.kind])
+  const operationNotice = useMemo(
+    () =>
+      data
+        ? describeOperation({
+            operation: data.operation ?? null,
+            conflicts: sourceSelection.kind === 'working' ? data.status.filter((entry) => isConflictEntry(entry.x, entry.y)).length : 0,
+          })
+        : null,
+    [data, sourceSelection.kind],
+  )
   // Said once, at the top of the picker: the numbering below is the repo's, not
   // this session's, and reading it as this session's would be wrong.
-  const turnsScopedNotice = sessionId && !turnsScoped && turns.length > 0
-    ? 'no turns for this session — showing all'
-    : null
+  const turnsScopedNotice = sessionId && !turnsScoped && turns.length > 0 ? 'no turns for this session — showing all' : null
 
   /** A non-working source replaces the file list only: branch, upstream and the
    *  commit/branch panes describe the repository, not the change set. */
-  const loadGitData = useCallback(async (source: GitDiffSource): Promise<GitData> => {
-    const next = await fetchGitData(repoCwd, runGitCommand)
-    if (source.kind === 'working') return { ...next, status: next.status.map(entry =>
-      entry.x === 'R' || entry.y === 'R' ? { ...entry, path: entry.path.split(' -> ').at(-1) ?? entry.path } : entry) }
-    return { ...next, status: await fetchSourceStatus(repoCwd, runGitCommand, source) }
-  }, [repoCwd])
+  const loadGitData = useCallback(
+    async (source: GitDiffSource): Promise<GitData> => {
+      const next = await fetchGitData(repoCwd, runGitCommand)
+      if (source.kind === 'working')
+        return {
+          ...next,
+          status: next.status.map((entry) => (entry.x === 'R' || entry.y === 'R' ? { ...entry, path: entry.path.split(' -> ').at(-1) ?? entry.path } : entry)),
+        }
+      return { ...next, status: await fetchSourceStatus(repoCwd, runGitCommand, source) }
+    },
+    [repoCwd],
+  )
 
   const refreshGitData = useCallback(async () => {
     const requestId = ++refreshRequestRef.current
@@ -654,7 +788,9 @@ export function GitReviewPopover({ embedded = false, initialSource, initialFileP
         setTurnsScoped(next.scoped)
       })
       .catch(() => {})
-    return () => { cancelled = true }
+    return () => {
+      cancelled = true
+    }
   }, [repoCwd, sessionId])
 
   // Refresh on mount and whenever the diff source changes. Keyed on the source's
@@ -662,7 +798,9 @@ export function GitReviewPopover({ embedded = false, initialSource, initialFileP
   // list arrives, and depending on it blanked a review that had just loaded and
   // read it all over again.
   const refreshGitDataRef = useRef(refreshGitData)
-  useLayoutEffect(() => { refreshGitDataRef.current = refreshGitData }, [refreshGitData])
+  useLayoutEffect(() => {
+    refreshGitDataRef.current = refreshGitData
+  }, [refreshGitData])
   useEffect(() => {
     setData(null)
     watchSignatureRef.current = ''
@@ -707,14 +845,20 @@ export function GitReviewPopover({ embedded = false, initialSource, initialFileP
       }
     }
     void poll()
-    const timer = setInterval(() => { void poll() }, 2000)
-    return () => { cancelled = true; clearInterval(timer) }
+    const timer = setInterval(() => {
+      void poll()
+    }, 2000)
+    return () => {
+      cancelled = true
+      clearInterval(timer)
+    }
   }, [visible, diffSource, loadGitData, repoCwd, watching])
 
   const fullTree = useMemo(() => prepareGitFileTree(data?.status ?? []), [data])
-  const filteredTree = useMemo(() => normalizedFilter && data
-    ? prepareGitFileTree(data.status.filter(entry => fileMatches(entry.path)))
-    : fullTree, [data, fullTree, normalizedFilter, fileMatches])
+  const filteredTree = useMemo(
+    () => (normalizedFilter && data ? prepareGitFileTree(data.status.filter((entry) => fileMatches(entry.path))) : fullTree),
+    [data, fullTree, normalizedFilter, fileMatches],
+  )
 
   // When data loads, expand all dirs and place cursor on the first file node
   useEffect(() => {
@@ -725,17 +869,14 @@ export function GitReviewPopover({ embedded = false, initialSource, initialFileP
     // visibleNodes to recompute in a separate render cycle.
     const nodes = fullTree.visibleNodes(dirs)
     const firstFile = nodes.findIndex((n) => n.kind === 'file')
-    const previousFile = nodes.findIndex(node => node.kind === 'file' && node.path === (initialFilePath ?? selectedFilePathRef.current))
+    const previousFile = nodes.findIndex((node) => node.kind === 'file' && node.path === (initialFilePath ?? selectedFilePathRef.current))
     setTreeCursor(previousFile >= 0 ? previousFile : firstFile >= 0 ? firstFile : 0)
     branchesScrollRef.current?.scrollTo(0)
     commitsScrollRef.current?.scrollTo(0)
   }, [data, fullTree, initialFilePath])
 
   // Visible tree nodes (recomputed when data or expanded state changes)
-  const visibleNodes = useMemo(
-    () => filteredTree.visibleNodes(expandedDirs),
-    [filteredTree, expandedDirs],
-  )
+  const visibleNodes = useMemo(() => filteredTree.visibleNodes(expandedDirs), [filteredTree, expandedDirs])
 
   // The file selected by the tree cursor (skip dirs for diff purposes)
   const selectedFilePath = useMemo(() => {
@@ -748,7 +889,12 @@ export function GitReviewPopover({ embedded = false, initialSource, initialFileP
   const fileCount = orderedFilePaths.length
   const filePosition = selectedFilePath ? orderedFilePaths.indexOf(selectedFilePath) + 1 : 0
 
-  useEffect(() => { if (initialFilePath) { setJumpFilePath(initialFilePath); setFileJumpRevision(value => value + 1) } }, [initialFilePath])
+  useEffect(() => {
+    if (initialFilePath) {
+      setJumpFilePath(initialFilePath)
+      setFileJumpRevision((value) => value + 1)
+    }
+  }, [initialFilePath])
 
   // Keep the file tree scrollbox centred on the cursor row.
   useEffect(() => {
@@ -773,8 +919,14 @@ export function GitReviewPopover({ embedded = false, initialSource, initialFileP
   const review = useReview(localReviewTransport, repoCwd, sourceKey, 'TUI Git', reviewReady ? rightContent : undefined, reviewReady)
   const diffNotes = review.notes as Map<string, DiffNote>
   const setDiffNotes = review.setNotes
-  const navigateReview = useCallback((target: ReviewTarget) => { setFileFilter(''); setPane(2); setFileDiffMode('viewer'); setFocusSide('right'); setReviewBoardOpen(false); setReviewTarget(target) }, [])
-
+  const navigateReview = useCallback((target: ReviewTarget) => {
+    setFileFilter('')
+    setPane(2)
+    setFileDiffMode('viewer')
+    setFocusSide('right')
+    setReviewBoardOpen(false)
+    setReviewTarget(target)
+  }, [])
 
   useEffect(() => {
     const requestId = ++rightContentRequestRef.current
@@ -808,12 +960,12 @@ export function GitReviewPopover({ embedded = false, initialSource, initialFileP
     rightContentTimerRef.current = setTimeout(() => {
       const activeRequestId = rightContentRequestRef.current
       void (async () => {
-        const content = pane === 2
-          ? (await fetchGitReviewStream(repoCwd, runGitCommand, diffSource, data.status)) || '(no changes)'
-          : pane === 0 && diffSource.kind !== 'working'
-            ? (await fetchSourceDiff(repoCwd, runGitCommand, diffSource)) || '(no changes)'
-            : await fetchGitPaneContent({ cwd: repoCwd, runGit: runGitCommand, data, pane,
-                selectedFilePath: null, branchIndex, commitIndex })
+        const content =
+          pane === 2
+            ? (await fetchGitReviewStream(repoCwd, runGitCommand, diffSource, data.status)) || '(no changes)'
+            : pane === 0 && diffSource.kind !== 'working'
+              ? (await fetchSourceDiff(repoCwd, runGitCommand, diffSource)) || '(no changes)'
+              : await fetchGitPaneContent({ cwd: repoCwd, runGit: runGitCommand, data, pane, selectedFilePath: null, branchIndex, commitIndex })
 
         if (rightContentRequestRef.current !== activeRequestId) return
         loadedContentKeyRef.current = contentKey
@@ -910,15 +1062,20 @@ export function GitReviewPopover({ embedded = false, initialSource, initialFileP
   // View controls and review actions share one row when both fit; stacking
   // them cost a row of diff on every terminal wide enough not to need it.
   const diffBarsShareRow = fileDiffMode === 'viewer' && rightW >= DIFF_CONTROLS_WIDTH + DIFF_REVIEW_ACTIONS_MIN_WIDTH
-  const diffViewportHeight = Math.max(1, rightH - (pane === 2 ? fileDiffMode === 'viewer' ? (diffBarsShareRow ? 3 : 4) : 3 : 1))
+  const diffViewportHeight = Math.max(1, rightH - (pane === 2 ? (fileDiffMode === 'viewer' ? (diffBarsShareRow ? 3 : 4) : 3) : 1))
 
   function navigateTreeCursor(next: number | ((index: number) => number)) {
     const index = typeof next === 'function' ? next(treeCursor) : next
     setTreeCursor(index)
     const node = visibleNodes[index]
-    if (node?.kind === 'file') { setJumpFilePath(node.path); setFileJumpRevision(value => value + 1) }
+    if (node?.kind === 'file') {
+      setJumpFilePath(node.path)
+      setFileJumpRevision((value) => value + 1)
+    }
   }
-  useEffect(() => { setTreeCursor(index => Math.min(index, Math.max(0, visibleNodes.length - 1))) }, [visibleNodes.length])
+  useEffect(() => {
+    setTreeCursor((index) => Math.min(index, Math.max(0, visibleNodes.length - 1)))
+  }, [visibleNodes.length])
 
   function revealDiffRow(index: number) {
     const scroll = diffScrollRef.current
@@ -928,412 +1085,527 @@ export function GitReviewPopover({ embedded = false, initialSource, initialFileP
     if (top !== scroll.scrollTop) scroll.scrollTo(Math.min(top, Math.max(0, geometryRef.current.total - scroll.viewport.height)))
   }
 
-  const handleKey = useCallback((key: GitKeyEvent) => {
-    if (helpOpen) {
-      if (key.name === 'escape' || key.sequence === '?') setHelpOpen(false)
-      else if (key.name === 'down' || key.sequence === 'j') helpScroll.current?.scrollBy(1)
-      else if (key.name === 'up' || key.sequence === 'k') helpScroll.current?.scrollBy(-1)
-      else if (key.name === 'pagedown') helpScroll.current?.scrollBy(10)
-      else if (key.name === 'pageup') helpScroll.current?.scrollBy(-10)
-      return
-    }
-    if (reviewBoardOpen) { boardKeyRef.current(key); return }
-    if (askSpan) {
-      const choice = SELECTION_ASK_INTENTS.find((entry) => entry.key === key.sequence)
-      if (choice && onAskAgent) onAskAgent({ ...askSpan, intent: choice.intent })
-      if (choice || key.name === 'escape') setAskSpan(null)
-      return
-    }
-    if (key.sequence === 'R' && !draftNote && !filterEditingRef.current) { setReviewBoardOpen(true); return }
-    // While a draft note is open, all keyboard input goes to the note editor.
-    if (draftNote !== null) {
-      if (key.name === 'escape') { setDraftNote(null); return }
-      if ((key.ctrl && key.name === 's') || key.name === 'return') {
-        const trimmed = draftNote.text.trim()
-        setDiffNotes((prev) => {
-          const next = new Map(prev)
-          if (trimmed) next.set(draftNote.rowKey, { filePath: draftNote.filePath, range: draftNote.range, text: trimmed })
-          else next.delete(draftNote.rowKey)
-          return next
-        })
-        setDraftNote(null)
+  const handleKey = useCallback(
+    (key: GitKeyEvent) => {
+      if (helpOpen) {
+        if (key.name === 'escape' || key.sequence === '?') setHelpOpen(false)
+        else if (key.name === 'down' || key.sequence === 'j') helpScroll.current?.scrollBy(1)
+        else if (key.name === 'up' || key.sequence === 'k') helpScroll.current?.scrollBy(-1)
+        else if (key.name === 'pagedown') helpScroll.current?.scrollBy(10)
+        else if (key.name === 'pageup') helpScroll.current?.scrollBy(-10)
         return
       }
-      if (key.name === 'backspace' || key.name === 'delete') {
-        setDraftNote((d) => d ? { ...d, text: d.text.slice(0, -1) } : null)
+      if (reviewBoardOpen) {
+        boardKeyRef.current(key)
         return
       }
-      if (key.sequence && key.sequence.length === 1 && !key.ctrl) {
-        setDraftNote((d) => d ? { ...d, text: d.text + key.sequence } : null)
+      if (askSpan) {
+        const choice = SELECTION_ASK_INTENTS.find((entry) => entry.key === key.sequence)
+        if (choice && onAskAgent) onAskAgent({ ...askSpan, intent: choice.intent })
+        if (choice || key.name === 'escape') setAskSpan(null)
         return
       }
-      return
-    }
-
-    if (filterEditingRef.current) {
-      if (key.name === 'escape') { setFileFilter(''); closeFileFilter(); return }
-      if (key.name === 'return' || key.name === 'tab') { closeFileFilter(); return }
-      if (key.name === 'backspace') { setFileFilter(value => Array.from(value).slice(0, -1).join('')); return }
-      if (key.ctrl && key.name === 'u') { setFileFilter(''); return }
-      if (!key.ctrl && key.sequence && !/[\x00-\x1f\x7f]/.test(key.sequence)) setFileFilter(value => value + key.sequence)
-      return
-    }
-    if (!sourceMenuOpenRef.current && reviewSearchEditingRef.current && reviewActionKeyRef.current(key)) return
-    if (key.sequence === '?') { setHelpOpen(true); return }
-    if (key.sequence === '/' && pane === 2) { openFileFilter(); return }
-    if (pane === 2) {
-      if (key.sequence === 'z') { setWrapDiffLines(value => !value); return }
-      if (key.sequence === 'T') { setDiffTabWidth(value => value === 2 ? 4 : value === 4 ? 8 : 2); return }
-      if (key.sequence === 'S') { setDiffLayoutMode('auto'); return }
-      if (focusSide === 'right' && (key.name === 'h' || key.name === 'left' || key.name === 'l' || key.name === 'right')) {
-        const delta = key.name === 'h' || key.name === 'left' ? -8 : 8
-        setHorizontalOffset(value => Math.max(0, Math.min(maxHorizontalOffsetRef.current, value + delta)))
+      if (key.sequence === 'R' && !draftNote && !filterEditingRef.current) {
+        setReviewBoardOpen(true)
         return
       }
-    }
-
-    // The source menu owns the keyboard while it is open, or its j/k would
-    // also move the file cursor underneath it.
-    if (sourceMenuOpenRef.current) {
-      if (key.name === 'escape' || key.sequence === 't') { closeSourceMenu(); return }
-      // Moved through the ref rather than a state updater: an updater can be
-      // replayed from the base state on a later render, and one that also
-      // writes the ref would then count the same keypress twice.
-      if (key.name === 'down' || key.sequence === 'j') {
-        sourceMenuCursorRef.current = Math.min(sourceMenuCursorRef.current + 1, sourceMenuItems.length - 1)
-        setSourceMenuCursor(sourceMenuCursorRef.current)
+      // While a draft note is open, all keyboard input goes to the note editor.
+      if (draftNote !== null) {
+        if (key.name === 'escape') {
+          setDraftNote(null)
+          return
+        }
+        if ((key.ctrl && key.name === 's') || key.name === 'return') {
+          const trimmed = draftNote.text.trim()
+          setDiffNotes((prev) => {
+            const next = new Map(prev)
+            if (trimmed) next.set(draftNote.rowKey, { filePath: draftNote.filePath, range: draftNote.range, text: trimmed })
+            else next.delete(draftNote.rowKey)
+            return next
+          })
+          setDraftNote(null)
+          return
+        }
+        if (key.name === 'backspace' || key.name === 'delete') {
+          setDraftNote((d) => (d ? { ...d, text: d.text.slice(0, -1) } : null))
+          return
+        }
+        if (key.sequence && key.sequence.length === 1 && !key.ctrl) {
+          setDraftNote((d) => (d ? { ...d, text: d.text + key.sequence } : null))
+          return
+        }
         return
       }
-      if (key.name === 'up' || key.sequence === 'k') {
-        sourceMenuCursorRef.current = Math.max(sourceMenuCursorRef.current - 1, 0)
-        setSourceMenuCursor(sourceMenuCursorRef.current)
+
+      if (filterEditingRef.current) {
+        if (key.name === 'escape') {
+          setFileFilter('')
+          closeFileFilter()
+          return
+        }
+        if (key.name === 'return' || key.name === 'tab') {
+          closeFileFilter()
+          return
+        }
+        if (key.name === 'backspace') {
+          setFileFilter((value) => Array.from(value).slice(0, -1).join(''))
+          return
+        }
+        if (key.ctrl && key.name === 'u') {
+          setFileFilter('')
+          return
+        }
+        if (!key.ctrl && key.sequence && !/[\x00-\x1f\x7f]/.test(key.sequence)) setFileFilter((value) => value + key.sequence)
         return
       }
-      if (key.name === 'return') {
-        const picked = sourceMenuItems[sourceMenuCursorRef.current]
-        // The tree cursor is repositioned onto the first file by the effect
-        // that runs when the new change set loads, so nothing to reset here.
-        if (picked) setSourceSelection(picked.selection)
-        closeSourceMenu()
+      if (!sourceMenuOpenRef.current && reviewSearchEditingRef.current && reviewActionKeyRef.current(key)) return
+      if (key.sequence === '?') {
+        setHelpOpen(true)
         return
       }
-      return
-    }
-
-    if (reviewActionKeyRef.current(key)) return
-    if (key.sequence === 'g' && onWorkspace) { onWorkspace(); return }
-
-    if (key.name === 'escape') {
-      if (pane === 4 && commitRangeAnchorIndex !== null) { setCommitRangeAnchorIndex(null); return }
-      clearMouseCellSelection(); if (fileFilter) { setFileFilter(''); return }; onClose(); return
-    }
-
-    if (key.sequence === 't' && !(embedded && initialSource?.kind === 'commit-range')) {
-      const active = Math.max(0, sourceMenuItems.findIndex((item) => isSameSelection(item.selection, sourceSelection)))
-      sourceMenuCursorRef.current = active
-      setSourceMenuCursor(active)
-      sourceMenuOpenRef.current = true
-      setSourceMenuOpen(true)
-      return
-    }
-
-    if (key.name === 'tab' && key.shift) {
-      setFocusSide(leftPaneMode === 'hidden' ? 'right' : 'left')
-      return
-    }
-
-    if (key.name === 'tab') {
-      setFocusSide('right')
-      return
-    }
-
-    // 1–4 switch left-side sections.
-    if (!embedded && key.sequence >= '1' && key.sequence <= '4') {
-      setPane(parseInt(key.sequence, 10) as PaneId)
-      return
-    }
-
-    if (pane === 2 && fileDiffMode === 'viewer' && focusSide === 'right' && (key.name === 'e' || key.name === 'c' || key.name === 'return')) {
-      const rows = diffLayout === 'split' ? rightDiffViewRef.current?.splitRows : rightDiffViewRef.current?.rows
-      if (rows && (key.name !== 'return' || rows[diffCursorRow]?.contextGap)) {
-        const gap = nearestDiffContextGap(rows, diffCursorRow, contextExpansions, key.name === 'c')
-        if (gap) { setDiffSelectionAnchorRow(null); changeContext(gap, key.name === 'c') }
+      if (key.sequence === '/' && pane === 2) {
+        openFileFilter()
+        return
       }
-      return
-    }
-
-    if ((key.sequence === '{' || key.sequence === '}') && pane === 2 && fileDiffMode === 'viewer' && focusSide === 'right') {
-      const rows = diffLayout === 'split' ? rightDiffViewRef.current?.splitRows : rightDiffViewRef.current?.rows
-      const nextIndex = rows ? nextHunkRowIndex(rows, diffCursorRow, key.sequence === '}' ? 1 : -1, showHunkHeaders) : null
-      if (nextIndex != null) {
-        setDiffSelectionAnchorRow(null)
-        setDiffCursorRow(nextIndex)
-        diffScrollRef.current?.scrollTo(geometryRef.current.row(nextIndex)?.top ?? nextIndex)
+      if (pane === 2) {
+        if (key.sequence === 'z') {
+          setWrapDiffLines((value) => !value)
+          return
+        }
+        if (key.sequence === 'T') {
+          setDiffTabWidth((value) => (value === 2 ? 4 : value === 4 ? 8 : 2))
+          return
+        }
+        if (key.sequence === 'S') {
+          setDiffLayoutMode('auto')
+          return
+        }
+        if (focusSide === 'right' && (key.name === 'h' || key.name === 'left' || key.name === 'l' || key.name === 'right')) {
+          const delta = key.name === 'h' || key.name === 'left' ? -8 : 8
+          setHorizontalOffset((value) => Math.max(0, Math.min(maxHorizontalOffsetRef.current, value + delta)))
+          return
+        }
       }
-      return
-    }
 
-    if (key.sequence === '[' || key.sequence === ']') {
-      if (leftPaneMode === 'hidden') setLeftPaneMode('normal')
-      const nextWidth = clampLeftPaneWidth(leftPaneWidth + (key.sequence === ']' ? LEFT_PANE_RESIZE_STEP : -LEFT_PANE_RESIZE_STEP))
-      setLeftPaneWidth(nextWidth)
-      setLeftPaneMode(nextWidth >= maxLeftW - 1 ? 'expanded' : 'normal')
-      return
-    }
+      // The source menu owns the keyboard while it is open, or its j/k would
+      // also move the file cursor underneath it.
+      if (sourceMenuOpenRef.current) {
+        if (key.name === 'escape' || key.sequence === 't') {
+          closeSourceMenu()
+          return
+        }
+        // Moved through the ref rather than a state updater: an updater can be
+        // replayed from the base state on a later render, and one that also
+        // writes the ref would then count the same keypress twice.
+        if (key.name === 'down' || key.sequence === 'j') {
+          sourceMenuCursorRef.current = Math.min(sourceMenuCursorRef.current + 1, sourceMenuItems.length - 1)
+          setSourceMenuCursor(sourceMenuCursorRef.current)
+          return
+        }
+        if (key.name === 'up' || key.sequence === 'k') {
+          sourceMenuCursorRef.current = Math.max(sourceMenuCursorRef.current - 1, 0)
+          setSourceMenuCursor(sourceMenuCursorRef.current)
+          return
+        }
+        if (key.name === 'return') {
+          const picked = sourceMenuItems[sourceMenuCursorRef.current]
+          // The tree cursor is repositioned onto the first file by the effect
+          // that runs when the new change set loads, so nothing to reset here.
+          if (picked) setSourceSelection(picked.selection)
+          closeSourceMenu()
+          return
+        }
+        return
+      }
 
-    if (key.sequence === 'w') {
-      if (leftPaneMode === 'hidden') setLeftPaneMode('normal')
-      setPresetLeftPaneWidth(leftPaneMode === 'expanded' ? 'normal' : 'expanded')
-      return
-    }
+      if (reviewActionKeyRef.current(key)) return
+      if (key.sequence === 'g' && onWorkspace) {
+        onWorkspace()
+        return
+      }
 
-    if (key.sequence === '-') {
-      if (leftPaneMode === 'hidden') {
-        setLeftPaneMode('normal')
-        setFocusSide('left')
-      } else {
-        setLeftPaneMode('hidden')
+      if (key.name === 'escape') {
+        if (pane === 4 && commitRangeAnchorIndex !== null) {
+          setCommitRangeAnchorIndex(null)
+          return
+        }
+        clearMouseCellSelection()
+        if (fileFilter) {
+          setFileFilter('')
+          return
+        }
+        onClose()
+        return
+      }
+
+      if (key.sequence === 't' && !(embedded && initialSource?.kind === 'commit-range')) {
+        const active = Math.max(
+          0,
+          sourceMenuItems.findIndex((item) => isSameSelection(item.selection, sourceSelection)),
+        )
+        sourceMenuCursorRef.current = active
+        setSourceMenuCursor(active)
+        sourceMenuOpenRef.current = true
+        setSourceMenuOpen(true)
+        return
+      }
+
+      if (key.name === 'tab' && key.shift) {
+        setFocusSide(leftPaneMode === 'hidden' ? 'right' : 'left')
+        return
+      }
+
+      if (key.name === 'tab') {
         setFocusSide('right')
+        return
       }
-      return
-    }
 
-    if (key.name === 'j' || key.name === 'down') {
-      clearMouseCellSelection()
-      const step = velocityScrollStep(scrollVelocityRef.current, 1, key, Math.max(1, Math.min(8, Math.floor((height - 6) / 3))))
-      if (focusSide === 'left' && pane === 2) navigateTreeCursor((i) => Math.min(i + step, visibleNodes.length - 1))
-      else if (focusSide === 'left' && pane === 3 && data) setBranchIndex((i) => Math.min(i + step, data.branches.length - 1))
-      else if (focusSide === 'left' && pane === 4 && data) {
-        if (key.shift && commitRangeAnchorIndex === null) setCommitRangeAnchorIndex(commitIndex)
-        setCommitIndex((i) => Math.min(i + step, data.commits.length - 1))
+      // 1–4 switch left-side sections.
+      if (!embedded && key.sequence >= '1' && key.sequence <= '4') {
+        setPane(parseInt(key.sequence, 10) as PaneId)
+        return
       }
-      else {
-        const rdv = rightDiffViewRef.current
-        const totalRows = pane === 2 && fileDiffMode === 'viewer'
-          ? (diffLayout === 'split' ? (rdv?.splitRows.length ?? 0) : (rdv?.rows.length ?? 0))
-          : 0
-        if (totalRows > 0) {
-          const currentIndex = clampNumber(diffCursorRow, 0, totalRows - 1)
-          const nextIndex = clampNumber(currentIndex + step, 0, totalRows - 1)
-          if (key.shift && pane === 2 && fileDiffMode === 'viewer' && focusSide === 'right') {
-            setDiffSelectionAnchorRow((anchor) => anchor ?? currentIndex)
-          } else {
+
+      if (pane === 2 && fileDiffMode === 'viewer' && focusSide === 'right' && (key.name === 'e' || key.name === 'c' || key.name === 'return')) {
+        const rows = diffLayout === 'split' ? rightDiffViewRef.current?.splitRows : rightDiffViewRef.current?.rows
+        if (rows && (key.name !== 'return' || rows[diffCursorRow]?.contextGap)) {
+          const gap = nearestDiffContextGap(rows, diffCursorRow, contextExpansions, key.name === 'c')
+          if (gap) {
             setDiffSelectionAnchorRow(null)
+            changeContext(gap, key.name === 'c')
           }
-          setDiffCursorRow(nextIndex)
-          revealDiffRow(nextIndex)
-        } else diffScrollRef.current?.scrollBy(step)
+        }
+        return
       }
-      return
-    }
-    if (key.name === 'k' || key.name === 'up') {
-      clearMouseCellSelection()
-      const step = velocityScrollStep(scrollVelocityRef.current, -1, key, Math.max(1, Math.min(8, Math.floor((height - 6) / 3))))
-      if (focusSide === 'left' && pane === 2) navigateTreeCursor((i) => Math.max(i - step, 0))
-      else if (focusSide === 'left' && pane === 3 && data) setBranchIndex((i) => Math.max(i - step, 0))
-      else if (focusSide === 'left' && pane === 4 && data) {
-        if (key.shift && commitRangeAnchorIndex === null) setCommitRangeAnchorIndex(commitIndex)
-        setCommitIndex((i) => Math.max(i - step, 0))
-      }
-      else {
-        const rdv = rightDiffViewRef.current
-        const totalRows = pane === 2 && fileDiffMode === 'viewer'
-          ? (diffLayout === 'split' ? (rdv?.splitRows.length ?? 0) : (rdv?.rows.length ?? 0))
-          : 0
-        if (totalRows > 0) {
-          const currentIndex = clampNumber(diffCursorRow, 0, totalRows - 1)
-          const nextIndex = clampNumber(currentIndex - step, 0, totalRows - 1)
-          if (key.shift && pane === 2 && fileDiffMode === 'viewer' && focusSide === 'right') {
-            setDiffSelectionAnchorRow((anchor) => anchor ?? currentIndex)
-          } else {
-            setDiffSelectionAnchorRow(null)
-          }
-          setDiffCursorRow(nextIndex)
-          revealDiffRow(nextIndex)
-        } else {
-          setDiffCursorRow(0)
+
+      if ((key.sequence === '{' || key.sequence === '}') && pane === 2 && fileDiffMode === 'viewer' && focusSide === 'right') {
+        const rows = diffLayout === 'split' ? rightDiffViewRef.current?.splitRows : rightDiffViewRef.current?.rows
+        const nextIndex = rows ? nextHunkRowIndex(rows, diffCursorRow, key.sequence === '}' ? 1 : -1, showHunkHeaders) : null
+        if (nextIndex != null) {
           setDiffSelectionAnchorRow(null)
+          setDiffCursorRow(nextIndex)
+          diffScrollRef.current?.scrollTo(geometryRef.current.row(nextIndex)?.top ?? nextIndex)
         }
-        if (totalRows === 0) diffScrollRef.current?.scrollBy(-step)
+        return
       }
-      return
-    }
 
-    // Enter / space: toggle dir expansion
-    if ((key.name === 'return' || key.sequence === ' ') && pane === 2 && focusSide === 'left') {
-      const node = visibleNodes[treeCursor]
-      if (node?.kind === 'dir') {
-        setExpandedDirs((prev) => {
-          const next = new Set(prev)
-          if (next.has(node.path)) {
-            for (const p of node.chainPaths) next.delete(p)
+      if (key.sequence === '[' || key.sequence === ']') {
+        if (leftPaneMode === 'hidden') setLeftPaneMode('normal')
+        const nextWidth = clampLeftPaneWidth(leftPaneWidth + (key.sequence === ']' ? LEFT_PANE_RESIZE_STEP : -LEFT_PANE_RESIZE_STEP))
+        setLeftPaneWidth(nextWidth)
+        setLeftPaneMode(nextWidth >= maxLeftW - 1 ? 'expanded' : 'normal')
+        return
+      }
+
+      if (key.sequence === 'w') {
+        if (leftPaneMode === 'hidden') setLeftPaneMode('normal')
+        setPresetLeftPaneWidth(leftPaneMode === 'expanded' ? 'normal' : 'expanded')
+        return
+      }
+
+      if (key.sequence === '-') {
+        if (leftPaneMode === 'hidden') {
+          setLeftPaneMode('normal')
+          setFocusSide('left')
+        } else {
+          setLeftPaneMode('hidden')
+          setFocusSide('right')
+        }
+        return
+      }
+
+      if (key.name === 'j' || key.name === 'down') {
+        clearMouseCellSelection()
+        const step = velocityScrollStep(scrollVelocityRef.current, 1, key, Math.max(1, Math.min(8, Math.floor((height - 6) / 3))))
+        if (focusSide === 'left' && pane === 2) navigateTreeCursor((i) => Math.min(i + step, visibleNodes.length - 1))
+        else if (focusSide === 'left' && pane === 3 && data) setBranchIndex((i) => Math.min(i + step, data.branches.length - 1))
+        else if (focusSide === 'left' && pane === 4 && data) {
+          if (key.shift && commitRangeAnchorIndex === null) setCommitRangeAnchorIndex(commitIndex)
+          setCommitIndex((i) => Math.min(i + step, data.commits.length - 1))
+        } else {
+          const rdv = rightDiffViewRef.current
+          const totalRows = pane === 2 && fileDiffMode === 'viewer' ? (diffLayout === 'split' ? (rdv?.splitRows.length ?? 0) : (rdv?.rows.length ?? 0)) : 0
+          if (totalRows > 0) {
+            const currentIndex = clampNumber(diffCursorRow, 0, totalRows - 1)
+            const nextIndex = clampNumber(currentIndex + step, 0, totalRows - 1)
+            if (key.shift && pane === 2 && fileDiffMode === 'viewer' && focusSide === 'right') {
+              setDiffSelectionAnchorRow((anchor) => anchor ?? currentIndex)
+            } else {
+              setDiffSelectionAnchorRow(null)
+            }
+            setDiffCursorRow(nextIndex)
+            revealDiffRow(nextIndex)
+          } else diffScrollRef.current?.scrollBy(step)
+        }
+        return
+      }
+      if (key.name === 'k' || key.name === 'up') {
+        clearMouseCellSelection()
+        const step = velocityScrollStep(scrollVelocityRef.current, -1, key, Math.max(1, Math.min(8, Math.floor((height - 6) / 3))))
+        if (focusSide === 'left' && pane === 2) navigateTreeCursor((i) => Math.max(i - step, 0))
+        else if (focusSide === 'left' && pane === 3 && data) setBranchIndex((i) => Math.max(i - step, 0))
+        else if (focusSide === 'left' && pane === 4 && data) {
+          if (key.shift && commitRangeAnchorIndex === null) setCommitRangeAnchorIndex(commitIndex)
+          setCommitIndex((i) => Math.max(i - step, 0))
+        } else {
+          const rdv = rightDiffViewRef.current
+          const totalRows = pane === 2 && fileDiffMode === 'viewer' ? (diffLayout === 'split' ? (rdv?.splitRows.length ?? 0) : (rdv?.rows.length ?? 0)) : 0
+          if (totalRows > 0) {
+            const currentIndex = clampNumber(diffCursorRow, 0, totalRows - 1)
+            const nextIndex = clampNumber(currentIndex - step, 0, totalRows - 1)
+            if (key.shift && pane === 2 && fileDiffMode === 'viewer' && focusSide === 'right') {
+              setDiffSelectionAnchorRow((anchor) => anchor ?? currentIndex)
+            } else {
+              setDiffSelectionAnchorRow(null)
+            }
+            setDiffCursorRow(nextIndex)
+            revealDiffRow(nextIndex)
           } else {
-            for (const p of node.chainPaths) next.add(p)
+            setDiffCursorRow(0)
+            setDiffSelectionAnchorRow(null)
           }
-          return next
-        })
+          if (totalRows === 0) diffScrollRef.current?.scrollBy(-step)
+        }
+        return
       }
-      if (node?.kind === 'file') navigateTreeCursor(treeCursor)
-      return
-    }
 
-    // h / left: collapse expanded dir, or jump to parent dir
-    if ((key.name === 'h' || key.name === 'left') && pane === 2 && focusSide === 'left') {
-      const node = visibleNodes[treeCursor]
-      if (!node) return
-      if (node.kind === 'dir' && expandedDirs.has(node.path)) {
-        setExpandedDirs((prev) => {
-          const next = new Set(prev)
-          for (const p of node.chainPaths) next.delete(p)
-          return next
-        })
-      } else if (node.depth > 0) {
-        for (let i = treeCursor - 1; i >= 0; i--) {
-          const candidate = visibleNodes[i]
-          if (candidate?.kind === 'dir' && candidate.depth === node.depth - 1) {
-            navigateTreeCursor(i)
-            break
+      // Enter / space: toggle dir expansion
+      if ((key.name === 'return' || key.sequence === ' ') && pane === 2 && focusSide === 'left') {
+        const node = visibleNodes[treeCursor]
+        if (node?.kind === 'dir') {
+          setExpandedDirs((prev) => {
+            const next = new Set(prev)
+            if (next.has(node.path)) {
+              for (const p of node.chainPaths) next.delete(p)
+            } else {
+              for (const p of node.chainPaths) next.add(p)
+            }
+            return next
+          })
+        }
+        if (node?.kind === 'file') navigateTreeCursor(treeCursor)
+        return
+      }
+
+      // h / left: collapse expanded dir, or jump to parent dir
+      if ((key.name === 'h' || key.name === 'left') && pane === 2 && focusSide === 'left') {
+        const node = visibleNodes[treeCursor]
+        if (!node) return
+        if (node.kind === 'dir' && expandedDirs.has(node.path)) {
+          setExpandedDirs((prev) => {
+            const next = new Set(prev)
+            for (const p of node.chainPaths) next.delete(p)
+            return next
+          })
+        } else if (node.depth > 0) {
+          for (let i = treeCursor - 1; i >= 0; i--) {
+            const candidate = visibleNodes[i]
+            if (candidate?.kind === 'dir' && candidate.depth === node.depth - 1) {
+              navigateTreeCursor(i)
+              break
+            }
           }
         }
+        return
       }
-      return
-    }
 
-    // l / right: expand collapsed dir, or enter first child
-    if ((key.name === 'l' || key.name === 'right') && pane === 2 && focusSide === 'left') {
-      const node = visibleNodes[treeCursor]
-      if (!node) return
-      if (node.kind === 'dir' && !expandedDirs.has(node.path)) {
-        setExpandedDirs((prev) => {
-          const next = new Set(prev)
-          for (const p of node.chainPaths) next.add(p)
-          return next
+      // l / right: expand collapsed dir, or enter first child
+      if ((key.name === 'l' || key.name === 'right') && pane === 2 && focusSide === 'left') {
+        const node = visibleNodes[treeCursor]
+        if (!node) return
+        if (node.kind === 'dir' && !expandedDirs.has(node.path)) {
+          setExpandedDirs((prev) => {
+            const next = new Set(prev)
+            for (const p of node.chainPaths) next.add(p)
+            return next
+          })
+        } else if (visibleNodes[treeCursor + 1]) {
+          navigateTreeCursor(treeCursor + 1)
+        }
+        return
+      }
+
+      if (key.name === 'd') {
+        diffScrollRef.current?.scrollBy(10)
+        return
+      }
+      if (key.name === 'u') {
+        diffScrollRef.current?.scrollBy(-10)
+        return
+      }
+      if (key.name === 'r') {
+        void refreshGitData()
+        void listGitTurnsForMenu(repoCwd, sessionId)
+          .then((next) => {
+            setTurns(next.turns)
+            setTurnsScoped(next.scoped)
+          })
+          .catch(() => {})
+        return
+      }
+      if (key.sequence === 'W') {
+        setWatching((value) => !value)
+        return
+      }
+      if (pane === 4 && focusSide === 'left' && key.sequence === 'v') {
+        setCommitRangeAnchorIndex((anchor) => (anchor === null ? commitIndex : null))
+        return
+      }
+      if (pane === 4 && focusSide === 'left' && key.name === 'return' && data) {
+        const anchor = commitRangeAnchorIndex ?? commitIndex
+        const newer = data.commitGraph[Math.min(anchor, commitIndex)]
+        const older = data.commitGraph[Math.max(anchor, commitIndex)]
+        if (newer && older) {
+          setSourceSelection({ kind: 'commit-range', base: older.parents[0] ?? EMPTY_TREE_SHA, head: newer.sha })
+          setPane(2)
+          setFocusSide('left')
+          setFileDiffMode('viewer')
+          setCommitRangeAnchorIndex(null)
+        }
+        return
+      }
+      if (key.name === 'v' && pane === 2) {
+        setFileDiffMode((mode) => (mode === 'text' ? 'viewer' : 'text'))
+        setDiffSelectionAnchorRow(null)
+        return
+      }
+      if (key.sequence === 's' && pane === 2 && fileDiffMode === 'viewer') {
+        setDiffLayoutMode(diffLayout === 'stack' ? 'split' : 'stack')
+        setDiffSelectionAnchorRow(null)
+        return
+      }
+      if (key.sequence === 'n' && pane === 2 && fileDiffMode === 'viewer') {
+        setShowLineNumbers((v) => !v)
+        setDiffSelectionAnchorRow(null)
+        return
+      }
+      if (key.sequence === 'm' && pane === 2 && fileDiffMode === 'viewer') {
+        setShowHunkHeaders((v) => !v)
+        setDiffSelectionAnchorRow(null)
+        return
+      }
+      // a = add/edit note on current diff cursor range
+      if (key.sequence === 'a' && pane === 2 && fileDiffMode === 'viewer' && focusSide === 'right') {
+        const rdv = rightDiffViewRef.current
+        const fp = selectedFilePathRef.current
+        const isSplit = diffLayout === 'split'
+        const rows = isSplit ? rdv?.splitRows : rdv?.rows
+        if (!rows || rows.length === 0) return
+        const currentIndex = clampNumber(diffCursorRow, 0, rows.length - 1)
+        const span = diffSelectionSpanFromRowRange(fp, rows, diffSelectionAnchorRow ?? currentIndex, currentIndex)
+        if (!span) return
+        setDraftNote({
+          filePath: span.filePath,
+          rowKey: span.key,
+          range: span.selection,
+          lineLabel: span.label,
+          text: diffNotes.get(span.key)?.author === 'agent' ? '' : (diffNotes.get(span.key)?.text ?? ''),
         })
-      } else if (visibleNodes[treeCursor + 1]) {
-        navigateTreeCursor(treeCursor + 1)
+        return
       }
-      return
-    }
-
-    if (key.name === 'd') { diffScrollRef.current?.scrollBy(10); return }
-    if (key.name === 'u') { diffScrollRef.current?.scrollBy(-10); return }
-    if (key.name === 'r') {
-      void refreshGitData()
-      void listGitTurnsForMenu(repoCwd, sessionId)
-        .then((next) => { setTurns(next.turns); setTurnsScoped(next.scoped) })
-        .catch(() => {})
-      return
-    }
-    if (key.sequence === 'W') { setWatching((value) => !value); return }
-    if (pane === 4 && focusSide === 'left' && key.sequence === 'v') {
-      setCommitRangeAnchorIndex((anchor) => anchor === null ? commitIndex : null)
-      return
-    }
-    if (pane === 4 && focusSide === 'left' && key.name === 'return' && data) {
-      const anchor = commitRangeAnchorIndex ?? commitIndex
-      const newer = data.commitGraph[Math.min(anchor, commitIndex)]
-      const older = data.commitGraph[Math.max(anchor, commitIndex)]
-      if (newer && older) {
-        setSourceSelection({ kind: 'commit-range', base: older.parents[0] ?? EMPTY_TREE_SHA, head: newer.sha })
-        setPane(2)
-        setFocusSide('left')
-        setFileDiffMode('viewer')
-        setCommitRangeAnchorIndex(null)
+      // x = delete note on current diff cursor range
+      if (key.sequence === 'x' && pane === 2 && fileDiffMode === 'viewer' && focusSide === 'right') {
+        const rdv = rightDiffViewRef.current
+        const fp = selectedFilePathRef.current
+        const isSplit = diffLayout === 'split'
+        const rows = isSplit ? rdv?.splitRows : rdv?.rows
+        if (!rows || rows.length === 0) return
+        const currentIndex = clampNumber(diffCursorRow, 0, rows.length - 1)
+        const span = diffSelectionSpanFromRowRange(fp, rows, diffSelectionAnchorRow ?? currentIndex, currentIndex)
+        if (span && diffNotes.has(span.key)) {
+          setDiffNotes((prev) => {
+            const n = new Map(prev)
+            n.delete(span.key)
+            return n
+          })
+        }
+        return
       }
-      return
-    }
-    if (key.name === 'v' && pane === 2) {
-      setFileDiffMode((mode) => (mode === 'text' ? 'viewer' : 'text'))
-      setDiffSelectionAnchorRow(null)
-      return
-    }
-    if (key.sequence === 's' && pane === 2 && fileDiffMode === 'viewer') {
-      setDiffLayoutMode(diffLayout === 'stack' ? 'split' : 'stack')
-      setDiffSelectionAnchorRow(null)
-      return
-    }
-    if (key.sequence === 'n' && pane === 2 && fileDiffMode === 'viewer') {
-      setShowLineNumbers((v) => !v)
-      setDiffSelectionAnchorRow(null)
-      return
-    }
-    if (key.sequence === 'm' && pane === 2 && fileDiffMode === 'viewer') {
-      setShowHunkHeaders((v) => !v)
-      setDiffSelectionAnchorRow(null)
-      return
-    }
-    // a = add/edit note on current diff cursor range
-    if (key.sequence === 'a' && pane === 2 && fileDiffMode === 'viewer' && focusSide === 'right') {
-      const rdv = rightDiffViewRef.current
-      const fp = selectedFilePathRef.current
-      const isSplit = diffLayout === 'split'
-      const rows = isSplit ? rdv?.splitRows : rdv?.rows
-      if (!rows || rows.length === 0) return
-      const currentIndex = clampNumber(diffCursorRow, 0, rows.length - 1)
-      const span = diffSelectionSpanFromRowRange(fp, rows, diffSelectionAnchorRow ?? currentIndex, currentIndex)
-      if (!span) return
-      setDraftNote({
-        filePath: span.filePath,
-        rowKey: span.key,
-        range: span.selection,
-        lineLabel: span.label,
-        text: diffNotes.get(span.key)?.author === 'agent' ? '' : diffNotes.get(span.key)?.text ?? '',
-      })
-      return
-    }
-    // x = delete note on current diff cursor range
-    if (key.sequence === 'x' && pane === 2 && fileDiffMode === 'viewer' && focusSide === 'right') {
-      const rdv = rightDiffViewRef.current
-      const fp = selectedFilePathRef.current
-      const isSplit = diffLayout === 'split'
-      const rows = isSplit ? rdv?.splitRows : rdv?.rows
-      if (!rows || rows.length === 0) return
-      const currentIndex = clampNumber(diffCursorRow, 0, rows.length - 1)
-      const span = diffSelectionSpanFromRowRange(fp, rows, diffSelectionAnchorRow ?? currentIndex, currentIndex)
-      if (span && diffNotes.has(span.key)) {
-        setDiffNotes((prev) => { const n = new Map(prev); n.delete(span.key); return n })
+      if (key.ctrl && key.name === 'a' && pane === 2 && fileDiffMode === 'viewer' && focusSide === 'right' && onAskAgent) {
+        const isSplit = diffLayout === 'split'
+        const rows = isSplit ? rightDiffViewRef.current?.splitRows : rightDiffViewRef.current?.rows
+        if (!rows || rows.length === 0) return
+        const currentIndex = clampNumber(diffCursorRow, 0, rows.length - 1)
+        const span = diffSelectionSpanFromRowRange(selectedFilePathRef.current, rows, diffSelectionAnchorRow ?? currentIndex, currentIndex)
+        if (!span) return
+        setAskSpan({
+          filePath: span.filePath,
+          startLine: Math.min(span.selection.start, span.selection.end),
+          endLine: Math.max(span.selection.start, span.selection.end),
+          code: diffSpanText(rows, span.startIndex, span.endIndex),
+          isDiff: true,
+          origin: `${sourceLabel} ${span.label}`,
+        })
+        return
       }
-      return
-    }
-    if (key.ctrl && key.name === 'a' && pane === 2 && fileDiffMode === 'viewer' && focusSide === 'right' && onAskAgent) {
-      const isSplit = diffLayout === 'split'
-      const rows = isSplit ? rightDiffViewRef.current?.splitRows : rightDiffViewRef.current?.rows
-      if (!rows || rows.length === 0) return
-      const currentIndex = clampNumber(diffCursorRow, 0, rows.length - 1)
-      const span = diffSelectionSpanFromRowRange(selectedFilePathRef.current, rows, diffSelectionAnchorRow ?? currentIndex, currentIndex)
-      if (!span) return
-      setAskSpan({
-        filePath: span.filePath,
-        startLine: Math.min(span.selection.start, span.selection.end),
-        endLine: Math.max(span.selection.start, span.selection.end),
-        code: diffSpanText(rows, span.startIndex, span.endIndex),
-        isDiff: true,
-        origin: `${sourceLabel} ${span.label}`,
-      })
-      return
-    }
-    if (key.sequence === 'A' && pane === 2 && fileDiffMode === 'viewer' && focusSide === 'right' && onSendDiffNoteToComposer) {
-      const rdv = rightDiffViewRef.current
-      const fp = selectedFilePathRef.current
-      const isSplit = diffLayout === 'split'
-      const rows = isSplit ? rdv?.splitRows : rdv?.rows
-      if (!rows || rows.length === 0) return
-      const currentIndex = clampNumber(diffCursorRow, 0, rows.length - 1)
-      const span = diffSelectionSpanFromRowRange(fp, rows, diffSelectionAnchorRow ?? currentIndex, currentIndex)
-      if (!span) return
-      const note = diffNotes.get(span.key)
-      if (!note) return
-      onSendDiffNoteToComposer(buildDiffCommentComposerPrompt({
-        filePath: note.filePath,
-        range: note.range,
-        comment: note.text,
-        context: reviewFileContext(rightDiffViewRef.current?.rows ?? [], note.filePath),
-        source: `Git popover ${span.label}`,
-      }))
-      return
-    }
-  }, [helpOpen, askSpan, onAskAgent, sourceLabel, reviewBoardOpen, setDiffNotes, commitIndex, commitRangeAnchorIndex, data, diffCursorRow, diffLayout, diffNotes, diffSelectionAnchorRow, draftNote, expandedDirs, fileDiffMode, focusSide,
-      height, embedded, initialSource?.kind, leftPaneMode, onClose, onWorkspace, onSendDiffNoteToComposer, pane, repoCwd, rightContent, showHunkHeaders, treeCursor, visibleNodes, sourceKey, diffSource, refreshGitData, sessionId, sourceMenuItems, sourceSelection, setDiffNotes, contextExpansions, changeContext, fileFilter, openFileFilter, closeFileFilter])
+      if (key.sequence === 'A' && pane === 2 && fileDiffMode === 'viewer' && focusSide === 'right' && onSendDiffNoteToComposer) {
+        const rdv = rightDiffViewRef.current
+        const fp = selectedFilePathRef.current
+        const isSplit = diffLayout === 'split'
+        const rows = isSplit ? rdv?.splitRows : rdv?.rows
+        if (!rows || rows.length === 0) return
+        const currentIndex = clampNumber(diffCursorRow, 0, rows.length - 1)
+        const span = diffSelectionSpanFromRowRange(fp, rows, diffSelectionAnchorRow ?? currentIndex, currentIndex)
+        if (!span) return
+        const note = diffNotes.get(span.key)
+        if (!note) return
+        onSendDiffNoteToComposer(
+          buildDiffCommentComposerPrompt({
+            filePath: note.filePath,
+            range: note.range,
+            comment: note.text,
+            context: reviewFileContext(rightDiffViewRef.current?.rows ?? [], note.filePath),
+            source: `Git popover ${span.label}`,
+          }),
+        )
+        return
+      }
+    },
+    [
+      helpOpen,
+      askSpan,
+      onAskAgent,
+      sourceLabel,
+      reviewBoardOpen,
+      setDiffNotes,
+      commitIndex,
+      commitRangeAnchorIndex,
+      data,
+      diffCursorRow,
+      diffLayout,
+      diffNotes,
+      diffSelectionAnchorRow,
+      draftNote,
+      expandedDirs,
+      fileDiffMode,
+      focusSide,
+      height,
+      embedded,
+      initialSource?.kind,
+      leftPaneMode,
+      onClose,
+      onWorkspace,
+      onSendDiffNoteToComposer,
+      pane,
+      repoCwd,
+      rightContent,
+      showHunkHeaders,
+      treeCursor,
+      visibleNodes,
+      sourceKey,
+      diffSource,
+      refreshGitData,
+      sessionId,
+      sourceMenuItems,
+      sourceSelection,
+      setDiffNotes,
+      contextExpansions,
+      changeContext,
+      fileFilter,
+      openFileFilter,
+      closeFileFilter,
+    ],
+  )
 
   // Register key handler with parent
   useEffect(() => {
@@ -1350,36 +1622,40 @@ export function GitReviewPopover({ embedded = false, initialSource, initialFileP
   // fake keybinding.
 
   function statusColor(x: string, y: string): string {
-    if (x === '?' && y === '?') return theme.red  // untracked
+    if (x === '?' && y === '?') return theme.red // untracked
     // Ahead of the staged check: an unmerged path has a letter in the staged
     // column and would otherwise read as finished work.
     if (isConflictEntry(x, y)) return theme.red
-    if (x.trim()) return theme.green              // staged change
-    if (y === 'M') return theme.amber             // unstaged modified
-    if (y === 'D') return theme.red               // deleted
+    if (x.trim()) return theme.green // staged change
+    if (y === 'M') return theme.amber // unstaged modified
+    if (y === 'D') return theme.red // deleted
     return theme.muted
   }
 
-  const baseDiffView = useMemo(
-    () => {
-      return pane === 2
-        ? buildPierreDiffView(rightContent, contentKey, null, pierreAppearance, false, true)
-        : null
-    },
-    [contentKey, pane, pierreAppearance, rightContent],
-  )
-  const contextDiffView = useMemo(() => baseDiffView ? applyDiffContext(baseDiffView, contextExpansions) : null,
-    [baseDiffView, contextExpansions])
+  const baseDiffView = useMemo(() => {
+    return pane === 2 ? buildPierreDiffView(rightContent, contentKey, null, pierreAppearance, false, true) : null
+  }, [contentKey, pane, pierreAppearance, rightContent])
+  const contextDiffView = useMemo(() => (baseDiffView ? applyDiffContext(baseDiffView, contextExpansions) : null), [baseDiffView, contextExpansions])
   const rightDiffView = useMemo(() => {
     if (!contextDiffView || !normalizedFilter) return contextDiffView
     const empty: TuiPierreDiffRow = { key: 'empty-filter', tone: 'meta', text: 'No files match this filter. / to edit, Esc to clear.' }
-    const shown = <T extends { filePath?: string }>(rows: T[]) => { const kept = rows.filter(row => row.filePath && fileMatches(row.filePath)); return kept.length ? kept : [empty as unknown as T] }
-    return diffViewOf(contextDiffView, () => shown(contextDiffView.rows), () => shown(contextDiffView.splitRows))
+    const shown = <T extends { filePath?: string }>(rows: T[]) => {
+      const kept = rows.filter((row) => row.filePath && fileMatches(row.filePath))
+      return kept.length ? kept : [empty as unknown as T]
+    }
+    return diffViewOf(
+      contextDiffView,
+      () => shown(contextDiffView.rows),
+      () => shown(contextDiffView.splitRows),
+    )
   }, [contextDiffView, normalizedFilter, fileMatches])
   const diffLines = useMemo(() => {
     if (pane === 2 && fileDiffMode === 'viewer' && rightDiffView && rightContent !== 'Loading…') return []
     if (pane !== 2 || !normalizedFilter) return rightContent.split('\n')
-    const patch = [...(baseDiffView?.patches ?? [])].filter(([path]) => fileMatches(path)).map(([, text]) => text).join('\n')
+    const patch = [...(baseDiffView?.patches ?? [])]
+      .filter(([path]) => fileMatches(path))
+      .map(([, text]) => text)
+      .join('\n')
     return (patch || 'No files match this filter. / to edit, Esc to clear.').split('\n')
   }, [baseDiffView, normalizedFilter, pane, rightContent, fileDiffMode, rightDiffView, fileMatches])
   const plainDiffRows = useMemo(() => {
@@ -1399,16 +1675,21 @@ export function GitReviewPopover({ embedded = false, initialSource, initialFileP
     const previous = previousContextView.current
     if (previous?.scope === rightContent && previous.rows !== rows) {
       const byKey = new Map<string, number>()
-      rows.forEach((row, index) => { for (const key of diffRowKeys(row)) if (!byKey.has(key)) byKey.set(key, index) })
+      rows.forEach((row, index) => {
+        for (const key of diffRowKeys(row)) if (!byKey.has(key)) byKey.set(key, index)
+      })
       const remap = (index: number) => {
         const oldRow = previous.rows[index]
         if (!oldRow) return index
-        for (const key of diffRowKeys(oldRow)) { const next = byKey.get(key); if (next !== undefined) return next }
+        for (const key of diffRowKeys(oldRow)) {
+          const next = byKey.get(key)
+          if (next !== undefined) return next
+        }
         const owner = oldRow.expandedGapId ? byKey.get(`gap:${oldRow.expandedGapId}`) : undefined
         return owner ?? Math.min(index, Math.max(0, rows.length - 1))
       }
       setDiffCursorRow(remap)
-      setDiffSelectionAnchorRow(index => index === null ? null : remap(index))
+      setDiffSelectionAnchorRow((index) => (index === null ? null : remap(index)))
     }
     previousContextView.current = { scope: rightContent, layout: diffLayout, rows }
   }, [diffLayout, rightContent, rightDiffView])
@@ -1426,33 +1707,33 @@ export function GitReviewPopover({ embedded = false, initialSource, initialFileP
   }, [review.navigation, draftNote, navigateReview])
   useEffect(() => {
     if (!reviewTarget || fileFilter || draftNote) return
-    const hunk = review.state.document.hunks.find(item => item.id === reviewTarget.hunkId)
+    const hunk = review.state.document.hunks.find((item) => item.id === reviewTarget.hunkId)
     const range = reviewTarget.range
     let seen = -1
-    const index = activeDiffRows.findIndex(row => {
+    const index = activeDiffRows.findIndex((row) => {
       if (row.filePath !== reviewTarget.filePath) return false
       if (hunk && row.tone === 'hunk') return ++seen === hunk.index
       if (hunk) return false
       if (!range) return row.tone === 'file'
-      const line = range.side === 'deletions' ? (row as TuiPierreDiffRow).oldLine ?? (row as TuiPierreSplitRow).left?.lineNum : (row as TuiPierreDiffRow).newLine ?? (row as TuiPierreSplitRow).right?.lineNum
+      const line =
+        range.side === 'deletions'
+          ? ((row as TuiPierreDiffRow).oldLine ?? (row as TuiPierreSplitRow).left?.lineNum)
+          : ((row as TuiPierreDiffRow).newLine ?? (row as TuiPierreSplitRow).right?.lineNum)
       return line === range.start
     })
     if (index < 0) return
-    setDiffCursorRow(index); setDiffSelectionAnchorRow(null); revealDiffRow(index); setReviewTarget(null)
+    setDiffCursorRow(index)
+    setDiffSelectionAnchorRow(null)
+    revealDiffRow(index)
+    setReviewTarget(null)
     const nav = review.navigation
     if (nav && !nav.appliedAt) void review.mutate({ type: 'ack', viewId: review.viewId, navigationId: nav.id }).catch(() => {})
   }, [activeDiffRows, reviewTarget, fileFilter, draftNote, review.navigation, review.mutate, review.viewId, review.state.document])
-  const diffSelectionCurrentIndex = activeDiffRows.length > 0
-    ? clampNumber(diffCursorRow, 0, activeDiffRows.length - 1)
-    : 0
-  const diffSelectionSpan = pane === 2 && fileDiffMode === 'viewer' && activeDiffRows.length > 0
-    ? diffSelectionSpanFromRowRange(
-        selectedFilePath,
-        activeDiffRows,
-        diffSelectionAnchorRow ?? diffSelectionCurrentIndex,
-        diffSelectionCurrentIndex,
-      )
-    : null
+  const diffSelectionCurrentIndex = activeDiffRows.length > 0 ? clampNumber(diffCursorRow, 0, activeDiffRows.length - 1) : 0
+  const diffSelectionSpan =
+    pane === 2 && fileDiffMode === 'viewer' && activeDiffRows.length > 0
+      ? diffSelectionSpanFromRowRange(selectedFilePath, activeDiffRows, diffSelectionAnchorRow ?? diffSelectionCurrentIndex, diffSelectionCurrentIndex)
+      : null
   const diffSelectionCurrentSelection = diffSelectionSpan?.selection ?? null
   const diffSelectionStartIndex = diffSelectionSpan?.startIndex ?? diffSelectionCurrentIndex
   const diffSelectionEndIndex = diffSelectionSpan?.endIndex ?? diffSelectionCurrentIndex
@@ -1493,73 +1774,171 @@ export function GitReviewPopover({ embedded = false, initialSource, initialFileP
   const splitLeftTextW = Math.max(splitHalfW - splitGutterCols - splitIndicatorCols, 1)
   const splitRightTextW = Math.max(splitRightHalfW - splitGutterCols - splitIndicatorCols, 1)
 
-  const codeHeights = useMemo(() => activeDiffRows.map(row => {
-    if ('left' in row || 'right' in row) {
-      const split = row as TuiPierreSplitRow
-      return Math.max(diffTextHeight(split.left?.text ?? '', splitLeftTextW, diffTabWidth, wrapDiffLines), diffTextHeight(split.right?.text ?? '', splitRightTextW, diffTabWidth, wrapDiffLines))
-    }
-    return row.tone === 'context' || row.tone === 'addition' || row.tone === 'deletion'
-      ? diffTextHeight(row.text ?? '', rightDiffTextWidth, diffTabWidth, wrapDiffLines) : 1
-  }), [activeDiffRows, diffTabWidth, rightDiffTextWidth, splitLeftTextW, splitRightTextW, wrapDiffLines])
+  const codeHeights = useMemo(
+    () =>
+      activeDiffRows.map((row) => {
+        if ('left' in row || 'right' in row) {
+          const split = row as TuiPierreSplitRow
+          return Math.max(
+            diffTextHeight(split.left?.text ?? '', splitLeftTextW, diffTabWidth, wrapDiffLines),
+            diffTextHeight(split.right?.text ?? '', splitRightTextW, diffTabWidth, wrapDiffLines),
+          )
+        }
+        return row.tone === 'context' || row.tone === 'addition' || row.tone === 'deletion'
+          ? diffTextHeight(row.text ?? '', rightDiffTextWidth, diffTabWidth, wrapDiffLines)
+          : 1
+      }),
+    [activeDiffRows, diffTabWidth, rightDiffTextWidth, splitLeftTextW, splitRightTextW, wrapDiffLines],
+  )
   const maxHorizontalOffset = useMemo(() => {
     let maximum = 0
     if (pane === 2 && fileDiffMode === 'viewer') {
       for (const row of activeDiffRows) {
         const split = row as TuiPierreSplitRow
-        if (split.left || split.right) maximum = Math.max(maximum, diffTextWidth(split.left?.text ?? '', diffTabWidth) - splitLeftTextW, diffTextWidth(split.right?.text ?? '', diffTabWidth) - splitRightTextW)
-        else if (row.tone === 'context' || row.tone === 'addition' || row.tone === 'deletion') maximum = Math.max(maximum, diffTextWidth(row.text ?? '', diffTabWidth) - rightDiffTextWidth)
+        if (split.left || split.right)
+          maximum = Math.max(
+            maximum,
+            diffTextWidth(split.left?.text ?? '', diffTabWidth) - splitLeftTextW,
+            diffTextWidth(split.right?.text ?? '', diffTabWidth) - splitRightTextW,
+          )
+        else if (row.tone === 'context' || row.tone === 'addition' || row.tone === 'deletion')
+          maximum = Math.max(maximum, diffTextWidth(row.text ?? '', diffTabWidth) - rightDiffTextWidth)
       }
     } else for (const line of diffLines) maximum = Math.max(maximum, diffTextWidth(line, diffTabWidth) - rightW + 1)
     return Math.max(0, maximum)
   }, [activeDiffRows, diffLines, diffTabWidth, fileDiffMode, pane, rightDiffTextWidth, rightW, splitLeftTextW, splitRightTextW])
-  useLayoutEffect(() => { maxHorizontalOffsetRef.current = maxHorizontalOffset }, [maxHorizontalOffset])
+  useLayoutEffect(() => {
+    maxHorizontalOffsetRef.current = maxHorizontalOffset
+  }, [maxHorizontalOffset])
   const visibleHorizontalOffset = Math.min(horizontalOffset, maxHorizontalOffset)
 
-  const geometry = useMemo(() =>
-    pane === 2 && fileDiffMode === 'viewer' && rightDiffView
-      ? buildDiffGeometry(activeDiffRows.length, index => !showHunkHeaders && activeDiffRows[index]!.tone === 'hunk' ? 0 : codeHeights[index]!
-          + (diffDraftSpan?.endIndex === index ? 6 : 0)
-          + (diffNotesByEndIndex.get(index) ?? []).reduce((height, { key, note }) =>
-            height + (key === draftNote?.rowKey || !note.text ? 0 : 3 + note.text.split('\n').length + (onSendDiffNoteToComposer ? 1 : 0)), 0),
-        index => diffRowKeys(activeDiffRows[index]!))
-      : buildDiffGeometry(diffLines.length, index => diffTextHeight(diffLines[index]!, rightW - 1, diffTabWidth, wrapDiffLines),
-        index => { const row = pane === 2 ? plainDiffRows[index] : undefined; return [`text:${index}`, ...(row?.tone === 'file' && row.filePath ? [`${row.filePath}\0file`] : [])] })
-  , [activeDiffRows, codeHeights, diffTabWidth, wrapDiffLines, rightW, diffDraftSpan, diffLines, diffNotesByEndIndex, draftNote, fileDiffMode, onSendDiffNoteToComposer, pane, plainDiffRows, rightDiffView, showHunkHeaders])
+  const geometry = useMemo(
+    () =>
+      pane === 2 && fileDiffMode === 'viewer' && rightDiffView
+        ? buildDiffGeometry(
+            activeDiffRows.length,
+            (index) =>
+              !showHunkHeaders && activeDiffRows[index]!.tone === 'hunk'
+                ? 0
+                : codeHeights[index]! +
+                  (diffDraftSpan?.endIndex === index ? 6 : 0) +
+                  (diffNotesByEndIndex.get(index) ?? []).reduce(
+                    (height, { key, note }) =>
+                      height + (key === draftNote?.rowKey || !note.text ? 0 : 3 + note.text.split('\n').length + (onSendDiffNoteToComposer ? 1 : 0)),
+                    0,
+                  ),
+            (index) => diffRowKeys(activeDiffRows[index]!),
+          )
+        : buildDiffGeometry(
+            diffLines.length,
+            (index) => diffTextHeight(diffLines[index]!, rightW - 1, diffTabWidth, wrapDiffLines),
+            (index) => {
+              const row = pane === 2 ? plainDiffRows[index] : undefined
+              return [`text:${index}`, ...(row?.tone === 'file' && row.filePath ? [`${row.filePath}\0file`] : [])]
+            },
+          ),
+    [
+      activeDiffRows,
+      codeHeights,
+      diffTabWidth,
+      wrapDiffLines,
+      rightW,
+      diffDraftSpan,
+      diffLines,
+      diffNotesByEndIndex,
+      draftNote,
+      fileDiffMode,
+      onSendDiffNoteToComposer,
+      pane,
+      plainDiffRows,
+      rightDiffView,
+      showHunkHeaders,
+    ],
+  )
   const geometryRef = useRef<DiffGeometry>(geometry)
-  useLayoutEffect(() => { geometryRef.current = geometry }, [geometry])
-  const window = useDiffViewport(diffScrollRef, geometry, loadedContentKey + ':' + fileDiffMode + ':filter:' + normalizedFilter,
-    rightContent !== 'Loading…' && loadedContentKey === contentKey, diffViewportHeight,
-    pane === 2 && jumpFilePath ? `${jumpFilePath}\0file` : undefined, setDiffCursorRow, fileJumpRevision, loadedContentKey + ':' + fileDiffMode)
+  useLayoutEffect(() => {
+    geometryRef.current = geometry
+  }, [geometry])
+  const window = useDiffViewport(
+    diffScrollRef,
+    geometry,
+    loadedContentKey + ':' + fileDiffMode + ':filter:' + normalizedFilter,
+    rightContent !== 'Loading…' && loadedContentKey === contentKey,
+    diffViewportHeight,
+    pane === 2 && jumpFilePath ? `${jumpFilePath}\0file` : undefined,
+    setDiffCursorRow,
+    fileJumpRevision,
+    loadedContentKey + ':' + fileDiffMode,
+  )
   // What is on screen in the diff counts as read (Comprehension debt), rows wholly inside the viewport only.
-  useDiffSeen(fileDiffMode === 'viewer' && rightDiffView ? activeDiffRows : plainDiffRows, geometry, window.top, diffViewportHeight, repoCwd,
-    visible && pane === 2 && rightContent !== 'Loading…' && loadedContentKey === contentKey)
-  const reviewActions = useGitDiffReviewActions({ rows: activeDiffRows, geometry, scrollRef: diffScrollRef,
-    cursor: diffSelectionCurrentIndex, anchor: diffSelectionAnchorRow, enabled: pane === 2 && fileDiffMode === 'viewer',
-    scope: noteScope, keyRef: reviewActionKeyRef, onCursor: selectSearchRow, onFocus: focusDiff, onOffset: setHorizontalOffset,
-    onClipboardWrite, cellSelection: mouseCellSelection, onClearCellSelection: () => {
+  useDiffSeen(
+    fileDiffMode === 'viewer' && rightDiffView ? activeDiffRows : plainDiffRows,
+    geometry,
+    window.top,
+    diffViewportHeight,
+    repoCwd,
+    visible && pane === 2 && rightContent !== 'Loading…' && loadedContentKey === contentKey,
+  )
+  const reviewActions = useGitDiffReviewActions({
+    rows: activeDiffRows,
+    geometry,
+    scrollRef: diffScrollRef,
+    cursor: diffSelectionCurrentIndex,
+    anchor: diffSelectionAnchorRow,
+    enabled: pane === 2 && fileDiffMode === 'viewer',
+    scope: noteScope,
+    keyRef: reviewActionKeyRef,
+    onCursor: selectSearchRow,
+    onFocus: focusDiff,
+    onOffset: setHorizontalOffset,
+    onClipboardWrite,
+    cellSelection: mouseCellSelection,
+    onClearCellSelection: () => {
       mouseCellSelectionRef.current = null
       setMouseCellSelection(null)
-    }, wrap: wrapDiffLines, columns: diffLayout === 'split' ? Math.min(splitLeftTextW, splitRightTextW) : rightDiffTextWidth, tabWidth: diffTabWidth })
-  useLayoutEffect(() => { reviewSearchEditingRef.current = reviewActions.editing }, [reviewActions.editing])
-  const captureReviewKeys = Boolean(helpOpen || askSpan || reviewBoardOpen || draftNote || filterEditing || fileFilter || reviewActions.editing || reviewActions.query || sourceMenuOpen)
+    },
+    wrap: wrapDiffLines,
+    columns: diffLayout === 'split' ? Math.min(splitLeftTextW, splitRightTextW) : rightDiffTextWidth,
+    tabWidth: diffTabWidth,
+  })
+  useLayoutEffect(() => {
+    reviewSearchEditingRef.current = reviewActions.editing
+  }, [reviewActions.editing])
+  const captureReviewKeys = Boolean(
+    helpOpen || askSpan || reviewBoardOpen || draftNote || filterEditing || fileFilter || reviewActions.editing || reviewActions.query || sourceMenuOpen,
+  )
   useLayoutEffect(() => {
     onKeyCaptureChange?.(captureReviewKeys)
     return () => onKeyCaptureChange?.(false)
   }, [captureReviewKeys, onKeyCaptureChange])
-  const diffHighlights = useDiffHighlights(baseDiffView?.files, activeDiffRows, window.start, window.end,
-    pierreAppearance, pane === 2 && fileDiffMode === 'viewer')
-  const progressAt = useMemo(() => buildDiffProgress(fileDiffMode === 'viewer' ? activeDiffRows : plainDiffRows, rightDiffView?.files?.map(diffDisplayPath)), [fileDiffMode, activeDiffRows, plainDiffRows, rightDiffView?.files])
+  const diffHighlights = useDiffHighlights(
+    baseDiffView?.files,
+    activeDiffRows,
+    window.start,
+    window.end,
+    pierreAppearance,
+    pane === 2 && fileDiffMode === 'viewer',
+  )
+  const progressAt = useMemo(
+    () => buildDiffProgress(fileDiffMode === 'viewer' ? activeDiffRows : plainDiffRows, rightDiffView?.files?.map(diffDisplayPath)),
+    [fileDiffMode, activeDiffRows, plainDiffRows, rightDiffView?.files],
+  )
   const diffProgress = useMemo(() => progressAt(diffRowAt(geometry, window.top)), [geometry, progressAt, window.top])
   // The file list follows the diff cursor while it is on screen, and the top of the viewport otherwise
   // (the wheel scrolls without moving it). Following only the top left the list a file behind as the
   // cursor walked into the next file, which is only scrolled into view near the bottom.
   const cursorGeometryRow = focusSide === 'right' && fileDiffMode === 'viewer' ? geometry.row(diffCursorRow) : undefined
-  const followRow = cursorGeometryRow && cursorGeometryRow.top + cursorGeometryRow.height > window.top
-    && cursorGeometryRow.top < window.top + diffViewportHeight ? diffCursorRow : diffRowAt(geometry, window.top)
+  const followRow =
+    cursorGeometryRow && cursorGeometryRow.top + cursorGeometryRow.height > window.top && cursorGeometryRow.top < window.top + diffViewportHeight
+      ? diffCursorRow
+      : diffRowAt(geometry, window.top)
   const followFilePath = useMemo(() => progressAt(followRow)?.filePath, [progressAt, followRow])
   const syncedViewportFile = useRef<string | null>(null)
   useEffect(() => {
-    if (!visible || pane !== 2 || loadedContentKey !== contentKey) { syncedViewportFile.current = null; return }
+    if (!visible || pane !== 2 || loadedContentKey !== contentKey) {
+      syncedViewportFile.current = null
+      return
+    }
     const path = followFilePath
     if (!path || !data) return
     const identity = JSON.stringify([loadedContentKey, fileDiffMode, normalizedFilter, path])
@@ -1568,7 +1947,7 @@ export function GitReviewPopover({ embedded = false, initialSource, initialFileP
     const expanded = new Set(expandedDirs)
     for (const directory of allDirPaths([{ x: ' ', y: 'M', path }])) expanded.add(directory)
     const nodes = expanded.size === expandedDirs.size ? visibleNodes : filteredTree.visibleNodes(expanded)
-    const index = nodes.findIndex(node => node.kind === 'file' && node.path === path)
+    const index = nodes.findIndex((node) => node.kind === 'file' && node.path === path)
     if (index < 0) return
     syncedViewportFile.current = identity
     if (expanded.size !== expandedDirs.size) setExpandedDirs(expanded)
@@ -1592,10 +1971,8 @@ export function GitReviewPopover({ embedded = false, initialSource, initialFileP
     const split = diffLayout === 'split'
     const sideWidth = split ? (localX < splitHalfW ? splitHalfW : splitRightHalfW) : rightW
     const sideStart = split && localX >= splitHalfW ? splitHalfW + 1 : 0
-    const gutter = split
-      ? (showLineNumbers ? rightDiffGutterWidth + 1 : 0) + 3
-      : stackGutterCols + 3
-    const selectedSide: 'old' | 'new' = side ?? (((activeDiffRows[rowIndex] as TuiPierreDiffRow | undefined)?.newLine != null) ? 'new' : 'old')
+    const gutter = split ? (showLineNumbers ? rightDiffGutterWidth + 1 : 0) + 3 : stackGutterCols + 3
+    const selectedSide: 'old' | 'new' = side ?? ((activeDiffRows[rowIndex] as TuiPierreDiffRow | undefined)?.newLine != null ? 'new' : 'old')
     const column = Math.max(0, Math.min(sideWidth - gutter - 1, localX - sideStart - gutter)) + visibleHorizontalOffset
     return { startRow: rowIndex, startColumn: column, endRow: rowIndex, endColumn: column + 1, side: selectedSide }
   }
@@ -1638,13 +2015,15 @@ export function GitReviewPopover({ embedded = false, initialSource, initialFileP
 
   function sendDiffNoteToComposer(note: DiffNote, label: string) {
     if (!onSendDiffNoteToComposer) return
-    onSendDiffNoteToComposer(buildDiffCommentComposerPrompt({
-      filePath: note.filePath,
-      range: note.range,
-      comment: note.text,
-      context: reviewFileContext(rightDiffViewRef.current?.rows ?? [], note.filePath),
-      source: `Git popover ${label}`,
-    }))
+    onSendDiffNoteToComposer(
+      buildDiffCommentComposerPrompt({
+        filePath: note.filePath,
+        range: note.range,
+        comment: note.text,
+        context: reviewFileContext(rightDiffViewRef.current?.rows ?? [], note.filePath),
+        source: `Git popover ${label}`,
+      }),
+    )
   }
 
   function activateMousePane(event: MouseEvent, nextPane: PaneId) {
@@ -1654,220 +2033,408 @@ export function GitReviewPopover({ embedded = false, initialSource, initialFileP
     setFocusSide('left')
   }
 
-
   return (
     <box
       {...popoverRootProps(docked, { top: popTop, left: popLeft, width: popW, height: popH }, zIndex)}
       {...(docked ? {} : { border: true, borderStyle: 'single' as const, borderColor: theme.border2 })}
       backgroundColor={theme.surface}
       flexDirection="row"
-      title={docked ? undefined : review.error ? ` Review: ${fitTerminalText(review.error, Math.max(popW - 14, 8))} ` : scopeLabel ? ` Git · ${fitTerminalText(scopeLabel, Math.max(popW - 10, 8))} ` : ' Git '}
+      title={
+        docked
+          ? undefined
+          : review.error
+            ? ` Review: ${fitTerminalText(review.error, Math.max(popW - 14, 8))} `
+            : scopeLabel
+              ? ` Git · ${fitTerminalText(scopeLabel, Math.max(popW - 10, 8))} `
+              : ' Git '
+      }
       titleColor={theme.cyan}
       titleAlignment="left"
     >
-      {helpOpen ? <ShortcutHelp title="Git review shortcuts" groups={REVIEW_HELP} theme={theme} width={popW - frame} height={popH - frame} scrollRef={helpScroll} onClose={() => setHelpOpen(false)} /> : null}
+      {helpOpen ? (
+        <ShortcutHelp
+          title="Git review shortcuts"
+          groups={REVIEW_HELP}
+          theme={theme}
+          width={popW - frame}
+          height={popH - frame}
+          scrollRef={helpScroll}
+          onClose={() => setHelpOpen(false)}
+        />
+      ) : null}
       {!docked && onDetach ? <PopoverDetachButton theme={theme} onPress={onDetach} /> : null}
-      {reviewBoardOpen ? <ReviewBoard review={review} theme={theme} width={popW - frame} height={popH - frame} keyRef={boardKeyRef} onClose={() => setReviewBoardOpen(false)} onNavigate={navigateReview} /> : null}
-      {onWorkspace && !embedded ? <box position="absolute" top={0} right={3} zIndex={1} onMouseDown={(event) => { event.stopPropagation(); onWorkspace() }}><text fg={theme.cyan}>[g Git workspace]</text></box> : null}
+      {reviewBoardOpen ? (
+        <ReviewBoard
+          review={review}
+          theme={theme}
+          width={popW - frame}
+          height={popH - frame}
+          keyRef={boardKeyRef}
+          onClose={() => setReviewBoardOpen(false)}
+          onNavigate={navigateReview}
+        />
+      ) : null}
+      {onWorkspace && !embedded ? (
+        <box
+          position="absolute"
+          top={0}
+          right={3}
+          zIndex={1}
+          onMouseDown={(event) => {
+            event.stopPropagation()
+            onWorkspace()
+          }}
+        >
+          <text fg={theme.cyan}>[g Git workspace]</text>
+        </box>
+      ) : null}
       {/* ── Left column ─────────────────────────────────── */}
       {!leftPaneHidden ? (
-      <box width={leftW} flexDirection="column" border={['right']} borderStyle="single" borderColor={theme.border}>
+        <box width={leftW} flexDirection="column" border={['right']} borderStyle="single" borderColor={theme.border}>
+          {/* [1] Status */}
+          {!embedded ? (
+            <box
+              height={statusH}
+              flexDirection="column"
+              border={['bottom']}
+              borderStyle="single"
+              borderColor={pane === 1 ? theme.border2 : theme.border}
+              backgroundColor={pane === 1 ? theme.surface2 : theme.surface}
+              onMouseUp={(event) => activateMousePane(event, 1)}
+            >
+              <box paddingX={1} width={leftW - 2} flexDirection="row" backgroundColor={pane === 1 ? theme.cyan : 'transparent'}>
+                <text fg={pane === 1 ? theme.surface : theme.muted}>[1] Status</text>
+              </box>
+              <box paddingX={1} flexDirection="row" width={leftW - 2} height={1} overflow="hidden">
+                <text fg={theme.text} wrapMode="none">
+                  {loading
+                    ? 'loading…'
+                    : data
+                      ? `${icons.nerd ? `${icons.icon('branch', '')} ` : ''}${data.branch}${data.upstream ? `  ${[data.ahead ? `${icons.g('↑')}${data.ahead}` : '', data.behind ? `${icons.g('↓')}${data.behind}` : ''].join('') || icons.g('≡')}` : ''}`
+                      : '…'}
+                </text>
+                {!loading && operationNotice ? <text fg={theme.red} wrapMode="none">{`  ${operationNotice}`}</text> : null}
+              </box>
+              <box paddingX={1} flexDirection="row">
+                <text fg={sourceSelection.kind === 'working' ? theme.muted : theme.cyan} wrapMode="none">
+                  {fitTerminalText(`${icons.nerd ? icons.icon('diff', '◇') : '◇'} ${sourceLabel}`, Math.max(leftW - 3, 6))}
+                </text>
+              </box>
+            </box>
+          ) : null}
 
-        {/* [1] Status */}
-        {!embedded ? <box
-          height={statusH}
-          flexDirection="column"
-          border={['bottom']} borderStyle="single"
-          borderColor={pane === 1 ? theme.border2 : theme.border}
-          backgroundColor={pane === 1 ? theme.surface2 : theme.surface}
-          onMouseUp={(event) => activateMousePane(event, 1)}
-        >
-          <box paddingX={1} width={leftW - 2} flexDirection="row" backgroundColor={pane === 1 ? theme.cyan : 'transparent'}>
-            <text fg={pane === 1 ? theme.surface : theme.muted}>[1] Status</text>
-          </box>
-          <box paddingX={1} flexDirection="row" width={leftW - 2} height={1} overflow="hidden">
-            <text fg={theme.text} wrapMode="none">
-              {loading ? 'loading…' : data ? `${icons.nerd ? `${icons.icon('branch', '')} ` : ''}${data.branch}${data.upstream ? `  ${[data.ahead ? `${icons.g('↑')}${data.ahead}` : '', data.behind ? `${icons.g('↓')}${data.behind}` : ''].join('') || icons.g('≡')}` : ''}` : '…'}
-            </text>
-            {!loading && operationNotice ? <text fg={theme.red} wrapMode="none">{`  ${operationNotice}`}</text> : null}
-          </box>
-          <box paddingX={1} flexDirection="row">
-            <text fg={sourceSelection.kind === 'working' ? theme.muted : theme.cyan} wrapMode="none">
-              {fitTerminalText(`${icons.nerd ? icons.icon('diff', '◇') : '◇'} ${sourceLabel}`, Math.max(leftW - 3, 6))}
-            </text>
-          </box>
-        </box> : null}
-
-        {/* [2] Files — tree view (scrollbox so large lists scroll naturally) */}
-        <box
-          height={fileTreeH}
-          flexDirection="column"
-          border={['bottom']} borderStyle="single"
-          borderColor={pane === 2 ? theme.border2 : theme.border}
-          backgroundColor={pane === 2 ? theme.surface2 : theme.surface}
-        >
-          <box paddingX={1} width={leftW - 2} flexDirection="row" backgroundColor={pane === 2 ? theme.cyan : 'transparent'} onMouseUp={(event) => activateMousePane(event, 2)}>
-            <text fg={pane === 2 ? theme.surface : theme.muted}>[2] Files</text>
-            {pane === 2 && fileCount > 0 ? (
-              <box flexGrow={1}>
-                <text fg={pane === 2 ? theme.surface2 : theme.dim}>{`  ${filePosition}/${fileCount}`}</text>
+          {/* [2] Files — tree view (scrollbox so large lists scroll naturally) */}
+          <box
+            height={fileTreeH}
+            flexDirection="column"
+            border={['bottom']}
+            borderStyle="single"
+            borderColor={pane === 2 ? theme.border2 : theme.border}
+            backgroundColor={pane === 2 ? theme.surface2 : theme.surface}
+          >
+            <box
+              paddingX={1}
+              width={leftW - 2}
+              flexDirection="row"
+              backgroundColor={pane === 2 ? theme.cyan : 'transparent'}
+              onMouseUp={(event) => activateMousePane(event, 2)}
+            >
+              <text fg={pane === 2 ? theme.surface : theme.muted}>[2] Files</text>
+              {pane === 2 && fileCount > 0 ? (
+                <box flexGrow={1}>
+                  <text fg={pane === 2 ? theme.surface2 : theme.dim}>{`  ${filePosition}/${fileCount}`}</text>
+                </box>
+              ) : null}
+            </box>
+            {filterEditing || fileFilter ? (
+              <box height={1} paddingX={1} onMouseUp={openFileFilter}>
+                <text fg={theme.cyan} wrapMode="none">
+                  {fitTerminalText(`${icons.nerd ? icons.icon('filter', '/') : '/'} ${fileFilter}${filterEditing ? '▌' : ''}`, leftW - 4)}
+                </text>
               </box>
             ) : null}
-          </box>
-          {filterEditing || fileFilter ? <box height={1} paddingX={1} onMouseUp={openFileFilter}>
-            <text fg={theme.cyan} wrapMode="none">{fitTerminalText(`${icons.nerd ? icons.icon('filter', '/') : '/'} ${fileFilter}${filterEditing ? '▌' : ''}`, leftW - 4)}</text>
-          </box> : null}
-          <scrollbox
-            id="git-review-files"
-            ref={fileTreeScrollRef}
-            flexGrow={1}
-            scrollY
-            scrollbarOptions={{ trackOptions: { foregroundColor: theme.muted, backgroundColor: theme.surface2 } }}
-          >
-            <WindowedRows rows={visibleNodes} height={fileTreeH} scrollRef={fileTreeScrollRef}>{(node, i) => {
-              const isCursor = i === treeCursor && pane === 2
-              const indent = '  '.repeat(node.depth)
-              let label: string
-              let labelColor: string
-              if (node.kind === 'dir') {
-                label = `${indent}${icons.tree(node.expanded)} ${icons.file(node.name, 'dir', node.expanded)}${node.name}`
-                labelColor = isCursor ? theme.text : theme.muted
-              } else {
-                // A conflict keeps both letters: `UU`, `AA` and `DU` are different jobs.
-                const flags = isConflictEntry(node.x, node.y) ? node.x + node.y : node.x.trim() || node.y.trim() ? (node.x.trim() || node.y) : '??'
-                const origin = node.previousPath ? ` ← ${renameOriginLabel(node.previousPath, node.path)}` : ''
-                label = `${indent}${isConflictEntry(node.x, node.y) ? flags : icons.status(flags)} ${icons.file(node.name)}${node.name}${origin}`
-                labelColor = isCursor ? theme.text : statusColor(node.x, node.y)
-              }
-              return (
-                <box
-                  key={node.path} height={1} flexShrink={0}
-                  width={Math.max(0, leftW - 3)}
-                  paddingX={1}
-                  flexDirection="row"
-                  backgroundColor={isCursor ? theme.surface3 : 'transparent'}
-                  onMouseUp={(event) => {
-                    if (event.button !== 0) return
-                    event.stopPropagation(); setPane(2); setFocusSide('left'); navigateTreeCursor(i)
-                    if (node.kind === 'dir') {
-                      setExpandedDirs((prev) => {
-                        const next = new Set(prev)
-                        const expanded = node.chainPaths.some((path) => next.has(path))
-                        for (const path of node.chainPaths) {
-                          if (expanded) next.delete(path)
-                          else next.add(path)
+            <scrollbox
+              id="git-review-files"
+              ref={fileTreeScrollRef}
+              flexGrow={1}
+              scrollY
+              scrollbarOptions={{ trackOptions: { foregroundColor: theme.muted, backgroundColor: theme.surface2 } }}
+            >
+              <WindowedRows rows={visibleNodes} height={fileTreeH} scrollRef={fileTreeScrollRef}>
+                {(node, i) => {
+                  const isCursor = i === treeCursor && pane === 2
+                  const indent = '  '.repeat(node.depth)
+                  let label: string
+                  let labelColor: string
+                  if (node.kind === 'dir') {
+                    label = `${indent}${icons.tree(node.expanded)} ${icons.file(node.name, 'dir', node.expanded)}${node.name}`
+                    labelColor = isCursor ? theme.text : theme.muted
+                  } else {
+                    // A conflict keeps both letters: `UU`, `AA` and `DU` are different jobs.
+                    const flags = isConflictEntry(node.x, node.y) ? node.x + node.y : node.x.trim() || node.y.trim() ? node.x.trim() || node.y : '??'
+                    const origin = node.previousPath ? ` ← ${renameOriginLabel(node.previousPath, node.path)}` : ''
+                    label = `${indent}${isConflictEntry(node.x, node.y) ? flags : icons.status(flags)} ${icons.file(node.name)}${node.name}${origin}`
+                    labelColor = isCursor ? theme.text : statusColor(node.x, node.y)
+                  }
+                  return (
+                    <box
+                      key={node.path}
+                      height={1}
+                      flexShrink={0}
+                      width={Math.max(0, leftW - 3)}
+                      paddingX={1}
+                      flexDirection="row"
+                      backgroundColor={isCursor ? theme.surface3 : 'transparent'}
+                      onMouseUp={(event) => {
+                        if (event.button !== 0) return
+                        event.stopPropagation()
+                        setPane(2)
+                        setFocusSide('left')
+                        navigateTreeCursor(i)
+                        if (node.kind === 'dir') {
+                          setExpandedDirs((prev) => {
+                            const next = new Set(prev)
+                            const expanded = node.chainPaths.some((path) => next.has(path))
+                            for (const path of node.chainPaths) {
+                              if (expanded) next.delete(path)
+                              else next.add(path)
+                            }
+                            return next
+                          })
                         }
-                        return next
-                      })
-                    }
-                  }}
+                      }}
+                    >
+                      <SpanText fg={labelColor} wrapMode="none">
+                        <span fg={theme.cyan}>{isCursor ? '▎' : ' '}</span>
+                        {label}
+                      </SpanText>
+                    </box>
+                  )
+                }}
+              </WindowedRows>
+              {!data || data.status.length === 0 ? (
+                <box paddingX={1}>
+                  <text fg={theme.dim}>clean</text>
+                </box>
+              ) : null}
+            </scrollbox>
+          </box>
+
+          {/* [3] Branches */}
+          {!embedded ? (
+            <>
+              <box
+                height={branchesH}
+                flexDirection="column"
+                border={['bottom']}
+                borderStyle="single"
+                borderColor={pane === 3 ? theme.border2 : theme.border}
+                backgroundColor={pane === 3 ? theme.surface2 : theme.surface}
+              >
+                <box
+                  paddingX={1}
+                  width={leftW - 2}
+                  backgroundColor={pane === 3 ? theme.cyan : 'transparent'}
+                  onMouseUp={(event) => activateMousePane(event, 3)}
                 >
-                  <SpanText fg={labelColor} wrapMode="none"><span fg={theme.cyan}>{isCursor ? '▎' : ' '}</span>{label}</SpanText>
+                  <text fg={pane === 3 ? theme.surface : theme.muted}>[3] Branches</text>
                 </box>
-              )
-            }}</WindowedRows>
-            {(!data || data.status.length === 0) ? (
-              <box paddingX={1}><text fg={theme.dim}>clean</text></box>
-            ) : null}
-          </scrollbox>
-        </box>
+                <scrollbox
+                  ref={branchesScrollRef}
+                  flexGrow={1}
+                  scrollY
+                  scrollbarOptions={{ trackOptions: { foregroundColor: theme.muted, backgroundColor: theme.surface2 } }}
+                >
+                  {(data?.branches ?? []).map((b, i) => {
+                    const isCurrent = b === data?.branch
+                    const isSel = i === branchIndex && pane === 3
+                    return (
+                      <box
+                        key={b}
+                        paddingX={1}
+                        flexDirection="row"
+                        backgroundColor={isSel ? theme.surface3 : 'transparent'}
+                        onMouseUp={(event) => {
+                          if (event.button !== 0) return
+                          event.stopPropagation()
+                          setPane(3)
+                          setFocusSide('left')
+                          setBranchIndex(i)
+                        }}
+                      >
+                        <text fg={theme.cyan} wrapMode="none">
+                          {isSel ? '▎' : ' '}
+                        </text>
+                        <text fg={isCurrent ? theme.green : isSel ? theme.text : theme.muted} wrapMode="none">
+                          {isCurrent ? `* ${b}` : `  ${b}`}
+                        </text>
+                      </box>
+                    )
+                  })}
+                </scrollbox>
+              </box>
 
-        {/* [3] Branches */}
-        {!embedded ? <><box
-          height={branchesH}
-          flexDirection="column"
-          border={['bottom']} borderStyle="single"
-          borderColor={pane === 3 ? theme.border2 : theme.border}
-          backgroundColor={pane === 3 ? theme.surface2 : theme.surface}
-        >
-          <box paddingX={1} width={leftW - 2} backgroundColor={pane === 3 ? theme.cyan : 'transparent'} onMouseUp={(event) => activateMousePane(event, 3)}>
-            <text fg={pane === 3 ? theme.surface : theme.muted}>[3] Branches</text>
-          </box>
-          <scrollbox
-            ref={branchesScrollRef}
-            flexGrow={1}
-            scrollY
-            scrollbarOptions={{ trackOptions: { foregroundColor: theme.muted, backgroundColor: theme.surface2 } }}
-          >
-            {(data?.branches ?? []).map((b, i) => {
-              const isCurrent = b === data?.branch
-              const isSel = i === branchIndex && pane === 3
-              return (
-                <box key={b} paddingX={1} flexDirection="row" backgroundColor={isSel ? theme.surface3 : 'transparent'} onMouseUp={(event) => {
-                  if (event.button !== 0) return
-                  event.stopPropagation(); setPane(3); setFocusSide('left'); setBranchIndex(i)
-                }}>
-                  <text fg={theme.cyan} wrapMode="none">{isSel ? '▎' : ' '}</text>
-                  <text fg={isCurrent ? theme.green : isSel ? theme.text : theme.muted} wrapMode="none">
-                    {isCurrent ? `* ${b}` : `  ${b}`}
+              {/* [4] Commits */}
+              <box height={commitsH} flexDirection="column" backgroundColor={pane === 4 ? theme.surface2 : theme.surface}>
+                <box
+                  paddingX={1}
+                  width={leftW - 2}
+                  backgroundColor={pane === 4 ? theme.cyan : 'transparent'}
+                  onMouseUp={(event) => activateMousePane(event, 4)}
+                >
+                  <text fg={pane === 4 ? theme.surface : theme.muted}>
+                    {`[4] Commits${watching ? ' · LIVE' : ''}${pane === 4 ? ' · v range · ⇧j/k · ⏎' : ''}`}
                   </text>
                 </box>
-              )
-            })}
-          </scrollbox>
+                <scrollbox
+                  ref={commitsScrollRef}
+                  flexGrow={1}
+                  scrollY
+                  scrollbarOptions={{ trackOptions: { foregroundColor: theme.muted, backgroundColor: theme.surface2 } }}
+                >
+                  {(data?.commits ?? []).map((c, i) => {
+                    const isSel = i === commitIndex && pane === 4
+                    const spaceIdx = c.indexOf(' ')
+                    const hash = spaceIdx > 0 ? c.slice(0, spaceIdx) : c
+                    const msg = spaceIdx > 0 ? c.slice(spaceIdx + 1) : ''
+                    const graph = data?.commitGraph[i]
+                    const inRange =
+                      commitRangeAnchorIndex !== null &&
+                      i >= Math.min(commitRangeAnchorIndex, commitIndex) &&
+                      i <= Math.max(commitRangeAnchorIndex, commitIndex)
+                    return (
+                      <box
+                        key={c}
+                        paddingX={1}
+                        flexDirection="row"
+                        backgroundColor={inRange ? theme.surface3 : 'transparent'}
+                        onMouseUp={(event) => {
+                          if (event.button !== 0) return
+                          event.stopPropagation()
+                          setPane(4)
+                          setFocusSide('left')
+                          setCommitIndex(i)
+                        }}
+                      >
+                        <text fg={isSel ? theme.cyan : theme.muted} wrapMode="none">
+                          {isSel ? '▎' : ' '}
+                        </text>
+                        <text fg={inRange ? theme.green : theme.cyan} wrapMode="none">{`${graph?.graph || '*'} `}</text>
+                        <text fg={theme.amber} wrapMode="none">
+                          {hash}{' '}
+                        </text>
+                        <text fg={isSel ? theme.text : theme.dim} wrapMode="none">
+                          {msg.slice(0, leftW - hash.length - 6)}
+                        </text>
+                      </box>
+                    )
+                  })}
+                </scrollbox>
+              </box>
+            </>
+          ) : null}
         </box>
-
-        {/* [4] Commits */}
-        <box height={commitsH} flexDirection="column" backgroundColor={pane === 4 ? theme.surface2 : theme.surface}>
-          <box paddingX={1} width={leftW - 2} backgroundColor={pane === 4 ? theme.cyan : 'transparent'} onMouseUp={(event) => activateMousePane(event, 4)}>
-            <text fg={pane === 4 ? theme.surface : theme.muted}>
-              {`[4] Commits${watching ? ' · LIVE' : ''}${pane === 4 ? ' · v range · ⇧j/k · ⏎' : ''}`}
-            </text>
-          </box>
-          <scrollbox
-            ref={commitsScrollRef}
-            flexGrow={1}
-            scrollY
-            scrollbarOptions={{ trackOptions: { foregroundColor: theme.muted, backgroundColor: theme.surface2 } }}
-          >
-            {(data?.commits ?? []).map((c, i) => {
-              const isSel = i === commitIndex && pane === 4
-              const spaceIdx = c.indexOf(' ')
-              const hash = spaceIdx > 0 ? c.slice(0, spaceIdx) : c
-              const msg = spaceIdx > 0 ? c.slice(spaceIdx + 1) : ''
-              const graph = data?.commitGraph[i]
-              const inRange = commitRangeAnchorIndex !== null && i >= Math.min(commitRangeAnchorIndex, commitIndex) && i <= Math.max(commitRangeAnchorIndex, commitIndex)
-              return (
-                <box key={c} paddingX={1} flexDirection="row" backgroundColor={inRange ? theme.surface3 : 'transparent'} onMouseUp={(event) => {
-                  if (event.button !== 0) return
-                  event.stopPropagation(); setPane(4); setFocusSide('left'); setCommitIndex(i)
-                }}>
-                  <text fg={isSel ? theme.cyan : theme.muted} wrapMode="none">{isSel ? '▎' : ' '}</text>
-                  <text fg={inRange ? theme.green : theme.cyan} wrapMode="none">{`${graph?.graph || '*'} `}</text>
-                  <text fg={theme.amber} wrapMode="none">{hash} </text>
-                  <text fg={isSel ? theme.text : theme.dim} wrapMode="none">
-                    {msg.slice(0, leftW - hash.length - 6)}
-                  </text>
-                </box>
-              )
-            })}
-          </scrollbox>
-        </box>
-        </> : null}
-      </box>
       ) : null}
 
       {!leftPaneHidden ? (
-        <GitDivider id="git-review-divider" vertical width={1} height={popH - frame} size={leftW} theme={theme} onResize={value => { setLeftPaneMode('normal'); setLeftPaneWidth(clampLeftPaneWidth(value)) }} />
+        <GitDivider
+          id="git-review-divider"
+          vertical
+          width={1}
+          height={popH - frame}
+          size={leftW}
+          theme={theme}
+          onResize={(value) => {
+            setLeftPaneMode('normal')
+            setLeftPaneWidth(clampLeftPaneWidth(value))
+          }}
+        />
       ) : null}
 
       {/* ── Right column ────────────────────────────────── */}
       <box flexGrow={1} flexDirection="column">
         <box height={1} flexShrink={0} paddingX={1} flexDirection="row" width={rightW} backgroundColor={theme.surface2}>
-          <box flexGrow={1} minWidth={0} overflow="hidden"><text fg={theme.muted} wrapMode="none">{`${PANE_TITLES[pane]} · ${focusSide === 'right' ? 'diff focused' : 'files focused'}`}</text></box>
-          {pane === 2 && rightW >= 30 ? <box flexShrink={0} onMouseUp={event => { if (event.button === 0) { event.stopPropagation(); setFileDiffMode(value => value === 'viewer' ? 'text' : 'viewer') } }}><text fg={theme.cyan} wrapMode="none">{`[v ${fileDiffMode === 'viewer' ? 'Plain' : 'Parsed'}] `}</text></box> : null}
-          {rightW >= 58 && pane === 2 ? <box flexShrink={0} onMouseUp={event => { if (event.button === 0) { event.stopPropagation(); setReviewBoardOpen(true) } }}><text fg={theme.cyan} wrapMode="none">[R Checklist] </text></box> : null}
-          <box flexShrink={0} onMouseUp={event => { if (event.button === 0) { event.stopPropagation(); setHelpOpen(true) } }}><text fg={theme.cyan} wrapMode="none">[? Help]</text></box>
+          <box flexGrow={1} minWidth={0} overflow="hidden">
+            <text fg={theme.muted} wrapMode="none">{`${PANE_TITLES[pane]} · ${focusSide === 'right' ? 'diff focused' : 'files focused'}`}</text>
+          </box>
+          {pane === 2 && rightW >= 30 ? (
+            <box
+              flexShrink={0}
+              onMouseUp={(event) => {
+                if (event.button === 0) {
+                  event.stopPropagation()
+                  setFileDiffMode((value) => (value === 'viewer' ? 'text' : 'viewer'))
+                }
+              }}
+            >
+              <text fg={theme.cyan} wrapMode="none">{`[v ${fileDiffMode === 'viewer' ? 'Plain' : 'Parsed'}] `}</text>
+            </box>
+          ) : null}
+          {rightW >= 58 && pane === 2 ? (
+            <box
+              flexShrink={0}
+              onMouseUp={(event) => {
+                if (event.button === 0) {
+                  event.stopPropagation()
+                  setReviewBoardOpen(true)
+                }
+              }}
+            >
+              <text fg={theme.cyan} wrapMode="none">
+                [R Checklist]{' '}
+              </text>
+            </box>
+          ) : null}
+          <box
+            flexShrink={0}
+            onMouseUp={(event) => {
+              if (event.button === 0) {
+                event.stopPropagation()
+                setHelpOpen(true)
+              }
+            }}
+          >
+            <text fg={theme.cyan} wrapMode="none">
+              [? Help]
+            </text>
+          </box>
         </box>
         <box flexDirection={diffBarsShareRow ? 'row' : 'column'} flexShrink={0} width={rightW}>
-        {pane === 2 ? <DiffViewControls width={diffBarsShareRow ? DIFF_CONTROLS_WIDTH : rightW} theme={theme} mode={diffLayoutMode} layout={diffLayout} wrap={wrapDiffLines} tabWidth={diffTabWidth} offset={visibleHorizontalOffset}
-          onLayout={() => setDiffLayoutMode(mode => mode === 'auto' ? 'stack' : mode === 'stack' ? 'split' : 'auto')}
-          onWrap={() => setWrapDiffLines(value => !value)} onTabs={() => setDiffTabWidth(value => value === 2 ? 4 : value === 4 ? 8 : 2)}
-          onPan={delta => setHorizontalOffset(value => Math.max(0, Math.min(maxHorizontalOffset, value + delta)))} onFilter={openFileFilter} /> : null}
-        {pane === 2 && fileDiffMode === 'viewer' ? <DiffReviewActionsBar theme={theme} width={diffBarsShareRow ? rightW - DIFF_CONTROLS_WIDTH : rightW} {...reviewActions}
-          prompt={askSpan ? `ask ${askSpan.filePath.split('/').pop()} L${askSpan.startLine}${askSpan.endLine !== askSpan.startLine ? `-${askSpan.endLine}` : ''}: ${ASK_MENU_TEXT} · esc` : null}
-          onSearch={() => { if (!draftNote && !filterEditing) reviewActions.openSearch() }}
-          onNext={reviewActions.next} onCopy={side => { if (!draftNote) void reviewActions.copy(side) }} /> : null}
+          {pane === 2 ? (
+            <DiffViewControls
+              width={diffBarsShareRow ? DIFF_CONTROLS_WIDTH : rightW}
+              theme={theme}
+              mode={diffLayoutMode}
+              layout={diffLayout}
+              wrap={wrapDiffLines}
+              tabWidth={diffTabWidth}
+              offset={visibleHorizontalOffset}
+              onLayout={() => setDiffLayoutMode((mode) => (mode === 'auto' ? 'stack' : mode === 'stack' ? 'split' : 'auto'))}
+              onWrap={() => setWrapDiffLines((value) => !value)}
+              onTabs={() => setDiffTabWidth((value) => (value === 2 ? 4 : value === 4 ? 8 : 2))}
+              onPan={(delta) => setHorizontalOffset((value) => Math.max(0, Math.min(maxHorizontalOffset, value + delta)))}
+              onFilter={openFileFilter}
+            />
+          ) : null}
+          {pane === 2 && fileDiffMode === 'viewer' ? (
+            <DiffReviewActionsBar
+              theme={theme}
+              width={diffBarsShareRow ? rightW - DIFF_CONTROLS_WIDTH : rightW}
+              {...reviewActions}
+              prompt={
+                askSpan
+                  ? `ask ${askSpan.filePath.split('/').pop()} L${askSpan.startLine}${askSpan.endLine !== askSpan.startLine ? `-${askSpan.endLine}` : ''}: ${ASK_MENU_TEXT} · esc`
+                  : null
+              }
+              onSearch={() => {
+                if (!draftNote && !filterEditing) reviewActions.openSearch()
+              }}
+              onNext={reviewActions.next}
+              onCopy={(side) => {
+                if (!draftNote) void reviewActions.copy(side)
+              }}
+            />
+          ) : null}
         </box>
         {pane === 2 ? <DiffStickyHeader width={rightW} theme={theme} progress={diffProgress} /> : null}
         <scrollbox
@@ -1881,12 +2448,12 @@ export function GitReviewPopover({ embedded = false, initialSource, initialFileP
           onMouseScroll={(event) => {
             const direction = event.scroll?.direction === 'up' ? -1 : event.scroll?.direction === 'down' ? 1 : 0
             if (direction === 0) return
-            event.preventDefault(); event.stopPropagation(); setFocusSide('right')
+            event.preventDefault()
+            event.stopPropagation()
+            setFocusSide('right')
             const amount = Math.max(2, Math.min(Math.round(Math.abs(event.scroll?.delta ?? 1)), Math.max(2, Math.floor(rightH / 2))))
             const rdv = rightDiffViewRef.current
-            const totalRows = pane === 2 && fileDiffMode === 'viewer'
-              ? (diffLayout === 'split' ? (rdv?.splitRows.length ?? 0) : (rdv?.rows.length ?? 0))
-              : 0
+            const totalRows = pane === 2 && fileDiffMode === 'viewer' ? (diffLayout === 'split' ? (rdv?.splitRows.length ?? 0) : (rdv?.rows.length ?? 0)) : 0
             if (totalRows > 0 && !wrapDiffLines) setDiffCursorRow((current) => clampNumber(current + direction * amount, 0, totalRows - 1))
             diffScrollRef.current?.scrollBy(direction * amount)
             if (totalRows > 0 && wrapDiffLines) setDiffCursorRow(Math.min(totalRows - 1, diffRowAt(geometry, diffScrollRef.current?.scrollTop ?? 0)))
@@ -1895,7 +2462,9 @@ export function GitReviewPopover({ embedded = false, initialSource, initialFileP
           {window.before > 0 ? <box height={window.before} flexShrink={0} /> : null}
           {contentLoading && diffLines.length === 1 && diffLines[0] === 'Loading…' ? (
             <box width={rightW}>
-              <text fg={theme.dim} wrapMode="none">loading…</text>
+              <text fg={theme.dim} wrapMode="none">
+                loading…
+              </text>
             </box>
           ) : pane === 2 && fileDiffMode === 'viewer' && rightDiffView && diffLayout === 'stack' ? (
             <>
@@ -1904,16 +2473,28 @@ export function GitReviewPopover({ embedded = false, initialSource, initialFileP
                 const filePath = row.filePath ?? selectedFilePath
                 if (!showHunkHeaders && row.tone === 'hunk') return null
                 const isCursor = focusSide === 'right' && idx === diffCursorRow
-                if (row.contextGap) return (
-                  <box key={row.key} height={1} flexShrink={0} width={rightW} backgroundColor={isCursor ? theme.surface3 : theme.surface2}
-                    onMouseUp={(event) => {
-                      if (event.button !== 0) return
-                      event.stopPropagation(); setFocusSide('right'); setDiffCursorRow(idx); setDiffSelectionAnchorRow(null)
-                      changeContext(row.contextGap!, event.modifiers.shift)
-                    }}>
-                    <text fg={theme.cyan} wrapMode="none">{fitTerminalText(`${isCursor ? `${icons.g('▶')} ` : '  '}${row.text ?? ''}`, rightW - 1)}</text>
-                  </box>
-                )
+                if (row.contextGap)
+                  return (
+                    <box
+                      key={row.key}
+                      height={1}
+                      flexShrink={0}
+                      width={rightW}
+                      backgroundColor={isCursor ? theme.surface3 : theme.surface2}
+                      onMouseUp={(event) => {
+                        if (event.button !== 0) return
+                        event.stopPropagation()
+                        setFocusSide('right')
+                        setDiffCursorRow(idx)
+                        setDiffSelectionAnchorRow(null)
+                        changeContext(row.contextGap!, event.modifiers.shift)
+                      }}
+                    >
+                      <text fg={theme.cyan} wrapMode="none">
+                        {fitTerminalText(`${isCursor ? `${icons.g('▶')} ` : '  '}${row.text ?? ''}`, rightW - 1)}
+                      </text>
+                    </box>
+                  )
                 const anchor = stackRowAnchor(row, filePath)
                 const point = diffSelectionPointForStackRow(row)
                 const singleRowSelection = point
@@ -1925,7 +2506,10 @@ export function GitReviewPopover({ embedded = false, initialSource, initialFileP
                     }
                   : null
                 const isSelectedDiffRow = focusSide === 'right' && idx >= diffSelectionStartIndex && idx <= diffSelectionEndIndex
-                const isMouseSelectedDiffRow = mouseCellSelection && idx >= Math.min(mouseCellSelection.startRow, mouseCellSelection.endRow) && idx <= Math.max(mouseCellSelection.startRow, mouseCellSelection.endRow)
+                const isMouseSelectedDiffRow =
+                  mouseCellSelection &&
+                  idx >= Math.min(mouseCellSelection.startRow, mouseCellSelection.endRow) &&
+                  idx <= Math.max(mouseCellSelection.startRow, mouseCellSelection.endRow)
                 const currentSelectionRange = isSelectedDiffRow ? (diffSelectionCurrentSelection ?? singleRowSelection) : singleRowSelection
                 const hasDraft = diffDraftSpan?.endIndex === idx
                 const noteCards = (diffNotesByEndIndex.get(idx) ?? []).filter(({ key }) => draftNote?.rowKey !== key)
@@ -1934,11 +2518,24 @@ export function GitReviewPopover({ embedded = false, initialSource, initialFileP
                 return (
                   <React.Fragment key={row.key}>
                     <DiffStackRow
-                      row={row} theme={theme} width={rightW} height={codeHeights[idx]!}
-                      gutterDigits={rightDiffGutterWidth} showLineNumbers={showLineNumbers} textColumns={rightDiffTextWidth}
-                      tabWidth={diffTabWidth} wrap={wrapDiffLines} offset={visibleHorizontalOffset}
-                      spans={row.newLine != null ? diffHighlights.get(row.filePath ?? '')?.new.get(row.newLine) : diffHighlights.get(row.filePath ?? '')?.old.get(row.oldLine!)}
-                      cursor={isCursor} background={rowBackground} searchQuery={reviewActions.query}
+                      row={row}
+                      theme={theme}
+                      width={rightW}
+                      height={codeHeights[idx]!}
+                      gutterDigits={rightDiffGutterWidth}
+                      showLineNumbers={showLineNumbers}
+                      textColumns={rightDiffTextWidth}
+                      tabWidth={diffTabWidth}
+                      wrap={wrapDiffLines}
+                      offset={visibleHorizontalOffset}
+                      spans={
+                        row.newLine != null
+                          ? diffHighlights.get(row.filePath ?? '')?.new.get(row.newLine)
+                          : diffHighlights.get(row.filePath ?? '')?.old.get(row.oldLine!)
+                      }
+                      cursor={isCursor}
+                      background={rowBackground}
+                      searchQuery={reviewActions.query}
                       onMouseDown={(event) => beginDiffMouseSelection(event, idx)}
                       onMouseDrag={(event) => updateDiffMouseSelection(event, idx)}
                       onMouseOver={(event) => {
@@ -1955,29 +2552,36 @@ export function GitReviewPopover({ embedded = false, initialSource, initialFileP
                         setDiffCursorRow(idx)
                       }}
                       // Badge column: [+] on hover, ● on noted, blank otherwise
-                      trailing={isHovered ? (
-                        <box
-                          width={DIFF_BADGE_WIDTH}
-                          onMouseUp={(event) => {
-                            event.stopPropagation()
-                            setDiffCursorRow(idx)
-                            if (currentSelectionRange) {
-                              const key = diffSelectionKey(filePath, currentSelectionRange)
-                              setDraftNote({
-                                filePath: filePath ?? 'git diff',
-                                rowKey: key,
-                                range: currentSelectionRange,
-                                lineLabel: diffSelectionLineLabel(currentSelectionRange),
-                                text: diffNotes.get(key)?.author === 'agent' ? '' : diffNotes.get(key)?.text ?? '',
-                              })
-                            }
-                          }}
-                        >
-                          <text fg={theme.cyan} bg={theme.surface3} wrapMode="none">[+]</text>
-                        </box>
-                      ) : noteCards.length > 0 ? (
-                        <text fg={theme.violet} wrapMode="none"> ● </text>
-                      ) : null}
+                      trailing={
+                        isHovered ? (
+                          <box
+                            width={DIFF_BADGE_WIDTH}
+                            onMouseUp={(event) => {
+                              event.stopPropagation()
+                              setDiffCursorRow(idx)
+                              if (currentSelectionRange) {
+                                const key = diffSelectionKey(filePath, currentSelectionRange)
+                                setDraftNote({
+                                  filePath: filePath ?? 'git diff',
+                                  rowKey: key,
+                                  range: currentSelectionRange,
+                                  lineLabel: diffSelectionLineLabel(currentSelectionRange),
+                                  text: diffNotes.get(key)?.author === 'agent' ? '' : (diffNotes.get(key)?.text ?? ''),
+                                })
+                              }
+                            }}
+                          >
+                            <text fg={theme.cyan} bg={theme.surface3} wrapMode="none">
+                              [+]
+                            </text>
+                          </box>
+                        ) : noteCards.length > 0 ? (
+                          <text fg={theme.violet} wrapMode="none">
+                            {' '}
+                            ●{' '}
+                          </text>
+                        ) : null
+                      }
                     />
                     {hasDraft && draftNote ? renderNoteDraft(draftNote, rightW, draftNote.filePath, theme) : null}
                     {noteCards.map(({ key, note, label }) => (
@@ -2003,16 +2607,28 @@ export function GitReviewPopover({ embedded = false, initialSource, initialFileP
                 const filePath = row.filePath ?? selectedFilePath
                 if (!showHunkHeaders && row.tone === 'hunk') return null
                 const isCursor = focusSide === 'right' && idx === diffCursorRow
-                if (row.contextGap) return (
-                  <box key={row.key} height={1} flexShrink={0} width={rightW} backgroundColor={isCursor ? theme.surface3 : theme.surface2}
-                    onMouseUp={(event) => {
-                      if (event.button !== 0) return
-                      event.stopPropagation(); setFocusSide('right'); setDiffCursorRow(idx); setDiffSelectionAnchorRow(null)
-                      changeContext(row.contextGap!, event.modifiers.shift)
-                    }}>
-                    <text fg={theme.cyan} wrapMode="none">{fitTerminalText(`${isCursor ? `${icons.g('▶')} ` : '  '}${row.text ?? ''}`, rightW - 1)}</text>
-                  </box>
-                )
+                if (row.contextGap)
+                  return (
+                    <box
+                      key={row.key}
+                      height={1}
+                      flexShrink={0}
+                      width={rightW}
+                      backgroundColor={isCursor ? theme.surface3 : theme.surface2}
+                      onMouseUp={(event) => {
+                        if (event.button !== 0) return
+                        event.stopPropagation()
+                        setFocusSide('right')
+                        setDiffCursorRow(idx)
+                        setDiffSelectionAnchorRow(null)
+                        changeContext(row.contextGap!, event.modifiers.shift)
+                      }}
+                    >
+                      <text fg={theme.cyan} wrapMode="none">
+                        {fitTerminalText(`${isCursor ? `${icons.g('▶')} ` : '  '}${row.text ?? ''}`, rightW - 1)}
+                      </text>
+                    </box>
+                  )
                 const anchor = splitRowAnchor(row, filePath)
                 const point = diffSelectionPointForSplitRow(row)
                 const singleRowSelection = point
@@ -2024,20 +2640,24 @@ export function GitReviewPopover({ embedded = false, initialSource, initialFileP
                     }
                   : null
                 const isSelectedDiffRow = focusSide === 'right' && idx >= diffSelectionStartIndex && idx <= diffSelectionEndIndex
-                const isMouseSelectedDiffRow = mouseCellSelection && idx >= Math.min(mouseCellSelection.startRow, mouseCellSelection.endRow) && idx <= Math.max(mouseCellSelection.startRow, mouseCellSelection.endRow)
+                const isMouseSelectedDiffRow =
+                  mouseCellSelection &&
+                  idx >= Math.min(mouseCellSelection.startRow, mouseCellSelection.endRow) &&
+                  idx <= Math.max(mouseCellSelection.startRow, mouseCellSelection.endRow)
                 const currentSelectionRange = isSelectedDiffRow ? (diffSelectionCurrentSelection ?? singleRowSelection) : singleRowSelection
                 const hasDraft = diffDraftSpan?.endIndex === idx
                 const noteCards = (diffNotesByEndIndex.get(idx) ?? []).filter(({ key }) => draftNote?.rowKey !== key)
                 // Full-width header rows (file label, hunk header, tree summary)
                 if (row.tone !== 'split-change' && row.tone !== 'split-context') {
                   const fg = row.tone === 'file' || row.tone === 'hunk' ? theme.cyan : theme.dim
-                  const bg = isSelectedDiffRow || isMouseSelectedDiffRow
-                    ? theme.surface3
-                    : row.tone === 'hunk'
-                      ? theme.diffMetaBg
-                      : row.tone === 'file'
-                        ? theme.surface2
-                        : undefined
+                  const bg =
+                    isSelectedDiffRow || isMouseSelectedDiffRow
+                      ? theme.surface3
+                      : row.tone === 'hunk'
+                        ? theme.diffMetaBg
+                        : row.tone === 'file'
+                          ? theme.surface2
+                          : undefined
                   return (
                     <React.Fragment key={row.key}>
                       <box
@@ -2081,7 +2701,8 @@ export function GitReviewPopover({ embedded = false, initialSource, initialFileP
                   <React.Fragment key={row.key}>
                     <box
                       width={rightW}
-                      height={codeHeights[idx]} flexShrink={0}
+                      height={codeHeights[idx]}
+                      flexShrink={0}
                       flexDirection="row"
                       backgroundColor={isSelectedDiffRow || isMouseSelectedDiffRow ? theme.surface3 : undefined}
                       onMouseDown={(event) => beginDiffMouseSelection(event, idx)}
@@ -2100,7 +2721,20 @@ export function GitReviewPopover({ embedded = false, initialSource, initialFileP
                         setDiffCursorRow(idx)
                       }}
                     >
-                      {renderSplitSide(row.left ? { ...row.left, spans: diffHighlights.get(row.filePath ?? '')?.old.get(row.left.lineNum!) ?? row.left.spans } : undefined, splitHalfW, splitLeftTextW, theme, showLineNumbers, splitGutterCols, rightDiffGutterWidth, diffTabWidth, wrapDiffLines, visibleHorizontalOffset, codeHeights[idx]!, reviewActions.query)}
+                      {renderSplitSide(
+                        row.left ? { ...row.left, spans: diffHighlights.get(row.filePath ?? '')?.old.get(row.left.lineNum!) ?? row.left.spans } : undefined,
+                        splitHalfW,
+                        splitLeftTextW,
+                        theme,
+                        showLineNumbers,
+                        splitGutterCols,
+                        rightDiffGutterWidth,
+                        diffTabWidth,
+                        wrapDiffLines,
+                        visibleHorizontalOffset,
+                        codeHeights[idx]!,
+                        reviewActions.query,
+                      )}
                       {isHoveredSplit ? (
                         <box
                           width={1}
@@ -2114,15 +2748,33 @@ export function GitReviewPopover({ embedded = false, initialSource, initialFileP
                                 rowKey: key,
                                 range: currentSelectionRange,
                                 lineLabel: diffSelectionLineLabel(currentSelectionRange),
-                                text: diffNotes.get(key)?.author === 'agent' ? '' : diffNotes.get(key)?.text ?? '',
+                                text: diffNotes.get(key)?.author === 'agent' ? '' : (diffNotes.get(key)?.text ?? ''),
                               })
                             }
                           }}
                         >
-                          <text fg={theme.cyan} bg={theme.surface3} wrapMode="none">+</text>
+                          <text fg={theme.cyan} bg={theme.surface3} wrapMode="none">
+                            +
+                          </text>
                         </box>
-                      ) : dividerInside ? null : <text fg={divider.fg}>{divider.text}</text>}
-                      {renderSplitSide(row.right ? { ...row.right, spans: diffHighlights.get(row.filePath ?? '')?.new.get(row.right.lineNum!) ?? row.right.spans } : undefined, splitRightHalfW, splitRightTextW, theme, showLineNumbers, splitGutterCols, rightDiffGutterWidth, diffTabWidth, wrapDiffLines, visibleHorizontalOffset, codeHeights[idx]!, reviewActions.query, dividerInside ? divider : undefined)}
+                      ) : dividerInside ? null : (
+                        <text fg={divider.fg}>{divider.text}</text>
+                      )}
+                      {renderSplitSide(
+                        row.right ? { ...row.right, spans: diffHighlights.get(row.filePath ?? '')?.new.get(row.right.lineNum!) ?? row.right.spans } : undefined,
+                        splitRightHalfW,
+                        splitRightTextW,
+                        theme,
+                        showLineNumbers,
+                        splitGutterCols,
+                        rightDiffGutterWidth,
+                        diffTabWidth,
+                        wrapDiffLines,
+                        visibleHorizontalOffset,
+                        codeHeights[idx]!,
+                        reviewActions.query,
+                        dividerInside ? divider : undefined,
+                      )}
                     </box>
                     {hasDraft && draftNote ? renderNoteDraft(draftNote, rightW, draftNote.filePath, theme) : null}
                     {noteCards.map(({ key, note, label }) => (
@@ -2145,23 +2797,35 @@ export function GitReviewPopover({ embedded = false, initialSource, initialFileP
             <>
               {diffLines.slice(window.start, window.end).map((line, localIndex) => {
                 const i = window.start + localIndex
-                const fg = pane === 1
-                  // The Status pane is prose, not a patch: headings lead, trouble is red, paths recede.
-                  ? /conflict|in progress|missing \(|unreadable|is gone/.test(line) ? theme.red
-                    : line.startsWith('    ') ? theme.dim
-                    : line.startsWith('  ') ? theme.muted : theme.text
-                  : line.startsWith('+') && !line.startsWith('+++')
-                  ? theme.green
-                  : line.startsWith('-') && !line.startsWith('---')
-                    ? theme.red
-                    : line.startsWith('@@')
-                      ? theme.cyan
-                      : line.startsWith('diff ') || line.startsWith('index ') || line.startsWith('---') || line.startsWith('+++')
-                        ? theme.muted
-                        : theme.text
+                const fg =
+                  pane === 1
+                    ? // The Status pane is prose, not a patch: headings lead, trouble is red, paths recede.
+                      /conflict|in progress|missing \(|unreadable|is gone/.test(line)
+                      ? theme.red
+                      : line.startsWith('    ')
+                        ? theme.dim
+                        : line.startsWith('  ')
+                          ? theme.muted
+                          : theme.text
+                    : line.startsWith('+') && !line.startsWith('+++')
+                      ? theme.green
+                      : line.startsWith('-') && !line.startsWith('---')
+                        ? theme.red
+                        : line.startsWith('@@')
+                          ? theme.cyan
+                          : line.startsWith('diff ') || line.startsWith('index ') || line.startsWith('---') || line.startsWith('+++')
+                            ? theme.muted
+                            : theme.text
                 return (
                   <box key={i} width={rightW} height={diffTextHeight(line, rightW - 1, diffTabWidth, wrapDiffLines)} flexShrink={0}>
-                    <DiffCodeText text={line || ' '} columns={rightW - 1} tabWidth={diffTabWidth} wrap={wrapDiffLines} offset={visibleHorizontalOffset} fg={fg} />
+                    <DiffCodeText
+                      text={line || ' '}
+                      columns={rightW - 1}
+                      tabWidth={diffTabWidth}
+                      wrap={wrapDiffLines}
+                      offset={visibleHorizontalOffset}
+                      fg={fg}
+                    />
                   </box>
                 )
               })}
@@ -2172,66 +2836,74 @@ export function GitReviewPopover({ embedded = false, initialSource, initialFileP
       </box>
 
       {/* ── Diff source picker ──────────────────────────── */}
-      {sourceMenuOpen ? (() => {
-        // Only the rows around the cursor are mounted: a repo can hold 60
-        // checkpoints and the popover is not tall enough for them.
-        const menuH = Math.min(sourceMenuItems.length + 2, Math.max(6, popH - 6))
-        const visibleRows = menuH - 2
-        const firstRow = clampNumber(sourceMenuCursor - Math.floor(visibleRows / 2), 0, Math.max(0, sourceMenuItems.length - visibleRows))
-        const menuW = Math.min(Math.max(Math.floor(popW / 2), 34), Math.max(popW - 6, 20))
-        return (
-          <box
-            position="absolute"
-            left={2}
-            top={2}
-            width={menuW}
-            height={menuH}
-            flexDirection="column"
-            border
-            borderStyle="rounded"
-            borderColor={theme.cyan}
-            backgroundColor={theme.surface2}
-            zIndex={(zIndex ?? 50) + 1}
-            title=" Diff source "
-            titleColor={theme.cyan}
-          >
-            {turnsScopedNotice ? (
-              <box paddingX={1}>
-                <text fg={theme.dim} wrapMode="none">{fitTerminalText(turnsScopedNotice, menuW - 4)}</text>
+      {sourceMenuOpen
+        ? (() => {
+            // Only the rows around the cursor are mounted: a repo can hold 60
+            // checkpoints and the popover is not tall enough for them.
+            const menuH = Math.min(sourceMenuItems.length + 2, Math.max(6, popH - 6))
+            const visibleRows = menuH - 2
+            const firstRow = clampNumber(sourceMenuCursor - Math.floor(visibleRows / 2), 0, Math.max(0, sourceMenuItems.length - visibleRows))
+            const menuW = Math.min(Math.max(Math.floor(popW / 2), 34), Math.max(popW - 6, 20))
+            return (
+              <box
+                position="absolute"
+                left={2}
+                top={2}
+                width={menuW}
+                height={menuH}
+                flexDirection="column"
+                border
+                borderStyle="rounded"
+                borderColor={theme.cyan}
+                backgroundColor={theme.surface2}
+                zIndex={(zIndex ?? 50) + 1}
+                title=" Diff source "
+                titleColor={theme.cyan}
+              >
+                {turnsScopedNotice ? (
+                  <box paddingX={1}>
+                    <text fg={theme.dim} wrapMode="none">
+                      {fitTerminalText(turnsScopedNotice, menuW - 4)}
+                    </text>
+                  </box>
+                ) : null}
+                {turns.length === 0 ? (
+                  <box paddingX={1}>
+                    <text fg={theme.dim} wrapMode="none">
+                      {fitTerminalText(sessionId ? 'no turns recorded for this session' : 'no turn checkpoints yet', menuW - 4)}
+                    </text>
+                  </box>
+                ) : null}
+                {sourceMenuItems.slice(firstRow, firstRow + visibleRows).map((item, offset) => {
+                  const index = firstRow + offset
+                  const isCursor = index === sourceMenuCursor
+                  const isActive = isSameSelection(item.selection, sourceSelection)
+                  const detail = item.detail ? ` ${item.detail}` : ''
+                  const head = `${isActive ? icons.g('●') : ' '} ${item.label}`
+                  const room = Math.max(menuW - 4 - head.length - detail.length - 1, 0)
+                  const secondary = item.secondary && room > 3 ? ` ${fitTerminalText(item.secondary, room)}` : ''
+                  return (
+                    <box
+                      key={item.label}
+                      paddingX={1}
+                      backgroundColor={isCursor ? theme.cyan : undefined}
+                      onMouseDown={(event: { button: number; stopPropagation?: () => void }) => {
+                        if (event.button !== 0) return
+                        event.stopPropagation?.()
+                        setSourceSelection(item.selection)
+                        closeSourceMenu()
+                      }}
+                    >
+                      <text fg={isCursor ? theme.surface : isActive ? theme.cyan : theme.text} wrapMode="none">
+                        {fitTerminalText(`${head}${secondary}${detail}`, menuW - 3)}
+                      </text>
+                    </box>
+                  )
+                })}
               </box>
-            ) : null}
-            {turns.length === 0 ? (
-              <box paddingX={1}>
-                <text fg={theme.dim} wrapMode="none">
-                  {fitTerminalText(sessionId ? 'no turns recorded for this session' : 'no turn checkpoints yet', menuW - 4)}
-                </text>
-              </box>
-            ) : null}
-            {sourceMenuItems.slice(firstRow, firstRow + visibleRows).map((item, offset) => {
-              const index = firstRow + offset
-              const isCursor = index === sourceMenuCursor
-              const isActive = isSameSelection(item.selection, sourceSelection)
-              const detail = item.detail ? ` ${item.detail}` : ''
-              const head = `${isActive ? icons.g('●') : ' '} ${item.label}`
-              const room = Math.max(menuW - 4 - head.length - detail.length - 1, 0)
-              const secondary = item.secondary && room > 3 ? ` ${fitTerminalText(item.secondary, room)}` : ''
-              return (
-                <box key={item.label} paddingX={1} backgroundColor={isCursor ? theme.cyan : undefined}
-                  onMouseDown={(event: { button: number; stopPropagation?: () => void }) => {
-                    if (event.button !== 0) return
-                    event.stopPropagation?.()
-                    setSourceSelection(item.selection)
-                    closeSourceMenu()
-                  }}>
-                  <text fg={isCursor ? theme.surface : isActive ? theme.cyan : theme.text} wrapMode="none">
-                    {fitTerminalText(`${head}${secondary}${detail}`, menuW - 3)}
-                  </text>
-                </box>
-              )
-            })}
-          </box>
-        )
-      })() : null}
+            )
+          })()
+        : null}
     </box>
   )
 }

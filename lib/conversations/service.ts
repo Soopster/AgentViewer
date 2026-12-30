@@ -14,22 +14,36 @@ const switching = new Set<string>()
 export async function switchProvider(request: SwitchRequest, signal?: AbortSignal): Promise<SwitchResult> {
   if (readPluginSettingsFile().disabled.includes('handoff')) throw new Error('Handoff is disabled.')
   const { source, destination } = request
-  if (!source || !isAgentProvider(source.provider) || typeof source.sessionId !== 'string' || !source.sessionId ||
-      (source.providerInstanceId != null && typeof source.providerInstanceId !== 'string')) throw new Error('Select a session first.')
+  if (
+    !source ||
+    !isAgentProvider(source.provider) ||
+    typeof source.sessionId !== 'string' ||
+    !source.sessionId ||
+    (source.providerInstanceId != null && typeof source.providerInstanceId !== 'string')
+  )
+    throw new Error('Select a session first.')
   const from = { provider: source.provider, providerInstanceId: source.providerInstanceId ?? source.provider, sessionId: source.sessionId }
   const instances = await listProviderInstances()
-  if (!instances.some(i => i.provider === from.provider && i.id === from.providerInstanceId)) throw new Error('Source account unavailable.')
+  if (!instances.some((i) => i.provider === from.provider && i.id === from.providerInstanceId)) throw new Error('Source account unavailable.')
   const key = sessionIdentityKey(from)
   if (switching.has(key)) throw new Error('A switch is already in progress.')
   if (destination) switching.add(key)
   try {
     const part = await partFor(from)
     const thread = part?.thread
-    const chain = thread?.parts.map(p => p.target.providerInstanceId ?? p.target.provider) ?? [from.providerInstanceId]
+    const chain = thread?.parts.map((p) => p.target.providerInstanceId ?? p.target.provider) ?? [from.providerInstanceId]
     if (part && !latest(part)) {
       if (destination) throw new Error('Open the latest session first.')
-      return { cwd: part.thread.cwd, title: part.thread.title, conversationId: part.thread.id, revision: '',
-        chain, providers: [], context: '', latest: conversationSession(part.thread) }
+      return {
+        cwd: part.thread.cwd,
+        title: part.thread.title,
+        conversationId: part.thread.id,
+        revision: '',
+        chain,
+        providers: [],
+        context: '',
+        latest: conversationSession(part.thread),
+      }
     }
     const idle = () => {
       signal?.throwIfAborted()
@@ -52,13 +66,14 @@ export async function switchProvider(request: SwitchRequest, signal?: AbortSigna
     if (!rows.length && !history.length) throw new Error('Send a message before switching providers.')
     const title = thread?.title || info?.customTitle || info?.summary || rows[0]?.text.slice(0, 100) || 'Conversation'
     const context = historyContext([...history, segment], thread?.id ?? 'preview')
-    const revision = createHash('sha256').update(JSON.stringify([chain, cwd, rows, context])).digest('hex')
-    const providers = instances.filter(i => i.id !== from.providerInstanceId)
-      .map(i => ({ id: i.id, label: i.displayName, provider: i.provider }))
+    const revision = createHash('sha256')
+      .update(JSON.stringify([chain, cwd, rows, context]))
+      .digest('hex')
+    const providers = instances.filter((i) => i.id !== from.providerInstanceId).map((i) => ({ id: i.id, label: i.displayName, provider: i.provider }))
     const preview = { cwd, title, conversationId: thread?.id, revision, providers, chain, context }
     if (!destination) return preview
     if (revision !== request.revision) throw new Error('The conversation changed. Reopen Switch provider to review it.')
-    const to = instances.find(i => i.id === destination && i.id !== from.providerInstanceId)
+    const to = instances.find((i) => i.id === destination && i.id !== from.providerInstanceId)
     if (!to) throw new Error('Choose a different enabled account.')
     const { createNewViewSession } = await import('../sessionBackend')
     idle()
@@ -70,5 +85,7 @@ export async function switchProvider(request: SwitchRequest, signal?: AbortSigna
     rememberSessionInstances(to.provider, [target.sessionId], to.id)
     const linked = (await partFor(target))!
     return { ...preview, conversationId: linked.thread.id, opened: { ...conversationSession(linked.thread), providerDisplayName: to.displayName } }
-  } finally { if (destination) switching.delete(key) }
+  } finally {
+    if (destination) switching.delete(key)
+  }
 }

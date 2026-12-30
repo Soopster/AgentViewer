@@ -10,7 +10,12 @@ import { parseStoredSessionTags } from './sessionTags'
 export type SidebarActivity = 'open' | 'running' | 'attention' | 'pinned' | 'settled' | null
 export type RailSection = 'sessions' | 'search' | 'open' | 'active' | 'spaces' | 'coordinator'
 export const SIDEBAR_ACTIVITY_OPTIONS: ReadonlyArray<readonly [Exclude<SidebarActivity, null> | 'all', string]> = [
-  ['all', 'All sessions'], ['open', 'Open transcripts'], ['running', 'Running'], ['attention', 'Needs input'], ['pinned', 'Pinned'], ['settled', 'Settled'],
+  ['all', 'All sessions'],
+  ['open', 'Open transcripts'],
+  ['running', 'Running'],
+  ['attention', 'Needs input'],
+  ['pinned', 'Pinned'],
+  ['settled', 'Settled'],
 ]
 /** What a session is doing now, as the live-turn registry reports it. */
 export type SidebarLiveState = 'running' | 'needs-input' | 'waiting'
@@ -38,9 +43,13 @@ export function filterSessionsByActivity(
 ): Session[] {
   // "Open" is not a test of a session: the rail starts from openTranscriptSessions instead.
   if (!activity || activity === 'open') return sessions
-  return sessions.filter((session) => activity === 'settled' ? Boolean(session.inbox?.settledAt)
-    : activity === 'pinned' ? pinned(session)
-    : live(session) === (activity === 'attention' ? 'needs-input' : 'running'))
+  return sessions.filter((session) =>
+    activity === 'settled'
+      ? Boolean(session.inbox?.settledAt)
+      : activity === 'pinned'
+        ? pinned(session)
+        : live(session) === (activity === 'attention' ? 'needs-input' : 'running'),
+  )
 }
 
 /** Pinned in the session inbox, the pin both UIs set. */
@@ -78,10 +87,7 @@ export function isScratchSession(session: Session): boolean {
  * Returns the input array itself when nothing is hidden, so identity-keyed
  * memos downstream do not churn.
  */
-export function hideScratchSessions(
-  sessions: Session[],
-  keep: (session: Session) => boolean,
-): { sessions: Session[]; hidden: number } {
+export function hideScratchSessions(sessions: Session[], keep: (session: Session) => boolean): { sessions: Session[]; hidden: number } {
   let hidden = 0
   const shown: Session[] = []
   for (const session of sessions) {
@@ -101,10 +107,7 @@ export function hideScratchSessions(
  * by a search. `keep` protects the selected one (so the row just settled is
  * still there to reopen) and live ones. Same identity rule as scratch.
  */
-export function hideSettledSessions(
-  sessions: Session[],
-  keep: (session: Session) => boolean,
-): { sessions: Session[]; hidden: number } {
+export function hideSettledSessions(sessions: Session[], keep: (session: Session) => boolean): { sessions: Session[]; hidden: number } {
   let hidden = 0
   const shown: Session[] = []
   for (const session of sessions) {
@@ -134,7 +137,11 @@ export function liveStateKey(session: { sessionId: string; provider?: string }):
  * What each session is doing, from GET /api/sessions/running: a running turn,
  * one waiting in the background, or a session a viewer was asked to look at.
  */
-export function liveStatesFromRegistry(registry: { running?: RegistryRef[]; waiting?: RegistryRef[]; attention?: RegistryRef[] }): Map<string, SidebarLiveState> {
+export function liveStatesFromRegistry(registry: {
+  running?: RegistryRef[]
+  waiting?: RegistryRef[]
+  attention?: RegistryRef[]
+}): Map<string, SidebarLiveState> {
   const states = new Map<string, SidebarLiveState>()
   const needsInput = new Set((registry.attention ?? []).map(liveStateKey))
   for (const entry of registry.running ?? []) states.set(liveStateKey(entry), needsInput.has(liveStateKey(entry)) ? 'needs-input' : 'running')
@@ -190,7 +197,17 @@ export function isDateBucketCollapsedByDefault(label: string): boolean {
 
 export function sidebarDateBucket(timeMs: number, now = new Date()): SidebarDateBucket {
   const day = (offset: number) => new Date(now.getFullYear(), now.getMonth(), now.getDate() - offset).getTime()
-  return timeMs >= day(0) ? 'Today' : timeMs >= day(1) ? 'Yesterday' : timeMs >= day(6) ? 'This week' : timeMs >= day(13) ? 'Last week' : timeMs >= day(29) ? 'This month' : 'Older'
+  return timeMs >= day(0)
+    ? 'Today'
+    : timeMs >= day(1)
+      ? 'Yesterday'
+      : timeMs >= day(6)
+        ? 'This week'
+        : timeMs >= day(13)
+          ? 'Last week'
+          : timeMs >= day(29)
+            ? 'This month'
+            : 'Older'
 }
 
 /**

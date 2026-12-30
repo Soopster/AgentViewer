@@ -13,15 +13,20 @@ const isSignal = (value: unknown): value is SignalArgument => typeof value === '
 
 export async function answerServiceRequest(data: ServiceRequest, reply: (reply: ServiceReply) => void): Promise<void> {
   const { id } = data
-  if ('abort' in data) { running.get(id)?.abort(); return }
+  if ('abort' in data) {
+    running.get(id)?.abort()
+    return
+  }
   const controller = new AbortController()
   running.set(id, controller)
   try {
     applyPluginSettings(readPluginSettingsFile())
-    const service = await services[data.service]() as unknown as Record<string, (...args: unknown[]) => unknown>
-    reply({ id, value: await service[data.method]!(...data.args.map(arg => isSignal(arg) ? controller.signal : arg)) })
+    const service = (await services[data.service]()) as unknown as Record<string, (...args: unknown[]) => unknown>
+    reply({ id, value: await service[data.method]!(...data.args.map((arg) => (isSignal(arg) ? controller.signal : arg))) })
   } catch (error) {
-    const { name, message, code } = error instanceof Error ? error as Error & { code?: unknown } : { name: 'Error', message: String(error), code: undefined }
+    const { name, message, code } = error instanceof Error ? (error as Error & { code?: unknown }) : { name: 'Error', message: String(error), code: undefined }
     reply({ id, error: { name, message, ...(code === undefined ? {} : { code }) } })
-  } finally { running.delete(id) }
+  } finally {
+    running.delete(id)
+  }
 }

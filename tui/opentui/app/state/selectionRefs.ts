@@ -27,9 +27,17 @@ export function useSelectionRefs() {
   })
 
   return {
-    velocityScrollStateRef, tabSelectRef, syncingTabSelectionRef, sessionRequestRef,
-    detailRequestRef, backgroundMetadataCursorRef, providerSwitchRef, readerStateWriteTimeoutRef,
-    readerStatePersistSignatureRef, expandedKeysRevisionRef, collapsedKeysRevisionRef,
+    velocityScrollStateRef,
+    tabSelectRef,
+    syncingTabSelectionRef,
+    sessionRequestRef,
+    detailRequestRef,
+    backgroundMetadataCursorRef,
+    providerSwitchRef,
+    readerStateWriteTimeoutRef,
+    readerStatePersistSignatureRef,
+    expandedKeysRevisionRef,
+    collapsedKeysRevisionRef,
     previousTranscriptRef,
   }
 }

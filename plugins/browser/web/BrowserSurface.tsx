@@ -37,7 +37,7 @@ export default function BrowserSurface({
   const [historyIndex, setHistoryIndex] = useState(url ? 0 : -1)
   const [reloadKey, setReloadKey] = useState(0)
 
-  const current = historyIndex >= 0 ? history[historyIndex] ?? null : null
+  const current = historyIndex >= 0 ? (history[historyIndex] ?? null) : null
 
   useEffect(() => {
     setDraft(current ?? '')
@@ -45,36 +45,45 @@ export default function BrowserSurface({
 
   // State updaters must stay pure (StrictMode double-invokes them), so the next
   // history slice is computed up front rather than inside the updater.
-  const navigate = useCallback((raw: string) => {
-    const next = normalizeBrowserUrl(raw)
-    if (!next) return
-    const kept = history.slice(0, historyIndex + 1)
-    const nextHistory = kept[kept.length - 1] === next ? kept : [...kept, next]
-    setHistory(nextHistory)
-    setHistoryIndex(nextHistory.length - 1)
-    onUrlChange(next)
-  }, [history, historyIndex, onUrlChange])
+  const navigate = useCallback(
+    (raw: string) => {
+      const next = normalizeBrowserUrl(raw)
+      if (!next) return
+      const kept = history.slice(0, historyIndex + 1)
+      const nextHistory = kept[kept.length - 1] === next ? kept : [...kept, next]
+      setHistory(nextHistory)
+      setHistoryIndex(nextHistory.length - 1)
+      onUrlChange(next)
+    },
+    [history, historyIndex, onUrlChange],
+  )
 
-  const go = useCallback((delta: number) => {
-    const next = historyIndex + delta
-    const target = history[next]
-    if (!target) return
-    setHistoryIndex(next)
-    onUrlChange(target)
-  }, [history, historyIndex, onUrlChange])
+  const go = useCallback(
+    (delta: number) => {
+      const next = historyIndex + delta
+      const target = history[next]
+      if (!target) return
+      setHistoryIndex(next)
+      onUrlChange(target)
+    },
+    [history, historyIndex, onUrlChange],
+  )
 
-  const controlStyle = useMemo<React.CSSProperties>(() => ({
-    display: 'inline-grid',
-    placeItems: 'center',
-    width: 28,
-    height: 28,
-    flexShrink: 0,
-    borderRadius: 6,
-    border: '1px solid var(--border)',
-    background: 'var(--surface-2)',
-    color: 'var(--text-2)',
-    cursor: 'pointer',
-  }), [])
+  const controlStyle = useMemo<React.CSSProperties>(
+    () => ({
+      display: 'inline-grid',
+      placeItems: 'center',
+      width: 28,
+      height: 28,
+      flexShrink: 0,
+      borderRadius: 6,
+      border: '1px solid var(--border)',
+      background: 'var(--surface-2)',
+      color: 'var(--text-2)',
+      cursor: 'pointer',
+    }),
+    [],
+  )
 
   if (interactive && current) return <InteractivePreview url={current} exit={() => setInteractive(false)} attach={onAttachContext} />
 
@@ -91,17 +100,41 @@ export default function BrowserSurface({
           flexShrink: 0,
         }}
       >
-        <button type="button" style={{ ...controlStyle, opacity: historyIndex > 0 ? 1 : 0.4 }} onClick={() => go(-1)} title="Back" aria-label="Back" disabled={historyIndex <= 0}>
+        <button
+          type="button"
+          style={{ ...controlStyle, opacity: historyIndex > 0 ? 1 : 0.4 }}
+          onClick={() => go(-1)}
+          title="Back"
+          aria-label="Back"
+          disabled={historyIndex <= 0}
+        >
           <ArrowLeft size={14} aria-hidden />
         </button>
-        <button type="button" style={{ ...controlStyle, opacity: historyIndex < history.length - 1 ? 1 : 0.4 }} onClick={() => go(1)} title="Forward" aria-label="Forward" disabled={historyIndex >= history.length - 1}>
+        <button
+          type="button"
+          style={{ ...controlStyle, opacity: historyIndex < history.length - 1 ? 1 : 0.4 }}
+          onClick={() => go(1)}
+          title="Forward"
+          aria-label="Forward"
+          disabled={historyIndex >= history.length - 1}
+        >
           <ArrowRight size={14} aria-hidden />
         </button>
-        <button type="button" style={{ ...controlStyle, opacity: current ? 1 : 0.4 }} onClick={() => setReloadKey((key) => key + 1)} title="Reload" aria-label="Reload" disabled={!current}>
+        <button
+          type="button"
+          style={{ ...controlStyle, opacity: current ? 1 : 0.4 }}
+          onClick={() => setReloadKey((key) => key + 1)}
+          title="Reload"
+          aria-label="Reload"
+          disabled={!current}
+        >
           <RotateCw size={13} aria-hidden />
         </button>
         <form
-          onSubmit={(event) => { event.preventDefault(); navigate(draft) }}
+          onSubmit={(event) => {
+            event.preventDefault()
+            navigate(draft)
+          }}
           style={{ display: 'flex', flex: 1, minWidth: 0 }}
         >
           <input
@@ -137,19 +170,43 @@ export default function BrowserSurface({
         </a>
       </div>
 
-      {current && <div className="brumby-context-source">
-        <button type="button" onClick={() => setInteractive(true)} title="Use an isolated Chrome tab for a local development server">Interactive preview</button>
-      </div>}
-      {onAttachContext && current && <div className="brumby-context-source">
-        <button type="button" onClick={() => setContextOpen(open => !open)}>Attach page context</button>
-        {contextOpen && <div>
-          <label>Page note<input aria-label="Page note" value={contextNote} onChange={event => setContextNote(event.target.value)} placeholder="What should the agent look at?" /></label>
-          <button type="button" onClick={() => {
-            onAttachContext(createContextAttachment('browser', 'Browser page', contextNote, current))
-            setContextNote(''); setContextOpen(false)
-          }}>Insert into message</button>
-        </div>}
-      </div>}
+      {current && (
+        <div className="brumby-context-source">
+          <button type="button" onClick={() => setInteractive(true)} title="Use an isolated Chrome tab for a local development server">
+            Interactive preview
+          </button>
+        </div>
+      )}
+      {onAttachContext && current && (
+        <div className="brumby-context-source">
+          <button type="button" onClick={() => setContextOpen((open) => !open)}>
+            Attach page context
+          </button>
+          {contextOpen && (
+            <div>
+              <label>
+                Page note
+                <input
+                  aria-label="Page note"
+                  value={contextNote}
+                  onChange={(event) => setContextNote(event.target.value)}
+                  placeholder="What should the agent look at?"
+                />
+              </label>
+              <button
+                type="button"
+                onClick={() => {
+                  onAttachContext(createContextAttachment('browser', 'Browser page', contextNote, current))
+                  setContextNote('')
+                  setContextOpen(false)
+                }}
+              >
+                Insert into message
+              </button>
+            </div>
+          )}
+        </div>
+      )}
       {current ? (
         <iframe
           key={`${current}#${reloadKey}`}
@@ -174,8 +231,7 @@ export default function BrowserSurface({
         >
           <Globe2 size={26} aria-hidden />
           <div style={{ fontSize: 12, textAlign: 'center', maxWidth: 320, lineHeight: 1.6 }}>
-            Point this at the app you are working on. Pages that refuse to be framed
-            will stay blank — open those in a new tab instead.
+            Point this at the app you are working on. Pages that refuse to be framed will stay blank — open those in a new tab instead.
           </div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, justifyContent: 'center' }}>
             {LOCAL_PRESETS.map((preset) => (

@@ -45,7 +45,13 @@ if (zeroWidthGroup.matches.map((match) => match.start).join(',') !== '0,1,2,3,4'
 }
 
 // Regex metacharacters typed into a plain-text query are literals, not syntax.
-for (const [content, query] of [['a$b', '$'], ['a.b', '.'], ['a\\b', '\\'], ['a[b', '['], ['a(b', '(']] as const) {
+for (const [content, query] of [
+  ['a$b', '$'],
+  ['a.b', '.'],
+  ['a\\b', '\\'],
+  ['a[b', '['],
+  ['a(b', '('],
+] as const) {
   const literalMeta = findEditorSearchMatches(content, query, { matchCase: true, regex: false })
   if (literalMeta.error || literalMeta.matches[0]?.start !== 1) {
     throw new Error(`Literal metacharacter query "${query}" was not escaped: ${JSON.stringify(literalMeta)}`)

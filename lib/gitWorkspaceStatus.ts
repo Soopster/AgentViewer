@@ -63,9 +63,7 @@ const OPERATION_HEADS: Array<[ref: string, operation: GitOperation]> = [
  *  ref each commit was reached by and `--ignore-missing` drops the absent ones,
  *  so the output is exactly the operation heads that exist. */
 export async function fetchGitOperation(cwd: string, runGit: GitCommandRunner): Promise<GitOperation | null> {
-  const present = new Set((await runGit(cwd, [
-    'log', '--no-walk', '--ignore-missing', '--format=%S', ...OPERATION_HEADS.map(([ref]) => ref),
-  ])).split('\n'))
+  const present = new Set((await runGit(cwd, ['log', '--no-walk', '--ignore-missing', '--format=%S', ...OPERATION_HEADS.map(([ref]) => ref)])).split('\n'))
   return OPERATION_HEADS.find(([ref]) => present.has(ref))?.[1] ?? null
 }
 
@@ -95,12 +93,22 @@ export function renameOriginLabel(previousPath: string, path: string): string {
 }
 
 const CHANGE_WORDS: Record<string, string> = {
-  M: 'modified', A: 'new file', D: 'deleted', R: 'renamed', C: 'copied', T: 'type changed',
+  M: 'modified',
+  A: 'new file',
+  D: 'deleted',
+  R: 'renamed',
+  C: 'copied',
+  T: 'type changed',
 }
 
 const CONFLICT_WORDS: Record<string, string> = {
-  UU: 'both modified', AA: 'both added', DD: 'both deleted',
-  AU: 'added by us', UA: 'added by them', DU: 'deleted by us', UD: 'deleted by them',
+  UU: 'both modified',
+  AA: 'both added',
+  DD: 'both deleted',
+  AU: 'added by us',
+  UA: 'added by them',
+  DU: 'deleted by us',
+  UD: 'deleted by them',
 }
 
 /** `modified (staged)`, or both sides spelled out when staging is mixed. */
@@ -118,10 +126,7 @@ export function describeStatusEntry(entry: Pick<GitStatusEntry, 'x' | 'y'>): str
 export function describeUpstream(facts: GitBranchFacts): string {
   if (!facts.upstream) return facts.branch ? 'no upstream' : ''
   if (facts.upstreamGone) return `upstream ${facts.upstream} is gone`
-  const counts = [
-    facts.ahead ? `${facts.ahead} ahead` : '',
-    facts.behind ? `${facts.behind} behind` : '',
-  ].filter(Boolean)
+  const counts = [facts.ahead ? `${facts.ahead} ahead` : '', facts.behind ? `${facts.behind} behind` : ''].filter(Boolean)
   return counts.length ? `${counts.join(' · ')} ${facts.upstream}` : `up to date with ${facts.upstream}`
 }
 
@@ -138,7 +143,10 @@ export function parseBranchHeader(line: string): GitBranchFacts {
   let rest = line.slice(3)
   if (rest.startsWith('HEAD (no branch)')) return facts
   for (const prefix of ['No commits yet on ', 'Initial commit on ']) {
-    if (rest.startsWith(prefix)) { rest = rest.slice(prefix.length); facts.unborn = true }
+    if (rest.startsWith(prefix)) {
+      rest = rest.slice(prefix.length)
+      facts.unborn = true
+    }
   }
   const tracking = rest.match(/ \[([^\]]+)\]$/)
   if (tracking) {
@@ -163,25 +171,36 @@ export function unquoteGitPath(path: string): string {
   const encoder = new TextEncoder()
   for (let index = 1; index < path.length - 1; index += 1) {
     const char = path[index]!
-    if (char !== '\\') { bytes.push(...encoder.encode(char)); continue }
+    if (char !== '\\') {
+      bytes.push(...encoder.encode(char))
+      continue
+    }
     const next = path[index + 1] ?? ''
     const octal = /^[0-3][0-7]{2}$/.exec(path.slice(index + 1, index + 4))
-    if (octal) { bytes.push(parseInt(octal[0], 8)); index += 3 }
-    else if (next in GIT_ESCAPES) { bytes.push(GIT_ESCAPES[next]!); index += 1 }
-    else bytes.push(92)
+    if (octal) {
+      bytes.push(parseInt(octal[0], 8))
+      index += 3
+    } else if (next in GIT_ESCAPES) {
+      bytes.push(GIT_ESCAPES[next]!)
+      index += 1
+    } else bytes.push(92)
   }
   return new TextDecoder().decode(new Uint8Array(bytes))
 }
 
 /** Porcelain v1 entries; a rename keeps its origin beside the path it became. */
 export function parseStatusEntries(lines: string[]): GitStatusEntry[] {
-  return lines.filter(line => line.length > 3 && !line.startsWith('## ')).map((line) => {
-    const x = line[0] ?? ' '
-    const y = line[1] ?? ' '
-    const raw = line.slice(3)
-    const arrow = x === 'R' || y === 'R' || x === 'C' || y === 'C' ? raw.indexOf(' -> ') : -1
-    return arrow < 0 ? { x, y, path: unquoteGitPath(raw) } : { x, y, path: unquoteGitPath(raw.slice(arrow + 4)), previousPath: unquoteGitPath(raw.slice(0, arrow)) }
-  })
+  return lines
+    .filter((line) => line.length > 3 && !line.startsWith('## '))
+    .map((line) => {
+      const x = line[0] ?? ' '
+      const y = line[1] ?? ' '
+      const raw = line.slice(3)
+      const arrow = x === 'R' || y === 'R' || x === 'C' || y === 'C' ? raw.indexOf(' -> ') : -1
+      return arrow < 0
+        ? { x, y, path: unquoteGitPath(raw) }
+        : { x, y, path: unquoteGitPath(raw.slice(arrow + 4)), previousPath: unquoteGitPath(raw.slice(0, arrow)) }
+    })
 }
 
 type WorktreeRecord = { path: string; head: string; branch: string | null; state: GitWorktreeState }
@@ -211,10 +230,15 @@ function readStatus(cwd: string, runGit: GitCommandRunner): Promise<string> {
 }
 
 function countEntries(entries: GitStatusEntry[]) {
-  let tracked = 0, untracked = 0, conflicts = 0
+  let tracked = 0,
+    untracked = 0,
+    conflicts = 0
   for (const entry of entries) {
     if (entry.x === '?' && entry.y === '?') untracked += 1
-    else { tracked += 1; if (isConflictEntry(entry.x, entry.y)) conflicts += 1 }
+    else {
+      tracked += 1
+      if (isConflictEntry(entry.x, entry.y)) conflicts += 1
+    }
   }
   return { tracked, untracked, conflicts }
 }
@@ -241,19 +265,19 @@ export async function fetchGitWorkspaceStatus(cwd: string, runGit: GitCommandRun
   const lines = statusRaw.split('\n')
   if (!lines[0]?.startsWith('## ')) return null
   const entries = parseStatusEntries(lines)
-  const others = parseWorktreeList(worktreesRaw).filter(record => record.path !== topLevel)
+  const others = parseWorktreeList(worktreesRaw).filter((record) => record.path !== topLevel)
   const read = others.slice(0, WORKTREE_SIBLING_LIMIT)
   const siblings: GitWorktreeSummary[] = []
   for (let index = 0; index < read.length; index += SIBLING_CONCURRENCY) {
-    siblings.push(...await Promise.all(read.slice(index, index + SIBLING_CONCURRENCY).map(record => readSibling(record, runGit))))
+    siblings.push(...(await Promise.all(read.slice(index, index + SIBLING_CONCURRENCY).map((record) => readSibling(record, runGit)))))
   }
   return {
     ...parseBranchHeader(lines[0]),
     root: topLevel,
     head: /^[0-9a-f]{7,64}$/.test(head) ? head : '',
     operation,
-    tracked: entries.filter(entry => !(entry.x === '?' && entry.y === '?')),
-    untracked: entries.filter(entry => entry.x === '?' && entry.y === '?'),
+    tracked: entries.filter((entry) => !(entry.x === '?' && entry.y === '?')),
+    untracked: entries.filter((entry) => entry.x === '?' && entry.y === '?'),
     conflicts: countEntries(entries).conflicts,
     siblings,
     siblingsOmitted: others.length - read.length,
@@ -261,7 +285,11 @@ export async function fetchGitWorkspaceStatus(cwd: string, runGit: GitCommandRun
 }
 
 const OPERATION_LABELS: Record<GitOperation, string> = {
-  merge: 'merge', rebase: 'rebase', 'cherry-pick': 'cherry-pick', revert: 'revert', bisect: 'bisect',
+  merge: 'merge',
+  rebase: 'rebase',
+  'cherry-pick': 'cherry-pick',
+  revert: 'revert',
+  bisect: 'bisect',
 }
 
 /** `merge in progress · 2 conflicts`, or null when the tree is idle. */
@@ -281,11 +309,9 @@ function describeSibling(sibling: GitWorktreeSummary): string {
     sibling.untracked ? `${sibling.untracked} untracked` : '',
   ].filter(Boolean)
   const upstream = sibling.upstream ? describeUpstream(sibling) : ''
-  return [
-    facts.length ? facts.join(' · ') : 'clean',
-    upstream.startsWith('up to date') ? '' : upstream,
-    sibling.state === 'locked' ? 'locked' : '',
-  ].filter(Boolean).join(' · ')
+  return [facts.length ? facts.join(' · ') : 'clean', upstream.startsWith('up to date') ? '' : upstream, sibling.state === 'locked' ? 'locked' : '']
+    .filter(Boolean)
+    .join(' · ')
 }
 
 /** A sibling beside this worktree reads as `../name`; one elsewhere keeps its
@@ -320,11 +346,7 @@ function groupLines(title: string, entries: GitStatusEntry[]): string[] {
 export function formatGitWorkspaceStatus(status: GitWorkspaceStatus): string {
   const operation = describeOperation(status)
   const upstream = describeUpstream(status)
-  const lines = [
-    `On ${describeBranch(status)}`,
-    ...(upstream ? [`  ${upstream}`] : []),
-    ...(operation ? [`  ${operation}`] : []),
-  ]
+  const lines = [`On ${describeBranch(status)}`, ...(upstream ? [`  ${upstream}`] : []), ...(operation ? [`  ${operation}`] : [])]
   if (status.tracked.length === 0 && status.untracked.length === 0) lines.push('', 'Working tree clean')
   lines.push(...groupLines('Tracked changes', status.tracked), ...groupLines('Untracked files', status.untracked))
   if (status.siblings.length > 0) {

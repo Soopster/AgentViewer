@@ -20,20 +20,24 @@ const server = http.createServer((request, response) => {
       'Cache-Control': 'no-cache',
       Connection: 'keep-alive',
     })
-    response.write(`data: ${JSON.stringify({
-      directory: '/repo-a',
-      payload: {
-        type: 'session.status',
-        properties: { sessionID: 'session-a', status: { type: 'busy' } },
-      },
-    })}\n\n`)
-    response.write(`data: ${JSON.stringify({
-      directory: '/repo-b',
-      payload: {
-        type: 'session.status',
-        properties: { sessionID: 'session-b', status: { type: 'busy' } },
-      },
-    })}\n\n`)
+    response.write(
+      `data: ${JSON.stringify({
+        directory: '/repo-a',
+        payload: {
+          type: 'session.status',
+          properties: { sessionID: 'session-a', status: { type: 'busy' } },
+        },
+      })}\n\n`,
+    )
+    response.write(
+      `data: ${JSON.stringify({
+        directory: '/repo-b',
+        payload: {
+          type: 'session.status',
+          properties: { sessionID: 'session-b', status: { type: 'busy' } },
+        },
+      })}\n\n`,
+    )
     return
   }
 
@@ -63,10 +67,7 @@ async function nextProviderEvent(subscription: typeof first) {
   throw new Error('Timed out waiting for routed OpenCode event')
 }
 
-const [eventA, eventB] = await Promise.all([
-  nextProviderEvent(first),
-  nextProviderEvent(second),
-])
+const [eventA, eventB] = await Promise.all([nextProviderEvent(first), nextProviderEvent(second)])
 
 assert.equal(globalConnections, 1, 'all directories should share one upstream global SSE connection')
 assert.equal(eventA.sessionId, 'session-a')

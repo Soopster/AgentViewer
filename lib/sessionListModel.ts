@@ -29,12 +29,7 @@ export function indexSession(session: Session): IndexedSession {
     session,
     tags,
     lowerTags: tags.map((tag) => tag.toLowerCase()),
-    searchText: [
-      title,
-      tags.join(' '),
-      session.cwd ?? '',
-      session.firstPrompt ?? '',
-    ].join('\n').toLowerCase(),
+    searchText: [title, tags.join(' '), session.cwd ?? '', session.firstPrompt ?? ''].join('\n').toLowerCase(),
     normalizedProjectDir: normalizedDir,
     projectName: scratch ? SCRATCH_PROJECT_LABEL : pathBasename(normalizedDir) || '—',
   }
@@ -55,11 +50,11 @@ export function createSessionListIndexer() {
       return initial
     }
     if (!cache) {
-      cache = new WeakMap(initial!.map(indexed => [indexed.session, indexed]))
+      cache = new WeakMap(initial!.map((indexed) => [indexed.session, indexed]))
       initial = null
     }
     const lookup = cache
-    return sessions.map(session => {
+    return sessions.map((session) => {
       let indexed = lookup.get(session)
       if (!indexed) {
         indexed = indexSession(session)
@@ -148,9 +143,7 @@ export function buildSessionTimeEntries(sessions: IndexedSession[]) {
   // search indexing adds work to the default project-mode cold load.
   const activity = new Map<IndexedSession, number>()
   for (const indexed of sessions) activity.set(indexed, sessionActivityMs(indexed.session))
-  const sorted = sessions.toSorted(
-    (a, b) => activity.get(b)! - activity.get(a)!,
-  )
+  const sorted = sessions.toSorted((a, b) => activity.get(b)! - activity.get(a)!)
   const projectSessionsByDir = new Map<string, Session[]>()
   for (const indexed of sorted) {
     const list = projectSessionsByDir.get(indexed.normalizedProjectDir)
@@ -166,10 +159,7 @@ export function buildSessionTimeEntries(sessions: IndexedSession[]) {
     const prev = i > 0 ? sorted[i - 1] : null
     if (!prev || prev.normalizedProjectDir !== indexed.normalizedProjectDir) {
       let run = 1
-      while (
-        i + run < sorted.length
-        && sorted[i + run].normalizedProjectDir === indexed.normalizedProjectDir
-      ) run++
+      while (i + run < sorted.length && sorted[i + run].normalizedProjectDir === indexed.normalizedProjectDir) run++
       entries.push({
         type: 'header',
         key: `project:${indexed.normalizedProjectDir}:${i}`,

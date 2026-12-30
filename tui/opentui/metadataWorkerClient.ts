@@ -15,7 +15,4 @@
 //
 // The module stays as the name callers import, so a future change of mind about
 // where this runs is one file.
-export {
-  readTuiSessionMetadataAsync,
-  type TuiSessionMetadataResult,
-} from './threadingWorkerClient'
+export { readTuiSessionMetadataAsync, type TuiSessionMetadataResult } from './threadingWorkerClient'

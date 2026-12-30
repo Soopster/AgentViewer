@@ -31,7 +31,8 @@ function counts(values: Uint32Array, size: number): Counts {
 // Older archives and fractional timestamps keep the original double values.
 function times(values: Float64Array, size: number) {
   const used = values.subarray(0, size)
-  let min = Infinity, max = -Infinity
+  let min = Infinity,
+    max = -Infinity
   for (const value of used) {
     if (Number.isNaN(value)) continue
     if (!Number.isSafeInteger(value)) return { values: used.slice(), base: null }
@@ -75,13 +76,18 @@ function compact(entries: ReturnType<typeof allocateEntries>, size: number) {
   return {
     ...entries,
     kinds: size === entries.kinds.length ? entries.kinds : entries.kinds.slice(0, size),
-    timestamps: times(entries.timestamps, size), latest: times(entries.latest, size),
-    lines: counts(entries.lines, size), chars: counts(entries.chars, size),
-    calls: counts(entries.calls, size), failures: counts(entries.failures, size),
+    timestamps: times(entries.timestamps, size),
+    latest: times(entries.latest, size),
+    lines: counts(entries.lines, size),
+    chars: counts(entries.chars, size),
+    calls: counts(entries.calls, size),
+    failures: counts(entries.failures, size),
   }
 }
 
-export function scrollbackEntries(length: number) { return compact(allocateEntries(length), length) }
+export function scrollbackEntries(length: number) {
+  return compact(allocateEntries(length), length)
+}
 type Entries = ReturnType<typeof compact>
 export type ScrollbackIndex = { id: string; entries: Entries; task: TaskStripState | null }
 
@@ -89,7 +95,7 @@ export type ScrollbackIndex = { id: string; entries: Entries; task: TaskStripSta
 // needs all of its cards hydrated.
 function* visibleRows(input: Iterable<PageRow>, view: ScrollbackView, hydrate: (row: PageRow) => Card) {
   let agents: PageRow[] = []
-  const merge = () => agents.length === 1 ? agents[0]! : { card: mergeSubagentRun(agents.map(hydrate)) }
+  const merge = () => (agents.length === 1 ? agents[0]! : { card: mergeSubagentRun(agents.map(hydrate)) })
   for (const row of input) {
     const { card } = row
     if (card.category === 'system' || !visibleTranscriptContent(card, view)) continue
@@ -140,10 +146,10 @@ export function indexScrollback(length: number, hydrate: (row: PageRow) => Card)
     let latest = first.timestampMs
     for (const row of rows) {
       const card = row.card
-      if (card.lines[0]?.text.startsWith('tool TodoWrite') || card.toolNames?.some(name => canonicalToolName(name) === 'TodoWrite')) {
+      if (card.lines[0]?.text.startsWith('tool TodoWrite') || card.toolNames?.some((name) => canonicalToolName(name) === 'TodoWrite')) {
         task = latestTaskStrip([row.blocks ? hydrate(row) : card])
       }
-      if (card.lines.some(line => line.tone === 'result_error')) failures++
+      if (card.lines.some((line) => line.tone === 'result_error')) failures++
       if (card.timestampMs != null && (latest == null || latest < card.timestampMs)) latest = card.timestampMs
     }
     entries.keys[i] = count === 1 ? first.key : streamGroupKey(first.key, rows[count - 1]!.card.key, count)
@@ -158,7 +164,7 @@ export function indexScrollback(length: number, hydrate: (row: PageRow) => Card)
     entries.calls[i] = first.category === 'technical' ? count : 0
     entries.failures[i] = failures
     if (first.role === 'user') entries.prompts.set(i, first.lines)
-    const edits = count === 1 ? first.fileEdits : mergeFileEditStats(rows.map(row => row.card.fileEdits))
+    const edits = count === 1 ? first.fileEdits : mergeFileEditStats(rows.map((row) => row.card.fileEdits))
     if (edits?.length) entries.edits.set(i, edits)
     if (first.subagents) entries.subagents.set(i, first.subagents)
   }
@@ -174,25 +180,64 @@ const failure: Card['lines'] = [{ text: '', tone: 'result_error' }]
 // Navigation and measurement share the worker's columns. No per-row
 // metadata copy or WeakMap summary. Only hydrated cards reach the body renderer.
 class NavigationRow implements Card {
-  constructor(private readonly data: Entries, private readonly i: number) {}
-  get key() { return this.data.keys[this.i]! }
-  get role() { return roles[this.data.kinds[this.i]! % roles.length]! }
-  get category() { return categories[Math.floor(this.data.kinds[this.i]! / roles.length)]! }
-  get timestampMs() { return timeAt(this.data.timestamps, this.i) }
-  get latest() { return timeAt(this.data.latest, this.i) }
-  get lineCount() { return this.data.lines[this.i]! }
-  get chars() { return this.data.chars[this.i]! }
-  get calls() { return this.data.calls[this.i]! }
-  get failures() { return this.data.failures[this.i]! }
-  get lines() { return this.data.prompts.get(this.i) ?? (this.failures ? failure : empty) }
-  get fileEdits() { return this.data.edits.get(this.i) }
-  get subagents() { return this.data.subagents.get(this.i) }
-  get autoFold() { return this.category === 'technical' || this.category === 'diff' }
-  get expandedLines() { return empty }
-  get label() { return '' }
-  get compactSummary() { return '' }
-  get searchText() { return '' }
-  get searchHaystackLower() { return '' }
+  constructor(
+    private readonly data: Entries,
+    private readonly i: number,
+  ) {}
+  get key() {
+    return this.data.keys[this.i]!
+  }
+  get role() {
+    return roles[this.data.kinds[this.i]! % roles.length]!
+  }
+  get category() {
+    return categories[Math.floor(this.data.kinds[this.i]! / roles.length)]!
+  }
+  get timestampMs() {
+    return timeAt(this.data.timestamps, this.i)
+  }
+  get latest() {
+    return timeAt(this.data.latest, this.i)
+  }
+  get lineCount() {
+    return this.data.lines[this.i]!
+  }
+  get chars() {
+    return this.data.chars[this.i]!
+  }
+  get calls() {
+    return this.data.calls[this.i]!
+  }
+  get failures() {
+    return this.data.failures[this.i]!
+  }
+  get lines() {
+    return this.data.prompts.get(this.i) ?? (this.failures ? failure : empty)
+  }
+  get fileEdits() {
+    return this.data.edits.get(this.i)
+  }
+  get subagents() {
+    return this.data.subagents.get(this.i)
+  }
+  get autoFold() {
+    return this.category === 'technical' || this.category === 'diff'
+  }
+  get expandedLines() {
+    return empty
+  }
+  get label() {
+    return ''
+  }
+  get compactSummary() {
+    return ''
+  }
+  get searchText() {
+    return ''
+  }
+  get searchHaystackLower() {
+    return ''
+  }
 }
 export function scrollbackSummary(card: Card) {
   return card instanceof NavigationRow ? card : undefined

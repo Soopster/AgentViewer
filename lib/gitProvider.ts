@@ -70,11 +70,7 @@ export type GitReviewData = GitData & {
  *  compared against the working tree right now. Resolution lives in
  *  lib/gitDiffSources.ts — this file stays free of Node imports so client
  *  components can keep importing these types. */
-export type GitDiffSource =
-  | { kind: 'working' }
-  | { kind: 'branch' }
-  | { kind: 'turn'; sha: string }
-  | { kind: 'commit-range'; base: string; head: string }
+export type GitDiffSource = { kind: 'working' } | { kind: 'branch' } | { kind: 'turn'; sha: string } | { kind: 'commit-range'; base: string; head: string }
 
 export type GitTurnRef = {
   sha: string
@@ -86,8 +82,8 @@ export type GitTurnRef = {
 export function parseGitDiffSource(kind: unknown, sha: unknown, base?: unknown, head?: unknown): GitDiffSource {
   if (kind === 'branch') return { kind: 'branch' }
   if (kind === 'turn' && typeof sha === 'string' && /^[0-9a-f]{7,64}$/.test(sha)) return { kind: 'turn', sha }
-  if (kind === 'commit-range' && typeof base === 'string' && /^[0-9a-f]{7,64}$/.test(base)
-    && typeof head === 'string' && /^[0-9a-f]{7,64}$/.test(head)) return { kind: 'commit-range', base, head }
+  if (kind === 'commit-range' && typeof base === 'string' && /^[0-9a-f]{7,64}$/.test(base) && typeof head === 'string' && /^[0-9a-f]{7,64}$/.test(head))
+    return { kind: 'commit-range', base, head }
   return { kind: 'working' }
 }
 
@@ -95,47 +91,43 @@ export type GitPaneId = 0 | 1 | 2 | 3 | 4
 
 export type GitCommandRunner = (cwd: string, args: string[]) => Promise<string>
 
-const ALLOWED_GIT_COMMANDS = new Set([
-  'rev-parse',
-  'status',
-  'branch',
-  'log',
-  'diff',
-  'show',
-  'rev-list',
-])
+const ALLOWED_GIT_COMMANDS = new Set(['rev-parse', 'status', 'branch', 'log', 'diff', 'show', 'rev-list'])
 
 export function isAllowedGitCommand(args: unknown): args is string[] {
-  return Array.isArray(args)
-    && args.length > 0
-    && typeof args[0] === 'string'
-    && ALLOWED_GIT_COMMANDS.has(args[0])
-    && args.every((arg) => typeof arg === 'string')
+  return (
+    Array.isArray(args) && args.length > 0 && typeof args[0] === 'string' && ALLOWED_GIT_COMMANDS.has(args[0]) && args.every((arg) => typeof arg === 'string')
+  )
 }
 
 function parseGitStatus(statusRaw: string): GitStatusEntry[] {
   return statusRaw
-    ? statusRaw.split('\n').filter(Boolean).map((line) => {
-        const x = line[0] ?? ' '
-        const y = line[1] ?? ' '
-        const raw = line.slice(3)
-        // `path` keeps porcelain's `old -> new` spelling, which callers already split; each side is
-        // unquoted, or a path with a space never matches the same file in a diff.
-        const arrow = x === 'R' || y === 'R' || x === 'C' || y === 'C' ? raw.indexOf(' -> ') : -1
-        if (arrow < 0) return { x, y, path: unquoteGitPath(raw) }
-        const previousPath = unquoteGitPath(raw.slice(0, arrow))
-        return { x, y, path: `${previousPath} -> ${unquoteGitPath(raw.slice(arrow + 4))}`, previousPath }
-      })
+    ? statusRaw
+        .split('\n')
+        .filter(Boolean)
+        .map((line) => {
+          const x = line[0] ?? ' '
+          const y = line[1] ?? ' '
+          const raw = line.slice(3)
+          // `path` keeps porcelain's `old -> new` spelling, which callers already split; each side is
+          // unquoted, or a path with a space never matches the same file in a diff.
+          const arrow = x === 'R' || y === 'R' || x === 'C' || y === 'C' ? raw.indexOf(' -> ') : -1
+          if (arrow < 0) return { x, y, path: unquoteGitPath(raw) }
+          const previousPath = unquoteGitPath(raw.slice(0, arrow))
+          return { x, y, path: `${previousPath} -> ${unquoteGitPath(raw.slice(arrow + 4))}`, previousPath }
+        })
     : []
 }
 
 /** Git 2.35 added `# stash <n>` to porcelain v2, so one `status` answers branch, changes and stashes. */
 let statusStashSupport: Promise<boolean> | null = null
 function supportsStatusStash(cwd: string, runGit: GitCommandRunner): Promise<boolean> {
-  statusStashSupport ??= runGit(cwd, ['version']).then((out) => {
-    const [major = 0, minor = 0] = (/(\d+)\.(\d+)/.exec(out) ?? []).slice(1).map(Number)
-    return major > 2 || (major === 2 && minor >= 35)
-  }, () => false)
+  statusStashSupport ??= runGit(cwd, ['version']).then(
+    (out) => {
+      const [major = 0, minor = 0] = (/(\d+)\.(\d+)/.exec(out) ?? []).slice(1).map(Number)
+      return major > 2 || (major === 2 && minor >= 35)
+    },
+    () => false,
+  )
   return statusStashSupport
 }
 
@@ -174,7 +166,10 @@ export async function fetchGitSummary(cwd: string, runGit: GitCommandRunner): Pr
 
 /** `git status --porcelain=v2 --branch --show-stash` → summary; null outside a repository. */
 export function parseGitSummaryV2(raw: string): GitSummary | null {
-  let branch = '', modified = 0, untracked = 0, stashes = 0
+  let branch = '',
+    modified = 0,
+    untracked = 0,
+    stashes = 0
   for (const line of raw.split('\n')) {
     if (line.startsWith('# branch.head ')) {
       const head = line.slice('# branch.head '.length)
@@ -206,7 +201,14 @@ export async function fetchGitBranches(cwd: string, runGit: GitCommandRunner): P
     }
   }
 
-  return [...new Set(branchesRaw.split('\n').map((branch) => branch.trim()).filter(Boolean))]
+  return [
+    ...new Set(
+      branchesRaw
+        .split('\n')
+        .map((branch) => branch.trim())
+        .filter(Boolean),
+    ),
+  ]
     .map((name) => ({
       name,
       current: name === current,
@@ -225,7 +227,7 @@ export function isSafeGitBranchName(value: unknown): value is string {
 
 function reviewPath(entry: GitStatusEntry): string {
   const renameMarker = ' -> '
-  return entry.path.includes(renameMarker) ? entry.path.split(renameMarker).at(-1) ?? entry.path : entry.path
+  return entry.path.includes(renameMarker) ? (entry.path.split(renameMarker).at(-1) ?? entry.path) : entry.path
 }
 
 function statusLabel(entry: GitStatusEntry): string {
@@ -253,17 +255,19 @@ function countPatchLines(patch: string): { additions: number; deletions: number 
 async function fetchReviewPatch(cwd: string, runGit: GitCommandRunner, entry: GitStatusEntry): Promise<string> {
   const path = reviewPath(entry)
   if (entry.x === '?' && entry.y === '?') {
-    return await runGit(cwd, ['diff', '--no-index', '/dev/null', path]) || ''
+    return (await runGit(cwd, ['diff', '--no-index', '/dev/null', path])) || ''
   }
-  return await runGit(cwd, ['diff', 'HEAD', '--', path])
-    || await runGit(cwd, ['diff', '--cached', '--', path])
-    || ''
+  return (await runGit(cwd, ['diff', 'HEAD', '--', path])) || (await runGit(cwd, ['diff', '--cached', '--', path])) || ''
 }
 
-export async function fetchGitData(cwd: string, runGit: GitCommandRunner, options: {
-  loadStatus?: () => Promise<GitStatusEntry[]>
-  includeGraph?: boolean
-} = {}): Promise<GitData> {
+export async function fetchGitData(
+  cwd: string,
+  runGit: GitCommandRunner,
+  options: {
+    loadStatus?: () => Promise<GitStatusEntry[]>
+    includeGraph?: boolean
+  } = {},
+): Promise<GitData> {
   // Full working-tree diffs are deferred to the per-pane loader so opening the
   // popover stays responsive on large repositories and slower platforms.
   const [branch, upstreamRaw, status, branchesRaw, commitsRaw, graphRaw, operation] = await Promise.all([
@@ -277,9 +281,7 @@ export async function fetchGitData(cwd: string, runGit: GitCommandRunner, option
   ])
 
   const upstream = upstreamRaw.startsWith('fatal') ? null : upstreamRaw || null
-  const aheadBehindRaw = upstream
-    ? await runGit(cwd, ['rev-list', '--left-right', '--count', `${upstream}...HEAD`])
-    : ''
+  const aheadBehindRaw = upstream ? await runGit(cwd, ['rev-list', '--left-right', '--count', `${upstream}...HEAD`]) : ''
   const [behindStr, aheadStr] = aheadBehindRaw.split('\t')
   const ahead = parseInt(aheadStr ?? '0', 10) || 0
   const behind = parseInt(behindStr ?? '0', 10) || 0
@@ -294,40 +296,53 @@ export async function fetchGitData(cwd: string, runGit: GitCommandRunner, option
     unstaged: '',
     staged: '',
     branches: branchesRaw ? branchesRaw.split('\n').filter(Boolean) : [],
-    commits: commitsRaw ? commitsRaw.split('\n').filter(Boolean).map((line) => {
-      const [sha, shortSha, subject] = line.split('\t')
-      return `${shortSha || sha || ''} ${subject ?? ''}`.trim()
-    }) : [],
-    commitGraph: options.includeGraph !== false && commitsRaw ? commitsRaw.split('\n').filter(Boolean).flatMap((line): GitCommit[] => {
-      const [sha, shortSha, subject, parents = ''] = line.split('\t')
-      if (!sha || !shortSha) return []
-      const graphLine = graphRaw.split('\n').find((candidate) => candidate.includes(shortSha)) ?? ''
-      const graph = graphLine.match(/^([ |/\\*._-]*)([0-9a-f]{7,40})\b/)?.[1]?.trimEnd() ?? '*'
-      return [{ sha, shortSha, subject: subject ?? '', parents: parents ? parents.split(' ') : [], graph }]
-    }) : [],
+    commits: commitsRaw
+      ? commitsRaw
+          .split('\n')
+          .filter(Boolean)
+          .map((line) => {
+            const [sha, shortSha, subject] = line.split('\t')
+            return `${shortSha || sha || ''} ${subject ?? ''}`.trim()
+          })
+      : [],
+    commitGraph:
+      options.includeGraph !== false && commitsRaw
+        ? commitsRaw
+            .split('\n')
+            .filter(Boolean)
+            .flatMap((line): GitCommit[] => {
+              const [sha, shortSha, subject, parents = ''] = line.split('\t')
+              if (!sha || !shortSha) return []
+              const graphLine = graphRaw.split('\n').find((candidate) => candidate.includes(shortSha)) ?? ''
+              const graph = graphLine.match(/^([ |/\\*._-]*)([0-9a-f]{7,40})\b/)?.[1]?.trimEnd() ?? '*'
+              return [{ sha, shortSha, subject: subject ?? '', parents: parents ? parents.split(' ') : [], graph }]
+            })
+        : [],
   }
 }
 
 export async function fetchGitReviewData(cwd: string, runGit: GitCommandRunner): Promise<GitReviewData> {
   const data = await fetchGitData(cwd, runGit)
   const reviewLimit = 80
-  const files = await Promise.all(data.status.slice(0, reviewLimit).map(async (entry) => {
-    const patch = await fetchReviewPatch(cwd, runGit, entry)
-    const counts = countPatchLines(patch)
-    const path = reviewPath(entry)
-    return {
-      path,
-      x: entry.x,
-      y: entry.y,
-      status: statusLabel(entry),
-      staged: entry.x !== ' ' && entry.x !== '?',
-      unstaged: entry.y !== ' ' && entry.y !== '?',
-      untracked: entry.x === '?' && entry.y === '?',
-      additions: counts.additions,
-      deletions: counts.deletions,
-      patch,
-    }
-  }))
+  const files = await Promise.all(
+    data.status.slice(0, reviewLimit).map(async (entry) => {
+      const patch = await fetchReviewPatch(cwd, runGit, entry)
+      const counts = countPatchLines(patch)
+      const path = reviewPath(entry)
+      return {
+        path,
+        x: entry.x,
+        y: entry.y,
+        status: statusLabel(entry),
+        staged: entry.x !== ' ' && entry.x !== '?',
+        unstaged: entry.y !== ' ' && entry.y !== '?',
+        untracked: entry.x === '?' && entry.y === '?',
+        additions: counts.additions,
+        deletions: counts.deletions,
+        patch,
+      }
+    }),
+  )
 
   return {
     ...data,
@@ -356,21 +371,14 @@ export async function fetchGitPaneContent({
 }): Promise<string> {
   switch (pane) {
     case 0: {
-      const [unstaged, staged] = await Promise.all([
-        runGit(cwd, ['diff']),
-        runGit(cwd, ['diff', '--cached']),
-      ])
-      return unstaged || (staged
-        ? '(no unstaged changes)\n\n' + staged
-        : '(working tree clean)')
+      const [unstaged, staged] = await Promise.all([runGit(cwd, ['diff']), runGit(cwd, ['diff', '--cached'])])
+      return unstaged || (staged ? '(no unstaged changes)\n\n' + staged : '(working tree clean)')
     }
     case 1: {
       const workspace = await fetchGitWorkspaceStatus(cwd, runGit)
       if (workspace) return formatGitWorkspaceStatus(workspace)
       const parts = [`Branch:   ${data.branch}`]
-      parts.push(data.upstream
-        ? `Upstream: ${data.upstream}  ↑${data.ahead}  ↓${data.behind}`
-        : 'No upstream configured')
+      parts.push(data.upstream ? `Upstream: ${data.upstream}  ↑${data.ahead}  ↓${data.behind}` : 'No upstream configured')
       return parts.join('\n')
     }
     case 2: {
@@ -380,15 +388,15 @@ export async function fetchGitPaneContent({
       const entry = data.status.find((e) => e.path === selectedFilePath)
       const isUntracked = entry?.x === '?' && entry?.y === '?'
       if (isUntracked) {
-        return await runGit(cwd, ['diff', '--no-index', '/dev/null', selectedFilePath]) || '(empty file)'
+        return (await runGit(cwd, ['diff', '--no-index', '/dev/null', selectedFilePath])) || '(empty file)'
       }
-      return await runGit(cwd, ['diff', 'HEAD', '--', selectedFilePath])
-        || await runGit(cwd, ['diff', '--cached', '--', selectedFilePath])
-        || '(no changes)'
+      return (
+        (await runGit(cwd, ['diff', 'HEAD', '--', selectedFilePath])) || (await runGit(cwd, ['diff', '--cached', '--', selectedFilePath])) || '(no changes)'
+      )
     }
     case 3: {
       const branch = data.branches[branchIndex ?? 0]
-      return branch ? (await runGit(cwd, ['log', '--oneline', '-20', branch]) || branch) : '(no branches)'
+      return branch ? (await runGit(cwd, ['log', '--oneline', '-20', branch])) || branch : '(no branches)'
     }
     case 4: {
       const commit = data.commits[commitIndex ?? 0]

@@ -13,11 +13,7 @@ import {
   setPiSessionName,
 } from '../lib/piClient'
 import type { AgentMessage } from '@earendil-works/pi-agent-core'
-import {
-  mapPiEntriesToSessionMessages,
-  mapPiMessagesToSessionMessages,
-  piAgentMessageDuplicateKey,
-} from '../lib/piMapper'
+import { mapPiEntriesToSessionMessages, mapPiMessagesToSessionMessages, piAgentMessageDuplicateKey } from '../lib/piMapper'
 import { reducePiTurnLifecycle } from '../lib/piTurnLifecycle'
 import { buildThreadedMessages } from '../lib/threading'
 
@@ -47,29 +43,31 @@ assert.deepEqual(terminalFailure, { settled: true, terminalError: 'terminal fail
 
 const releaseTurn = beginPiSessionOperation('operation-test', 'turn')
 assert.equal(piSessionOperationCount(), 1)
-assert.throws(
-  () => beginPiSessionOperation('operation-test', 'delete'),
-  /Cannot delete Pi session while turn is active/,
-)
+assert.throws(() => beginPiSessionOperation('operation-test', 'delete'), /Cannot delete Pi session while turn is active/)
 releaseTurn()
 releaseTurn()
 assert.equal(piSessionOperationCount(), 0, 'operation release should be idempotent')
 const releaseFork = beginPiSessionOperation('operation-test', 'fork')
 releaseFork()
 const releaseCompaction = beginPiSessionOperation('operation-test', 'compact')
-assert.throws(
-  () => beginPiSessionOperation('operation-test', 'turn'),
-  /Cannot turn Pi session while compact is active/,
-)
+assert.throws(() => beginPiSessionOperation('operation-test', 'turn'), /Cannot turn Pi session while compact is active/)
 releaseCompaction()
 
 const settingsWrites: string[] = []
 const settingsFixture = {
   marker: 'bound',
-  getMarker() { return this.marker },
-  setDefaultModelAndProvider() { settingsWrites.push('model') },
-  setDefaultThinkingLevel() { settingsWrites.push('thinking') },
-  setTheme() { settingsWrites.push('theme') },
+  getMarker() {
+    return this.marker
+  },
+  setDefaultModelAndProvider() {
+    settingsWrites.push('model')
+  },
+  setDefaultThinkingLevel() {
+    settingsWrites.push('thinking')
+  },
+  setTheme() {
+    settingsWrites.push('theme')
+  },
 }
 const scopedSettings = piSessionScopedSettings(settingsFixture as never) as unknown as typeof settingsFixture
 scopedSettings.setDefaultModelAndProvider()
@@ -97,50 +95,70 @@ assert.notEqual(
   'repeated commands with different output must remain distinct',
 )
 
-const mappedImageResult = mapPiMessagesToSessionMessages('image-session', [{
-  role: 'toolResult',
-  toolCallId: 'image-call',
-  toolName: 'screenshot',
-  content: [
-    { type: 'text', text: 'captured' },
-    { type: 'image', mimeType: 'image/png', data: 'aW1hZ2U=' },
-  ],
-  isError: false,
-  timestamp: 1,
-} as AgentMessage])
+const mappedImageResult = mapPiMessagesToSessionMessages('image-session', [
+  {
+    role: 'toolResult',
+    toolCallId: 'image-call',
+    toolName: 'screenshot',
+    content: [
+      { type: 'text', text: 'captured' },
+      { type: 'image', mimeType: 'image/png', data: 'aW1hZ2U=' },
+    ],
+    isError: false,
+    timestamp: 1,
+  } as AgentMessage,
+])
 const mappedToolResult = (mappedImageResult[0].message as { content: Array<{ content: unknown }> }).content[0]
 assert.deepEqual(mappedToolResult.content, [
   { type: 'text', text: 'captured' },
   { type: 'image', source: { type: 'base64', media_type: 'image/png', data: 'aW1hZ2U=' } },
 ])
 
-const mappedCustomImage = mapPiMessagesToSessionMessages('image-session', [{
-  role: 'custom',
-  customType: 'preview',
-  display: true,
-  content: [{ type: 'image', mimeType: 'image/jpeg', data: 'cHJldmlldw==' }],
-  timestamp: 2,
-} as AgentMessage])
-assert.deepEqual((mappedCustomImage[0].message as { content: unknown }).content, [{
-  type: 'image',
-  source: { type: 'base64', media_type: 'image/jpeg', data: 'cHJldmlldw==' },
-}])
+const mappedCustomImage = mapPiMessagesToSessionMessages('image-session', [
+  {
+    role: 'custom',
+    customType: 'preview',
+    display: true,
+    content: [{ type: 'image', mimeType: 'image/jpeg', data: 'cHJldmlldw==' }],
+    timestamp: 2,
+  } as AgentMessage,
+])
+assert.deepEqual((mappedCustomImage[0].message as { content: unknown }).content, [
+  {
+    type: 'image',
+    source: { type: 'base64', media_type: 'image/jpeg', data: 'cHJldmlldw==' },
+  },
+])
 
 const mappedToolThread = mapPiEntriesToSessionMessages('tool-session', [
   {
-    type: 'session', version: 3, id: 'tool-session', timestamp: '2026-08-21T00:00:00.000Z', cwd: '/tmp',
+    type: 'session',
+    version: 3,
+    id: 'tool-session',
+    timestamp: '2026-08-21T00:00:00.000Z',
+    cwd: '/tmp',
   },
   {
-    type: 'message', id: 'assistant-tool-entry', parentId: null, timestamp: '2026-08-21T00:00:01.000Z',
+    type: 'message',
+    id: 'assistant-tool-entry',
+    parentId: null,
+    timestamp: '2026-08-21T00:00:01.000Z',
     message: {
-      role: 'assistant', content: [{ type: 'toolCall', id: 'call-1', name: 'read', arguments: { path: 'a' } }],
-      api: 'anthropic-messages', provider: 'anthropic', model: 'test',
+      role: 'assistant',
+      content: [{ type: 'toolCall', id: 'call-1', name: 'read', arguments: { path: 'a' } }],
+      api: 'anthropic-messages',
+      provider: 'anthropic',
+      model: 'test',
       usage: { input: 1, output: 1, cacheRead: 0, cacheWrite: 0, totalTokens: 2, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } },
-      stopReason: 'toolUse', timestamp: 1,
+      stopReason: 'toolUse',
+      timestamp: 1,
     },
   },
   {
-    type: 'message', id: 'tool-result-entry', parentId: 'assistant-tool-entry', timestamp: '2026-08-21T00:00:02.000Z',
+    type: 'message',
+    id: 'tool-result-entry',
+    parentId: 'assistant-tool-entry',
+    timestamp: '2026-08-21T00:00:02.000Z',
     message: { role: 'toolResult', toolCallId: 'call-1', toolName: 'read', content: [{ type: 'text', text: 'ok' }], isError: false, timestamp: 2 },
   },
 ] as never)
@@ -196,7 +214,11 @@ try {
   await writeFile(sourcePath, `${entries.map((entry) => JSON.stringify(entry)).join('\n')}\n`)
 
   const firstList = await listPiSessions()
-  assert.deepEqual(firstList.map((session) => session.id), [sourceId], 'custom PI_SESSION_DIR should be listed')
+  assert.deepEqual(
+    firstList.map((session) => session.id),
+    [sourceId],
+    'custom PI_SESSION_DIR should be listed',
+  )
   const cachedList = await listPiSessions()
   assert.strictEqual(cachedList, firstList, 'duplicate list reads should reuse the short-lived cache')
 
@@ -205,13 +227,16 @@ try {
   assert.equal(firstMessages.length, 2)
   assert.strictEqual(cachedMessages[0], firstMessages[0], 'unchanged transcript reads should reuse parsed messages')
 
-  await appendFile(sourcePath, `${JSON.stringify({
-    type: 'message',
-    id: 'second-user-entry',
-    parentId: 'assistant-entry',
-    timestamp: '2026-08-21T00:00:01.000Z',
-    message: { role: 'user', content: 'again', timestamp: Date.parse(timestamp) + 1_000 },
-  })}\n`)
+  await appendFile(
+    sourcePath,
+    `${JSON.stringify({
+      type: 'message',
+      id: 'second-user-entry',
+      parentId: 'assistant-entry',
+      timestamp: '2026-08-21T00:00:01.000Z',
+      message: { role: 'user', content: 'again', timestamp: Date.parse(timestamp) + 1_000 },
+    })}\n`,
+  )
   const refreshedMessages = await getPiSessionMessages(sourceId)
   assert.equal(refreshedMessages.length, 3, 'a changed JSONL stat should invalidate the parsed transcript cache')
 
@@ -224,13 +249,16 @@ try {
   const { forkViewSession, listViewSessionMessages, streamViewSessionTurn } = await import('../lib/sessionBackend')
   const beforeBranchSwitch = await listViewSessionMessages(sourceId, { offset: 0, limit: 20 }, 'pi')
   assert.equal((beforeBranchSwitch.at(-1)?.message as { content?: unknown }).content, 'again')
-  await appendFile(movedSourcePath, `${JSON.stringify({
-    type: 'message',
-    id: 'alternate-user-entry',
-    parentId: 'assistant-entry',
-    timestamp: '2026-08-21T00:00:03.000Z',
-    message: { role: 'user', content: 'alternate branch', timestamp: Date.parse(timestamp) + 3_000 },
-  })}\n`)
+  await appendFile(
+    movedSourcePath,
+    `${JSON.stringify({
+      type: 'message',
+      id: 'alternate-user-entry',
+      parentId: 'assistant-entry',
+      timestamp: '2026-08-21T00:00:03.000Z',
+      message: { role: 'user', content: 'alternate branch', timestamp: Date.parse(timestamp) + 3_000 },
+    })}\n`,
+  )
   const afterBranchSwitch = await listViewSessionMessages(sourceId, { offset: 0, limit: 20 }, 'pi')
   assert.equal(afterBranchSwitch.length, beforeBranchSwitch.length, 'alternate branch fixture should retain depth')
   assert.equal(
@@ -314,7 +342,10 @@ try {
   await deletePiSession(forkedId)
   await deletePiSession(wholeSessionForkId)
   const afterDelete = await listPiSessions()
-  assert.deepEqual(afterDelete.map((session) => session.id), [sourceId])
+  assert.deepEqual(
+    afterDelete.map((session) => session.id),
+    [sourceId],
+  )
 } finally {
   if (previousSessionDir === undefined) delete process.env.PI_SESSION_DIR
   else process.env.PI_SESSION_DIR = previousSessionDir

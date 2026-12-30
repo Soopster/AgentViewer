@@ -29,16 +29,29 @@ export type DeriveSession = {
   modified: number
 }
 
-const FRUSTRATION = /\b(wtf|ffs|still (?:broken|failing|not working|wrong)|(?:you|it) (?:broke|ignored)|not what i (?:asked|meant)|i (?:already )?told you|this is (?:wrong|broken)|stop doing)\b/i
+const FRUSTRATION =
+  /\b(wtf|ffs|still (?:broken|failing|not working|wrong)|(?:you|it) (?:broke|ignored)|not what i (?:asked|meant)|i (?:already )?told you|this is (?:wrong|broken)|stop doing)\b/i
 const ASSISTANT_FRICTION = [
   ['workaround', /\b(as a workaround|worked around|work around (?:this|it|that|the))\b/i],
-  ['deferral', /\b(left (?:it |this |that )?(?:for (?:later|a follow.?up))|deferred?(?: it| this)? (?:to|for)|not implemented yet|skipp(?:ed|ing) (?:it |this |that )?for now|out of scope for (?:this|now))\b/i],
+  [
+    'deferral',
+    /\b(left (?:it |this |that )?(?:for (?:later|a follow.?up))|deferred?(?: it| this)? (?:to|for)|not implemented yet|skipp(?:ed|ing) (?:it |this |that )?for now|out of scope for (?:this|now))\b/i,
+  ],
 ] as const
 
 /** A prompt or title as a person typed it: injected blocks (memory, pasted text, reminders) dropped. */
 export function typedText(text: string): string {
-  const cleaned = text.replace(/<([a-z][\w-]*)\b[^>]*>[\s\S]*?(?:<\/\1\b[^>]*>|$)/gi, ' ').replace(/\s+/g, ' ').trim()
-  return cleaned || text.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim()
+  const cleaned = text
+    .replace(/<([a-z][\w-]*)\b[^>]*>[\s\S]*?(?:<\/\1\b[^>]*>|$)/gi, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+  return (
+    cleaned ||
+    text
+      .replace(/<[^>]*>/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+  )
 }
 
 export function localDay(ms: number): string {
@@ -110,7 +123,8 @@ export function deriveRecord(session: DeriveSession, messages: SessionMessage[],
   let failingRun = 0
 
   const closeTurn = () => {
-    if (turn && turns.length < MAX_TURNS) turns.push({ at: turn.at, firstResponseMs: turn.first === null ? null : turn.first - turn.at, durationMs: turn.last - turn.at })
+    if (turn && turns.length < MAX_TURNS)
+      turns.push({ at: turn.at, firstResponseMs: turn.first === null ? null : turn.first - turn.at, durationMs: turn.last - turn.at })
     turn = null
   }
 
@@ -119,7 +133,17 @@ export function deriveRecord(session: DeriveSession, messages: SessionMessage[],
     const message = messages[index]
     if (at) times.push(at)
     const date = localDay(at || session.modified)
-    const day = days.get(date) ?? { day: date, user: 0, assistant: 0, other: 0, output: 0, hours: new Array<number>(24).fill(0), chars: 0, tools: {}, skills: {} }
+    const day = days.get(date) ?? {
+      day: date,
+      user: 0,
+      assistant: 0,
+      other: 0,
+      output: 0,
+      hours: new Array<number>(24).fill(0),
+      chars: 0,
+      tools: {},
+      skills: {},
+    }
     days.set(date, day)
     if (row.isPrompt) day.user += 1
     else if (row.type === 'assistant') day.assistant += 1
@@ -127,7 +151,13 @@ export function deriveRecord(session: DeriveSession, messages: SessionMessage[],
     day.output += row.outputTokens
     const parts = (message.message as Partial<ApiMessage> | undefined)?.content
     // Only what the agent wrote: the indexed text also carries tool names and inputs.
-    if (row.type === 'assistant') day.chars += typeof parts === 'string' ? parts.length : Array.isArray(parts) ? parts.reduce((total, block) => total + (block.type === 'text' ? String(block.text).length : 0), 0) : 0
+    if (row.type === 'assistant')
+      day.chars +=
+        typeof parts === 'string'
+          ? parts.length
+          : Array.isArray(parts)
+            ? parts.reduce((total, block) => total + (block.type === 'text' ? String(block.text).length : 0), 0)
+            : 0
     if (at) day.hours[new Date(at).getHours()] += 1
     const raw = message.type === 'user' ? plainUserPromptText(message) : null
     if (raw && isInterruptMarker(raw)) {
@@ -159,12 +189,22 @@ export function deriveRecord(session: DeriveSession, messages: SessionMessage[],
     if (row.inputTokens || row.outputTokens || row.cacheReadTokens || row.cacheWriteTokens) {
       const model = row.model ?? 'unknown'
       const price = knownPriceForModel(row.model)
-      const cacheWrite1h = row.cacheWriteTokens ? (message.message as Partial<ApiMessage>).usage?.cache_creation_1h_input_tokens ?? 0 : 0
+      const cacheWrite1h = row.cacheWriteTokens ? ((message.message as Partial<ApiMessage>).usage?.cache_creation_1h_input_tokens ?? 0) : 0
       const cost = price
-        ? usageCost(price, { input: row.inputTokens, output: row.outputTokens, cacheRead: row.cacheReadTokens, cacheWrite: row.cacheWriteTokens, cacheWrite1h }).total
+        ? usageCost(price, { input: row.inputTokens, output: row.outputTokens, cacheRead: row.cacheReadTokens, cacheWrite: row.cacheWriteTokens, cacheWrite1h })
+            .total
         : null
       const hour = at ? at - (at % 3_600_000) : undefined
-      const bucket = usage.get(`${date} ${hour} ${model}`) ?? { day: date, at: hour, model, input: 0, output: 0, cacheRead: 0, cacheWrite: 0, cost: price ? 0 : null }
+      const bucket = usage.get(`${date} ${hour} ${model}`) ?? {
+        day: date,
+        at: hour,
+        model,
+        input: 0,
+        output: 0,
+        cacheRead: 0,
+        cacheWrite: 0,
+        cost: price ? 0 : null,
+      }
       bucket.input += row.inputTokens
       bucket.output += row.outputTokens
       bucket.cacheRead += row.cacheReadTokens
@@ -197,8 +237,7 @@ export function deriveRecord(session: DeriveSession, messages: SessionMessage[],
         if ((block.name === 'Task' || block.name === 'Agent') && at) subagentStarts.set(String(block.id), at)
         const input = (block.input ?? {}) as Record<string, unknown>
         const filePath = typeof input.file_path === 'string' ? input.file_path : typeof input.path === 'string' ? input.path : ''
-        const skill = block.name === 'Skill' && typeof input.skill === 'string' ? input.skill
-          : /(?:^|[\\/])([^\\/]+)[\\/]SKILL\.md$/.exec(filePath)?.[1]
+        const skill = block.name === 'Skill' && typeof input.skill === 'string' ? input.skill : /(?:^|[\\/])([^\\/]+)[\\/]SKILL\.md$/.exec(filePath)?.[1]
         if (skill) {
           skills[skill] = (skills[skill] ?? 0) + 1
           day.skills[skill] = (day.skills[skill] ?? 0) + 1
@@ -223,7 +262,8 @@ export function deriveRecord(session: DeriveSession, messages: SessionMessage[],
   const health = computeHealthReport({ info: model ? ({ currentModel: model } as never) : null, threadedMessages: threaded, rawMessages: messages }, now)
   const lastReply = rows.findLast((row) => row.type === 'assistant')
   // The scorer marks a final reply that gives up as a low-confidence completion.
-  if (health.outcome.outcome === 'completed' && health.outcome.confidence === 'low' && lastReply) friction.push({ at: lastReply.timestampMs ?? 0, kind: 'gave-up', text: lastReply.text.replace(/\s+/g, ' ').slice(0, 200), uuid: lastReply.uuid })
+  if (health.outcome.outcome === 'completed' && health.outcome.confidence === 'low' && lastReply)
+    friction.push({ at: lastReply.timestampMs ?? 0, kind: 'gave-up', text: lastReply.text.replace(/\s+/g, ' ').slice(0, 200), uuid: lastReply.uuid })
 
   const intervals = activityIntervals(times)
   return {
@@ -243,7 +283,16 @@ export function deriveRecord(session: DeriveSession, messages: SessionMessage[],
     vitals,
     skills,
     turns,
-    health: { score: health.score, grade: health.grade, basis: health.basis, outcome: health.outcome.outcome, archetype: health.archetype, penalties: health.penalties, compactions: health.compactions, midTaskCompactions: health.midTaskCompactions },
+    health: {
+      score: health.score,
+      grade: health.grade,
+      basis: health.basis,
+      outcome: health.outcome.outcome,
+      archetype: health.archetype,
+      penalties: health.penalties,
+      compactions: health.compactions,
+      midTaskCompactions: health.midTaskCompactions,
+    },
     friction: friction.slice(-MAX_FRICTION),
     edits,
     secrets,

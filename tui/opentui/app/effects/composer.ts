@@ -53,20 +53,18 @@ export type ComposerPreferredTargetEffectContext = {
 
 export function runComposerPreferredTargetEffect(ctx: ComposerPreferredTargetEffectContext) {
   const {
-    composerPreferredTargetKey, selectedSessionKey, composerActive, composerPreparingTargetKey,
-    newSessionModalOpen, worktreeModalOpen, setComposerPreferredTargetKey,
+    composerPreferredTargetKey,
+    selectedSessionKey,
+    composerActive,
+    composerPreparingTargetKey,
+    newSessionModalOpen,
+    worktreeModalOpen,
+    setComposerPreferredTargetKey,
   } = ctx
   if (
-    composerPreferredTargetKey !== null
-    && (
-      selectedSessionKey !== composerPreferredTargetKey
-      || (
-        !composerActive
-        && composerPreparingTargetKey !== composerPreferredTargetKey
-        && !newSessionModalOpen
-        && !worktreeModalOpen
-      )
-    )
+    composerPreferredTargetKey !== null &&
+    (selectedSessionKey !== composerPreferredTargetKey ||
+      (!composerActive && composerPreparingTargetKey !== composerPreferredTargetKey && !newSessionModalOpen && !worktreeModalOpen))
   ) {
     setComposerPreferredTargetKey(null)
   }
@@ -90,10 +88,19 @@ export type DraftRestoreEffectContext = {
 
 export function runDraftRestoreEffect(ctx: DraftRestoreEffectContext) {
   const {
-    composerTargetSessionIdentity, composerDraftStorageKeyRef, composerTextareaRef,
-    composerDraftRef, writeWorkspaceDraft, writeWorkspaceDraftParts, composerPromptPartsRef,
-    setComposerMentionAttachments, readWorkspaceDraft, readWorkspaceDraftParts,
-    setComposerPromptParts, setComposerDraft, restoreComposerPromptPartExtmarks,
+    composerTargetSessionIdentity,
+    composerDraftStorageKeyRef,
+    composerTextareaRef,
+    composerDraftRef,
+    writeWorkspaceDraft,
+    writeWorkspaceDraftParts,
+    composerPromptPartsRef,
+    setComposerMentionAttachments,
+    readWorkspaceDraft,
+    readWorkspaceDraftParts,
+    setComposerPromptParts,
+    setComposerDraft,
+    restoreComposerPromptPartExtmarks,
   } = ctx
   if (!composerTargetSessionIdentity) return
   const key = composerTargetSessionIdentity
@@ -111,10 +118,11 @@ export function runDraftRestoreEffect(ctx: DraftRestoreEffectContext) {
   const saved = readWorkspaceDraft(key)
   // The content behind the draft's placeholders, restored with it: text
   // alone brought back "[Pasted ~200 lines]" with nothing behind it.
-  const savedParts = (readWorkspaceDraftParts(key) as ComposerPromptPart[])
-    .filter((part) => part && typeof part.marker === 'string' && saved.includes(part.marker))
+  const savedParts = (readWorkspaceDraftParts(key) as ComposerPromptPart[]).filter(
+    (part) => part && typeof part.marker === 'string' && saved.includes(part.marker),
+  )
   composerPromptPartsRef.current = savedParts
-  setComposerPromptParts((current) => current.length === 0 && savedParts.length === 0 ? current : savedParts)
+  setComposerPromptParts((current) => (current.length === 0 && savedParts.length === 0 ? current : savedParts))
   if (saved !== composerDraftRef.current) {
     composerDraftRef.current = saved
     setComposerDraft(saved)
@@ -133,14 +141,27 @@ export type QueuedSendDrainEffectContext = {
   composerTargetTurnKnownRunning: boolean
   queuedComposerSendsRef: React.RefObject<QueuedComposerSend[]>
   commitQueuedComposerSends: (next: QueuedComposerSend[]) => void
-  sendComposerMessage: (draftOverride?: string, attachmentsOverride?: SendAttachment[], isRetry?: boolean, promptPartsOverride?: ComposerPromptPart[], retryTurnRequestId?: string) => Promise<void>
+  sendComposerMessage: (
+    draftOverride?: string,
+    attachmentsOverride?: SendAttachment[],
+    isRetry?: boolean,
+    promptPartsOverride?: ComposerPromptPart[],
+    retryTurnRequestId?: string,
+  ) => Promise<void>
 }
 
 export function runQueuedSendDrainEffect(ctx: QueuedSendDrainEffectContext) {
   const {
-    activeQueuedComposerSends, runningRegistryReady, composerSendState, composerAbortRef,
-    composerRetryTimerRef, reattachedRunning, composerTargetTurnKnownRunning,
-    queuedComposerSendsRef, commitQueuedComposerSends, sendComposerMessage,
+    activeQueuedComposerSends,
+    runningRegistryReady,
+    composerSendState,
+    composerAbortRef,
+    composerRetryTimerRef,
+    reattachedRunning,
+    composerTargetTurnKnownRunning,
+    queuedComposerSendsRef,
+    commitQueuedComposerSends,
+    sendComposerMessage,
   } = ctx
   if (activeQueuedComposerSends.length === 0) return
   if (!runningRegistryReady) return
@@ -173,9 +194,17 @@ export type ComposerDraftPersistEffectContext = {
 
 export function runComposerDraftPersistEffect(ctx: ComposerDraftPersistEffectContext) {
   const {
-    composerTextareaRef, composerDraftRef, composerDraftStorageKeyRef, writeWorkspaceDraft,
-    writeWorkspaceDraftParts, composerPromptPartsRef, setComposerDraft, surfacePluginKeyCaptureRef,
-    windowSurfaceCaptureRef, composerSessions, workspaceContext,
+    composerTextareaRef,
+    composerDraftRef,
+    composerDraftStorageKeyRef,
+    writeWorkspaceDraft,
+    writeWorkspaceDraftParts,
+    composerPromptPartsRef,
+    setComposerDraft,
+    surfacePluginKeyCaptureRef,
+    windowSurfaceCaptureRef,
+    composerSessions,
+    workspaceContext,
   } = ctx
   const capture = () => {
     const text = composerTextareaRef.current?.plainText ?? composerDraftRef.current
@@ -198,7 +227,10 @@ export function runComposerDraftPersistEffect(ctx: ComposerDraftPersistEffectCon
   }
   workspaceContext.runtime.flushers.add(capture)
   workspaceContext.runtime.beforeLeave = leave
-  return () => { workspaceContext.runtime.flushers.delete(capture); if (workspaceContext.runtime.beforeLeave === leave) workspaceContext.runtime.beforeLeave = null }
+  return () => {
+    workspaceContext.runtime.flushers.delete(capture)
+    if (workspaceContext.runtime.beforeLeave === leave) workspaceContext.runtime.beforeLeave = null
+  }
 }
 
 export type PlanLimitsEffectContext = {
@@ -209,9 +241,7 @@ export type PlanLimitsEffectContext = {
 }
 
 export function runPlanLimitsEffect(ctx: PlanLimitsEffectContext) {
-  const {
-    composerTargetSession, setComposerPlanLimits, composerActive, turnRunningForComposer,
-  } = ctx
+  const { composerTargetSession, setComposerPlanLimits, composerActive, turnRunningForComposer } = ctx
   const target = composerTargetSession
   if (!target || target.provider !== 'claude') {
     setComposerPlanLimits(null)
@@ -221,16 +251,23 @@ export function runPlanLimitsEffect(ctx: PlanLimitsEffectContext) {
   if (!composerActive || turnRunningForComposer) return
   let cancelled = false
   void readTuiClaudePlanLimits(target)
-    .then((limits) => { if (!cancelled && limits) setComposerPlanLimits(limits) })
+    .then((limits) => {
+      if (!cancelled && limits) setComposerPlanLimits(limits)
+    })
     .catch(() => {})
-  return () => { cancelled = true }
+  return () => {
+    cancelled = true
+  }
 }
 
 const EXTERNAL_SUBAGENTS_POLL_MS = 4_000
 const EXTERNAL_SUBAGENTS_IDLE_POLL_MS = 15_000
 
 /** Follows the agents of a chat another program runs, while a view shows them. */
-export function runExternalSubagentsEffect({ session, setExternalSubagents }: {
+export function runExternalSubagentsEffect({
+  session,
+  setExternalSubagents,
+}: {
   session: Session | null
   setExternalSubagents: React.Dispatch<React.SetStateAction<LiveSubagentSession[]>>
 }) {
@@ -241,20 +278,27 @@ export function runExternalSubagentsEffect({ session, setExternalSubagents }: {
   const read = async () => {
     const agents = await readTuiWorkingSubagentsAsync(session).catch(() => [])
     if (stopped) return
-    const next: LiveSubagentSession[] = agents.length ? [{ sessionId, provider: 'claude', ...(providerInstanceId ? { providerInstanceId } : {}), agents, external: true }] : []
-    setExternalSubagents(previous => sameJson(previous, next) ? previous : next)
-    timer = setTimeout(() => { void read() }, agents.length ? EXTERNAL_SUBAGENTS_POLL_MS : EXTERNAL_SUBAGENTS_IDLE_POLL_MS)
+    const next: LiveSubagentSession[] = agents.length
+      ? [{ sessionId, provider: 'claude', ...(providerInstanceId ? { providerInstanceId } : {}), agents, external: true }]
+      : []
+    setExternalSubagents((previous) => (sameJson(previous, next) ? previous : next))
+    timer = setTimeout(
+      () => {
+        void read()
+      },
+      agents.length ? EXTERNAL_SUBAGENTS_POLL_MS : EXTERNAL_SUBAGENTS_IDLE_POLL_MS,
+    )
   }
   void read()
   return () => {
     stopped = true
     clearTimeout(timer)
-    setExternalSubagents(previous => previous.length ? [] : previous)
+    setExternalSubagents((previous) => (previous.length ? [] : previous))
   }
 }
 
 export type ComposerMentionSearchEffectContext = {
-  composerMention: { start: number; query: string; } | null
+  composerMention: { start: number; query: string } | null
   setComposerMentionResults: React.Dispatch<React.SetStateAction<TuiMentionResult[]>>
   composerMentionProvider: AgentProvider
   composerMentionAgents: SessionComposerAgentOption[]
@@ -266,30 +310,38 @@ export type ComposerMentionSearchEffectContext = {
 
 export function runComposerMentionSearchEffect(ctx: ComposerMentionSearchEffectContext) {
   const {
-    composerMention, setComposerMentionResults, composerMentionProvider, composerMentionAgents,
-    composerMentionCwd, setComposerMentionIndex, mentionAddressesTerminals,
+    composerMention,
+    setComposerMentionResults,
+    composerMentionProvider,
+    composerMentionAgents,
+    composerMentionCwd,
+    setComposerMentionIndex,
+    mentionAddressesTerminals,
   } = ctx
   if (!composerMention) {
     setComposerMentionResults(keepEmpty)
     return
   }
   const query = composerMention.query.toLowerCase()
-  const agentMatches: TuiMentionResult[] = composerMentionProvider === 'opencode'
-    ? composerMentionAgents
-        .filter((agent) => {
-          if (!query) return true
-          return agent.value.toLowerCase().includes(query)
-            || agent.label.toLowerCase().includes(query)
-            || (agent.description?.toLowerCase().includes(query) ?? false)
-        })
-        .slice(0, 8)
-        .map((agent) => ({
-          kind: 'agent' as const,
-          name: agent.value,
-          description: agent.description,
-          mode: agent.mode,
-        }))
-    : []
+  const agentMatches: TuiMentionResult[] =
+    composerMentionProvider === 'opencode'
+      ? composerMentionAgents
+          .filter((agent) => {
+            if (!query) return true
+            return (
+              agent.value.toLowerCase().includes(query) ||
+              agent.label.toLowerCase().includes(query) ||
+              (agent.description?.toLowerCase().includes(query) ?? false)
+            )
+          })
+          .slice(0, 8)
+          .map((agent) => ({
+            kind: 'agent' as const,
+            name: agent.value,
+            description: agent.description,
+            mode: agent.mode,
+          }))
+      : []
   const cwd = composerMentionCwd
   let cancelled = false
   const pluginMatches = () => searchMentionProviders(composerMention.query)
@@ -297,10 +349,17 @@ export function runComposerMentionSearchEffect(ctx: ComposerMentionSearchEffectC
     if (!mentionAddressesTerminals) return []
     const terminals = await listComposerTerminals()
     const entries = terminals.map((terminal) => ({ terminal, handle: terminalHandle(terminal.name) }))
-    const matches = entries.filter(({ terminal, handle }) => !query || handle.includes(query) || terminal.id.toLowerCase().startsWith(query) || (terminal.agent ?? '').includes(query))
+    const matches = entries.filter(
+      ({ terminal, handle }) => !query || handle.includes(query) || terminal.id.toLowerCase().startsWith(query) || (terminal.agent ?? '').includes(query),
+    )
     const all = !query || 'all'.startsWith(query) ? [{ kind: 'terminal' as const, name: 'all', handle: 'all', detail: 'every terminal running an agent' }] : []
     return [
-      ...matches.map(({ terminal, handle }) => ({ kind: 'terminal' as const, name: terminal.name, handle, detail: [terminal.agent, terminal.agentState].filter(Boolean).join(' · ') || 'terminal' })),
+      ...matches.map(({ terminal, handle }) => ({
+        kind: 'terminal' as const,
+        name: terminal.name,
+        handle,
+        detail: [terminal.agent, terminal.agentState].filter(Boolean).join(' · ') || 'terminal',
+      })),
       ...all,
     ].slice(0, 8)
   }
@@ -309,17 +368,13 @@ export function runComposerMentionSearchEffect(ctx: ComposerMentionSearchEffectC
     const all = await listProjectFiles(cwd, runGitCommand)
     if (cancelled) return []
     // Rank in the worker before applying the 12-file cap, including for a bare @.
-    const matches = await filterComposerMentionFilesAsync(
-      all, composerMention.query, 12, Object.fromEntries(readFrecencyScores()), frecencyPrefix(cwd),
-    )
-    return matches.map(entry => ({ kind: 'file', ...entry }))
+    const matches = await filterComposerMentionFilesAsync(all, composerMention.query, 12, Object.fromEntries(readFrecencyScores()), frecencyPrefix(cwd))
+    return matches.map((entry) => ({ kind: 'file', ...entry }))
   }
   const search = async () => {
     // Independent sources can finish in any order. Publish once, in menu order,
     // and recheck the query lifetime after all asynchronous work has settled.
-    const [terminals, plugin, fileMatches] = await Promise.all([
-      terminalMatches().catch(() => []), pluginMatches(), files().catch(() => []),
-    ])
+    const [terminals, plugin, fileMatches] = await Promise.all([terminalMatches().catch(() => []), pluginMatches(), files().catch(() => [])])
     if (cancelled) return
     if (!cwd && !terminals.length && !plugin.length) return
     setComposerMentionResults([...terminals, ...agentMatches, ...plugin, ...fileMatches])
@@ -329,9 +384,13 @@ export function runComposerMentionSearchEffect(ctx: ComposerMentionSearchEffectC
     setComposerMentionResults(agentMatches)
     setComposerMentionIndex(0)
     void search()
-    return () => { cancelled = true }
+    return () => {
+      cancelled = true
+    }
   }
-  const handle = setTimeout(() => { void search() }, 60)
+  const handle = setTimeout(() => {
+    void search()
+  }, 60)
   return () => {
     cancelled = true
     clearTimeout(handle)
@@ -343,7 +402,9 @@ export type ComposerPrewarmEffectContext = {
   committedSessionKey: string | null
   sessionsByKeyRef: React.RefObject<Map<string, Session>>
   composerEngaged: boolean
-  composerAffordancesCacheRef: React.RefObject<Map<string, { commands: SlashCommandSuggestion[]; options: Awaited<ReturnType<typeof readViewSessionComposerOptions>>; ts: number; }>>
+  composerAffordancesCacheRef: React.RefObject<
+    Map<string, { commands: SlashCommandSuggestion[]; options: Awaited<ReturnType<typeof readViewSessionComposerOptions>>; ts: number }>
+  >
   composerPrewarmInFlightRef: React.RefObject<Set<string>>
   tuiModelOverride: Record<string, string>
   tuiEffort: TuiEffort
@@ -352,8 +413,14 @@ export type ComposerPrewarmEffectContext = {
 
 export function runComposerPrewarmEffect(ctx: ComposerPrewarmEffectContext) {
   const {
-    transcriptSession, committedSessionKey, sessionsByKeyRef, composerEngaged,
-    composerAffordancesCacheRef, composerPrewarmInFlightRef, tuiModelOverride, tuiEffort,
+    transcriptSession,
+    committedSessionKey,
+    sessionsByKeyRef,
+    composerEngaged,
+    composerAffordancesCacheRef,
+    composerPrewarmInFlightRef,
+    tuiModelOverride,
+    tuiEffort,
     fetchComposerAffordances,
   } = ctx
   const target = transcriptSession
@@ -361,10 +428,12 @@ export function runComposerPrewarmEffect(ctx: ComposerPrewarmEffectContext) {
   const fullSession = sessionsByKeyRef.current.get(committedSessionKey)
   const isPending = fullSession?.isPending === true
   if (!shouldPrewarmTuiRuntime(target.provider, isPending, composerEngaged)) return
-  const needsAffordances = !isPending && (() => {
-    const cached = composerAffordancesCacheRef.current.get(committedSessionKey)
-    return !cached || Date.now() - cached.ts >= COMPOSER_AFFORDANCES_TTL_MS
-  })()
+  const needsAffordances =
+    !isPending &&
+    (() => {
+      const cached = composerAffordancesCacheRef.current.get(committedSessionKey)
+      return !cached || Date.now() - cached.ts >= COMPOSER_AFFORDANCES_TTL_MS
+    })()
   let cancelled = false
   const prewarm = composerPrewarmInFlightRef.current.has(committedSessionKey)
     ? Promise.resolve()
@@ -377,32 +446,43 @@ export function runComposerPrewarmEffect(ctx: ComposerPrewarmEffectContext) {
             effort: tuiEffort === 'auto' ? undefined : tuiEffort,
             isPending,
           },
-        ).catch(() => { /* best-effort: the send pays the usual cold cost */ })
-          .finally(() => { composerPrewarmInFlightRef.current.delete(committedSessionKey) })
+        )
+          .catch(() => {
+            /* best-effort: the send pays the usual cold cost */
+          })
+          .finally(() => {
+            composerPrewarmInFlightRef.current.delete(committedSessionKey)
+          })
       })()
   if (needsAffordances) {
     void prewarm.then(() => {
       if (!cancelled) void fetchComposerAffordances(target, committedSessionKey)
     })
   }
-  return () => { cancelled = true }
-// eslint-disable-next-line react-hooks/exhaustive-deps
+  return () => {
+    cancelled = true
+  }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
 }
 
 export type ComposerAffordancesClearEffectContext = {
   transcriptSession: Session | null
   committedSessionKey: string | null
   clearComposerAffordances: () => void
-  composerAffordancesCacheRef: React.RefObject<Map<string, { commands: SlashCommandSuggestion[]; options: Awaited<ReturnType<typeof readViewSessionComposerOptions>>; ts: number; }>>
-  applyComposerAffordances: (target: Session, commands: SlashCommandSuggestion[], composerOptions: Awaited<ReturnType<typeof readViewSessionComposerOptions>>) => void
+  composerAffordancesCacheRef: React.RefObject<
+    Map<string, { commands: SlashCommandSuggestion[]; options: Awaited<ReturnType<typeof readViewSessionComposerOptions>>; ts: number }>
+  >
+  applyComposerAffordances: (
+    target: Session,
+    commands: SlashCommandSuggestion[],
+    composerOptions: Awaited<ReturnType<typeof readViewSessionComposerOptions>>,
+  ) => void
   fetchComposerAffordances: (target: Session, key: string) => Promise<void>
 }
 
 export function runComposerAffordancesClearEffect(ctx: ComposerAffordancesClearEffectContext) {
-  const {
-    transcriptSession, committedSessionKey, clearComposerAffordances, composerAffordancesCacheRef,
-    applyComposerAffordances, fetchComposerAffordances,
-  } = ctx
+  const { transcriptSession, committedSessionKey, clearComposerAffordances, composerAffordancesCacheRef, applyComposerAffordances, fetchComposerAffordances } =
+    ctx
   const target = transcriptSession
   if (!target || !committedSessionKey) {
     clearComposerAffordances()
@@ -419,7 +499,7 @@ export function runComposerAffordancesClearEffect(ctx: ComposerAffordancesClearE
   // The prewarm effect reads these once the composer is in use.
   if (composerAffordancesNeedRuntime(target.provider)) return
   void fetchComposerAffordances(target, committedSessionKey)
-// eslint-disable-next-line react-hooks/exhaustive-deps
+  // eslint-disable-next-line react-hooks/exhaustive-deps
 }
 
 export type ComposerGitSummaryEffectContext = {
@@ -428,9 +508,7 @@ export type ComposerGitSummaryEffectContext = {
 }
 
 export function runComposerGitSummaryEffect(ctx: ComposerGitSummaryEffectContext) {
-  const {
-    composerWorkingDirectory, setComposerGitSummary,
-  } = ctx
+  const { composerWorkingDirectory, setComposerGitSummary } = ctx
   if (!composerWorkingDirectory) {
     setComposerGitSummary(null)
     return
@@ -458,7 +536,9 @@ export function runComposerGitSummaryEffect(ctx: ComposerGitSummaryEffectContext
     const signature = JSON.stringify(summary)
     delay = signature === lastSignature ? Math.min(delay * 2, gitPollMs() * 6) : gitPollMs()
     lastSignature = signature
-    timer = setTimeout(() => { void refresh(true) }, delay)
+    timer = setTimeout(() => {
+      void refresh(true)
+    }, delay)
   }
   void refresh(false)
   return () => {

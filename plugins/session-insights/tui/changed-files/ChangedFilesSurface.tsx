@@ -5,7 +5,7 @@ import { ChangedFilesPopover } from './ChangedFilesPopover'
 export function ChangedFilesSurface({ services, theme, width, height, placement, registerKeys, close, detach }: TuiPluginViewProps) {
   const transcript = services['session-transcript']
   const docked = placement !== 'overlay'
-  if (transcript?.status === 'gone') return <text fg={theme.dim}>  That session is no longer available.</text>
+  if (transcript?.status === 'gone') return <text fg={theme.dim}>{'  That session is no longer available.'}</text>
   return (
     <ChangedFilesPopover
       docked={docked}
@@ -23,4 +23,3 @@ export function ChangedFilesSurface({ services, theme, width, height, placement,
     />
   )
 }
-

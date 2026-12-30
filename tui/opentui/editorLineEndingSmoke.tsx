@@ -13,11 +13,7 @@ import { join } from 'node:path'
 import { RGBA, SyntaxStyle, type TextareaRenderable } from '@opentui/core'
 import { testRender, testRenderWithSyntaxStyle, act } from './testRender'
 import { DARK_THEME } from '../theme'
-import {
-  applyEditorLineEnding,
-  detectEditorLineEnding,
-  normalizeEditorNewlines,
-} from '../../plugins/editor/tui/editorLineEndings'
+import { applyEditorLineEnding, detectEditorLineEnding, normalizeEditorNewlines } from '../../plugins/editor/tui/editorLineEndings'
 import { EditorPopover, type EditorKeyEvent } from '../../plugins/editor/tui/EditorPopover'
 
 const CR = String.fromCharCode(13)
@@ -42,22 +38,34 @@ try {
   const original = `const alpha = 1${CRLF}const bravo = 2${CRLF}const charlie = 3${CRLF}`
   await writeFile(sourcePath, original, 'utf8')
 
-  const setup = await testRenderWithSyntaxStyle(syntaxStyleDefinitions, (style) => { syntaxStyle = style; return (<EditorPopover
-      cwd={workspace}
-      initialPath={sourcePath}
-      theme={DARK_THEME}
-      width={96}
-      height={24}
-      syntaxStyle={syntaxStyle}
-      onClose={() => {}}
-      onKeyHandlerReady={(handler) => { handleKey = handler }}
-    />) },
+  const setup = await testRenderWithSyntaxStyle(
+    syntaxStyleDefinitions,
+    (style) => {
+      syntaxStyle = style
+      return (
+        <EditorPopover
+          cwd={workspace}
+          initialPath={sourcePath}
+          theme={DARK_THEME}
+          width={96}
+          height={24}
+          syntaxStyle={syntaxStyle}
+          onClose={() => {}}
+          onKeyHandlerReady={(handler) => {
+            handleKey = handler
+          }}
+        />
+      )
+    },
     { width: 96, height: 24 },
   )
   const settle = async (durationMs: number) => {
     const deadline = performance.now() + durationMs
     while (performance.now() < deadline) {
-      await act(async () => { await setup.flush(); await new Promise((resolve) => setTimeout(resolve, 8)) })
+      await act(async () => {
+        await setup.flush()
+        await new Promise((resolve) => setTimeout(resolve, 8))
+      })
     }
   }
 
@@ -68,7 +76,7 @@ try {
 
     // The buffer works in LF regardless of what the file used, so no carriage
     // return should be visible to the editor or rendered into the frame.
-    if (editor.plainText.includes(CR)) throw new Error('The buffer should hold LF, not the file\'s CRLF')
+    if (editor.plainText.includes(CR)) throw new Error("The buffer should hold LF, not the file's CRLF")
     if (!editor.plainText.startsWith('const alpha = 1\nconst bravo = 2\n')) {
       throw new Error(`A CRLF file loaded wrong: ${JSON.stringify(editor.plainText)}`)
     }
@@ -81,9 +89,13 @@ try {
       editor.cursorOffset = editor.plainText.indexOf('const bravo')
     })
     await settle(120)
-    await act(async () => { await setup.mockInput.typeText('//') })
+    await act(async () => {
+      await setup.mockInput.typeText('//')
+    })
     await settle(200)
-    act(() => { handleKey?.({ name: 's', ctrl: true, shift: false, sequence: '' }) })
+    act(() => {
+      handleKey?.({ name: 's', ctrl: true, shift: false, sequence: '' })
+    })
     const saveDeadline = performance.now() + 8_000
     let onDisk = await readFile(sourcePath, 'utf8')
     while (performance.now() < saveDeadline && !onDisk.includes('//const bravo')) {
@@ -92,10 +104,7 @@ try {
     }
     const expected = original.replace('const bravo', '//const bravo')
     if (onDisk !== expected) {
-      throw new Error(
-        `Saving a CRLF file did not preserve its line endings.\n`
-        + `expected ${JSON.stringify(expected)}\n     got ${JSON.stringify(onDisk)}`,
-      )
+      throw new Error(`Saving a CRLF file did not preserve its line endings.\n` + `expected ${JSON.stringify(expected)}\n     got ${JSON.stringify(onDisk)}`)
     }
     console.log('Saving a CRLF file rewrites only the edited text, not every line ending.')
 

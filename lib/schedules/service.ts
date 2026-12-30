@@ -1,14 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { nextTriggerFire, validateTrigger } from './cron'
 import { readScheduleState, updateScheduleState } from './store'
-import {
-  SCHEDULE_MIN_INTERVAL_MS,
-  EVERY_UNIT_MS,
-  type Schedule,
-  type ScheduleAction,
-  type ScheduleRun,
-  type ScheduleTrigger,
-} from './types'
+import { SCHEDULE_MIN_INTERVAL_MS, EVERY_UNIT_MS, type Schedule, type ScheduleAction, type ScheduleRun, type ScheduleTrigger } from './types'
 
 export interface ScheduleInput {
   name: string
@@ -44,7 +37,13 @@ function validate(input: ScheduleInput): void {
 
 export function listSchedulesWithRuns(): ScheduleListing[] {
   const state = readScheduleState()
-  return state.schedules.map(schedule => ({ ...schedule, recentRuns: state.runs.filter(run => run.scheduleId === schedule.id).slice(-5).reverse() }))
+  return state.schedules.map((schedule) => ({
+    ...schedule,
+    recentRuns: state.runs
+      .filter((run) => run.scheduleId === schedule.id)
+      .slice(-5)
+      .reverse(),
+  }))
 }
 
 export function createSchedule(input: ScheduleInput, now = Date.now()): Schedule {
@@ -63,7 +62,7 @@ export function createSchedule(input: ScheduleInput, now = Date.now()): Schedule
     ...(input.source ? { source: input.source } : {}),
     nextRunAt: nextTriggerFire(input.trigger, now) ?? undefined,
   }
-  updateScheduleState(state => {
+  updateScheduleState((state) => {
     state.schedules.push(schedule)
   })
   return schedule
@@ -71,8 +70,8 @@ export function createSchedule(input: ScheduleInput, now = Date.now()): Schedule
 
 function mutate(id: string, change: (schedule: Schedule) => void): Schedule {
   let found: Schedule | undefined
-  updateScheduleState(state => {
-    found = state.schedules.find(schedule => schedule.id === id)
+  updateScheduleState((state) => {
+    found = state.schedules.find((schedule) => schedule.id === id)
     if (found) change(found)
   })
   if (!found) throw new Error(`No schedule "${id}"`)
@@ -80,11 +79,11 @@ function mutate(id: string, change: (schedule: Schedule) => void): Schedule {
 }
 
 export function updateSchedule(id: string, patch: Partial<ScheduleInput>, now = Date.now()): Schedule {
-  const current = readScheduleState().schedules.find(schedule => schedule.id === id)
+  const current = readScheduleState().schedules.find((schedule) => schedule.id === id)
   if (!current) throw new Error(`No schedule "${id}"`)
   const merged = { ...current, ...patch } as ScheduleInput
   validate(merged)
-  return mutate(id, schedule => {
+  return mutate(id, (schedule) => {
     Object.assign(schedule, {
       name: merged.name.trim(),
       trigger: merged.trigger,
@@ -101,7 +100,7 @@ export function updateSchedule(id: string, patch: Partial<ScheduleInput>, now = 
 }
 
 export function setScheduleEnabled(id: string, enabled: boolean, now = Date.now()): Schedule {
-  return mutate(id, schedule => {
+  return mutate(id, (schedule) => {
     schedule.enabled = enabled
     // Resuming plans from now: a long pause must not fire a catch-up burst.
     if (enabled) schedule.nextRunAt = nextTriggerFire(schedule.trigger, now) ?? undefined
@@ -110,10 +109,10 @@ export function setScheduleEnabled(id: string, enabled: boolean, now = Date.now(
 
 export function deleteSchedule(id: string): void {
   let existed = false
-  updateScheduleState(state => {
+  updateScheduleState((state) => {
     const before = state.schedules.length
-    state.schedules = state.schedules.filter(schedule => schedule.id !== id)
-    state.runs = state.runs.filter(run => run.scheduleId !== id)
+    state.schedules = state.schedules.filter((schedule) => schedule.id !== id)
+    state.runs = state.runs.filter((run) => run.scheduleId !== id)
     existed = state.schedules.length !== before
   })
   if (!existed) throw new Error(`No schedule "${id}"`)

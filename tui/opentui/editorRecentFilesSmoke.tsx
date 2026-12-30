@@ -31,20 +31,44 @@ try {
   await writeFile(join(cwd, 'zeta-worked-in.txt'), 'one\n', 'utf8')
   await writeFile(join(cwd, 'yankee-worked-in.txt'), 'two\n', 'utf8')
 
-  const setup = await testRenderWithSyntaxStyle(syntaxStyleDefinitions, (style) => { syntaxStyle = style; return (<EditorPopover cwd={cwd} initialPath={join(cwd, 'aaa-filler-00.txt')} theme={DARK_THEME}
-      width={110} height={30} syntaxStyle={syntaxStyle} onClose={() => {}}
-      onKeyHandlerReady={(handler) => { keyHandler = handler }} onNotice={() => {}}
-      onClipboardRead={async () => ''} onClipboardWrite={async () => {}} />) },
+  const setup = await testRenderWithSyntaxStyle(
+    syntaxStyleDefinitions,
+    (style) => {
+      syntaxStyle = style
+      return (
+        <EditorPopover
+          cwd={cwd}
+          initialPath={join(cwd, 'aaa-filler-00.txt')}
+          theme={DARK_THEME}
+          width={110}
+          height={30}
+          syntaxStyle={syntaxStyle}
+          onClose={() => {}}
+          onKeyHandlerReady={(handler) => {
+            keyHandler = handler
+          }}
+          onNotice={() => {}}
+          onClipboardRead={async () => ''}
+          onClipboardWrite={async () => {}}
+        />
+      )
+    },
     { width: 110, height: 30 },
   )
   const settle = async (ms = 300) => {
-    await act(async () => { await new Promise((resolve) => setTimeout(resolve, ms)) })
-    await act(async () => { await setup.flush() })
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, ms))
+    })
+    await act(async () => {
+      await setup.flush()
+    })
   }
   const press = async (key: EditorKeyEvent) => {
     const handler = keyHandler as ((key: EditorKeyEvent) => boolean) | null
     assert(handler, 'The editor never published a key handler')
-    await act(async () => { handler(key) })
+    await act(async () => {
+      handler(key)
+    })
     await settle(200)
   }
   const type = async (text: string) => {
@@ -63,7 +87,8 @@ try {
     // lists filenames too, so a row-wide match reads the tree instead of the
     // results. Only the columns from the overlay's own left edge count.
     const left = rows[header]!.indexOf('FILES')
-    return rows.slice(header + 1)
+    return rows
+      .slice(header + 1)
       .map((row) => /(?:aaa-filler-\d\d|zeta-worked-in|yankee-worked-in)\.txt/.exec(row.slice(left))?.[0])
       .filter((name): name is string => Boolean(name))
   }
@@ -87,18 +112,15 @@ try {
     const listed = listedFiles()
     assert(listed.length > 0, `The quick-open list rendered no files:\n${setup.captureCharFrame()}`)
     // Most recent first: yankee was opened last.
-    assert(listed[0] === 'yankee-worked-in.txt',
-      `The most recently opened file must be first: ${JSON.stringify(listed.slice(0, 4))}`)
-    assert(listed[1] === 'zeta-worked-in.txt',
-      `The next most recent file must be second: ${JSON.stringify(listed.slice(0, 4))}`)
+    assert(listed[0] === 'yankee-worked-in.txt', `The most recently opened file must be first: ${JSON.stringify(listed.slice(0, 4))}`)
+    assert(listed[1] === 'zeta-worked-in.txt', `The next most recent file must be second: ${JSON.stringify(listed.slice(0, 4))}`)
 
     // Typing still ranks by match, not by recency: a query that only the filler
     // files match must not be outranked by the recent ones.
     await type('filler-07')
     await settle(500)
     const filtered = listedFiles()
-    assert(filtered[0] === 'aaa-filler-07.txt',
-      `A typed query must outrank recency: ${JSON.stringify(filtered.slice(0, 3))}`)
+    assert(filtered[0] === 'aaa-filler-07.txt', `A typed query must outrank recency: ${JSON.stringify(filtered.slice(0, 3))}`)
 
     console.log('Editor recent-files smoke passed (empty query lists what you were working in)')
     await settle(300)

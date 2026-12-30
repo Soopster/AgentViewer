@@ -29,17 +29,39 @@ export type UseSplitPaneRunningKeysGroupContext = {
 
 export function useSplitPaneRunningKeysGroup(ctx: UseSplitPaneRunningKeysGroupContext) {
   const {
-    runningSessionsCell, windowSessionKeys, rightPaneWidth, taskPanelVisible, surfacePanelOnRight, showRail, sidebarWidth,
-    readerAreaWidth, width, fullscreenMode, height, composerDraft, composerInReaderColumn = false,
-    composerPromptIcon, embeddedComposer,
+    runningSessionsCell,
+    windowSessionKeys,
+    rightPaneWidth,
+    taskPanelVisible,
+    surfacePanelOnRight,
+    showRail,
+    sidebarWidth,
+    readerAreaWidth,
+    width,
+    fullscreenMode,
+    height,
+    composerDraft,
+    composerInReaderColumn = false,
+    composerPromptIcon,
+    embeddedComposer,
   } = ctx
 
   // Which pane sessions have a turn in flight — drives the ◐ running glyph and
   // the working spinner, so a background agent's activity is visible without
   // switching to its tab.
-  const splitPaneRunningKeys = useDerivedData([runningSessionsCell], () => new Set(runningSessionsCell.get().map(sessionKey).filter(key => windowSessionKeys.includes(key))))
+  const splitPaneRunningKeys = useDerivedData(
+    [runningSessionsCell],
+    () =>
+      new Set(
+        runningSessionsCell
+          .get()
+          .map(sessionKey)
+          .filter((key) => windowSessionKeys.includes(key)),
+      ),
+  )
 
-  const textareaInnerWidth = Math.max(Math.min(rightPaneWidth, ctx.composerMaxWidth ?? rightPaneWidth) - 4, 10) - (composerPromptIcon && !embeddedComposer ? 2 : 0)
+  const textareaInnerWidth =
+    Math.max(Math.min(rightPaneWidth, ctx.composerMaxWidth ?? rightPaneWidth) - 4, 10) - (composerPromptIcon && !embeddedComposer ? 2 : 0)
   const rightSidePanelVisible = taskPanelVisible || surfacePanelOnRight
   // The right-hand panels span the full column, composer rows included, so a
   // full-width dock would be drawn over their bottom rows (the surface panel's
@@ -49,20 +71,8 @@ export function useSplitPaneRunningKeysGroup(ctx: UseSplitPaneRunningKeysGroupCo
   const composerAreaWidth = Math.min(availableWidth, ctx.composerMaxWidth ?? availableWidth)
   const composerAreaOffset = (readerColumn && showRail ? sidebarWidth : 0) + Math.floor((availableWidth - composerAreaWidth) / 2)
   const composerDockTextareaWidth = Math.max(composerAreaWidth - (fullscreenMode ? 2 : 4), 20)
-  const composerWindowWidth = Math.max(
-    20,
-    Math.min(
-      Math.max(width - 4, 20),
-      Math.max(64, Math.min(COMPOSER_WINDOW_MAX_WIDTH, Math.floor(width * 0.78))),
-    ),
-  )
-  const composerWindowHeight = Math.max(
-    10,
-    Math.min(
-      Math.max(height - 4, 10),
-      Math.max(14, Math.min(COMPOSER_WINDOW_MAX_HEIGHT, Math.floor(height * 0.62))),
-    ),
-  )
+  const composerWindowWidth = Math.max(20, Math.min(Math.max(width - 4, 20), Math.max(64, Math.min(COMPOSER_WINDOW_MAX_WIDTH, Math.floor(width * 0.78)))))
+  const composerWindowHeight = Math.max(10, Math.min(Math.max(height - 4, 10), Math.max(14, Math.min(COMPOSER_WINDOW_MAX_HEIGHT, Math.floor(height * 0.62)))))
   const composerWindowLeft = Math.max(1, Math.floor((width - composerWindowWidth) / 2))
   const composerWindowTop = Math.max(1, Math.floor((height - composerWindowHeight) / 2))
   const composerWindowContentWidth = Math.max(composerWindowWidth - 4, 16)
@@ -76,9 +86,19 @@ export function useSplitPaneRunningKeysGroup(ctx: UseSplitPaneRunningKeysGroupCo
   )
 
   return {
-    splitPaneRunningKeys, textareaInnerWidth, rightSidePanelVisible, composerAreaOffset,
-    composerAreaWidth, composerDockTextareaWidth, composerWindowWidth, composerWindowHeight,
-    composerWindowLeft, composerWindowTop, composerWindowContentWidth, composerWindowTextareaWidth,
-    composerLineCounts, composerWindowInputWidth,
+    splitPaneRunningKeys,
+    textareaInnerWidth,
+    rightSidePanelVisible,
+    composerAreaOffset,
+    composerAreaWidth,
+    composerDockTextareaWidth,
+    composerWindowWidth,
+    composerWindowHeight,
+    composerWindowLeft,
+    composerWindowTop,
+    composerWindowContentWidth,
+    composerWindowTextareaWidth,
+    composerLineCounts,
+    composerWindowInputWidth,
   }
 }

@@ -16,30 +16,71 @@ import { CodeSyntax, type CodePart } from './codeSyntax'
 type Lang = 'ts' | 'py' | 'sh' | 'json' | 'css' | 'md' | 'go' | 'rs' | 'c'
 
 const EXTENSIONS: Record<string, Lang> = {
-  ts: 'ts', tsx: 'ts', js: 'ts', jsx: 'ts', mjs: 'ts', cjs: 'ts', mts: 'ts',
-  py: 'py', sh: 'sh', bash: 'sh', zsh: 'sh', json: 'json', jsonc: 'json', css: 'css', scss: 'css',
-  md: 'md', go: 'go', rs: 'rs', c: 'c', h: 'c', cc: 'c', cpp: 'c', java: 'c', swift: 'c', kt: 'c',
+  ts: 'ts',
+  tsx: 'ts',
+  js: 'ts',
+  jsx: 'ts',
+  mjs: 'ts',
+  cjs: 'ts',
+  mts: 'ts',
+  py: 'py',
+  sh: 'sh',
+  bash: 'sh',
+  zsh: 'sh',
+  json: 'json',
+  jsonc: 'json',
+  css: 'css',
+  scss: 'css',
+  md: 'md',
+  go: 'go',
+  rs: 'rs',
+  c: 'c',
+  h: 'c',
+  cc: 'c',
+  cpp: 'c',
+  java: 'c',
+  swift: 'c',
+  kt: 'c',
 }
 
 export function languageForPath(path: string): Lang | null {
   const ext = /\.([A-Za-z0-9]+)$/.exec(path.replace(/[:#]\d+.*$/, ''))?.[1]?.toLowerCase()
-  return ext ? EXTENSIONS[ext] ?? null : null
+  return ext ? (EXTENSIONS[ext] ?? null) : null
 }
 
 const KEYWORDS: Record<Lang, ReadonlySet<string>> = {
-  ts: new Set('import export from default const let var function return if else for while do switch case break continue new class extends implements interface type enum async await try catch finally throw typeof instanceof in of as void null undefined true false this super static public private protected readonly yield delete'.split(' ')),
-  py: new Set('import from def class return if elif else for while in not and or is None True False try except finally raise with as lambda yield pass break continue async await global nonlocal'.split(' ')),
+  ts: new Set(
+    'import export from default const let var function return if else for while do switch case break continue new class extends implements interface type enum async await try catch finally throw typeof instanceof in of as void null undefined true false this super static public private protected readonly yield delete'.split(
+      ' ',
+    ),
+  ),
+  py: new Set(
+    'import from def class return if elif else for while in not and or is None True False try except finally raise with as lambda yield pass break continue async await global nonlocal'.split(
+      ' ',
+    ),
+  ),
   sh: new Set('if then else elif fi for while do done case esac function in export local return echo cd'.split(' ')),
   json: new Set(['true', 'false', 'null']),
   css: new Set<string>(),
   md: new Set<string>(),
-  go: new Set('package import func return if else for range switch case break continue type struct interface map chan go defer var const nil true false select'.split(' ')),
-  rs: new Set('use mod pub fn let mut const struct enum impl trait for while loop if else match return self Self true false as in move async await where'.split(' ')),
-  c: new Set('if else for while do switch case break continue return static const struct class enum public private protected new this null true false void int char long float double bool include define typedef'.split(' ')),
+  go: new Set(
+    'package import func return if else for range switch case break continue type struct interface map chan go defer var const nil true false select'.split(
+      ' ',
+    ),
+  ),
+  rs: new Set(
+    'use mod pub fn let mut const struct enum impl trait for while loop if else match return self Self true false as in move async await where'.split(' '),
+  ),
+  c: new Set(
+    'if else for while do switch case break continue return static const struct class enum public private protected new this null true false void int char long float double bool include define typedef'.split(
+      ' ',
+    ),
+  ),
 }
 
 // One alternation, longest-first by position: comment, string, number, JSX/HTML tag, word, anything else.
-const TOKEN = /(\/\/.*$|#.*$|\/\*.*?\*\/)|("(?:[^"\\]|\\.)*"?|'(?:[^'\\]|\\.)*'?|`(?:[^`\\]|\\.)*`?)|(\b\d[\d_.]*\b)|(<\/?[A-Za-z][\w.]*)|([A-Za-z_$][\w$]*)|(\s+)|([\s\S])/g
+const TOKEN =
+  /(\/\/.*$|#.*$|\/\*.*?\*\/)|("(?:[^"\\]|\\.)*"?|'(?:[^'\\]|\\.)*'?|`(?:[^`\\]|\\.)*`?)|(\b\d[\d_.]*\b)|(<\/?[A-Za-z][\w.]*)|([A-Za-z_$][\w$]*)|(\s+)|([\s\S])/g
 
 export function highlightCodeLine(text: string, lang: Lang, theme: TuiThemePalette): InlineTextSegment[] {
   if (lang === 'md') return [{ text, fg: /^\s*#/.test(text) ? theme.violet : theme.text }]
@@ -57,7 +98,17 @@ export function highlightCodeLine(text: string, lang: Lang, theme: TuiThemePalet
       // `#` starts a comment only in languages that have them; in the rest it is code (`#include`, `#id`).
       if (comment.startsWith('#') && !hashComments) push(token, lang === 'c' ? theme.pink : theme.text)
       else push(token, theme.dim)
-    } else if (string !== undefined) push(token, lang === 'json' && text.slice((match.index ?? 0) + token.length).trimStart().startsWith(':') ? theme.cyan : theme.green)
+    } else if (string !== undefined)
+      push(
+        token,
+        lang === 'json' &&
+          text
+            .slice((match.index ?? 0) + token.length)
+            .trimStart()
+            .startsWith(':')
+          ? theme.cyan
+          : theme.green,
+      )
     else if (number !== undefined) push(token, theme.amber)
     else if (tag !== undefined) push(token, theme.pink)
     else if (word !== undefined) {
@@ -73,7 +124,7 @@ export function highlightCodeLine(text: string, lang: Lang, theme: TuiThemePalet
 }
 
 const plain = (text: string, theme: TuiThemePalette): InlineTextSegment[] => [{ text, fg: theme.text }]
-const provisional = (text: string, lang: Lang | null, theme: TuiThemePalette) => lang ? highlightCodeLine(text, lang, theme) : plain(text, theme)
+const provisional = (text: string, lang: Lang | null, theme: TuiThemePalette) => (lang ? highlightCodeLine(text, lang, theme) : plain(text, theme))
 
 /** What a tool's output lines are: a file's text, or `path:line:text` search hits. */
 export type ToolOutputContext = { kind: 'code'; lang: Lang | null; language: string } | { kind: 'search' }
@@ -86,9 +137,11 @@ export function toolOutputContext(card: TuiTranscriptCard): ToolOutputContext | 
   return context
 }
 function readToolOutputContext(card: TuiTranscriptCard): ToolOutputContext | null {
-  const summary = agentsToolSummaryLine(card).text.replace(/^tool\s+/i, '').trim()
+  const summary = agentsToolSummaryLine(card)
+    .text.replace(/^tool\s+/i, '')
+    .trim()
   const colon = summary.indexOf(':')
-  const name = (colon >= 0 ? summary.slice(0, colon) : summary.split(/\s+/, 1)[0] ?? '').trim().toLowerCase()
+  const name = (colon >= 0 ? summary.slice(0, colon) : (summary.split(/\s+/, 1)[0] ?? '')).trim().toLowerCase()
   const detail = colon >= 0 ? summary.slice(colon + 1).trim() : ''
   if (name === 'grep') return { kind: 'search' }
   if (name === 'read' || name === 'view') {
@@ -108,8 +161,10 @@ function codeContext(path = ''): ToolOutputContext | null {
 
 const SEARCH_HIT = /^(\s*)([^\s:][^:]*?\.[A-Za-z0-9]+)([:-])(\d+)([:-])(.*)$/
 const LINE_NUMBER_PREFIX = /^(\s*\d+[→\t:|]\s?)(.*)$/
-const hitPlace = (hit: RegExpExecArray, theme: TuiThemePalette): InlineTextSegment[] =>
-  [{ text: hit[1]! + hit[2]!, fg: theme.cyan }, { text: `${hit[3]}${hit[4]}${hit[5]}`, fg: theme.dim }]
+const hitPlace = (hit: RegExpExecArray, theme: TuiThemePalette): InlineTextSegment[] => [
+  { text: hit[1]! + hit[2]!, fg: theme.cyan },
+  { text: `${hit[3]}${hit[4]}${hit[5]}`, fg: theme.dim },
+]
 
 /** Segments for one output line, or null to leave it as plain text. */
 export function highlightToolOutputLine(text: string, context: ToolOutputContext, theme: TuiThemePalette): InlineTextSegment[] | null {
@@ -163,7 +218,12 @@ function prepareOutput(card: TuiTranscriptCard, context: ToolOutputContext): Pre
 }
 
 /** A tool's output line in the code's own colours, or null for one that is not code. */
-export function highlightToolOutput(card: TuiTranscriptCard, line: TuiTranscriptCardLine, theme: TuiThemePalette, syntaxStyle: SyntaxStyle | null): InlineTextSegment[] | null {
+export function highlightToolOutput(
+  card: TuiTranscriptCard,
+  line: TuiTranscriptCardLine,
+  theme: TuiThemePalette,
+  syntaxStyle: SyntaxStyle | null,
+): InlineTextSegment[] | null {
   const context = toolOutputContext(card)
   if (!context || !line.text.trim()) return null
   if (syntaxStyle) {
@@ -194,15 +254,19 @@ function prepareDiff(card: TuiTranscriptCard, view: TuiPierreDiffView, firstPath
   const finish = () => {
     if (!hunk) return
     const language = codeLanguageFromPath(hunk.path)
-    if (language) for (const side of ['old', 'new'] as const) {
-      if (!hunk[side].length) continue
-      for (const [line] of hunk[side]) rowOf.set(diffRowKey(hunk.path, side, line), row++)
-      parts.push({ lines: hunk[side].map(([, text]) => text), language })
-    }
+    if (language)
+      for (const side of ['old', 'new'] as const) {
+        if (!hunk[side].length) continue
+        for (const [line] of hunk[side]) rowOf.set(diffRowKey(hunk.path, side, line), row++)
+        parts.push({ lines: hunk[side].map(([, text]) => text), language })
+      }
     hunk = null
   }
   for (const { tone, text, oldLine, newLine, filePath } of view.rows) {
-    if (tone !== 'context' && tone !== 'addition' && tone !== 'deletion') { finish(); continue }
+    if (tone !== 'context' && tone !== 'addition' && tone !== 'deletion') {
+      finish()
+      continue
+    }
     const path = filePath || firstPath
     if (hunk && hunk.path !== path) finish()
     hunk ??= { path, old: [], new: [] }
@@ -219,7 +283,14 @@ function prepareDiff(card: TuiTranscriptCard, view: TuiPierreDiffView, firstPath
 export type DiffCodePlace = { path: string | undefined; side: 'old' | 'new'; line: number | undefined }
 
 /** A diff's line of code in its language's colours, or null when that is not known. */
-export function highlightDiffCode(card: TuiTranscriptCard, view: TuiPierreDiffView, text: string, place: DiffCodePlace, theme: TuiThemePalette, syntaxStyle: SyntaxStyle | null): InlineTextSegment[] | null {
+export function highlightDiffCode(
+  card: TuiTranscriptCard,
+  view: TuiPierreDiffView,
+  text: string,
+  place: DiffCodePlace,
+  theme: TuiThemePalette,
+  syntaxStyle: SyntaxStyle | null,
+): InlineTextSegment[] | null {
   const { path, side, line } = place
   if (!path || !text || !codeLanguageFromPath(path)) return null
   if (syntaxStyle && line != null) {

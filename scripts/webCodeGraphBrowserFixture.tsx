@@ -7,6 +7,15 @@ import { webCodeGraph } from '../components/shell/codeGraphService'
 const CodeGraph = module.views['code-graph']!
 const cwd = new URLSearchParams(location.search).get('cwd') ?? ''
 createRoot(document.getElementById('root')!).render(
-  <CodeGraph pluginId="code-graph" surfaceId="code-graph" instanceId="x" placement="window" target={{ sessionKey: null, cwd }} services={{ 'code-graph': webCodeGraph, repository: { cwd, sessionId: null } } as never}
-    useState={((_name: string, initial: unknown) => React.useState(initial)) as never} onDispose={() => () => {}} close={() => {}} />,
+  <CodeGraph
+    pluginId="code-graph"
+    surfaceId="code-graph"
+    instanceId="x"
+    placement="window"
+    target={{ sessionKey: null, cwd }}
+    services={{ 'code-graph': webCodeGraph, repository: { cwd, sessionId: null } } as never}
+    useState={((_name: string, initial: unknown) => React.useState(initial)) as never}
+    onDispose={() => () => {}}
+    close={() => {}}
+  />,
 )

@@ -8,16 +8,52 @@ import { reviewRangeKey, type ReviewTarget, type ReviewNote } from '@/lib/review
 import { ReviewBoard } from '@/components/shell/sdkDiff'
 import { isDocked, shouldIgnoreDockedKey, type SurfaceVariant } from '@/components/shell/sdk'
 import type { PointerEvent as ReactPointerEvent, ReactNode } from 'react'
-import { Check, ChevronDown, ChevronRight, Clock3, Columns2, GitBranch, Hash, History, Info, ListTree, Maximize2, Minus, PanelLeftClose, PanelLeftOpen, PencilLine, RefreshCw, Rows3, SlidersHorizontal, X } from 'lucide-react'
+import {
+  Check,
+  ChevronDown,
+  ChevronRight,
+  Clock3,
+  Columns2,
+  GitBranch,
+  Hash,
+  History,
+  Info,
+  ListTree,
+  Maximize2,
+  Minus,
+  PanelLeftClose,
+  PanelLeftOpen,
+  PencilLine,
+  RefreshCw,
+  Rows3,
+  SlidersHorizontal,
+  X,
+} from 'lucide-react'
 import type { SelectedLineRange } from '@pierre/diffs'
 import { FileTree, useFileTree } from '@pierre/trees/react'
 import { prepareFileTreeInput, themeToTreeStyles } from '@pierre/trees'
 import type { GitData, GitDiffSource, GitStatusEntry, GitTurnRef } from '@/lib/gitProvider'
 import { describeOperation, isConflictEntry } from '@/lib/gitWorkspaceStatus'
-import { DIFF_SOURCE_HEAD_ITEMS, diffSourceKey, diffSourceLabel, isSameSelection, resolveDiffSource, turnMenuItems, type DiffSourceSelection } from '@/lib/gitDiffSourceMenu'
+import {
+  DIFF_SOURCE_HEAD_ITEMS,
+  diffSourceKey,
+  diffSourceLabel,
+  isSameSelection,
+  resolveDiffSource,
+  turnMenuItems,
+  type DiffSourceSelection,
+} from '@/lib/gitDiffSourceMenu'
 import type { GitStatusEntry as TreeGitStatusEntry } from '@pierre/trees'
 import { getCurrentTheme, subscribeTheme, THEME_META, type Theme } from '@/lib/themes'
-import { PierrePatchDiffView, type PierreAnnotationMetadata, type PierreChangeStyle, type PierreDiffAnnotation, type PierreDiffPresentation, type PierreDiffStyle, type PierreInlineDiffStyle } from '@/components/shell/sdkDiff'
+import {
+  PierrePatchDiffView,
+  type PierreAnnotationMetadata,
+  type PierreChangeStyle,
+  type PierreDiffAnnotation,
+  type PierreDiffPresentation,
+  type PierreDiffStyle,
+  type PierreInlineDiffStyle,
+} from '@/components/shell/sdkDiff'
 import { GitWorkspace } from './GitWorkspace'
 import { readJsonResponse } from '@/lib/httpResponse'
 
@@ -69,7 +105,10 @@ const LEFT_PANE_RESIZE_STEP = 36
 // ─── Tree helpers ─────────────────────────────────────────────────────────────
 
 function buildVisibleNodes(entries: GitStatusEntry[], expandedDirs: Set<string>): TreeNode[] {
-  interface DirData { subdirs: Map<string, DirData>; files: GitStatusEntry[] }
+  interface DirData {
+    subdirs: Map<string, DirData>
+    files: GitStatusEntry[]
+  }
   const root: DirData = { subdirs: new Map(), files: [] }
 
   for (const entry of entries) {
@@ -114,11 +153,9 @@ function allDirPaths(entries: GitStatusEntry[]): Set<string> {
 
 async function fetchGitData(cwd: string, source: GitDiffSource): Promise<GitData> {
   try {
-    const query = source.kind === 'turn'
-      ? `&source=turn&sha=${encodeURIComponent(source.sha)}`
-      : source.kind === 'branch' ? '&source=branch' : ''
+    const query = source.kind === 'turn' ? `&source=turn&sha=${encodeURIComponent(source.sha)}` : source.kind === 'branch' ? '&source=branch' : ''
     const res = await fetch(`/api/git?action=data&graph=0&cwd=${encodeURIComponent(cwd)}${query}`)
-    const body = await res.json() as { data?: GitData }
+    const body = (await res.json()) as { data?: GitData }
     if (!res.ok || !body.data) throw new Error('Failed to load git data')
     return body.data
   } catch {
@@ -141,7 +178,7 @@ async function fetchGitTurns(cwd: string, sessionId?: string | null): Promise<{ 
   try {
     const scope = sessionId ? `&sessionId=${encodeURIComponent(sessionId)}` : ''
     const res = await fetch(`/api/git?action=turns&cwd=${encodeURIComponent(cwd)}${scope}`)
-    const body = await res.json() as { turns?: GitTurnRef[]; scoped?: boolean }
+    const body = (await res.json()) as { turns?: GitTurnRef[]; scoped?: boolean }
     if (!res.ok || !body.turns) return { turns: [], scoped: false }
     return { turns: body.turns, scoped: !!body.scoped }
   } catch {
@@ -171,10 +208,16 @@ async function fetchGitContent({
   try {
     // Preserve the content route's GitData contract with only the selected
     // rows. With no selection, the file pane distinguishes empty from nonempty.
-    const entry = pane === 2 ? (selectedFilePath ? data.status.find(row => row.path === selectedFilePath) : data.status[0]) : undefined
+    const entry = pane === 2 ? (selectedFilePath ? data.status.find((row) => row.path === selectedFilePath) : data.status[0]) : undefined
     const paneData: GitData = {
-      branch: data.branch, upstream: data.upstream, ahead: data.ahead, behind: data.behind,
-      status: entry ? [entry] : [], staged: '', unstaged: '', commitGraph: [],
+      branch: data.branch,
+      upstream: data.upstream,
+      ahead: data.ahead,
+      behind: data.behind,
+      status: entry ? [entry] : [],
+      staged: '',
+      unstaged: '',
+      commitGraph: [],
       branches: pane === 3 ? data.branches.slice(branchIndex, branchIndex + 1) : [],
       commits: pane === 4 ? data.commits.slice(commitIndex, commitIndex + 1) : [],
     }
@@ -212,35 +255,36 @@ const GitFileTreePane = memo(function GitFileTreePane({
   const themeName = useSyncExternalStore<Theme>(subscribeTheme, getCurrentTheme, () => 'dark')
   const isDarkTheme = (THEME_META[themeName]?.category ?? 'dark') === 'dark'
   const filePaths = useMemo(() => data.status.map((entry) => entry.path), [data.status])
-  const preparedInput = useMemo(
-    () => prepareFileTreeInput(filePaths, { flattenEmptyDirectories: true, sort: 'default' }),
-    [filePaths],
-  )
+  const preparedInput = useMemo(() => prepareFileTreeInput(filePaths, { flattenEmptyDirectories: true, sort: 'default' }), [filePaths])
   const expandedPaths = useMemo(() => allDirPaths(data.status), [data.status])
   const statusByPath = useMemo(() => data.status.map(toTreeGitStatus), [data.status])
-  const treeThemeStyles = useMemo(() => themeToTreeStyles({
-    type: isDarkTheme ? 'dark' : 'light',
-    bg: 'var(--surface)',
-    fg: 'var(--text-2)',
-    colors: {
-      'sideBar.background': 'var(--surface)',
-      'sideBar.foreground': 'var(--text-2)',
-      'sideBarSectionHeader.foreground': 'var(--text-3)',
-      'list.activeSelectionForeground': 'var(--text)',
-      'list.activeSelectionBackground': 'color-mix(in srgb, var(--cyan) 12%, var(--surface))',
-      'list.hoverBackground': 'color-mix(in srgb, var(--cyan) 8%, var(--surface))',
-      'focusBorder': 'var(--cyan)',
-      'scrollbarSlider.background': 'color-mix(in srgb, var(--text) 18%, var(--surface))',
-      'gitDecoration.addedResourceForeground': 'var(--green)',
-      'gitDecoration.modifiedResourceForeground': 'var(--amber)',
-      'gitDecoration.deletedResourceForeground': 'var(--red)',
-      'editor.foreground': 'var(--text-2)',
-      'editor.background': 'var(--surface)',
-      'editor.selectionBackground': 'color-mix(in srgb, var(--cyan) 12%, var(--surface))',
-      'input.background': 'var(--surface-2)',
-      'input.border': 'var(--border)',
-    },
-  }), [isDarkTheme])
+  const treeThemeStyles = useMemo(
+    () =>
+      themeToTreeStyles({
+        type: isDarkTheme ? 'dark' : 'light',
+        bg: 'var(--surface)',
+        fg: 'var(--text-2)',
+        colors: {
+          'sideBar.background': 'var(--surface)',
+          'sideBar.foreground': 'var(--text-2)',
+          'sideBarSectionHeader.foreground': 'var(--text-3)',
+          'list.activeSelectionForeground': 'var(--text)',
+          'list.activeSelectionBackground': 'color-mix(in srgb, var(--cyan) 12%, var(--surface))',
+          'list.hoverBackground': 'color-mix(in srgb, var(--cyan) 8%, var(--surface))',
+          focusBorder: 'var(--cyan)',
+          'scrollbarSlider.background': 'color-mix(in srgb, var(--text) 18%, var(--surface))',
+          'gitDecoration.addedResourceForeground': 'var(--green)',
+          'gitDecoration.modifiedResourceForeground': 'var(--amber)',
+          'gitDecoration.deletedResourceForeground': 'var(--red)',
+          'editor.foreground': 'var(--text-2)',
+          'editor.background': 'var(--surface)',
+          'editor.selectionBackground': 'color-mix(in srgb, var(--cyan) 12%, var(--surface))',
+          'input.background': 'var(--surface-2)',
+          'input.border': 'var(--border)',
+        },
+      }),
+    [isDarkTheme],
+  )
 
   const { model } = useFileTree({
     preparedInput,
@@ -294,11 +338,16 @@ function toTreeGitStatus(entry: GitStatusEntry): TreeGitStatusEntry {
   return {
     path: entry.path,
     status:
-      entry.x === '?' && entry.y === '?' ? 'untracked'
-        : entry.x === 'A' || entry.y === 'A' ? 'added'
-          : entry.x === 'D' || entry.y === 'D' ? 'deleted'
-            : entry.x === 'R' || entry.y === 'R' ? 'renamed'
-              : entry.x === '!' || entry.y === '!' ? 'ignored'
+      entry.x === '?' && entry.y === '?'
+        ? 'untracked'
+        : entry.x === 'A' || entry.y === 'A'
+          ? 'added'
+          : entry.x === 'D' || entry.y === 'D'
+            ? 'deleted'
+            : entry.x === 'R' || entry.y === 'R'
+              ? 'renamed'
+              : entry.x === '!' || entry.y === '!'
+                ? 'ignored'
                 : 'modified',
   }
 }
@@ -325,10 +374,12 @@ function buildReplyId(key: string): string {
 }
 
 function compareSelectedRanges(left: SelectedLineRange, right: SelectedLineRange): number {
-  return left.start - right.start
-    || left.end - right.end
-    || (left.side ?? '').localeCompare(right.side ?? '')
-    || (left.endSide ?? '').localeCompare(right.endSide ?? '')
+  return (
+    left.start - right.start ||
+    left.end - right.end ||
+    (left.side ?? '').localeCompare(right.side ?? '') ||
+    (left.endSide ?? '').localeCompare(right.endSide ?? '')
+  )
 }
 
 function buildAnnotationSide(selection: SelectedLineRange): PierreDiffAnnotation<PierreAnnotationMetadata>['side'] {
@@ -367,17 +418,7 @@ function buildDiffAnnotations(notes: DiffNote[], draftNote: DraftDiffNote | null
   return annotations
 }
 
-function ToolbarSegmentButton({
-  active,
-  children,
-  title,
-  onClick,
-}: {
-  active: boolean
-  children: ReactNode
-  title: string
-  onClick: () => void
-}) {
+function ToolbarSegmentButton({ active, children, title, onClick }: { active: boolean; children: ReactNode; title: string; onClick: () => void }) {
   return (
     <button
       type="button"
@@ -415,7 +456,7 @@ function ToolbarSelect({
   onChange,
 }: {
   value: string
-  options: readonly { value: string, label: string }[]
+  options: readonly { value: string; label: string }[]
   onChange: (value: string) => void
 }) {
   return (
@@ -468,17 +509,7 @@ function ToolbarSelect({
   )
 }
 
-function CompactToggle({
-  label,
-  active,
-  title,
-  onClick,
-}: {
-  label: string
-  active: boolean
-  title: string
-  onClick: () => void
-}) {
+function CompactToggle({ label, active, title, onClick }: { label: string; active: boolean; title: string; onClick: () => void }) {
   return (
     <button
       type="button"
@@ -587,15 +618,9 @@ function DiffSourceMenuRow({
     >
       <span style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'baseline', gap: 7, overflow: 'hidden' }}>
         <span style={{ flexShrink: 0 }}>{label}</span>
-        {secondary ? (
-          <span style={{ flex: 1, minWidth: 0, color: 'var(--text-3)', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-            {secondary}
-          </span>
-        ) : null}
+        {secondary ? <span style={{ flex: 1, minWidth: 0, color: 'var(--text-3)', overflow: 'hidden', textOverflow: 'ellipsis' }}>{secondary}</span> : null}
       </span>
-      {detail ? (
-        <span style={{ color: 'var(--text-3)', fontFamily: "'IBM Plex Mono', monospace", fontSize: 10 }}>{detail}</span>
-      ) : null}
+      {detail ? <span style={{ color: 'var(--text-3)', fontFamily: "'IBM Plex Mono', monospace", fontSize: 10 }}>{detail}</span> : null}
       {submenu ? <ChevronRight size={13} style={{ color: 'var(--text-3)' }} /> : null}
       {selected && !submenu ? <Check size={13} style={{ color: 'var(--cyan)' }} /> : null}
     </button>
@@ -662,7 +687,10 @@ function DiffSourceMenu({
         className="brumby-hover-control"
         title="Choose what to diff"
         aria-expanded={open}
-        onClick={() => { setOpen((value) => !value); setTurnsOpen(false) }}
+        onClick={() => {
+          setOpen((value) => !value)
+          setTurnsOpen(false)
+        }}
         style={{
           height: 34,
           display: 'inline-flex',
@@ -779,7 +807,8 @@ export default function GitPopover(props: Props) {
 
 function GitPopupContent(props: Props) {
   const [mode, setMode] = useState<'workspace' | 'review'>('review')
-  if (mode === 'workspace') return <GitWorkspace key={props.cwd} cwd={props.cwd} variant={props.variant} onClose={props.onClose} onReview={() => setMode('review')} />
+  if (mode === 'workspace')
+    return <GitWorkspace key={props.cwd} cwd={props.cwd} variant={props.variant} onClose={props.onClose} onReview={() => setMode('review')} />
   return <GitReviewPopover {...props} onWorkspace={() => setMode('workspace')} />
 }
 
@@ -795,9 +824,7 @@ export function GitReviewPopover({ open, onClose, cwd, sessionId, variant, onWor
   const [leftPaneMode, setLeftPaneMode] = useState<LeftPaneMode>('normal')
   // Docked, the tree starts at its floor so the diff — the thing you docked the
   // panel to read — gets the rest; floating, the tree keeps its roomy default.
-  const [leftPaneWidth, setLeftPaneWidth] = useState(
-    variant === 'docked' ? LEFT_PANE_DOCKED_MIN_WIDTH : LEFT_PANE_DEFAULT_WIDTH,
-  )
+  const [leftPaneWidth, setLeftPaneWidth] = useState(variant === 'docked' ? LEFT_PANE_DOCKED_MIN_WIDTH : LEFT_PANE_DEFAULT_WIDTH)
   const [diffStyle, setDiffStyle] = useState<PierreDiffStyle>('stacked')
   const [changeStyle, setChangeStyle] = useState<PierreChangeStyle>('classic')
   const [showBackgrounds, setShowBackgrounds] = useState(true)
@@ -827,43 +854,65 @@ export function GitReviewPopover({ open, onClose, cwd, sessionId, variant, onWor
   useDomDiffSeen(rightPanelRef, diffAvailable ? rightContent : null, cwd, open && diffAvailable)
   const leftPaneHidden = leftPaneMode === 'hidden'
   const leftPaneExpanded = leftPaneMode === 'expanded'
-  const diffPresentation = useMemo<PierreDiffPresentation>(() => ({
-    diffStyle,
-    changeStyle,
-    inlineDiffStyle,
-    wrap: wrapDiff,
-    showLineNumbers,
-    showHunkHeaders,
-    showBackgrounds,
-  }), [changeStyle, diffStyle, inlineDiffStyle, showBackgrounds, showHunkHeaders, showLineNumbers, wrapDiff])
-  const diffSource = useMemo<GitDiffSource>(
-    () => resolveDiffSource(diffSourceSelection, turns),
-    [diffSourceSelection, turns],
+  const diffPresentation = useMemo<PierreDiffPresentation>(
+    () => ({
+      diffStyle,
+      changeStyle,
+      inlineDiffStyle,
+      wrap: wrapDiff,
+      showLineNumbers,
+      showHunkHeaders,
+      showBackgrounds,
+    }),
+    [changeStyle, diffStyle, inlineDiffStyle, showBackgrounds, showHunkHeaders, showLineNumbers, wrapDiff],
   )
+  const diffSource = useMemo<GitDiffSource>(() => resolveDiffSource(diffSourceSelection, turns), [diffSourceSelection, turns])
   const sourceKey = diffSourceKey(diffSource)
   const review = useReview(webReviewTransport, cwd, sourceKey, 'Web Git', undefined, open, rightContent)
   const diffNotes = review.notes as Map<string, DiffNote>
-  const setDiffNotes = useCallback((update: (notes: Map<string, DiffNote>) => Map<string, DiffNote>) => review.setNotes(previous => update(previous as Map<string, DiffNote>)), [review.setNotes])
+  const setDiffNotes = useCallback(
+    (update: (notes: Map<string, DiffNote>) => Map<string, DiffNote>) => review.setNotes((previous) => update(previous as Map<string, DiffNote>)),
+    [review.setNotes],
+  )
   const navigateReview = useCallback((target: ReviewTarget, token = crypto.randomUUID() as string) => {
-    setPane(2); setFocusSide('right'); setSelectedFilePath(target.filePath); setReviewTarget({ ...target, token })
+    setPane(2)
+    setFocusSide('right')
+    setSelectedFilePath(target.filePath)
+    setReviewTarget({ ...target, token })
   }, [])
   useEffect(() => {
     const nav = review.navigation
     if (nav && !nav.appliedAt && !draftNote) navigateReview(nav.target, nav.id)
   }, [review.navigation, draftNote, navigateReview])
-  const targetHunk = review.state.document.hunks.find(hunk => reviewTarget?.hunkId ? hunk.id === reviewTarget.hunkId : hunk.filePath === reviewTarget?.filePath)
-  const targetLine = targetHunk?.lines.find(line => line.newLine != null) ?? targetHunk?.lines[0]
-  const revealRange = reviewTarget?.range ?? (targetLine ? { start: targetLine.newLine ?? targetLine.oldLine!, end: targetLine.newLine ?? targetLine.oldLine!, side: targetLine.newLine != null ? 'additions' as const : 'deletions' as const } : undefined)
-  const reviewRevealed = useCallback((token: string) => {
-    const nav = review.navigation
-    if (nav?.id === token && !nav.appliedAt) void review.mutate({ type: 'ack', viewId: review.viewId, navigationId: token }).catch(() => {})
-    setReviewTarget(current => current?.token === token ? null : current)
-  }, [review.navigation, review.mutate, review.viewId])
+  const targetHunk = review.state.document.hunks.find((hunk) =>
+    reviewTarget?.hunkId ? hunk.id === reviewTarget.hunkId : hunk.filePath === reviewTarget?.filePath,
+  )
+  const targetLine = targetHunk?.lines.find((line) => line.newLine != null) ?? targetHunk?.lines[0]
+  const revealRange =
+    reviewTarget?.range ??
+    (targetLine
+      ? {
+          start: targetLine.newLine ?? targetLine.oldLine!,
+          end: targetLine.newLine ?? targetLine.oldLine!,
+          side: targetLine.newLine != null ? ('additions' as const) : ('deletions' as const),
+        }
+      : undefined)
+  const reviewRevealed = useCallback(
+    (token: string) => {
+      const nav = review.navigation
+      if (nav?.id === token && !nav.appliedAt) void review.mutate({ type: 'ack', viewId: review.viewId, navigationId: token }).catch(() => {})
+      setReviewTarget((current) => (current?.token === token ? null : current))
+    },
+    [review.navigation, review.mutate, review.viewId],
+  )
 
   const reloadGitData = useCallback(() => {
     setLoading(true)
     return fetchGitData(cwd, diffSource)
-      .then((next) => { setData(next); setLoading(false) })
+      .then((next) => {
+        setData(next)
+        setLoading(false)
+      })
       .catch(() => setLoading(false))
   }, [cwd, diffSource])
 
@@ -877,7 +926,9 @@ export function GitReviewPopover({ open, onClose, cwd, sessionId, variant, onWor
       setTurns(next.turns)
       setTurnsScoped(next.scoped)
     })
-    return () => { cancelled = true }
+    return () => {
+      cancelled = true
+    }
   }, [open, cwd, sessionId])
 
   // Fetch git data when the popover opens or the diff source changes
@@ -887,9 +938,18 @@ export function GitReviewPopover({ open, onClose, cwd, sessionId, variant, onWor
     setLoading(true)
     setData(null)
     void fetchGitData(cwd, diffSource)
-      .then((next) => { if (!cancelled) { setData(next); setLoading(false) } })
-      .catch(() => { if (!cancelled) setLoading(false) })
-    return () => { cancelled = true }
+      .then((next) => {
+        if (!cancelled) {
+          setData(next)
+          setLoading(false)
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setLoading(false)
+      })
+    return () => {
+      cancelled = true
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- sourceKey is diffSource's identity
   }, [open, cwd, sourceKey])
 
@@ -945,8 +1005,14 @@ export function GitReviewPopover({ open, onClose, cwd, sessionId, variant, onWor
     if (pane !== 2 || selectedFilePath) lastNavigation.current = now
     const timer = setTimeout(async () => {
       const content = await fetchGitContent({
-        cwd, data, pane, selectedFilePath, branchIndex, commitIndex,
-        source: diffSource, signal: controller.signal,
+        cwd,
+        data,
+        pane,
+        selectedFilePath,
+        branchIndex,
+        commitIndex,
+        source: diffSource,
+        signal: controller.signal,
       })
       if (controller.signal.aborted) return
       setRightContent(content)
@@ -963,7 +1029,10 @@ export function GitReviewPopover({ open, onClose, cwd, sessionId, variant, onWor
   // Keyboard handler
   const handleKey = useCallback(
     (e: KeyboardEvent) => {
-      if (e.key === 'Escape') { onClose(); return }
+      if (e.key === 'Escape') {
+        onClose()
+        return
+      }
 
       if (e.key === 'Tab') {
         e.preventDefault()
@@ -1000,7 +1069,11 @@ export function GitReviewPopover({ open, onClose, cwd, sessionId, variant, onWor
         return
       }
 
-      if (pane === 2 && focusSide === 'left' && (e.key === 'Enter' || e.key === ' ' || e.key === 'h' || e.key === 'l' || e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+      if (
+        pane === 2 &&
+        focusSide === 'left' &&
+        (e.key === 'Enter' || e.key === ' ' || e.key === 'h' || e.key === 'l' || e.key === 'ArrowLeft' || e.key === 'ArrowRight')
+      ) {
         return
       }
 
@@ -1015,7 +1088,10 @@ export function GitReviewPopover({ open, onClose, cwd, sessionId, variant, onWor
 
       if (e.key === 'r') {
         void reloadGitData()
-        void fetchGitTurns(cwd, sessionId).then((next) => { setTurns(next.turns); setTurnsScoped(next.scoped) })
+        void fetchGitTurns(cwd, sessionId).then((next) => {
+          setTurns(next.turns)
+          setTurnsScoped(next.scoped)
+        })
         return
       }
     },
@@ -1057,273 +1133,93 @@ export function GitReviewPopover({ open, onClose, cwd, sessionId, variant, onWor
     // eslint-disable-next-line react-hooks/exhaustive-deps -- clampLeftPaneWidth reads refs only
   }, [variant])
 
-  const treeKey = useMemo(() => data?.status.map(entry => entry.path).join('\u0000'), [data])
-  const conflictCount = useMemo(() => data?.status.filter(entry => isConflictEntry(entry.x, entry.y)).length ?? 0, [data])
+  const treeKey = useMemo(() => data?.status.map((entry) => entry.path).join('\u0000'), [data])
+  const conflictCount = useMemo(() => data?.status.filter((entry) => isConflictEntry(entry.x, entry.y)).length ?? 0, [data])
   const changedFileCount = data?.status.length ?? 0
-  const operationNotice = data ? describeOperation({
-    operation: data.operation ?? null,
-    conflicts: diffSource.kind === 'working' ? conflictCount : 0,
-  }) : null
-  const selectedEntry = useMemo(() => data?.status.find(entry => entry.path === selectedFilePath), [data, selectedFilePath])
+  const operationNotice = data
+    ? describeOperation({
+        operation: data.operation ?? null,
+        conflicts: diffSource.kind === 'working' ? conflictCount : 0,
+      })
+    : null
+  const selectedEntry = useMemo(() => data?.status.find((entry) => entry.path === selectedFilePath), [data, selectedFilePath])
   const currentSelectionNote = useMemo(() => {
     if (!selectedFilePath || !selectedLines) return null
     return diffNotes.get(buildDiffNoteKey(selectedFilePath, selectedLines)) ?? null
   }, [diffNotes, selectedFilePath, selectedLines])
   const currentFileThreads = useMemo(
-    () => [...diffNotes.values()]
-      .filter((note) => note.filePath === selectedFilePath)
-      .sort((left, right) => compareSelectedRanges(left.range, right.range)),
+    () => [...diffNotes.values()].filter((note) => note.filePath === selectedFilePath).sort((left, right) => compareSelectedRanges(left.range, right.range)),
     [diffNotes, selectedFilePath],
   )
   const diffAnnotations = useMemo(() => buildDiffAnnotations([...diffNotes.values()], draftNote), [diffNotes, draftNote])
-  const renderDiffAnnotation = useCallback((annotation: PierreDiffAnnotation<PierreAnnotationMetadata>) => {
-    const metadata = annotation.metadata
-    if (!metadata) return null
+  const renderDiffAnnotation = useCallback(
+    (annotation: PierreDiffAnnotation<PierreAnnotationMetadata>) => {
+      const metadata = annotation.metadata
+      if (!metadata) return null
 
-    const threadKey = metadata.noteId.endsWith('\u0000reply')
-      ? metadata.noteId.slice(0, metadata.noteId.length - '\u0000reply'.length)
-      : metadata.noteId
-    const thread = diffNotes.get(threadKey)
-    const isDraft = metadata.kind === 'draft'
-    const formatAge = (time: number): string => {
-      const seconds = Math.max(0, Math.round((Date.now() - time) / 1000))
-      if (seconds < 60) return `${seconds}s`
-      const minutes = Math.round(seconds / 60)
-      if (minutes < 60) return `${minutes}m`
-      const hours = Math.round(minutes / 60)
-      if (hours < 48) return `${hours}h`
-      const days = Math.round(hours / 24)
-      return `${days}d`
-    }
+      const threadKey = metadata.noteId.endsWith('\u0000reply') ? metadata.noteId.slice(0, metadata.noteId.length - '\u0000reply'.length) : metadata.noteId
+      const thread = diffNotes.get(threadKey)
+      const isDraft = metadata.kind === 'draft'
+      const formatAge = (time: number): string => {
+        const seconds = Math.max(0, Math.round((Date.now() - time) / 1000))
+        if (seconds < 60) return `${seconds}s`
+        const minutes = Math.round(seconds / 60)
+        if (minutes < 60) return `${minutes}m`
+        const hours = Math.round(minutes / 60)
+        if (hours < 48) return `${hours}h`
+        const days = Math.round(hours / 24)
+        return `${days}d`
+      }
 
-    if (isDraft) {
-      return (
-        <div style={{
-          display: 'grid',
-          gap: 8,
-          padding: '10px 12px',
-          borderRadius: 12,
-          border: '1px solid color-mix(in srgb, var(--cyan) 30%, var(--border))',
-          background: 'color-mix(in srgb, var(--cyan) 8%, var(--surface-2))',
-        }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, minWidth: 0 }}>
-            <label htmlFor="git-diff-comment" style={{
-              color: 'var(--cyan)',
-              fontSize: 12,
-              fontWeight: 700,
-              overflow: 'hidden',
-              textOverflow: 'ellipsis',
-              whiteSpace: 'nowrap',
-            }}>
-              Draft comment
-            </label>
-            <div style={{
-              color: 'var(--text-3)',
-              fontFamily: "'IBM Plex Mono', monospace",
-              fontSize: 10,
-              whiteSpace: 'nowrap',
-            }}>
-              {metadata.rangeLabel}
-            </div>
-          </div>
-          <textarea
-            id="git-diff-comment"
-            value={draftNote?.text ?? metadata.text}
-            onChange={(event) => {
-              if (!draftNote) return
-              setDraftNote((current) => current ? { ...current, text: event.target.value } : current)
-            }}
-            placeholder="Write a comment..."
-            rows={4}
+      if (isDraft) {
+        return (
+          <div
             style={{
-              width: '100%',
-              minHeight: 84,
-              resize: 'vertical',
-              borderRadius: 8,
-              border: '1px solid var(--border)',
-              background: 'var(--surface)',
-              color: 'var(--text)',
-              padding: '9px 10px',
-              fontFamily: "'IBM Plex Mono', monospace",
-              fontSize: 12,
-              lineHeight: '18px',
-              outline: 'none',
-            }}
-          />
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
-            <button
-              type="button"
-              className="brumby-hover-control"
-              onClick={() => setDraftNote(null)}
-              style={{
-                height: 28,
-                padding: '0 10px',
-                borderRadius: 999,
-                border: '1px solid var(--border)',
-                background: 'var(--surface-3)',
-                color: 'var(--text-2)',
-                cursor: 'pointer',
-                fontSize: 11,
-                fontWeight: 600,
-              }}
-            >
-              Cancel
-            </button>
-            <button
-              type="button"
-              className="brumby-hover-control"
-              onClick={saveDraftNote}
-              style={{
-                height: 28,
-                padding: '0 10px',
-                borderRadius: 999,
-                border: '1px solid color-mix(in srgb, var(--green) 34%, var(--border))',
-                background: 'color-mix(in srgb, var(--green) 12%, var(--surface-3))',
-                color: 'var(--green)',
-                cursor: 'pointer',
-                fontSize: 11,
-                fontWeight: 600,
-              }}
-            >
-              Save comment
-            </button>
-          </div>
-        </div>
-      )
-    }
-
-    if (!thread) return null
-
-    return (
-      <div style={{
-        display: 'grid',
-        gap: 10,
-        padding: '10px 12px',
-        borderRadius: 12,
-        border: thread.resolved ? '1px solid color-mix(in srgb, var(--text-3) 24%, var(--border))' : '1px solid color-mix(in srgb, var(--violet) 24%, var(--border))',
-        background: thread.resolved ? 'color-mix(in srgb, var(--text-3) 6%, var(--surface-2))' : 'color-mix(in srgb, var(--violet) 8%, var(--surface-2))',
-        opacity: thread.resolved ? 0.72 : 1,
-      }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, minWidth: 0 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
-            <div style={{
-              width: 28,
-              height: 28,
-              borderRadius: 999,
-              background: 'var(--surface)',
-              border: '1px solid var(--border)',
-              color: 'var(--violet)',
-              display: 'inline-flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              flexShrink: 0,
-              fontSize: 12,
-              fontWeight: 700,
-            }}>
-              You
-            </div>
-            <div style={{ minWidth: 0 }}>
-              <div style={{
-                color: 'var(--text)',
-                fontSize: 13,
-                fontWeight: 700,
-                overflow: 'hidden',
-                textOverflow: 'ellipsis',
-                whiteSpace: 'nowrap',
-              }}>
-                {(thread as DiffNote & Partial<ReviewNote>).author === 'agent' ? 'Agent' : 'You'}
-              </div>
-              <div style={{
-                color: 'var(--text-3)',
-                fontFamily: "'IBM Plex Mono', monospace",
-                fontSize: 10,
-                whiteSpace: 'nowrap',
-              }}>
-                {metadata.rangeLabel}
-                {' · '}
-                {formatAge(thread.createdAt)}
-              </div>
-            </div>
-          </div>
-          <button
-            type="button"
-            className="brumby-hover-control"
-            onClick={() => toggleResolved(threadKey)}
-            style={{
-              height: 28,
-              padding: '0 10px',
-              borderRadius: 999,
-              border: '1px solid var(--border)',
-              background: 'var(--surface)',
-              color: 'var(--text-2)',
-              cursor: 'pointer',
-              fontSize: 11,
-              fontWeight: 600,
+              display: 'grid',
+              gap: 8,
+              padding: '10px 12px',
+              borderRadius: 12,
+              border: '1px solid color-mix(in srgb, var(--cyan) 30%, var(--border))',
+              background: 'color-mix(in srgb, var(--cyan) 8%, var(--surface-2))',
             }}
           >
-            {thread.resolved ? 'Reopen' : 'Resolve'}
-          </button>
-        </div>
-        <div style={{
-          color: 'var(--text)',
-          fontSize: 12,
-          lineHeight: '18px',
-          whiteSpace: 'pre-wrap',
-          wordBreak: 'break-word',
-        }}>
-          {thread.text}
-        </div>
-        {thread.replies.length > 0 ? (
-          <div style={{ display: 'grid', gap: 8, paddingLeft: 12, borderLeft: '1px solid color-mix(in srgb, var(--border) 70%, transparent)' }}>
-            {thread.replies.map((reply) => (
-              <div key={reply.id} style={{ display: 'grid', gap: 4 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <div style={{
-                    width: 20,
-                    height: 20,
-                    borderRadius: 999,
-                    background: 'var(--surface-3)',
-                    border: '1px solid var(--border)',
-                    color: 'var(--text-2)',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    fontSize: 10,
-                    fontWeight: 700,
-                    flexShrink: 0,
-                  }}>
-                    R
-                  </div>
-                  <div style={{ color: 'var(--text-3)', fontSize: 11 }}>Reply · {formatAge(reply.createdAt)}</div>
-                </div>
-                <div style={{ color: 'var(--text)', fontSize: 12, lineHeight: '18px', whiteSpace: 'pre-wrap' }}>
-                  {reply.text}
-                </div>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, minWidth: 0 }}>
+              <label
+                htmlFor="git-diff-comment"
+                style={{
+                  color: 'var(--cyan)',
+                  fontSize: 12,
+                  fontWeight: 700,
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                Draft comment
+              </label>
+              <div
+                style={{
+                  color: 'var(--text-3)',
+                  fontFamily: "'IBM Plex Mono', monospace",
+                  fontSize: 10,
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                {metadata.rangeLabel}
               </div>
-            ))}
-          </div>
-        ) : null}
-        {draftNote?.replyToKey === threadKey ? (
-          <div style={{
-            display: 'grid',
-            gap: 8,
-            padding: '10px 12px',
-            borderRadius: 10,
-            border: '1px solid color-mix(in srgb, var(--cyan) 28%, var(--border))',
-            background: 'color-mix(in srgb, var(--cyan) 7%, var(--surface))',
-          }}>
-            <label htmlFor="git-diff-reply" style={{ color: 'var(--cyan)', fontSize: 12, fontWeight: 700 }}>
-              Add reply
-            </label>
+            </div>
             <textarea
-              id="git-diff-reply"
-              value={draftNote?.text ?? ''}
-              onChange={(event) => setDraftNote((current) => current ? { ...current, text: event.target.value } : current)}
-              placeholder="Write a reply..."
-              rows={3}
+              id="git-diff-comment"
+              value={draftNote?.text ?? metadata.text}
+              onChange={(event) => {
+                if (!draftNote) return
+                setDraftNote((current) => (current ? { ...current, text: event.target.value } : current))
+              }}
+              placeholder="Write a comment..."
+              rows={4}
               style={{
                 width: '100%',
-                minHeight: 72,
+                minHeight: 84,
                 resize: 'vertical',
                 borderRadius: 8,
                 border: '1px solid var(--border)',
@@ -1336,7 +1232,7 @@ export function GitReviewPopover({ open, onClose, cwd, sessionId, variant, onWor
                 outline: 'none',
               }}
             />
-            <div style={{ display: 'flex', justifyContent: 'flex_end', gap: 8 }}>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
               <button
                 type="button"
                 className="brumby-hover-control"
@@ -1371,55 +1267,260 @@ export function GitReviewPopover({ open, onClose, cwd, sessionId, variant, onWor
                   fontWeight: 600,
                 }}
               >
-                Save reply
+                Save comment
               </button>
             </div>
           </div>
-        ) : null}
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
-          <button
-            type="button"
-            className="brumby-hover-control"
-            onClick={() => openReplyDraft(thread)}
+        )
+      }
+
+      if (!thread) return null
+
+      return (
+        <div
+          style={{
+            display: 'grid',
+            gap: 10,
+            padding: '10px 12px',
+            borderRadius: 12,
+            border: thread.resolved
+              ? '1px solid color-mix(in srgb, var(--text-3) 24%, var(--border))'
+              : '1px solid color-mix(in srgb, var(--violet) 24%, var(--border))',
+            background: thread.resolved ? 'color-mix(in srgb, var(--text-3) 6%, var(--surface-2))' : 'color-mix(in srgb, var(--violet) 8%, var(--surface-2))',
+            opacity: thread.resolved ? 0.72 : 1,
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, minWidth: 0 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+              <div
+                style={{
+                  width: 28,
+                  height: 28,
+                  borderRadius: 999,
+                  background: 'var(--surface)',
+                  border: '1px solid var(--border)',
+                  color: 'var(--violet)',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  flexShrink: 0,
+                  fontSize: 12,
+                  fontWeight: 700,
+                }}
+              >
+                You
+              </div>
+              <div style={{ minWidth: 0 }}>
+                <div
+                  style={{
+                    color: 'var(--text)',
+                    fontSize: 13,
+                    fontWeight: 700,
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  {(thread as DiffNote & Partial<ReviewNote>).author === 'agent' ? 'Agent' : 'You'}
+                </div>
+                <div
+                  style={{
+                    color: 'var(--text-3)',
+                    fontFamily: "'IBM Plex Mono', monospace",
+                    fontSize: 10,
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  {metadata.rangeLabel}
+                  {' · '}
+                  {formatAge(thread.createdAt)}
+                </div>
+              </div>
+            </div>
+            <button
+              type="button"
+              className="brumby-hover-control"
+              onClick={() => toggleResolved(threadKey)}
+              style={{
+                height: 28,
+                padding: '0 10px',
+                borderRadius: 999,
+                border: '1px solid var(--border)',
+                background: 'var(--surface)',
+                color: 'var(--text-2)',
+                cursor: 'pointer',
+                fontSize: 11,
+                fontWeight: 600,
+              }}
+            >
+              {thread.resolved ? 'Reopen' : 'Resolve'}
+            </button>
+          </div>
+          <div
             style={{
-              border: 'none',
-              background: 'transparent',
-              color: 'var(--cyan)',
-              cursor: 'pointer',
-              padding: 0,
-              fontSize: 11,
-              fontWeight: 600,
+              color: 'var(--text)',
+              fontSize: 12,
+              lineHeight: '18px',
+              whiteSpace: 'pre-wrap',
+              wordBreak: 'break-word',
             }}
           >
-            Add reply...
-          </button>
-          <button
-            type="button"
-            className="brumby-hover-control"
-            onClick={() => deleteNote(threadKey)}
-            style={{
-              border: 'none',
-              background: 'transparent',
-              color: 'var(--text-3)',
-              cursor: 'pointer',
-              padding: 0,
-              fontSize: 11,
-            }}
-          >
-            Delete
-          </button>
+            {thread.text}
+          </div>
+          {thread.replies.length > 0 ? (
+            <div style={{ display: 'grid', gap: 8, paddingLeft: 12, borderLeft: '1px solid color-mix(in srgb, var(--border) 70%, transparent)' }}>
+              {thread.replies.map((reply) => (
+                <div key={reply.id} style={{ display: 'grid', gap: 4 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <div
+                      style={{
+                        width: 20,
+                        height: 20,
+                        borderRadius: 999,
+                        background: 'var(--surface-3)',
+                        border: '1px solid var(--border)',
+                        color: 'var(--text-2)',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        fontSize: 10,
+                        fontWeight: 700,
+                        flexShrink: 0,
+                      }}
+                    >
+                      R
+                    </div>
+                    <div style={{ color: 'var(--text-3)', fontSize: 11 }}>Reply · {formatAge(reply.createdAt)}</div>
+                  </div>
+                  <div style={{ color: 'var(--text)', fontSize: 12, lineHeight: '18px', whiteSpace: 'pre-wrap' }}>{reply.text}</div>
+                </div>
+              ))}
+            </div>
+          ) : null}
+          {draftNote?.replyToKey === threadKey ? (
+            <div
+              style={{
+                display: 'grid',
+                gap: 8,
+                padding: '10px 12px',
+                borderRadius: 10,
+                border: '1px solid color-mix(in srgb, var(--cyan) 28%, var(--border))',
+                background: 'color-mix(in srgb, var(--cyan) 7%, var(--surface))',
+              }}
+            >
+              <label htmlFor="git-diff-reply" style={{ color: 'var(--cyan)', fontSize: 12, fontWeight: 700 }}>
+                Add reply
+              </label>
+              <textarea
+                id="git-diff-reply"
+                value={draftNote?.text ?? ''}
+                onChange={(event) => setDraftNote((current) => (current ? { ...current, text: event.target.value } : current))}
+                placeholder="Write a reply..."
+                rows={3}
+                style={{
+                  width: '100%',
+                  minHeight: 72,
+                  resize: 'vertical',
+                  borderRadius: 8,
+                  border: '1px solid var(--border)',
+                  background: 'var(--surface)',
+                  color: 'var(--text)',
+                  padding: '9px 10px',
+                  fontFamily: "'IBM Plex Mono', monospace",
+                  fontSize: 12,
+                  lineHeight: '18px',
+                  outline: 'none',
+                }}
+              />
+              <div style={{ display: 'flex', justifyContent: 'flex_end', gap: 8 }}>
+                <button
+                  type="button"
+                  className="brumby-hover-control"
+                  onClick={() => setDraftNote(null)}
+                  style={{
+                    height: 28,
+                    padding: '0 10px',
+                    borderRadius: 999,
+                    border: '1px solid var(--border)',
+                    background: 'var(--surface-3)',
+                    color: 'var(--text-2)',
+                    cursor: 'pointer',
+                    fontSize: 11,
+                    fontWeight: 600,
+                  }}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  className="brumby-hover-control"
+                  onClick={saveDraftNote}
+                  style={{
+                    height: 28,
+                    padding: '0 10px',
+                    borderRadius: 999,
+                    border: '1px solid color-mix(in srgb, var(--green) 34%, var(--border))',
+                    background: 'color-mix(in srgb, var(--green) 12%, var(--surface-3))',
+                    color: 'var(--green)',
+                    cursor: 'pointer',
+                    fontSize: 11,
+                    fontWeight: 600,
+                  }}
+                >
+                  Save reply
+                </button>
+              </div>
+            </div>
+          ) : null}
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              className="brumby-hover-control"
+              onClick={() => openReplyDraft(thread)}
+              style={{
+                border: 'none',
+                background: 'transparent',
+                color: 'var(--cyan)',
+                cursor: 'pointer',
+                padding: 0,
+                fontSize: 11,
+                fontWeight: 600,
+              }}
+            >
+              Add reply...
+            </button>
+            <button
+              type="button"
+              className="brumby-hover-control"
+              onClick={() => deleteNote(threadKey)}
+              style={{
+                border: 'none',
+                background: 'transparent',
+                color: 'var(--text-3)',
+                cursor: 'pointer',
+                padding: 0,
+                fontSize: 11,
+              }}
+            >
+              Delete
+            </button>
+          </div>
         </div>
-      </div>
-    )
-  }, [diffNotes, draftNote])
+      )
+    },
+    [diffNotes, draftNote],
+  )
   if (!open) return null
 
   const sourceLabel = diffSourceLabel(diffSourceSelection, turns)
   const emptyChangeSetTitle = diffSource.kind === 'working' ? 'Working tree clean' : `No changes in ${sourceLabel.toLowerCase()}`
   const selectedTitle =
-    pane === 1 ? 'Repository status'
-      : pane === 2 ? (selectedFilePath ?? (changedFileCount === 0 ? emptyChangeSetTitle : 'Select a file'))
-        : pane === 3 ? (data?.branches[branchIndex] ?? 'Branches')
+    pane === 1
+      ? 'Repository status'
+      : pane === 2
+        ? (selectedFilePath ?? (changedFileCount === 0 ? emptyChangeSetTitle : 'Select a file'))
+        : pane === 3
+          ? (data?.branches[branchIndex] ?? 'Branches')
           : (data?.commits[commitIndex] ?? 'Commits')
 
   function rowBackground(id: string, selected: boolean): string {
@@ -1431,10 +1532,7 @@ export function GitReviewPopover({ open, onClose, cwd, sessionId, variant, onWor
   function clampLeftPaneWidth(width: number): number {
     const shellWidth = shellRef.current?.getBoundingClientRect().width ?? window.innerWidth
     const minWidth = variant === 'docked' ? LEFT_PANE_DOCKED_MIN_WIDTH : LEFT_PANE_MIN_WIDTH
-    const maxWidth = Math.max(
-      minWidth,
-      Math.min(LEFT_PANE_EXPANDED_WIDTH, Math.floor(shellWidth * LEFT_PANE_MAX_WIDTH_RATIO)),
-    )
+    const maxWidth = Math.max(minWidth, Math.min(LEFT_PANE_EXPANDED_WIDTH, Math.floor(shellWidth * LEFT_PANE_MAX_WIDTH_RATIO)))
     return Math.max(minWidth, Math.min(width, maxWidth))
   }
 
@@ -1451,7 +1549,7 @@ export function GitReviewPopover({ open, onClose, cwd, sessionId, variant, onWor
       key,
       filePath: selectedFilePath,
       range: selectedLines,
-      text: existing?.author === 'agent' ? '' : existing?.text ?? '',
+      text: existing?.author === 'agent' ? '' : (existing?.text ?? ''),
       replyToKey: existing?.author === 'agent' ? key : null,
     })
   }
@@ -1465,7 +1563,7 @@ export function GitReviewPopover({ open, onClose, cwd, sessionId, variant, onWor
       key,
       filePath: selectedFilePath,
       range,
-      text: existing?.author === 'agent' ? '' : existing?.text ?? '',
+      text: existing?.author === 'agent' ? '' : (existing?.text ?? ''),
       replyToKey: existing?.author === 'agent' ? key : null,
     })
     setViewOptionsOpen(false)
@@ -1483,11 +1581,14 @@ export function GitReviewPopover({ open, onClose, cwd, sessionId, variant, onWor
         const now = Date.now()
         next.set(draftNote.replyToKey, {
           ...thread,
-          replies: [...thread.replies, {
-            id: buildReplyId(draftNote.replyToKey),
-            text,
-            createdAt: now,
-          }],
+          replies: [
+            ...thread.replies,
+            {
+              id: buildReplyId(draftNote.replyToKey),
+              text,
+              createdAt: now,
+            },
+          ],
           updatedAt: now,
         })
       } else if (text) {
@@ -1572,50 +1673,57 @@ export function GitReviewPopover({ open, onClose, cwd, sessionId, variant, onWor
   return (
     <div
       onClick={docked ? undefined : onClose}
-      style={docked
-        ? { display: 'flex', flex: 1, minWidth: 0, minHeight: 0 }
-        : {
-            position: 'fixed',
-            inset: 0,
-            background: 'rgba(0,0,0,0.55)',
-            zIndex: 1000,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: 8,
-          }}
+      style={
+        docked
+          ? { display: 'flex', flex: 1, minWidth: 0, minHeight: 0 }
+          : {
+              position: 'fixed',
+              inset: 0,
+              background: 'rgba(0,0,0,0.55)',
+              zIndex: 1000,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              padding: 8,
+            }
+      }
     >
       <div
         ref={shellRef}
         data-git-dock={docked ? (reviewTools || pane !== 2 ? 'review' : 'diff') : undefined}
         tabIndex={docked ? -1 : undefined}
         onClick={(e) => e.stopPropagation()}
-        style={docked
-          ? {
-              flex: 1,
-              minWidth: 0,
-              minHeight: 0,
-              background: 'var(--surface)',
-              display: 'flex',
-              flexDirection: 'column',
-              overflow: 'hidden',
-              outline: 'none',
-            }
-          : {
-              width: 'min(1680px, calc(100vw - 16px))',
-              height: 'calc(100vh - 16px)',
-              background: 'var(--surface)',
-              border: '1px solid var(--border-2)',
-              borderRadius: 12,
-              boxShadow: '0 24px 60px rgba(0,0,0,0.45)',
-              display: 'flex',
-              flexDirection: 'column',
-              overflow: 'hidden',
-            }}
+        style={
+          docked
+            ? {
+                flex: 1,
+                minWidth: 0,
+                minHeight: 0,
+                background: 'var(--surface)',
+                display: 'flex',
+                flexDirection: 'column',
+                overflow: 'hidden',
+                outline: 'none',
+              }
+            : {
+                width: 'min(1680px, calc(100vw - 16px))',
+                height: 'calc(100vh - 16px)',
+                background: 'var(--surface)',
+                border: '1px solid var(--border-2)',
+                borderRadius: 12,
+                boxShadow: '0 24px 60px rgba(0,0,0,0.45)',
+                display: 'flex',
+                flexDirection: 'column',
+                overflow: 'hidden',
+              }
+        }
       >
         {docked && (
           <div className="brumby-git-dock-controls">
-            <button type="button" className="brumby-hover-control" aria-expanded={reviewTools || pane !== 2}
+            <button
+              type="button"
+              className="brumby-hover-control"
+              aria-expanded={reviewTools || pane !== 2}
               onClick={() => {
                 if (reviewTools || pane !== 2) {
                   setPane(2)
@@ -1624,16 +1732,28 @@ export function GitReviewPopover({ open, onClose, cwd, sessionId, variant, onWor
                 } else {
                   setReviewTools(true)
                 }
-              }}>
+              }}
+            >
               {reviewTools || pane !== 2 ? 'Back to diff' : 'Review tools'}
             </button>
             {pane === 2 && !reviewTools && (
               <>
                 <span title={sourceLabel}>{sourceLabel}</span>
-                <select aria-label="Changed file" disabled={!data?.status.length} value={selectedFilePath ?? ''}
-                  onChange={event => { setSelectedFilePath(event.target.value); setFocusSide('right') }}>
+                <select
+                  aria-label="Changed file"
+                  disabled={!data?.status.length}
+                  value={selectedFilePath ?? ''}
+                  onChange={(event) => {
+                    setSelectedFilePath(event.target.value)
+                    setFocusSide('right')
+                  }}
+                >
                   {!data?.status.length && <option value="">{loading ? 'Loading changes…' : 'No changes'}</option>}
-                  {data?.status.map(entry => <option key={entry.path} value={entry.path}>{entry.path}</option>)}
+                  {data?.status.map((entry) => (
+                    <option key={entry.path} value={entry.path}>
+                      {entry.path}
+                    </option>
+                  ))}
                 </select>
                 <button type="button" className="brumby-hover-control" title="Refresh changes" onClick={() => void reloadGitData()}>
                   <RefreshCw size={14} />
@@ -1642,7 +1762,8 @@ export function GitReviewPopover({ open, onClose, cwd, sessionId, variant, onWor
             )}
           </div>
         )}
-        <div className="brumby-git-review-header"
+        <div
+          className="brumby-git-review-header"
           style={{
             display: 'flex',
             alignItems: 'center',
@@ -1670,37 +1791,39 @@ export function GitReviewPopover({ open, onClose, cwd, sessionId, variant, onWor
           </div>
           <div style={{ minWidth: 0, flex: 1 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
-              <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--text)', letterSpacing: '0.01em' }}>
-                Git review
-              </div>
+              <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--text)', letterSpacing: '0.01em' }}>Git review</div>
               {loading ? (
                 <span style={{ fontSize: 12, color: 'var(--text-3)' }}>Loading…</span>
               ) : data ? (
                 <>
-                  <span style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: 5,
-                    maxWidth: 220,
-                    padding: '3px 8px',
-                    borderRadius: 999,
-                    background: 'var(--surface-3)',
-                    border: '1px solid var(--border)',
-                    color: 'var(--violet)',
-                    fontFamily: "'IBM Plex Mono', monospace",
-                    fontSize: 11,
-                    whiteSpace: 'nowrap',
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis',
-                  }}>
+                  <span
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 5,
+                      maxWidth: 220,
+                      padding: '3px 8px',
+                      borderRadius: 999,
+                      background: 'var(--surface-3)',
+                      border: '1px solid var(--border)',
+                      color: 'var(--violet)',
+                      fontFamily: "'IBM Plex Mono', monospace",
+                      fontSize: 11,
+                      whiteSpace: 'nowrap',
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                    }}
+                  >
                     <GitBranch size={12} />
                     {data.branch}
                   </span>
-                  <span style={{
-                    fontFamily: "'IBM Plex Mono', monospace",
-                    fontSize: 11,
-                    color: changedFileCount > 0 ? 'var(--amber)' : 'var(--green)',
-                  }}>
+                  <span
+                    style={{
+                      fontFamily: "'IBM Plex Mono', monospace",
+                      fontSize: 11,
+                      color: changedFileCount > 0 ? 'var(--amber)' : 'var(--green)',
+                    }}
+                  >
                     {changedFileCount === 0 ? 'Clean' : `${changedFileCount} changed`}
                   </span>
                   {data.upstream && (
@@ -1726,13 +1849,32 @@ export function GitReviewPopover({ open, onClose, cwd, sessionId, variant, onWor
               {cwd}
             </div>
           </div>
-          {onWorkspace ? <button type="button" className="brumby-hover-control" onClick={onWorkspace} style={{ padding: '7px 10px', color: 'var(--cyan)', background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 6, cursor: 'pointer' }}>Git workspace</button> : null}
+          {onWorkspace ? (
+            <button
+              type="button"
+              className="brumby-hover-control"
+              onClick={onWorkspace}
+              style={{
+                padding: '7px 10px',
+                color: 'var(--cyan)',
+                background: 'var(--surface)',
+                border: '1px solid var(--border)',
+                borderRadius: 6,
+                cursor: 'pointer',
+              }}
+            >
+              Git workspace
+            </button>
+          ) : null}
           <button
             type="button"
             className="brumby-hover-control"
             onClick={() => {
               void reloadGitData()
-              void fetchGitTurns(cwd, sessionId).then((next) => { setTurns(next.turns); setTurnsScoped(next.scoped) })
+              void fetchGitTurns(cwd, sessionId).then((next) => {
+                setTurns(next.turns)
+                setTurnsScoped(next.scoped)
+              })
             }}
             title="Refresh git status"
             style={{
@@ -1772,7 +1914,8 @@ export function GitReviewPopover({ open, onClose, cwd, sessionId, variant, onWor
           </button>
         </div>
 
-        <div className="brumby-git-review-nav"
+        <div
+          className="brumby-git-review-nav"
           style={{
             display: 'flex',
             alignItems: 'center',
@@ -1807,15 +1950,17 @@ export function GitReviewPopover({ open, onClose, cwd, sessionId, variant, onWor
               {PANE_ICONS[p]}
               {PANE_LABELS[p]}
               {p === 2 && changedFileCount > 0 ? (
-                <span style={{
-                  minWidth: 20,
-                  padding: '1px 6px',
-                  borderRadius: 999,
-                  background: pane === p ? 'color-mix(in srgb, var(--cyan) 18%, var(--surface-3))' : 'var(--surface-2)',
-                  color: pane === p ? 'var(--cyan)' : 'var(--text-3)',
-                  fontFamily: "'IBM Plex Mono', monospace",
-                  fontSize: 10,
-                }}>
+                <span
+                  style={{
+                    minWidth: 20,
+                    padding: '1px 6px',
+                    borderRadius: 999,
+                    background: pane === p ? 'color-mix(in srgb, var(--cyan) 18%, var(--surface-3))' : 'var(--surface-2)',
+                    color: pane === p ? 'var(--cyan)' : 'var(--text-3)',
+                    fontFamily: "'IBM Plex Mono', monospace",
+                    fontSize: 10,
+                  }}
+                >
                   {changedFileCount}
                 </span>
               ) : null}
@@ -1904,14 +2049,13 @@ export function GitReviewPopover({ open, onClose, cwd, sessionId, variant, onWor
               </button>
             </>
           )}
-          <span style={{ color: 'var(--text-3)', fontSize: 11, fontFamily: "'IBM Plex Mono', monospace" }}>
-            Ctrl+G opens · Esc closes
-          </span>
+          <span style={{ color: 'var(--text-3)', fontSize: 11, fontFamily: "'IBM Plex Mono', monospace" }}>Ctrl+G opens · Esc closes</span>
         </div>
 
         <div style={{ display: 'flex', flex: 1, minHeight: 0 }}>
           {!leftPaneHidden && (
-            <div className="brumby-git-file-pane"
+            <div
+              className="brumby-git-file-pane"
               style={{
                 width: leftPaneWidth,
                 flexShrink: 0,
@@ -1944,141 +2088,151 @@ export function GitReviewPopover({ open, onClose, cwd, sessionId, variant, onWor
                 }}
               />
               <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: 10,
-                padding: '12px 14px',
-                borderBottom: '1px solid var(--border)',
-                flexShrink: 0,
-              }}
-            >
-              <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text)' }}>
-                {PANE_LABELS[pane]}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 10,
+                  padding: '12px 14px',
+                  borderBottom: '1px solid var(--border)',
+                  flexShrink: 0,
+                }}
+              >
+                <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text)' }}>{PANE_LABELS[pane]}</div>
               </div>
-            </div>
 
-            {pane === 1 ? (
-              <div style={{ padding: 14, display: 'grid', gap: 10, overflow: 'auto' }}>
-                <InfoCard label="Branch" value={data?.branch ?? 'HEAD'} tone="violet" />
-                <InfoCard label={sourceLabel} value={changedFileCount === 0 ? 'Clean' : `${changedFileCount} changed files`} tone={changedFileCount === 0 ? 'green' : 'amber'} />
-                {operationNotice ? <InfoCard label="In progress" value={operationNotice} tone="amber" /> : null}
-                <InfoCard label="Upstream" value={data?.upstream ?? 'No upstream configured'} tone="muted" />
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-                  <InfoCard label="Ahead" value={String(data?.ahead ?? 0)} tone="green" />
-                <InfoCard label="Behind" value={String(data?.behind ?? 0)} tone="amber" />
+              {pane === 1 ? (
+                <div style={{ padding: 14, display: 'grid', gap: 10, overflow: 'auto' }}>
+                  <InfoCard label="Branch" value={data?.branch ?? 'HEAD'} tone="violet" />
+                  <InfoCard
+                    label={sourceLabel}
+                    value={changedFileCount === 0 ? 'Clean' : `${changedFileCount} changed files`}
+                    tone={changedFileCount === 0 ? 'green' : 'amber'}
+                  />
+                  {operationNotice ? <InfoCard label="In progress" value={operationNotice} tone="amber" /> : null}
+                  <InfoCard label="Upstream" value={data?.upstream ?? 'No upstream configured'} tone="muted" />
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+                    <InfoCard label="Ahead" value={String(data?.ahead ?? 0)} tone="green" />
+                    <InfoCard label="Behind" value={String(data?.behind ?? 0)} tone="amber" />
+                  </div>
                 </div>
-              </div>
-            ) : pane === 2 ? (
-              data && data.status.length > 0 ? (
-                <GitFileTreePane
-                  key={treeKey}
-                  data={data}
-                  selectedFilePath={selectedFilePath}
-                  onSelectFile={setSelectedFilePath}
-                />
-              ) : loading ? (
-                <div style={{ padding: 14, color: 'var(--text-3)', fontSize: 13 }}>Loading…</div>
+              ) : pane === 2 ? (
+                data && data.status.length > 0 ? (
+                  <GitFileTreePane key={treeKey} data={data} selectedFilePath={selectedFilePath} onSelectFile={setSelectedFilePath} />
+                ) : loading ? (
+                  <div style={{ padding: 14, color: 'var(--text-3)', fontSize: 13 }}>Loading…</div>
+                ) : (
+                  <EmptyState
+                    title="No file changes"
+                    description={diffSource.kind === 'working' ? 'The working tree is clean.' : `Nothing changed in ${sourceLabel.toLowerCase()}.`}
+                  />
+                )
+              ) : pane === 3 ? (
+                <div ref={branchListRef} style={{ overflow: 'auto', flex: 1, padding: 8 }}>
+                  {(data?.branches ?? []).map((branch, i) => {
+                    const rowId = `branch:${branch}`
+                    const isCurrent = branch === data?.branch
+                    const isSel = i === branchIndex && pane === 3
+                    return (
+                      <button
+                        key={branch}
+                        type="button"
+                        className="brumby-hover-control"
+                        data-cursor={isSel ? '' : undefined}
+                        onMouseEnter={() => setHoveredRow(rowId)}
+                        onMouseLeave={() => setHoveredRow(null)}
+                        onClick={() => {
+                          setPane(3)
+                          setBranchIndex(i)
+                        }}
+                        style={{
+                          width: '100%',
+                          minHeight: 36,
+                          border: 'none',
+                          borderRadius: 8,
+                          padding: '6px 10px',
+                          background: rowBackground(rowId, isSel),
+                          color: 'var(--text)',
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: 8,
+                          cursor: 'pointer',
+                          textAlign: 'left',
+                          font: 'inherit',
+                        }}
+                      >
+                        <GitBranch size={15} style={{ color: isCurrent ? 'var(--green)' : 'var(--text-3)', flexShrink: 0 }} />
+                        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: 1, fontSize: 13 }}>{branch}</span>
+                        {isCurrent ? <span style={{ color: 'var(--green)', fontSize: 11, fontFamily: "'IBM Plex Mono', monospace" }}>current</span> : null}
+                      </button>
+                    )
+                  })}
+                </div>
               ) : (
-                <EmptyState
-                  title="No file changes"
-                  description={diffSource.kind === 'working'
-                    ? 'The working tree is clean.'
-                    : `Nothing changed in ${sourceLabel.toLowerCase()}.`}
-                />
-              )
-            ) : pane === 3 ? (
-              <div ref={branchListRef} style={{ overflow: 'auto', flex: 1, padding: 8 }}>
-                {(data?.branches ?? []).map((branch, i) => {
-                  const rowId = `branch:${branch}`
-                  const isCurrent = branch === data?.branch
-                  const isSel = i === branchIndex && pane === 3
-                  return (
-                    <button
-                      key={branch}
-                      type="button"
-                      className="brumby-hover-control"
-                      data-cursor={isSel ? '' : undefined}
-                      onMouseEnter={() => setHoveredRow(rowId)}
-                      onMouseLeave={() => setHoveredRow(null)}
-                      onClick={() => { setPane(3); setBranchIndex(i) }}
-                      style={{
-                        width: '100%',
-                        minHeight: 36,
-                        border: 'none',
-                        borderRadius: 8,
-                        padding: '6px 10px',
-                        background: rowBackground(rowId, isSel),
-                        color: 'var(--text)',
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: 8,
-                        cursor: 'pointer',
-                        textAlign: 'left',
-                        font: 'inherit',
-                      }}
-                    >
-                      <GitBranch size={15} style={{ color: isCurrent ? 'var(--green)' : 'var(--text-3)', flexShrink: 0 }} />
-                      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: 1, fontSize: 13 }}>
-                        {branch}
-                      </span>
-                      {isCurrent ? (
-                        <span style={{ color: 'var(--green)', fontSize: 11, fontFamily: "'IBM Plex Mono', monospace" }}>current</span>
-                      ) : null}
-                    </button>
-                  )
-                })}
-              </div>
-            ) : (
-              <div ref={commitListRef} style={{ overflow: 'auto', flex: 1, padding: 8 }}>
-                {(data?.commits ?? []).map((commit, i) => {
-                  const rowId = `commit:${commit}`
-                  const isSel = i === commitIndex && pane === 4
-                  const spaceIdx = commit.indexOf(' ')
-                  const hash = spaceIdx > 0 ? commit.slice(0, spaceIdx) : commit
-                  const msg = spaceIdx > 0 ? commit.slice(spaceIdx + 1) : ''
-                  return (
-                    <button
-                      key={commit}
-                      type="button"
-                      className="brumby-hover-control"
-                      data-cursor={isSel ? '' : undefined}
-                      onMouseEnter={() => setHoveredRow(rowId)}
-                      onMouseLeave={() => setHoveredRow(null)}
-                      onClick={() => { setPane(4); setCommitIndex(i) }}
-                      style={{
-                        width: '100%',
-                        minHeight: 42,
-                        border: 'none',
-                        borderRadius: 8,
-                        padding: '7px 10px',
-                        background: rowBackground(rowId, isSel),
-                        color: 'var(--text)',
-                        cursor: 'pointer',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        alignItems: 'stretch',
-                        gap: 3,
-                        textAlign: 'left',
-                        font: 'inherit',
-                      }}
-                    >
-                      <span style={{ color: 'var(--amber)', fontFamily: "'IBM Plex Mono', monospace", fontSize: 11 }}>{hash}</span>
-                      <span style={{ color: isSel ? 'var(--text)' : 'var(--text-2)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: 13 }}>
-                        {msg}
-                      </span>
-                    </button>
-                  )
-                })}
-              </div>
-            )}
+                <div ref={commitListRef} style={{ overflow: 'auto', flex: 1, padding: 8 }}>
+                  {(data?.commits ?? []).map((commit, i) => {
+                    const rowId = `commit:${commit}`
+                    const isSel = i === commitIndex && pane === 4
+                    const spaceIdx = commit.indexOf(' ')
+                    const hash = spaceIdx > 0 ? commit.slice(0, spaceIdx) : commit
+                    const msg = spaceIdx > 0 ? commit.slice(spaceIdx + 1) : ''
+                    return (
+                      <button
+                        key={commit}
+                        type="button"
+                        className="brumby-hover-control"
+                        data-cursor={isSel ? '' : undefined}
+                        onMouseEnter={() => setHoveredRow(rowId)}
+                        onMouseLeave={() => setHoveredRow(null)}
+                        onClick={() => {
+                          setPane(4)
+                          setCommitIndex(i)
+                        }}
+                        style={{
+                          width: '100%',
+                          minHeight: 42,
+                          border: 'none',
+                          borderRadius: 8,
+                          padding: '7px 10px',
+                          background: rowBackground(rowId, isSel),
+                          color: 'var(--text)',
+                          cursor: 'pointer',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          alignItems: 'stretch',
+                          gap: 3,
+                          textAlign: 'left',
+                          font: 'inherit',
+                        }}
+                      >
+                        <span style={{ color: 'var(--amber)', fontFamily: "'IBM Plex Mono', monospace", fontSize: 11 }}>{hash}</span>
+                        <span
+                          style={{
+                            color: isSel ? 'var(--text)' : 'var(--text-2)',
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                            whiteSpace: 'nowrap',
+                            fontSize: 13,
+                          }}
+                        >
+                          {msg}
+                        </span>
+                      </button>
+                    )
+                  })}
+                </div>
+              )}
             </div>
           )}
 
           <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0 }}>
-            {pane === 2 ? <div className="brumby-git-board contents"><ReviewBoard review={review} onNavigate={navigateReview} /></div> : null}
-            <div className="brumby-git-file-header"
+            {pane === 2 ? (
+              <div className="brumby-git-board contents">
+                <ReviewBoard review={review} onNavigate={navigateReview} />
+              </div>
+            ) : null}
+            <div
+              className="brumby-git-file-header"
               style={{
                 padding: '12px 16px',
                 borderBottom: '1px solid var(--border)',
@@ -2090,40 +2244,45 @@ export function GitReviewPopover({ open, onClose, cwd, sessionId, variant, onWor
                 minWidth: 0,
               }}
             >
-                <div style={{ minWidth: 0, flex: 1 }}>
-                  <div style={{ color: 'var(--text)', fontWeight: 700, fontSize: 13, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                    {selectedTitle}
-                  </div>
-                  <div className="brumby-git-key-hints" style={{ marginTop: 2, color: 'var(--text-3)', fontFamily: "'IBM Plex Mono', monospace", fontSize: 10 }}>
-                    {focusSide === 'right'
+              <div style={{ minWidth: 0, flex: 1 }}>
+                <div style={{ color: 'var(--text)', fontWeight: 700, fontSize: 13, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                  {selectedTitle}
+                </div>
+                <div className="brumby-git-key-hints" style={{ marginTop: 2, color: 'var(--text-3)', fontFamily: "'IBM Plex Mono', monospace", fontSize: 10 }}>
+                  {focusSide === 'right'
                     ? 'j/k scroll · d/u page · [/] resize files · tab focus list'
                     : 'click rows to inspect · [/] resize files · arrows and j/k also work'}
                 </div>
-                </div>
+              </div>
               {pane === 2 && selectedEntry ? (
-                <span style={{
-                  padding: '3px 8px',
-                  borderRadius: 999,
-                  background: 'var(--surface-3)',
-                  color: statusColor(selectedEntry.x, selectedEntry.y),
-                  border: '1px solid var(--border)',
-                  fontFamily: "'IBM Plex Mono', monospace",
-                  fontSize: 10,
-                  flexShrink: 0,
-                }}>
+                <span
+                  style={{
+                    padding: '3px 8px',
+                    borderRadius: 999,
+                    background: 'var(--surface-3)',
+                    color: statusColor(selectedEntry.x, selectedEntry.y),
+                    border: '1px solid var(--border)',
+                    fontFamily: "'IBM Plex Mono', monospace",
+                    fontSize: 10,
+                    flexShrink: 0,
+                  }}
+                >
                   {statusLabel(selectedEntry.x, selectedEntry.y)}
                 </span>
               ) : null}
               {diffAvailable ? (
-                <div style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'flex-end',
-                  gap: 8,
-                  flex: 1,
-                  minWidth: 0,
-                  position: 'relative',
-                }} ref={viewOptionsRef}>
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'flex-end',
+                    gap: 8,
+                    flex: 1,
+                    minWidth: 0,
+                    position: 'relative',
+                  }}
+                  ref={viewOptionsRef}
+                >
                   {selectedLines ? (
                     <button
                       type="button"
@@ -2174,7 +2333,7 @@ export function GitReviewPopover({ open, onClose, cwd, sessionId, variant, onWor
                       flexShrink: 0,
                       whiteSpace: 'nowrap',
                     }}
-                    >
+                  >
                     <SlidersHorizontal size={12} />
                     <span>View options</span>
                   </button>
@@ -2198,9 +2357,7 @@ export function GitReviewPopover({ open, onClose, cwd, sessionId, variant, onWor
                       }}
                     >
                       <div style={{ display: 'grid', gap: 6 }}>
-                        <div style={{ color: 'var(--text-3)', fontSize: 10, fontWeight: 700, textTransform: 'capitalize', letterSpacing: 0.04 }}>
-                          Layout
-                        </div>
+                        <div style={{ color: 'var(--text-3)', fontSize: 10, fontWeight: 700, textTransform: 'capitalize', letterSpacing: 0.04 }}>Layout</div>
                         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
                           <ToolbarSegmentButton active={diffStyle === 'stacked'} title="Stacked view" onClick={() => setDiffStyle('stacked')}>
                             <Rows3 size={14} />
@@ -2242,9 +2399,7 @@ export function GitReviewPopover({ open, onClose, cwd, sessionId, variant, onWor
                         />
                       </div>
                       <div style={{ display: 'grid', gap: 6 }}>
-                        <div style={{ color: 'var(--text-3)', fontSize: 10, fontWeight: 700, textTransform: 'capitalize', letterSpacing: 0.04 }}>
-                          Display
-                        </div>
+                        <div style={{ color: 'var(--text-3)', fontSize: 10, fontWeight: 700, textTransform: 'capitalize', letterSpacing: 0.04 }}>Display</div>
                         <div style={{ display: 'grid', gap: 6 }}>
                           <CompactToggle
                             label="Backgrounds"
@@ -2283,26 +2438,28 @@ export function GitReviewPopover({ open, onClose, cwd, sessionId, variant, onWor
               style={{ flex: 1, overflow: 'auto', paddingTop: 10, paddingBottom: 10, background: 'var(--surface)' }}
             >
               {contentLoading ? (
-                <div
-                  style={{ padding: '0 16px', fontSize: 13, color: 'var(--text-3)' }}
-                >
-                  Loading…
-                </div>
+                <div style={{ padding: '0 16px', fontSize: 13, color: 'var(--text-3)' }}>Loading…</div>
               ) : diffAvailable ? (
                 <>
                   {currentFileThreads.length > 0 ? (
-                    <div style={{
-                      padding: '8px 16px 12px',
-                      color: 'var(--text-3)',
-                      fontSize: 11,
-                      lineHeight: '16px',
-                    }}>
+                    <div
+                      style={{
+                        padding: '8px 16px 12px',
+                        color: 'var(--text-3)',
+                        fontSize: 11,
+                        lineHeight: '16px',
+                      }}
+                    >
                       {currentFileThreads.length} annotation thread{currentFileThreads.length === 1 ? '' : 's'}
                     </div>
                   ) : null}
                   <PierrePatchDiffView
                     patch={rightContent}
-                    reveal={reviewTarget && reviewTarget.filePath === selectedFilePath && !contentLoading ? { token: reviewTarget.token, filePath: reviewTarget.filePath, range: revealRange } : undefined}
+                    reveal={
+                      reviewTarget && reviewTarget.filePath === selectedFilePath && !contentLoading
+                        ? { token: reviewTarget.token, filePath: reviewTarget.filePath, range: revealRange }
+                        : undefined
+                    }
                     onReveal={reviewRevealed}
                     maxHeight={null}
                     presentation={diffPresentation}
@@ -2339,20 +2496,8 @@ export function GitReviewPopover({ open, onClose, cwd, sessionId, variant, onWor
   )
 }
 
-function InfoCard({
-  label,
-  value,
-  tone,
-}: {
-  label: string
-  value: string
-  tone: 'violet' | 'green' | 'amber' | 'muted'
-}) {
-  const color =
-    tone === 'violet' ? 'var(--violet)'
-      : tone === 'green' ? 'var(--green)'
-        : tone === 'amber' ? 'var(--amber)'
-          : 'var(--text-2)'
+function InfoCard({ label, value, tone }: { label: string; value: string; tone: 'violet' | 'green' | 'amber' | 'muted' }) {
+  const color = tone === 'violet' ? 'var(--violet)' : tone === 'green' ? 'var(--green)' : tone === 'amber' ? 'var(--amber)' : 'var(--text-2)'
 
   return (
     <div

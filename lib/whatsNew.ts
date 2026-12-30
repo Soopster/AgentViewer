@@ -106,14 +106,18 @@ const GENERIC_AREAS = new Set(['lib', 'components', 'tui', 'app', 'bin', 'script
 
 function dominantArea(files: WhatsNewCommit['files']): string | null {
   const weight = new Map<string, number>()
-  const named = files.filter(file => !GENERIC_AREAS.has(areaOfPath(file.path)))
+  const named = files.filter((file) => !GENERIC_AREAS.has(areaOfPath(file.path)))
   for (const file of named.length > 0 ? named : files) {
     const area = areaOfPath(file.path)
     weight.set(area, (weight.get(area) ?? 0) + 1 + Math.min(file.added + file.removed, 400) / 100)
   }
   let best: string | null = null
   let bestWeight = 0
-  for (const [area, value] of weight) if (value > bestWeight) { best = area; bestWeight = value }
+  for (const [area, value] of weight)
+    if (value > bestWeight) {
+      best = area
+      bestWeight = value
+    }
   // A lockfile-only or docs-only change has no area worth naming.
   return best === 'root' ? null : best
 }
@@ -121,7 +125,7 @@ function dominantArea(files: WhatsNewCommit['files']): string | null {
 const LOCKFILES = /(^|\/)(package-lock\.json|bun\.lock|pnpm-lock\.yaml|yarn\.lock)$/
 
 function topFiles(files: Iterable<WhatsNewFile>): WhatsNewFile[] {
-  return [...files].sort((a, b) => (b.added + b.removed) - (a.added + a.removed) || a.path.localeCompare(b.path)).slice(0, WHATS_NEW_FILE_LIMIT)
+  return [...files].sort((a, b) => b.added + b.removed - (a.added + a.removed) || a.path.localeCompare(b.path)).slice(0, WHATS_NEW_FILE_LIMIT)
 }
 
 /** One entry per path: a rename shows its destination, and a file edited twice is summed. */
@@ -131,7 +135,10 @@ function mergeFiles(commits: readonly WhatsNewCommit[]): Map<string, WhatsNewFil
     for (const file of commit.files) {
       if (LOCKFILES.test(file.path)) continue
       const known = merged.get(file.path)
-      if (known) { known.added += file.added; known.removed += file.removed } else merged.set(file.path, { ...file })
+      if (known) {
+        known.added += file.added
+        known.removed += file.removed
+      } else merged.set(file.path, { ...file })
     }
   }
   return merged
@@ -160,7 +167,10 @@ export function scoreCommit(commit: WhatsNewCommit, kind: WhatsNewKind = classif
 }
 
 function firstParagraph(body: string): string | null {
-  const paragraph = body.split(/\n\s*\n/)[0]?.replace(/\s+/g, ' ').trim()
+  const paragraph = body
+    .split(/\n\s*\n/)[0]
+    ?.replace(/\s+/g, ' ')
+    .trim()
   if (!paragraph) return null
   return paragraph.length > 700 ? `${paragraph.slice(0, 699)}…` : paragraph
 }
@@ -205,14 +215,18 @@ function summarize(id: string, title: string, kind: WhatsNewRevision['kind'], co
     })
   }
   // A chore never headlines a revision, even one with nothing else in it.
-  const candidates = ranked.filter(entry => entry.kind !== 'chore').sort((a, b) => b.score - a.score || b.timestampMs - a.timestampMs)
+  const candidates = ranked.filter((entry) => entry.kind !== 'chore').sort((a, b) => b.score - a.score || b.timestampMs - a.timestampMs)
   const highlights = candidates.slice(0, HIGHLIGHTS_PER_REVISION)
   return {
-    id, title, kind,
-    fromMs: Math.min(...commits.map(commit => commit.timestampMs)),
-    toMs: Math.max(...commits.map(commit => commit.timestampMs)),
+    id,
+    title,
+    kind,
+    fromMs: Math.min(...commits.map((commit) => commit.timestampMs)),
+    toMs: Math.max(...commits.map((commit) => commit.timestampMs)),
     commits: commits.length,
-    files: files.size, added, removed,
+    files: files.size,
+    added,
+    removed,
     authors: [...authors],
     counts,
     highlights,
@@ -225,7 +239,7 @@ function summarize(id: string, title: string, kind: WhatsNewRevision['kind'], co
 export function buildWhatsNew(commits: readonly WhatsNewCommit[], options: { limit?: number; truncated?: boolean; now?: number } = {}): WhatsNew {
   const limit = options.limit ?? DEFAULT_REVISION_LIMIT
   const sorted = [...commits].sort((a, b) => b.timestampMs - a.timestampMs)
-  const tagged = sorted.some(commit => commit.tags.length > 0)
+  const tagged = sorted.some((commit) => commit.tags.length > 0)
   const revisions: WhatsNewRevision[] = []
   let bucket: WhatsNewCommit[] = []
   let bucketId = ''
@@ -252,7 +266,11 @@ export function buildWhatsNew(commits: readonly WhatsNewCommit[], options: { lim
   } else {
     for (const commit of sorted) {
       const day = localDay(commit.timestampMs)
-      if (day !== bucketId) { flush(); bucketId = day; bucketTitle = dayTitle(day) }
+      if (day !== bucketId) {
+        flush()
+        bucketId = day
+        bucketTitle = dayTitle(day)
+      }
       bucket.push(commit)
     }
     flush()
@@ -278,10 +296,14 @@ function plural(count: number, noun: string): string {
 
 /** One line: `12 commits · 41 files · +3,120 −880 · 3 new, 2 fixed`. */
 export function whatsNewRevisionStats(revision: WhatsNewRevision): string {
-  const parts = [plural(revision.commits, 'commit'), plural(revision.files, 'file'), `+${revision.added.toLocaleString('en-US')} −${revision.removed.toLocaleString('en-US')}`]
+  const parts = [
+    plural(revision.commits, 'commit'),
+    plural(revision.files, 'file'),
+    `+${revision.added.toLocaleString('en-US')} −${revision.removed.toLocaleString('en-US')}`,
+  ]
   const kinds = (['feature', 'improvement', 'fix'] as const)
-    .filter(kind => revision.counts[kind] > 0)
-    .map(kind => `${revision.counts[kind]} ${KIND_LABEL[kind].toLowerCase()}`)
+    .filter((kind) => revision.counts[kind] > 0)
+    .map((kind) => `${revision.counts[kind]} ${KIND_LABEL[kind].toLowerCase()}`)
   if (kinds.length > 0) parts.push(kinds.join(', '))
   return parts.join(' · ')
 }

@@ -28,14 +28,12 @@ export type HandleExportContext = {
 }
 
 export async function runHandleExport(ctx: HandleExportContext) {
-  const {
-    session, setExporting, setSessionActionError,
-  } = ctx
+  const { session, setExporting, setSessionActionError } = ctx
   if (!session) return
   setExporting(true)
   // The exported file stands alone, so referenced images go back into it.
   const messages = await inlineImageRefs(ctx.messages).catch(() => ctx.messages)
-  const dirName  = session.customTitle ?? session.summary ?? getPrimarySessionTag(session.tag) ?? (pathBasename(session.cwd) || session.sessionId)
+  const dirName = session.customTitle ?? session.summary ?? getPrimarySessionTag(session.tag) ?? (pathBasename(session.cwd) || session.sessionId)
   const safeName = dirName.replace(/[^a-z0-9\-_]/gi, '-').toLowerCase()
   const filename = `${safeName}_${session.sessionId.slice(0, 8)}.html`
 
@@ -75,7 +73,7 @@ export async function runHandleExport(ctx: HandleExportContext) {
 
 export type HandleRewindContext = {
   session: Session | null
-  selectedRewindTarget: { uuid: string; content: string; timestamp: string | undefined; } | null
+  selectedRewindTarget: { uuid: string; content: string; timestamp: string | undefined } | null
   previewingRewind: boolean
   applyingRewind: boolean
   setPreviewingRewind: Dispatch<SetStateAction<boolean>>
@@ -87,8 +85,15 @@ export type HandleRewindContext = {
 
 export async function runHandleRewind(ctx: HandleRewindContext) {
   const {
-    session, selectedRewindTarget, previewingRewind, applyingRewind, setPreviewingRewind,
-    setSessionActionError, setSessionActionNotice, selectedModel, setRewindPreview,
+    session,
+    selectedRewindTarget,
+    previewingRewind,
+    applyingRewind,
+    setPreviewingRewind,
+    setSessionActionError,
+    setSessionActionNotice,
+    selectedModel,
+    setRewindPreview,
   } = ctx
   if (!session || !selectedRewindTarget || previewingRewind || applyingRewind) return
 
@@ -99,24 +104,29 @@ export async function runHandleRewind(ctx: HandleRewindContext) {
     const res = await fetch(`/api/sessions/${session.sessionId}/rewind`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ userMessageId: selectedRewindTarget.uuid, model: selectedModel, dryRun: true, provider: session.provider, providerInstanceId: session.providerInstanceId }),
+      body: JSON.stringify({
+        userMessageId: selectedRewindTarget.uuid,
+        model: selectedModel,
+        dryRun: true,
+        provider: session.provider,
+        providerInstanceId: session.providerInstanceId,
+      }),
     })
     const data = await res.json()
     if (!res.ok || data.error) throw new Error(data.error ?? `HTTP ${res.status}`)
     if (!data.canRewind) throw new Error(data.error ?? 'Rewind unavailable for this session state')
 
-    const filesChanged = Array.isArray(data.filesChanged)
-      ? data.filesChanged.filter((file: unknown): file is string => typeof file === 'string')
-      : []
+    const filesChanged = Array.isArray(data.filesChanged) ? data.filesChanged.filter((file: unknown): file is string => typeof file === 'string') : []
 
     setRewindPreview({
       userMessageId: selectedRewindTarget.uuid,
       contentPreview: selectedRewindTarget.content.replace(/\s+/g, ' ').trim().slice(0, 160),
       filesChanged,
     })
-    const previewed = filesChanged.length > 0
-      ? `Previewed ${filesChanged.length} file change${filesChanged.length === 1 ? '' : 's'}.`
-      : 'No tracked file changes at that prompt.'
+    const previewed =
+      filesChanged.length > 0
+        ? `Previewed ${filesChanged.length} file change${filesChanged.length === 1 ? '' : 's'}.`
+        : 'No tracked file changes at that prompt.'
     setSessionActionNotice([previewed, rewindSkippedText(data)].filter(Boolean).join(' '))
   } catch (err) {
     setSessionActionError(err instanceof Error ? err.message : 'Failed to rewind files')
@@ -137,10 +147,8 @@ export type HandleRollbackPreviewContext = {
 }
 
 export async function runHandleRollbackPreview(ctx: HandleRollbackPreviewContext) {
-  const {
-    session, previewingRewind, applyingRewind, rollbackTurns, setPreviewingRewind,
-    setSessionActionError, setSessionActionNotice, setRollbackPreview,
-  } = ctx
+  const { session, previewingRewind, applyingRewind, rollbackTurns, setPreviewingRewind, setSessionActionError, setSessionActionNotice, setRollbackPreview } =
+    ctx
   if (!session || previewingRewind || applyingRewind || rollbackTurns < 1) return
 
   setPreviewingRewind(true)
@@ -155,11 +163,12 @@ export async function runHandleRollbackPreview(ctx: HandleRollbackPreviewContext
     const data = await res.json()
     if (!res.ok || data.error) throw new Error(data.error ?? `HTTP ${res.status}`)
     const turnsRemoved = Array.isArray(data.turnsRemoved)
-      ? data.turnsRemoved.filter((turn: unknown): turn is { turnId: string; preview: string } =>
-          Boolean(turn)
-          && typeof turn === 'object'
-          && typeof (turn as { turnId?: unknown }).turnId === 'string'
-          && typeof (turn as { preview?: unknown }).preview === 'string'
+      ? data.turnsRemoved.filter(
+          (turn: unknown): turn is { turnId: string; preview: string } =>
+            Boolean(turn) &&
+            typeof turn === 'object' &&
+            typeof (turn as { turnId?: unknown }).turnId === 'string' &&
+            typeof (turn as { preview?: unknown }).preview === 'string',
         )
       : []
     setRollbackPreview({ numTurns: rollbackTurns, turnsRemoved })
@@ -183,10 +192,7 @@ export type HandleApplyRewindContext = {
 }
 
 export async function runHandleApplyRewind(ctx: HandleApplyRewindContext) {
-  const {
-    session, rewindPreview, applyingRewind, setApplyingRewind, setSessionActionError,
-    setSessionActionNotice, selectedModel, setRewindPreview,
-  } = ctx
+  const { session, rewindPreview, applyingRewind, setApplyingRewind, setSessionActionError, setSessionActionNotice, selectedModel, setRewindPreview } = ctx
   if (!session || !rewindPreview || applyingRewind) return
 
   setApplyingRewind(true)
@@ -196,7 +202,12 @@ export async function runHandleApplyRewind(ctx: HandleApplyRewindContext) {
     const res = await fetch(`/api/sessions/${session.sessionId}/rewind`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ userMessageId: rewindPreview.userMessageId, model: selectedModel, provider: session.provider, providerInstanceId: session.providerInstanceId }),
+      body: JSON.stringify({
+        userMessageId: rewindPreview.userMessageId,
+        model: selectedModel,
+        provider: session.provider,
+        providerInstanceId: session.providerInstanceId,
+      }),
     })
     const data = await res.json()
     if (!res.ok || data.error) throw new Error(data.error ?? `HTTP ${res.status}`)
@@ -224,10 +235,7 @@ export type HandleApplyRollbackContext = {
 }
 
 export async function runHandleApplyRollback(ctx: HandleApplyRollbackContext) {
-  const {
-    session, rollbackPreview, applyingRewind, setApplyingRewind, setSessionActionError,
-    setSessionActionNotice, setRollbackPreview,
-  } = ctx
+  const { session, rollbackPreview, applyingRewind, setApplyingRewind, setSessionActionError, setSessionActionNotice, setRollbackPreview } = ctx
   if (!session || !rollbackPreview || applyingRewind) return
 
   setApplyingRewind(true)
@@ -261,10 +269,7 @@ export type HandleForkFromMessageContext = {
 }
 
 export async function runHandleForkFromMessage(ctx: HandleForkFromMessageContext, messageId: string) {
-  const {
-    session, forkingMessageId, sessionCapabilities, setForkingMessageId, setSessionActionError,
-    setSessionActionNotice, onFork,
-  } = ctx
+  const { session, forkingMessageId, sessionCapabilities, setForkingMessageId, setSessionActionError, setSessionActionNotice, onFork } = ctx
   if (!session || forkingMessageId || !sessionCapabilities?.messageFork) return
   setForkingMessageId(messageId)
   setSessionActionError(null)
@@ -295,9 +300,7 @@ export type RunSessionActionContext = {
 }
 
 export async function runRunSessionAction(ctx: RunSessionActionContext, action: string) {
-  const {
-    session, sessionActionLoading, setSessionActionLoading, setSessionActionError,
-    setSessionActionNotice, } = ctx
+  const { session, sessionActionLoading, setSessionActionLoading, setSessionActionError, setSessionActionNotice } = ctx
   if (!session || sessionActionLoading) return
   setSessionActionLoading(action)
   setSessionActionError(null)
@@ -311,11 +314,7 @@ export async function runRunSessionAction(ctx: RunSessionActionContext, action: 
     const data = await readOptionalJsonResponse(res, {})
     if (data.error) throw new Error(data.error)
     const shareUrl = data.result?.session?.share?.url
-    setSessionActionNotice(
-      action === 'share' && shareUrl
-        ? `Shared: ${shareUrl}`
-        : `${action.toUpperCase()} complete.`
-    )
+    setSessionActionNotice(action === 'share' && shareUrl ? `Shared: ${shareUrl}` : `${action.toUpperCase()} complete.`)
   } catch (err) {
     setSessionActionError(err instanceof Error ? err.message : `Failed to run ${action}`)
   } finally {
@@ -327,13 +326,17 @@ export type ToggleBookmarkContext = {
   session: Session | null
   bookmarkIdsRef: RefObject<Set<string>>
   setBookmarkIds: Dispatch<SetStateAction<Set<string>>>
-  buildBookmarkMeta: (uuid: string) => { role: 'user' | 'assistant' | 'system' | undefined; label: string; preview: string | undefined; sessionTitle: string | undefined; messageTimestamp: string | undefined; }
+  buildBookmarkMeta: (uuid: string) => {
+    role: 'user' | 'assistant' | 'system' | undefined
+    label: string
+    preview: string | undefined
+    sessionTitle: string | undefined
+    messageTimestamp: string | undefined
+  }
 }
 
 export function runToggleBookmark(ctx: ToggleBookmarkContext, uuid: string) {
-  const {
-    session, bookmarkIdsRef, setBookmarkIds, buildBookmarkMeta,
-  } = ctx
+  const { session, bookmarkIdsRef, setBookmarkIds, buildBookmarkMeta } = ctx
   if (!session) return
   const next = !bookmarkIdsRef.current.has(uuid)
   setBookmarkIds((prev) => {
@@ -369,7 +372,7 @@ export type HandleJumpToMessageContext = {
   setAutoFollow: Dispatch<SetStateAction<boolean>>
   timelineRef: RefObject<HTMLDivElement | null>
   timelineRowsRef: RefObject<TimelineRow[]>
-  rowLayoutRef: { current: TimelineRowLayout; }
+  rowLayoutRef: { current: TimelineRowLayout }
   suppressFollowEvalUntilRef: RefObject<number>
   markProgrammaticTimelineScroll: (duration?: number) => void
   commitTimelineScrollTop: (value: number) => void
@@ -378,9 +381,16 @@ export type HandleJumpToMessageContext = {
 
 export function runHandleJumpToMessage(ctx: HandleJumpToMessageContext, messageId: string) {
   const {
-    setHighlightedMessageId, autoFollowRef, setAutoFollow, timelineRef, timelineRowsRef,
-    rowLayoutRef, suppressFollowEvalUntilRef, markProgrammaticTimelineScroll,
-    commitTimelineScrollTop, scrollMountedTimelineRowIntoView,
+    setHighlightedMessageId,
+    autoFollowRef,
+    setAutoFollow,
+    timelineRef,
+    timelineRowsRef,
+    rowLayoutRef,
+    suppressFollowEvalUntilRef,
+    markProgrammaticTimelineScroll,
+    commitTimelineScrollTop,
+    scrollMountedTimelineRowIntoView,
   } = ctx
   setHighlightedMessageId(messageId)
   autoFollowRef.current = false
@@ -417,7 +427,7 @@ export type HandleVisualizerSelectMessageContext = {
   setAutoFollow: Dispatch<SetStateAction<boolean>>
   timelineRef: RefObject<HTMLDivElement | null>
   timelineRowsRef: RefObject<TimelineRow[]>
-  rowLayoutRef: { current: TimelineRowLayout; }
+  rowLayoutRef: { current: TimelineRowLayout }
   suppressFollowEvalUntilRef: RefObject<number>
   markProgrammaticTimelineScroll: (duration?: number) => void
   commitTimelineScrollTop: (value: number) => void
@@ -426,9 +436,18 @@ export type HandleVisualizerSelectMessageContext = {
 
 export function runHandleVisualizerSelectMessage(ctx: HandleVisualizerSelectMessageContext, messageId: string) {
   const {
-    setShowVisualizer, setTranscriptFilters, setTranscriptSearch, setHighlightedMessageId,
-    autoFollowRef, setAutoFollow, timelineRef, timelineRowsRef, rowLayoutRef,
-    suppressFollowEvalUntilRef, markProgrammaticTimelineScroll, commitTimelineScrollTop,
+    setShowVisualizer,
+    setTranscriptFilters,
+    setTranscriptSearch,
+    setHighlightedMessageId,
+    autoFollowRef,
+    setAutoFollow,
+    timelineRef,
+    timelineRowsRef,
+    rowLayoutRef,
+    suppressFollowEvalUntilRef,
+    markProgrammaticTimelineScroll,
+    commitTimelineScrollTop,
     scrollMountedTimelineRowIntoView,
   } = ctx
   setShowVisualizer(false)

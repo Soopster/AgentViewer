@@ -20,7 +20,7 @@ export type UseTranscriptViewportRowsGroupContext = {
   /** Leading tabs drawn on the dedicated pinned row, not in the strip. */
   pinnedRowCount: number
   sidebarSessionActivityCell: ReadableCell<Map<string, 'waiting' | 'needs-input' | 'running'>>
-  attentionDoneCell: Cell<{ key: string; sessionId: string; provider: AgentProvider; sessionKey: string; title: string; createdAt: number; }[]>
+  attentionDoneCell: Cell<{ key: string; sessionId: string; provider: AgentProvider; sessionKey: string; title: string; createdAt: number }[]>
   recentlyWrittenKeysCell: ReadableCell<ReadonlySet<string>>
   verticalTabsWidth: number
   readerAreaWidth: number
@@ -38,10 +38,26 @@ export type UseTranscriptViewportRowsGroupContext = {
 
 export function useTranscriptViewportRowsGroup(ctx: UseTranscriptViewportRowsGroupContext) {
   const {
-    estimatedTranscriptViewportRows, selectedSessionKey, shownPopoverTab, visibleTabSessions, pinnedRowCount,
-    sidebarSessionActivityCell, attentionDoneCell, recentlyWrittenKeysCell, verticalTabsWidth, readerAreaWidth,
-    popoverTabs, splitPinnedKeys, splitPaneCount, teamAttention, coordinatorBadges, isPreviewMode,
-    windowSurfaceMeta, openTabByKey, sessions, tabDisplay,
+    estimatedTranscriptViewportRows,
+    selectedSessionKey,
+    shownPopoverTab,
+    visibleTabSessions,
+    pinnedRowCount,
+    sidebarSessionActivityCell,
+    attentionDoneCell,
+    recentlyWrittenKeysCell,
+    verticalTabsWidth,
+    readerAreaWidth,
+    popoverTabs,
+    splitPinnedKeys,
+    splitPaneCount,
+    teamAttention,
+    coordinatorBadges,
+    isPreviewMode,
+    windowSurfaceMeta,
+    openTabByKey,
+    sessions,
+    tabDisplay,
   } = ctx
 
   // Keep the scrollbox's explicit row budget inside its actual content area.
@@ -75,12 +91,18 @@ export function useTranscriptViewportRowsGroup(ctx: UseTranscriptViewportRowsGro
     for (const s of visibleTabSessions) {
       const key = sessionKey(s)
       const activity = sidebarSessionActivityCell.get().get(key)
-      const glyph = activity === 'needs-input' ? tuiIcon(iconSet, 'attention', '⚠')
-        : activity === 'waiting' ? tuiIcon(iconSet, 'waiting', '◌')
-        : activity === 'running' ? null
-        : recentlyWrittenKeysCell.get().has(key) ? tuiIcon(iconSet, 'updated', '●')
-        : doneKeys.has(key) ? tuiIcon(iconSet, 'success', '✓')
-        : null
+      const glyph =
+        activity === 'needs-input'
+          ? tuiIcon(iconSet, 'attention', '⚠')
+          : activity === 'waiting'
+            ? tuiIcon(iconSet, 'waiting', '◌')
+            : activity === 'running'
+              ? null
+              : recentlyWrittenKeysCell.get().has(key)
+                ? tuiIcon(iconSet, 'updated', '●')
+                : doneKeys.has(key)
+                  ? tuiIcon(iconSet, 'success', '✓')
+                  : null
       if (glyph) glyphs.set(key, glyph)
     }
     return glyphs
@@ -94,18 +116,58 @@ export function useTranscriptViewportRowsGroup(ctx: UseTranscriptViewportRowsGro
     // The strip spans the reader area (reader box plus any split panes), so
     // tabs get the full width instead of being squeezed into the reader column.
     const available = tabStripTabsWidth(readerAreaWidth)
-    return tabSlotWidth(tabDisplay, available, visibleTabSessions.length - pinnedRowCount + popoverTabs.length,
-      () => Math.max(0, ...visibleTabSessions.slice(pinnedRowCount).map((s) => tabTitleText(s, tabDisplay).length)))
+    return tabSlotWidth(tabDisplay, available, visibleTabSessions.length - pinnedRowCount + popoverTabs.length, () =>
+      Math.max(0, ...visibleTabSessions.slice(pinnedRowCount).map((s) => tabTitleText(s, tabDisplay).length)),
+    )
   }, [readerAreaWidth, visibleTabSessions, pinnedRowCount, popoverTabs.length, verticalTabsWidth, tabDisplay])
   const pinnedTabs = usePinnedTabs()
   const tabManagerOn = !useDisabledPlugins().has('tab-manager')
-  const tabOptions = useMemo(() => runTabOptions({
-    visibleTabSessions: pinnedRowCount > 0 ? visibleTabSessions.slice(pinnedRowCount) : visibleTabSessions, splitPinnedKeys, splitPaneCount, teamAttention, coordinatorBadges,
-    tabStateGlyphs, isPreviewMode, selectedSessionKey, shownPopoverTab, tabWidth, popoverTabs, windowSurfaceMeta,
-    openTabByKey, sessions, pinnedTabs: tabManagerOn ? pinnedTabs : undefined, display: tabDisplay, numberOffset: pinnedRowCount,
-  }), [tabDisplay, shownPopoverTab, pinnedRowCount, pinnedTabs, tabManagerOn, isPreviewMode, selectedSessionKey, visibleTabSessions, splitPinnedKeys, splitPaneCount, tabStateGlyphs, teamAttention, coordinatorBadges, tabWidth, popoverTabs, windowSurfaceMeta])
+  const tabOptions = useMemo(
+    () =>
+      runTabOptions({
+        visibleTabSessions: pinnedRowCount > 0 ? visibleTabSessions.slice(pinnedRowCount) : visibleTabSessions,
+        splitPinnedKeys,
+        splitPaneCount,
+        teamAttention,
+        coordinatorBadges,
+        tabStateGlyphs,
+        isPreviewMode,
+        selectedSessionKey,
+        shownPopoverTab,
+        tabWidth,
+        popoverTabs,
+        windowSurfaceMeta,
+        openTabByKey,
+        sessions,
+        pinnedTabs: tabManagerOn ? pinnedTabs : undefined,
+        display: tabDisplay,
+        numberOffset: pinnedRowCount,
+      }),
+    [
+      tabDisplay,
+      shownPopoverTab,
+      pinnedRowCount,
+      pinnedTabs,
+      tabManagerOn,
+      isPreviewMode,
+      selectedSessionKey,
+      visibleTabSessions,
+      splitPinnedKeys,
+      splitPaneCount,
+      tabStateGlyphs,
+      teamAttention,
+      coordinatorBadges,
+      tabWidth,
+      popoverTabs,
+      windowSurfaceMeta,
+    ],
+  )
 
   return {
-    transcriptViewportRows, activeTabIndex, runningTabKeys, tabWidth, tabOptions,
+    transcriptViewportRows,
+    activeTabIndex,
+    runningTabKeys,
+    tabWidth,
+    tabOptions,
   }
 }

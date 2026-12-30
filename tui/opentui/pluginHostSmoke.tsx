@@ -28,26 +28,55 @@ execFileSync('git', ['add', '.'])
 execFileSync('git', ['-c', 'user.name=Smoke', '-c', 'user.email=smoke@example.test', 'commit', '-qm', 'fixture'])
 
 const bunTestSpecifier = 'bun:test'
-const { mock } = await import(bunTestSpecifier) as { mock: { module(specifier: string, factory: () => unknown): void } }
+const { mock } = (await import(bunTestSpecifier)) as { mock: { module(specifier: string, factory: () => unknown): void } }
 
 const SESSIONS: Session[] = ['alpha', 'bravo'].map((name, index) => ({
-  sessionId: `plug-${name}`, provider: 'claude', cwd: CWD, summary: `Plug ${name}`, firstPrompt: `Plug ${name}`, lastModified: 1_700_000_000_000 - index * 1000,
+  sessionId: `plug-${name}`,
+  provider: 'claude',
+  cwd: CWD,
+  summary: `Plug ${name}`,
+  firstPrompt: `Plug ${name}`,
+  lastModified: 1_700_000_000_000 - index * 1000,
 }))
 const marker = (session: Session) => `${session.sessionId.toUpperCase()}-BODY`
-const cardsFor = (session: Session): TuiTranscriptCard[] => [{
-  key: `${session.sessionId}-card`, role: 'assistant', provider: 'claude', label: 'Assistant', category: 'conversation', autoFold: false,
-  compactSummary: marker(session), lines: [{ text: marker(session), tone: 'default' }], expandedLines: [{ text: marker(session), tone: 'default' }],
-  searchText: marker(session), searchHaystackLower: marker(session).toLowerCase(),
-}]
+const cardsFor = (session: Session): TuiTranscriptCard[] => [
+  {
+    key: `${session.sessionId}-card`,
+    role: 'assistant',
+    provider: 'claude',
+    label: 'Assistant',
+    category: 'conversation',
+    autoFold: false,
+    compactSummary: marker(session),
+    lines: [{ text: marker(session), tone: 'default' }],
+    expandedLines: [{ text: marker(session), tone: 'default' }],
+    searchText: marker(session),
+    searchHaystackLower: marker(session).toLowerCase(),
+  },
+]
 const detailFor = (session: Session) => ({
   info: { sessionId: session.sessionId, provider: 'claude' as const, cwd: CWD },
-  rawMessages: [], threadedMessages: [{ role: 'user', uuid: `${session.sessionId}-prompt`, blocks: [{ type: 'text', text: `REUSE ${session.sessionId}` }] }] satisfies ThreadedMessage[], transcriptCards: cardsFor(session),
-  transcriptCardsDensity: 'balanced' as const, transcriptCardsShowToolCalls: true, contextUsage: null,
+  rawMessages: [],
+  threadedMessages: [
+    { role: 'user', uuid: `${session.sessionId}-prompt`, blocks: [{ type: 'text', text: `REUSE ${session.sessionId}` }] },
+  ] satisfies ThreadedMessage[],
+  transcriptCards: cardsFor(session),
+  transcriptCardsDensity: 'balanced' as const,
+  transcriptCardsShowToolCalls: true,
+  contextUsage: null,
 })
 const detailClient = await import('./sessionDetailWorkerClient')
-mock.module('./sessionDetailWorkerClient', () => ({ ...detailClient, readTuiSessionsAsync: async () => SESSIONS.map((session) => ({ ...session })), readTuiSessionDetailAsync: async (session: Session) => detailFor(session) }))
+mock.module('./sessionDetailWorkerClient', () => ({
+  ...detailClient,
+  readTuiSessionsAsync: async () => SESSIONS.map((session) => ({ ...session })),
+  readTuiSessionDetailAsync: async (session: Session) => detailFor(session),
+}))
 const threadingClient = await import('./threadingWorkerClient')
-mock.module('./threadingWorkerClient', () => ({ ...threadingClient, getTranscriptCardsSync: (session: Session) => cardsFor(session), formatTranscriptCardsAsync: async (session: Session) => cardsFor(session) }))
+mock.module('./threadingWorkerClient', () => ({
+  ...threadingClient,
+  getTranscriptCardsSync: (session: Session) => cardsFor(session),
+  formatTranscriptCardsAsync: async (session: Session) => cardsFor(session),
+}))
 const metadataClient = await import('./metadataWorkerClient')
 mock.module('./metadataWorkerClient', () => ({ ...metadataClient, readTuiSessionMetadataAsync: async () => ({ currentModel: null, contextUsage: null }) }))
 const service = await import('../../lib/tui/service')
@@ -57,14 +86,18 @@ let observedRuntime: Awaited<ReturnType<typeof service.readTuiRuntimeActivity>> 
 const coordinationMutations: string[] = []
 let fixtureGoal: SessionGoal | null = null
 const goalMutations: string[] = []
-const messageTargets: AddressableSession[] = [{ sessionId: 'same', provider: 'codex', providerInstanceId: 'work', address: 'codex@work:same', name: 'PLUGIN-WORK-RECIPIENT', running: true }]
+const messageTargets: AddressableSession[] = [
+  { sessionId: 'same', provider: 'codex', providerInstanceId: 'work', address: 'codex@work:same', name: 'PLUGIN-WORK-RECIPIENT', running: true },
+]
 const sentMessages: Array<{ toName: string; text: string; fromAddress?: string }> = []
 let releaseMessage: ((result: SendCrossSessionMessageResult) => void) | null = null
 const diagnosticsActions: Array<{ sessionId: string; action: string }> = []
 let holdDiagnosticsRead = false
 let releaseDiagnosticsRead: ((value: Awaited<ReturnType<typeof service.readTuiSessionDiagnostics>>) => void) | null = null
 const fixturePlaybook: RunPlaybook = {
-  name: 'fixture-workflow', description: 'PLUGIN-PLAYBOOK-DESCRIPTION', maxAgents: 3,
+  name: 'fixture-workflow',
+  description: 'PLUGIN-PLAYBOOK-DESCRIPTION',
+  maxAgents: 3,
   phases: [{ title: 'Execute', tasks: [{ key: 'work', title: 'Fixture task', detail: 'Keep the complete editor available.', role: 'teammate' }] }],
 }
 const rootLaunches: StartProtocolRunParams[] = []
@@ -81,30 +114,68 @@ let holdPlaybookRead = false
 let releasePlaybookRead: ((value: RunPlaybook) => void) | null = null
 mock.module('../../lib/tui/service', () => ({
   ...service,
-  startTuiProtocolRun: async (params: StartProtocolRunParams) => { rootLaunches.push(params); return new Promise<StartProtocolRunResult>(resolve => { releaseRootLaunch = resolve }) },
+  startTuiProtocolRun: async (params: StartProtocolRunParams) => {
+    rootLaunches.push(params)
+    return new Promise<StartProtocolRunResult>((resolve) => {
+      releaseRootLaunch = resolve
+    })
+  },
   readTuiProtocolRun: async (runId: string) => {
-    if (runId === 'late-native-run') { watchedAcceptedRuns.push(runId); return acceptedRootRun.snapshot }
+    if (runId === 'late-native-run') {
+      watchedAcceptedRuns.push(runId)
+      return acceptedRootRun.snapshot
+    }
     return service.readTuiProtocolRun(runId)
   },
   listTuiRunPlaybooks: async () => {
     playbookLists += 1
-    return { playbooks: [{ name: fixturePlaybook.name, path: path.join(CWD, '.brumby/playbooks/fixture-workflow.json'), phaseCount: 1, taskCount: 1, expectsArgs: false }], invalid: [] }
+    return {
+      playbooks: [
+        { name: fixturePlaybook.name, path: path.join(CWD, '.brumby/playbooks/fixture-workflow.json'), phaseCount: 1, taskCount: 1, expectsArgs: false },
+      ],
+      invalid: [],
+    }
   },
   readTuiRunPlaybook: async (cwd: string, name: string) => {
     playbookReads.push({ cwd, name })
-    if (holdPlaybookRead) return new Promise<RunPlaybook>(resolve => { releasePlaybookRead = resolve })
+    if (holdPlaybookRead)
+      return new Promise<RunPlaybook>((resolve) => {
+        releasePlaybookRead = resolve
+      })
     return structuredClone(fixturePlaybook)
   },
-  writeTuiRunPlaybook: async (_cwd: string, playbook: RunPlaybook) => { playbookWrites.push(structuredClone(playbook)); return { playbook, path: path.join(CWD, playbook.name + '.json') } },
+  writeTuiRunPlaybook: async (_cwd: string, playbook: RunPlaybook) => {
+    playbookWrites.push(structuredClone(playbook))
+    return { playbook, path: path.join(CWD, playbook.name + '.json') }
+  },
   deleteTuiRunPlaybook: async () => {},
   readTuiSessionGoal: async () => fixtureGoal,
-  patchTuiSessionGoal: async (_session: Session, patch: Partial<SessionGoal>) => { goalMutations.push('patch'); fixtureGoal = fixtureGoal ? { ...fixtureGoal, ...patch } : null; return fixtureGoal },
-  clearTuiSessionGoal: async () => { goalMutations.push('clear'); fixtureGoal = null },
+  patchTuiSessionGoal: async (_session: Session, patch: Partial<SessionGoal>) => {
+    goalMutations.push('patch')
+    fixtureGoal = fixtureGoal ? { ...fixtureGoal, ...patch } : null
+    return fixtureGoal
+  },
+  clearTuiSessionGoal: async () => {
+    goalMutations.push('clear')
+    fixtureGoal = null
+  },
   readTuiSessionCoordinator: async () => null,
-  sendTuiSessionCoordination: async (...args: unknown[]) => { coordinationMutations.push(`send ${JSON.stringify(args[2])}`); throw new Error('not in this smoke') },
-  stopTuiProtocolRun: async (runId: string) => { coordinationMutations.push(`stop ${runId}`); return null },
-  deleteTuiProtocolRun: async (runId: string) => { coordinationMutations.push(`delete ${runId}`); return null },
-  interruptTuiSessionTurn: async () => { coordinationMutations.push('interrupt'); return [] },
+  sendTuiSessionCoordination: async (...args: unknown[]) => {
+    coordinationMutations.push(`send ${JSON.stringify(args[2])}`)
+    throw new Error('not in this smoke')
+  },
+  stopTuiProtocolRun: async (runId: string) => {
+    coordinationMutations.push(`stop ${runId}`)
+    return null
+  },
+  deleteTuiProtocolRun: async (runId: string) => {
+    coordinationMutations.push(`delete ${runId}`)
+    return null
+  },
+  interruptTuiSessionTurn: async () => {
+    coordinationMutations.push('interrupt')
+    return []
+  },
   readTuiSessions: async () => SESSIONS.map((session) => ({ ...session })),
   readTuiSessionDetail: async (session: Session) => detailFor(session),
   readTuiSessionMetadata: async () => ({ models: [], currentModel: null, contextUsage: null }),
@@ -112,11 +183,22 @@ mock.module('../../lib/tui/service', () => ({
   listTuiRunningSessions: async () => [],
   prewarmTuiSession: async () => {},
   listTuiAddressableSessions: async () => messageTargets,
-  sendTuiCrossSessionMessage: async (params: { toName: string; text: string; fromAddress?: string }) => { sentMessages.push(params); return new Promise<SendCrossSessionMessageResult>(resolve => { releaseMessage = resolve }) },
-  runTuiSessionAction: async (session: Session, input: { action: string }) => { diagnosticsActions.push({ sessionId: session.sessionId, action: input.action }); return {} },
+  sendTuiCrossSessionMessage: async (params: { toName: string; text: string; fromAddress?: string }) => {
+    sentMessages.push(params)
+    return new Promise<SendCrossSessionMessageResult>((resolve) => {
+      releaseMessage = resolve
+    })
+  },
+  runTuiSessionAction: async (session: Session, input: { action: string }) => {
+    diagnosticsActions.push({ sessionId: session.sessionId, action: input.action })
+    return {}
+  },
   readTuiSessionDiagnostics: async () => {
     diagnosticsReads += 1
-    if (holdDiagnosticsRead) return new Promise<Awaited<ReturnType<typeof service.readTuiSessionDiagnostics>>>(resolve => { releaseDiagnosticsRead = resolve })
+    if (holdDiagnosticsRead)
+      return new Promise<Awaited<ReturnType<typeof service.readTuiSessionDiagnostics>>>((resolve) => {
+        releaseDiagnosticsRead = resolve
+      })
     return { sections: [{ id: 'commands', title: 'COMMANDS', items: ['PLUGIN-DIAG-MARKER'] }] }
   },
 }))
@@ -131,7 +213,12 @@ mock.module('../../lib/channelBridge', () => ({
   subscribeToChannelEvents: () => {
     bridgeSubscriptions += 1
     let live = true
-    return () => { if (live) { live = false; bridgeSubscriptions -= 1 } }
+    return () => {
+      if (live) {
+        live = false
+        bridgeSubscriptions -= 1
+      }
+    }
   },
 }))
 
@@ -155,15 +242,38 @@ mock.module(fileURLToPath(new URL('../../plugins/analytics/tui/index.tsx', impor
     const [visits, setVisits] = useState('visits', 0)
     const [filters] = useState<string[]>('filters', [])
     check(filters.length === 0, 'object defaults changed unexpectedly')
-    React.useEffect(() => { setVisits((value) => value + 1) }, [])
-    React.useEffect(() => { registerKeys((key) => { if (key.name === 'escape') close() }) }, [registerKeys, close])
+    React.useEffect(() => {
+      setVisits((value) => value + 1)
+    }, [])
+    React.useEffect(() => {
+      registerKeys((key) => {
+        if (key.name === 'escape') close()
+      })
+    }, [registerKeys, close])
     if (failing) throw new Error('fixture render failure')
     const overlay = placement === 'overlay'
     // Framed like a real popover: the host's ⧉ window button sits on an overlay's top border, and
     // on a bare line of text it covered the text it is next to.
-    return overlay
-      ? <box id="fixture-analytics" position="absolute" top={14} left={40} zIndex={50} width={44} height={3} border borderStyle="single" borderColor={theme.border}><text fg={theme.text}>FIXTURE ANALYTICS visits={visits}</text></box>
-      : <text id="fixture-analytics" fg={theme.text}>FIXTURE ANALYTICS visits={visits}</text>
+    return overlay ? (
+      <box
+        id="fixture-analytics"
+        position="absolute"
+        top={14}
+        left={40}
+        zIndex={50}
+        width={44}
+        height={3}
+        border
+        borderStyle="single"
+        borderColor={theme.border}
+      >
+        <text fg={theme.text}>FIXTURE ANALYTICS visits={visits}</text>
+      </box>
+    ) : (
+      <text id="fixture-analytics" fg={theme.text}>
+        FIXTURE ANALYTICS visits={visits}
+      </text>
+    )
   }
   return { module: { apiVersion: 1, pluginId: 'analytics', views: { analytics: FixtureAnalytics, 'analytics-reports': FixtureAnalytics } } }
 })
@@ -172,7 +282,10 @@ const { tuiPluginViews } = await import('./shell/pluginViews')
 const { default: OpenTuiApp } = await import('./App')
 const setup = await testRender(<OpenTuiApp />, { width: 230, height: 44, kittyKeyboard: true })
 const settle = async (ms = 150) => {
-  for (let elapsed = 0; elapsed < ms; elapsed += 30) await act(async () => { await new Promise((resolve) => setTimeout(resolve, 30)) })
+  for (let elapsed = 0; elapsed < ms; elapsed += 30)
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 30))
+    })
 }
 const screen = () => setup.captureCharFrame()
 // The workspace below the Omni Bar, whose top row names commands ("Files") that overlay checks look for.
@@ -181,11 +294,16 @@ const fail = (message: string): never => {
   console.error(`${message}\n${screen()}`)
   process.exit(1)
 }
-const check = (condition: unknown, message: string) => { if (!condition) fail(message) }
+const check = (condition: unknown, message: string) => {
+  if (!condition) fail(message)
+}
 // Esc in the Git browser's detail pane first steps back to its tabs; a second closes it.
 const closeGit = async () => {
   await key('escape')
-  if (screen().includes('[: Actions]')) { await settle(); if (screen().includes('[: Actions]')) await key('escape') }
+  if (screen().includes('[: Actions]')) {
+    await settle()
+    if (screen().includes('[: Actions]')) await key('escape')
+  }
 }
 const waitFor = async (label: string, test: () => boolean) => {
   const deadline = Date.now() + 10_000
@@ -215,43 +333,69 @@ if (process.argv.includes('--activity-island')) {
   const { tuiActivityFeed } = await import('../../lib/plugins/activityFeed')
   const { tuiPluginWidgets } = await import('./shell/widgetPlugins')
   await waitFor('island widget activation', () => tuiActivityFeed.isPresented())
-  await act(async () => { for (const item of tuiNotifications.getSnapshot()) tuiNotifications.service.dismiss(item.id) })
-  await act(async () => { tuiNotifications.service.show('info', 'FULL SHELL NOTICE', { durationMs: 0 }) })
+  await act(async () => {
+    for (const item of tuiNotifications.getSnapshot()) tuiNotifications.service.dismiss(item.id)
+  })
+  await act(async () => {
+    tuiNotifications.service.show('info', 'FULL SHELL NOTICE', { durationMs: 0 })
+  })
   await waitFor('both presentations in the full app', () => screen().includes('FULL SHELL NOTICE') && screen().split('\n')[0]!.includes('1 update'))
   const capsule = setup.renderer.root.findDescendantById('activity-island-compact')!
   const capsuleX = capsule.x
   check(capsule.y === 0, `the island must be at terminal row zero, got ${capsule.y}`)
   check(capsule.width < 56 && Math.abs(capsule.x - (230 - capsule.width) / 2) <= 1, 'compact island must size to its text and center on the screen')
   const omni = setup.renderer.root.findDescendantById('omni-bar')!
-  check(omni.getChildren().some(segment => segment.x <= 115 && segment.x + segment.width > 115), 'the Omni Bar should render under the notch')
-  await act(async () => { await setup.mockMouse.click(Math.floor(capsule.x + capsule.width / 2), capsule.y) })
+  check(
+    omni.getChildren().some((segment) => segment.x <= 115 && segment.x + segment.width > 115),
+    'the Omni Bar should render under the notch',
+  )
+  await act(async () => {
+    await setup.mockMouse.click(Math.floor(capsule.x + capsule.width / 2), capsule.y)
+  })
   await waitFor('island opens when clicked over the Omni Bar', () => Boolean(setup.renderer.root.findDescendantById('activity-island-expanded')))
   await key('escape')
   await waitFor('Escape closes the real overlay', () => !setup.renderer.root.findDescendantById('activity-island-expanded'))
-  await act(async () => { applyPluginSettings(withPluginEnabled(DEFAULT_PLUGIN_SETTINGS, 'toasts', false)) })
-  await waitFor('island alone', () => !screen().includes('FULL SHELL NOTICE') && screen().split('\n')[0]!.includes('1 update') && !tuiPluginWidgets.isLoaded('toasts'))
-  await act(async () => { applyPluginSettings(withPluginEnabled(readPluginSettings(), 'omni-bar', false)) })
+  await act(async () => {
+    applyPluginSettings(withPluginEnabled(DEFAULT_PLUGIN_SETTINGS, 'toasts', false))
+  })
+  await waitFor(
+    'island alone',
+    () => !screen().includes('FULL SHELL NOTICE') && screen().split('\n')[0]!.includes('1 update') && !tuiPluginWidgets.isLoaded('toasts'),
+  )
+  await act(async () => {
+    applyPluginSettings(withPluginEnabled(readPluginSettings(), 'omni-bar', false))
+  })
   await waitFor('island still overlays the top center with the bar off', () => {
     const floating = setup.renderer.root.findDescendantById('activity-island-compact')
     return !setup.renderer.root.findDescendantById('omni-bar') && floating?.x === capsuleX && floating.y === 0
   })
-  await act(async () => { applyPluginSettings(withPluginEnabled(DEFAULT_PLUGIN_SETTINGS, 'dynamic-island', false)) })
+  await act(async () => {
+    applyPluginSettings(withPluginEnabled(DEFAULT_PLUGIN_SETTINGS, 'dynamic-island', false))
+  })
   await waitFor('toasts alone', () => (screen().match(/FULL SHELL NOTICE/g) || []).length === 1 && !tuiActivityFeed.isPresented())
-  await act(async () => { applyPluginSettings(DEFAULT_PLUGIN_SETTINGS) })
+  await act(async () => {
+    applyPluginSettings(DEFAULT_PLUGIN_SETTINGS)
+  })
   await waitFor('both restored', () => screen().includes('FULL SHELL NOTICE') && screen().split('\n')[0]!.includes('1 update'))
   console.log('Full TUI shell activity: PASS (centered overlay with or without Omni Bar, mouse hit routing, Escape, independent island/toast enablement)')
-  await act(async () => { setup.renderer.destroy() })
+  await act(async () => {
+    setup.renderer.destroy()
+  })
   process.exit(0)
 }
 
 if (process.argv.includes('--plugin-manager-search')) {
   const { isPluginEnabled } = await import('../../lib/plugins/enablement')
   await key('?')
-  await act(async () => { await setup.mockInput.typeText('Plugins: turn') })
+  await act(async () => {
+    await setup.mockInput.typeText('Plugins: turn')
+  })
   await key('return')
   await waitFor('plugin manager', () => screen().includes('Search:'))
   await key('/')
-  await act(async () => { await setup.mockInput.typeText('dynamic island') })
+  await act(async () => {
+    await setup.mockInput.typeText('dynamic island')
+  })
   await waitFor('filtered plugins', () => screen().includes('Dynamic island') && !setup.renderer.root.findDescendantById('plugin-row:analytics'))
   await key('return')
   const before = isPluginEnabled('dynamic-island')
@@ -259,26 +403,37 @@ if (process.argv.includes('--plugin-manager-search')) {
   check(isPluginEnabled('dynamic-island') !== before, 'the real manager must toggle its first alphabetical match')
   await key('u', { ctrl: true })
   await key('/')
-  await act(async () => { await setup.mockInput.typeText('nothing-matches-this') })
+  await act(async () => {
+    await setup.mockInput.typeText('nothing-matches-this')
+  })
   await waitFor('empty filtered list', () => screen().includes('No matching plugins.'))
   await key('escape')
   check(!!setup.renderer.root.findDescendantById('plugin-manager'), 'Escape leaves search editing before closing the manager')
   await key('escape')
   await waitFor('manager closed', () => !setup.renderer.root.findDescendantById('plugin-manager'))
   await key('?')
-  await act(async () => { await setup.mockInput.typeText('Plugins: turn') })
+  await act(async () => {
+    await setup.mockInput.typeText('Plugins: turn')
+  })
   await key('return')
   await waitFor('plugin manager reopened', () => Boolean(setup.renderer.root.findDescendantById('plugin-manager')))
   await key('/')
-  await act(async () => { await setup.mockInput.typeText('session-alerts') })
+  await act(async () => {
+    await setup.mockInput.typeText('session-alerts')
+  })
   await key('return')
   await key('return')
-  await waitFor('Session Alerts opens from Plugins', () => !setup.renderer.root.findDescendantById('plugin-manager') && screen().includes('enter cycle desktop / in-app / off'))
+  await waitFor(
+    'Session Alerts opens from Plugins',
+    () => !setup.renderer.root.findDescendantById('plugin-manager') && screen().includes('enter cycle desktop / in-app / off'),
+  )
   check(isPluginEnabled('session-alerts'), 'opening a plugin changed its enablement')
   await key('escape')
   await waitFor('plugin overlay closed', () => !screen().includes('enter cycle desktop / in-app / off'))
   console.log('Full TUI plugin search: PASS (search, filtered toggle, opening a plugin, and Escape routing)')
-  await act(async () => { setup.renderer.destroy() })
+  await act(async () => {
+    setup.renderer.destroy()
+  })
   process.exit(0)
 }
 
@@ -291,7 +446,9 @@ check(moduleEvaluations === 0 && !tuiPluginViews.isLoaded('analytics'), `browsin
 // Executable plugin actions run through the same key/palette dispatch without a view.
 await key('r', { shift: true })
 await waitFor('reuse action copied the last prompt', () => screen().includes('REUSE plug-alpha'))
-await act(async () => { await setup.mockInput.typeText('R') })
+await act(async () => {
+  await setup.mockInput.typeText('R')
+})
 await waitFor('navigation shortcut yields to composer typing', () => screen().includes('REUSE plug-alphaR'))
 await key('escape')
 const actionSettings = await import('../../lib/plugins/enablement')
@@ -311,11 +468,15 @@ await key('s')
 await waitFor('⌃K s opens the daily summary plugin', () => screen().includes('Daily summary') && tuiPluginViews.isLoaded('daily-summary'))
 await key('escape')
 await waitFor('daily summary closes', () => !screen().includes('t/y/w or Tab range'))
-await act(async () => { actionSettings.applyPluginSettings(actionSettings.withPluginEnabled(actionSettings.DEFAULT_PLUGIN_SETTINGS, 'handoff', false)) })
+await act(async () => {
+  actionSettings.applyPluginSettings(actionSettings.withPluginEnabled(actionSettings.DEFAULT_PLUGIN_SETTINGS, 'handoff', false))
+})
 await key('h', { shift: true })
 await settle(200)
 check(!screen().includes('j/k scroll · d/u page · c copy'), 'a disabled handoff plugin still opened')
-await act(async () => { actionSettings.applyPluginSettings(actionSettings.DEFAULT_PLUGIN_SETTINGS) })
+await act(async () => {
+  actionSettings.applyPluginSettings(actionSettings.DEFAULT_PLUGIN_SETTINGS)
+})
 console.log('Handoff (⇧H) and the daily summary (⌃K s) open as plugins and respect disablement.')
 await key('b', { shift: true })
 await waitFor('⇧B opens the bookmarks plugin', () => screen().includes('★ BOOKMARKS') && tuiPluginViews.isLoaded('bookmarks'))
@@ -324,10 +485,28 @@ await waitFor('bookmarks close', () => !screen().includes('★ BOOKMARKS'))
 console.log('⇧B opens the bookmarks plugin.')
 
 // Composer accessories own their modal and native input without root goal cases.
-fixtureGoal = { provider: 'claude', providerInstanceId: 'default', sessionId: 'plug-alpha', objective: 'PLUGIN-GOAL-OBJECTIVE', status: 'active', tokenBudget: null, tokensUsed: 0, continuations: 0, maxContinuations: 25, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(), lastNote: null, lastDecision: null, lastEvaluatedAt: null, error: null }
+fixtureGoal = {
+  provider: 'claude',
+  providerInstanceId: 'default',
+  sessionId: 'plug-alpha',
+  objective: 'PLUGIN-GOAL-OBJECTIVE',
+  status: 'active',
+  tokenBudget: null,
+  tokensUsed: 0,
+  continuations: 0,
+  maxContinuations: 25,
+  createdAt: new Date().toISOString(),
+  updatedAt: new Date().toISOString(),
+  lastNote: null,
+  lastDecision: null,
+  lastEvaluatedAt: null,
+  error: null,
+}
 const openGoal = async () => {
   await key('?')
-  await act(async () => { await setup.mockInput.typeText('Session goal') })
+  await act(async () => {
+    await setup.mockInput.typeText('Session goal')
+  })
   await settle(200)
   await key('return')
   await waitFor('goal accessory modal', () => screen().includes('What does done look like?'))
@@ -338,15 +517,21 @@ await waitFor('goal paused', () => fixtureGoal?.status === 'paused' && screen().
 await key('p', { ctrl: true })
 await waitFor('goal resumed', () => fixtureGoal?.status === 'active' && screen().includes('^P pause'))
 const goalMutationCount = goalMutations.length
-await act(async () => { actionSettings.applyPluginSettings(actionSettings.withPluginEnabled(actionSettings.DEFAULT_PLUGIN_SETTINGS, 'goals', false)) })
+await act(async () => {
+  actionSettings.applyPluginSettings(actionSettings.withPluginEnabled(actionSettings.DEFAULT_PLUGIN_SETTINGS, 'goals', false))
+})
 await waitFor('disabled goal modal closes', () => !screen().includes('What does done look like?'))
 check(goalMutations.length === goalMutationCount && fixtureGoal?.status === 'active', 'disabling the goal UI changed the runtime goal')
-await act(async () => { actionSettings.applyPluginSettings(actionSettings.DEFAULT_PLUGIN_SETTINGS) })
+await act(async () => {
+  actionSettings.applyPluginSettings(actionSettings.DEFAULT_PLUGIN_SETTINGS)
+})
 await waitFor('restored goal strip', () => screen().includes('PLUGIN-GOAL-OBJECTIVE'))
 await openGoal()
 await key('d', { ctrl: true })
 await waitFor('explicit goal deletion', () => fixtureGoal === null && !screen().includes('What does done look like?'))
-console.log('Goals use the composer plugin host: palette opening, native modal keys, pause/resume, disable/re-enable and explicit deletion preserve runtime ownership.')
+console.log(
+  'Goals use the composer plugin host: palette opening, native modal keys, pause/resume, disable/re-enable and explicit deletion preserve runtime ownership.',
+)
 
 // ⌃A opens it: one load, and a render failure stays local.
 await key('a', { ctrl: true })
@@ -373,7 +558,8 @@ console.log('A plugin loads on first open only, a render failure stays local and
 // Git is a plugin too: ⌃G loads it on demand, a full-screen overlay takes the
 // keys, and p hands over to pull requests through the host's command dispatch.
 await key('escape')
-await key('b', { ctrl: true }); await key('1')
+await key('b', { ctrl: true })
+await key('1')
 check(!tuiPluginViews.isLoaded('git'), 'the Git plugin loaded before it was opened')
 await key('g', { ctrl: true })
 await waitFor('the Git overlay', () => screen().includes('[: Actions]'))
@@ -387,7 +573,9 @@ const { isPluginEnabled } = await import('../../lib/plugins/enablement')
 const { readPluginSettingsFile } = await import('../../lib/plugins/settingsFile')
 await key('?')
 await settle(250)
-await act(async () => { await setup.mockInput.typeText('Plugins: turn') })
+await act(async () => {
+  await setup.mockInput.typeText('Plugins: turn')
+})
 await settle(200)
 await key('return')
 await waitFor('the plugin manager', () => !!setup.renderer.root.findDescendantById('plugin-manager'))
@@ -401,7 +589,10 @@ const selectGit = async () => {
   }
   walk(setup.renderer.root.findDescendantById('plugin-manager') as never)
   check(rows.includes('plugin-row:git'), 'searching for git does not list the Git plugin')
-  for (let step = rows.indexOf('plugin-row:git'); step > 0; step--) { await key('j'); await settle(50) }
+  for (let step = rows.indexOf('plugin-row:git'); step > 0; step--) {
+    await key('j')
+    await settle(50)
+  }
 }
 await key('/')
 for (const character of 'git') await key(character)
@@ -417,14 +608,18 @@ await settle(300)
 check(!screen().includes('[: Actions]') && screen().includes('Git status is off'), 'a disabled plugin still opened, or said nothing')
 await key('?')
 await settle(250)
-await act(async () => { await setup.mockInput.typeText('Git status') })
+await act(async () => {
+  await setup.mockInput.typeText('Git status')
+})
 await settle(200)
-check(!screen().includes('⌃G'), 'the palette still offers a disabled plugin\'s command')
+check(!screen().includes('⌃G'), "the palette still offers a disabled plugin's command")
 await key('escape')
 // And back on.
 await key('?')
 await settle(250)
-await act(async () => { await setup.mockInput.typeText('Plugins: turn') })
+await act(async () => {
+  await setup.mockInput.typeText('Plugins: turn')
+})
 await settle(200)
 await key('return')
 await waitFor('the plugin manager again', () => !!setup.renderer.root.findDescendantById('plugin-manager'))
@@ -472,15 +667,22 @@ console.log('Files opens as a lazy plugin; the new-session folder picker is its 
 // root's, so an unsaved edit survives full screen → window → full screen.
 check(!tuiPluginViews.isLoaded('editor'), 'the editor plugin loaded before it was opened')
 await key('e', { ctrl: true })
-await waitFor('the editor overlay', () => !!setup.renderer.root.findDescendantById('plugin-editor-probe') || screen().includes('Explorer') || screen().includes('EXPLORER'))
+await waitFor(
+  'the editor overlay',
+  () => !!setup.renderer.root.findDescendantById('plugin-editor-probe') || screen().includes('Explorer') || screen().includes('EXPLORER'),
+)
 check(tuiPluginViews.isLoaded('editor'), 'the editor opened without its plugin module')
 await key('p', { ctrl: true })
 await settle(300)
-await act(async () => { await setup.mockInput.typeText('README') })
+await act(async () => {
+  await setup.mockInput.typeText('README')
+})
 await settle(300)
 await key('return')
 await waitFor('README open in the editor', () => screen().includes('fixture'))
-await act(async () => { await setup.mockInput.typeText('UNSAVEDEDIT') })
+await act(async () => {
+  await setup.mockInput.typeText('UNSAVEDEDIT')
+})
 await waitFor('the edit in the buffer', () => screen().includes('UNSAVEDEDIT'))
 await key('w', { ctrl: true, shift: true })
 await waitFor('placement choice or window', () => screen().includes('beside') || !!setup.renderer.root.findDescendantById('surface-frame:editor'))
@@ -495,7 +697,8 @@ await settle(300)
 applyPluginSettings(withPluginEnabled(DEFAULT_PLUGIN_SETTINGS, 'editor', false))
 await settle(200)
 check(!screen().includes('UNSAVEDEDIT'), 'turning the editor off left its overlay open')
-await key('b', { ctrl: true }); await key('1')
+await key('b', { ctrl: true })
+await key('1')
 await key('e', { ctrl: true })
 await settle(300)
 check(!screen().includes('UNSAVEDEDIT') && screen().includes('Open project editor is off'), 'a disabled editor still opened, or said nothing')
@@ -506,17 +709,23 @@ console.log('The editor opens as a lazy plugin and keeps an unsaved edit across 
 // none loads before it is opened, each opens from its old key.
 await settle(300)
 for (const id of ['messaging', 'tasks', 'bridges', 'diagnostics']) check(!tuiPluginViews.isLoaded(id), `the ${id} plugin loaded before it was opened`)
-await key('b', { ctrl: true }); await key('1')
+await key('b', { ctrl: true })
+await key('1')
 await key('m', { shift: true })
 await waitFor('the messaging overlay', () => screen().includes('Cross-session messaging') && screen().includes('reachable'))
 check(tuiPluginViews.isLoaded('messaging') && !tuiPluginViews.isLoaded('tasks'), 'opening messaging loaded the wrong plugins')
 await key('return')
-await act(async () => { await setup.mockInput.typeText('PLUGIN-MESSAGE-DRAFT') })
+await act(async () => {
+  await setup.mockInput.typeText('PLUGIN-MESSAGE-DRAFT')
+})
 await waitFor('the plugin message draft', () => screen().includes('PLUGIN-MESSAGE-DRAFT'))
 await key('w', { ctrl: true, shift: true })
 await waitFor('messaging placement choice or window', () => screen().includes('beside') || !!setup.renderer.root.findDescendantById('surface-frame:messaging'))
 if (!setup.renderer.root.findDescendantById('surface-frame:messaging')) await key('return')
-await waitFor('messaging draft retained in its window', () => !!setup.renderer.root.findDescendantById('surface-frame:messaging') && screen().includes('PLUGIN-MESSAGE-DRAFT'))
+await waitFor(
+  'messaging draft retained in its window',
+  () => !!setup.renderer.root.findDescendantById('surface-frame:messaging') && screen().includes('PLUGIN-MESSAGE-DRAFT'),
+)
 await key('return')
 await waitFor('qualified messaging delivery', () => sentMessages.length === 1 && releaseMessage !== null)
 check(sentMessages[0].toName === 'codex@work:same', 'messaging used a native id or ambiguous display name')
@@ -525,7 +734,9 @@ applyPluginSettings(withPluginEnabled(DEFAULT_PLUGIN_SETTINGS, 'messaging', fals
 await waitFor('messaging disabled during delivery', () => screen().includes('Messaging is turned off'))
 applyPluginSettings(DEFAULT_PLUGIN_SETTINGS)
 await waitFor('messaging restored', () => screen().includes('PLUGIN-WORK-RECIPIENT') && !screen().includes('Messaging is turned off'))
-await act(async () => { releaseMessage!({ delivered: true, mode: 'queued', targetName: 'STALE-MESSAGE-RECIPIENT' }) })
+await act(async () => {
+  releaseMessage!({ delivered: true, mode: 'queued', targetName: 'STALE-MESSAGE-RECIPIENT' })
+})
 await settle(200)
 check(!screen().includes('STALE-MESSAGE-RECIPIENT'), 'a disabled presentation delivered a late notice into its replacement')
 check(sentMessages.length === 1, 'restoring messaging replayed a delivery')
@@ -535,7 +746,8 @@ console.log('Messaging preserves its draft across placement changes, sends quali
 await key('escape')
 if (screen().includes('reachable')) await key('escape')
 await waitFor('messaging closed', () => !screen().includes('reachable'))
-await key('b', { ctrl: true }); await key('1')
+await key('b', { ctrl: true })
+await key('1')
 await key('l', { shift: true })
 await waitFor('the task list overlay', () => screen().includes(' Tasks '))
 check(tuiPluginViews.isLoaded('tasks'), 'the task list opened without its plugin module')
@@ -553,10 +765,14 @@ if (!setup.renderer.root.findDescendantById('surface-frame:diagnostics')) await 
 await waitFor('diagnostics in a window', () => !!setup.renderer.root.findDescendantById('surface-frame:diagnostics') && screen().includes('PLUGIN-DIAG-MARKER'))
 check(diagnosticsReads === 1, `moving diagnostics into a window read it again (${diagnosticsReads} reads)`)
 await key('s')
-await waitFor('diagnostics runtime action through its declared service', () => diagnosticsActions.some(action => action.sessionId === 'plug-alpha' && action.action === 'reloadSkills') && diagnosticsReads === 2)
+await waitFor(
+  'diagnostics runtime action through its declared service',
+  () => diagnosticsActions.some((action) => action.sessionId === 'plug-alpha' && action.action === 'reloadSkills') && diagnosticsReads === 2,
+)
 applyPluginSettings(withPluginEnabled(DEFAULT_PLUGIN_SETTINGS, 'diagnostics', false))
 await waitFor('the window saying diagnostics is off', () => screen().includes('Diagnostics is turned off'))
-await key('b', { ctrl: true }); await key('1')
+await key('b', { ctrl: true })
+await key('1')
 await key('d', { shift: true })
 await waitFor('the refusal', () => screen().includes('Session diagnostics is off'))
 check(diagnosticsReads === 2, 'a disabled diagnostics plugin still read the session')
@@ -568,7 +784,9 @@ await waitFor('diagnostics disabled with a read pending', () => screen().include
 holdDiagnosticsRead = false
 applyPluginSettings(DEFAULT_PLUGIN_SETTINGS)
 await waitFor('fresh diagnostics after re-enable', () => screen().includes('PLUGIN-DIAG-MARKER'))
-await act(async () => { releaseDiagnosticsRead!({ currentModel: null, sections: [{ id: 'stale', title: 'STALE', items: ['STALE-DIAG-RESPONSE'] }] }) })
+await act(async () => {
+  releaseDiagnosticsRead!({ currentModel: null, sections: [{ id: 'stale', title: 'STALE', items: ['STALE-DIAG-RESPONSE'] }] })
+})
 await settle(200)
 check(!screen().includes('STALE-DIAG-RESPONSE'), 'a deactivated diagnostics read overwrote the new view')
 console.log('Diagnostics ignores a late read from a disabled lifetime after the plugin is re-enabled.')
@@ -585,13 +803,15 @@ await waitFor('the composer routed to the bridge', () => screen().includes('→ 
 check(bridgeSubscriptions === 2, `routing did not hold its own bridge subscription (${bridgeSubscriptions})`)
 applyPluginSettings(withPluginEnabled(DEFAULT_PLUGIN_SETTINGS, 'bridges', false))
 await waitFor('the panel closed', () => !screen().includes(' Live CLI bridge '))
-check(screen().includes('→ live CLI bridge'), 'turning the bridge panels off dropped the composer\'s routing')
+check(screen().includes('→ live CLI bridge'), "turning the bridge panels off dropped the composer's routing")
 check(bridgeSubscriptions === 1, `turning the bridge panels off dropped the routed bridge connection (${bridgeSubscriptions} subscriptions)`)
 await key('c', { shift: true })
 await waitFor('the refusal', () => screen().includes('Channel bridge is off'))
 check(!screen().includes(' Live CLI bridge '), 'a disabled bridge panel still opened')
 applyPluginSettings(DEFAULT_PLUGIN_SETTINGS)
-console.log('Messaging, tasks, the bridge panels and diagnostics load on first open; diagnostics reads once per open; a disabled bridge panel leaves the routed bridge running.')
+console.log(
+  'Messaging, tasks, the bridge panels and diagnostics load on first open; diagnostics reads once per open; a disabled bridge panel leaves the routed bridge running.',
+)
 
 // Terminal is a plugin, and the processes and shells it shows are the host's:
 // ⌃K l loads it on demand, and neither closing its view nor turning the plugin
@@ -601,12 +821,21 @@ const { getShells, resetShellsForTest } = await import('./shellStore')
 const { mkdirSync } = await import('node:fs')
 mkdirSync(path.join(CWD, '.brumby'), { recursive: true })
 writeFileSync(path.join(CWD, '.brumby', 'processes.json'), JSON.stringify({ processes: [{ name: 'sleeper', command: 'sleep 30' }] }))
-const alive = (pid: number | null | undefined) => { if (!pid) return false; try { process.kill(pid, 0); return true } catch { return false } }
+const alive = (pid: number | null | undefined) => {
+  if (!pid) return false
+  try {
+    process.kill(pid, 0)
+    return true
+  } catch {
+    return false
+  }
+}
 const sleeper = () => getProcesses().find((entry) => entry.name === 'sleeper')
 const sleeperRunning = () => sleeper()?.status === 'running' && alive(sleeper()?.pid)
 const shellRunning = () => getShells().some((entry) => entry.status === 'running')
 check(!tuiPluginViews.isLoaded('terminal') && !tuiPluginViews.isLoaded('browser'), 'the Terminal or Browser plugin loaded before it was opened')
-await key('k', { ctrl: true }); await key('l')
+await key('k', { ctrl: true })
+await key('l')
 await waitFor('the Terminal tab with the declared process', () => tuiPluginViews.isLoaded('terminal') && screen().includes('sleeper'))
 await key('s')
 await waitFor('the process running', sleeperRunning)
@@ -620,15 +849,18 @@ await waitFor('the panel closed', () => !screen().includes('sleeper'))
 await settle(400)
 check(sleeperRunning() && shellRunning(), 'closing the Terminal view stopped its process or shell')
 // Open again, then turn the plugin off under the mounted view.
-await key('k', { ctrl: true }); await key('l')
+await key('k', { ctrl: true })
+await key('l')
 await waitFor('the Terminal tab again', () => screen().includes('sleeper'))
 applyPluginSettings(withPluginEnabled(DEFAULT_PLUGIN_SETTINGS, 'terminal', false))
 await waitFor('the Terminal view turned off', () => screen().includes('Terminal is turned off'))
 await settle(400)
 check(sleeperRunning() && shellRunning(), 'turning the Terminal plugin off stopped its process or shell')
 await key('escape')
-await key('b', { ctrl: true }); await key('1')
-await key('k', { ctrl: true }); await key('l')
+await key('b', { ctrl: true })
+await key('1')
+await key('k', { ctrl: true })
+await key('l')
 await settle(300)
 check(screen().includes('● Processes and logs (dev server'), 'a disabled Terminal command opened, or said nothing')
 applyPluginSettings(DEFAULT_PLUGIN_SETTINGS)
@@ -643,15 +875,20 @@ console.log('Terminal opens as a lazy plugin; its process and shell outlive clos
 const openPalette = async (query: string) => {
   await key('?')
   await settle(250)
-  await act(async () => { await setup.mockInput.typeText(query) })
+  await act(async () => {
+    await setup.mockInput.typeText(query)
+  })
   await settle(200)
   await key('return')
 }
 await key('escape')
-await key('b', { ctrl: true }); await key('1')
+await key('b', { ctrl: true })
+await key('1')
 await openPalette('Browser in a window')
 await waitFor('the Browser window', () => tuiPluginViews.isLoaded('browser') && screen().includes('URL, port, or preview'))
-await act(async () => { await setup.mockInput.typeText('localhost:5173') })
+await act(async () => {
+  await setup.mockInput.typeText('localhost:5173')
+})
 await settle(200)
 check(screen().includes('localhost:5173'), 'typing did not reach the Browser address field')
 await key('escape')
@@ -668,10 +905,14 @@ console.log('Browser opens as a lazy plugin window whose address field takes typ
 // p reaches pull requests through the plugin command. Each, turned off, says so.
 for (const id of ['checkpoints', 'file-history', 'pull-requests']) check(!tuiPluginViews.isLoaded(id), `the ${id} plugin loaded before it was opened`)
 writeFileSync('README.md', 'fixture\nchanged by the smoke\n')
-await key('b', { ctrl: true }); await key('1')
+await key('b', { ctrl: true })
+await key('1')
 await key('u', { shift: true })
 await waitFor('the checkpoints overlay', () => screen().includes(' Checkpoints & review '))
-check(tuiPluginViews.isLoaded('checkpoints') && !tuiPluginViews.isLoaded('file-history'), 'checkpoints opened without its module, or loaded file history with it')
+check(
+  tuiPluginViews.isLoaded('checkpoints') && !tuiPluginViews.isLoaded('file-history'),
+  'checkpoints opened without its module, or loaded file history with it',
+)
 await key('tab')
 await waitFor('the review tab with the README hunk', () => screen().includes('README.md'))
 await key('h')
@@ -709,7 +950,10 @@ await key('tab')
 await waitFor('the review tab again', () => screen().includes('README.md'))
 await key('h')
 await settle(300)
-check(!screen().includes(' File history · ') && screen().includes('File history is off'), 'disabled file history still opened from checkpoints, or said nothing')
+check(
+  !screen().includes(' File history · ') && screen().includes('File history is off'),
+  'disabled file history still opened from checkpoints, or said nothing',
+)
 await key('escape')
 applyPluginSettings(DEFAULT_PLUGIN_SETTINGS)
 console.log('Checkpoints, file history and pull requests open as lazy plugins; file history stacks over checkpoints; each says so when off.')
@@ -718,7 +962,10 @@ console.log('Checkpoints, file history and pull requests open as lazy plugins; f
 // plugin; the desk another. Closing or turning a view off leaves the team (the
 // interactive coordinator store, its session and feed) as it was, and calls
 // nothing that stops a run or a teammate.
-const portable = async (letter: string) => { await key('k', { ctrl: true }); await key(letter) }
+const portable = async (letter: string) => {
+  await key('k', { ctrl: true })
+  await key(letter)
+}
 const checkWindowRoundTrip = async (id: string, marker: string) => {
   const frame = () => setup.renderer.root.findDescendantById(`surface-frame:${id}`)
   await key('w', { ctrl: true, shift: true })
@@ -737,10 +984,15 @@ check(!tuiPluginViews.isLoaded('desk'), 'the Desk plugin loaded before the desk 
 // plugin; native inputs and unsaved state stay with its instance when detached.
 check(playbookLists === 0, 'playbooks were read before any manager/workflow opened')
 await openPalette('Manage playboo')
-await waitFor('lazy playbook manager', () => tuiPluginViews.isLoaded('coordination') && screen().includes('REUSABLE COORDINATOR WORKFLOWS') && screen().includes('fixture-workflow'))
+await waitFor(
+  'lazy playbook manager',
+  () => tuiPluginViews.isLoaded('coordination') && screen().includes('REUSABLE COORDINATOR WORKFLOWS') && screen().includes('fixture-workflow'),
+)
 await key('e')
 await waitFor('structured playbook editor', () => screen().includes('PLAYBOOK SETTINGS') && screen().includes('PLUGIN-PLAYBOOK-DESCRIPTION'))
-await act(async () => { await setup.mockInput.typeText('UNSAVED-PLAYBOOK-DRAFT') })
+await act(async () => {
+  await setup.mockInput.typeText('UNSAVED-PLAYBOOK-DRAFT')
+})
 await waitFor('playbook draft typed', () => screen().includes('UNSAVED-PLAYBOOK-DRAFT'))
 await checkWindowRoundTrip('playbooks', 'UNSAVED-PLAYBOOK-DRAFT')
 check(playbookWrites.length === 0, 'moving the manager saved its unsaved draft')
@@ -761,23 +1013,38 @@ holdPlaybookRead = false
 await openPalette('Manage playboo')
 await waitFor('replacement manager', () => screen().includes('REUSABLE COORDINATOR WORKFLOWS'))
 await key('n')
-await act(async () => { await setup.mockInput.typeText('NEXT-PLAYBOOK-OWNER') })
+await act(async () => {
+  await setup.mockInput.typeText('NEXT-PLAYBOOK-OWNER')
+})
 await waitFor('replacement draft', () => screen().includes('NEXT-PLAYBOOK-OWNER'))
-await act(async () => { releasePlaybookRead!({ ...fixturePlaybook, name: 'STALE-PLAYBOOK-OWNER' }) })
+await act(async () => {
+  releasePlaybookRead!({ ...fixturePlaybook, name: 'STALE-PLAYBOOK-OWNER' })
+})
 await settle(300)
 check(screen().includes('NEXT-PLAYBOOK-OWNER') && !screen().includes('STALE-PLAYBOOK-OWNER'), 'a closed manager read replaced its successor draft')
-check(playbookReads.every(read => read.cwd === CWD && read.name === fixturePlaybook.name), 'manager read lost its captured repository or selected name')
-await act(async () => { applyPluginSettings(withPluginEnabled(DEFAULT_PLUGIN_SETTINGS, 'coordination', false)) })
+check(
+  playbookReads.every((read) => read.cwd === CWD && read.name === fixturePlaybook.name),
+  'manager read lost its captured repository or selected name',
+)
+await act(async () => {
+  applyPluginSettings(withPluginEnabled(DEFAULT_PLUGIN_SETTINGS, 'coordination', false))
+})
 await waitFor('coordination disable removes manager', () => !screen().includes('REUSABLE COORDINATOR WORKFLOWS'))
 await key('?')
-await act(async () => { await setup.mockInput.typeText('Manage playboo') })
+await act(async () => {
+  await setup.mockInput.typeText('Manage playboo')
+})
 await settle(200)
 check(screen().includes('no matches'), 'disabled coordination still advertised its manager command')
 await key('return')
 check(!screen().includes('REUSABLE COORDINATOR WORKFLOWS'), 'disabled manager reopened from the palette')
 await key('escape')
-await act(async () => { applyPluginSettings(DEFAULT_PLUGIN_SETTINGS) })
-console.log('Playbooks open through the lazy Coordination plugin; native draft inputs survive window moves, closed reads cannot affect replacement editors, and disablement removes the manager and its command.')
+await act(async () => {
+  applyPluginSettings(DEFAULT_PLUGIN_SETTINGS)
+})
+console.log(
+  'Playbooks open through the lazy Coordination plugin; native draft inputs survive window moves, closed reads cannot affect replacement editors, and disablement removes the manager and its command.',
+)
 
 await portable('a')
 await waitFor('the control center', () => screen().includes('AGENT CONTROL CENTER'))
@@ -786,13 +1053,18 @@ await checkWindowRoundTrip('coordination', 'AGENT CONTROL CENTE')
 // Existing setup reaches the same plugin and resumes with its brief intact.
 await key('n')
 await waitFor('workflow setup from coordination', () => screen().includes('NEW WORKFLOW'))
-await act(async () => { await setup.mockInput.typeText('WORKFLOW-BRIEF-KEPT') })
+await act(async () => {
+  await setup.mockInput.typeText('WORKFLOW-BRIEF-KEPT')
+})
 for (let index = 0; index < 5; index += 1) await key('tab')
 const listsBeforeManageReturn = playbookLists
 await key('m')
 await waitFor('workflow Manage opens plugin manager', () => screen().includes('REUSABLE COORDINATOR WORKFLOWS') && !screen().includes('NEW WORKFLOW'))
 await key('escape')
-await waitFor('manager returns to workflow setup', () => screen().includes('NEW WORKFLOW') && screen().includes('WORKFLOW-BRIEF-KEPT') && !screen().includes('REUSABLE COORDINATOR WORKFLOWS'))
+await waitFor(
+  'manager returns to workflow setup',
+  () => screen().includes('NEW WORKFLOW') && screen().includes('WORKFLOW-BRIEF-KEPT') && !screen().includes('REUSABLE COORDINATOR WORKFLOWS'),
+)
 check(playbookLists > listsBeforeManageReturn + 1, 'returning from the manager did not refresh setup playbooks')
 // The root registers an accepted run even when its form closes and the plugin
 // turns off during submission, without selecting the late run or reopening UI.
@@ -802,13 +1074,22 @@ await waitFor('root workflow submission pending', () => rootLaunches.length === 
 await key('return')
 check(rootLaunches.length === 1, 'native form submitted twice while start was pending')
 await key('escape')
-await act(async () => { applyPluginSettings(withPluginEnabled(DEFAULT_PLUGIN_SETTINGS, 'coordination', false)) })
+await act(async () => {
+  applyPluginSettings(withPluginEnabled(DEFAULT_PLUGIN_SETTINGS, 'coordination', false))
+})
 await settle(100)
-await act(async () => { releaseRootLaunch!(acceptedRootRun) })
+await act(async () => {
+  releaseRootLaunch!(acceptedRootRun)
+})
 await waitFor('accepted run registered as a background tab and watch', () => screen().includes('Late run') && watchedAcceptedRuns.includes('late-native-run'))
-check(screen().includes('PLUG-ALPHA-BODY') && !screen().includes('NEW WORKFLOW') && !screen().includes('AGENT CONTROL CENTER'), 'late accepted run changed selection or reopened its presentation')
+check(
+  screen().includes('PLUG-ALPHA-BODY') && !screen().includes('NEW WORKFLOW') && !screen().includes('AGENT CONTROL CENTER'),
+  'late accepted run changed selection or reopened its presentation',
+)
 check(!screen().includes('Coordinated run started'), 'late accepted run showed a stale form success notice')
-await act(async () => { applyPluginSettings(DEFAULT_PLUGIN_SETTINGS) })
+await act(async () => {
+  applyPluginSettings(DEFAULT_PLUGIN_SETTINGS)
+})
 await key('escape')
 await key('escape')
 await waitFor('the control center closed', () => !screen().includes('AGENT CONTROL CENTER'))
@@ -824,16 +1105,25 @@ check(teamSession?.sessionId === SESSIONS[0]!.sessionId, `the teammates panel op
 // The attention badge observes the conversation's team without the panel.
 const releaseObservation = coordinatorStore.observeInteractiveCoordinator(teamSession!)
 applyPluginSettings(withPluginEnabled(DEFAULT_PLUGIN_SETTINGS, 'coordination', false))
-await waitFor('the teammates panel closed by turning Coordination off, saying why', () => !coordinatorStore.isInteractiveCoordinatorOpen() && screen().includes('Teammates are off'))
+await waitFor(
+  'the teammates panel closed by turning Coordination off, saying why',
+  () => !coordinatorStore.isInteractiveCoordinatorOpen() && screen().includes('Teammates are off'),
+)
 const kept = coordinatorStore.getInteractiveCoordinatorState()
-check(kept.session?.sessionId === teamSession!.sessionId, 'turning the view off dropped the conversation\'s team from the store')
+check(kept.session?.sessionId === teamSession!.sessionId, "turning the view off dropped the conversation's team from the store")
 check(coordinationMutations.length === 0, `closing or turning off a coordination view changed the team: ${coordinationMutations.join(', ')}`)
 await portable('a')
 await settle(300)
-check(!screen().includes('AGENT CONTROL CENTER') && screen().includes('Open Agent Operations is off'), 'a disabled control center still opened, or said nothing')
+check(
+  !screen().includes('AGENT CONTROL CENTER') && screen().includes('Open Agent Operations is off'),
+  'a disabled control center still opened, or said nothing',
+)
 await portable('t')
 await settle(300)
-check(!coordinatorStore.isInteractiveCoordinatorOpen() && !screen().includes('TEAMMATES') && screen().includes('Teammates for this conversation is off'), 'a disabled teammates panel still opened, or said nothing')
+check(
+  !coordinatorStore.isInteractiveCoordinatorOpen() && !screen().includes('TEAMMATES') && screen().includes('Teammates for this conversation is off'),
+  'a disabled teammates panel still opened, or said nothing',
+)
 // The attention badge opens the store directly; the host refuses it too.
 coordinatorStore.openInteractiveCoordinatorAttention()
 coordinatorStore.openInteractiveCoordinator(teamSession!)
@@ -842,7 +1132,9 @@ check(!coordinatorStore.isInteractiveCoordinatorOpen(), 'the teammates panel ope
 check(coordinatorStore.getInteractiveCoordinatorState().session?.sessionId === teamSession!.sessionId, 'refusing the panel dropped the team')
 releaseObservation()
 applyPluginSettings(DEFAULT_PLUGIN_SETTINGS)
-console.log('Coordination opens as a lazy plugin (⌃K a, ⌃⇧A, ⌃K t); turning it off closes its views, refuses openers with a notice, and leaves the team untouched.')
+console.log(
+  'Coordination opens as a lazy plugin (⌃K a, ⌃⇧A, ⌃K t); turning it off closes its views, refuses openers with a notice, and leaves the team untouched.',
+)
 
 await portable('b')
 await waitFor('the desk', () => screen().includes('BRUMBY ▸ DESK'))
@@ -866,14 +1158,18 @@ await key('p', { shift: true })
 await waitFor('prompt library plugin', () => screen().includes('Plugin prompt'))
 check(tuiPluginViews.isLoaded('prompt-library'), 'prompt library bypassed the plugin loader')
 await key('n')
-await act(async () => { await setup.mockInput.typeText('Draft survives placement') })
+await act(async () => {
+  await setup.mockInput.typeText('Draft survives placement')
+})
 await waitFor('prompt draft', () => screen().includes('Draft survives placement'))
 await checkWindowRoundTrip('prompt-library', 'Draft survives placement')
 await key('escape')
 await waitFor('prompt browse', () => screen().includes('Plugin prompt'))
 await key('return')
 await waitFor('prompt fill', () => screen().includes('file'))
-await act(async () => { await setup.mockInput.typeText('README.md') })
+await act(async () => {
+  await setup.mockInput.typeText('README.md')
+})
 await key('return', { ctrl: true })
 await waitFor('prompt inserted into composer', () => screen().includes('Review README.md carefully.'))
 applyPluginSettings(withPluginEnabled(DEFAULT_PLUGIN_SETTINGS, 'prompt-library', false))
@@ -885,10 +1181,17 @@ console.log('Prompt library is lazy, preserves an unsaved draft across window mo
 
 // An enabled application observer runs with no alert surface mounted.
 check(!tuiPluginViews.isLoaded('session-alerts'), 'background alerts eagerly loaded their view')
-observedRuntime = { running: [], waiting: [], attention: SESSIONS.map(session => ({
-  id: `observer-${session.sessionId}`, sessionId: session.sessionId, provider: session.provider!,
-  title: 'Answer needed', createdAt: Date.now(),
-})) }
+observedRuntime = {
+  running: [],
+  waiting: [],
+  attention: SESSIONS.map((session) => ({
+    id: `observer-${session.sessionId}`,
+    sessionId: session.sessionId,
+    provider: session.provider!,
+    title: 'Answer needed',
+    createdAt: Date.now(),
+  })),
+}
 await waitFor('application observer notification', () => screen().includes('needs you'))
 check(!tuiPluginViews.isLoaded('session-alerts'), 'notification delivery loaded its settings surface')
 observedRuntime = { running: [], waiting: [], attention: [] }
@@ -902,25 +1205,57 @@ const flakyRegistry = {
   load: async () => {
     loadAttempts += 1
     if (loadAttempts === 1) throw new Error('chunk offline')
-    return { apiVersion: 1 as const, pluginId: 'analytics', views: { analytics: ({ theme }: TuiPluginViewProps) => <text fg={theme.text}>LOADED AFTER RETRY</text> } }
+    return {
+      apiVersion: 1 as const,
+      pluginId: 'analytics',
+      views: { analytics: ({ theme }: TuiPluginViewProps) => <text fg={theme.text}>LOADED AFTER RETRY</text> },
+    }
   },
 }
 let hostKeys: ((key: { name: string; ctrl: boolean; shift: boolean; sequence: string }) => void) | null = null
 let closed = 0
 const { DARK_THEME: theme } = await import('../theme')
 const host = await testRender(
-  <PluginSurfaceHost surfaceId="analytics" placement="window" session={null} sessionKey={null} selected={{ key: null, read: () => null }}
-    density="balanced" showToolCalls shouldYield={() => false} theme={theme} width={60} height={6} focused
-    onClose={() => { closed += 1 }} onKeyHandlerReady={(handler) => { hostKeys = handler }} registry={flakyRegistry} />,
+  <PluginSurfaceHost
+    surfaceId="analytics"
+    placement="window"
+    session={null}
+    sessionKey={null}
+    selected={{ key: null, read: () => null }}
+    density="balanced"
+    showToolCalls
+    shouldYield={() => false}
+    theme={theme}
+    width={60}
+    height={6}
+    focused
+    onClose={() => {
+      closed += 1
+    }}
+    onKeyHandlerReady={(handler) => {
+      hostKeys = handler
+    }}
+    registry={flakyRegistry}
+  />,
   { width: 60, height: 6 },
 )
 const hostScreen = () => host.captureCharFrame()
-for (let i = 0; i < 20 && !hostScreen().includes('chunk offline'); i += 1) await act(async () => { await new Promise((resolve) => setTimeout(resolve, 20)) })
+for (let i = 0; i < 20 && !hostScreen().includes('chunk offline'); i += 1)
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 20))
+  })
 check(hostScreen().includes('Analytics stopped: chunk offline') && hostScreen().includes('r retry'), `no load-failure view:\n${hostScreen()}`)
-await act(async () => { hostKeys!({ name: 'r', ctrl: false, shift: false, sequence: 'r' }) })
-for (let i = 0; i < 20 && !hostScreen().includes('LOADED AFTER RETRY'); i += 1) await act(async () => { await new Promise((resolve) => setTimeout(resolve, 20)) })
+await act(async () => {
+  hostKeys!({ name: 'r', ctrl: false, shift: false, sequence: 'r' })
+})
+for (let i = 0; i < 20 && !hostScreen().includes('LOADED AFTER RETRY'); i += 1)
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 20))
+  })
 check(hostScreen().includes('LOADED AFTER RETRY') && loadAttempts === 2, `retry did not reload the module:\n${hostScreen()}`)
-await act(async () => { hostKeys!({ name: 'escape', ctrl: false, shift: false, sequence: '\u001b' }) })
+await act(async () => {
+  hostKeys!({ name: 'escape', ctrl: false, shift: false, sequence: '\u001b' })
+})
 check(closed === 1, 'Escape on a view without its own keys did not close it')
 check(pluginInstanceId('analytics', 'claude:a') !== pluginInstanceId('analytics', 'claude@work:a'), 'two instances of one native id share plugin state')
 console.log('A failed module load shows Retry/Close and reloads on r; pinned instances are keyed per provider instance.')
@@ -935,13 +1270,33 @@ const switchingRegistry = { peek: (id: string) => cache[id as keyof typeof cache
 function SwitchingHost() {
   const [surfaceId, setSurface] = React.useState<'analytics' | 'files'>('analytics')
   changeSurface = setSurface
-  return <PluginSurfaceHost surfaceId={surfaceId} placement="window" theme={theme} width={60} height={6} focused onClose={() => {}} onKeyHandlerReady={() => {}} registry={switchingRegistry} />
+  return (
+    <PluginSurfaceHost
+      surfaceId={surfaceId}
+      placement="window"
+      theme={theme}
+      width={60}
+      height={6}
+      focused
+      onClose={() => {}}
+      onKeyHandlerReady={() => {}}
+      registry={switchingRegistry}
+    />
+  )
 }
 const switching = await testRender(<SwitchingHost />, { width: 60, height: 6 })
-await act(async () => { await new Promise(resolve => setTimeout(resolve, 30)) })
+await act(async () => {
+  await new Promise((resolve) => setTimeout(resolve, 30))
+})
 check(switching.captureCharFrame().includes('SWITCH ANALYTICS'), 'initial cached view did not mount')
-await act(async () => { changeSurface('files'); await new Promise(resolve => setTimeout(resolve, 30)) })
-check(switching.captureCharFrame().includes('SWITCH FILES') && !switching.captureCharFrame().includes('SWITCH ANALYTICS'), 'changing surface retained the previous component')
+await act(async () => {
+  changeSurface('files')
+  await new Promise((resolve) => setTimeout(resolve, 30))
+})
+check(
+  switching.captureCharFrame().includes('SWITCH FILES') && !switching.captureCharFrame().includes('SWITCH ANALYTICS'),
+  'changing surface retained the previous component',
+)
 switching.renderer.destroy()
 console.log('Switching a mounted host replaces its cached plugin component')
 

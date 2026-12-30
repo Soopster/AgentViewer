@@ -19,14 +19,16 @@ export type PrWatchDeps = {
 const defaultDeps: PrWatchDeps = {
   read: async (cwd, number, repo) => (await import('./prs')).fetchGithubPr(cwd, number, repo),
   viewer: async (cwd, prUrl) => (await import('./repo')).fetchGithubViewer(cwd, prUrl),
-  busy: async watch => (await import('../sessionActivity')).listViewRunningSessions().some(running => running.sessionId === watch.sessionId),
-  settled: async watch => !!(await (await import('../sessionInbox')).readSessionInboxState(watch.provider, watch.sessionId, watch.providerInstanceId))?.settledAt,
+  busy: async (watch) => (await import('../sessionActivity')).listViewRunningSessions().some((running) => running.sessionId === watch.sessionId),
+  settled: async (watch) =>
+    !!(await (await import('../sessionInbox')).readSessionInboxState(watch.provider, watch.sessionId, watch.providerInstanceId))?.settledAt,
   wake: async (watch, prompt) => {
     const { promptSessionUnattended } = await import('../schedules/engine')
     const result = await promptSessionUnattended(watch.provider, watch.sessionId, { message: prompt })
     if (result.outcome === 'failed') throw new Error(result.error ?? 'the turn failed')
   },
-  notify: async (watch, title, detail) => (await import('../brumbyAttention')).postBrumbyAttention({ sessionId: watch.sessionId, title, detail }) as unknown as void,
+  notify: async (watch, title, detail) =>
+    (await import('../brumbyAttention')).postBrumbyAttention({ sessionId: watch.sessionId, title, detail }) as unknown as void,
 }
 
 const waking = new Set<string>()
@@ -35,21 +37,26 @@ let ticking = false
 /** Writes one watch back, unless it was stopped or restarted while we were reading. */
 function save(watch: PrWatch): boolean {
   let kept = false
-  updatePrWatches(watches => watches.map(entry => {
-    if (entry.key !== watch.key || entry.startedAt !== watch.startedAt) return entry
-    kept = true
-    return watch
-  }))
+  updatePrWatches((watches) =>
+    watches.map((entry) => {
+      if (entry.key !== watch.key || entry.startedAt !== watch.startedAt) return entry
+      kept = true
+      return watch
+    }),
+  )
   return kept
 }
 
 function end(watch: PrWatch): void {
-  updatePrWatches(watches => watches.filter(entry => entry.key !== watch.key || entry.startedAt !== watch.startedAt))
+  updatePrWatches((watches) => watches.filter((entry) => entry.key !== watch.key || entry.startedAt !== watch.startedAt))
 }
 
 async function check(watch: PrWatch, now: number, deps: PrWatchDeps): Promise<void> {
   const label = `${watch.pr.repo}#${watch.pr.number}`
-  if (await deps.settled(watch)) { end(watch); return }
+  if (await deps.settled(watch)) {
+    end(watch)
+    return
+  }
   const due = !watch.checkedAt || now - watch.checkedAt >= WATCH_INTERVAL_MS
   if (!due && !watch.pending.length) return
   let detail: GithubPrDetail
@@ -72,11 +79,17 @@ async function check(watch: PrWatch, now: number, deps: PrWatchDeps): Promise<vo
     await deps.notify(watch, `${label} was ${detail.state.toLowerCase()}`, 'Watching has ended.')
     return
   }
-  if (!next.snapshot) { save({ ...next, snapshot: snapshotPr(detail) }); return }
+  if (!next.snapshot) {
+    save({ ...next, snapshot: snapshotPr(detail) })
+    return
+  }
   const changes = diffPrWatch(next.snapshot, detail, await deps.viewer(watch.cwd, watch.pr.url))
   next.snapshot = changes.snapshot
   next.pending = [...next.pending, ...changes.events].slice(-40)
-  if (!next.pending.length || waking.has(watch.key) || await deps.busy(watch)) { save(next); return }
+  if (!next.pending.length || waking.has(watch.key) || (await deps.busy(watch))) {
+    save(next)
+    return
+  }
   const events = next.pending
   const commentWakes = onlyFeedback(events) ? next.commentWakes + 1 : 0
   // Cleared and counted before the turn starts: a crash during it must not deliver the same news again.
@@ -84,10 +97,12 @@ async function check(watch: PrWatch, now: number, deps: PrWatchDeps): Promise<vo
   if (!save(delivered)) return
   if (commentWakes >= WATCH_MAX_COMMENT_WAKES) end(delivered)
   waking.add(watch.key)
-  void deps.wake(delivered, buildPrWatchPrompt(detail, events))
-    .catch(error => deps.notify(delivered, `Could not wake the agent for ${label}`, error instanceof Error ? error.message : String(error)))
+  void deps
+    .wake(delivered, buildPrWatchPrompt(detail, events))
+    .catch((error) => deps.notify(delivered, `Could not wake the agent for ${label}`, error instanceof Error ? error.message : String(error)))
     .finally(() => waking.delete(watch.key))
-  if (commentWakes >= WATCH_MAX_COMMENT_WAKES) await deps.notify(delivered, `Stopped watching ${label}`, `${commentWakes} wakes in a row brought only comments.`)
+  if (commentWakes >= WATCH_MAX_COMMENT_WAKES)
+    await deps.notify(delivered, `Stopped watching ${label}`, `${commentWakes} wakes in a row brought only comments.`)
 }
 
 export async function runPrWatchTick(now: number = Date.now(), overrides: Partial<PrWatchDeps> = {}): Promise<void> {
@@ -96,5 +111,7 @@ export async function runPrWatchTick(now: number = Date.now(), overrides: Partia
   try {
     const deps = { ...defaultDeps, ...overrides }
     for (const watch of readPrWatches()) await check(watch, now, deps).catch(() => {})
-  } finally { ticking = false }
+  } finally {
+    ticking = false
+  }
 }

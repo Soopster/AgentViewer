@@ -20,13 +20,19 @@ for (const match of html.matchAll(/<script\b[^>]*>/g)) {
 }
 if (scripts.size === 0) throw new Error('No initial scripts found; run npm run build first')
 const rows = [...scripts.values()].sort((a, b) => b.bytes - a.bytes)
-const modern = rows.filter(row => !row.legacyOnly)
-console.log(JSON.stringify({
-  workload: 'production-initial-script-size',
-  scripts: rows,
-  modern: {
-    count: modern.length,
-    bytes: modern.reduce((sum, row) => sum + row.bytes, 0),
-    gzipBytes: modern.reduce((sum, row) => sum + row.gzipBytes, 0),
-  },
-}, null, 2))
+const modern = rows.filter((row) => !row.legacyOnly)
+console.log(
+  JSON.stringify(
+    {
+      workload: 'production-initial-script-size',
+      scripts: rows,
+      modern: {
+        count: modern.length,
+        bytes: modern.reduce((sum, row) => sum + row.bytes, 0),
+        gzipBytes: modern.reduce((sum, row) => sum + row.gzipBytes, 0),
+      },
+    },
+    null,
+    2,
+  ),
+)

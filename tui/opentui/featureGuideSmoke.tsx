@@ -33,15 +33,44 @@ function assert(condition: unknown, message: string): asserts condition {
 // ── Model: newest first, search, area filter, date headings, new marks ──────
 const sample: FeatureGuideEntry[] = [
   { id: 'old', title: 'Old thing', added: '2026-11-01', area: 'Review', summary: 'An older feature worth a sentence.', tui: ['press x'], web: [] },
-  { id: 'a', title: 'Alpha feature', added: '2026-11-20', area: 'Agents', summary: 'Alpha does a useful thing for agents.', tui: ['press a'], web: ['click a'], command: 'alpha', plugin: 'alpha-plugin' },
-  { id: 'b', title: 'Beta feature', added: '2026-11-20', area: 'Composer', summary: 'Beta helps you write prompts quicker.', tui: [], web: ['click b'], notes: ['a hidden ZEBRA note'] },
+  {
+    id: 'a',
+    title: 'Alpha feature',
+    added: '2026-11-20',
+    area: 'Agents',
+    summary: 'Alpha does a useful thing for agents.',
+    tui: ['press a'],
+    web: ['click a'],
+    command: 'alpha',
+    plugin: 'alpha-plugin',
+  },
+  {
+    id: 'b',
+    title: 'Beta feature',
+    added: '2026-11-20',
+    area: 'Composer',
+    summary: 'Beta helps you write prompts quicker.',
+    tui: [],
+    web: ['click b'],
+    notes: ['a hidden ZEBRA note'],
+  },
 ]
 {
   const sorted = sortedFeatures(sample)
   assert(sorted.map((entry) => entry.id).join() === 'a,b,old', 'newest first, written order within a day')
-  assert(filterFeatures(sorted, 'zebra').map((entry) => entry.id).join() === 'b', 'search reads notes')
+  assert(
+    filterFeatures(sorted, 'zebra')
+      .map((entry) => entry.id)
+      .join() === 'b',
+    'search reads notes',
+  )
   assert(filterFeatures(sorted, 'alpha agents').length === 1, 'every query word must match')
-  assert(filterFeatures(sorted, '', 'Review').map((entry) => entry.id).join() === 'old', 'area filter')
+  assert(
+    filterFeatures(sorted, '', 'Review')
+      .map((entry) => entry.id)
+      .join() === 'old',
+    'area filter',
+  )
   const newAfter = featureNewAfter(sorted)
   assert(newAfter === '2026-11-13', 'new means the week ending at the newest entry')
   const rows = featureGuideRows(sorted, newAfter)
@@ -58,14 +87,48 @@ const notices: string[] = []
 async function mount(size: { width: number; height: number }, runResult = true) {
   let keys: (key: any) => boolean | void = () => false
   const t = await testRender(
-    <FeatureGuidePopover theme={DARK_THEME as any} accentColor="#7aa2f7" width={size.width} height={size.height} docked entries={sample}
-      onClose={() => { closed++ }} onNotice={(_tone, text) => { notices.push(text) }} onKeyHandlerReady={(handler) => { keys = handler }}
-      onCopy={(text) => { copied = text }} onRunCommand={(id) => { ran.push(id); return runResult }} />,
+    <FeatureGuidePopover
+      theme={DARK_THEME as any}
+      accentColor="#7aa2f7"
+      width={size.width}
+      height={size.height}
+      docked
+      entries={sample}
+      onClose={() => {
+        closed++
+      }}
+      onNotice={(_tone, text) => {
+        notices.push(text)
+      }}
+      onKeyHandlerReady={(handler) => {
+        keys = handler
+      }}
+      onCopy={(text) => {
+        copied = text
+      }}
+      onRunCommand={(id) => {
+        ran.push(id)
+        return runResult
+      }}
+    />,
     size,
   )
-  const press = async (name: string, sequence = name.length === 1 ? name : '') => { await act(async () => { keys({ name, sequence, ctrl: false, shift: false }); await new Promise((r) => setTimeout(r, 20)) }) }
-  const type = async (text: string) => { for (const ch of text) await press(ch, ch) }
-  const frame = async () => { await act(async () => { await new Promise((r) => setTimeout(r, 40)) }); await t.renderOnce(); return t.captureCharFrame() }
+  const press = async (name: string, sequence = name.length === 1 ? name : '') => {
+    await act(async () => {
+      keys({ name, sequence, ctrl: false, shift: false })
+      await new Promise((r) => setTimeout(r, 20))
+    })
+  }
+  const type = async (text: string) => {
+    for (const ch of text) await press(ch, ch)
+  }
+  const frame = async () => {
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 40))
+    })
+    await t.renderOnce()
+    return t.captureCharFrame()
+  }
   return { t, press, type, frame }
 }
 

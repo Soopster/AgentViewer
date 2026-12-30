@@ -16,8 +16,12 @@ export function createLiveTimelineMerge(persisted: TimelineRow[]) {
     let merged: TimelineRow[] | undefined
     let replaced: Set<string> | undefined
     for (const row of live) {
-      if (!row.message.blocks.some(block => (block.type === 'thinking' && block.reasoning)
-        || (row.message.provider === 'codex' && block.type === 'tool_thread'))) continue
+      if (
+        !row.message.blocks.some(
+          (block) => (block.type === 'thinking' && block.reasoning) || (row.message.provider === 'codex' && block.type === 'tool_thread'),
+        )
+      )
+        continue
       if (!positions) {
         positions = new Map()
         for (let i = 0; i < persisted.length; i++) {

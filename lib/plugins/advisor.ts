@@ -8,7 +8,14 @@ export { advisorSettingRows, type AdvisorSettingRow } from '../advisor/settingsM
 /** `provider` is absent for a legacy session, which the host reads as Claude's. */
 export type AdvisorSessionRef = { provider?: AgentProvider; sessionId: string }
 export type AdvisorHistoryItem = {
-  adviceId: string; at: number; advisor: string; asking?: string; trigger: string; followUp: boolean; ms: number; sound: boolean
+  adviceId: string
+  at: number
+  advisor: string
+  asking?: string
+  trigger: string
+  followUp: boolean
+  ms: number
+  sound: boolean
   outcome?: { adopted: boolean; validationPassed?: boolean }
 }
 export type AdvisorStats = {
@@ -20,7 +27,13 @@ export type AdvisorStats = {
   validated: { adopted: { passed: number; total: number }; rejected: { passed: number; total: number } }
 }
 export type AdvisorProposalItem = { id: string; at: number; setting: string; value: string; reason: string }
-export type AdvisorSnapshot = { config: AdvisorConfig; history: AdvisorHistoryItem[]; stats: AdvisorStats; remaining: number | null | undefined; proposals: AdvisorProposalItem[] }
+export type AdvisorSnapshot = {
+  config: AdvisorConfig
+  history: AdvisorHistoryItem[]
+  stats: AdvisorStats
+  remaining: number | null | undefined
+  proposals: AdvisorProposalItem[]
+}
 export type AdvisorAskInput = { cwd: string; session: AdvisorSessionRef | null; question?: string }
 export type AdvisorAnswer = { text: string; adviceId?: string; skipped?: boolean }
 

@@ -8,20 +8,15 @@ export const CLAUDE_LIVE_ASSISTANT_UUID_PREFIX = 'live-claude-assistant:'
 
 export function extractCodexTurnPlanText(payload: Record<string, unknown>): string | null {
   const plan = Array.isArray(payload.plan) ? payload.plan : []
-  const steps = plan
-    .flatMap((entry) => {
-      if (!entry || typeof entry !== 'object') return []
-      const record = entry as Record<string, unknown>
-      const step = typeof record.step === 'string' ? record.step.trim() : ''
-      if (!step) return []
-      const status = typeof record.status === 'string' ? record.status : ''
-      const marker = status === 'completed'
-        ? '[x]'
-        : status === 'inProgress'
-          ? '[~]'
-          : '[ ]'
-      return [`${marker} ${step}`]
-    })
+  const steps = plan.flatMap((entry) => {
+    if (!entry || typeof entry !== 'object') return []
+    const record = entry as Record<string, unknown>
+    const step = typeof record.step === 'string' ? record.step.trim() : ''
+    if (!step) return []
+    const status = typeof record.status === 'string' ? record.status : ''
+    const marker = status === 'completed' ? '[x]' : status === 'inProgress' ? '[~]' : '[ ]'
+    return [`${marker} ${step}`]
+  })
   const explanation = typeof payload.explanation === 'string' ? payload.explanation.trim() : ''
   if (steps.length === 0) return explanation || null
   return `${explanation ? `${explanation}\n\n` : ''}## Plan\n\n${steps.join('\n')}`
@@ -44,21 +39,15 @@ export function extractCodexVisibleAssistantText(payload: unknown): string | nul
   }
 
   if (record.type === 'codex_realtime_transcript_delta') {
-    return record.role === 'assistant' && typeof record.delta === 'string'
-      ? record.delta
-      : null
+    return record.role === 'assistant' && typeof record.delta === 'string' ? record.delta : null
   }
 
   if (record.type === 'codex_realtime_transcript_done') {
-    return record.role === 'assistant' && typeof record.text === 'string'
-      ? record.text
-      : null
+    return record.role === 'assistant' && typeof record.text === 'string' ? record.text : null
   }
 
   if (record.type === 'codex_realtime_transcript') {
-    return record.role === 'assistant' && typeof record.text === 'string'
-      ? record.text
-      : null
+    return record.role === 'assistant' && typeof record.text === 'string' ? record.text : null
   }
 
   if (record.type === 'codex_realtime_item_added') {
@@ -94,7 +83,8 @@ export function shouldReplaceCodexVisibleAssistantText(payload: unknown): boolea
 /** Codex saves each reply under its turn and item, which its text names as it streams. */
 export function codexLiveTextUuid(payload: Record<string, unknown>): string {
   return typeof payload.turnId === 'string' && payload.turnId && typeof payload.itemId === 'string' && payload.itemId
-    ? `${payload.turnId}:${payload.itemId}` : CODEX_LIVE_ASSISTANT_UUID
+    ? `${payload.turnId}:${payload.itemId}`
+    : CODEX_LIVE_ASSISTANT_UUID
 }
 
 function codexToolNameForDelta(type: unknown): string {
@@ -117,10 +107,7 @@ function codexLiveDeltaText(record: Record<string, unknown>): string | null {
   return null
 }
 
-export function appendCodexLiveToolOutput(
-  messages: ThreadedMessage[],
-  payload: Record<string, unknown>,
-  targetSession: Session): ThreadedMessage[] {
+export function appendCodexLiveToolOutput(messages: ThreadedMessage[], payload: Record<string, unknown>, targetSession: Session): ThreadedMessage[] {
   const deltaText = codexLiveDeltaText(payload)
   if (!deltaText) return messages
 
@@ -152,9 +139,7 @@ export function appendCodexLiveToolOutput(
 
   if (matched) return nextMessages
 
-  const sessionId = typeof payload.threadId === 'string' && payload.threadId
-    ? payload.threadId
-    : targetSession.sessionId
+  const sessionId = typeof payload.threadId === 'string' && payload.threadId ? payload.threadId : targetSession.sessionId
   const toolName = codexToolNameForDelta(payload.type)
   return [
     ...nextMessages,
@@ -163,20 +148,22 @@ export function appendCodexLiveToolOutput(
       uuid: messageUuid,
       sessionId,
       provider: targetSession.provider ?? 'codex',
-      blocks: [{
-        type: 'tool_thread',
-        toolUse: {
-          type: 'tool_use',
-          id: toolUseId,
-          name: toolName,
-          input: { status: 'running', itemId },
+      blocks: [
+        {
+          type: 'tool_thread',
+          toolUse: {
+            type: 'tool_use',
+            id: toolUseId,
+            name: toolName,
+            input: { status: 'running', itemId },
+          },
+          result: {
+            type: 'tool_result',
+            tool_use_id: toolUseId,
+            content: deltaText,
+          },
         },
-        result: {
-          type: 'tool_result',
-          tool_use_id: toolUseId,
-          content: deltaText,
-        },
-      }],
+      ],
     },
   ]
 }
@@ -198,34 +185,50 @@ export function bindClaudeLiveRows(messages: ThreadedMessage[], frame: Record<st
   const content = (frame.message as { content?: unknown } | undefined)?.content
   if (!Array.isArray(content)) return messages
   const blocks = content as { type?: string; id?: string }[]
-  const toolIds = blocks.flatMap((block) => typeof block?.id === 'string' ? [block.id] : [])
+  const toolIds = blocks.flatMap((block) => (typeof block?.id === 'string' ? [block.id] : []))
   const hasText = blocks.some((block) => block?.type === 'text')
-  const index = messages.findIndex((message) => messageOwner(message) === sessionOwner && (
-    (hasText && message.uuid.startsWith(CLAUDE_LIVE_ASSISTANT_UUID_PREFIX))
-    || (message.uuid.startsWith('live-tool:') && toolIds.some((id) => holdsTool(message, id)))
-  ))
+  const index = messages.findIndex(
+    (message) =>
+      messageOwner(message) === sessionOwner &&
+      ((hasText && message.uuid.startsWith(CLAUDE_LIVE_ASSISTANT_UUID_PREFIX)) ||
+        (message.uuid.startsWith('live-tool:') && toolIds.some((id) => holdsTool(message, id)))),
+  )
   if (messages.some((message) => message.uuid === uuid && messageOwner(message) === sessionOwner)) return messages
   // Sent whole, without streaming first: an API error, or a reply Claude Code fell back to fetching in one piece.
   if (index < 0) {
-    const whole = !session ? [] : (blocks as ContentBlock[]).flatMap((block): ThreadedMessage['blocks'] => block.type === 'text' && String(block.text).trim() ? [{ type: 'text', text: String(block.text) }]
-      : block.type === 'tool_use' ? [{ type: 'tool_thread', toolUse: block as ToolUseBlock, result: null }] : [])
-    return whole.length ? [...messages, { role: 'assistant', uuid, sessionId: session!.sessionId, providerInstanceId: session!.providerInstanceId,
-      provider: session!.provider ?? 'claude', timestamp: new Date().toISOString(), blocks: whole }] : messages
+    const whole = !session
+      ? []
+      : (blocks as ContentBlock[]).flatMap((block): ThreadedMessage['blocks'] =>
+          block.type === 'text' && String(block.text).trim()
+            ? [{ type: 'text', text: String(block.text) }]
+            : block.type === 'tool_use'
+              ? [{ type: 'tool_thread', toolUse: block as ToolUseBlock, result: null }]
+              : [],
+        )
+    return whole.length
+      ? [
+          ...messages,
+          {
+            role: 'assistant',
+            uuid,
+            sessionId: session!.sessionId,
+            providerInstanceId: session!.providerInstanceId,
+            provider: session!.provider ?? 'claude',
+            timestamp: new Date().toISOString(),
+            blocks: whole,
+          },
+        ]
+      : messages
   }
-  return messages.map((message, at) => at === index ? { ...message, uuid } : message)
+  return messages.map((message, at) => (at === index ? { ...message, uuid } : message))
 }
 
-export function updateLiveToolThreadInput(
-  messages: ThreadedMessage[],
-  key: string,
-  input: Record<string, unknown>): ThreadedMessage[] {
+export function updateLiveToolThreadInput(messages: ThreadedMessage[], key: string, input: Record<string, unknown>): ThreadedMessage[] {
   return messages.map((message) => {
     if (!holdsTool(message, key)) return message
     return {
       ...message,
-      blocks: message.blocks.map((block) => block.type === 'tool_thread'
-        ? { ...block, toolUse: { ...block.toolUse, input } }
-        : block),
+      blocks: message.blocks.map((block) => (block.type === 'tool_thread' ? { ...block, toolUse: { ...block.toolUse, input } } : block)),
     }
   })
 }
@@ -237,9 +240,7 @@ export function streamEventIndex(payload: unknown, eventType: string): number | 
   const event = record.event
   if (!event || typeof event !== 'object') return null
   const eventRecord = event as Record<string, unknown>
-  return eventRecord.type === eventType && typeof eventRecord.index === 'number'
-    ? eventRecord.index
-    : null
+  return eventRecord.type === eventType && typeof eventRecord.index === 'number' ? eventRecord.index : null
 }
 
 export function makeLiveAssistantTextMessage(session: Session, text: string, uuid: string, timestamp?: string): ThreadedMessage {

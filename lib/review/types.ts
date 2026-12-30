@@ -5,25 +5,50 @@ export type ReviewHunk = { id: string; filePath: string; index: number; header: 
 export type ReviewDocument = { revision: string; files: string[]; hunks: ReviewHunk[] }
 export type ReviewReply = { id: string; text: string; author: 'user' | 'agent'; createdAt: number }
 export type ReviewNote = {
-  id: string; filePath: string; range: SelectedLineRange; text: string
-  author: 'user' | 'agent'; replies: ReviewReply[]; resolved: boolean
-  createdAt: number; updatedAt: number; version: number
+  id: string
+  filePath: string
+  range: SelectedLineRange
+  text: string
+  author: 'user' | 'agent'
+  replies: ReviewReply[]
+  resolved: boolean
+  createdAt: number
+  updatedAt: number
+  version: number
   anchor?: { hunkId: string; oldStart: number; newStart: number }
   resolution: 'active' | 'stale' | 'orphaned'
 }
 export type ReviewDecision = { hunkId: string; status: 'approved' | 'investigate' | 'blocked'; rationale: string; updatedAt: number }
 export type ReviewTarget = { filePath: string; hunkId?: string; noteId?: string; range?: SelectedLineRange }
 export type ReviewView = {
-  id: string; surface: string; seenAt: number; revision: string
+  id: string
+  surface: string
+  seenAt: number
+  revision: string
   navigation?: { id: string; target: ReviewTarget; requestedAt: number; appliedAt?: number }
 }
 export type ReviewSnapshot = {
-  version: 1; sequence: number; source: string; document: ReviewDocument
-  notes: ReviewNote[]; decisions: ReviewDecision[]; views: ReviewView[]
-  receipts: string[]; migrated?: boolean
+  version: 1
+  sequence: number
+  source: string
+  document: ReviewDocument
+  notes: ReviewNote[]
+  decisions: ReviewDecision[]
+  views: ReviewView[]
+  receipts: string[]
+  migrated?: boolean
 }
 export type ReviewOperation =
-  | { type: 'note'; revision: string; id?: string; expectedVersion?: number; filePath: string; range: SelectedLineRange; text: string; author: 'user' | 'agent' }
+  | {
+      type: 'note'
+      revision: string
+      id?: string
+      expectedVersion?: number
+      filePath: string
+      range: SelectedLineRange
+      text: string
+      author: 'user' | 'agent'
+    }
   | { type: 'reply'; noteId: string; text: string; author: 'user' | 'agent' }
   | { type: 'resolve'; noteId: string; resolved: boolean; expectedVersion: number }
   | { type: 'delete'; noteId: string; expectedVersion: number }
@@ -32,7 +57,9 @@ export type ReviewOperation =
   | { type: 'ack'; viewId: string; navigationId: string }
 
 export type ReviewRequest = {
-  cwd: string; source: string; requestId: string
+  cwd: string
+  source: string
+  requestId: string
   operation?: ReviewOperation
   publish?: { patch?: string; refresh?: boolean; viewId: string; surface: string; close?: boolean }
 }

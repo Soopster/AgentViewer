@@ -20,17 +20,20 @@ export function createLocalHistorySource(): HistorySource {
             for (const session of page) out.push({ key: `${provider}:${session.sessionId}`, lastModified: session.lastModified ?? 0 })
             if (page.length < PAGE) break
           }
-        } catch { /* a provider that is off, missing or cannot list contributes nothing */ }
+        } catch {
+          /* a provider that is off, missing or cannot list contributes nothing */
+        }
       }
       return out
     },
     async read(session) {
       const split = session.key.indexOf(':')
-      const provider = session.key.slice(0, split) as import('../types').AgentProvider, sessionId = session.key.slice(split + 1)
+      const provider = session.key.slice(0, split) as import('../types').AgentProvider,
+        sessionId = session.key.slice(split + 1)
       const { getSessionAdapter } = await import('../adapters/registry')
       const adapter = await getSessionAdapter(provider)
       const { messages } = await adapter.readAllMessages!(sessionId)
-      return messages.map(message => ({ message: message.message, ...(message.timestamp ? { timestamp: message.timestamp } : {}) }))
+      return messages.map((message) => ({ message: message.message, ...(message.timestamp ? { timestamp: message.timestamp } : {}) }))
     },
   }
 }

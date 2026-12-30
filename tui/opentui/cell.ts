@@ -8,7 +8,19 @@
 // it in handlers and effects. Reading it while rendering the root is the mistake: nothing would tell the root
 // it had changed. A value the root does draw from stays state.
 import { sameData } from '../../lib/plugins/steady'
-import { createElement, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type DependencyList, type EffectCallback, type ReactNode, type SetStateAction } from 'react'
+import {
+  createElement,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type DependencyList,
+  type EffectCallback,
+  type ReactNode,
+  type SetStateAction,
+} from 'react'
 
 export type Cell<T> = {
   get: () => T
@@ -20,8 +32,12 @@ export type Cell<T> = {
 // While the root renders, a plain `get()` is that mistake; the tests turn it into an error.
 let rootRendering = false
 let guarded = false
-export function guardRootReads(on = true): void { guarded = on }
-export function markRootRender(rendering: boolean): void { rootRendering = rendering }
+export function guardRootReads(on = true): void {
+  guarded = on
+}
+export function markRootRender(rendering: boolean): void {
+  rootRendering = rendering
+}
 
 // What the read under way said it is worked out from. A cell it reads and does not name would leave it out of date
 // when that cell changes, which nothing on the screen would explain; the tests make it an error too.
@@ -31,26 +47,37 @@ function naming<T>(cells: readonly Readable[], read: () => T): T {
   if (!guarded) return read()
   const outer = named
   named = new Set(cells.flatMap((cell) => [cell, ...(origins.get(cell) ?? [])]).map((cell) => (cell as Watched).get))
-  try { return read() } finally { named = outer }
+  try {
+    return read()
+  } finally {
+    named = outer
+  }
 }
 
 function checkRead(get: unknown, starts?: readonly Watched[]): void {
   if (guarded && named && !named.has(get) && !(starts?.length && starts.every((start) => named!.has(start.get)))) {
     throw new Error('A cell was read that the code reading it does not list, so it would not hear of a change. Add it to the list.')
   }
-  if (guarded && rootRendering) throw new Error('A cell was read while the workspace root rendered. Give the cell to the component that draws it, or read it with useDerived.')
+  if (guarded && rootRendering)
+    throw new Error('A cell was read while the workspace root rendered. Give the cell to the component that draws it, or read it with useDerived.')
 }
 
 /** A cell over a value kept somewhere else (the workspace, the app's preferences). */
 export function createStoredCell<T>(read: () => T, set: Cell<T>['set'], subscribe: Cell<T>['subscribe']): Cell<T> {
-  const get = () => { checkRead(get); return naming([], read) }
+  const get = () => {
+    checkRead(get)
+    return naming([], read)
+  }
   return { get, set, subscribe }
 }
 
 export function createCell<T>(initial: T | (() => T)): Cell<T> {
   let value = typeof initial === 'function' ? (initial as () => T)() : initial
   const listeners = new Set<() => void>()
-  const get = () => { checkRead(get); return value }
+  const get = () => {
+    checkRead(get)
+    return value
+  }
   return {
     get,
     set: (action) => {
@@ -59,7 +86,12 @@ export function createCell<T>(initial: T | (() => T)): Cell<T> {
       value = next
       for (const listener of [...listeners]) listener()
     },
-    subscribe: (listener) => { listeners.add(listener); return () => { listeners.delete(listener) } },
+    subscribe: (listener) => {
+      listeners.add(listener)
+      return () => {
+        listeners.delete(listener)
+      }
+    },
   }
 }
 
@@ -74,10 +106,11 @@ export function useCell<T>(initial?: T | (() => T)): Cell<T | undefined> {
 export function useSteadyCell<T>(initial: T): Cell<T> {
   return useState(() => {
     const cell = createCell<T>(initial)
-    const set: Cell<T>['set'] = (action) => cell.set((previous) => {
-      const next = typeof action === 'function' ? (action as (previous: T) => T)(previous) : action
-      return sameData(previous, next) ? previous : next
-    })
+    const set: Cell<T>['set'] = (action) =>
+      cell.set((previous) => {
+        const next = typeof action === 'function' ? (action as (previous: T) => T)(previous) : action
+        return sameData(previous, next) ? previous : next
+      })
     return { ...cell, set }
   })[0]
 }
@@ -99,7 +132,8 @@ export function Drawn({ from, children }: { from: readonly Watched[]; children: 
   useDerived(from, () => {
     const values = from.map((cell) => cell.get())
     const last = changes.current
-    if (values.length !== last.values.length || values.some((value, index) => !Object.is(value, last.values[index]))) changes.current = { values, count: last.count + 1 }
+    if (values.length !== last.values.length || values.some((value, index) => !Object.is(value, last.values[index])))
+      changes.current = { values, count: last.count + 1 }
     return changes.current.count
   })
   return naming(from, children)
@@ -117,7 +151,9 @@ export function drawn(from: readonly Watched[], children: () => ReactNode): Reac
  */
 export function useCellEffect(cells: readonly Watched[], effect: EffectCallback, alsoOn: DependencyList = []): void {
   const latest = useRef(effect)
-  useLayoutEffect(() => { latest.current = effect })
+  useLayoutEffect(() => {
+    latest.current = effect
+  })
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => watchCells(cells, latest), [...cells, ...alsoOn])
 }
@@ -223,7 +259,7 @@ export function useDerivedCell<T>(cells: readonly Watched[], read: () => T, deps
       last?.retire(currentValue(held as { current: Derivation<T> }))
     }
     return held.current!
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [...cells, ...deps])
   derivation.refresh(read)
   return derivation.cell
@@ -243,7 +279,13 @@ function derive<T>(cells: readonly Watched[], read: () => T, starts: readonly Wa
   let asked = false
   let watchers = 0
   let successor: (() => T) | null = null
-  if (first) { value = first.value; unguarded(() => { started = readStarts(); from = readCells() }) }
+  if (first) {
+    value = first.value
+    unguarded(() => {
+      started = readStarts()
+      from = readCells()
+    })
+  }
   const get = () => {
     checkRead(get, starts)
     return current()
@@ -266,7 +308,10 @@ function derive<T>(cells: readonly Watched[], read: () => T, starts: readonly Wa
     subscribe: (listener) => {
       const stops = starts.map((start) => start.subscribe(listener))
       watchers++
-      return () => { watchers--; for (const stop of stops) stop() }
+      return () => {
+        watchers--
+        for (const stop of stops) stop()
+      }
     },
   }
   origins.set(cell, starts)
@@ -277,14 +322,20 @@ function derive<T>(cells: readonly Watched[], read: () => T, starts: readonly Wa
       const next = unguarded(() => naming(nextCells, nextRead))
       const same = sameEntries(value, next, REBUILT_DEPTH)
       // Watchers are attached to the cells it starts from, so other ones need a new cell even for the same value.
-      if (!same || nextStarts.length !== starts.length || nextStarts.some((start, index) => start !== starts[index])) return { kept: false, value: { value: same ? value : next } }
+      if (!same || nextStarts.length !== starts.length || nextStarts.some((start, index) => start !== starts[index]))
+        return { kept: false, value: { value: same ? value : next } }
       cells = nextCells
       read = nextRead
       asked = false
-      unguarded(() => { started = readStarts(); from = readCells() })
+      unguarded(() => {
+        started = readStarts()
+        from = readCells()
+      })
       return { kept: true }
     },
-    refresh: (nextRead) => { if (!successor) read = nextRead },
+    refresh: (nextRead) => {
+      if (!successor) read = nextRead
+    },
     retire: (next) => {
       successor = next
       cells = []
@@ -305,10 +356,11 @@ export function useSteadyDerivedCell<T>(cells: readonly Watched[], read: () => T
   const source = useDerivedCell(cells, read, deps)
   const steady = useState(() => createCell<T>(() => unguarded(source.get)))[0]
   useLayoutEffect(() => {
-    const follow = () => steady.set((held) => {
-      const next = source.get()
-      return sameData(held, next) ? held : next
-    })
+    const follow = () =>
+      steady.set((held) => {
+        const next = source.get()
+        return sameData(held, next) ? held : next
+      })
     follow()
     return source.subscribe(follow)
   }, [source, steady])
@@ -318,7 +370,11 @@ export function useSteadyDerivedCell<T>(cells: readonly Watched[], read: () => T
 function unguarded<T>(read: () => T): T {
   const was = rootRendering
   rootRendering = false
-  try { return read() } finally { rootRendering = was }
+  try {
+    return read()
+  } finally {
+    rootRendering = was
+  }
 }
 
 function useSubscribeAll(cells: readonly Readable[]): Cell<unknown>['subscribe'] {
@@ -328,7 +384,9 @@ function useSubscribeAll(cells: readonly Readable[]): Cell<unknown>['subscribe']
       cells,
       subscribe: (listener) => {
         const stops = cells.map((cell) => cell.subscribe(listener))
-        return () => { for (const stop of stops) stop() }
+        return () => {
+          for (const stop of stops) stop()
+        }
       },
     }
   }

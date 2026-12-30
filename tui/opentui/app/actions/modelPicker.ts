@@ -10,8 +10,14 @@ import { sessionKey } from '../sessionList'
 import { EMPTY_MODEL_PICKER, type ModelPickerCell, type ModelPickerState } from '../modelPickerState'
 
 export async function openModelPicker({
-  composerTargetSession, selectedSession, showNotice, modelPicker, setModelPickerOpen,
-  setTuiCopilotPermissionModeByKey, tuiModelOverride, setTuiCopilotContextTierByKey
+  composerTargetSession,
+  selectedSession,
+  showNotice,
+  modelPicker,
+  setModelPickerOpen,
+  setTuiCopilotPermissionModeByKey,
+  tuiModelOverride,
+  setTuiCopilotContextTierByKey,
 }: {
   composerTargetSession: Session | null
   selectedSession: Session | null
@@ -29,13 +35,10 @@ export async function openModelPicker({
   }
   modelPicker.set({ ...EMPTY_MODEL_PICKER, target, loading: true })
   // An answer for a session the picker has since left is not this picker's.
-  const update = (change: Partial<ModelPickerState>) => modelPicker.set((current) => current.target === target ? { ...current, ...change } : current)
+  const update = (change: Partial<ModelPickerState>) => modelPicker.set((current) => (current.target === target ? { ...current, ...change } : current))
   setModelPickerOpen(true)
   try {
-    const [meta, composerOptions] = await Promise.all([
-      readTuiSessionMetadata(target),
-      readTuiComposerOptions(target.sessionId, target.provider),
-    ])
+    const [meta, composerOptions] = await Promise.all([readTuiSessionMetadata(target), readTuiComposerOptions(target.sessionId, target.provider)])
     const permissionOptions = (composerOptions.permissionModes ?? []).map((mode): SelectOption => ({
       name: mode.label,
       value: mode.value,
@@ -47,8 +50,7 @@ export async function openModelPicker({
       setTuiCopilotPermissionModeByKey((prev) => ({ ...prev, [sessionKey(target)]: reportedPermissionMode }))
     }
     const options = meta.models
-      .filter((m): m is { value: string; displayName?: string; description?: string } & typeof m =>
-        typeof m.value === 'string' && m.value.length > 0)
+      .filter((m): m is { value: string; displayName?: string; description?: string } & typeof m => typeof m.value === 'string' && m.value.length > 0)
       .map((m): ModelPickerOption => ({
         name: m.displayName || m.value,
         value: m.value,
@@ -62,14 +64,15 @@ export async function openModelPicker({
       return
     }
     const currentValue = tuiModelOverride[sessionKey(target)] ?? meta.currentModel ?? options[0]!.value
-    const idx = Math.max(0, options.findIndex((o) => o.value === currentValue))
+    const idx = Math.max(
+      0,
+      options.findIndex((o) => o.value === currentValue),
+    )
     update({ models: options, modelIndex: idx })
     // The stored tier only means anything for a model that reports long-context
     // support — dropping to a model that doesn't clears a stale 'long_context'.
     if (target.provider === 'copilot' && !options[idx]?.supportsLongContext) {
-      setTuiCopilotContextTierByKey((prev) => (
-        prev[sessionKey(target)] ? { ...prev, [sessionKey(target)]: 'default' } : prev
-      ))
+      setTuiCopilotContextTierByKey((prev) => (prev[sessionKey(target)] ? { ...prev, [sessionKey(target)]: 'default' } : prev))
     }
   } catch (err) {
     update({ error: err instanceof Error ? err.message : 'Failed to load models' })

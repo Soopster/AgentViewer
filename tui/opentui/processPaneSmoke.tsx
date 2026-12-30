@@ -27,7 +27,14 @@ async function until(predicate: () => boolean, what: string, timeoutMs = 5000): 
   while (Date.now() < deadline && !predicate()) await wait(25)
   assert(predicate(), what)
 }
-const alive = (pid: number) => { try { process.kill(pid, 0); return true } catch { return false } }
+const alive = (pid: number) => {
+  try {
+    process.kill(pid, 0)
+    return true
+  } catch {
+    return false
+  }
+}
 
 // ── Stack traces ────────────────────────────────────────────────────────────
 {
@@ -81,7 +88,7 @@ const alive = (pid: number) => { try { process.kill(pid, 0); return true } catch
 
   const prompt = buildStackTracePrompt({ trace, processName: 'web', command: 'npm run dev', cwd: '/repo' })
   assert(prompt.includes('`web` process (`npm run dev`') && prompt.includes('- /repo/src/server.ts:41:11'), `prompt context:\n${prompt}`)
-  assert(!prompt.includes('- /repo/node_modules'), 'dependency frames are not listed as the project\'s')
+  assert(!prompt.includes('- /repo/node_modules'), "dependency frames are not listed as the project's")
   assert(prompt.includes('Error: boom\n    at handler'), 'the trace is in the prompt verbatim')
   console.log('Traces: Node, Python, Go, tsc; the newest wins; the message line is kept; own frames first.')
 }
@@ -94,18 +101,35 @@ try {
   await writeFile(join(workspace, 'package.json'), JSON.stringify({ scripts: { dev: 'x', build: 'y' } }))
   await writeFile(join(workspace, 'pnpm-lock.yaml'), '')
   const suggested = await readProcessConfig(workspace)
-  assert(suggested.source === null && suggested.definitions.map((entry) => entry.command).join() === 'pnpm dev', `suggestions: ${JSON.stringify(suggested.definitions)}`)
+  assert(
+    suggested.source === null && suggested.definitions.map((entry) => entry.command).join() === 'pnpm dev',
+    `suggestions: ${JSON.stringify(suggested.definitions)}`,
+  )
   await mkdir(join(workspace, '.brumby'))
   await writeFile(join(workspace, '.brumby', 'processes.json'), '{ // mine\n "processes": [{ "name": "api", "command": "make api", "cwd": "svc" },],\n}')
   const declared = await readProcessConfig(workspace)
-  assert(declared.definitions.length === 1 && declared.definitions[0]!.cwd === join(workspace, 'svc') && declared.definitions[0]!.declared, `declared: ${JSON.stringify(declared)}`)
+  assert(
+    declared.definitions.length === 1 && declared.definitions[0]!.cwd === join(workspace, 'svc') && declared.definitions[0]!.declared,
+    `declared: ${JSON.stringify(declared)}`,
+  )
   console.log('processes.json is read leniently and replaces the suggestions.')
 
   // ── Stopping signals the whole group ─────────────────────────────────────
   const grandchild = addProcess({ name: 'group', command: 'sleep 30 & echo "child $!"; wait', cwd: workspace })
   startProcess(grandchild)
-  await until(() => getProcesses().find((entry) => entry.id === grandchild)!.lines.some((line) => line.startsWith('child ')), 'the group did not start')
-  const childPid = Number(getProcesses().find((entry) => entry.id === grandchild)!.lines.find((line) => line.startsWith('child '))!.slice(6))
+  await until(
+    () =>
+      getProcesses()
+        .find((entry) => entry.id === grandchild)!
+        .lines.some((line) => line.startsWith('child ')),
+    'the group did not start',
+  )
+  const childPid = Number(
+    getProcesses()
+      .find((entry) => entry.id === grandchild)!
+      .lines.find((line) => line.startsWith('child '))!
+      .slice(6),
+  )
   assert(alive(childPid), 'grandchild not running')
   stopProcess(grandchild)
   await until(() => getProcesses().find((entry) => entry.id === grandchild)!.status === 'exited', 'stop did not end the process')
@@ -130,12 +154,10 @@ try {
   const opened: Array<{ path: string; line?: number }> = []
   const notices: string[] = []
   const script = join(workspace, 'serve.sh')
-  await writeFile(script, [
-    'echo "listening on :3000"',
-    `echo "Error: boom"`,
-    'echo "    at handler (src/server.ts:41:11)"',
-    'while true; do sleep 0.05; echo tick; done',
-  ].join('\n'))
+  await writeFile(
+    script,
+    ['echo "listening on :3000"', `echo "Error: boom"`, 'echo "    at handler (src/server.ts:41:11)"', 'while true; do sleep 0.05; echo tick; done'].join('\n'),
+  )
 
   const pane = (
     <ProcessPane
@@ -144,20 +166,36 @@ try {
       height={18}
       focused
       cwd={workspace}
-      onKeyHandlerReady={(handler) => { handleKey = handler }}
-      onCaptureChange={(value) => { capture = value }}
-      onAskAgent={(prompt) => { asks.push(prompt) }}
-      onOpenFile={(path, line) => { opened.push({ path, line }) }}
-      onNotice={(_, text) => { notices.push(text) }}
+      onKeyHandlerReady={(handler) => {
+        handleKey = handler
+      }}
+      onCaptureChange={(value) => {
+        capture = value
+      }}
+      onAskAgent={(prompt) => {
+        asks.push(prompt)
+      }}
+      onOpenFile={(path, line) => {
+        opened.push({ path, line })
+      }}
+      onNotice={(_, text) => {
+        notices.push(text)
+      }}
     />
   )
   const setup = await testRender(pane, { width: 100, height: 18 })
   const settle = async (ms: number) => {
     const deadline = performance.now() + ms
-    while (performance.now() < deadline) await act(async () => { await setup.flush(); await wait(10) })
+    while (performance.now() < deadline)
+      await act(async () => {
+        await setup.flush()
+        await wait(10)
+      })
   }
   const press = async (sequence: string, name = sequence) => {
-    act(() => { handleKey?.({ name, ctrl: false, shift: sequence !== sequence.toLowerCase(), sequence }) })
+    act(() => {
+      handleKey?.({ name, ctrl: false, shift: sequence !== sequence.toLowerCase(), sequence })
+    })
     await settle(120)
   }
   const frame = () => setup.captureCharFrame()
@@ -176,9 +214,13 @@ try {
 
     await press('n')
     assert(captured() === 'input', 'n did not open the command input')
-    await act(async () => { await setup.mockInput.typeText(`sh ${script}`) })
+    await act(async () => {
+      await setup.mockInput.typeText(`sh ${script}`)
+    })
     await settle(80)
-    act(() => { setup.mockInput.pressEnter() })
+    act(() => {
+      setup.mockInput.pressEnter()
+    })
     await settle(400)
     assert(captured() === 'none', 'running a command left the input open')
     await settle(300)
@@ -204,7 +246,9 @@ try {
     const link = locate('server.ts:41')
     const url = (setup.renderer as unknown as { getLinkAt(x: number, y: number): string | null }).getLinkAt(link.x, link.y)
     assert(url === `file://${workspace}/src/server.ts#L41`, `the frame is not a file link: ${url}`)
-    await act(async () => { await setup.mockMouse.click(link.x + 1, link.y) })
+    await act(async () => {
+      await setup.mockMouse.click(link.x + 1, link.y)
+    })
     await settle(100)
     assert(opened.length === 1 && opened[0]!.path === `${workspace}/src/server.ts` && opened[0]!.line === 41, `click opened ${JSON.stringify(opened)}`)
     console.log('e hands the newest trace to an agent; its file:line opens the editor.')
@@ -216,7 +260,11 @@ try {
     assert(getProcesses().find((entry) => entry.id === running.id)?.status === 'running', 'closing the view killed the process')
     console.log('The process keeps running after its view is gone.')
   } finally {
-    try { act(() => setup.renderer.destroy()) } catch { /* already */ }
+    try {
+      act(() => setup.renderer.destroy())
+    } catch {
+      /* already */
+    }
   }
   console.log('Process pane smoke passed')
 } finally {

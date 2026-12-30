@@ -32,12 +32,14 @@ export async function GET(request: NextRequest, { params }: Params) {
   const { sessionId } = await params
   const provider = await resolveProvider(request, {})
   try {
-    return NextResponse.json(await withProviderRequest(request, provider, undefined, async () => {
-      const enabled = await readSessionRecapsEnabled()
-      if (enabled) ensureSessionRecapEngine()
-      const recap = await readSessionRecap({ provider, providerInstanceId: currentProviderInstanceId(provider), sessionId })
-      return { enabled, recap }
-    }))
+    return NextResponse.json(
+      await withProviderRequest(request, provider, undefined, async () => {
+        const enabled = await readSessionRecapsEnabled()
+        if (enabled) ensureSessionRecapEngine()
+        const recap = await readSessionRecap({ provider, providerInstanceId: currentProviderInstanceId(provider), sessionId })
+        return { enabled, recap }
+      }),
+    )
   } catch (err) {
     return NextResponse.json({ error: err instanceof Error ? err.message : 'Unknown error' }, { status: 500 })
   }
@@ -65,11 +67,13 @@ export async function DELETE(request: NextRequest, { params }: Params) {
   const { sessionId } = await params
   const provider = await resolveProvider(request, {})
   try {
-    const ok = await withProviderRequest(request, provider, undefined, () => removeSessionRecap({
-      provider,
-      providerInstanceId: currentProviderInstanceId(provider),
-      sessionId,
-    }))
+    const ok = await withProviderRequest(request, provider, undefined, () =>
+      removeSessionRecap({
+        provider,
+        providerInstanceId: currentProviderInstanceId(provider),
+        sessionId,
+      }),
+    )
     return NextResponse.json({ ok })
   } catch (err) {
     return NextResponse.json({ error: err instanceof Error ? err.message : 'Unknown error' }, { status: 500 })

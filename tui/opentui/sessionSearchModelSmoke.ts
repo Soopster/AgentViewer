@@ -7,10 +7,14 @@ const now = Date.parse('2026-11-02T00:00:00Z')
 assert.equal(searchParamsFor(EMPTY_FACETS, now), null)
 assert.equal(searchParamsFor({ ...EMPTY_FACETS, query: '   ' }, now), null)
 assert.deepEqual(searchParamsFor({ ...EMPTY_FACETS, query: ' resize ' }, now), { query: 'resize', limit: 25 })
-assert.deepEqual(
-  searchParamsFor({ query: 'x', provider: 'codex', date: 'week', hasError: true, touchedFile: ' App.tsx ' }, now),
-  { query: 'x', limit: 25, provider: 'codex', sinceMs: now - 7 * 86_400_000, hasError: true, touchedFile: 'App.tsx' },
-)
+assert.deepEqual(searchParamsFor({ query: 'x', provider: 'codex', date: 'week', hasError: true, touchedFile: ' App.tsx ' }, now), {
+  query: 'x',
+  limit: 25,
+  provider: 'codex',
+  sinceMs: now - 7 * 86_400_000,
+  hasError: true,
+  touchedFile: 'App.tsx',
+})
 // Facet changes: cycle with wrap, toggle, and text fields are not facets.
 assert.equal(changeFacet(EMPTY_FACETS, 'provider', -1)?.provider, 'pi')
 assert.equal(changeFacet(EMPTY_FACETS, 'date', 1)?.date, 'day')

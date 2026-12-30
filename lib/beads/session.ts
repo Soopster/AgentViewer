@@ -6,7 +6,13 @@ import type { BeadBoard, Bead } from './model'
 const textOf = (message: SessionMessage): string => {
   const content = (message.message as { content?: unknown } | undefined)?.content
   if (typeof content === 'string') return content
-  return Array.isArray(content) ? content.map(block => block && typeof block === 'object' && (block as { type?: string }).type === 'text' ? String((block as { text?: string }).text ?? '') : '').join('\n') : ''
+  return Array.isArray(content)
+    ? content
+        .map((block) =>
+          block && typeof block === 'object' && (block as { type?: string }).type === 'text' ? String((block as { text?: string }).text ?? '') : '',
+        )
+        .join('\n')
+    : ''
 }
 
 /** Each provider records a compaction differently; a miss only means no second briefing. */
@@ -19,12 +25,12 @@ function isCompaction(message: SessionMessage): boolean {
 }
 
 export function compactedSince(messages: readonly SessionMessage[], since: number): boolean {
-  return messages.some(message => !!message.timestamp && Date.parse(message.timestamp) > since && isCompaction(message))
+  return messages.some((message) => !!message.timestamp && Date.parse(message.timestamp) > since && isCompaction(message))
 }
 
 /** The turn was cut off, or ended by asking the person something: not the moment to push on. */
 export function turnAwaitsPerson(messages: readonly SessionMessage[]): boolean {
-  const last = [...messages].reverse().find(message => message.type !== 'system' && textOf(message).trim())
+  const last = [...messages].reverse().find((message) => message.type !== 'system' && textOf(message).trim())
   if (!last) return true
   const text = textOf(last).trim()
   return text.startsWith('[Request interrupted') || text.endsWith('?')
@@ -34,12 +40,12 @@ export type HeldClaim = { bead: Bead; claimedAt: number }
 
 /** Issues this session's agent claimed and has since neither closed nor commented on. */
 export function silentClaims(board: BeadBoard, sessionId: string): HeldClaim[] {
-  return board.issues.flatMap(bead => {
+  return board.issues.flatMap((bead) => {
     // A person's own claim and a team's tasks are not this agent's to be chased about.
     if (bead.status !== 'in_progress' || !bead.assignee || bead.assignee === 'you' || bead.assignee.startsWith('team:')) return []
-    if (!bead.sessions.some(item => item.sessionId === sessionId)) return []
-    const claimedAt = [...board.events].reverse().find(event => event.id === bead.id && event.kind === 'claimed')?.at ?? bead.updatedAt
-    return bead.comments.some(comment => comment.at >= claimedAt) ? [] : [{ bead, claimedAt }]
+    if (!bead.sessions.some((item) => item.sessionId === sessionId)) return []
+    const claimedAt = [...board.events].reverse().find((event) => event.id === bead.id && event.kind === 'claimed')?.at ?? bead.updatedAt
+    return bead.comments.some((comment) => comment.at >= claimedAt) ? [] : [{ bead, claimedAt }]
   })
 }
 

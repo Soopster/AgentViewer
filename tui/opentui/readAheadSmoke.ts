@@ -7,16 +7,22 @@ import { sessionKey } from './app/sessionList'
 import type { Session } from '../../lib/types'
 
 assert.ok(prefetchesNextOnly(), 'read-ahead is off as shipped')
-const sessions = ['a', 'b', 'c', 'd'].map(sessionId => ({ sessionId, provider: 'claude', cwd: '/x', summary: '', lastModified: 1 }) as Session)
+const sessions = ['a', 'b', 'c', 'd'].map((sessionId) => ({ sessionId, provider: 'claude', cwd: '/x', summary: '', lastModified: 1 }) as Session)
 async function settle(index: number, { busy = false, left = false } = {}) {
   const asked: string[] = []
   const key = sessionKey(sessions[index]!)
   const stop = runOverlaySettleEffect({
-    bootstrapped: true, committedSessionKey: key, sidebarSessionEntriesRef: { current: sessions }, foregroundLoadInFlightRef: { current: busy },
-    pendingForegroundLoadRef: { current: null }, selectedSessionKeyRef: { current: left ? 'elsewhere' : key },
-    prefetchSessionDetail: async session => { asked.push(session.sessionId) },
+    bootstrapped: true,
+    committedSessionKey: key,
+    sidebarSessionEntriesRef: { current: sessions },
+    foregroundLoadInFlightRef: { current: busy },
+    pendingForegroundLoadRef: { current: null },
+    selectedSessionKeyRef: { current: left ? 'elsewhere' : key },
+    prefetchSessionDetail: async (session) => {
+      asked.push(session.sessionId)
+    },
   })
-  await new Promise(resolve => setTimeout(resolve, NEXT_PREFETCH_DELAY_MS + 30))
+  await new Promise((resolve) => setTimeout(resolve, NEXT_PREFETCH_DELAY_MS + 30))
   stop?.()
   return asked
 }

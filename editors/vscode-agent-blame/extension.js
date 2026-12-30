@@ -18,8 +18,12 @@ function serverCommand(config, extensionDir) {
   try {
     const installed = JSON.parse(fs.readFileSync(path.join(extensionDir, 'server.json'), 'utf8'))
     if (installed && installed.node && installed.script && fs.existsSync(installed.script)) return [installed.node, installed.script]
-  } catch { /* not installed by `brumby lsp install` */ }
-  const onPath = (process.env.PATH || '').split(path.delimiter).some(dir => dir && fs.existsSync(path.join(dir, process.platform === 'win32' ? 'brumby.cmd' : 'brumby')))
+  } catch {
+    /* not installed by `brumby lsp install` */
+  }
+  const onPath = (process.env.PATH || '')
+    .split(path.delimiter)
+    .some((dir) => dir && fs.existsSync(path.join(dir, process.platform === 'win32' ? 'brumby.cmd' : 'brumby')))
   return onPath ? ['brumby', 'lsp'] : ['npx', '-y', '@soopster/brumby', 'lsp']
 }
 
@@ -31,9 +35,9 @@ class Connection {
     this.waiting = new Map()
     this.next = 1
     this.onNotification = options.onNotification
-    this.child.stdout.on('data', chunk => this.receive(chunk))
+    this.child.stdout.on('data', (chunk) => this.receive(chunk))
     this.child.stderr.on('data', () => {})
-    this.child.on('error', error => this.fail(error))
+    this.child.on('error', (error) => this.fail(error))
     this.child.on('exit', () => this.fail(new Error('Agent blame language server exited')))
   }
 
@@ -43,17 +47,25 @@ class Connection {
       const end = this.buffer.indexOf('\r\n\r\n')
       if (end < 0) return
       const match = /Content-Length:\s*(\d+)/i.exec(this.buffer.subarray(0, end).toString('ascii'))
-      if (!match) { this.buffer = this.buffer.subarray(end + 4); continue }
+      if (!match) {
+        this.buffer = this.buffer.subarray(end + 4)
+        continue
+      }
       const length = Number(match[1])
       if (this.buffer.length < end + 4 + length) return
       let message = null
-      try { message = JSON.parse(this.buffer.subarray(end + 4, end + 4 + length).toString('utf8')) } catch { /* skip */ }
+      try {
+        message = JSON.parse(this.buffer.subarray(end + 4, end + 4 + length).toString('utf8'))
+      } catch {
+        /* skip */
+      }
       this.buffer = this.buffer.subarray(end + 4 + length)
       if (!message) continue
       if (message.id !== undefined && this.waiting.has(message.id)) {
         const { resolve, reject } = this.waiting.get(message.id)
         this.waiting.delete(message.id)
-        if (message.error) reject(new Error(message.error.message)); else resolve(message.result)
+        if (message.error) reject(new Error(message.error.message))
+        else resolve(message.result)
       } else if (message.method) this.onNotification(message)
     }
   }
@@ -67,10 +79,15 @@ class Connection {
   request(method, params) {
     if (this.closed) return Promise.reject(new Error('Agent blame language server is not running'))
     const id = this.next++
-    return new Promise((resolve, reject) => { this.waiting.set(id, { resolve, reject }); this.write({ id, method, params }) })
+    return new Promise((resolve, reject) => {
+      this.waiting.set(id, { resolve, reject })
+      this.write({ id, method, params })
+    })
   }
 
-  notify(method, params) { this.write({ method, params }) }
+  notify(method, params) {
+    this.write({ method, params })
+  }
 
   fail(error) {
     if (this.closed) return
@@ -85,7 +102,13 @@ class Connection {
     this.write({ id: this.next++, method: 'shutdown' })
     this.write({ method: 'exit' })
     this.closed = true
-    setTimeout(() => { try { this.child.kill() } catch { /* gone */ } }, 500)
+    setTimeout(() => {
+      try {
+        this.child.kill()
+      } catch {
+        /* gone */
+      }
+    }, 500)
   }
 }
 
@@ -104,39 +127,56 @@ function activate(context) {
     const [command, ...args] = serverCommand(config(), context.extensionPath)
     const url = String(config().get('url') || '').trim()
     const conn = new Connection(command, url ? [...args, '--url', url] : args, {
-      onNotification: message => {
+      onNotification: (message) => {
         if (message.method === 'window/showMessage' && !warned) {
           warned = true
-          void vscode.window.showWarningMessage(String(message.params && message.params.message || 'Agent blame: Brumby is not running.'))
+          void vscode.window.showWarningMessage(String((message.params && message.params.message) || 'Agent blame: Brumby is not running.'))
         }
       },
     })
     conn.onExit = () => {
-      if (connection === conn) { connection = null; starting = null }
+      if (connection === conn) {
+        connection = null
+        starting = null
+      }
       if (conn.stopped) return
       // A server that keeps dying is left alone until the restart command or a settings change.
-      if (restarts >= MAX_RESTARTS) { gaveUp = true; return }
-      setTimeout(() => { void start() }, 500 * 2 ** restarts++)
+      if (restarts >= MAX_RESTARTS) {
+        gaveUp = true
+        return
+      }
+      setTimeout(
+        () => {
+          void start()
+        },
+        500 * 2 ** restarts++,
+      )
     }
-    starting = conn.request('initialize', {
-      processId: process.pid,
-      rootUri: null,
-      capabilities: {},
-      initializationOptions: { codeLens: config().get('codeLens') !== false },
-    }).then(() => {
-      conn.notify('initialized', {})
-      connection = conn
-      lensesChanged.fire()
-      return conn
-    }).catch(() => {
-      if (starting === pending) starting = null
-      return null
-    })
+    starting = conn
+      .request('initialize', {
+        processId: process.pid,
+        rootUri: null,
+        capabilities: {},
+        initializationOptions: { codeLens: config().get('codeLens') !== false },
+      })
+      .then(() => {
+        conn.notify('initialized', {})
+        connection = conn
+        lensesChanged.fire()
+        return conn
+      })
+      .catch(() => {
+        if (starting === pending) starting = null
+        return null
+      })
     const pending = starting
     return starting
   }
   const stop = () => {
-    if (connection) { connection.stopped = true; connection.stop() }
+    if (connection) {
+      connection.stopped = true
+      connection.stop()
+    }
     connection = null
     starting = null
   }
@@ -167,20 +207,34 @@ function activate(context) {
         if (config().get('codeLens') === false) return []
         const result = await ask('textDocument/codeLens', document, {})
         if (!Array.isArray(result)) return []
-        return result.map(lens => new vscode.CodeLens(
-          new vscode.Range(lens.range.start.line, lens.range.start.character, lens.range.end.line, lens.range.end.character),
-          { title: lens.command && lens.command.title || '', command: '' },
-        ))
+        return result.map(
+          (lens) =>
+            new vscode.CodeLens(new vscode.Range(lens.range.start.line, lens.range.start.character, lens.range.end.line, lens.range.end.character), {
+              title: (lens.command && lens.command.title) || '',
+              command: '',
+            }),
+        )
       },
     }),
-    vscode.workspace.onDidSaveTextDocument(document => {
+    vscode.workspace.onDidSaveTextDocument((document) => {
       if (connection && document.uri.scheme === 'file') connection.notify('textDocument/didSave', { textDocument: { uri: document.uri.toString() } })
       lensesChanged.fire()
     }),
-    vscode.workspace.onDidChangeConfiguration(event => {
-      if (event.affectsConfiguration('agentBlame')) { stop(); restarts = 0; gaveUp = false; lensesChanged.fire() }
+    vscode.workspace.onDidChangeConfiguration((event) => {
+      if (event.affectsConfiguration('agentBlame')) {
+        stop()
+        restarts = 0
+        gaveUp = false
+        lensesChanged.fire()
+      }
     }),
-    vscode.commands.registerCommand('agentBlame.restart', () => { stop(); restarts = 0; gaveUp = false; warned = false; void start().then(() => lensesChanged.fire()) }),
+    vscode.commands.registerCommand('agentBlame.restart', () => {
+      stop()
+      restarts = 0
+      gaveUp = false
+      warned = false
+      void start().then(() => lensesChanged.fire())
+    }),
     { dispose: stop },
   )
 }

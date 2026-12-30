@@ -13,8 +13,16 @@ async function steer(provider: 'claude-acp' | 'codex', withSteer: boolean) {
   setRunningSession('s1', {
     provider,
     requestId: 't1',
-    interrupt: async () => { interrupts += 1 },
-    ...(withSteer ? { steer: async () => { steers += 1 } } : {}),
+    interrupt: async () => {
+      interrupts += 1
+    },
+    ...(withSteer
+      ? {
+          steer: async () => {
+            steers += 1
+          },
+        }
+      : {}),
   })
   try {
     const result = await runViewSessionAction({ sessionId: 's1', provider, body: { action: 'steer', message: 'also do X', turnRequestId: 't1' } })

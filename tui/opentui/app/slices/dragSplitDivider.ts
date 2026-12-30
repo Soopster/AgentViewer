@@ -17,13 +17,13 @@ import { SPLIT_PANE_MAX } from '../layoutConstants'
 import { runDragSplitDivider } from '../actions/windows'
 
 export type UseDragSplitDividerGroupContext = {
-  splitDividerPointCell: Cell<{ x: number; y: number; } | null>
+  splitDividerPointCell: Cell<{ x: number; y: number } | null>
   checkpointWindowLayout: () => void
-  windowAreaRect: () => { x: number; y: number; width: number; height: number; } | null
-  setSplitDividerPoint: React.Dispatch<React.SetStateAction<{ x: number; y: number; } | null>>
-  splitDividerDraggingCell: Cell<'primary' | 'secondary' | { group: WindowGroupKey; index: number; } | null>
+  windowAreaRect: () => { x: number; y: number; width: number; height: number } | null
+  setSplitDividerPoint: React.Dispatch<React.SetStateAction<{ x: number; y: number } | null>>
+  splitDividerDraggingCell: Cell<'primary' | 'secondary' | { group: WindowGroupKey; index: number } | null>
   fittedWindows: WindowLayout
-  rectOf: (id: string) => { x: number; y: number; width: number; height: number; } | null
+  rectOf: (id: string) => { x: number; y: number; width: number; height: number } | null
   setSplitWeights: React.Dispatch<React.SetStateAction<Partial<Record<WindowGroupKey, number[]>>>>
   splitSecondaryShare: number
   setSplitSecondaryShare: React.Dispatch<React.SetStateAction<number>>
@@ -31,7 +31,7 @@ export type UseDragSplitDividerGroupContext = {
   splitReaderLast: boolean
   splitReaderShare: number
   setSplitReaderShare: React.Dispatch<React.SetStateAction<number>>
-  setSplitDividerDragging: React.Dispatch<React.SetStateAction<'primary' | 'secondary' | { group: WindowGroupKey; index: number; } | null>>
+  setSplitDividerDragging: React.Dispatch<React.SetStateAction<'primary' | 'secondary' | { group: WindowGroupKey; index: number } | null>>
   splitArrangement: WindowArrangement
   splitBottomShare: number
   splitWeights: Partial<Record<WindowGroupKey, number[]>>
@@ -50,27 +50,72 @@ export type UseDragSplitDividerGroupContext = {
 export function useDragSplitDividerGroup(ctx: UseDragSplitDividerGroupContext) {
   const [view] = useAppState<TuiTranscriptView>('transcriptView', 'conversation')
   const {
-    splitDividerPointCell, checkpointWindowLayout, windowAreaRect, setSplitDividerPoint,
-    splitDividerDraggingCell, fittedWindows, rectOf, setSplitWeights, splitSecondaryShare,
-    setSplitSecondaryShare, stackedSplit, splitReaderLast, splitReaderShare, setSplitReaderShare,
-    setSplitDividerDragging, splitArrangement, splitBottomShare, splitWeights, splitPaneCount,
-    applySplitPaneCount, splitCandidateSessions, showNotice, splitOrientation, setSplitOrientation,
-    setError, reconciledSplitTree, splitFocusIndex, setWindowSplitTree,
+    splitDividerPointCell,
+    checkpointWindowLayout,
+    windowAreaRect,
+    setSplitDividerPoint,
+    splitDividerDraggingCell,
+    fittedWindows,
+    rectOf,
+    setSplitWeights,
+    splitSecondaryShare,
+    setSplitSecondaryShare,
+    stackedSplit,
+    splitReaderLast,
+    splitReaderShare,
+    setSplitReaderShare,
+    setSplitDividerDragging,
+    splitArrangement,
+    splitBottomShare,
+    splitWeights,
+    splitPaneCount,
+    applySplitPaneCount,
+    splitCandidateSessions,
+    showNotice,
+    splitOrientation,
+    setSplitOrientation,
+    setError,
+    reconciledSplitTree,
+    splitFocusIndex,
+    setWindowSplitTree,
   } = ctx
 
   // The divider between the reader and its panes, dragged to a new share.
-  const dragSplitDivider = useStableEvent((event: { x: number; y: number }) => runDragSplitDivider({
-    splitDividerPoint: splitDividerPointCell.get(), checkpointWindowLayout, windowAreaRect, setSplitDividerPoint,
-    splitDividerDragging: splitDividerDraggingCell.get(), fittedWindows, rectOf, setSplitWeights, splitSecondaryShare,
-    setSplitSecondaryShare, stackedSplit, splitReaderLast, splitReaderShare, setSplitReaderShare,
-  }, event))
+  const dragSplitDivider = useStableEvent((event: { x: number; y: number }) =>
+    runDragSplitDivider(
+      {
+        splitDividerPoint: splitDividerPointCell.get(),
+        checkpointWindowLayout,
+        windowAreaRect,
+        setSplitDividerPoint,
+        splitDividerDragging: splitDividerDraggingCell.get(),
+        fittedWindows,
+        rectOf,
+        setSplitWeights,
+        splitSecondaryShare,
+        setSplitSecondaryShare,
+        stackedSplit,
+        splitReaderLast,
+        splitReaderShare,
+        setSplitReaderShare,
+      },
+      event,
+    ),
+  )
   const endSplitDividerDrag = useStableEvent(() => {
     const splitDividerDragging = splitDividerDraggingCell.get()
     const kind = splitDividerDragging
     setSplitDividerDragging(null)
     setSplitDividerPoint(null)
     if (kind === 'secondary' || (kind && typeof kind === 'object')) {
-      if (view !== 'engineering') void writeTuiWindowArrangement({ arrangement: splitArrangement, readerLast: splitReaderLast, secondaryShare: splitSecondaryShare, bottomShare: splitBottomShare, weights: splitWeights }).catch(() => {})
+      if (view !== 'engineering')
+        void writeTuiWindowArrangement({
+          arrangement: splitArrangement,
+          readerLast: splitReaderLast,
+          secondaryShare: splitSecondaryShare,
+          bottomShare: splitBottomShare,
+          weights: splitWeights,
+        }).catch(() => {})
     } else {
       if (view !== 'engineering') void writeTuiSplitReaderShare(splitReaderShare).catch(() => {})
     }
@@ -103,9 +148,10 @@ export function useDragSplitDividerGroup(ctx: UseDragSplitDividerGroupContext) {
       return
     }
     setSplitOrientation(next)
-    if (view !== 'engineering') void writeTuiSplitOrientation(next).catch((err) => {
-      setError(err instanceof Error ? err.message : 'Failed to store split orientation')
-    })
+    if (view !== 'engineering')
+      void writeTuiSplitOrientation(next).catch((err) => {
+        setError(err instanceof Error ? err.message : 'Failed to store split orientation')
+      })
     if (!quiet) showNotice('info', next === 'rows' ? 'Split panes: stacked' : 'Split panes: side-by-side')
   })
 
@@ -120,7 +166,10 @@ export function useDragSplitDividerGroup(ctx: UseDragSplitDividerGroupContext) {
   })
 
   return {
-    dragSplitDivider, endSplitDividerDrag, toggleSplitPanes, applySplitOrientation,
+    dragSplitDivider,
+    endSplitDividerDrag,
+    toggleSplitPanes,
+    applySplitOrientation,
     rotateSplitOrientation,
   }
 }

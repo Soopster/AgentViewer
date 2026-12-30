@@ -8,7 +8,9 @@ export const WORKER_IDLE_MS = 3_000
 export function createIdleStop(stop: () => void, idleMs = WORKER_IDLE_MS) {
   let timer: ReturnType<typeof setTimeout> | undefined
   return {
-    busy() { clearTimeout(timer) },
+    busy() {
+      clearTimeout(timer)
+    },
     idle() {
       clearTimeout(timer)
       timer = setTimeout(stop, idleMs)

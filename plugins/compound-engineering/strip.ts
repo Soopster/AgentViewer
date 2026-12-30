@@ -7,20 +7,36 @@ import { ceSessionKey, type CeState } from '../../lib/compound/types'
 import { isCeMessage } from '../../lib/compound/command'
 import { count, draftSuggestions, pipelineAction, pipelineLine, skillCommand } from './model'
 
-export interface StripAction { id: string; label: string; run: () => void }
-export interface Strip { text: string; warn: boolean; actions: StripAction[]; skills: { name: string; run: () => void }[] }
+export interface StripAction {
+  id: string
+  label: string
+  run: () => void
+}
+export interface Strip {
+  text: string
+  warn: boolean
+  actions: StripAction[]
+  skills: { name: string; run: () => void }[]
+}
 // Fast only while a pipeline is moving; a repository that never adopted the tool is asked rarely.
-const PIPELINE_POLL_MS = 5_000, ADOPTED_POLL_MS = 15_000, IDLE_POLL_MS = 60_000
+const PIPELINE_POLL_MS = 5_000,
+  ADOPTED_POLL_MS = 15_000,
+  IDLE_POLL_MS = 60_000
 
 export function useCompoundStrip(service: PluginCompoundService, props: ComposerAccessoryProps): Strip | null {
   const { cwd, visible, signal, draft } = props
   const session = ceSessionKey(props.session)
   const typing = isCeMessage(draft)
   const moving = (next: CeState) => next.pipeline != null && next.pipeline.status !== 'done'
-  const { value: state, refresh } = useBackgroundRead(stop => service.read(cwd!, session, stop), {
-    plugin: 'compound-engineering', place: cwd ?? '', key: session, enabled: visible, now: typing, signal,
-    uses: next => next.configured || next.pipeline != null,
-    every: next => next && moving(next) ? PIPELINE_POLL_MS : next?.configured ? ADOPTED_POLL_MS : IDLE_POLL_MS,
+  const { value: state, refresh } = useBackgroundRead((stop) => service.read(cwd!, session, stop), {
+    plugin: 'compound-engineering',
+    place: cwd ?? '',
+    key: session,
+    enabled: visible,
+    now: typing,
+    signal,
+    uses: (next) => next.configured || next.pipeline != null,
+    every: (next) => (next && moving(next) ? PIPELINE_POLL_MS : next?.configured ? ADOPTED_POLL_MS : IDLE_POLL_MS),
   })
 
   const pipeline = state?.pipeline && state.pipeline.status !== 'done' ? state.pipeline : null
@@ -29,20 +45,46 @@ export function useCompoundStrip(service: PluginCompoundService, props: Composer
   const composer = props.services.composer
   const text = draft.trim()
   /** The command, keeping whatever was already typed as its arguments. */
-  const compose = (line: string) => typing || !text ? line : `${line.trimEnd()} ${text}`
+  const compose = (line: string) => (typing || !text ? line : `${line.trimEnd()} ${text}`)
   const fill = (line: string) => composer?.stageDraft?.(compose(line), draft)
   const open: StripAction = { id: 'open', label: 'Open', run: () => props.services.commands?.run('compound-open') }
-  const skills = draftSuggestions(draft, state).map(name => ({ name, run: () => { composer?.stageDraft?.(skillCommand(name), draft) } }))
+  const skills = draftSuggestions(draft, state).map((name) => ({
+    name,
+    run: () => {
+      composer?.stageDraft?.(skillCommand(name), draft)
+    },
+  }))
   if (pipeline) {
     const action = pipelineAction(pipeline)
     const actions: StripAction[] = []
-    if (action) actions.push({ id: 'approve', label: action.label, run: () => { void composer?.sendDraft(action.command) } })
+    if (action)
+      actions.push({
+        id: 'approve',
+        label: action.label,
+        run: () => {
+          void composer?.sendDraft(action.command)
+        },
+      })
     if (pipeline.status === 'gate') actions.push({ id: 'revise', label: 'Revise', run: () => fill('/ce /revise ') })
-    actions.push({ id: 'stop', label: 'Stop', run: () => { void service.act(cwd, { action: 'stop', pipeline: pipeline.id }).then(refresh).catch(() => {}) } }, open)
+    actions.push(
+      {
+        id: 'stop',
+        label: 'Stop',
+        run: () => {
+          void service
+            .act(cwd, { action: 'stop', pipeline: pipeline.id })
+            .then(refresh)
+            .catch(() => {})
+        },
+      },
+      open,
+    )
     return { text: `∞ ${pipelineLine(pipeline)}`, warn: pipeline.status !== 'running', actions, skills }
   }
   return {
-    text: `∞ Compound · ${count(state.plans.length, 'plan')} · ${count(state.solutions.length, 'learning')}`, warn: false, skills,
+    text: `∞ Compound · ${count(state.plans.length, 'plan')} · ${count(state.solutions.length, 'learning')}`,
+    warn: false,
+    skills,
     actions: [
       { id: 'brainstorm', label: 'Brainstorm', run: () => fill(skillCommand('ce-brainstorm')) },
       { id: 'compound', label: 'Compound', run: () => fill(skillCommand('ce-compound')) },

@@ -58,18 +58,20 @@ function commandChordSections(): ChordSection[] {
   const bindings = activeChordBindings()
   if (commandSections && commandSections.source === bindings) return commandSections.sections
   const source = bindings ?? new Map(Object.entries(PORTABLE_COMMAND_CHORDS))
-  const sections: ChordSection[] = [{
-    title: 'commands',
-    entries: [
-      ...[...source].map(([key, entry]) => ({
-        keys: key,
-        label: entry.label,
-        short: entry.short,
-        ...('hint' in entry ? { hint: entry.hint } : {}),
-      })),
-      { keys: 'esc · ⌃C · ⌃G', label: 'cancel the chord', short: 'cancel' },
-    ],
-  }]
+  const sections: ChordSection[] = [
+    {
+      title: 'commands',
+      entries: [
+        ...[...source].map(([key, entry]) => ({
+          keys: key,
+          label: entry.label,
+          short: entry.short,
+          ...('hint' in entry ? { hint: entry.hint } : {}),
+        })),
+        { keys: 'esc · ⌃C · ⌃G', label: 'cancel the chord', short: 'cancel' },
+      ],
+    },
+  ]
   commandSections = { source: bindings, sections }
   return sections
 }
@@ -77,7 +79,9 @@ function commandChordSections(): ChordSection[] {
 export const COMMAND_CHORD_MAP: ChordMap = {
   prefix: '⌃K',
   title: 'command chords',
-  get sections() { return commandChordSections() },
+  get sections() {
+    return commandChordSections()
+  },
 }
 
 /** Every entry the next keystroke could match, in overlay order. */
@@ -90,18 +94,22 @@ export function chordEntries(map: ChordMap): ChordEntry[] {
  * it cannot advertise a key the dispatcher no longer handles.
  */
 export function chordHintText(map: ChordMap): string {
-  return chordEntries(map)
-    .filter((entry) => entry.hint !== false)
-    // One key per entry in the hint. An entry may bind several keys for the
-    // same action (`% · v`), and spelling all of them out costs more width than
-    // the whole rest of the entry — the overlay is where the aliases belong.
-    .map((entry) => `${entry.keys.split(' · ')[0]} ${entry.short ?? entry.label}`)
-    .join('  ')
+  return (
+    chordEntries(map)
+      .filter((entry) => entry.hint !== false)
+      // One key per entry in the hint. An entry may bind several keys for the
+      // same action (`% · v`), and spelling all of them out costs more width than
+      // the whole rest of the entry — the overlay is where the aliases belong.
+      .map((entry) => `${entry.keys.split(' · ')[0]} ${entry.short ?? entry.label}`)
+      .join('  ')
+  )
 }
 
 /** The notice shown when a key is pressed that the prefix does not bind. */
 export function chordUnknownKeyNotice(map: ChordMap, pressed: string): string {
-  const keys = chordEntries(map).map((entry) => entry.keys).join(' · ')
+  const keys = chordEntries(map)
+    .map((entry) => entry.keys)
+    .join(' · ')
   return `${map.prefix} ${pressed} is not bound — ${keys}`
 }
 
@@ -129,9 +137,15 @@ export function filterChordHelpRows(rows: ChordHelpRow[], query: string): ChordH
   const out: ChordHelpRow[] = []
   let heading: ChordHelpRow | null = null
   for (const row of rows) {
-    if (row.keys === null) { heading = row; continue }
+    if (row.keys === null) {
+      heading = row
+      continue
+    }
     if (!row.label.toLowerCase().includes(needle) && !row.keys.toLowerCase().includes(needle)) continue
-    if (heading) { out.push(heading); heading = null }
+    if (heading) {
+      out.push(heading)
+      heading = null
+    }
     out.push(row)
   }
   return out
@@ -147,7 +161,15 @@ const ARROWS: Record<string, string> = { '←': 'left', '→': 'right', '↑': '
  */
 export function chordKeyEvent(keys: string): ChordKeyEvent | null {
   const first = keys.split(' · ')[0]!.split(' … ')[0]!.trim()
-  const key = (name: string, sequence: string, extra: Partial<ChordKeyEvent> = {}): ChordKeyEvent => ({ name, sequence, ctrl: false, shift: false, meta: false, option: false, ...extra })
+  const key = (name: string, sequence: string, extra: Partial<ChordKeyEvent> = {}): ChordKeyEvent => ({
+    name,
+    sequence,
+    ctrl: false,
+    shift: false,
+    meta: false,
+    option: false,
+    ...extra,
+  })
   if (first === 'space') return key('space', ' ')
   if (first === 'enter' || first === '↵') return key('return', '\r')
   if (first === 'tab') return key('tab', '\t')
@@ -169,7 +191,12 @@ export function chordHelpRows(map: ChordMap): ChordHelpRow[] {
   for (const section of [...map.sections, ...(map.unprefixedSections ?? [])]) {
     rows.push({ id: `head:${section.title}`, keys: null, label: section.title })
     for (const entry of section.entries) {
-      rows.push({ id: `${section.title}:${entry.keys}`, keys: entry.keys, label: entry.label, runnable: prefixed.has(section) && (chordKeyEvent(entry.keys) !== null || entry.keys.startsWith('esc')) })
+      rows.push({
+        id: `${section.title}:${entry.keys}`,
+        keys: entry.keys,
+        label: entry.label,
+        runnable: prefixed.has(section) && (chordKeyEvent(entry.keys) !== null || entry.keys.startsWith('esc')),
+      })
     }
   }
   return rows

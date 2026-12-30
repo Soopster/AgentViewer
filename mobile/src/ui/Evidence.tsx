@@ -18,8 +18,16 @@ const LINES = 25
 const LETTERS = { text: 44, code: 38, diff: 38 }
 type Rows = { text: string; code: { client: Client; language?: string | undefined } & Partial<DiffLines> & { text: string } }
 
-const Said = ({ source }: { source: string }) => <View layout={{ paddingHorizontal: 14, paddingVertical: 4 }}><Markdown source={source} /></View>
-const Shown = (code: Rows['code']) => <View layout={{ paddingVertical: code.kinds ? 0 : 2 }}><Code {...code} inset={code.kinds ? 8 : 14} wraps /></View>
+const Said = ({ source }: { source: string }) => (
+  <View layout={{ paddingHorizontal: 14, paddingVertical: 4 }}>
+    <Markdown source={source} />
+  </View>
+)
+const Shown = (code: Rows['code']) => (
+  <View layout={{ paddingVertical: code.kinds ? 0 : 2 }}>
+    <Code {...code} inset={code.kinds ? 8 : 14} wraps />
+  </View>
+)
 const renderers: ListRenderers<Rows> = {
   text: ({ item }) => <Said source={item.data} />,
   code: ({ item }) => <Shown {...item.data} />,
@@ -33,7 +41,7 @@ export function Evidence({ client, parts, height }: { client: Client; parts: rea
     const rows: ListItem<Rows>[] = []
     let tall = 20
     parts.forEach((part, at) => {
-      const shown: Partial<DiffLines> & { text: string } = part.kind === 'diff' ? markedLines(part.text) ?? { text: part.text } : { text: part.text }
+      const shown: Partial<DiffLines> & { text: string } = part.kind === 'diff' ? (markedLines(part.text) ?? { text: part.text }) : { text: part.text }
       const cut = shown.kinds ? pieces(shown as DiffLines, LINES) : pieces({ text: shown.text, kinds: [], numbers: [] }, LINES).map(({ text }) => ({ text }))
       cut.forEach((piece, index) => {
         const key = `${at}:${index}:${piece.text}`
@@ -49,9 +57,20 @@ export function Evidence({ client, parts, height }: { client: Client; parts: rea
   if (guess <= height) {
     return (
       <View layout={{ paddingVertical: 10 }} style={{ background: theme.card, cornerRadius: 16 }}>
-        {items.map(item => item.type === 'text' ? <Said key={item.key} source={item.data as string} /> : <Shown key={item.key} {...item.data as Rows['code']} />)}
+        {items.map((item) =>
+          item.type === 'text' ? <Said key={item.key} source={item.data as string} /> : <Shown key={item.key} {...(item.data as Rows['code'])} />,
+        )}
       </View>
     )
   }
-  return <List dataSource={rows} renderers={renderers} estimatedItemSize={estimated(200)} contentPadding={{ top: 10, bottom: 10 }} layout={{ height, flex: 0 }} style={{ background: theme.card, cornerRadius: 16 }} />
+  return (
+    <List
+      dataSource={rows}
+      renderers={renderers}
+      estimatedItemSize={estimated(200)}
+      contentPadding={{ top: 10, bottom: 10 }}
+      layout={{ height, flex: 0 }}
+      style={{ background: theme.card, cornerRadius: 16 }}
+    />
+  )
 }

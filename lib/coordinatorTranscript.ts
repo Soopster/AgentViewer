@@ -57,7 +57,10 @@ function metadataValue(metadata: string, key: string): string | null {
 export function parseCoordinatorMail(text: string): { notes: string[]; messages: CoordinatorMailMessage[] } {
   const headers = [...text.matchAll(MAIL_HEADER_RE)]
   const lead = headers.length > 0 ? text.slice(0, headers[0]!.index) : text
-  const notes = lead.split('\n').map((line) => line.trim()).filter((line) => line && line !== '(empty)')
+  const notes = lead
+    .split('\n')
+    .map((line) => line.trim())
+    .filter((line) => line && line !== '(empty)')
   const messages = headers.map((header, index): CoordinatorMailMessage => {
     const metadata = header[3]!
     const bodyStart = header.index! + header[0].length

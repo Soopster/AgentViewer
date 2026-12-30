@@ -10,8 +10,28 @@ export const manifest = {
   stateVersion: 1,
   behavior: { hooks: ['afterTurn', 'runtimeEvent'] },
   widgets: [{ id: 'companion', slot: 'composer-status', order: 30 }],
-  surfaces: [{ id: 'tamagotchi', title: '◇ Tamagotchi', pin: null, single: true, keys: 'window',
-    placements: ['overlay', 'window'], windowLabel: 'Tamagotchi in a window', services: [] }],
-  commands: [{ id: 'tamagotchi', label: 'Tamagotchi', category: 'View', opens: 'tamagotchi', scope: 'application',
-    requires: null, renderers: ['web', 'tui'], keywords: ['pet', 'companion', 'hatch', 'feed', 'play'] }],
+  surfaces: [
+    {
+      id: 'tamagotchi',
+      title: '◇ Tamagotchi',
+      pin: null,
+      single: true,
+      keys: 'window',
+      placements: ['overlay', 'window'],
+      windowLabel: 'Tamagotchi in a window',
+      services: [],
+    },
+  ],
+  commands: [
+    {
+      id: 'tamagotchi',
+      label: 'Tamagotchi',
+      category: 'View',
+      opens: 'tamagotchi',
+      scope: 'application',
+      requires: null,
+      renderers: ['web', 'tui'],
+      keywords: ['pet', 'companion', 'hatch', 'feed', 'play'],
+    },
+  ],
 } as const satisfies PluginManifest

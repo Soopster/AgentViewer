@@ -25,7 +25,7 @@ const providerSource: ArchiveSource = {
     const failed: AgentProvider[] = []
     for (const provider of INDEX_REBUILD_PROVIDERS.filter((id) => !isProviderDisabled(id))) {
       try {
-        sessions.push(...await listProviderSessionsForIndex({ provider, includeWorktrees: true }))
+        sessions.push(...(await listProviderSessionsForIndex({ provider, includeWorktrees: true })))
       } catch {
         failed.push(provider)
       }
@@ -33,7 +33,8 @@ const providerSource: ArchiveSource = {
     return { sessions, failed }
   },
   messages: async (session) => {
-    const read = () => listViewSessionMessages(session.sessionId, { offset: 0, limit: INDEX_REBUILD_MESSAGE_LIMIT }, session.provider, session.providerInstanceId)
+    const read = () =>
+      listViewSessionMessages(session.sessionId, { offset: 0, limit: INDEX_REBUILD_MESSAGE_LIMIT }, session.provider, session.providerInstanceId)
     if ((session.provider ?? 'claude') !== 'claude') return read()
     const whole = () => withProviderProcessEnvironment(() => readClaudeHistory(session.sessionId))
     // A session the store import cannot read is still counted from what the transcript read gives.
@@ -90,15 +91,20 @@ async function runScan(source: ArchiveSource, full: boolean): Promise<void> {
     const key = persistedSessionKey(provider, session.sessionId, session.providerInstanceId)
     try {
       const messages = await source.messages(session)
-      pending.push(deriveRecord({
-        key,
-        provider,
-        providerInstanceId: session.providerInstanceId,
-        sessionId: session.sessionId,
-        title: (session.customTitle || session.summary || session.firstPrompt || session.sessionId).slice(0, 2000),
-        cwd: session.cwd ?? null,
-        modified: sessionModified(session),
-      }, messages))
+      pending.push(
+        deriveRecord(
+          {
+            key,
+            provider,
+            providerInstanceId: session.providerInstanceId,
+            sessionId: session.sessionId,
+            title: (session.customTitle || session.summary || session.firstPrompt || session.sessionId).slice(0, 2000),
+            cwd: session.cwd ?? null,
+            modified: sessionModified(session),
+          },
+          messages,
+        ),
+      )
     } catch {
       status = { ...status, errors: status.errors + 1 }
     }
@@ -115,14 +121,17 @@ export function scanArchive(options: { full?: boolean; source?: ArchiveSource } 
   if (running) return running
   status = { ...status, running: true, done: 0, total: 0, errors: 0 }
   const full = options.full === true
-  const own = !options.source && worksInOwnProcess()
-    ? runReportProcess(['scan', '--progress', ...(full ? ['--full'] : [])], ({ done, total, errors }) => {
-        if (typeof done === 'number' && typeof total === 'number') status = { ...status, done, total, errors: Number(errors) || 0 }
-      })
-    : Promise.resolve(false)
-  running = own.then((ran) => ran ? undefined : runScan(options.source ?? providerSource, full)).finally(() => {
-    status = { ...status, running: false, finishedAt: Date.now() }
-    running = null
-  })
+  const own =
+    !options.source && worksInOwnProcess()
+      ? runReportProcess(['scan', '--progress', ...(full ? ['--full'] : [])], ({ done, total, errors }) => {
+          if (typeof done === 'number' && typeof total === 'number') status = { ...status, done, total, errors: Number(errors) || 0 }
+        })
+      : Promise.resolve(false)
+  running = own
+    .then((ran) => (ran ? undefined : runScan(options.source ?? providerSource, full)))
+    .finally(() => {
+      status = { ...status, running: false, finishedAt: Date.now() }
+      running = null
+    })
   return running
 }

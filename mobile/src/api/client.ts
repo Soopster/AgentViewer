@@ -11,16 +11,23 @@ export type Response = {
   text(): Promise<string>
   arrayBuffer(): Promise<ArrayBuffer>
 }
-export type Fetch = (url: string, init?: {
-  method?: 'GET' | 'POST' | 'PATCH' | 'DELETE'
-  headers?: Record<string, string>
-  body?: string | ArrayBuffer
-  signal?: AbortSignal
-  credentials?: 'omit'
-}) => Promise<Response>
+export type Fetch = (
+  url: string,
+  init?: {
+    method?: 'GET' | 'POST' | 'PATCH' | 'DELETE'
+    headers?: Record<string, string>
+    body?: string | ArrayBuffer
+    signal?: AbortSignal
+    credentials?: 'omit'
+  },
+) => Promise<Response>
 
 export class ApiError extends Error {
-  constructor(message: string, readonly status: number, readonly code?: string) {
+  constructor(
+    message: string,
+    readonly status: number,
+    readonly code?: string,
+  ) {
     super(message)
     this.name = 'ApiError'
   }
@@ -28,7 +35,11 @@ export class ApiError extends Error {
 
 export async function errorFrom(response: Response): Promise<ApiError> {
   let body: { error?: unknown; code?: unknown } = {}
-  try { body = JSON.parse(await response.text()) as typeof body } catch { /* a proxy's HTML page */ }
+  try {
+    body = JSON.parse(await response.text()) as typeof body
+  } catch {
+    /* a proxy's HTML page */
+  }
   const message = typeof body?.error === 'string' ? body.error : `The computer answered with an error (${response.status})`
   return new ApiError(message, response.status, typeof body?.code === 'string' ? body.code : undefined)
 }
@@ -59,11 +70,14 @@ export function createClient(machine: Pick<Machine, 'origin' | 'credential'>, fe
     if (options.signal?.aborted) abort.abort()
     options.signal?.addEventListener('abort', forward)
     let timedOut = false
-    const timer = setTimeout(() => { timedOut = true; abort.abort() }, options.timeoutMs ?? REQUEST_TIMEOUT_MS)
+    const timer = setTimeout(() => {
+      timedOut = true
+      abort.abort()
+    }, options.timeoutMs ?? REQUEST_TIMEOUT_MS)
     try {
       const response = await fetch(machine.origin + path, init(options, abort.signal))
       if (!response.ok) throw await errorFrom(response)
-      return await response.json() as T
+      return (await response.json()) as T
     } catch (error) {
       if (timedOut) throw new Error('The computer did not answer in time.')
       throw error

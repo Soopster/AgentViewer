@@ -41,12 +41,9 @@ declare global {
   var __brumbyPendingPiUiRequests: Map<string, PendingPiUiRequest> | undefined
 }
 
-const piUiHandlers = globalThis.__brumbyPiUiHandlers
-  ?? (globalThis.__brumbyPiUiHandlers = new Map<string, PiUiHandler>())
-const piUiBoundSessions = globalThis.__brumbyPiUiBoundSessions
-  ?? (globalThis.__brumbyPiUiBoundSessions = new WeakSet<object>())
-const pendingPiUiRequests = globalThis.__brumbyPendingPiUiRequests
-  ?? (globalThis.__brumbyPendingPiUiRequests = new Map<string, PendingPiUiRequest>())
+const piUiHandlers = globalThis.__brumbyPiUiHandlers ?? (globalThis.__brumbyPiUiHandlers = new Map<string, PiUiHandler>())
+const piUiBoundSessions = globalThis.__brumbyPiUiBoundSessions ?? (globalThis.__brumbyPiUiBoundSessions = new WeakSet<object>())
+const pendingPiUiRequests = globalThis.__brumbyPendingPiUiRequests ?? (globalThis.__brumbyPendingPiUiRequests = new Map<string, PendingPiUiRequest>())
 
 function piUiSessionKey(sessionId: string): string {
   return JSON.stringify([currentProviderInstanceId('pi'), sessionId])
@@ -89,8 +86,7 @@ export async function ensurePiExtensionUiBound(session: AgentSession, sessionId:
       dispatchPiUi(sessionId, { method: 'confirm', title, message, timeout: opts?.timeout, signal: opts?.signal }) as Promise<boolean>,
     input: (title: string, placeholder?: string, opts?: { signal?: AbortSignal; timeout?: number }) =>
       dispatchPiUi(sessionId, { method: 'input', title, placeholder, timeout: opts?.timeout, signal: opts?.signal }) as Promise<string | undefined>,
-    editor: (title: string, prefill?: string) =>
-      dispatchPiUi(sessionId, { method: 'editor', title, prefill }) as Promise<string | undefined>,
+    editor: (title: string, prefill?: string) => dispatchPiUi(sessionId, { method: 'editor', title, prefill }) as Promise<string | undefined>,
     notify: (message: string, notifyType?: 'info' | 'warning' | 'error') => fire({ method: 'notify', message, notifyType }),
     onTerminalInput: () => () => {},
     setStatus: (key: string, value: string | undefined) => fire({ method: 'setStatus', title: key, value }),
@@ -150,17 +146,19 @@ function turnNoticeEvent(message: string): string {
   return `event: turn-notice\ndata: ${JSON.stringify({ message })}\n\n`
 }
 
-export function createPiUiBridge(
-  sessionId: string,
-  enqueue: (chunk: string) => void,
-  activeIds: Set<string>,
-): PiUiHandler {
+export function createPiUiBridge(sessionId: string, enqueue: (chunk: string) => void, activeIds: Set<string>): PiUiHandler {
   return async (request) => {
     if (request.method === 'notify') {
       if (request.message?.trim()) enqueue(turnNoticeEvent(request.message.trim()))
       return undefined
     }
-    if (request.method !== 'select' && request.method !== 'confirm' && request.method !== 'input' && request.method !== 'editor' && request.method !== 'interview') {
+    if (
+      request.method !== 'select' &&
+      request.method !== 'confirm' &&
+      request.method !== 'input' &&
+      request.method !== 'editor' &&
+      request.method !== 'interview'
+    ) {
       return undefined
     }
     const method = request.method
@@ -179,16 +177,16 @@ export function createPiUiBridge(
         request.signal?.removeEventListener('abort', onAbort)
         pendingPiUiRequests.delete(key)
         activeIds.delete(requestId)
-        enqueue(`data: ${JSON.stringify({
-          type: 'pi_ui',
-          event: { type: 'question.completed', data: { requestId } },
-        })}\n\n`)
+        enqueue(
+          `data: ${JSON.stringify({
+            type: 'pi_ui',
+            event: { type: 'question.completed', data: { requestId } },
+          })}\n\n`,
+        )
         resolve(result)
       }
       const onAbort = () => finish(defaultPiUiResult(method))
-      const timer = request.timeout && request.timeout > 0
-        ? setTimeout(onAbort, request.timeout)
-        : undefined
+      const timer = request.timeout && request.timeout > 0 ? setTimeout(onAbort, request.timeout) : undefined
       if (typeof timer === 'object' && timer && 'unref' in timer) timer.unref()
       request.signal?.addEventListener('abort', onAbort, { once: true })
       pendingPiUiRequests.set(key, {
@@ -211,11 +209,7 @@ export function cancelPendingPiUiRequests(sessionId: string, ids: Set<string>): 
   }
 }
 
-export function respondPiUiPermission(
-  sessionId: string,
-  requestId: string,
-  response: 'once' | 'always' | 'reject',
-): void {
+export function respondPiUiPermission(sessionId: string, requestId: string, response: 'once' | 'always' | 'reject'): void {
   const pending = findPendingPiUiRequest(sessionId, requestId)
   if (!pending) throw new PendingRequestGoneError('Question')
   if (pending.method === 'interview' && response === 'reject') {
@@ -236,11 +230,13 @@ export function respondPiUiQuestion(sessionId: string, requestId: string, answer
     for (const question of pending.questions ?? []) {
       const id = question.id!
       const values = Object.hasOwn(answers, id) ? answers[id]! : []
-      const options = new Set(question.options.map(option => option.value ?? option.label))
-      if ((!values.length && question.required) ||
-          (!question.multiSelect && values.length > 1) ||
-          new Set(values).size !== values.length ||
-          values.some(value => !value.trim() || value.length > 4000 || (!question.allowFreeform && !options.has(value)))) {
+      const options = new Set(question.options.map((option) => option.value ?? option.label))
+      if (
+        (!values.length && question.required) ||
+        (!question.multiSelect && values.length > 1) ||
+        new Set(values).size !== values.length ||
+        values.some((value) => !value.trim() || value.length > 4000 || (!question.allowFreeform && !options.has(value)))
+      ) {
         throw new Error('Answer the required questions and use the available options.')
       }
       if (values.length) accepted[id] = values
@@ -253,7 +249,13 @@ export function respondPiUiQuestion(sessionId: string, requestId: string, answer
   pending.resolve(pending.method === 'confirm' ? first === 'true' : first)
 }
 
-export async function requestPiInterview(sessionId: string, toolCallId: string, title: string, questions: PendingQuestion[], signal?: AbortSignal): Promise<PendingQuestionAnswers | undefined> {
+export async function requestPiInterview(
+  sessionId: string,
+  toolCallId: string,
+  title: string,
+  questions: PendingQuestion[],
+  signal?: AbortSignal,
+): Promise<PendingQuestionAnswers | undefined> {
   const result = await dispatchPiUi(sessionId, { method: 'interview', toolCallId, title, questions, signal, timeout: 600_000 })
   return typeof result === 'object' ? result : undefined
 }

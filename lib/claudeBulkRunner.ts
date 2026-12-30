@@ -12,6 +12,9 @@ declare global {
 
 /** Below this a transcript is read sooner than it is handed over. */
 export const WORTH_HANDING_OVER = 1_000_000
-export function installClaudeBulkRunner(run: ClaudeBulkRunner, from = WORTH_HANDING_OVER): void { globalThis.__brumbyClaudeBulkRunner = { run, from } }
-export const claudeBulkReadsHandedOver = (bytes: number) => bytes >= (globalThis.__brumbyClaudeBulkRunner?.from ?? Infinity) && globalThis.__brumbyClaudeBulkRunner !== undefined
+export function installClaudeBulkRunner(run: ClaudeBulkRunner, from = WORTH_HANDING_OVER): void {
+  globalThis.__brumbyClaudeBulkRunner = { run, from }
+}
+export const claudeBulkReadsHandedOver = (bytes: number) =>
+  bytes >= (globalThis.__brumbyClaudeBulkRunner?.from ?? Infinity) && globalThis.__brumbyClaudeBulkRunner !== undefined
 export const runClaudeBulkRead: ClaudeBulkRunner = async (name, input, bytes) => globalThis.__brumbyClaudeBulkRunner?.run(name, input, bytes)

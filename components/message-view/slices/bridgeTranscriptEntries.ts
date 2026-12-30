@@ -11,14 +11,15 @@ export type UseBridgeTranscriptEntriesGroupContext = {
 }
 
 export function useBridgeTranscriptEntriesGroup(ctx: UseBridgeTranscriptEntriesGroupContext) {
-  const {
-    composerSessions, composerOwnerKey, inputText,
-  } = ctx
+  const { composerSessions, composerOwnerKey, inputText } = ctx
 
   // Track bridge entries (sent + replies) with timestamps for inline transcript display
-  const [bridgeTranscriptEntries, setBridgeTranscriptEntries] = useComposerSessionState<
-    Array<{ kind: 'sent' | 'reply'; text: string; timestamp: string }>
-  >(composerSessions, composerOwnerKey, 'bridgeTranscriptEntries', () => [])
+  const [bridgeTranscriptEntries, setBridgeTranscriptEntries] = useComposerSessionState<Array<{ kind: 'sent' | 'reply'; text: string; timestamp: string }>>(
+    composerSessions,
+    composerOwnerKey,
+    'bridgeTranscriptEntries',
+    () => [],
+  )
   const persistedBridgeCountRef = composerSessions.ref(composerOwnerKey, 'persistedBridgeCount', 0)
   const [slashOpen, setSlashOpen] = useState(false)
   const [slashActiveIndex, setSlashActiveIndex] = useState(0)
@@ -38,11 +39,27 @@ export function useBridgeTranscriptEntriesGroup(ctx: UseBridgeTranscriptEntriesG
   const pushedCopilotAttachmentsRef = composerSessions.ref<SendAttachment[]>(composerOwnerKey, 'pushedCopilotAttachmentsRef', [])
 
   return {
-    bridgeTranscriptEntries, setBridgeTranscriptEntries, persistedBridgeCountRef, slashOpen,
-    setSlashOpen, slashActiveIndex, setSlashActiveIndex, slashItemRefs, liveSlashCommands,
-    setLiveSlashCommands, textareaRef, composerPrewarmInFlightRef, isComposingRef, timelineRef,
-    timelineContentRef, abortControllerRef, activeTurnRequestIdRef,
-    inputTextRef, suppressDraftSaveRef, sendInFlightRef, awaitingPersistedTurnRef,
+    bridgeTranscriptEntries,
+    setBridgeTranscriptEntries,
+    persistedBridgeCountRef,
+    slashOpen,
+    setSlashOpen,
+    slashActiveIndex,
+    setSlashActiveIndex,
+    slashItemRefs,
+    liveSlashCommands,
+    setLiveSlashCommands,
+    textareaRef,
+    composerPrewarmInFlightRef,
+    isComposingRef,
+    timelineRef,
+    timelineContentRef,
+    abortControllerRef,
+    activeTurnRequestIdRef,
+    inputTextRef,
+    suppressDraftSaveRef,
+    sendInFlightRef,
+    awaitingPersistedTurnRef,
     pushedCopilotAttachmentsRef,
   }
 }

@@ -3,14 +3,7 @@ import { SpanText } from '../../../tui/opentui/shell/sdk'
 import { useEffect, useRef, useState } from 'react'
 import type { ScrollBoxRenderable } from '@opentui/core'
 import { PLUGIN_API_VERSION, type PluginViewModule } from '../../../lib/plugins/types'
-import {
-  fitText,
-  selectMouse,
-  popoverRootProps,
-  PopoverDetachButton,
-  type TuiPluginView,
-  type TuiPluginViewProps,
-} from '../../../tui/opentui/shell/sdk'
+import { fitText, selectMouse, popoverRootProps, PopoverDetachButton, type TuiPluginView, type TuiPluginViewProps } from '../../../tui/opentui/shell/sdk'
 import { useHistory, type Mode } from '../useHistory'
 import { Timeline } from './Timeline'
 import type { Moment } from '../../../lib/plugins/timeMachine'
@@ -51,9 +44,7 @@ function Machine({
   const scroll = useRef<ScrollBoxRenderable>(null)
   const lanes =
     roomy && height >= 38
-      ? [...new Set(h.list.filter((m) => m.kind !== 'now').map(kind))]
-          .sort((a, b) => (a === 'Git' ? -1 : b === 'Git' ? 1 : a.localeCompare(b)))
-          .slice(0, 5)
+      ? [...new Set(h.list.filter((m) => m.kind !== 'now').map(kind))].sort((a, b) => (a === 'Git' ? -1 : b === 'Git' ? 1 : a.localeCompare(b))).slice(0, 5)
       : []
   const bodyHeight = Math.max(3, height - (docked ? 0 : 2) - (roomy ? 12 : 9) - lanes.length)
   const lines = Math.max(1, Math.floor((bodyHeight - 1) / (roomy ? 2 : 1)))
@@ -74,14 +65,12 @@ function Machine({
   }
   const k = h.keypress
   function cycleFile(delta: number) {
-    if (h.changes.length)
-      h.setFile(h.changes[(h.changes.indexOf(h.active) + delta + h.changes.length) % h.changes.length].path)
+    if (h.changes.length) h.setFile(h.changes[(h.changes.indexOf(h.active) + delta + h.changes.length) % h.changes.length].path)
   }
   function action(key: string) {
     if (cluster.length) {
       if (key === 'escape') setCluster([])
-      if (key === 'up' || key === 'down')
-        setCursor(Math.min(cluster.length - 1, Math.max(0, cursor + (key === 'up' ? -1 : 1))))
+      if (key === 'up' || key === 'down') setCursor(Math.min(cluster.length - 1, Math.max(0, cursor + (key === 'up' ? -1 : 1))))
       if (key === 'return' && cluster[cursor]) choose(cluster[cursor])
       return
     }
@@ -189,14 +178,12 @@ function Machine({
         scroll.current?.scrollBy((key === 'pagedown' ? 1 : -1) * Math.max(1, bodyHeight - 5))
         return
       }
-      setOffset((x) =>
-        Math.max(0, Math.min(Math.floor((content.length - 1) / 400) * 400, x + (key === 'pagedown' ? 400 : -400))),
-      )
+      setOffset((x) => Math.max(0, Math.min(Math.floor((content.length - 1) / 400) * 400, x + (key === 'pagedown' ? 400 : -400))))
       scroll.current?.scrollTo(0)
       return
     }
     if (key === 'v') {
-      if(h.tab===0)h.setTab(1)
+      if (h.tab === 0) h.setTab(1)
       h.setView(h.view === 'diff' ? 'before' : h.view === 'before' ? 'after' : 'diff')
       return
     }
@@ -295,18 +282,9 @@ function Machine({
   ]
   const content = preview
     ? h.preview.split('\n')
-    : [
-        ...h.notes,
-        ...h.overviewFiles.map(
-          (f) => f.status + ' ' + f.path + (f.binary ? ' · binary' : '  +' + f.added + ' −' + f.removed),
-        ),
-      ]
+    : [...h.notes, ...h.overviewFiles.map((f) => f.status + ' ' + f.path + (f.binary ? ' · binary' : '  +' + f.added + ' −' + f.removed))]
   const nativeDiff =
-    preview &&
-    (h.tab===0||h.view === 'diff') &&
-    h.preview.includes('\n@@ ') &&
-    content.length < 1200 &&
-    !h.preview.includes('preview truncated')
+    preview && (h.tab === 0 || h.view === 'diff') && h.preview.includes('\n@@ ') && content.length < 1200 && !h.preview.includes('preview truncated')
   const useSplit = split && previewWidth >= 92
   const badge = (m: Moment) => (m.kind === 'now' ? t.green : m.kind === 'commit' ? t.cyan : t.violet)
   return (
@@ -377,10 +355,7 @@ function Machine({
         {wide && h.finish && button('Swap', 'u')}
       </box>
       <text fg={t.amber} wrapMode="none">
-        {' ' +
-          h.status +
-          '    ' +
-          (h.start && h.finish ? short(h.start) + ' → ' + short(h.finish) : h.basis || h.notes[2] || '')}
+        {' ' + h.status + '    ' + (h.start && h.finish ? short(h.start) + ' → ' + short(h.finish) : h.basis || h.notes[2] || '')}
       </text>
       {cluster.length ? (
         <box flexGrow={1} paddingX={1}>
@@ -417,9 +392,7 @@ function Machine({
               ' in ' +
               (h.branchInfo?.destination ?? '…') +
               ' (suffix if needed)\n' +
-              (h.pending.turn
-                ? 'Pre-turn snapshot, including new files, as unstaged edits on the original base.'
-                : 'Clean checkout of this commit.')}
+              (h.pending.turn ? 'Pre-turn snapshot, including new files, as unstaged edits on the original base.' : 'Clean checkout of this commit.')}
           </text>
           <text fg={t.text}>
             {h.branchInfo
@@ -458,9 +431,7 @@ function Machine({
                     edit(true)
                   }}
                 >
-                  <text fg={field === i ? accent : t.text}>
-                    {name + '  ' + h.filters[name] + (editing && field === i ? '▏' : '')}
-                  </text>
+                  <text fg={field === i ? accent : t.text}>{name + '  ' + h.filters[name] + (editing && field === i ? '▏' : '')}</text>
                 </box>
               ))}
               {button('D Failed checks', 'd', h.filters.failed)}
@@ -493,13 +464,7 @@ function Machine({
                 const on = m === h.selected
                 const time = new Date(m.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false })
                 return (
-                  <box
-                    key={m.id}
-                    height={roomy ? 2 : 1}
-                    flexShrink={0}
-                    backgroundColor={on ? t.surface3 : undefined}
-                    onMouseDown={() => choose(m)}
-                  >
+                  <box key={m.id} height={roomy ? 2 : 1} flexShrink={0} backgroundColor={on ? t.surface3 : undefined} onMouseDown={() => choose(m)}>
                     {roomy && (
                       <SpanText wrapMode="none" fg={t.dim}>
                         <span fg={on ? accent : t.dim}>{on ? ' ▶ ' : '   '}</span>
@@ -551,9 +516,7 @@ function Machine({
                     }}
                   >
                     <SpanText wrapMode="none">
-                      <span fg={f.status === 'A' ? t.green : f.status === 'D' ? t.red : t.amber}>
-                        {' ' + f.status + ' '}
-                      </span>
+                      <span fg={f.status === 'A' ? t.green : f.status === 'D' ? t.red : t.amber}>{' ' + f.status + ' '}</span>
                       <span fg={h.active === f ? accent : t.text}>{fitText(path, len)}</span>
                       <span fg={t.muted}>{' ' + stats}</span>
                     </SpanText>
@@ -585,7 +548,7 @@ function Machine({
                 <box height={1} flexDirection="row" backgroundColor={t.surface}>
                   {!showFiles && button('‹', '[')}
                   {!showFiles && button('›', ']')}
-                  {button(h.tab===0?'diff':h.view, 'v', detail && !fileFocus)}
+                  {button(h.tab === 0 ? 'diff' : h.view, 'v', detail && !fileFocus)}
                   <text fg={accent} wrapMode="none">
                     {h.active.path}
                   </text>
@@ -629,9 +592,9 @@ function Machine({
                         }
                       }}
                       fg={
-                        preview && (h.tab===0||h.view === 'diff') && line.startsWith('+')
+                        preview && (h.tab === 0 || h.view === 'diff') && line.startsWith('+')
                           ? t.green
-                          : preview && (h.tab===0||h.view === 'diff') && line.startsWith('-')
+                          : preview && (h.tab === 0 || h.view === 'diff') && line.startsWith('-')
                             ? t.red
                             : i === 0
                               ? accent

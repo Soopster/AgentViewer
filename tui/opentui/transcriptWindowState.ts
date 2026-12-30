@@ -61,9 +61,13 @@ export function transcriptViewportPosition(sb: ScrollBoxRenderable) {
           return undefined
         }
         const block = findBlock(node)
-        return { scrollTop, anchorKey: node.id.slice(5), anchorOffset: offset,
-          blockAnchorKey: block?.id, blockAnchorOffset: block ? block.y - sb.content.y - scrollTop : undefined }
-
+        return {
+          scrollTop,
+          anchorKey: node.id.slice(5),
+          anchorOffset: offset,
+          blockAnchorKey: block?.id,
+          blockAnchorOffset: block ? block.y - sb.content.y - scrollTop : undefined,
+        }
       }
     } else {
       const children = node.getChildren()

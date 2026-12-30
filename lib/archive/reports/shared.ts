@@ -17,13 +17,17 @@ export const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 /** The project a directory belongs to: a worktree under a repository counts as that repository. */
 export function projectRoot(cwd: string | null): string {
   if (!cwd) return ''
-  return cwd.replace(/^\/private(?=\/(?:var|tmp)\/)/, '').replace(/[\\/](?:\.claude[\\/]|\.brumby[\\/])?\.?worktrees[\\/].*$/, '').replace(/[\\/]+$/, '')
+  return cwd
+    .replace(/^\/private(?=\/(?:var|tmp)\/)/, '')
+    .replace(/[\\/](?:\.claude[\\/]|\.brumby[\\/])?\.?worktrees[\\/].*$/, '')
+    .replace(/[\\/]+$/, '')
 }
 
 export const projectName = (root: string) => pathBasename(root) || '(no project)'
-export const refOf = (record: ArchiveRecord, messageUuid?: string): ArchiveRef | undefined => record.imported ? undefined : ({ provider: record.provider, sessionId: record.sessionId, providerInstanceId: record.providerInstanceId, messageUuid })
-export const pct = (part: number, whole: number) => whole > 0 ? `${Math.round((part / whole) * 100)}%` : '—'
-export const when = (ms: number) => ms ? `${localDay(ms).slice(5)} ${new Date(ms).toTimeString().slice(0, 5)}` : '—'
+export const refOf = (record: ArchiveRecord, messageUuid?: string): ArchiveRef | undefined =>
+  record.imported ? undefined : { provider: record.provider, sessionId: record.sessionId, providerInstanceId: record.providerInstanceId, messageUuid }
+export const pct = (part: number, whole: number) => (whole > 0 ? `${Math.round((part / whole) * 100)}%` : '—')
+export const when = (ms: number) => (ms ? `${localDay(ms).slice(5)} ${new Date(ms).toTimeString().slice(0, 5)}` : '—')
 export const plural = (n: number, word: string) => `${fmtNum(n)} ${word}${n === 1 ? '' : 's'}`
 
 export type Window = { records: ArchiveRecord[]; from: number; to: number; now: number; fromDay: string; toDay: string }
@@ -37,7 +41,7 @@ export type ReportContext = {
 }
 
 export const inRange = (window: Window, at: number) => at >= window.from && at <= window.to
-export const mean = (values: number[]) => values.length ? values.reduce((a, b) => a + b, 0) / values.length : 0
+export const mean = (values: number[]) => (values.length ? values.reduce((a, b) => a + b, 0) / values.length : 0)
 export function quantile(values: number[], p: number): number | null {
   if (!values.length) return null
   const sorted = [...values].sort((a, b) => a - b)
@@ -58,7 +62,12 @@ export function addUsage(into: Totals, bucket: UsageBucket, key: string): void {
   else into.cost += bucket.cost
 }
 
-export function usageBy(records: ArchiveRecord[], fromDay: string, toDay: string, keyOf: (record: ArchiveRecord, bucket: UsageBucket) => string): Map<string, Totals> {
+export function usageBy(
+  records: ArchiveRecord[],
+  fromDay: string,
+  toDay: string,
+  keyOf: (record: ArchiveRecord, bucket: UsageBucket) => string,
+): Map<string, Totals> {
   const groups = new Map<string, Totals>()
   for (const record of records) {
     for (const bucket of record.usage) {
@@ -73,7 +82,6 @@ export function usageBy(records: ArchiveRecord[], fromDay: string, toDay: string
 }
 
 export const sumUsage = (records: ArchiveRecord[], fromDay: string, toDay: string) => usageBy(records, fromDay, toDay, () => '').get('') ?? noTotals()
-
 
 /** Day keys from `from` (or the earliest given) to `to`, so a quiet day keeps its place. */
 export function dayAxis(from: number, to: number, days: Iterable<string>): string[] {

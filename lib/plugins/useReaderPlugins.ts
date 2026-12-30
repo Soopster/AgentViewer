@@ -12,12 +12,20 @@ export function useReaderPlugins(owner: string | null, commandsAllowed = true) {
   current.current = controller
   const disabled = useDisabledPlugins()
   useLayoutEffect(() => controller.prune(), [controller, disabled])
-  useEffect(() => { controller.activate(); return () => controller.dispose() }, [controller])
+  useEffect(() => {
+    controller.activate()
+    return () => controller.dispose()
+  }, [controller])
   useEffect(() => {
     if (!owner || !commandsAllowed) return
-    return subscribePluginCommands(id => {
+    return subscribePluginCommands((id) => {
       const command = getPluginCommand(id)
-      return Boolean(command?.webReader && command.renderers.includes('web') && isPluginEnabled(command.pluginId) && controller.open(command.webReader, command.webReaderAction))
+      return Boolean(
+        command?.webReader &&
+        command.renderers.includes('web') &&
+        isPluginEnabled(command.pluginId) &&
+        controller.open(command.webReader, command.webReaderAction),
+      )
     })
   }, [controller, owner, commandsAllowed])
   const snapshot = useSyncExternalStore(controller.subscribe, controller.getSnapshot, controller.getSnapshot)

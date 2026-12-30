@@ -1,12 +1,6 @@
 import type { NextRequest } from 'next/server'
 import { byteBacklog, readerStalled } from '@/lib/streamBacklog'
-import {
-  openTerminalSession,
-  subscribeTerminal,
-  unsubscribeTerminal,
-  type Subscriber,
-  type TerminalState,
-} from '@/lib/terminalSession'
+import { openTerminalSession, subscribeTerminal, unsubscribeTerminal, type Subscriber, type TerminalState } from '@/lib/terminalSession'
 
 export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'
@@ -43,34 +37,41 @@ export async function GET(request: NextRequest) {
     return encoder.encode(line)
   }
 
-  const stream = new ReadableStream<Uint8Array>({
-    start(controller) {
-      const sub: Subscriber = {
-        push: (chunk) => {
-          // The browser reconnects by itself and is sent the replay again.
-          if (readerStalled(controller)) { unsubscribeTerminal(id, sub); controller.error(new Error('The reader stopped reading')); return }
-          const b64 = Buffer.from(chunk).toString('base64')
-          controller.enqueue(encoder.encode(`event: out\ndata: ${b64}\n\n`))
-        },
-        status: (event) => controller.enqueue(stateEnvelope(event)),
-      }
-      const { replay, state } = subscribeTerminal(id, sub)
-      for (const chunk of replay) sub.push(chunk)
-      controller.enqueue(stateEnvelope(state))
-
-      request.signal.addEventListener('abort', () => {
-        unsubscribeTerminal(id, sub)
-        try {
-          controller.close()
-        } catch {
-          // already closed
+  const stream = new ReadableStream<Uint8Array>(
+    {
+      start(controller) {
+        const sub: Subscriber = {
+          push: (chunk) => {
+            // The browser reconnects by itself and is sent the replay again.
+            if (readerStalled(controller)) {
+              unsubscribeTerminal(id, sub)
+              controller.error(new Error('The reader stopped reading'))
+              return
+            }
+            const b64 = Buffer.from(chunk).toString('base64')
+            controller.enqueue(encoder.encode(`event: out\ndata: ${b64}\n\n`))
+          },
+          status: (event) => controller.enqueue(stateEnvelope(event)),
         }
-      })
+        const { replay, state } = subscribeTerminal(id, sub)
+        for (const chunk of replay) sub.push(chunk)
+        controller.enqueue(stateEnvelope(state))
+
+        request.signal.addEventListener('abort', () => {
+          unsubscribeTerminal(id, sub)
+          try {
+            controller.close()
+          } catch {
+            // already closed
+          }
+        })
+      },
+      cancel() {
+        // abort handler does the cleanup
+      },
     },
-    cancel() {
-      // abort handler does the cleanup
-    },
-  }, byteBacklog())
+    byteBacklog(),
+  )
 
   return new Response(stream, {
     headers: {

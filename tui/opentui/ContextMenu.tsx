@@ -55,24 +55,47 @@ export function ContextMenu({
   const selected = Math.min(cursor, Math.max(0, items.length - 1))
   const start = Math.min(Math.max(wheelStart, selected - capacity + 1), Math.max(0, items.length - capacity))
   const visibleStart = selected < start ? selected : start
-  const pick = useCallback((index: number) => {
-    const item = items[index]
-    if (item?.inert || item?.heading) return
-    onClose()
-    item?.run()
-  }, [items, onClose])
+  const pick = useCallback(
+    (index: number) => {
+      const item = items[index]
+      if (item?.inert || item?.heading) return
+      onClose()
+      item?.run()
+    },
+    [items, onClose],
+  )
 
-  const handleKey = useCallback((key: Key) => {
-    if (key.name === 'escape' || key.sequence === 'q') { onClose(); return }
-    if (key.name === 'down' || key.sequence === 'j') { setWheelStart(Math.max(0, selected + 2 - capacity)); setCursor(Math.min(items.length - 1, selected + 1)); return }
-    if (key.name === 'up' || key.sequence === 'k') { setWheelStart(Math.min(wheelStart, Math.max(0, selected - 1))); setCursor(Math.max(0, selected - 1)); return }
-    if (key.name === 'return' || key.name === 'space') pick(selected)
-  }, [selected, items.length, onClose, pick, capacity, wheelStart])
-  useEffect(() => { onKeyHandlerReady(handleKey) }, [handleKey, onKeyHandlerReady])
+  const handleKey = useCallback(
+    (key: Key) => {
+      if (key.name === 'escape' || key.sequence === 'q') {
+        onClose()
+        return
+      }
+      if (key.name === 'down' || key.sequence === 'j') {
+        setWheelStart(Math.max(0, selected + 2 - capacity))
+        setCursor(Math.min(items.length - 1, selected + 1))
+        return
+      }
+      if (key.name === 'up' || key.sequence === 'k') {
+        setWheelStart(Math.min(wheelStart, Math.max(0, selected - 1)))
+        setCursor(Math.max(0, selected - 1))
+        return
+      }
+      if (key.name === 'return' || key.name === 'space') pick(selected)
+    },
+    [selected, items.length, onClose, pick, capacity, wheelStart],
+  )
+  useEffect(() => {
+    onKeyHandlerReady(handleKey)
+  }, [handleKey, onKeyHandlerReady])
 
   const titleIcon = tuiIcon(icons, 'popup', '')
   const heading = titleIcon && title ? `${titleIcon} ${title}` : title
-  const inner = Math.max(...items.map((item) => item.label.length + (item.value ? item.value.length + 2 : 0) + (item.hint ? item.hint.length + 3 : 0)), (heading ?? '').length + 2, 12)
+  const inner = Math.max(
+    ...items.map((item) => item.label.length + (item.value ? item.value.length + 2 : 0) + (item.hint ? item.hint.length + 3 : 0)),
+    (heading ?? '').length + 2,
+    12,
+  )
   const width = Math.min(inner + 4, Math.max(3, screenWidth))
   const height = Math.min(items.length, capacity) + 2
   // Kept on screen: a click near the right or bottom edge opens the menu toward the middle.
@@ -97,7 +120,7 @@ export function ContextMenu({
       titleColor={theme.dim}
       // A press inside is the menu's; the backdrop behind it closes on any other.
       onMouseDown={(event: { stopPropagation?: () => void }) => event.stopPropagation?.()}
-      onMouseScroll={event => {
+      onMouseScroll={(event) => {
         event.stopPropagation()
         const next = Math.max(0, Math.min(items.length - 1, selected + (event.scroll?.direction === 'up' ? -1 : 1)))
         setCursor(next)
@@ -123,12 +146,37 @@ export function ContextMenu({
               if (event.button === 0 || event.button === 2) pick(index)
             }}
           >
-            <text fg={item.heading ? theme.cyan : item.danger ? theme.red : index === cursor ? theme.text : theme.muted} wrapMode="none" selectable={false}>{fitText(item.value ? item.label : tuiControlLabel(icons, item.label), item.value ? Math.min(item.label.length + 2, labelWidth) : labelWidth)}</text>
-            {item.value ? <text fg={item.tone === 'good' ? theme.green : item.tone === 'warn' ? theme.amber : item.tone === 'bad' ? theme.red : item.tone === 'dim' ? theme.dim : theme.text} wrapMode="none" selectable={false}>{fitText(item.value, Math.max(1, labelWidth - Math.min(item.label.length + 2, labelWidth)))}</text> : null}
+            <text fg={item.heading ? theme.cyan : item.danger ? theme.red : index === cursor ? theme.text : theme.muted} wrapMode="none" selectable={false}>
+              {fitText(item.value ? item.label : tuiControlLabel(icons, item.label), item.value ? Math.min(item.label.length + 2, labelWidth) : labelWidth)}
+            </text>
+            {item.value ? (
+              <text
+                fg={
+                  item.tone === 'good'
+                    ? theme.green
+                    : item.tone === 'warn'
+                      ? theme.amber
+                      : item.tone === 'bad'
+                        ? theme.red
+                        : item.tone === 'dim'
+                          ? theme.dim
+                          : theme.text
+                }
+                wrapMode="none"
+                selectable={false}
+              >
+                {fitText(item.value, Math.max(1, labelWidth - Math.min(item.label.length + 2, labelWidth)))}
+              </text>
+            ) : null}
             <box flexGrow={1} />
-            {hintWidth ? <text fg={theme.dim} wrapMode="none" selectable={false}>{fitText(item.hint!, hintWidth)}</text> : null}
+            {hintWidth ? (
+              <text fg={theme.dim} wrapMode="none" selectable={false}>
+                {fitText(item.hint!, hintWidth)}
+              </text>
+            ) : null}
           </box>
-      )})}
+        )
+      })}
     </box>
   )
 }

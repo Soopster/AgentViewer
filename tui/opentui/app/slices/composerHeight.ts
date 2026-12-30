@@ -38,10 +38,22 @@ export type UseComposerHeightGroupContext = {
 
 export function useComposerHeightGroup(ctx: UseComposerHeightGroupContext) {
   const {
-    embeddedComposer, composerDraftLines, height, fullscreenMode, composerDockChromeHeight,
-    windowPresentation, composerTargetSessionIdentity, composerWindowOpen, composerHidden,
-    composerTargetSession, sessionDetail, selectedSessionKey, sessionDetailCacheRef,
-    tuiModelOverrideCell, tuiReportedModelByKeyCell, contextUsageCell,
+    embeddedComposer,
+    composerDraftLines,
+    height,
+    fullscreenMode,
+    composerDockChromeHeight,
+    windowPresentation,
+    composerTargetSessionIdentity,
+    composerWindowOpen,
+    composerHidden,
+    composerTargetSession,
+    sessionDetail,
+    selectedSessionKey,
+    sessionDetailCacheRef,
+    tuiModelOverrideCell,
+    tuiReportedModelByKeyCell,
+    contextUsageCell,
   } = ctx
 
   const size = ctx.composerSize ?? 'auto'
@@ -56,22 +68,14 @@ export function useComposerHeightGroup(ctx: UseComposerHeightGroupContext) {
   // A tall dock keeps room for a paragraph before it starts to grow; never more than 40% of the screen.
   const tallFloor = Math.min(embeddedComposer ? 8 : 10, growthLimit(0.4))
   const grown = embeddedComposer
-    ? Math.max(chatMin, Math.min(
-        composerDraftLines + chatChrome,
-        COMPOSER_MAX_HEIGHT,
-        growthLimit(0.35),
-      ))
-    : Math.max(
-        minHeight,
-        Math.min(
-          fullscreenMode ? COMPOSER_MAX_HEIGHT - 2 : COMPOSER_MAX_HEIGHT,
-          composerDraftLines + composerDockChromeHeight,
-        ),
-      )
+    ? Math.max(chatMin, Math.min(composerDraftLines + chatChrome, COMPOSER_MAX_HEIGHT, growthLimit(0.35)))
+    : Math.max(minHeight, Math.min(fullscreenMode ? COMPOSER_MAX_HEIGHT - 2 : COMPOSER_MAX_HEIGHT, composerDraftLines + composerDockChromeHeight))
   // Compact holds the smallest dock and scrolls the draft inside it.
   const naturalComposerHeight = size === 'compact' ? minHeight : size === 'tall' ? Math.max(grown, tallFloor) : grown
-  const composerHeight = ctx.composerHeightPreference === undefined ? naturalComposerHeight
-    : Math.max(embeddedComposer ? chatMin : Math.max(dockFloor, COMPOSER_MIN_HEIGHT + extra), Math.min(ctx.composerHeightPreference, growthLimit(.4)))
+  const composerHeight =
+    ctx.composerHeightPreference === undefined
+      ? naturalComposerHeight
+      : Math.max(embeddedComposer ? chatMin : Math.max(dockFloor, COMPOSER_MIN_HEIGHT + extra), Math.min(ctx.composerHeightPreference, growthLimit(0.4)))
   const presentationHidesComposer = fullscreenMode && windowPresentation?.target !== composerTargetSessionIdentity
   const composerDockHeight = composerWindowOpen || composerHidden || presentationHidesComposer ? 0 : composerHeight
   const composerDockTextareaHeight = embeddedComposer
@@ -82,35 +86,46 @@ export function useComposerHeightGroup(ctx: UseComposerHeightGroupContext) {
     const targetKey = sessionKey(composerTargetSession)
     const activeDetail = sessionDetail?.info
     if (
-      selectedSessionKey === targetKey
-      && activeDetail
-      && activeDetail.sessionId === composerTargetSession.sessionId
-      && activeDetail.provider === composerTargetSession.provider
+      selectedSessionKey === targetKey &&
+      activeDetail &&
+      activeDetail.sessionId === composerTargetSession.sessionId &&
+      activeDetail.provider === composerTargetSession.provider
     ) {
       return activeDetail
     }
     return sessionDetailCacheRef.current.get(targetKey)?.info ?? null
   }, [composerTargetSession, selectedSessionKey, sessionDetail])
-  const composerCurrentModelCell = useDerivedCell([contextUsageCell, tuiModelOverrideCell, tuiReportedModelByKeyCell], () => {
-    const tuiModelOverride = tuiModelOverrideCell.get(), tuiReportedModelByKey = tuiReportedModelByKeyCell.get(), contextUsage = contextUsageCell.get()
-    if (!composerTargetSession) return null
-    const targetKey = sessionKey(composerTargetSession)
-    const modelOverride = tuiModelOverride[targetKey]
-    const selectedDetailModel = composerTargetSessionInfo?.currentModel
-    const reportedModel = tuiReportedModelByKey[targetKey]
-    const contextModel = selectedSessionKey === targetKey ? contextUsage?.model : undefined
-    const rawModel = modelOverride ?? selectedDetailModel ?? reportedModel ?? contextModel
-    if (!rawModel) return null
-    const model = formatModelChipValue(rawModel)
-    return model && model.toLowerCase() !== 'unknown' ? model : null
-  }, [composerTargetSession, composerTargetSessionInfo, selectedSessionKey])
-  const composerModelLookupSettledCell = useDerivedCell([tuiReportedModelByKeyCell], () => Boolean(
-    composerTargetSessionIdentity
-    && Object.prototype.hasOwnProperty.call(tuiReportedModelByKeyCell.get(), composerTargetSessionIdentity),
-  ), [composerTargetSessionIdentity])
+  const composerCurrentModelCell = useDerivedCell(
+    [contextUsageCell, tuiModelOverrideCell, tuiReportedModelByKeyCell],
+    () => {
+      const tuiModelOverride = tuiModelOverrideCell.get(),
+        tuiReportedModelByKey = tuiReportedModelByKeyCell.get(),
+        contextUsage = contextUsageCell.get()
+      if (!composerTargetSession) return null
+      const targetKey = sessionKey(composerTargetSession)
+      const modelOverride = tuiModelOverride[targetKey]
+      const selectedDetailModel = composerTargetSessionInfo?.currentModel
+      const reportedModel = tuiReportedModelByKey[targetKey]
+      const contextModel = selectedSessionKey === targetKey ? contextUsage?.model : undefined
+      const rawModel = modelOverride ?? selectedDetailModel ?? reportedModel ?? contextModel
+      if (!rawModel) return null
+      const model = formatModelChipValue(rawModel)
+      return model && model.toLowerCase() !== 'unknown' ? model : null
+    },
+    [composerTargetSession, composerTargetSessionInfo, selectedSessionKey],
+  )
+  const composerModelLookupSettledCell = useDerivedCell(
+    [tuiReportedModelByKeyCell],
+    () => Boolean(composerTargetSessionIdentity && Object.prototype.hasOwnProperty.call(tuiReportedModelByKeyCell.get(), composerTargetSessionIdentity)),
+    [composerTargetSessionIdentity],
+  )
 
   return {
-    presentationHidesComposer, composerDockHeight, composerDockTextareaHeight,
-    composerTargetSessionInfo, composerCurrentModelCell, composerModelLookupSettledCell,
+    presentationHidesComposer,
+    composerDockHeight,
+    composerDockTextareaHeight,
+    composerTargetSessionInfo,
+    composerCurrentModelCell,
+    composerModelLookupSettledCell,
   }
 }

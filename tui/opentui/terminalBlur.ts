@@ -14,7 +14,10 @@ export function useTerminalBlurred(): boolean {
     const focus = () => setBlurred(false)
     renderer.on('blur', blur)
     renderer.on('focus', focus)
-    return () => { renderer.off('blur', blur); renderer.off('focus', focus) }
+    return () => {
+      renderer.off('blur', blur)
+      renderer.off('focus', focus)
+    }
   }, [renderer])
   return blurred
 }

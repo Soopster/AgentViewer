@@ -11,17 +11,9 @@ export const composer: ProviderComposerConfig = {
   footerHintIdle: '⏎ send · ⇧⏎ newline · / commands · ! shell · @ files/agents · ↑↓ history',
   footerHintSending: 'Esc view transcript · ⌃C cancel · ⏎ steer/queue follow-up',
   sendVerb: 'Send',
-  examples: [
-    'Try "explore the routing layer"',
-    'Try "open the failing CI logs and explain"',
-    'Try "draft a PR for the search refactor"',
-  ],
+  examples: ['Try "explore the routing layer"', 'Try "open the failing CI logs and explain"', 'Try "draft a PR for the search refactor"'],
   tuiAccentKey: 'amber',
   welcomeTitle: '❯ opencode',
   welcomeSubtitle: '/help · /summarize · @ to attach files',
-  welcomeBullets: [
-    'explore the routing layer',
-    'open the failing CI logs and explain',
-    'draft a PR for the search refactor',
-  ],
+  welcomeBullets: ['explore the routing layer', 'open the failing CI logs and explain', 'draft a PR for the search refactor'],
 }

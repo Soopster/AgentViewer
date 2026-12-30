@@ -35,41 +35,60 @@ export function useCoordinatorRail(enabled: boolean) {
     let live = true
     let held: Feed = { runs: [], snapshots: new Map() }
     let signature = ''
-    const stop = startPoll(async () => {
-      try {
-        const response = await fetchJson(`/api/agent-protocol/runs?limit=${RUN_LIMIT}`)
-        const body = response.body as { runs?: ProtocolRun[]; error?: string } | null
-        if (!response.ok) throw new Error(body?.error ?? `HTTP ${response.status}`)
-        const runs = body?.runs ?? []
-        // A snapshot carries the whole board, so an unchanged quiet run is not read again.
-        const read = await Promise.all(runs.map(async (run) => {
-          const known = held.snapshots.get(run.id)
-          if (known?.run.updatedAt === run.updatedAt && !isActive(run)) return known
-          const snapshot = await fetchJson(`/api/agent-protocol/runs/${encodeURIComponent(run.id)}`).catch(() => null)
-          return snapshot?.ok ? snapshot.body as ProtocolRunSnapshot : known
-        }))
-        if (!live) return
-        held = { runs, snapshots: new Map(read.flatMap((snapshot) => snapshot ? [[snapshot.run.id, snapshot] as const] : [])) }
-        const next = JSON.stringify([runs, read.map((snapshot) => snapshot && [snapshot.eventCursor, snapshot.agents, snapshot.tasks.map((task) => [task.id, task.updatedAt])])])
-        setError(null)
-        if (next === signature) return false
-        signature = next
-        setFeed(held)
-      } catch (err) {
-        if (live) setError(err instanceof Error ? err.message : String(err))
-        throw err
-      }
-    }, POLL_MS, { maxMs: 20_000 })
-    return () => { live = false; stop() }
+    const stop = startPoll(
+      async () => {
+        try {
+          const response = await fetchJson(`/api/agent-protocol/runs?limit=${RUN_LIMIT}`)
+          const body = response.body as { runs?: ProtocolRun[]; error?: string } | null
+          if (!response.ok) throw new Error(body?.error ?? `HTTP ${response.status}`)
+          const runs = body?.runs ?? []
+          // A snapshot carries the whole board, so an unchanged quiet run is not read again.
+          const read = await Promise.all(
+            runs.map(async (run) => {
+              const known = held.snapshots.get(run.id)
+              if (known?.run.updatedAt === run.updatedAt && !isActive(run)) return known
+              const snapshot = await fetchJson(`/api/agent-protocol/runs/${encodeURIComponent(run.id)}`).catch(() => null)
+              return snapshot?.ok ? (snapshot.body as ProtocolRunSnapshot) : known
+            }),
+          )
+          if (!live) return
+          held = { runs, snapshots: new Map(read.flatMap((snapshot) => (snapshot ? [[snapshot.run.id, snapshot] as const] : []))) }
+          const next = JSON.stringify([
+            runs,
+            read.map((snapshot) => snapshot && [snapshot.eventCursor, snapshot.agents, snapshot.tasks.map((task) => [task.id, task.updatedAt])]),
+          ])
+          setError(null)
+          if (next === signature) return false
+          signature = next
+          setFeed(held)
+        } catch (err) {
+          if (live) setError(err instanceof Error ? err.message : String(err))
+          throw err
+        }
+      },
+      POLL_MS,
+      { maxMs: 20_000 },
+    )
+    return () => {
+      live = false
+      stop()
+    }
   }, [enabled])
 
-  const entries = useMemo(() => feed ? buildCoordinatorEntries(feed.runs, feed.snapshots, filter, reviewedFor, [], query, folds) : [], [feed, filter, query, folds])
-  const counts = useMemo(() => feed ? countCoordinatorStates(feed.runs, feed.snapshots, [], reviewedFor) : null, [feed])
-  const toggleFold = useCallback((key: string) => setFolds((current) => {
-    const next = new Set(current)
-    if (!next.delete(key)) next.add(key)
-    return next
-  }), [])
+  const entries = useMemo(
+    () => (feed ? buildCoordinatorEntries(feed.runs, feed.snapshots, filter, reviewedFor, [], query, folds) : []),
+    [feed, filter, query, folds],
+  )
+  const counts = useMemo(() => (feed ? countCoordinatorStates(feed.runs, feed.snapshots, [], reviewedFor) : null), [feed])
+  const toggleFold = useCallback(
+    (key: string) =>
+      setFolds((current) => {
+        const next = new Set(current)
+        if (!next.delete(key)) next.add(key)
+        return next
+      }),
+    [],
+  )
 
   return { entries, counts, error, loading: !feed && !error, query, setQuery, filter, setFilter, toggleFold }
 }

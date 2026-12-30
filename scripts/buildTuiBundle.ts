@@ -35,8 +35,9 @@ export function tuiWorkerPaths(): string[] {
   const walk = (dir: string) => {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
       const file = path.join(dir, entry.name)
-      if (entry.isDirectory()) { if (entry.name !== 'node_modules' && entry.name !== 'vendor') walk(file) }
-      else if (/\.tsx?$/.test(entry.name) && !/Smoke|Perf/.test(entry.name)) {
+      if (entry.isDirectory()) {
+        if (entry.name !== 'node_modules' && entry.name !== 'vendor') walk(file)
+      } else if (/\.tsx?$/.test(entry.name) && !/Smoke|Perf/.test(entry.name)) {
         for (const match of readFileSync(file, 'utf8').matchAll(/(?:tuiWorkerUrl|startWorker)\(\s*'([^']+)'/g)) found.add(match[1]!)
       }
     }
@@ -58,7 +59,10 @@ const REACT_PRODUCTION: Record<string, string> = {
 function reactProduction(file: string): LoadResult {
   const entry = file.split(/[\\/]/).slice(-2).join('/')
   if (entry === 'react/jsx-dev-runtime.js') {
-    return { loader: 'js', contents: `const p = require('./cjs/react-jsx-runtime.production.js')\nmodule.exports = { ...p, jsxDEV: (type, config, key) => p.jsx(type, config, key) }` }
+    return {
+      loader: 'js',
+      contents: `const p = require('./cjs/react-jsx-runtime.production.js')\nmodule.exports = { ...p, jsxDEV: (type, config, key) => p.jsx(type, config, key) }`,
+    }
   }
   const target = REACT_PRODUCTION[entry]
   return target ? { loader: 'js', contents: `module.exports = require('./cjs/${target}')` } : undefined
@@ -68,9 +72,14 @@ function reactProduction(file: string): LoadResult {
 function pierreLight(): string | null {
   const diffs = path.dirname(bun.resolveSync('@pierre/diffs', root))
   const trees = path.dirname(bun.resolveSync('@pierre/trees', root))
-  const files = [`${diffs}/utils/parsePatchFiles.js`, `${diffs}/utils/cleanLastNewline.js`, `${trees}/path-store/src/path.js`, `${trees}/path-store/src/sort.js`]
-  if (!files.every(file => existsSync(file))) return null
-  const [patches, newline, treePath, treeSort] = files.map(file => JSON.stringify(file))
+  const files = [
+    `${diffs}/utils/parsePatchFiles.js`,
+    `${diffs}/utils/cleanLastNewline.js`,
+    `${trees}/path-store/src/path.js`,
+    `${trees}/path-store/src/sort.js`,
+  ]
+  if (!files.every((file) => existsSync(file))) return null
+  const [patches, newline, treePath, treeSort] = files.map((file) => JSON.stringify(file))
   return `
     export { parsePatchFiles } from ${patches}
     export { cleanLastNewline } from ${newline}
@@ -86,12 +95,16 @@ function pierreLight(): string | null {
  * The themes' web colours stay out: the terminal has its own palettes.
  */
 async function manifestData(file: string): Promise<LoadResult> {
-  const exported = Object.entries(await import(pathToFileURL(file).href) as Record<string, unknown>)
+  const exported = Object.entries((await import(pathToFileURL(file).href)) as Record<string, unknown>)
   const data = JSON.stringify(Object.fromEntries(exported))
   if (!isDeepStrictEqual(JSON.parse(data), Object.fromEntries(exported))) return
-  const terminal = JSON.stringify(JSON.parse(data), (key, value) => key === 'rules' && typeof value === 'string' ? undefined
-    : key === 'css' && typeof value === 'string' ? SERVER_STYLED_THEME_CSS : value)
-  return { loader: 'js', contents: `const data = JSON.parse(${JSON.stringify(terminal)})\n${exported.map(([name]) => `export const ${name} = data.${name}`).join('\n')}` }
+  const terminal = JSON.stringify(JSON.parse(data), (key, value) =>
+    key === 'rules' && typeof value === 'string' ? undefined : key === 'css' && typeof value === 'string' ? SERVER_STYLED_THEME_CSS : value,
+  )
+  return {
+    loader: 'js',
+    contents: `const data = JSON.parse(${JSON.stringify(terminal)})\n${exported.map(([name]) => `export const ${name} = data.${name}`).join('\n')}`,
+  }
 }
 
 /** Code that asks where it lives gets its place in the checkout, not the bundle's. */
@@ -113,11 +126,15 @@ const executablePlugin = {
   name: 'brumby-tui-executable',
   setup(build: Build) {
     build.onResolve({ filter: new RegExp(`^(?:${EXTERNAL.join('|')})$`) }, ({ path: id }) => {
-      try { return { path: bun.resolveSync(id, root), external: true } } catch { return undefined }
+      try {
+        return { path: bun.resolveSync(id, root), external: true }
+      } catch {
+        return undefined
+      }
     })
     // The library the package would embed, to be unpacked into a temporary file by each launch.
     build.onLoad({ filter: /[\\/]@opentui[\\/]core-[^\\/]+[\\/]index\.[^\\/]+$/ }, ({ path: file }) => {
-      const library = readdirSync(path.dirname(file)).find(name => /\.(?:dylib|so|dll)$/.test(name))
+      const library = readdirSync(path.dirname(file)).find((name) => /\.(?:dylib|so|dll)$/.test(name))
       return library ? { loader: 'js', contents: `export default ${JSON.stringify(path.join(path.dirname(file), library))}` } : undefined
     })
   },
@@ -140,7 +157,13 @@ function replacement(file: string): LoadResult | Promise<LoadResult> {
 export const portablePlugin = {
   name: 'brumby-portable',
   setup(build: Build) {
-    build.onLoad({ filter: /(?:[\\/]node_modules[\\/](?:react|react-reconciler|scheduler)[\\/][^\\/]+\.js|[\\/]opentui[\\/](?:reactProduction|pierreLight)\.ts|[\\/]plugins[\\/][^\\/]+[\\/]manifest\.ts)$/ }, ({ path: file }) => replacement(file))
+    build.onLoad(
+      {
+        filter:
+          /(?:[\\/]node_modules[\\/](?:react|react-reconciler|scheduler)[\\/][^\\/]+\.js|[\\/]opentui[\\/](?:reactProduction|pierreLight)\.ts|[\\/]plugins[\\/][^\\/]+[\\/]manifest\.ts)$/,
+      },
+      ({ path: file }) => replacement(file),
+    )
   },
 }
 
@@ -162,14 +185,15 @@ const plugin = {
 function supportedEngineSettings(): string[] {
   const starts = (settings: string[]) => {
     const run = spawnSync(process.execPath, ['-e', 'process.stdout.write("ok")'], {
-      encoding: 'utf8', timeout: 10_000,
-      env: { ...process.env, ...Object.fromEntries(settings.map(name => [name, TUI_ENGINE_ENV[name as keyof typeof TUI_ENGINE_ENV]])) },
+      encoding: 'utf8',
+      timeout: 10_000,
+      env: { ...process.env, ...Object.fromEntries(settings.map((name) => [name, TUI_ENGINE_ENV[name as keyof typeof TUI_ENGINE_ENV]])) },
     })
     return run.status === 0 && run.stdout === 'ok'
   }
   const all = Object.keys(TUI_ENGINE_ENV)
   if (starts(all)) return all
-  const known = all.filter(name => starts([name]))
+  const known = all.filter((name) => starts([name]))
   return starts(known) ? known : []
 }
 
@@ -192,19 +216,39 @@ async function buildExecutable(outfile: string, options: Record<string, unknown>
       ...options,
       // Compiled ahead of time the app needs a quarter less memory and half the CPU (docs/notes/tui-memory.md, "The
       // ceiling"). Type errors stop such a build, and so may anything else: it is still experimental in Bun.
-      ...ahead ? { compile: { outfile, aot: true, allowCodeFromDisk: true, ...windows } } : { compile: { outfile, ...windows }, bytecode: true },
-      define: { ...options.define as object, 'process.execPath': JSON.stringify(process.execPath) },
+      ...(ahead ? { compile: { outfile, aot: true, allowCodeFromDisk: true, ...windows } } : { compile: { outfile, ...windows }, bytecode: true }),
+      define: { ...(options.define as object), 'process.execPath': JSON.stringify(process.execPath) },
       // Only this platform's renderer is installed; the others stay unresolved behind their own checks.
-      external: ['chromium-bidi/*', ...RENDERERS.filter(name => { try { bun.resolveSync(name, OPENTUI); return false } catch { return true } })],
+      external: [
+        'chromium-bidi/*',
+        ...RENDERERS.filter((name) => {
+          try {
+            bun.resolveSync(name, OPENTUI)
+            return false
+          } catch {
+            return true
+          }
+        }),
+      ],
       plugins: [executablePlugin, plugin],
     })
     // The system also checks a new program the first time it runs, which takes seconds: better here than at a launch.
-    const run = result.success && spawnSync(outfile, [], {
-      cwd: tmpdir(), encoding: 'utf8', timeout: 60_000, env: { ...process.env, BRUMBY_TUI_SELF_TEST: workers.join() },
-    })
-    if (run && run.status === 0) { giveIcon(outfile); return result }
+    const run =
+      result.success &&
+      spawnSync(outfile, [], {
+        cwd: tmpdir(),
+        encoding: 'utf8',
+        timeout: 60_000,
+        env: { ...process.env, BRUMBY_TUI_SELF_TEST: workers.join() },
+      })
+    if (run && run.status === 0) {
+      giveIcon(outfile)
+      return result
+    }
     console.error(run ? run.stderr || run.error : result.logs)
-  } catch (error) { console.error(error) }
+  } catch (error) {
+    console.error(error)
+  }
   rmSync(outfile, { force: true })
   return null
 }
@@ -221,7 +265,7 @@ export async function buildTuiBundle(outdir: string): Promise<void> {
     process.chdir(root)
     const workers = tuiWorkerPaths()
     const options = {
-      entrypoints: ['tui/opentui/main.tsx', ...workers.map(worker => `${worker}.ts`)],
+      entrypoints: ['tui/opentui/main.tsx', ...workers.map((worker) => `${worker}.ts`)],
       root: '.',
       target: 'bun',
       format: 'esm',
@@ -235,20 +279,31 @@ export async function buildTuiBundle(outdir: string): Promise<void> {
     }
     const settings = supportedEngineSettings()
     const executable = `brumby-tui${process.platform === 'win32' ? '.exe' : ''}`
-    let result = await buildExecutable(path.join(partial, executable), options, workers, true)
-      ?? await buildExecutable(path.join(partial, executable), options, workers, false)
+    let result =
+      (await buildExecutable(path.join(partial, executable), options, workers, true)) ??
+      (await buildExecutable(path.join(partial, executable), options, workers, false))
     const compiled = result !== null
     result ??= await bun.build({ ...options, outdir: partial, external: ['@opentui/core-*', 'chromium-bidi/*', ...EXTERNAL], plugins: [plugin] })
     if (!result.success) throw new Error(result.logs.map(String).join('\n'))
-    const inputs = Object.keys(result.metafile?.inputs ?? {}).map(file => path.resolve(root, file)).filter(file => existsSync(file))
+    const inputs = Object.keys(result.metafile?.inputs ?? {})
+      .map((file) => path.resolve(root, file))
+      .filter((file) => existsSync(file))
     if (inputs.length < 100) throw new Error('the bundler did not say what it read')
     // The Bun written into the program has to still be there.
-    writeFileSync(path.join(partial, 'inputs.json'), JSON.stringify([...inputs, process.execPath].map((file) => {
-      const { size, mtimeMs } = statSync(file)
-      if (mtimeMs >= started) throw new EditedError(`${file} changed during the build`)
-      return [file, size, mtimeMs]
-    })))
-    writeFileSync(path.join(partial, 'engine.json'), JSON.stringify({ root: packageRoot, bun: bunIdentity(process.execPath), settings, ...(compiled ? { executable } : {}) }))
+    writeFileSync(
+      path.join(partial, 'inputs.json'),
+      JSON.stringify(
+        [...inputs, process.execPath].map((file) => {
+          const { size, mtimeMs } = statSync(file)
+          if (mtimeMs >= started) throw new EditedError(`${file} changed during the build`)
+          return [file, size, mtimeMs]
+        }),
+      ),
+    )
+    writeFileSync(
+      path.join(partial, 'engine.json'),
+      JSON.stringify({ root: packageRoot, bun: bunIdentity(process.execPath), settings, ...(compiled ? { executable } : {}) }),
+    )
     rmSync(outdir, { recursive: true, force: true })
     renameSync(partial, outdir)
   } finally {
@@ -258,8 +313,10 @@ export async function buildTuiBundle(outdir: string): Promise<void> {
 
 if (import.meta.main) {
   const args = process.argv.slice(2)
-  const bundles = path.resolve(args.find(arg => !arg.startsWith('--')) ?? TUI_BUNDLES)
-  try { await buildTuiBundle(path.join(bundles, String(Date.now()))) } catch (error) {
+  const bundles = path.resolve(args.find((arg) => !arg.startsWith('--')) ?? TUI_BUNDLES)
+  try {
+    await buildTuiBundle(path.join(bundles, String(Date.now())))
+  } catch (error) {
     console.error(error)
     process.exit(error instanceof EditedError ? EDITED_STATUS : 1)
   }

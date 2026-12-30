@@ -35,7 +35,7 @@ export function buildEditorFileTree(paths: string[]): TreeNode[] {
     }
   }
   const sort = (nodes: TreeNode[]) => {
-    nodes.sort((a, b) => a.kind === b.kind ? compareEditorPaths(a.name, b.name) : a.kind === 'directory' ? -1 : 1)
+    nodes.sort((a, b) => (a.kind === b.kind ? compareEditorPaths(a.name, b.name) : a.kind === 'directory' ? -1 : 1))
     for (const node of nodes) if (node.children.length > 0) sort(node.children)
   }
   sort(root.children)

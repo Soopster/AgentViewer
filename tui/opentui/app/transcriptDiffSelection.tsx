@@ -160,9 +160,10 @@ export function nextTranscriptDiffRowIndex(
     visible++
   }
   if (!targets.length || !visible) return null
-  const next = direction > 0
-    ? targets.find(index => index > currentIndex) ?? targets[0]
-    : targets.findLast(index => index < currentIndex) ?? targets[targets.length - 1]
+  const next =
+    direction > 0
+      ? (targets.find((index) => index > currentIndex) ?? targets[0])
+      : (targets.findLast((index) => index < currentIndex) ?? targets[targets.length - 1])
   return Math.min(next, visible - 1)
 }
 
@@ -189,13 +190,7 @@ export function renderTranscriptDiffNoteDraft(draft: TranscriptDiffNoteDraft, wi
   )
 }
 
-export function renderTranscriptDiffNoteCard(
-  note: TranscriptDiffNote,
-  width: number,
-  theme: TuiThemePalette,
-  label: string,
-  onSendToComposer?: () => void,
-) {
+export function renderTranscriptDiffNoteCard(note: TranscriptDiffNote, width: number, theme: TuiThemePalette, label: string, onSendToComposer?: () => void) {
   return (
     <box width={width} flexDirection="column" border borderStyle="single" borderColor={theme.violet} paddingX={1}>
       <box flexDirection="row">
@@ -204,22 +199,36 @@ export function renderTranscriptDiffNoteCard(
         </text>
         <box flexGrow={1} />
         {onSendToComposer ? (
-          <text fg={theme.green} wrapMode="none"> A:composer</text>
+          <text fg={theme.green} wrapMode="none">
+            {' '}
+            A:composer
+          </text>
         ) : null}
-        <text fg={theme.dim} wrapMode="none"> x:del</text>
+        <text fg={theme.dim} wrapMode="none">
+          {' '}
+          x:del
+        </text>
       </box>
       <box>
-        <text fg={theme.text} wrapMode="none">{note.text}</text>
+        <text fg={theme.text} wrapMode="none">
+          {note.text}
+        </text>
       </box>
       {onSendToComposer ? (
         <box flexDirection="row">
           <box flexGrow={1} />
-          <text fg={theme.green} wrapMode="none" onMouseDown={(event) => {
-            if (event.button !== 0) return
-            // On the press: it focuses the window too, which can move this from under the release.
-            event.stopPropagation()
-            onSendToComposer()
-          }}>Send to composer</text>
+          <text
+            fg={theme.green}
+            wrapMode="none"
+            onMouseDown={(event) => {
+              if (event.button !== 0) return
+              // On the press: it focuses the window too, which can move this from under the release.
+              event.stopPropagation()
+              onSendToComposer()
+            }}
+          >
+            Send to composer
+          </text>
         </box>
       ) : null}
     </box>

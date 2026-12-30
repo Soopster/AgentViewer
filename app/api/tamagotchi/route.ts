@@ -20,7 +20,9 @@ async function respond(request: Request, body?: { action: (typeof ACTIONS)[numbe
   }
 }
 
-export async function GET(request: Request) { return respond(request) }
+export async function GET(request: Request) {
+  return respond(request)
+}
 
 export async function POST(request: Request) {
   const body = actionBody.safeParse(await request.json().catch(() => null))

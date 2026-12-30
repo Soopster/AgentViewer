@@ -57,7 +57,15 @@ export function stepField(field: SearchField, delta: number): SearchField {
 /** The facet on a toggle field changed by ←/→/space; null when `field` is a text field. */
 export function changeFacet(facets: SearchFacets, field: SearchField, delta: number): SearchFacets | null {
   if (field === 'provider') return { ...facets, provider: cycle(PROVIDER_FACETS, facets.provider, delta) }
-  if (field === 'date') return { ...facets, date: cycle(DATE_FACETS.map((entry) => entry.id), facets.date, delta) }
+  if (field === 'date')
+    return {
+      ...facets,
+      date: cycle(
+        DATE_FACETS.map((entry) => entry.id),
+        facets.date,
+        delta,
+      ),
+    }
   if (field === 'errors') return { ...facets, hasError: !facets.hasError }
   return null
 }

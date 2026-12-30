@@ -5,10 +5,15 @@ import { subscribeTranscriptEvent } from './transcriptEvents'
 const renderer = new EventEmitter()
 const other = new EventEmitter()
 let reads = 0
-const read = () => { reads++ }
+const read = () => {
+  reads++
+}
 const releases = Array.from({ length: 32 }, () => subscribeTranscriptEvent(renderer, 'frame', read))
 const releaseOther = subscribeTranscriptEvent(other, 'frame', read)
-const once = subscribeTranscriptEvent(renderer, 'layout', () => { once(); read() })
+const once = subscribeTranscriptEvent(renderer, 'layout', () => {
+  once()
+  read()
+})
 const persistent = subscribeTranscriptEvent(renderer, 'layout', read)
 assert.equal(renderer.listenerCount('frame'), 1)
 assert.equal(renderer.listenerCount('layout'), 1)
@@ -17,7 +22,10 @@ assert.equal(reads, 32)
 renderer.emit('layout')
 renderer.emit('layout')
 assert.equal(reads, 35)
-for (const release of releases) { release(); release() }
+for (const release of releases) {
+  release()
+  release()
+}
 persistent()
 assert.deepEqual(renderer.eventNames(), [])
 other.emit('frame')

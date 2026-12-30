@@ -11,28 +11,52 @@ const other = { ...target, providerInstanceId: 'personal' }
 const quote = 'A dedicated worker owns the index.'
 const fact = { title: 'Index isolation', fact: 'Index work leaves the renderer responsive.', sources: [{ messageId: 'reply', quote }] }
 const reply: SessionMessage = {
-  type: 'assistant', uuid: 'reply', session_id: 'same', parent_tool_use_id: null,
+  type: 'assistant',
+  uuid: 'reply',
+  session_id: 'same',
+  parent_tool_use_id: null,
   message: { role: 'assistant', content: [{ type: 'text', text: quote }] },
 }
 
 test('transcript evidence is bounded and citations must match a supplied excerpt', () => {
   const evidence = transcriptEvidence([
-    ...Array.from({ length: 130 }, (_, index) => ({ ...reply, uuid: String(index), message: { role: 'assistant', content: 'x'.repeat(4000) } }) as SessionMessage),
-    { ...reply, uuid: 'tool-only', message: { role: 'assistant', content: [{ type: 'tool_use', id: 't', name: 'read', input: { text: 'Raw tool payload' } }] } },
+    ...Array.from(
+      { length: 130 },
+      (_, index) => ({ ...reply, uuid: String(index), message: { role: 'assistant', content: 'x'.repeat(4000) } }) as SessionMessage,
+    ),
+    {
+      ...reply,
+      uuid: 'tool-only',
+      message: { role: 'assistant', content: [{ type: 'tool_use', id: 't', name: 'read', input: { text: 'Raw tool payload' } }] },
+    },
     reply,
   ])
   assert(JSON.stringify(evidence).length <= 24_000)
   assert.equal(evidence.at(-1)?.messageId, 'reply')
-  assert(!evidence.some(item => item.messageId === 'tool-only' || item.messageId === '0'))
-  assert.equal(transcriptEvidence(Array.from({ length: 121 }, (_, index) => ({
-    ...reply, uuid: String(index),
-  }))).length, 120)
-  assert.deepEqual(parseFacts({ facts: [
-    { ...fact, sources: [{ messageId: 'different-session', quote }] },
-    { ...fact, sources: [{ messageId: 'reply', quote: 'Invented quote' }] },
-    fact,
-    { ...fact, fact: 'index work leaves the renderer responsive!' },
-  ] }, evidence), [fact])
+  assert(!evidence.some((item) => item.messageId === 'tool-only' || item.messageId === '0'))
+  assert.equal(
+    transcriptEvidence(
+      Array.from({ length: 121 }, (_, index) => ({
+        ...reply,
+        uuid: String(index),
+      })),
+    ).length,
+    120,
+  )
+  assert.deepEqual(
+    parseFacts(
+      {
+        facts: [
+          { ...fact, sources: [{ messageId: 'different-session', quote }] },
+          { ...fact, sources: [{ messageId: 'reply', quote: 'Invented quote' }] },
+          fact,
+          { ...fact, fact: 'index work leaves the renderer responsive!' },
+        ],
+      },
+      evidence,
+    ),
+    [fact],
+  )
   assert.deepEqual(parseFacts({ facts: [] }, evidence), [])
   assert.throws(() => parseFacts(null, evidence))
 })
@@ -43,8 +67,14 @@ test('concurrent reads share generation and unchanged evidence reuses the last s
   let reads = 0
   let messages = [reply]
   const refresh = createFactsService({
-    read: async () => { reads++; return messages },
-    ask: async () => { asks++; return JSON.stringify({ facts: [] }) },
+    read: async () => {
+      reads++
+      return messages
+    },
+    ask: async () => {
+      asks++
+      return JSON.stringify({ facts: [] })
+    },
     now: () => time,
   })
   const first = refresh(target, false)
@@ -69,7 +99,7 @@ test('timeout and malformed output reject without poisoning the cache', async ()
   let mode = 'timeout'
   const refresh = createFactsService({
     read: async () => [reply],
-    timeout: () => mode === 'timeout' ? timeout.signal : new AbortController().signal,
+    timeout: () => (mode === 'timeout' ? timeout.signal : new AbortController().signal),
     ask: async () => {
       if (mode === 'timeout') timeout.abort(new Error('Model timed out'))
       return mode === 'malformed' ? 'invalid' : JSON.stringify({ facts: [fact] })
@@ -84,27 +114,36 @@ test('timeout and malformed output reject without poisoning the cache', async ()
 
 test('Claude sign-in and transcript failures have distinct safe recovery messages', async () => {
   const refresh = createFactsService({
-    read: async selected => {
+    read: async (selected) => {
       if (selected === other) throw new Error('Private provider diagnostics')
       return [reply]
     },
-    ask: async () => { throw new Error('Not logged in · Please run /login') },
+    ask: async () => {
+      throw new Error('Not logged in · Please run /login')
+    },
   })
   await assert.rejects(refresh(target, false), { code: 'claude-auth', message: /claude auth login/ })
   await assert.rejects(refresh(other, false), { code: 'transcript', message: /Reopen the session/ })
   assert.equal(factsErrorFromCode('__proto__').message, FACTS_REFRESH_ERROR)
 })
 
-test('watchers refresh every 15 minutes and ignore a late result after disposal', async context => {
+test('watchers refresh every 15 minutes and ignore a late result after disposal', async (context) => {
   context.mock.timers.enable({ apis: ['setInterval'] })
   const calls: Array<{ force: boolean; signal: AbortSignal }> = []
   const updates: FactsUpdate[] = []
   let complete!: (snapshot: FactsSnapshot) => void
   let fail!: (reason: Error) => void
-  const watcher = watchFacts(target, (_target, force, signal) => {
-    calls.push({ force, signal })
-    return new Promise((resolve, reject) => { complete = resolve; fail = reject })
-  }, update => updates.push(update))
+  const watcher = watchFacts(
+    target,
+    (_target, force, signal) => {
+      calls.push({ force, signal })
+      return new Promise((resolve, reject) => {
+        complete = resolve
+        fail = reject
+      })
+    },
+    (update) => updates.push(update),
+  )
   await Promise.resolve()
   assert.equal(calls.length, 1)
   complete({ facts: [fact], updatedAt: 1 })
@@ -127,10 +166,14 @@ test('watchers refresh every 15 minutes and ignore a late result after disposal'
   watcher.dispose()
 
   const replacement: FactsSnapshot = { facts: [], updatedAt: 2 }
-  const next = watchFacts(other, async selected => {
-    assert.equal(selected.providerInstanceId, 'personal')
-    return replacement
-  }, update => updates.push(update))
+  const next = watchFacts(
+    other,
+    async (selected) => {
+      assert.equal(selected.providerInstanceId, 'personal')
+      return replacement
+    },
+    (update) => updates.push(update),
+  )
   complete({ facts: [fact], updatedAt: 3 })
   await Promise.resolve()
   await Promise.resolve()

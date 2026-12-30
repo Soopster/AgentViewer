@@ -8,7 +8,11 @@ async function act<T>(body: unknown): Promise<T> {
   return answer as T
 }
 const read = <T>(values: Record<string, string | undefined>, signal?: AbortSignal) =>
-  readJson<T>(`/api/compound?${new URLSearchParams(Object.entries(values).filter((entry): entry is [string, string] => !!entry[1]))}`, 'Compound Engineering could not be read', signal)
+  readJson<T>(
+    `/api/compound?${new URLSearchParams(Object.entries(values).filter((entry): entry is [string, string] => !!entry[1]))}`,
+    'Compound Engineering could not be read',
+    signal,
+  )
 
 export const webCompound: PluginCompoundService = {
   read: (cwd, session, signal) => read({ cwd, session }, signal),

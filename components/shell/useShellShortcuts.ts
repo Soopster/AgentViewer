@@ -26,8 +26,7 @@ export function useShellShortcuts({ repositoryAvailable, onToggleRightPanel, onT
         return
       }
       if (!repositoryAvailable) return
-      const command = key === 'g' ? (event.shiftKey ? 'pull-requests' : 'git')
-        : key === 'f' && !event.shiftKey ? 'files' : null
+      const command = key === 'g' ? (event.shiftKey ? 'pull-requests' : 'git') : key === 'f' && !event.shiftKey ? 'files' : null
       if (!command) return
       event.preventDefault()
       dispatchPluginCommand(command)

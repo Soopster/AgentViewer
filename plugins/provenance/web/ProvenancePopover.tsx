@@ -68,9 +68,7 @@ type GapInfo = {
   commitLabel: string | null
 }
 
-type BlameRow =
-  | { kind: 'segment'; segment: ProvenanceSegment }
-  | { kind: 'gap'; gap: GapInfo }
+type BlameRow = { kind: 'segment'; segment: ProvenanceSegment } | { kind: 'gap'; gap: GapInfo }
 
 /** Interleave attributed segments with collapsed unattributed gaps. */
 function buildBlameRows(blame: ProvenanceBlameResult): BlameRow[] {
@@ -143,34 +141,37 @@ export default function ProvenancePopover({ open, onClose, session, cwd, onOpenS
       .finally(() => setLoading(false))
   }, [session?.sessionId, session?.provider])
 
-  const loadBlame = useCallback((file: string) => {
-    const trimmed = file.trim()
-    if (!trimmed) return
-    setLoading(true)
-    setError(null)
-    setView('blame')
-    setExpandedSegments(new Set())
-    const params = new URLSearchParams({ file: trimmed })
-    if (cwd) params.set('cwd', cwd)
-    fetch(`/api/provenance/blame?${params.toString()}`)
-      .then(readJsonResponse)
-      .then((data) => {
-        if (data?.error) {
-          setError(String(data.error))
-          setBlameData(null)
-        } else {
-          setBlameData(data as ProvenanceBlameResult)
-          setFileInput(trimmed)
-          setBlameCost(null)
-          fetch(`/api/line-cost?${params.toString()}`)
-            .then(readJsonResponse)
-            .then((cost) => setBlameCost((cost?.file as FileCost | null) ?? null))
-            .catch(() => setBlameCost(null))
-        }
-      })
-      .catch((err) => setError(err instanceof Error ? err.message : 'Failed to load blame'))
-      .finally(() => setLoading(false))
-  }, [cwd])
+  const loadBlame = useCallback(
+    (file: string) => {
+      const trimmed = file.trim()
+      if (!trimmed) return
+      setLoading(true)
+      setError(null)
+      setView('blame')
+      setExpandedSegments(new Set())
+      const params = new URLSearchParams({ file: trimmed })
+      if (cwd) params.set('cwd', cwd)
+      fetch(`/api/provenance/blame?${params.toString()}`)
+        .then(readJsonResponse)
+        .then((data) => {
+          if (data?.error) {
+            setError(String(data.error))
+            setBlameData(null)
+          } else {
+            setBlameData(data as ProvenanceBlameResult)
+            setFileInput(trimmed)
+            setBlameCost(null)
+            fetch(`/api/line-cost?${params.toString()}`)
+              .then(readJsonResponse)
+              .then((cost) => setBlameCost((cost?.file as FileCost | null) ?? null))
+              .catch(() => setBlameCost(null))
+          }
+        })
+        .catch((err) => setError(err instanceof Error ? err.message : 'Failed to load blame'))
+        .finally(() => setLoading(false))
+    },
+    [cwd],
+  )
 
   useEffect(() => {
     if (!open) return
@@ -211,14 +212,17 @@ export default function ProvenancePopover({ open, onClose, session, cwd, onOpenS
 
   const blameRows = useMemo(() => (blameData ? buildBlameRows(blameData) : []), [blameData])
 
-  const handleOpenTurn = useCallback((segment: ProvenanceSegment) => {
-    onOpenSession({
-      sessionId: segment.edit.sessionId,
-      provider: segment.edit.provider,
-      uuid: segment.edit.messageUuid,
-    })
-    onClose()
-  }, [onOpenSession, onClose])
+  const handleOpenTurn = useCallback(
+    (segment: ProvenanceSegment) => {
+      onOpenSession({
+        sessionId: segment.edit.sessionId,
+        provider: segment.edit.provider,
+        uuid: segment.edit.messageUuid,
+      })
+      onClose()
+    },
+    [onOpenSession, onClose],
+  )
 
   if (!open) return null
 
@@ -267,7 +271,10 @@ export default function ProvenancePopover({ open, onClose, session, cwd, onOpenS
             <button
               type="button"
               className="brumby-hover-control"
-              onClick={() => { setView('session'); setError(null) }}
+              onClick={() => {
+                setView('session')
+                setError(null)
+              }}
               title="Back to session files"
               style={iconButtonStyle}
             >
@@ -291,9 +298,7 @@ export default function ProvenancePopover({ open, onClose, session, cwd, onOpenS
             </div>
           )}
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontFamily: DISPLAY, fontSize: 15, fontWeight: 600, color: 'var(--text)' }}>
-              Code provenance
-            </div>
+            <div style={{ fontFamily: DISPLAY, fontSize: 15, fontWeight: 600, color: 'var(--text)' }}>Code provenance</div>
             <div style={{ fontFamily: MONO, fontSize: 11, color: 'var(--text-3)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
               {view === 'blame' && blameData
                 ? `${blameData.relPath ?? blameData.file} · ${blameData.attributedLines}/${blameData.totalLines} lines from agent turns · ${blameData.editsConsidered} edits indexed${blameCost ? ` · ${fileCostSummary(blameCost)}` : ''}`
@@ -360,26 +365,14 @@ export default function ProvenancePopover({ open, onClose, session, cwd, onOpenS
         )}
 
         <div style={{ overflowY: 'auto', padding: 10 }}>
-          {error && (
-            <div style={{ padding: '12px 14px', color: 'var(--red, #f87171)', fontFamily: MONO, fontSize: 12 }}>
-              {error}
-            </div>
-          )}
+          {error && <div style={{ padding: '12px 14px', color: 'var(--red, #f87171)', fontFamily: MONO, fontSize: 12 }}>{error}</div>}
 
-          {view === 'session' && !error && (
-            <SessionFilesView
-              data={sessionData}
-              loading={loading}
-              onBlameFile={(path) => loadBlame(path)}
-            />
-          )}
+          {view === 'session' && !error && <SessionFilesView data={sessionData} loading={loading} onBlameFile={(path) => loadBlame(path)} />}
 
           {view === 'blame' && !error && !blameData && !loading && (
             <div style={{ padding: '40px 16px', textAlign: 'center', color: 'var(--text-3)' }}>
               <FileSearch size={28} style={{ opacity: 0.5, marginBottom: 10 }} />
-              <div style={{ fontFamily: SANS, fontSize: 14, color: 'var(--text-2)' }}>
-                Enter a file path to see which agent sessions wrote its lines.
-              </div>
+              <div style={{ fontFamily: SANS, fontSize: 14, color: 'var(--text-2)' }}>Enter a file path to see which agent sessions wrote its lines.</div>
             </div>
           )}
 
@@ -567,12 +560,14 @@ export default function ProvenancePopover({ open, onClose, session, cwd, onOpenS
                         <button
                           type="button"
                           className="brumby-hover-control"
-                          onClick={() => setExpandedSegments((prev) => {
-                            const next = new Set(prev)
-                            if (next.has(index)) next.delete(index)
-                            else next.add(index)
-                            return next
-                          })}
+                          onClick={() =>
+                            setExpandedSegments((prev) => {
+                              const next = new Set(prev)
+                              if (next.has(index)) next.delete(index)
+                              else next.add(index)
+                              return next
+                            })
+                          }
                           style={{
                             fontFamily: MONO,
                             fontSize: 10.5,
@@ -617,15 +612,7 @@ export default function ProvenancePopover({ open, onClose, session, cwd, onOpenS
   )
 }
 
-function SessionFilesView({
-  data,
-  loading,
-  onBlameFile,
-}: {
-  data: SessionProvenanceResult | null
-  loading: boolean
-  onBlameFile: (path: string) => void
-}) {
+function SessionFilesView({ data, loading, onBlameFile }: { data: SessionProvenanceResult | null; loading: boolean; onBlameFile: (path: string) => void }) {
   if (!data) {
     return (
       <div style={{ padding: '40px 16px', textAlign: 'center', color: 'var(--text-3)', fontFamily: SANS, fontSize: 14 }}>
@@ -637,21 +624,15 @@ function SessionFilesView({
     return (
       <div style={{ padding: '40px 16px', textAlign: 'center', color: 'var(--text-3)' }}>
         <FileSearch size={28} style={{ opacity: 0.5, marginBottom: 10 }} />
-        <div style={{ fontFamily: SANS, fontSize: 14, color: 'var(--text-2)' }}>
-          No file edits recorded for this session yet.
-        </div>
-        <div style={{ fontFamily: MONO, fontSize: 11, marginTop: 6 }}>
-          The index fills in as sessions are opened or via search index rebuild.
-        </div>
+        <div style={{ fontFamily: SANS, fontSize: 14, color: 'var(--text-2)' }}>No file edits recorded for this session yet.</div>
+        <div style={{ fontFamily: MONO, fontSize: 11, marginTop: 6 }}>The index fills in as sessions are opened or via search index rebuild.</div>
       </div>
     )
   }
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
       {data.filesTruncated && (
-        <div style={{ fontFamily: MONO, fontSize: 11, color: 'var(--amber, #fbbf24)', padding: '4px 8px' }}>
-          Showing the first {data.files.length} files.
-        </div>
+        <div style={{ fontFamily: MONO, fontSize: 11, color: 'var(--amber, #fbbf24)', padding: '4px 8px' }}>Showing the first {data.files.length} files.</div>
       )}
       {data.files.map((file) => {
         const surviving = file.linesSurviving

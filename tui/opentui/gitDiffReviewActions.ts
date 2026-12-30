@@ -20,11 +20,13 @@ export function sourceIndexAtCell(text: string, cell: number, tabWidth: number):
   }
   return text.length
 }
-function literalPattern(query: string) { return new RegExp(query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'giu') }
+function literalPattern(query: string) {
+  return new RegExp(query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'giu')
+}
 export function diffMatchRanges(text: string, query: string): Array<{ start: number; end: number }> {
   if (!query) return []
   const pattern = literalPattern(query)
-  return Array.from(text.matchAll(pattern), match => ({ start: match.index!, end: match.index! + match[0].length }))
+  return Array.from(text.matchAll(pattern), (match) => ({ start: match.index!, end: match.index! + match[0].length }))
 }
 export function findDiffTextMatches(rows: readonly ReviewRow[], query: string): DiffTextMatch[] {
   if (!query) return []
@@ -35,17 +37,18 @@ export function findDiffTextMatches(rows: readonly ReviewRow[], query: string): 
     const split = row as TuiPierreSplitRow
     const sources: Array<{ text: string; side: 'old' | 'new'; line: number }> = []
     if (split.left || split.right) {
-      if (split.left?.lineNum != null && split.left.kind !== 'context') sources.push({text:split.left.text, side:'old', line:split.left.lineNum})
-      if (split.right?.lineNum != null) sources.push({text:split.right.text, side:'new', line:split.right.lineNum})
-      else if (split.left?.lineNum != null && split.left.kind === 'context') sources.push({text:split.left.text, side:'old', line:split.left.lineNum})
+      if (split.left?.lineNum != null && split.left.kind !== 'context') sources.push({ text: split.left.text, side: 'old', line: split.left.lineNum })
+      if (split.right?.lineNum != null) sources.push({ text: split.right.text, side: 'new', line: split.right.lineNum })
+      else if (split.left?.lineNum != null && split.left.kind === 'context') sources.push({ text: split.left.text, side: 'old', line: split.left.lineNum })
     } else if (unified.newLine != null || unified.oldLine != null) {
-      sources.push({text: unified.text, side:unified.newLine != null ? 'new' : 'old', line:unified.newLine ?? unified.oldLine!})
+      sources.push({ text: unified.text, side: unified.newLine != null ? 'new' : 'old', line: unified.newLine ?? unified.oldLine! })
     }
-    for (const source of sources) for (const match of source.text.matchAll(pattern)) {
-      const range = { start: match.index!, end: match.index! + match[0].length }
-      const path = row.filePath ?? ''
-      matches.push({row:index, path, side:source.side, line:source.line, ...range, key:JSON.stringify([path, source.side, source.line, range.start])})
-    }
+    for (const source of sources)
+      for (const match of source.text.matchAll(pattern)) {
+        const range = { start: match.index!, end: match.index! + match[0].length }
+        const path = row.filePath ?? ''
+        matches.push({ row: index, path, side: source.side, line: source.line, ...range, key: JSON.stringify([path, source.side, source.line, range.start]) })
+      }
   })
   return matches
 }
@@ -78,9 +81,23 @@ export function copyDiffCellSelection(rows: readonly ReviewRow[], selection: Dif
     const row = rows[index]!
     if (row.filePath !== path) continue
     const split = row as TuiPierreSplitRow
-    const source = split.left || split.right
-      ? selection.side === 'old' ? split.left : split.right
-      : (() => { const unified = row as TuiPierreDiffRow; return selection.side === 'old' ? (unified.oldLine != null ? unified : null) : (unified.newLine != null ? unified : unified.oldLine != null ? unified : null) })()
+    const source =
+      split.left || split.right
+        ? selection.side === 'old'
+          ? split.left
+          : split.right
+        : (() => {
+            const unified = row as TuiPierreDiffRow
+            return selection.side === 'old'
+              ? unified.oldLine != null
+                ? unified
+                : null
+              : unified.newLine != null
+                ? unified
+                : unified.oldLine != null
+                  ? unified
+                  : null
+          })()
     if (!source) continue
     const text = source.text
     const start = index === selection.startRow ? sourceIndexAtCell(text, selection.startColumn, tabWidth) : 0
@@ -96,13 +113,14 @@ export function highlightDiffMatches(text: string, spans: TuiRenderSpan[] | unde
   if (!ranges.length) return spans
   const result: TuiRenderSpan[] = []
   let offset = 0
-  for (const span of spans?.length ? spans : [{text}]) {
+  for (const span of spans?.length ? spans : [{ text }]) {
     const end = offset + span.text.length
-    const cuts = [offset, ...ranges.flatMap(range => [range.start, range.end]).filter(at => at > offset && at < end), end]
-    for (let i=0;i<cuts.length-1;i++) {
-      const start = cuts[i]!, stop = cuts[i+1]!
-      const matched = ranges.some(range => start >= range.start && start < range.end)
-      result.push({...span, text:text.slice(start, stop), ...(matched ? {fg, bg} : {})})
+    const cuts = [offset, ...ranges.flatMap((range) => [range.start, range.end]).filter((at) => at > offset && at < end), end]
+    for (let i = 0; i < cuts.length - 1; i++) {
+      const start = cuts[i]!,
+        stop = cuts[i + 1]!
+      const matched = ranges.some((range) => start >= range.start && start < range.end)
+      result.push({ ...span, text: text.slice(start, stop), ...(matched ? { fg, bg } : {}) })
     }
     offset = end
   }

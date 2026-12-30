@@ -24,8 +24,12 @@ const { readAllScreenText } = await import('../../plugins/terminal/tui/shellScre
 // exitOnCtrlC off, as start.tsx runs the app: ⌃C is the shell's here.
 const setup = await testRender(<OpenTuiApp />, { width: 160, height: 44, kittyKeyboard: true, exitOnCtrlC: false })
 const settle = async (ms = 300) => {
-  await act(async () => { await new Promise((resolve) => setTimeout(resolve, ms)) })
-  await act(async () => { await setup.flush() })
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, ms))
+  })
+  await act(async () => {
+    await setup.flush()
+  })
 }
 const shellText = () => {
   const shell = getShells()[0]
@@ -38,25 +42,40 @@ const until = async (predicate: () => boolean, what: string, timeoutMs = 8000) =
   assert(predicate(), `${what}\n--- shell ---\n${shellText()}\n--- frame ---\n${setup.captureCharFrame()}`)
 }
 const typeText = async (text: string) => {
-  await act(async () => { await setup.mockInput.typeText(text) })
+  await act(async () => {
+    await setup.mockInput.typeText(text)
+  })
   await settle(60)
 }
-const enter = async () => { act(() => { setup.mockInput.pressEnter() }); await settle(80) }
+const enter = async () => {
+  act(() => {
+    setup.mockInput.pressEnter()
+  })
+  await settle(80)
+}
 
 try {
   await settle(2500)
-  act(() => { setup.mockInput.pressKey('k', { ctrl: true }) })
+  act(() => {
+    setup.mockInput.pressKey('k', { ctrl: true })
+  })
   await settle(120)
-  act(() => { setup.mockInput.pressKey('l') })
+  act(() => {
+    setup.mockInput.pressKey('l')
+  })
   await settle(600)
   assert(setup.captureCharFrame().includes('❯ Terminal'), `⌃K l did not open the Terminal tab:\n${setup.captureCharFrame()}`)
 
-  act(() => { setup.mockInput.pressKey('o') })
+  act(() => {
+    setup.mockInput.pressKey('o')
+  })
   await until(() => /[$#%>] ?$/m.test(shellText()), 'o did not start a shell with a prompt')
 
   // ⌃W is the panel's close-tab chord; here it must delete a word.
   await typeText('echo one two')
-  act(() => { setup.mockInput.pressKey('w', { ctrl: true }) })
+  act(() => {
+    setup.mockInput.pressKey('w', { ctrl: true })
+  })
   await settle(80)
   await enter()
   await until(() => /^one\s*$/m.test(shellText()), '⌃W did not reach the shell as delete-word')
@@ -67,10 +86,14 @@ try {
   await enter()
   await until(() => /^a=b\s*$/m.test(shellText()), '= did not reach the shell')
   // vi-mode editing, `less` and vim all need Escape; it must not take the shell's keyboard away.
-  act(() => { setup.mockInput.pressEscape() })
+  act(() => {
+    setup.mockInput.pressEscape()
+  })
   await settle(150)
   assert(setup.captureCharFrame().includes('typing into the shell'), `Escape left the shell:\n${setup.captureCharFrame()}`)
-  act(() => { setup.mockInput.pressKey('c', { ctrl: true }) })
+  act(() => {
+    setup.mockInput.pressKey('c', { ctrl: true })
+  })
   await settle(100)
   await typeText('echo still-here')
   await enter()
@@ -78,10 +101,14 @@ try {
   console.log('⌃W, = and Escape go to the shell while it has the keyboard.')
 
   // ⌃] hands the keys back, and Escape then leaves the panel as usual.
-  act(() => { setup.mockInput.pressKey(']', { ctrl: true }) })
+  act(() => {
+    setup.mockInput.pressKey(']', { ctrl: true })
+  })
   await settle(150)
   assert(!setup.captureCharFrame().includes('typing into the shell'), `⌃] did not hand the keys back:\n${setup.captureCharFrame()}`)
-  act(() => { setup.mockInput.pressEscape() })
+  act(() => {
+    setup.mockInput.pressEscape()
+  })
   await settle(200)
   assert(getShells()[0]?.status === 'running', 'leaving the panel ended the shell')
   console.log('⌃] gives the keys back to the panel; the shell keeps running.')

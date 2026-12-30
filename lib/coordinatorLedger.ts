@@ -57,7 +57,7 @@ export function parseJsonObject<T>(value: unknown): T | undefined {
   if (typeof value !== 'string' || !value) return undefined
   try {
     const parsed = JSON.parse(value)
-    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed as T : undefined
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? (parsed as T) : undefined
   } catch {
     return undefined
   }
@@ -67,7 +67,7 @@ export function parseJsonList<T>(value: unknown): T[] {
   if (typeof value !== 'string' || !value) return []
   try {
     const parsed = JSON.parse(value)
-    return Array.isArray(parsed) ? parsed as T[] : []
+    return Array.isArray(parsed) ? (parsed as T[]) : []
   } catch {
     return []
   }
@@ -89,10 +89,7 @@ export function rowToRun(row: Row): ProtocolRun {
     gateCommand: typeof row.gate_command === 'string' && row.gate_command ? row.gate_command : undefined,
     requirePlanApproval: Boolean(Number(row.require_plan_approval ?? 0)),
     autonomy,
-    acceptanceContract: normalizeAcceptanceContract(
-      prompt,
-      parseJsonObject<Partial<ProtocolAcceptanceContract>>(row.acceptance_contract_json),
-    ),
+    acceptanceContract: normalizeAcceptanceContract(prompt, parseJsonObject<Partial<ProtocolAcceptanceContract>>(row.acceptance_contract_json)),
     requireReview,
     requireReceipts: Boolean(Number(row.require_receipts ?? 0)),
     review: parseJsonObject<ProtocolReviewReport>(row.review_json) ?? { status: requireReview ? 'pending' : 'not_required' },
@@ -122,7 +119,8 @@ export function rowToTask(row: Row): ProtocolTask {
     phase: typeof row.phase === 'string' && row.phase ? row.phase : undefined,
     seat: row.seat === 'director' || row.seat === 'validator' || row.seat === 'watcher' ? row.seat : 'executor',
     requestedProviderInstanceId: typeof row.requested_provider_instance_id === 'string' ? row.requested_provider_instance_id : undefined,
-    requestedProvider: typeof row.requested_provider === 'string' && row.requested_provider ? row.requested_provider as ProtocolTask['requestedProvider'] : undefined,
+    requestedProvider:
+      typeof row.requested_provider === 'string' && row.requested_provider ? (row.requested_provider as ProtocolTask['requestedProvider']) : undefined,
     requestedModel: typeof row.requested_model === 'string' && row.requested_model ? row.requested_model : undefined,
     requestedEffort: typeof row.requested_effort === 'string' && row.requested_effort ? row.requested_effort : undefined,
     claudeAgentPolicy: parseJsonObject<ProtocolClaudeAgentPolicy>(row.claude_agent_policy_json),
@@ -152,8 +150,8 @@ export function rowToLock(row: Row): ProtocolLock {
 }
 
 export function rowToMessage(row: Row): ProtocolMessage {
-  const kind = typeof row.kind === 'string' ? row.kind as ProtocolMessageKind : 'request'
-  const priority = typeof row.priority === 'string' ? row.priority as ProtocolMessagePriority : 'normal'
+  const kind = typeof row.kind === 'string' ? (row.kind as ProtocolMessageKind) : 'request'
+  const priority = typeof row.priority === 'string' ? (row.priority as ProtocolMessagePriority) : 'normal'
   return {
     id: String(row.id),
     runId: String(row.run_id),
@@ -173,14 +171,27 @@ export function rowToMessage(row: Row): ProtocolMessage {
 
 /** Tasks exactly as a run snapshot windows them: every open task plus the newest terminal ones. */
 export function readSnapshotTasksSync(db: LedgerDatabase, runId: string): ProtocolTask[] {
-  const active = db.prepare(`
+  const active = db
+    .prepare(
+      `
     SELECT * FROM protocol_tasks WHERE run_id = ? AND status NOT IN ('completed', 'failed', 'cancelled')
     ORDER BY created_at ASC
-  `).all(runId).map(rowToTask)
-  const recentTerminal = (db.prepare(`
+  `,
+    )
+    .all(runId)
+    .map(rowToTask)
+  const recentTerminal = (
+    db
+      .prepare(
+        `
     SELECT * FROM protocol_tasks WHERE run_id = ? AND status IN ('completed', 'failed', 'cancelled')
     ORDER BY created_at DESC LIMIT ?
-  `).all(runId, TERMINAL_TASK_HISTORY_WINDOW) as Row[]).map(rowToTask).reverse()
+  `,
+      )
+      .all(runId, TERMINAL_TASK_HISTORY_WINDOW) as Row[]
+  )
+    .map(rowToTask)
+    .reverse()
   return [...recentTerminal, ...active].sort((a, b) => a.createdAt.localeCompare(b.createdAt))
 }
 
@@ -209,9 +220,13 @@ export type InteractiveAttentionSummary = {
  */
 export function readInteractiveAttentionSync(db: LedgerDatabase, limit = 25): InteractiveAttentionSummary[] {
   // The conversation's own columns are aliased: `r.*` also has a provider.
-  const rows = db.prepare(`SELECT r.*, s.session_id AS interactive_session_id, s.provider AS interactive_provider
+  const rows = db
+    .prepare(
+      `SELECT r.*, s.session_id AS interactive_session_id, s.provider AS interactive_provider
     FROM protocol_interactive_sessions s JOIN protocol_runs r ON r.id = s.run_id
-    ORDER BY r.updated_at DESC LIMIT ?`).all(Math.max(1, Math.min(limit, 100))) as Row[]
+    ORDER BY r.updated_at DESC LIMIT ?`,
+    )
+    .all(Math.max(1, Math.min(limit, 100))) as Row[]
   const summary: InteractiveAttentionSummary[] = []
   for (const row of rows) {
     const runId = String(row.id)
@@ -225,7 +240,7 @@ export function readInteractiveAttentionSync(db: LedgerDatabase, limit = 25): In
     }
     const items = coordinatorAttention(snapshot)
     if (items.length === 0) continue
-    const resultIds = items.filter(item => item.kind === 'result').map(item => item.id)
+    const resultIds = items.filter((item) => item.kind === 'result').map((item) => item.id)
     summary.push({
       sessionId: String(row.interactive_session_id),
       provider: String(row.interactive_provider) as AgentProvider,
@@ -245,8 +260,8 @@ export function readInteractiveAttentionSync(db: LedgerDatabase, limit = 25): In
  */
 export function hasSessionCoordinatorSync(db: LedgerDatabase, sessionId: string, provider: AgentProvider): boolean {
   return Boolean(
-    db.prepare('SELECT 1 FROM protocol_agents WHERE session_id = ? AND provider = ? LIMIT 1').get(sessionId, provider)
-    ?? db.prepare('SELECT 1 FROM protocol_interactive_sessions WHERE session_id = ? LIMIT 1').get(sessionId),
+    db.prepare('SELECT 1 FROM protocol_agents WHERE session_id = ? AND provider = ? LIMIT 1').get(sessionId, provider) ??
+    db.prepare('SELECT 1 FROM protocol_interactive_sessions WHERE session_id = ? LIMIT 1').get(sessionId),
   )
 }
 
@@ -293,12 +308,12 @@ export async function openCoordinationLedgerReadOnly(): Promise<LedgerDatabase |
   if (!existsSync(COORDINATION_DB_FILE)) return null
   try {
     try {
-      const { DatabaseSync } = await (0, eval)('import("node:sqlite")') as typeof import('node:sqlite')
+      const { DatabaseSync } = (await (0, eval)('import("node:sqlite")')) as typeof import('node:sqlite')
       readOnlyLedger = new DatabaseSync(COORDINATION_DB_FILE) as LedgerDatabase
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err)
       if (!/node:sqlite|No such built-in module|Cannot find/i.test(message)) throw err
-      const { Database } = await (0, eval)('import("bun:sqlite")') as { Database: new (file: string, options?: { readwrite?: boolean }) => LedgerDatabase }
+      const { Database } = (await (0, eval)('import("bun:sqlite")')) as { Database: new (file: string, options?: { readwrite?: boolean }) => LedgerDatabase }
       readOnlyLedger = new Database(COORDINATION_DB_FILE, { readwrite: true })
     }
     readOnlyLedger.exec('PRAGMA query_only = ON')

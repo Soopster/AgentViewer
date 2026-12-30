@@ -9,26 +9,64 @@ import { shortPath } from '../../lib/spaces/list'
 import type { ShelvedWindow } from './workspaceWindowShelf'
 
 export type OverviewWindow = { key: string; title: string; detail: string; hidden: boolean; badge?: string; tabs?: OverviewWindow[] }
-export type OverviewNode = { id: string; title: string; detail: string; spaceId: string; workspaceId?: string; target?: string; shelved?: boolean; hidden?: boolean; current?: boolean; children: OverviewNode[] }
+export type OverviewNode = {
+  id: string
+  title: string
+  detail: string
+  spaceId: string
+  workspaceId?: string
+  target?: string
+  shelved?: boolean
+  hidden?: boolean
+  current?: boolean
+  children: OverviewNode[]
+}
 export type OverviewRow = OverviewNode & { depth: number; parent?: string; matched: boolean }
 
-const OVERVIEW_FIELDS = ['windowOverviewWindows', 'windowAttention', 'windowSurfaceMeta', 'openTabSessions', 'readerSession', 'splitPinnedKeys', 'splitPaneCount', 'windowSurfaces', 'windowOrder', 'windowStacks', 'floatingWindow', 'popoverTabs', 'activePopoverTab', 'selectedSessionKey', 'workspaceHasSession', 'windowZoom', 'shelvedWindowKeys'] as const
+const OVERVIEW_FIELDS = [
+  'windowOverviewWindows',
+  'windowAttention',
+  'windowSurfaceMeta',
+  'openTabSessions',
+  'readerSession',
+  'splitPinnedKeys',
+  'splitPaneCount',
+  'windowSurfaces',
+  'windowOrder',
+  'windowStacks',
+  'floatingWindow',
+  'popoverTabs',
+  'activePopoverTab',
+  'selectedSessionKey',
+  'workspaceHasSession',
+  'windowZoom',
+  'shelvedWindowKeys',
+] as const
 export function subscribeWorkspaceOverview(controller: SpacesController, listener: () => void): () => void {
-  let active = true, queued = false
+  let active = true,
+    queued = false
   const changed = () => {
     if (queued) return
     queued = true
-    queueMicrotask(() => { queued = false; if (active) listener() })
+    queueMicrotask(() => {
+      queued = false
+      if (active) listener()
+    })
   }
-  const disposers = controller.getSnapshot().spaces.flatMap(space => space.workspaces.flatMap(workspace => OVERVIEW_FIELDS.map(field => controller.runtime(workspace).subscribe(field, changed))))
-  return () => { active = false; for (const dispose of disposers) dispose() }
+  const disposers = controller
+    .getSnapshot()
+    .spaces.flatMap((space) => space.workspaces.flatMap((workspace) => OVERVIEW_FIELDS.map((field) => controller.runtime(workspace).subscribe(field, changed))))
+  return () => {
+    active = false
+    for (const dispose of disposers) dispose()
+  }
 }
 
 /** Combine durable logical membership with the last measured visibility, never stale membership. */
 export function workspaceWindowOverview(runtime: WorkspaceRuntime): OverviewWindow[] {
   const values = { ...runtime.snapshot(), ...Object.fromEntries(runtime.values) }
   const sessions = [...((values.openTabSessions ?? []) as Session[]), ...(values.readerSession ? [values.readerSession as Session] : [])]
-  const sessionByKey = new Map(sessions.map(session => [sessionIdentityKey(session), session]))
+  const sessionByKey = new Map(sessions.map((session) => [sessionIdentityKey(session), session]))
   const cached = new Map<string, OverviewWindow>()
   for (const window of (runtime.values.get('windowOverviewWindows') ?? []) as OverviewWindow[]) {
     cached.set(window.key, window)
@@ -38,21 +76,28 @@ export function workspaceWindowOverview(runtime: WorkspaceRuntime): OverviewWind
   // The overview must also include open sessions that overflow the layout.
   const pinnedKeys = ((values.splitPinnedKeys ?? []) as string[]).slice(0, Number(values.splitPaneCount ?? 0))
   const rawStacks = (values.windowStacks ?? []) as string[][]
-  const stackedTabs = new Set(rawStacks.flatMap(stack => stack.slice(1)))
-  const sessionKeys = [...new Set([...pinnedKeys, ...sessions.map(sessionIdentityKey).filter(key => !stackedTabs.has(key))])]
+  const stackedTabs = new Set(rawStacks.flatMap((stack) => stack.slice(1)))
+  const sessionKeys = [...new Set([...pinnedKeys, ...sessions.map(sessionIdentityKey).filter((key) => !stackedTabs.has(key))])]
   const keys = orderWindows((values.windowOrder ?? []) as string[], sessionKeys, (values.windowSurfaces ?? []) as string[])
   const stripIds = [...new Set((values.popoverTabs ?? []) as string[])]
-  const activeStrip = stripIds.includes(String(values.activePopoverTab)) ? values.activePopoverTab as string : null
+  const activeStrip = stripIds.includes(String(values.activePopoverTab)) ? (values.activePopoverTab as string) : null
   const floating = values.floatingWindow as { key?: string } | undefined
   const floatingKey = floating?.key && !keys.includes(floating.key) ? floating.key : null
-  const stacks = liveStacks(rawStacks, key => key !== floatingKey && (isSurfaceWindowKey(key)
-    ? Object.hasOwn(WINDOW_SURFACE_TITLES, surfaceKindOf(surfaceIdOfKey(key))) && !stripIds.includes(surfaceIdOfKey(key))
-    : sessionByKey.has(key)), key => keys.includes(key))
+  const stacks = liveStacks(
+    rawStacks,
+    (key) =>
+      key !== floatingKey &&
+      (isSurfaceWindowKey(key)
+        ? Object.hasOwn(WINDOW_SURFACE_TITLES, surfaceKindOf(surfaceIdOfKey(key))) && !stripIds.includes(surfaceIdOfKey(key))
+        : sessionByKey.has(key)),
+    (key) => keys.includes(key),
+  )
   const zoom = values.windowZoom ?? null
   const meta = (values.windowSurfaceMeta ?? {}) as Record<string, { session?: string; path?: string; cwd?: string }>
   const title = (key: string): string => {
-    if (!isSurfaceWindowKey(key)) return sessionByKey.has(key) ? formatSessionTitle(sessionByKey.get(key)!) : cached.get(key)?.title ?? key
-    const id = surfaceIdOfKey(key), pin = meta[id]
+    if (!isSurfaceWindowKey(key)) return sessionByKey.has(key) ? formatSessionTitle(sessionByKey.get(key)!) : (cached.get(key)?.title ?? key)
+    const id = surfaceIdOfKey(key),
+      pin = meta[id]
     const pinned = pin?.session ? sessionByKey.get(pin.session) : null
     return cached.get(key)?.title ?? `${surfaceTitle(id)}${pinned ? ` · ${formatSessionTitle(pinned)}` : pin?.path ? ` · ${pin.path}` : ''}`
   }
@@ -61,37 +106,72 @@ export function workspaceWindowOverview(runtime: WorkspaceRuntime): OverviewWind
     return cached.get(key)?.badge === '?' ? '?' : mark?.error ? '!' : mark?.unread ? '●' : undefined
   }
   const describe = (key: string, hidden: boolean, kind: string, tabs = true): OverviewWindow => ({
-    key, title: title(key), hidden, badge: badge(key),
-    detail: cached.get(key)?.detail.replace(/\s*·\s*hidden\b/g, '') ?? `${kind}${isSurfaceWindowKey(key) && meta[surfaceIdOfKey(key)]?.cwd ? ` · ${meta[surfaceIdOfKey(key)]!.cwd}` : ''}`,
-    tabs: tabs ? stacks.find(stack => stack.includes(key))?.map(member => describe(member, hidden || member !== key, 'tab', false)) : undefined,
+    key,
+    title: title(key),
+    hidden,
+    badge: badge(key),
+    detail:
+      cached.get(key)?.detail.replace(/\s*·\s*hidden\b/g, '') ??
+      `${kind}${isSurfaceWindowKey(key) && meta[surfaceIdOfKey(key)]?.cwd ? ` · ${meta[surfaceIdOfKey(key)]!.cwd}` : ''}`,
+    tabs: tabs ? stacks.find((stack) => stack.includes(key))?.map((member) => describe(member, hidden || member !== key, 'tab', false)) : undefined,
   })
   return [
-    ...keys.map((key, index) => describe(key, zoom !== null ? zoom !== index : cached.get(key)?.hidden ?? false, 'window')),
-    ...stripIds.map(id => describe(`surface:${id}`, id !== activeStrip || zoom !== null && zoom !== 'reader', 'workspace tab')),
+    ...keys.map((key, index) => describe(key, zoom !== null ? zoom !== index : (cached.get(key)?.hidden ?? false), 'window')),
+    ...stripIds.map((id) => describe(`surface:${id}`, id !== activeStrip || (zoom !== null && zoom !== 'reader'), 'workspace tab')),
     ...(floatingKey ? [describe(floatingKey, false, 'floating')] : []),
   ]
 }
 
 export function workspaceOverview(controller: SpacesController): OverviewNode[] {
-  return controller.getSnapshot().spaces.map(space => ({
-    id: `space:${space.id}`, title: space.name, detail: shortPath(space.cwd), spaceId: space.id,
-    children: space.workspaces.map(workspace => {
+  return controller.getSnapshot().spaces.map((space) => ({
+    id: `space:${space.id}`,
+    title: space.name,
+    detail: shortPath(space.cwd),
+    spaceId: space.id,
+    children: space.workspaces.map((workspace) => {
       const runtime = controller.runtime(workspace)
       const windows = workspaceWindowOverview(runtime)
-      const shelvedKeys = [...new Map((runtime.get('shelvedWindowKeys', [] as ShelvedWindow[], true) as ShelvedWindow[]).map(item => [item.key, item])).values()]
+      const shelvedKeys = [
+        ...new Map((runtime.get('shelvedWindowKeys', [] as ShelvedWindow[], true) as ShelvedWindow[]).map((item) => [item.key, item])).values(),
+      ]
       const node = (window: OverviewWindow, tab = false): OverviewNode => ({
-        id: `${workspace.id}:${tab ? 'tab' : 'window'}:${window.key}`, title: `${window.badge ? `${window.badge} ` : ''}${window.title}`,
-        detail: window.hidden && !window.detail.startsWith('hidden') ? `hidden · ${window.detail}` : window.detail, hidden: window.hidden, spaceId: space.id, workspaceId: workspace.id, target: window.key,
-        children: tab ? [] : (window.tabs ?? []).map(tab => node(tab, true)),
+        id: `${workspace.id}:${tab ? 'tab' : 'window'}:${window.key}`,
+        title: `${window.badge ? `${window.badge} ` : ''}${window.title}`,
+        detail: window.hidden && !window.detail.startsWith('hidden') ? `hidden · ${window.detail}` : window.detail,
+        hidden: window.hidden,
+        spaceId: space.id,
+        workspaceId: workspace.id,
+        target: window.key,
+        children: tab ? [] : (window.tabs ?? []).map((tab) => node(tab, true)),
       })
-      const shelf: OverviewNode | null = shelvedKeys.length ? {
-        id: `shelf:${workspace.id}`, title: 'Shelf', detail: `${shelvedKeys.length} parked`, spaceId: space.id, workspaceId: workspace.id,
-        children: shelvedKeys.map(item => ({
-          id: `${workspace.id}:shelf:${item.key}`, title: `↥ ${item.key.startsWith('surface:') ? surfaceTitle(surfaceIdOfKey(item.key)) : sessionByShelfTitle(runtime, item.key)}`,
-          detail: 'shelved · Enter to restore', spaceId: space.id, workspaceId: workspace.id, target: item.key, shelved: true, children: [],
-        })),
-      } : null
-      return { id: `workspace:${workspace.id}`, current: workspace.id === controller.activeWorkspace()?.id, title: `${controller.getAttention(workspace.id) || ''} ${workspace.name}`.trim(), detail: `${windows.length ? `${windows.length} window${windows.length === 1 ? '' : 's'}` : 'empty'}${shelvedKeys.length ? ` · ${shelvedKeys.length} shelved` : ''}`, spaceId: space.id, workspaceId: workspace.id, children: [...windows.map(window => node(window)), ...(shelf ? [shelf] : [])] }
+      const shelf: OverviewNode | null = shelvedKeys.length
+        ? {
+            id: `shelf:${workspace.id}`,
+            title: 'Shelf',
+            detail: `${shelvedKeys.length} parked`,
+            spaceId: space.id,
+            workspaceId: workspace.id,
+            children: shelvedKeys.map((item) => ({
+              id: `${workspace.id}:shelf:${item.key}`,
+              title: `↥ ${item.key.startsWith('surface:') ? surfaceTitle(surfaceIdOfKey(item.key)) : sessionByShelfTitle(runtime, item.key)}`,
+              detail: 'shelved · Enter to restore',
+              spaceId: space.id,
+              workspaceId: workspace.id,
+              target: item.key,
+              shelved: true,
+              children: [],
+            })),
+          }
+        : null
+      return {
+        id: `workspace:${workspace.id}`,
+        current: workspace.id === controller.activeWorkspace()?.id,
+        title: `${controller.getAttention(workspace.id) || ''} ${workspace.name}`.trim(),
+        detail: `${windows.length ? `${windows.length} window${windows.length === 1 ? '' : 's'}` : 'empty'}${shelvedKeys.length ? ` · ${shelvedKeys.length} shelved` : ''}`,
+        spaceId: space.id,
+        workspaceId: workspace.id,
+        children: [...windows.map((window) => node(window)), ...(shelf ? [shelf] : [])],
+      }
     }),
   }))
 }
@@ -101,7 +181,7 @@ function sessionByShelfTitle(runtime: WorkspaceRuntime, key: string): string {
     ...runtime.get('openTabSessions', [] as Session[], true),
     ...(runtime.get('readerSession', null as Session | null, true) ? [runtime.get('readerSession', null as Session | null, true)!] : []),
   ]
-  const session = sessions.find(candidate => sessionIdentityKey(candidate) === key)
+  const session = sessions.find((candidate) => sessionIdentityKey(candidate) === key)
   return session ? formatSessionTitle(session) : key
 }
 
@@ -109,11 +189,16 @@ export function overviewRows(nodes: OverviewNode[], collapsed: ReadonlySet<strin
   const terms = query.toLowerCase().trim().split(/\s+/).filter(Boolean)
   const matches = (node: OverviewNode, ancestors: string): boolean => {
     const text = `${ancestors} ${node.title} ${node.detail} ${node.target ?? ''}`.toLowerCase()
-    return terms.every(term => text.includes(term)) || node.children.some(child => matches(child, text))
+    return terms.every((term) => text.includes(term)) || node.children.some((child) => matches(child, text))
   }
   const visit = (node: OverviewNode, depth: number, parent?: string, ancestors = ''): OverviewRow[] => {
     if (terms.length && !matches(node, ancestors)) return []
-    return [{ ...node, depth, parent, matched: terms.every(term => `${ancestors} ${node.title} ${node.detail} ${node.target ?? ''}`.toLowerCase().includes(term)) }, ...(!collapsed.has(node.id) || terms.length ? node.children.flatMap(child => visit(child, depth + 1, node.id, `${ancestors} ${node.title} ${node.detail} ${node.target ?? ''}`)) : [])]
+    return [
+      { ...node, depth, parent, matched: terms.every((term) => `${ancestors} ${node.title} ${node.detail} ${node.target ?? ''}`.toLowerCase().includes(term)) },
+      ...(!collapsed.has(node.id) || terms.length
+        ? node.children.flatMap((child) => visit(child, depth + 1, node.id, `${ancestors} ${node.title} ${node.detail} ${node.target ?? ''}`))
+        : []),
+    ]
   }
-  return nodes.flatMap(node => visit(node, 0))
+  return nodes.flatMap((node) => visit(node, 0))
 }

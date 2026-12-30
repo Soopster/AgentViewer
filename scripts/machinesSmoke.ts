@@ -13,14 +13,51 @@ process.chdir(root)
 
 const CREDENTIAL = 'device-1.secret-abc'
 const now = new Date().toISOString()
-const run = { id: 'run-remote', prompt: 'Remote team', status: 'running', provider: 'claude', baseCwd: '/srv', maxAgents: 3, leadAgentId: 'lead-r', autonomy: 'medium', acceptanceContract: {}, requireReview: false, requireReceipts: false, review: { status: 'none' }, phaseReports: [], learningCandidates: [], createdAt: now, updatedAt: now }
-const agent = (id: string, name: string, role: string, extra: Record<string, unknown> = {}) => ({ id, runId: run.id, name, role, provider: 'claude', sessionId: `s-${id}`, worktreePath: '', worktreeBranch: '', status: 'ready', createdAt: now, updatedAt: now, ...extra })
+const run = {
+  id: 'run-remote',
+  prompt: 'Remote team',
+  status: 'running',
+  provider: 'claude',
+  baseCwd: '/srv',
+  maxAgents: 3,
+  leadAgentId: 'lead-r',
+  autonomy: 'medium',
+  acceptanceContract: {},
+  requireReview: false,
+  requireReceipts: false,
+  review: { status: 'none' },
+  phaseReports: [],
+  learningCandidates: [],
+  createdAt: now,
+  updatedAt: now,
+}
+const agent = (id: string, name: string, role: string, extra: Record<string, unknown> = {}) => ({
+  id,
+  runId: run.id,
+  name,
+  role,
+  provider: 'claude',
+  sessionId: `s-${id}`,
+  worktreePath: '',
+  worktreeBranch: '',
+  status: 'ready',
+  createdAt: now,
+  updatedAt: now,
+  ...extra,
+})
 const snapshot = {
   run,
-  agents: [agent('lead-r', 'remote-lead', 'lead'), agent('t-ask', 'asker', 'teammate'), agent('t-work', 'worker', 'teammate', { status: 'working', turnActive: true })],
+  agents: [
+    agent('lead-r', 'remote-lead', 'lead'),
+    agent('t-ask', 'asker', 'teammate'),
+    agent('t-work', 'worker', 'teammate', { status: 'working', turnActive: true }),
+  ],
   tasks: [],
   messages: [{ id: 'm1', runId: run.id, fromAgentId: 't-ask', toAgentId: 'lead-r', body: 'Which parser?', replyRequired: true, createdAt: now }],
-  events: [], locks: [], findings: [], decisions: [],
+  events: [],
+  locks: [],
+  findings: [],
+  decisions: [],
 }
 
 let pairingsLeft = 1
@@ -31,7 +68,10 @@ const server = http.createServer((request, response) => {
       response.writeHead(401, { 'Content-Type': 'application/json' })
       return response.end(JSON.stringify({ error: 'Pairing token is invalid, expired, or already used' }))
     }
-    response.writeHead(200, { 'Content-Type': 'application/json', 'Set-Cookie': `brumby_remote_token=${encodeURIComponent(CREDENTIAL)}; Path=/; HttpOnly; SameSite=Lax` })
+    response.writeHead(200, {
+      'Content-Type': 'application/json',
+      'Set-Cookie': `brumby_remote_token=${encodeURIComponent(CREDENTIAL)}; Path=/; HttpOnly; SameSite=Lax`,
+    })
     return response.end(JSON.stringify({ ok: true, scope: 'read-only' }))
   }
   if (request.headers.cookie !== `brumby_remote_token=${encodeURIComponent(CREDENTIAL)}`) {
@@ -71,7 +111,11 @@ assert.deepEqual(added, { name: 'build-box', baseUrl: base, scope: 'read-only' }
 assert.ok(!JSON.stringify(added).includes('secret'), 'adding a machine must not hand the credential back')
 assert.equal(statSync(machines.machinesFile()).mode & 0o777, 0o600, 'the machines file holds credentials and must be 0600')
 assert.equal(machines.readMachines()[0]?.credential, CREDENTIAL)
-await assert.rejects(machines.addMachine({ name: 'again', pairingUrl: `${base}/pair#token=pair-token` }), /already used/, 'a spent pairing token must be refused')
+await assert.rejects(
+  machines.addMachine({ name: 'again', pairingUrl: `${base}/pair#token=pair-token` }),
+  /already used/,
+  'a spent pairing token must be refused',
+)
 await assert.rejects(machines.addMachine({ name: 'build-box', pairingUrl: `${base}/pair#token=x` }), /already added/)
 assert.throws(() => machines.parsePairingUrl(`${base}/pair`), /no pairing token/)
 assert.throws(() => machines.validateMachineName('Build Box'), /lowercase/)
@@ -97,11 +141,20 @@ const all = buildCoordinatorEntries([], new Map(), 'all', noReviews, [roster, st
 const heading = all.find((entry) => entry.type === 'machine' && entry.machine.name === 'build-box')
 assert.ok(heading && heading.type === 'machine' && heading.agentCount === 3)
 const asker = all.find((entry) => entry.type === 'agent' && entry.agent.name === 'asker')
-assert.ok(asker && asker.type === 'agent' && asker.state === 'blocked' && asker.machine?.name === 'build-box', 'a remote teammate asking its lead reads as needing the user')
+assert.ok(
+  asker && asker.type === 'agent' && asker.state === 'blocked' && asker.machine?.name === 'build-box',
+  'a remote teammate asking its lead reads as needing the user',
+)
 assert.ok(asker.key.includes('build-box/'), 'remote keys must be scoped by machine — run ids are only unique within one ledger')
 const blockedOnly = buildCoordinatorEntries([], new Map(), 'blocked', noReviews, [roster, stalled])
-assert.deepEqual(blockedOnly.filter((entry) => entry.type === 'agent').map((entry) => entry.type === 'agent' && entry.agent.name), ['asker'])
-assert.ok(blockedOnly.some((entry) => entry.type === 'machine' && entry.machine.name === 'slow-box' && entry.error), 'an unreadable machine must stay visible under a filter')
+assert.deepEqual(
+  blockedOnly.filter((entry) => entry.type === 'agent').map((entry) => entry.type === 'agent' && entry.agent.name),
+  ['asker'],
+)
+assert.ok(
+  blockedOnly.some((entry) => entry.type === 'machine' && entry.machine.name === 'slow-box' && entry.error),
+  'an unreadable machine must stay visible under a filter',
+)
 
 assert.equal(machines.removeMachine('build-box'), true)
 assert.equal(machines.readMachines().length, 0)

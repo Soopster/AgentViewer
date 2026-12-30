@@ -30,17 +30,48 @@ const STREAM_PROVIDERS: readonly AgentProvider[] = ['claude', 'codex', 'copilot'
 const PERMISSION_PROVIDERS: readonly AgentProvider[] = ['claude', 'codex', 'copilot', 'opencode', 'acp', 'claude-acp', 'codex-acp']
 /** Reports only the integrations implemented by this host, not theoretical SDK capabilities. */
 export function pluginRuntimeCapabilities(provider: AgentProvider): PluginRuntimeCapabilities {
-  return Object.freeze({ turnLifecycle: 'runtime-registry', tools: STREAM_PROVIDERS.includes(provider) ? 'attached-response-stream' : 'unsupported', usage: STREAM_PROVIDERS.includes(provider) ? 'attached-response-stream' : 'unsupported', permission: PERMISSION_PROVIDERS.includes(provider) ? 'provider-approval-requests' : 'unsupported', unrenderedBlocks: 'read-path', interactions: 'renderer-reports', toolInterception: false, modelRequestRewrite: false, subagentLifecycle: false })
+  return Object.freeze({
+    turnLifecycle: 'runtime-registry',
+    tools: STREAM_PROVIDERS.includes(provider) ? 'attached-response-stream' : 'unsupported',
+    usage: STREAM_PROVIDERS.includes(provider) ? 'attached-response-stream' : 'unsupported',
+    permission: PERMISSION_PROVIDERS.includes(provider) ? 'provider-approval-requests' : 'unsupported',
+    unrenderedBlocks: 'read-path',
+    interactions: 'renderer-reports',
+    toolInterception: false,
+    modelRequestRewrite: false,
+    subagentLifecycle: false,
+  })
 }
 type Listener = (event: PluginRuntimeEvent) => void
 declare global {
   // eslint-disable-next-line no-var
   var __brumbyPluginRuntimeListeners: Set<Listener> | undefined
 }
-function listeners(): Set<Listener> { return globalThis.__brumbyPluginRuntimeListeners ??= new Set() }
-export function onPluginRuntimeEvent(listener: Listener): () => void { listeners().add(listener); return () => { listeners().delete(listener) } }
-export function hasPluginRuntimeObservers(): boolean { return listeners().size > 0 }
+function listeners(): Set<Listener> {
+  return (globalThis.__brumbyPluginRuntimeListeners ??= new Set())
+}
+export function onPluginRuntimeEvent(listener: Listener): () => void {
+  listeners().add(listener)
+  return () => {
+    listeners().delete(listener)
+  }
+}
+export function hasPluginRuntimeObservers(): boolean {
+  return listeners().size > 0
+}
 export function publishPluginRuntimeEvent(event: Omit<PluginRuntimeEvent, 'at'>): void {
-  const frozen = Object.freeze({ ...event, at: Date.now(), target: Object.freeze({ ...event.target }), ...(event.tool ? { tool: Object.freeze({ ...event.tool }) } : {}), ...(event.usage ? { usage: Object.freeze({ ...event.usage }) } : {}) })
-  for (const listener of [...listeners()]) { try { listener(frozen) } catch { /* telemetry must never affect a provider turn */ } }
+  const frozen = Object.freeze({
+    ...event,
+    at: Date.now(),
+    target: Object.freeze({ ...event.target }),
+    ...(event.tool ? { tool: Object.freeze({ ...event.tool }) } : {}),
+    ...(event.usage ? { usage: Object.freeze({ ...event.usage }) } : {}),
+  })
+  for (const listener of [...listeners()]) {
+    try {
+      listener(frozen)
+    } catch {
+      /* telemetry must never affect a provider turn */
+    }
+  }
 }

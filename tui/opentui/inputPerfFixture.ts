@@ -16,9 +16,7 @@ export function resolveInputPerfFixtureKind(value: string | undefined): InputPer
 
 const FIXED_TIMESTAMP_MS = Date.UTC(2026, 0, 1)
 
-type Draft =
-  | { role: 'user'; content: string | ContentBlock[] }
-  | { role: 'assistant'; content: ContentBlock[] }
+type Draft = { role: 'user'; content: string | ContentBlock[] } | { role: 'assistant'; content: ContentBlock[] }
 
 const text = (value: string): ContentBlock => ({ type: 'text', text: value })
 const thinking = (value: string): ContentBlock => ({ type: 'thinking', thinking: value })
@@ -45,7 +43,7 @@ function markdownAnswer(turn: number): string {
     '',
     `The slide is driven by \`READER_CARD_WINDOW\` in \`tui/opentui/App.tsx:${790 + (turn % 40)}\`, and the poll that`,
     'triggers it reads `scrollTop` on a timer because the scrollbox emits no scroll events. See',
-    `[the OpenTUI scrollbox docs](https://opentui.dev/docs/scrollbox#viewport-culling) and \`lib/threading.ts:${120 + turn % 300}\`.`,
+    `[the OpenTUI scrollbox docs](https://opentui.dev/docs/scrollbox#viewport-culling) and \`lib/threading.ts:${120 + (turn % 300)}\`.`,
     '',
     '### What changed',
     '',
@@ -61,22 +59,24 @@ function markdownAnswer(turn: number): string {
     codeLines(turn, fenceLines),
     '```',
     '',
-    `> Note: measured at 140x44; rerun with \`INPUT_SCENARIO=stream-wheel\` after touching \`/Users/dev/src/app/tui/format.ts:${2600 + turn % 200}\`.`,
+    `> Note: measured at 140x44; rerun with \`INPUT_SCENARIO=stream-wheel\` after touching \`/Users/dev/src/app/tui/format.ts:${2600 + (turn % 200)}\`.`,
   ].join('\n')
 }
 
 function bashOutput(turn: number, lines: number): string {
-  return Array.from({ length: lines }, (_, line) => (
+  return Array.from({ length: lines }, (_, line) =>
     line % 9 === 0
       ? `tui/opentui/App.tsx:${1000 + turn + line * 17}:  const transcriptRenderStart = clamp(readerWindowStart, 0, total - READER_CARD_WINDOW)`
-      : `lib/module${(turn + line) % 37}.ts:${40 + line * 3}:    return cache.get(key${line}) ?? compute(key${line}, options) // ${'x'.repeat(line % 60)}`
-  )).join('\n')
+      : `lib/module${(turn + line) % 37}.ts:${40 + line * 3}:    return cache.get(key${line}) ?? compute(key${line}, options) // ${'x'.repeat(line % 60)}`,
+  ).join('\n')
 }
 
 function readOutput(turn: number, lines: number): string {
-  return Array.from({ length: lines }, (_, line) => (
-    `${String(line + 1).padStart(6)}\t${line % 11 === 0 ? `// section ${line / 11} of fixture file ${turn}` : `  const value${line} = transform(input[${line}], { stable: true, turn: ${turn} })`}`
-  )).join('\n')
+  return Array.from(
+    { length: lines },
+    (_, line) =>
+      `${String(line + 1).padStart(6)}\t${line % 11 === 0 ? `// section ${line / 11} of fixture file ${turn}` : `  const value${line} = transform(input[${line}], { stable: true, turn: ${turn} })`}`,
+  ).join('\n')
 }
 
 function toolPair(id: string, name: string, input: Record<string, unknown>, result: string, lead?: ContentBlock[]): Draft[] {
@@ -102,9 +102,20 @@ function realisticTurn(turn: number, editLines: number): Draft[] {
           'Bash',
           { command: `rg -n "transcriptRenderStart|READER_CARD_WINDOW" tui lib | head -n 160`, description: 'Search for window callers' },
           bashOutput(turn, 110 + (turn % 50)),
-          [thinking(`The slide effect and the recenter effect both read the window bounds. I should list every caller before changing either, since a missed one would desync the anchor (${turn}).`)],
+          [
+            thinking(
+              `The slide effect and the recenter effect both read the window bounds. I should list every caller before changing either, since a missed one would desync the anchor (${turn}).`,
+            ),
+          ],
         ),
-        { role: 'assistant', content: [text(`There are **${12 + turn % 9}** callers. The two that matter are the slide poll and the recenter effect; the rest only read the bounds for the \`readerWindowGaugeRef\` gauges.`)] },
+        {
+          role: 'assistant',
+          content: [
+            text(
+              `There are **${12 + (turn % 9)}** callers. The two that matter are the slide poll and the recenter effect; the rest only read the bounds for the \`readerWindowGaugeRef\` gauges.`,
+            ),
+          ],
+        },
       ]
     case 2:
       return [
@@ -124,28 +135,44 @@ function realisticTurn(turn: number, editLines: number): Draft[] {
     case 3:
       return [
         { role: 'user', content: `Show me the fixture file for turn ${turn}.` },
-        ...toolPair(
-          id('read'),
-          'Read',
-          { file_path: `/Users/dev/src/app/tui/opentui/fixture${turn % 13}.ts` },
-          readOutput(turn, 160 + (turn % 80)),
-        ),
-        { role: 'assistant', content: [text(`That file is ${160 + (turn % 80)} lines. The part you want is the \`transform\` loop near the top — everything below section 3 is generated.`)] },
+        ...toolPair(id('read'), 'Read', { file_path: `/Users/dev/src/app/tui/opentui/fixture${turn % 13}.ts` }, readOutput(turn, 160 + (turn % 80))),
+        {
+          role: 'assistant',
+          content: [
+            text(
+              `That file is ${160 + (turn % 80)} lines. The part you want is the \`transform\` loop near the top — everything below section 3 is generated.`,
+            ),
+          ],
+        },
       ]
     case 4: {
       const calls: Draft[] = [
-        ...toolPair(id('g1'), 'Grep', { pattern: 'readerScrollFixupRef', path: 'tui/opentui' }, bashOutput(turn, 18), [thinking(`Seven lookups in a row: this is the tool-group shape (${turn}).`)]),
+        ...toolPair(id('g1'), 'Grep', { pattern: 'readerScrollFixupRef', path: 'tui/opentui' }, bashOutput(turn, 18), [
+          thinking(`Seven lookups in a row: this is the tool-group shape (${turn}).`),
+        ]),
         ...toolPair(id('g2'), 'Glob', { pattern: 'tui/opentui/*Smoke.tsx' }, Array.from({ length: 24 }, (_, i) => `tui/opentui/case${i}Smoke.tsx`).join('\n')),
         ...toolPair(id('g3'), 'Read', { file_path: '/Users/dev/src/app/tui/opentui/scrollVelocity.ts' }, readOutput(turn, 60)),
         ...toolPair(id('g4'), 'Read', { file_path: '/Users/dev/src/app/tui/opentui/performanceBudget.ts' }, readOutput(turn, 12)),
-        ...toolPair(id('g5'), 'Bash', { command: 'git log --oneline -20 -- tui/opentui/App.tsx' }, Array.from({ length: 20 }, (_, i) => `${(turn * 7919 + i * 104729).toString(16).padStart(7, '0').slice(0, 7)} Reader window change ${i}`).join('\n')),
+        ...toolPair(
+          id('g5'),
+          'Bash',
+          { command: 'git log --oneline -20 -- tui/opentui/App.tsx' },
+          Array.from({ length: 20 }, (_, i) => `${(turn * 7919 + i * 104729).toString(16).padStart(7, '0').slice(0, 7)} Reader window change ${i}`).join('\n'),
+        ),
         ...toolPair(id('g6'), 'Read', { file_path: '/Users/dev/src/app/lib/threading.ts', offset: 100, limit: 80 }, readOutput(turn, 80)),
         ...toolPair(id('g7'), 'Bash', { command: 'npm run tui:check' }, '> tsc --noEmit -p tsconfig.opentui.json\n'),
       ]
       return [
         { role: 'user', content: `Audit the scroll fixups before we change them (${turn}).` },
         ...calls,
-        { role: 'assistant', content: [text(`### Audit\n\n- \`readerScrollFixupRef\` has three writers.\n- Type-check is clean.\n- Nothing outside \`tui/opentui/\` reads the window bounds.`)] },
+        {
+          role: 'assistant',
+          content: [
+            text(
+              `### Audit\n\n- \`readerScrollFixupRef\` has three writers.\n- Type-check is clean.\n- Nothing outside \`tui/opentui/\` reads the window bounds.`,
+            ),
+          ],
+        },
       ]
     }
     default:
@@ -156,13 +183,8 @@ function realisticTurn(turn: number, editLines: number): Draft[] {
   }
 }
 
-export function buildInputPerfMessages(
-  kind: InputPerfFixtureKind,
-  count: number,
-  sessionId: string,
-  editLines = 14,
-): SessionMessage[] {
-  const provider = kind === 'trivial' ? 'codex' as const : 'claude' as const
+export function buildInputPerfMessages(kind: InputPerfFixtureKind, count: number, sessionId: string, editLines = 14): SessionMessage[] {
+  const provider = kind === 'trivial' ? ('codex' as const) : ('claude' as const)
   const messages: SessionMessage[] = []
   const push = (draft: Draft) => {
     const index = messages.length
@@ -178,9 +200,11 @@ export function buildInputPerfMessages(
   }
   if (kind === 'trivial') {
     for (let index = 0; index < count; index += 1) {
-      push(index % 2 === 0
-        ? { role: 'user', content: `Inspect deterministic workload ${index}.` }
-        : { role: 'assistant', content: [text(`Deterministic response ${index} keeps the mounted reader window busy.`)] })
+      push(
+        index % 2 === 0
+          ? { role: 'user', content: `Inspect deterministic workload ${index}.` }
+          : { role: 'assistant', content: [text(`Deterministic response ${index} keeps the mounted reader window busy.`)] },
+      )
     }
     return messages
   }

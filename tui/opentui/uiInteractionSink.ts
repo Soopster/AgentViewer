@@ -6,10 +6,28 @@ import { setUiInteractionSink, type UiInteractionReport } from '../../lib/plugin
 import { isRemoteAttached, remoteJson } from '../../lib/tui/remote'
 
 async function deliver(reports: readonly UiInteractionReport[]): Promise<void> {
-  if (isRemoteAttached()) { await remoteJson('/api/plugins/ui-interaction', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ reports }) }); return }
-  const [{ pluginBehaviorHost }, { publishPluginRuntimeEvent }] = await Promise.all([import('../../lib/plugins/serverBehaviors'), import('../../lib/plugins/runtimeEvents')])
+  if (isRemoteAttached()) {
+    await remoteJson('/api/plugins/ui-interaction', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ reports }) })
+    return
+  }
+  const [{ pluginBehaviorHost }, { publishPluginRuntimeEvent }] = await Promise.all([
+    import('../../lib/plugins/serverBehaviors'),
+    import('../../lib/plugins/runtimeEvents'),
+  ])
   pluginBehaviorHost() // makes sure the observers exist before the event is published
-  for (const report of reports) publishPluginRuntimeEvent({ type: 'ui.interaction', source: 'renderer', target: { provider: report.target.provider as never, ...(report.target.providerInstanceId ? { providerInstanceId: report.target.providerInstanceId } : {}), sessionId: report.target.sessionId }, interaction: { action: report.action, subject: report.subject, count: report.count } })
+  for (const report of reports)
+    publishPluginRuntimeEvent({
+      type: 'ui.interaction',
+      source: 'renderer',
+      target: {
+        provider: report.target.provider as never,
+        ...(report.target.providerInstanceId ? { providerInstanceId: report.target.providerInstanceId } : {}),
+        sessionId: report.target.sessionId,
+      },
+      interaction: { action: report.action, subject: report.subject, count: report.count },
+    })
 }
 
-export function installTuiUiInteractionSink(): void { setUiInteractionSink(deliver) }
+export function installTuiUiInteractionSink(): void {
+  setUiInteractionSink(deliver)
+}

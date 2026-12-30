@@ -7,7 +7,7 @@ export function matchTier(skill: ComposerSkill, query: string): number {
   const name = skill.name.toLowerCase()
   if (name === q) return 7
   if (name.startsWith(q)) return 6
-  if (name.split(/[-_\s:./]+/).some(word => word.startsWith(q))) return 5
+  if (name.split(/[-_\s:./]+/).some((word) => word.startsWith(q))) return 5
   if (name.includes(q)) return 4
   if (skill.description.toLowerCase().includes(q)) return 3
   // Subsequence over the name: "cos" finds chief-of-staff.
@@ -20,22 +20,25 @@ export function matchTier(skill: ComposerSkill, query: string): number {
  * Match quality first; among equals the skill used most and most recently
  * (`frecency`, higher first); then A–Z. A typed query still finds a skill never used.
  */
-export function rankSkills(
-  skills: readonly ComposerSkill[],
-  query: string,
-  frecency: (skill: ComposerSkill) => number = () => 0,
-): ComposerSkill[] {
+export function rankSkills(skills: readonly ComposerSkill[], query: string, frecency: (skill: ComposerSkill) => number = () => 0): ComposerSkill[] {
   return skills
-    .map(skill => ({ skill, tier: matchTier(skill, query), use: frecency(skill) }))
-    .filter(entry => entry.tier > 0)
+    .map((skill) => ({ skill, tier: matchTier(skill, query), use: frecency(skill) }))
+    .filter((entry) => entry.tier > 0)
     .sort((a, b) => b.tier - a.tier || b.use - a.use || a.skill.name.localeCompare(b.skill.name))
-    .map(entry => entry.skill)
+    .map((entry) => entry.skill)
 }
 
-const STOP = new Set('the and for with that this from have has are was were you your use using when what into how can will not but all any out our their then than them its who why too'.split(' '))
+const STOP = new Set(
+  'the and for with that this from have has are was were you your use using when what into how can will not but all any out our their then than them its who why too'.split(
+    ' ',
+  ),
+)
 
 export function tokens(text: string): string[] {
-  return text.toLowerCase().split(/[^a-z0-9]+/).filter(word => word.length > 2 && !STOP.has(word))
+  return text
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter((word) => word.length > 2 && !STOP.has(word))
 }
 
 /**
@@ -53,11 +56,20 @@ export function suggestSkills(skills: readonly ComposerSkill[], draft: string, l
     let hits = 0
     let score = 0
     for (const word of draftWords) {
-      if (nameWords.has(word)) { score += 3; hits += 1 } else if (descWords.has(word)) { score += 1; hits += 1 }
+      if (nameWords.has(word)) {
+        score += 3
+        hits += 1
+      } else if (descWords.has(word)) {
+        score += 1
+        hits += 1
+      }
     }
     // Normalised by description length so a long description does not win by volume.
     const normalised = score / Math.sqrt(Math.max(descWords.size, 4))
     if (hits >= 2 || (hits === 1 && score >= 3)) scored.push({ skill, score: normalised })
   }
-  return scored.sort((a, b) => b.score - a.score || a.skill.name.localeCompare(b.skill.name)).slice(0, limit).map(entry => entry.skill)
+  return scored
+    .sort((a, b) => b.score - a.score || a.skill.name.localeCompare(b.skill.name))
+    .slice(0, limit)
+    .map((entry) => entry.skill)
 }

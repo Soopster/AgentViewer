@@ -43,20 +43,14 @@ export function coordinatorClaudeMcpOptions(sessionId: string): {
  * brumby bridge has no identity, and answer every coord_* call with
  * "Join, create, or resume" for the rest of the conversation.
  */
-export function claudeCoordinatorBindingCurrent(
-  spawnedWith: ReturnType<typeof getCoordinatorMcpServers>,
-  sessionId: string,
-): boolean {
+export function claudeCoordinatorBindingCurrent(spawnedWith: ReturnType<typeof getCoordinatorMcpServers>, sessionId: string): boolean {
   return spawnedWith === getCoordinatorMcpServers(sessionId)
 }
 
 // Per-turn MCP elicitation handler. Mirrors the canUseTool bridge: the warm
 // Query's onElicitation delegates to this so the long-lived subprocess can route
 // each turn's elicitation requests through the current turn's SSE controller.
-export type ClaudeElicitationHandler = (
-  request: ElicitationRequest,
-  options: { signal: AbortSignal },
-) => Promise<ElicitationResult>
+export type ClaudeElicitationHandler = (request: ElicitationRequest, options: { signal: AbortSignal }) => Promise<ElicitationResult>
 
 // Mutable per-turn bridge box shared between the cold-path query and the pooled
 // entry (so an adopted cold Query keeps routing through it). `fn` handles tool
@@ -112,29 +106,16 @@ export async function cancelClaudeQueuedMessage(query: Query, messageUuid: strin
 export function claudeResultHasQueuedTurns(message: SDKMessage): boolean {
   if (message.type !== 'result') return false
   const queuedTurnCount = (message as SDKMessage & { queued_turn_count?: unknown }).queued_turn_count
-  return typeof queuedTurnCount === 'number'
-    && Number.isFinite(queuedTurnCount)
-    && queuedTurnCount > 0
+  return typeof queuedTurnCount === 'number' && Number.isFinite(queuedTurnCount) && queuedTurnCount > 0
 }
 import type { ReasoningEffortLevel } from './types'
-import {
-  broadcastClaudeMessage,
-  broadcastClaudeRecycled,
-  broadcastClaudeTurnEnd,
-  broadcastClaudeTurnStart,
-} from './claudeHarness'
+import { broadcastClaudeMessage, broadcastClaudeRecycled, broadcastClaudeTurnEnd, broadcastClaudeTurnStart } from './claudeHarness'
 import { claudeArtifactStore } from './claudeArtifactStore'
 import { clearClaudeSubagents, noteClaudeSubagentMessage } from './liveSubagents'
 import { noteShellEdit } from './claudeShellEditNotes'
 import { noteClaudeCommandsChanged } from './claudeCommandsStore'
 import { createClaudeBrumbyQueryExtensions, reportClaudeLoginEnding, reportClaudeLostWrites, reportClaudePluginLoadFailures } from './claudeBrumbyIntegration'
-import {
-  claudeAgentPolicyKey,
-  claudeAgentPolicyOptions,
-  claudeQueryBudgetOptions,
-  claudeTurnSettings,
-  type ClaudeAgentPolicy,
-} from './claudeRuntimePolicy'
+import { claudeAgentPolicyKey, claudeAgentPolicyOptions, claudeQueryBudgetOptions, claudeTurnSettings, type ClaudeAgentPolicy } from './claudeRuntimePolicy'
 import { claudeSessionPersistenceQueryOptions } from './claudeSessionStore'
 import { claudeProcessSpawnOptions } from './claudeProcessSpawner'
 import { getClaudeDynamicMcpServers } from './claudeDynamicMcp'
@@ -149,10 +130,13 @@ import { installProcessWarningRouting } from './processWarnings'
 // Every pooled query installs canUseTool on purpose; see lib/processWarnings.ts.
 installProcessWarningRouting()
 
-export function claudeIntegratedMcpServers(context: {
-  getSessionId(): string
-  getCwd(): string | undefined
-}, sessionId: string) {
+export function claudeIntegratedMcpServers(
+  context: {
+    getSessionId(): string
+    getCwd(): string | undefined
+  },
+  sessionId: string,
+) {
   const brumby = createClaudeBrumbyQueryExtensions(context)
   const coordinator = coordinatorClaudeMcpOptions(sessionId)
   return {
@@ -165,10 +149,13 @@ export function claudeIntegratedMcpServers(context: {
 }
 
 /** Keep Brumby's SDK MCP tools and run-bound Coordinator tools together. */
-export function claudeIntegratedQueryExtensions(context: {
-  getSessionId(): string
-  getCwd(): string | undefined
-}, sessionId: string) {
+export function claudeIntegratedQueryExtensions(
+  context: {
+    getSessionId(): string
+    getCwd(): string | undefined
+  },
+  sessionId: string,
+) {
   const brumby = createClaudeBrumbyQueryExtensions(context)
   const coordinator = coordinatorClaudeMcpOptions(sessionId)
   return {
@@ -410,13 +397,14 @@ export type ClaudePoolRunOptions = {
   dialog?: OnUserDialog
 }
 
-export function dispatchClaudeBufferedMessages(
-  messages: readonly SDKMessage[],
-  handlers: Pick<ClaudePoolRunOptions, 'onMessage' | 'onBufferedMessage'>,
-): void {
+export function dispatchClaudeBufferedMessages(messages: readonly SDKMessage[], handlers: Pick<ClaudePoolRunOptions, 'onMessage' | 'onBufferedMessage'>): void {
   const onBufferedMessage = handlers.onBufferedMessage ?? handlers.onMessage
   for (const message of messages) {
-    try { onBufferedMessage(message) } catch { /* catch-up delivery is best-effort */ }
+    try {
+      onBufferedMessage(message)
+    } catch {
+      /* catch-up delivery is best-effort */
+    }
   }
 }
 
@@ -436,10 +424,7 @@ export function sequenceClaudePoolConfiguration(options: {
   isAlive: () => boolean
   apply: () => Promise<void>
 }): Promise<void> {
-  return Promise.all([
-    options.previousSettings.catch(() => {}),
-    options.previousTurn.catch(() => {}),
-  ]).then(async () => {
+  return Promise.all([options.previousSettings.catch(() => {}), options.previousTurn.catch(() => {})]).then(async () => {
     if (!options.isAlive()) throw new Error('Claude pool entry was recycled before configuration completed')
     await options.initialization
     await options.apply()
@@ -536,9 +521,9 @@ export function selectClaudePoolEvictions(
   )
 }
 
-export function effortToSdk(effort: ReasoningEffortLevel | undefined):
-  | { effort?: 'low' | 'medium' | 'high' | 'xhigh' | 'max'; thinking?: { type: 'disabled' } | { type: 'adaptive' } }
-  | Record<string, never> {
+export function effortToSdk(
+  effort: ReasoningEffortLevel | undefined,
+): { effort?: 'low' | 'medium' | 'high' | 'xhigh' | 'max'; thinking?: { type: 'disabled' } | { type: 'adaptive' } } | Record<string, never> {
   if (!effort) return {}
   if (effort === 'off') return { thinking: { type: 'disabled' } }
   if (effort === 'minimal') return { thinking: { type: 'adaptive' } }
@@ -584,9 +569,7 @@ class ClaudePool {
       // correctness race for slow custom-model setModel RPCs.
       const needsConfiguration = this.hasLiveChanges(existing, opts)
       if (needsConfiguration) this.noteDesiredChanges(existing, opts)
-      const configuration = needsConfiguration
-        ? this.queueConfiguration(existing, () => this.applyLiveChanges(existing, opts))
-        : existing.settingsTail
+      const configuration = needsConfiguration ? this.queueConfiguration(existing, () => this.applyLiveChanges(existing, opts)) : existing.settingsTail
       if (needsConfiguration) {
         void configuration.catch((err) => {
           console.error(`[claude pool ${opts.sessionId}] applyLiveChanges failed unexpectedly:`, err)
@@ -627,16 +610,12 @@ class ClaudePool {
       // A user-supplied CLI may predate Claude Code 2.1.326, the first to read MCP
       // servers from the initialize request (the SDK's default since 0.3.341), so
       // it keeps the command-line delivery rather than failing at startup.
-      ...(currentProviderExecutable('')
-        ? { pathToClaudeCodeExecutable: currentProviderExecutable(''), mcpServersDelivery: 'argv' as const }
-        : {}),
+      ...(currentProviderExecutable('') ? { pathToClaudeCodeExecutable: currentProviderExecutable(''), mcpServersDelivery: 'argv' as const } : {}),
       // Behind a gateway that drops auto mode's safety check the call would be
       // refused outright; ask the person instead (the card opens on Reject).
       askWhenAutoModeCannotCheck: true,
       stderr: (data) => logClaudeSubprocessStderr(opts.sessionId, data),
-      ...(opts.isPendingSession
-        ? { sessionId: opts.sessionId }
-        : opts.forkSession ? {} : { resume: opts.sessionId }),
+      ...(opts.isPendingSession ? { sessionId: opts.sessionId } : opts.forkSession ? {} : { resume: opts.sessionId }),
       ...(opts.cwd ? { cwd: opts.cwd } : {}),
       ...(opts.model ? { model: opts.model } : {}),
       ...(opts.fallbackModel ? { fallbackModel: opts.fallbackModel } : {}),
@@ -647,16 +626,9 @@ class ClaudePool {
       // also opt into the dangerous skip. Mirror `claude --dangerously-skip-permissions`.
       ...(opts.permissionMode === 'bypassPermissions' ? { allowDangerouslySkipPermissions: true } : {}),
       canUseTool: (toolName, input, toolOpts) =>
-        bridgeBox.fn
-          ? bridgeBox.fn(toolName, input, toolOpts)
-          : Promise.resolve({ behavior: 'allow' as const, updatedInput: input }),
-      onElicitation: (request, elicitOpts) =>
-        bridgeBox.elicit
-          ? bridgeBox.elicit(request, elicitOpts)
-          : Promise.resolve({ action: 'decline' as const }),
-      onUserDialog: (request, dialogOpts) => bridgeBox.dialog
-        ? bridgeBox.dialog(request, dialogOpts)
-        : Promise.resolve({ behavior: 'cancelled' as const }),
+        bridgeBox.fn ? bridgeBox.fn(toolName, input, toolOpts) : Promise.resolve({ behavior: 'allow' as const, updatedInput: input }),
+      onElicitation: (request, elicitOpts) => (bridgeBox.elicit ? bridgeBox.elicit(request, elicitOpts) : Promise.resolve({ action: 'decline' as const })),
+      onUserDialog: (request, dialogOpts) => (bridgeBox.dialog ? bridgeBox.dialog(request, dialogOpts) : Promise.resolve({ behavior: 'cancelled' as const })),
       supportedDialogKinds: ['refusal_fallback_prompt'],
       ...claudeIntegratedQueryExtensions(viewerContext, opts.sessionId),
       ...claudeAgentPolicyOptions(opts.agentPolicy),
@@ -707,22 +679,38 @@ class ClaudePool {
     delete env.CLAUDE_AGENT_SDK_VERSION
     const canonical = (value: unknown): unknown => {
       if (Array.isArray(value)) return value.map(canonical)
-      if (value && typeof value === 'object') return Object.fromEntries(
-        Object.entries(value).filter(([, v]) => v !== undefined).sort(([a], [b]) => a.localeCompare(b))
-          .map(([k, v]) => [k, canonical(v)]))
+      if (value && typeof value === 'object')
+        return Object.fromEntries(
+          Object.entries(value)
+            .filter(([, v]) => v !== undefined)
+            .sort(([a], [b]) => a.localeCompare(b))
+            .map(([k, v]) => [k, canonical(v)]),
+        )
       return value
     }
-    return createHash('sha256').update(JSON.stringify(canonical({
-      ...opts, cwd: resolve(/* turbopackIgnore: true */ opts.cwd ?? process.cwd()), permissionMode: opts.permissionMode ?? 'default',
-      enableWorkflow: Boolean(opts.enableWorkflow), additionalDirectories: opts.additionalDirectories ?? [],
-      instance: currentProviderInstanceId('claude'),
-      env,
-      executable: currentProviderExecutable(''),
-    }))).digest('hex')
+    return createHash('sha256')
+      .update(
+        JSON.stringify(
+          canonical({
+            ...opts,
+            cwd: resolve(/* turbopackIgnore: true */ opts.cwd ?? process.cwd()),
+            permissionMode: opts.permissionMode ?? 'default',
+            enableWorkflow: Boolean(opts.enableWorkflow),
+            additionalDirectories: opts.additionalDirectories ?? [],
+            instance: currentProviderInstanceId('claude'),
+            env,
+            executable: currentProviderExecutable(''),
+          }),
+        ),
+      )
+      .digest('hex')
   }
 
   async prepareNative(opts: ClaudePoolAcquireOptions): Promise<boolean> {
-    if (process.env.BRUMBY_CLAUDE_NATIVE_PREWARM !== '1') { this.nativeSpare.discard(); return false }
+    if (process.env.BRUMBY_CLAUDE_NATIVE_PREWARM !== '1') {
+      this.nativeSpare.discard()
+      return false
+    }
     if (!opts.isPendingSession || opts.forkSession || opts.resumeSessionAt) return false
     // Custom/SSH transports need a parking directory on the target host. Keep
     // their established startup path until that contract is implemented.
@@ -739,9 +727,21 @@ class ClaudePool {
         const spare = await prewarmNative({ options: { ...setup.options, cwd: undefined, abortController }, initializeTimeoutMs: 30_000 })
         // Never keep an unhandled rejected claimed promise on an unused spare.
         void spare.claimed.catch(() => {})
-        return { ...setup, spare, coordinator, dynamic, exited: spare.exited,
-          close: () => { setup.endInput(); spare.close() } }
-      } catch (error) { setup.endInput(); throw error }
+        return {
+          ...setup,
+          spare,
+          coordinator,
+          dynamic,
+          exited: spare.exited,
+          close: () => {
+            setup.endInput()
+            spare.close()
+          },
+        }
+      } catch (error) {
+        setup.endInput()
+        throw error
+      }
     })
     return true
   }
@@ -753,19 +753,28 @@ class ClaudePool {
     if (pending) return pending
     const claim = this.claimNativeOnce(opts, signal)
     this.nativeClaims.set(key, claim)
-    try { await claim } finally { this.nativeClaims.delete(key) }
+    try {
+      await claim
+    } finally {
+      this.nativeClaims.delete(key)
+    }
   }
 
   private async claimNativeOnce(opts: ClaudePoolAcquireOptions, signal: AbortSignal): Promise<void> {
-    if (process.env.BRUMBY_CLAUDE_NATIVE_PREWARM !== '1') { this.nativeSpare.discard(); return }
+    if (process.env.BRUMBY_CLAUDE_NATIVE_PREWARM !== '1') {
+      this.nativeSpare.discard()
+      return
+    }
     const key = this.nativeKey(opts)
     const setup = this.nativeSpare.take(key)
     if (!setup) return
     const bindingsCurrent = () => {
       const dynamic = getClaudeDynamicMcpServers(opts.sessionId)
-      return setup.coordinator === getCoordinatorMcpServers(opts.sessionId)
-        && Object.keys(setup.dynamic).length === Object.keys(dynamic).length
-        && Object.entries(setup.dynamic).every(([name, value]) => dynamic[name] === value)
+      return (
+        setup.coordinator === getCoordinatorMcpServers(opts.sessionId) &&
+        Object.keys(setup.dynamic).length === Object.keys(dynamic).length &&
+        Object.entries(setup.dynamic).every(([name, value]) => dynamic[name] === value)
+      )
     }
     if (signal.aborted || !bindingsCurrent() || claudeProcessSpawnOptions().spawnClaudeCodeProcess) {
       setup.close()
@@ -778,20 +787,38 @@ class ClaudePool {
     try {
       // The input stream is EMPTY until adoption. Even a refused claim can
       // never consume the user's message; cold fallback has nothing to replay.
-      const q = setup.spare.claim({ prompt: setup.iterable, options: {
-        cwd: resolve(/* turbopackIgnore: true */ opts.cwd ?? process.cwd()), permissionMode: opts.permissionMode ?? 'default',
-      } })
-      const claim = await Promise.race([setup.spare.claimed, new Promise<never>((_, reject) => {
-        timer = setTimeout(() => { setup.close(); reject(new Error('Native Claude claim timed out')) }, 30_000)
-        timer.unref?.()
-      })])
-      if (signal.aborted || claim.sessionId !== opts.sessionId || !bindingsCurrent()
-        || this.nativeKey(opts) !== key || claudeProcessSpawnOptions().spawnClaudeCodeProcess) {
+      const q = setup.spare.claim({
+        prompt: setup.iterable,
+        options: {
+          cwd: resolve(/* turbopackIgnore: true */ opts.cwd ?? process.cwd()),
+          permissionMode: opts.permissionMode ?? 'default',
+        },
+      })
+      const claim = await Promise.race([
+        setup.spare.claimed,
+        new Promise<never>((_, reject) => {
+          timer = setTimeout(() => {
+            setup.close()
+            reject(new Error('Native Claude claim timed out'))
+          }, 30_000)
+          timer.unref?.()
+        }),
+      ])
+      if (
+        signal.aborted ||
+        claim.sessionId !== opts.sessionId ||
+        !bindingsCurrent() ||
+        this.nativeKey(opts) !== key ||
+        claudeProcessSpawnOptions().spawnClaudeCodeProcess
+      ) {
         throw new Error('Native Claude claim cancelled or its identity/configuration changed')
       }
       // Another acquire may have won while the asynchronous claim was running.
       const poolKey = `${currentProviderInstanceId('claude')}:${opts.sessionId}`
-      if (this.entries.has(poolKey)) { setup.close(); return }
+      if (this.entries.has(poolKey)) {
+        setup.close()
+        return
+      }
       const entry = this.spawn(opts, { ...setup, query: q })
       this.entries.set(poolKey, entry)
       this.enforceCapacity(poolKey)
@@ -854,7 +881,9 @@ class ClaudePool {
       endInput,
       turnTail: Promise.resolve(),
       initialization,
-      get initialized() { return initialized },
+      get initialized() {
+        return initialized
+      },
       lastActivityAt: Date.now(),
       settingsTail: Promise.resolve(),
       desiredModel: opts.model,
@@ -930,8 +959,13 @@ class ClaudePool {
         // An init frame can repeat on every turn. Surface each distinct load
         // failure once for this process, including an init received before a
         // run() subscriber attaches. Keep the original frame in the stream.
-        try { reportClaudePluginLoadFailures(entry.sessionId, message, entry.reportedPluginFailures); reportClaudeLostWrites(entry.sessionId, message); reportClaudeLoginEnding(entry.sessionId, message) }
-        catch { /* attention bookkeeping must not stop the query pump */ }
+        try {
+          reportClaudePluginLoadFailures(entry.sessionId, message, entry.reportedPluginFailures)
+          reportClaudeLostWrites(entry.sessionId, message)
+          reportClaudeLoginEnding(entry.sessionId, message)
+        } catch {
+          /* attention bookkeeping must not stop the query pump */
+        }
         // Fan messages out to harness observers (second tabs, a page reloaded
         // mid-turn) so the events SSE can refetch the canonical window in real
         // time — independent of the single turn subscriber. Skip `stream_event`
@@ -939,9 +973,21 @@ class ClaudePool {
         // so refetching on them would just re-read the file and signature-bail.
         // Completed assistant/user/result/system messages are what move the log.
         if (message.type !== 'stream_event') {
-          try { broadcastClaudeMessage(entry.sessionId, message.type) } catch { /* never let a subscriber stall the pump */ }
-          try { noteClaudeSubagentMessage(entry.sessionId, poolInstance(entry), message) } catch { /* the roster must never stop the pump */ }
-          try { noteClaudeCommandsChanged(entry.sessionId, message) } catch { /* commands-cache bookkeeping must never kill a healthy live turn */ }
+          try {
+            broadcastClaudeMessage(entry.sessionId, message.type)
+          } catch {
+            /* never let a subscriber stall the pump */
+          }
+          try {
+            noteClaudeSubagentMessage(entry.sessionId, poolInstance(entry), message)
+          } catch {
+            /* the roster must never stop the pump */
+          }
+          try {
+            noteClaudeCommandsChanged(entry.sessionId, message)
+          } catch {
+            /* commands-cache bookkeeping must never kill a healthy live turn */
+          }
         }
         // The CLI announces its own worker teardown (host exit, remote control
         // disabled, ...) before the iterator ends. Without this we only learn
@@ -950,11 +996,7 @@ class ClaudePool {
         // the exact silent-dead-entry hang the warm-entry backstop was added
         // for. Mark it here so the entry is never handed out again, and let
         // the in-flight turn finish streaming rather than killing it mid-turn.
-        if (
-          message.type === 'system'
-          && 'subtype' in message
-          && (message as SDKWorkerShuttingDownMessage).subtype === 'worker_shutting_down'
-        ) {
+        if (message.type === 'system' && 'subtype' in message && (message as SDKWorkerShuttingDownMessage).subtype === 'worker_shutting_down') {
           const why = (message as SDKWorkerShuttingDownMessage).reason || 'unknown'
           if (entry.inTurn) entry.pendingRecycleReason = `worker-shutting-down:${why}`
           else {
@@ -1025,38 +1067,50 @@ class ClaudePool {
     // session-scoped), so it goes through the flag layer here instead of
     // forcing a cold respawn via compatible(). Concurrency gets the latency
     // win safely.
-    const modelChange = opts.model && opts.model !== entry.state.model
-      ? withTimeout(
-        entry.query.setModel(opts.model),
-        providerStartupTimeoutMs(opts.model),
-        'Claude model switch',
-      ).then(
-        () => { entry.state.model = opts.model; return null },
-        () => 'set-model-failed' as const,
-      )
-      : Promise.resolve(null)
-    const permissionChange = opts.permissionMode && opts.permissionMode !== entry.state.permissionMode
-      ? entry.query.setPermissionMode(opts.permissionMode).then(
-        (result) => { entry.state.permissionMode = result?.mode ?? opts.permissionMode; return null },
-        () => 'set-permission-mode-failed' as const,
-      )
-      : Promise.resolve(null)
+    const modelChange =
+      opts.model && opts.model !== entry.state.model
+        ? withTimeout(entry.query.setModel(opts.model), providerStartupTimeoutMs(opts.model), 'Claude model switch').then(
+            () => {
+              entry.state.model = opts.model
+              return null
+            },
+            () => 'set-model-failed' as const,
+          )
+        : Promise.resolve(null)
+    const permissionChange =
+      opts.permissionMode && opts.permissionMode !== entry.state.permissionMode
+        ? entry.query.setPermissionMode(opts.permissionMode).then(
+            (result) => {
+              entry.state.permissionMode = result?.mode ?? opts.permissionMode
+              return null
+            },
+            () => 'set-permission-mode-failed' as const,
+          )
+        : Promise.resolve(null)
     // 'off' / 'minimal' map to a thinking config rather than an effort level,
     // and thinking has no live control method — those still need a respawn, so
     // they are left to bake in at construction time on the next acquire.
     const nextEffort = effortToSdk(opts.effort).effort
-    const effortChange = opts.effort !== entry.state.effort && nextEffort
-      ? entry.query.applyFlagSettings({ effortLevel: nextEffort }).then(
-        () => { entry.state.effort = opts.effort; return null },
-        () => 'apply-effort-failed' as const,
-      )
-      : Promise.resolve(null)
-    const fastModeChange = opts.fastMode !== undefined && opts.fastMode !== (entry.state.fastMode ?? false)
-      ? entry.query.applyFlagSettings({ fastMode: opts.fastMode }).then(
-        () => { entry.state.fastMode = opts.fastMode; return null },
-        () => 'apply-fast-mode-failed' as const,
-      )
-      : Promise.resolve(null)
+    const effortChange =
+      opts.effort !== entry.state.effort && nextEffort
+        ? entry.query.applyFlagSettings({ effortLevel: nextEffort }).then(
+            () => {
+              entry.state.effort = opts.effort
+              return null
+            },
+            () => 'apply-effort-failed' as const,
+          )
+        : Promise.resolve(null)
+    const fastModeChange =
+      opts.fastMode !== undefined && opts.fastMode !== (entry.state.fastMode ?? false)
+        ? entry.query.applyFlagSettings({ fastMode: opts.fastMode }).then(
+            () => {
+              entry.state.fastMode = opts.fastMode
+              return null
+            },
+            () => 'apply-fast-mode-failed' as const,
+          )
+        : Promise.resolve(null)
     const [modelResult, permissionResult, effortResult, fastModeResult] = await Promise.all([modelChange, permissionChange, effortChange, fastModeChange])
     const failure = modelResult ?? permissionResult ?? effortResult ?? fastModeResult
     if (!failure) return
@@ -1121,10 +1175,22 @@ class ClaudePool {
   private recycleInternal(entry: InternalEntry, _reason: string): void {
     if (!entry.alive) return
     entry.alive = false
-    try { entry.endInput() } catch { /* idempotent */ }
-    try { entry.query.close() } catch { /* idempotent */ }
+    try {
+      entry.endInput()
+    } catch {
+      /* idempotent */
+    }
+    try {
+      entry.query.close()
+    } catch {
+      /* idempotent */
+    }
     if (entry.subscriber) {
-      try { entry.subscriber.push(null) } catch { /* swallow */ }
+      try {
+        entry.subscriber.push(null)
+      } catch {
+        /* swallow */
+      }
     }
     if (this.entries.get(entry.poolKey) === entry) {
       this.entries.delete(entry.poolKey)
@@ -1132,7 +1198,11 @@ class ClaudePool {
     // Nudge harness observers to do a final refetch so any tail messages
     // persisted right before the entry died still surface.
     clearClaudeSubagents(entry.sessionId, poolInstance(entry))
-    try { broadcastClaudeRecycled(entry.sessionId) } catch { /* swallow */ }
+    try {
+      broadcastClaudeRecycled(entry.sessionId)
+    } catch {
+      /* swallow */
+    }
   }
 
   private enforceCapacity(protectedPoolKey?: string): void {
@@ -1193,11 +1263,7 @@ class ClaudePool {
         entry.desiredModel = model
         await this.queueConfiguration(entry, async () => {
           try {
-            await withTimeout(
-              entry.query.setModel(model),
-              providerStartupTimeoutMs(model),
-              'Claude model switch',
-            )
+            await withTimeout(entry.query.setModel(model), providerStartupTimeoutMs(model), 'Claude model switch')
             entry.state.model = model
             entry.lastActivityAt = Date.now()
           } catch (err) {
@@ -1328,16 +1394,13 @@ class ClaudePool {
     void this.pumpQueryToSubscriber(entry)
   }
 
-  private async runTurn(
-    entry: InternalEntry,
-    configuration: Promise<void>,
-    message: SDKUserMessage,
-    options: ClaudePoolRunOptions,
-  ): Promise<void> {
+  private async runTurn(entry: InternalEntry, configuration: Promise<void>, message: SDKUserMessage, options: ClaudePoolRunOptions): Promise<void> {
     // FIFO mutex — wait for previous turn on the same entry to finish.
     const prev = entry.turnTail
     let releaseMutex!: () => void
-    entry.turnTail = new Promise<void>((resolve) => { releaseMutex = resolve })
+    entry.turnTail = new Promise<void>((resolve) => {
+      releaseMutex = resolve
+    })
 
     try {
       await prev
@@ -1426,7 +1489,11 @@ class ClaudePool {
           return
         }
         resetHardTimer()
-        try { options.onMessage(msg) } catch { /* don't let consumer errors strand the mutex */ }
+        try {
+          options.onMessage(msg)
+        } catch {
+          /* don't let consumer errors strand the mutex */
+        }
         if (msg.type === 'result') {
           queuedTurnsPending = claudeResultHasQueuedTurns(msg)
           if (queuedTurnsPending) {
@@ -1442,11 +1509,11 @@ class ClaudePool {
           return
         }
         if (
-          msg.type === 'system'
-          && 'subtype' in msg
-          && (msg as SDKSessionStateChangedMessage).subtype === 'session_state_changed'
-          && (msg as SDKSessionStateChangedMessage).state === 'idle'
-          && !queuedTurnsPending
+          msg.type === 'system' &&
+          'subtype' in msg &&
+          (msg as SDKSessionStateChangedMessage).subtype === 'session_state_changed' &&
+          (msg as SDKSessionStateChangedMessage).state === 'idle' &&
+          !queuedTurnsPending
         ) {
           // Authoritative turn-over signal — short-circuit the tail drain.
           if (tailTimer) clearTimeout(tailTimer)
@@ -1500,8 +1567,16 @@ class ClaudePool {
       // queued file-read seed cannot delay the user's turn.
       void this.applyReadSeeds(entry).catch(() => {})
       entry.pushUserMessage(message)
-      try { options.onSubmitted?.() } catch { /* a caller hook must never strand the mutex */ }
-      try { broadcastClaudeTurnStart(entry.sessionId) } catch { /* swallow */ }
+      try {
+        options.onSubmitted?.()
+      } catch {
+        /* a caller hook must never strand the mutex */
+      }
+      try {
+        broadcastClaudeTurnStart(entry.sessionId)
+      } catch {
+        /* swallow */
+      }
     } catch (err) {
       entry.bridgeBox.fn = null
       entry.bridgeBox.elicit = null
@@ -1535,7 +1610,11 @@ class ClaudePool {
       entry.subscriber = null
       entry.inTurn = false
       entry.lastActivityAt = Date.now()
-      try { broadcastClaudeTurnEnd(entry.sessionId) } catch { /* swallow */ }
+      try {
+        broadcastClaudeTurnEnd(entry.sessionId)
+      } catch {
+        /* swallow */
+      }
       releaseMutex()
       // Apply a live-settings failure deferred during this turn (see
       // applyLiveChanges) now that it's safe — the turn is fully done and the
@@ -1651,15 +1730,19 @@ export function recycleClaudeSession(sessionId: string): void {
  */
 export async function queueClaudeReadStateSeeds(sessionId: string, cwd: string, paths: string[]): Promise<number> {
   const unique = [...new Set(paths.filter(Boolean))]
-  const seeds = (await Promise.all(unique.map(async (filePath) => {
-    const absolute = isAbsolute(filePath) ? filePath : resolve(cwd, filePath)
-    try {
-      const info = await stat(absolute)
-      return info.isFile() ? { path: absolute, mtime: Math.floor(info.mtimeMs) } : null
-    } catch {
-      return null
-    }
-  }))).filter((seed): seed is { path: string; mtime: number } => seed !== null)
+  const seeds = (
+    await Promise.all(
+      unique.map(async (filePath) => {
+        const absolute = isAbsolute(filePath) ? filePath : resolve(cwd, filePath)
+        try {
+          const info = await stat(absolute)
+          return info.isFile() ? { path: absolute, mtime: Math.floor(info.mtimeMs) } : null
+        } catch {
+          return null
+        }
+      }),
+    )
+  ).filter((seed): seed is { path: string; mtime: number } => seed !== null)
   getPool().queueReadSeeds(sessionId, seeds)
   return seeds.length
 }

@@ -25,12 +25,7 @@ import type { TextBlock, ThinkingBlock, SystemMessagePayload } from './types'
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
 function escapeHtml(s: string): string {
-  return s
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;')
+  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;')
 }
 
 // Escape raw HTML blocks instead of passing them through verbatim.
@@ -45,17 +40,17 @@ function renderMarkdown(text: string): string {
 }
 
 const TOOL_COLORS_HEX: Record<string, string> = {
-  Bash:         '#eaaa40',
-  Edit:         '#2dd4a0',
-  MultiEdit:    '#2dd4a0',
-  FileChange:   '#2dd4a0',
-  Write:        '#38d9f5',
-  Read:         '#60a8ff',
-  Grep:         '#ff9048',
-  Glob:         '#a885f8',
-  Agent:        '#f472b6',
-  WebSearch:    '#38d9f5',
-  WebFetch:     '#60a8ff',
+  Bash: '#eaaa40',
+  Edit: '#2dd4a0',
+  MultiEdit: '#2dd4a0',
+  FileChange: '#2dd4a0',
+  Write: '#38d9f5',
+  Read: '#60a8ff',
+  Grep: '#ff9048',
+  Glob: '#a885f8',
+  Agent: '#f472b6',
+  WebSearch: '#38d9f5',
+  WebFetch: '#60a8ff',
   NotebookEdit: '#2dd4a0',
 }
 function toolColorHex(name: string): string {
@@ -66,7 +61,7 @@ function resultToString(content: string | ToolResultBlock['content']): string {
   if (typeof content === 'string') return content
   if (!Array.isArray(content)) return ''
   return content
-    .map(b => {
+    .map((b) => {
       if (b.type === 'text') return (b as { type: 'text'; text: string }).text
       return ''
     })
@@ -90,10 +85,7 @@ function formatTimestamp(ts: string): string {
 // ── Diff view ─────────────────────────────────────────────────────────────────
 
 function renderDiffView(oldStr: string, newStr: string): string {
-  const fileDiff = parseDiffFromFile(
-    { name: 'previous', contents: oldStr },
-    { name: 'current', contents: newStr },
-  )
+  const fileDiff = parseDiffFromFile({ name: 'previous', contents: oldStr }, { name: 'current', contents: newStr })
   return renderFileDiffMetadata(fileDiff)
 }
 
@@ -114,25 +106,34 @@ function renderFileDiffMetadata(fileDiff: FileDiffMetadata): string {
   let truncated = false
 
   outer: for (const hunk of fileDiff.hunks) {
-    rows.push(`<div class="diff-hunk">${escapeHtml((hunk.hunkSpecs ?? `@@ -${hunk.deletionStart},${hunk.deletionCount} +${hunk.additionStart},${hunk.additionCount} @@`).trimEnd())}</div>`)
+    rows.push(
+      `<div class="diff-hunk">${escapeHtml((hunk.hunkSpecs ?? `@@ -${hunk.deletionStart},${hunk.deletionCount} +${hunk.additionStart},${hunk.additionCount} @@`).trimEnd())}</div>`,
+    )
     let oldLine = hunk.deletionStart
     let newLine = hunk.additionStart
     for (const content of hunk.hunkContent) {
       if (content.type === 'context') {
         for (let index = 0; index < content.lines; index++) {
-          if (++lineCount > MAX_LINES) { truncated = true; break outer }
-          const text = fileDiff.additionLines[content.additionLineIndex + index]
-            ?? fileDiff.deletionLines[content.deletionLineIndex + index]
-            ?? ''
+          if (++lineCount > MAX_LINES) {
+            truncated = true
+            break outer
+          }
+          const text = fileDiff.additionLines[content.additionLineIndex + index] ?? fileDiff.deletionLines[content.deletionLineIndex + index] ?? ''
           rows.push(renderDiffLine(' ', oldLine++, newLine++, text, ''))
         }
       } else {
         for (let index = 0; index < content.deletions; index++) {
-          if (++lineCount > MAX_LINES) { truncated = true; break outer }
+          if (++lineCount > MAX_LINES) {
+            truncated = true
+            break outer
+          }
           rows.push(renderDiffLine('-', oldLine++, null, fileDiff.deletionLines[content.deletionLineIndex + index] ?? '', ' diff-del'))
         }
         for (let index = 0; index < content.additions; index++) {
-          if (++lineCount > MAX_LINES) { truncated = true; break outer }
+          if (++lineCount > MAX_LINES) {
+            truncated = true
+            break outer
+          }
           rows.push(renderDiffLine('+', null, newLine++, fileDiff.additionLines[content.additionLineIndex + index] ?? '', ' diff-add'))
         }
       }
@@ -144,21 +145,12 @@ function renderFileDiffMetadata(fileDiff: FileDiffMetadata): string {
   }
 
   const name = (fileDiff.name || fileDiff.prevName || 'diff').replace(/^[ab]\//, '')
-  return (
-    `<div class="diff-view">` +
-    `<div class="diff-file">${escapeHtml(name)}</div>` +
-    rows.join('') +
-    `</div>`
-  )
+  return `<div class="diff-view">` + `<div class="diff-file">${escapeHtml(name)}</div>` + rows.join('') + `</div>`
 }
 
 function renderDiffLine(sign: string, oldLine: number | null, newLine: number | null, text: string, rowCls: string): string {
   const color = sign === '+' ? '#2dd4a0' : sign === '-' ? '#f06060' : '#dde3f5'
-  const gutter = sign === '+'
-    ? 'rgba(45,212,160,0.15)'
-    : sign === '-'
-    ? 'rgba(240,96,96,0.15)'
-    : 'transparent'
+  const gutter = sign === '+' ? 'rgba(45,212,160,0.15)' : sign === '-' ? 'rgba(240,96,96,0.15)' : 'transparent'
   return (
     `<div class="diff-line${rowCls}">` +
     `<span class="diff-gutter" style="background:${gutter}">${oldLine ?? ''}</span>` +
@@ -188,7 +180,7 @@ function renderToolResult(result: ToolResultBlock | null, _toolName: string): st
 
   // Check for image content block
   if (Array.isArray(result.content)) {
-    const imgBlock = result.content.find(b => b.type === 'image') as ImageBlock | undefined
+    const imgBlock = result.content.find((b) => b.type === 'image') as ImageBlock | undefined
     if (imgBlock) {
       const uri = imageDataUri(imgBlock)
       if (uri) {
@@ -209,10 +201,7 @@ function renderToolResult(result: ToolResultBlock | null, _toolName: string): st
     return `<div class="result-ok">✓ OK</div>`
   }
 
-  return (
-    `<div class="result-ok">✓ OK</div>` +
-    `<pre class="result-pre">${escapeHtml(truncateLines(raw, 200))}</pre>`
-  )
+  return `<div class="result-ok">✓ OK</div>` + `<pre class="result-pre">${escapeHtml(truncateLines(raw, 200))}</pre>`
 }
 
 // ── Block renderers ───────────────────────────────────────────────────────────
@@ -276,28 +265,23 @@ function renderEditCard(thread: ToolThread): string {
   const input = thread.toolUse.input as { file_path?: string; old_string?: string; new_string?: string }
   const c = toolColorHex(thread.toolUse.name)
   const filePath = input.file_path ?? ''
-  const oldStr   = input.old_string ?? ''
-  const newStr   = input.new_string ?? ''
-  const delta    = newStr.replace(/\r\n/g, '\n').split('\n').length - oldStr.replace(/\r\n/g, '\n').split('\n').length
-  const sign     = delta > 0 ? `+${delta}` : String(delta)
+  const oldStr = input.old_string ?? ''
+  const newStr = input.new_string ?? ''
+  const delta = newStr.replace(/\r\n/g, '\n').split('\n').length - oldStr.replace(/\r\n/g, '\n').split('\n').length
+  const sign = delta > 0 ? `+${delta}` : String(delta)
 
   const header = cardHeader(c, thread.toolUse.name, basename(filePath), `${filePath} · ${sign} lines`)
-  const diff   = renderDiffView(oldStr, newStr)
-  return (
-    `<div class="card" style="border-left:2px solid ${c}">` +
-    header + diff +
-    renderToolResult(thread.result, thread.toolUse.name) +
-    `</div>`
-  )
+  const diff = renderDiffView(oldStr, newStr)
+  return `<div class="card" style="border-left:2px solid ${c}">` + header + diff + renderToolResult(thread.result, thread.toolUse.name) + `</div>`
 }
 
 function renderWriteCard(thread: ToolThread): string {
   const input = thread.toolUse.input as { file_path?: string; content?: string }
   const c = toolColorHex(thread.toolUse.name)
   const filePath = input.file_path ?? ''
-  const content  = input.content ?? ''
-  const lines    = content.split('\n')
-  const preview  = truncateLines(content, 40)
+  const content = input.content ?? ''
+  const lines = content.split('\n')
+  const preview = truncateLines(content, 40)
 
   const header = cardHeader(c, 'Write', basename(filePath), `${filePath} · ${lines.length} lines`)
   return cardShell(c, header, escapeHtml(preview), thread.result, thread.toolUse.name)
@@ -310,45 +294,44 @@ function renderFileChangeCard(thread: ToolThread): string {
   }
   const c = toolColorHex('FileChange')
   const changes = input.changes ?? []
-  const preview = changes.length === 1
-    ? basename(changes[0]?.path ?? '')
-    : `${changes.length} files`
+  const preview = changes.length === 1 ? basename(changes[0]?.path ?? '') : `${changes.length} files`
   const header = cardHeader(c, 'File Change', preview, typeof input.status === 'string' ? input.status : '')
-  const body = changes.length === 0
-    ? `<pre class="result-pre">No file changes recorded.</pre>`
-    : changes
-      .map((change) => {
-        const filePath = change.path ?? ''
-        const kind = typeof change.kind === 'string'
-          ? change.kind
-          : change.kind != null
-          ? safeJson(change.kind)
-          : 'change'
-        return (
-          `<div style="border-top:1px solid #1e2a44">` +
-          `<div style="display:flex;align-items:center;gap:8px;padding:6px 12px;background:#151c38;border-bottom:1px solid #1e2a44">` +
-          `<span style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:${c};font-weight:500;letter-spacing:0.06em;flex-shrink:0">${escapeHtml(kind)}</span>` +
-          `<span style="font-family:'IBM Plex Mono',monospace;font-size:12px;color:#dde3f5;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(filePath)}</span>` +
-          `</div>` +
-          renderPatchDiffView(change.diff ?? '') +
-          `</div>`
-        )
-      })
-      .join('')
+  const body =
+    changes.length === 0
+      ? `<pre class="result-pre">No file changes recorded.</pre>`
+      : changes
+          .map((change) => {
+            const filePath = change.path ?? ''
+            const kind = typeof change.kind === 'string' ? change.kind : change.kind != null ? safeJson(change.kind) : 'change'
+            return (
+              `<div style="border-top:1px solid #1e2a44">` +
+              `<div style="display:flex;align-items:center;gap:8px;padding:6px 12px;background:#151c38;border-bottom:1px solid #1e2a44">` +
+              `<span style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:${c};font-weight:500;letter-spacing:0.06em;flex-shrink:0">${escapeHtml(kind)}</span>` +
+              `<span style="font-family:'IBM Plex Mono',monospace;font-size:12px;color:#dde3f5;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(filePath)}</span>` +
+              `</div>` +
+              renderPatchDiffView(change.diff ?? '') +
+              `</div>`
+            )
+          })
+          .join('')
   return cardShell(c, header, body, thread.result, thread.toolUse.name)
 }
 
 function renderBashCard(thread: ToolThread): string {
   const input = thread.toolUse.input as { command?: string; description?: string }
   const c = toolColorHex('Bash')
-  const cmd  = input.command ?? ''
+  const cmd = input.command ?? ''
   const desc = input.description ?? ''
   const preview = desc || cmd.slice(0, 80)
 
   const header = cardHeader(c, 'Bash', preview)
-  const diffs  = (thread.result?.fileChanges?.files ?? []).map(file =>
-    `<div style="padding:6px 12px;border-top:1px solid #1e2a44;font-family:'IBM Plex Mono',monospace;font-size:12px;color:#dde3f5">${escapeHtml(`${file.kind} ${file.path}`)}</div>${renderPatchDiffView(file.diff)}`).join('')
-  const body   = escapeHtml(truncateLines(cmd, 60)) + diffs
+  const diffs = (thread.result?.fileChanges?.files ?? [])
+    .map(
+      (file) =>
+        `<div style="padding:6px 12px;border-top:1px solid #1e2a44;font-family:'IBM Plex Mono',monospace;font-size:12px;color:#dde3f5">${escapeHtml(`${file.kind} ${file.path}`)}</div>${renderPatchDiffView(file.diff)}`,
+    )
+    .join('')
+  const body = escapeHtml(truncateLines(cmd, 60)) + diffs
   return cardShell(c, header, body, thread.result, 'Bash')
 }
 
@@ -365,17 +348,14 @@ function renderReadCard(thread: ToolThread): string {
     const raw = resultToString(thread.result.content)
     const lines = raw.split('\n').slice(0, 200)
     const numbered = lines
-      .map((line, i) =>
-        `<span style="color:#3a4c6a;user-select:none;min-width:36px;display:inline-block;text-align:right;padding-right:12px;border-right:1px solid #1e2a44;margin-right:10px">${i + 1}</span>${escapeHtml(line)}`
+      .map(
+        (line, i) =>
+          `<span style="color:#3a4c6a;user-select:none;min-width:36px;display:inline-block;text-align:right;padding-right:12px;border-right:1px solid #1e2a44;margin-right:10px">${i + 1}</span>${escapeHtml(line)}`,
       )
       .join('\n')
     const truncNote = raw.split('\n').length > 200 ? `\n[… ${raw.split('\n').length - 200} more lines]` : ''
     body = `<pre class="result-pre" style="background:#07091c;border-top:1px solid #1e2a44">${numbered}${escapeHtml(truncNote)}</pre>`
-    return (
-      `<div class="card" style="border-left:2px solid ${c}">` +
-      header + body +
-      `</div>`
-    )
+    return `<div class="card" style="border-left:2px solid ${c}">` + header + body + `</div>`
   }
   return cardShell(c, header, '', thread.result, 'Read')
 }
@@ -399,7 +379,7 @@ function renderGlobCard(thread: ToolThread): string {
 function renderGenericCard(thread: ToolThread): string {
   const c = toolColorHex(thread.toolUse.name)
   const inputVals = Object.values(thread.toolUse.input ?? {})
-  const previewVal = inputVals.find(v => typeof v === 'string') as string | undefined
+  const previewVal = inputVals.find((v) => typeof v === 'string') as string | undefined
   const preview = previewVal?.slice(0, 80) ?? ''
   const body = JSON.stringify(thread.toolUse.input, null, 2)
 
@@ -423,14 +403,15 @@ function renderTaskNotification(block: TaskNotificationBlock): string {
     `<span style="flex:1;color:#dde3f5;font-family:'IBM Plex Sans',sans-serif;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(summary)}</span>` +
     `<span style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:#2dd4a0;flex-shrink:0">${escapeHtml(status)}</span>` +
     `</div>` +
-    ((usage.totalTokens != null || usage.toolUses != null || usage.durationMs != null) ?
-      `<div style="display:flex;gap:16px;padding:3px 12px;border-top:1px solid #1e2a44;background:#0c1028;font-family:'IBM Plex Mono',monospace;font-size:11px;color:#3a4c6a">` +
-      (usage.totalTokens != null ? `<span>⬡ ${usage.totalTokens.toLocaleString()} tok</span>` : '') +
-      (usage.toolUses    != null ? `<span>⚙ ${usage.toolUses} tools</span>` : '') +
-      (usage.durationMs  != null ? `<span>⏱ ${(usage.durationMs / 1000).toFixed(1)}s</span>` : '') +
-      `</div>` : '') +
-    (hasResult ?
-      `<pre style="margin:0;padding:10px 14px;border-top:1px solid #1e2a44;background:#0c1028;color:#7b8db0;font-size:13px;line-height:1.6;white-space:pre-wrap;font-family:'IBM Plex Mono',monospace;max-height:300px;overflow-y:auto">${escapeHtml(truncateLines(result, 100))}</pre>`
+    (usage.totalTokens != null || usage.toolUses != null || usage.durationMs != null
+      ? `<div style="display:flex;gap:16px;padding:3px 12px;border-top:1px solid #1e2a44;background:#0c1028;font-family:'IBM Plex Mono',monospace;font-size:11px;color:#3a4c6a">` +
+        (usage.totalTokens != null ? `<span>⬡ ${usage.totalTokens.toLocaleString()} tok</span>` : '') +
+        (usage.toolUses != null ? `<span>⚙ ${usage.toolUses} tools</span>` : '') +
+        (usage.durationMs != null ? `<span>⏱ ${(usage.durationMs / 1000).toFixed(1)}s</span>` : '') +
+        `</div>`
+      : '') +
+    (hasResult
+      ? `<pre style="margin:0;padding:10px 14px;border-top:1px solid #1e2a44;background:#0c1028;color:#7b8db0;font-size:13px;line-height:1.6;white-space:pre-wrap;font-family:'IBM Plex Mono',monospace;max-height:300px;overflow-y:auto">${escapeHtml(truncateLines(result, 100))}</pre>`
       : '') +
     `</div>`
   )
@@ -455,7 +436,9 @@ function renderSlashCommand(block: SlashCommandBlock): string {
     `<div style="display:flex;align-items:center;gap:10px;padding:7px 14px;background:linear-gradient(to right,rgba(56,217,245,0.10),#0c1028)">` +
     `<span style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:#38d9f5;font-weight:600;letter-spacing:0.08em;background:rgba(56,217,245,0.10);border:1px solid rgba(56,217,245,0.22);border-radius:3px;padding:1px 6px;flex-shrink:0">CMD</span>` +
     `<span style="font-family:'IBM Plex Mono',monospace;font-size:13px;color:#38d9f5;font-weight:600;flex-shrink:0">${escapeHtml(block.command)}</span>` +
-    (block.args ? `<span style="font-family:'IBM Plex Sans',sans-serif;font-size:13px;color:#7b8db0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(block.args)}</span>` : '') +
+    (block.args
+      ? `<span style="font-family:'IBM Plex Sans',sans-serif;font-size:13px;color:#7b8db0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(block.args)}</span>`
+      : '') +
     `</div>` +
     `</div>`
   )
@@ -510,31 +493,31 @@ function safeJson(value: unknown): string {
 function renderClaudeSystem(block: ClaudeSystemBlock): string {
   const payload = block.payload as SystemMessagePayload
   const subtype = block.subtype
-  const patch = payload.patch && typeof payload.patch === 'object' ? payload.patch as Record<string, unknown> : null
-  const content = typeof payload.content === 'string'
-    ? payload.content
-    : subtype === 'task_updated'
-    ? [
-        typeof patch?.description === 'string' ? `Description: ${patch.description}` : '',
-        typeof patch?.status === 'string' ? `Status: ${patch.status}` : '',
-        typeof patch?.error === 'string' ? `Error: ${patch.error}` : '',
-      ].filter(Boolean).join('\n')
-    : ''
-  const tone = payload.level === 'warning'
-    ? '#fbbf24'
-    : subtype === 'compact_boundary'
-    ? '#8b80f0'
-    : subtype.startsWith('task_')
-    ? '#8b80f0'
-    : subtype === 'tool_progress' || subtype === 'tool_use_summary'
-    ? '#38d9f5'
-    : '#7b8db0'
+  const patch = payload.patch && typeof payload.patch === 'object' ? (payload.patch as Record<string, unknown>) : null
+  const content =
+    typeof payload.content === 'string'
+      ? payload.content
+      : subtype === 'task_updated'
+        ? [
+            typeof patch?.description === 'string' ? `Description: ${patch.description}` : '',
+            typeof patch?.status === 'string' ? `Status: ${patch.status}` : '',
+            typeof patch?.error === 'string' ? `Error: ${patch.error}` : '',
+          ]
+            .filter(Boolean)
+            .join('\n')
+        : ''
+  const tone =
+    payload.level === 'warning'
+      ? '#fbbf24'
+      : subtype === 'compact_boundary'
+        ? '#8b80f0'
+        : subtype.startsWith('task_')
+          ? '#8b80f0'
+          : subtype === 'tool_progress' || subtype === 'tool_use_summary'
+            ? '#38d9f5'
+            : '#7b8db0'
   const badges = [
-    typeof payload.status === 'string'
-      ? payload.status
-      : typeof patch?.status === 'string'
-      ? patch.status
-      : null,
+    typeof payload.status === 'string' ? payload.status : typeof patch?.status === 'string' ? patch.status : null,
     typeof payload.task_id === 'string' ? payload.task_id.slice(0, 8) : null,
     typeof payload.tool_use_id === 'string' ? payload.tool_use_id.slice(0, 8) : null,
     typeof payload.tool_name === 'string' ? payload.tool_name : null,
@@ -570,40 +553,39 @@ registerExportToolCard(['Bash'], renderBashCard)
 registerExportToolCard(['Read'], renderReadCard)
 registerExportToolCard(['Grep'], renderGrepCard)
 registerExportToolCard(['Glob'], renderGlobCard)
-registerExportBlock(['tool_thread'], block => renderToolThread(block as ToolThread))
-registerExportBlock(['text'], block => renderText(block as TextBlock))
-registerExportBlock(['thinking'], block => renderThinking(block as ThinkingBlock))
-registerExportBlock(['image'], block => renderImageBlock(block as ImageBlock))
-registerExportBlock(['task_notification'], block => renderTaskNotification(block as TaskNotificationBlock))
-registerExportBlock(['system_reminder'], block => renderSystemReminder(block as SystemReminderBlock))
-registerExportBlock(['claude_system'], block => renderClaudeSystem(block as ClaudeSystemBlock))
-registerExportBlock(['slash_command'], block => renderSlashCommand(block as SlashCommandBlock))
-registerExportBlock(['local_command_stdout'], block => renderLocalCommandStdout(block as LocalCommandStdoutBlock))
-registerExportBlock(['bash_input'], block => renderBashInput(block as BashInputBlock))
-registerExportBlock(['bash_output'], block => renderBashOutput(block as BashOutputBlock))
+registerExportBlock(['tool_thread'], (block) => renderToolThread(block as ToolThread))
+registerExportBlock(['text'], (block) => renderText(block as TextBlock))
+registerExportBlock(['thinking'], (block) => renderThinking(block as ThinkingBlock))
+registerExportBlock(['image'], (block) => renderImageBlock(block as ImageBlock))
+registerExportBlock(['task_notification'], (block) => renderTaskNotification(block as TaskNotificationBlock))
+registerExportBlock(['system_reminder'], (block) => renderSystemReminder(block as SystemReminderBlock))
+registerExportBlock(['claude_system'], (block) => renderClaudeSystem(block as ClaudeSystemBlock))
+registerExportBlock(['slash_command'], (block) => renderSlashCommand(block as SlashCommandBlock))
+registerExportBlock(['local_command_stdout'], (block) => renderLocalCommandStdout(block as LocalCommandStdoutBlock))
+registerExportBlock(['bash_input'], (block) => renderBashInput(block as BashInputBlock))
+registerExportBlock(['bash_output'], (block) => renderBashOutput(block as BashOutputBlock))
 registerExportBlock(['plugin_block'], (anyBlock) => {
   const block = anyBlock as PluginBlock
-  return `<div class="plugin-block" data-kind="${escapeHtml(block.kind)}" style="border:1px solid #1e2a44;border-radius:8px;padding:8px 12px;margin:8px 0"><strong>${escapeHtml(block.card.title)}</strong>${block.card.lines.map(text => `<div>${escapeHtml(text)}</div>`).join('')}</div>`
+  return `<div class="plugin-block" data-kind="${escapeHtml(block.kind)}" style="border:1px solid #1e2a44;border-radius:8px;padding:8px 12px;margin:8px 0"><strong>${escapeHtml(block.card.title)}</strong>${block.card.lines.map((text) => `<div>${escapeHtml(text)}</div>`).join('')}</div>`
 })
-registerExportBlock(['coordinator_brief'], (anyBlock) => { const block = anyBlock as Extract<ThreadedBlock, { type: 'coordinator_brief' }>; return `> Coordinator standing instructions (${block.role}${block.agentName ? ` ${block.agentName}` : ''}) folded\n` })
-registerExportBlock(['coordinator_mail'], (anyBlock) => { const block = anyBlock as Extract<ThreadedBlock, { type: 'coordinator_mail' }>; return block.messages.map((message) => `**${message.from}** (${message.kind}${message.replyRequired ? ', reply required' : ''}${message.urgent ? ', urgent' : ''})\n\n${message.body}\n`).join('\n') })
+registerExportBlock(['coordinator_brief'], (anyBlock) => {
+  const block = anyBlock as Extract<ThreadedBlock, { type: 'coordinator_brief' }>
+  return `> Coordinator standing instructions (${block.role}${block.agentName ? ` ${block.agentName}` : ''}) folded\n`
+})
+registerExportBlock(['coordinator_mail'], (anyBlock) => {
+  const block = anyBlock as Extract<ThreadedBlock, { type: 'coordinator_mail' }>
+  return block.messages
+    .map(
+      (message) =>
+        `**${message.from}** (${message.kind}${message.replyRequired ? ', reply required' : ''}${message.urgent ? ', urgent' : ''})\n\n${message.body}\n`,
+    )
+    .join('\n')
+})
 
 function renderMessage(msg: ThreadedMessage): string {
-  const dotCls = msg.role === 'assistant'
-    ? 'message-dot-claude'
-    : msg.role === 'system'
-    ? 'message-dot-system'
-    : 'message-dot-user'
-  const labelCls = msg.role === 'assistant'
-    ? 'label-claude'
-    : msg.role === 'system'
-    ? 'label-system'
-    : 'label-user'
-  const label = msg.role === 'assistant'
-    ? getAssistantLabel(msg.provider)
-    : msg.role === 'system'
-    ? 'SYSTEM'
-    : 'USER'
+  const dotCls = msg.role === 'assistant' ? 'message-dot-claude' : msg.role === 'system' ? 'message-dot-system' : 'message-dot-user'
+  const labelCls = msg.role === 'assistant' ? 'label-claude' : msg.role === 'system' ? 'label-system' : 'label-user'
+  const label = msg.role === 'assistant' ? getAssistantLabel(msg.provider) : msg.role === 'system' ? 'SYSTEM' : 'USER'
 
   const ts = msg.timestamp ? formatTimestamp(msg.timestamp) : ''
 
@@ -623,13 +605,7 @@ function renderMessage(msg: ThreadedMessage): string {
 
 // ── HTML document shell ───────────────────────────────────────────────────────
 
-function buildHtmlDocument(
-  title: string,
-  session: Session,
-  turnCount: number,
-  eventCount: number,
-  messagesHtml: string,
-): string {
+function buildHtmlDocument(title: string, session: Session, turnCount: number, eventCount: number, messagesHtml: string): string {
   const cwd = session.cwd ?? ''
   const exportedAt = new Date().toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' })
 
@@ -839,7 +815,8 @@ body {
 
 export function exportSessionToHtml(session: Session, messages: SessionMessage[]): string {
   const threaded = buildThreadedMessages(messages)
-  const dirName  = session.customTitle ?? session.summary ?? getPrimarySessionTag(session.tag) ?? (session.cwd ? basename(session.cwd) : undefined) ?? session.sessionId
+  const dirName =
+    session.customTitle ?? session.summary ?? getPrimarySessionTag(session.tag) ?? (session.cwd ? basename(session.cwd) : undefined) ?? session.sessionId
   const messagesHtml = threaded.map(renderMessage).join('\n')
   return buildHtmlDocument(dirName, session, threaded.length, messages.length, messagesHtml)
 }

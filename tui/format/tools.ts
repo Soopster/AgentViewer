@@ -102,7 +102,7 @@ function resolveCanonicalToolName(name: string): string {
 
 export function toolInputRecord(thread: ToolThread): Record<string, unknown> {
   return thread.toolUse.input && typeof thread.toolUse.input === 'object' && !Array.isArray(thread.toolUse.input)
-    ? thread.toolUse.input as Record<string, unknown>
+    ? (thread.toolUse.input as Record<string, unknown>)
     : {}
 }
 

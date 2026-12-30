@@ -9,7 +9,7 @@ import path from 'path'
 process.chdir(mkdtempSync(path.join(tmpdir(), 'brumby-composer-model-smoke-')))
 
 const bunTestSpecifier = 'bun:test'
-const { mock } = await import(bunTestSpecifier) as {
+const { mock } = (await import(bunTestSpecifier)) as {
   mock: { module(specifier: string, factory: () => unknown): void }
 }
 
@@ -31,12 +31,14 @@ const RUNNING_SESSION = {
   firstPrompt: 'Running composer target',
   lastModified: 1_699_999_999_000,
 }
-const RUNNING = [{
-  sessionId: RUNNING_ID,
-  provider: 'codex' as const,
-  pendingPrompts: [],
-  pendingPermissions: [],
-}]
+const RUNNING = [
+  {
+    sessionId: RUNNING_ID,
+    provider: 'codex' as const,
+    pendingPrompts: [],
+    pendingPermissions: [],
+  },
+]
 const EMPTY_DETAIL = { info: null, rawMessages: [], threadedMessages: [], contextUsage: null }
 const metadataRequests: string[] = []
 const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
@@ -87,7 +89,10 @@ try {
     await delay(3000)
   })
   for (let attempt = 0; attempt < 25 && !setup.captureCharFrame().includes('model:gpt-5.4'); attempt++) {
-    await act(async () => { await setup.flush(); await delay(100) })
+    await act(async () => {
+      await setup.flush()
+      await delay(100)
+    })
   }
   const frame = setup.captureCharFrame()
   if (!metadataRequests.includes(IDLE_ID)) {
@@ -101,7 +106,9 @@ try {
   }
   console.log('OpenTUI composer target model smoke passed')
 } finally {
-  act(() => { setup.renderer.destroy() })
+  act(() => {
+    setup.renderer.destroy()
+  })
 }
 
 process.exit(0)

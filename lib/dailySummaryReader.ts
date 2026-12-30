@@ -38,12 +38,14 @@ async function run(command: string, args: string[], cwd: string, timeout: number
 async function mapLimit<T, R>(items: readonly T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {
   const results: R[] = new Array(items.length)
   let next = 0
-  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, async () => {
-    while (next < items.length) {
-      const index = next++
-      results[index] = await fn(items[index]!)
-    }
-  }))
+  await Promise.all(
+    Array.from({ length: Math.min(limit, items.length) }, async () => {
+      while (next < items.length) {
+        const index = next++
+        results[index] = await fn(items[index]!)
+      }
+    }),
+  )
   return results
 }
 
@@ -51,8 +53,12 @@ async function mapLimit<T, R>(items: readonly T[], limit: number, fn: (item: T) 
 export async function readRepoCommits(root: string, fromMs: number, toMs: number): Promise<DailySummaryCommit[]> {
   const email = (await run('git', ['config', 'user.email'], root, GIT_TIMEOUT_MS).catch(() => '')).trim()
   const args = [
-    'log', '--all', '--no-merges', `--max-count=${MAX_COMMITS}`,
-    `--since=@${Math.floor(fromMs / 1000)}`, `--until=@${Math.ceil(toMs / 1000)}`,
+    'log',
+    '--all',
+    '--no-merges',
+    `--max-count=${MAX_COMMITS}`,
+    `--since=@${Math.floor(fromMs / 1000)}`,
+    `--until=@${Math.ceil(toMs / 1000)}`,
     `--format=%H${FIELD}%an${FIELD}%ct${FIELD}%s`,
   ]
   if (email) args.push(`--author=${email}`)
@@ -96,11 +102,25 @@ async function readPullRequests(root: string, fromMs: number): Promise<DailySumm
   const since = new Date(fromMs).toISOString().slice(0, 10)
   let out: string
   try {
-    out = await run('gh', [
-      'pr', 'list', '--author', '@me', '--state', 'all', '--limit', '30',
-      '--search', `updated:>=${since}`,
-      '--json', 'number,title,state,url,isDraft,reviewDecision,updatedAt',
-    ], root, GH_TIMEOUT_MS)
+    out = await run(
+      'gh',
+      [
+        'pr',
+        'list',
+        '--author',
+        '@me',
+        '--state',
+        'all',
+        '--limit',
+        '30',
+        '--search',
+        `updated:>=${since}`,
+        '--json',
+        'number,title,state,url,isDraft,reviewDecision,updatedAt',
+      ],
+      root,
+      GH_TIMEOUT_MS,
+    )
   } catch (error) {
     const err = error as NodeJS.ErrnoException & { stderr?: string }
     if (err.code === 'ENOENT') throw new GhUnavailable('gh is not installed')
@@ -120,7 +140,10 @@ async function readPullRequests(root: string, fromMs: number): Promise<DailySumm
 }
 
 async function directoryExists(path: string): Promise<boolean> {
-  return stat(path).then((entry) => entry.isDirectory(), () => false)
+  return stat(path).then(
+    (entry) => entry.isDirectory(),
+    () => false,
+  )
 }
 
 export type DailySummaryReadOptions = {
@@ -135,7 +158,7 @@ export async function readDailySummary(options: DailySummaryReadOptions): Promis
   const bounds = dailySummaryBounds(options.range, options.now)
   const activity = await readPersistedActivity(bounds.fromMs, bounds.toMs)
 
-  const cwds = [...new Set(activity.sessions.flatMap((session) => session.cwd ? [session.cwd] : []))]
+  const cwds = [...new Set(activity.sessions.flatMap((session) => (session.cwd ? [session.cwd] : [])))]
   const repoRoots = new Map<string, string | null>()
   const exists = new Map<string, boolean>()
   await mapLimit(cwds, REPO_CONCURRENCY * 2, async (cwd) => {

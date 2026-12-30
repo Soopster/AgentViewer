@@ -38,9 +38,7 @@ export async function selectFilteredSessions(readRows: IndexReader, filters: Per
     where.push('key IN (SELECT session_key FROM file_edits WHERE instr(lower(file_path), lower(?)) > 0)')
     params.push(touched)
   }
-  const sql = where.length === 0
-    ? 'SELECT * FROM sessions'
-    : `SELECT * FROM sessions WHERE ${where.join(' AND ')}`
+  const sql = where.length === 0 ? 'SELECT * FROM sessions' : `SELECT * FROM sessions WHERE ${where.join(' AND ')}`
   const rows = await readRows(sql, params)
   const records: PersistedSessionRecord[] = []
   for (const row of rows) {

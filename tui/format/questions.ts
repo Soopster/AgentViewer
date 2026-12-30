@@ -1,5 +1,12 @@
 import type { ToolThread } from '../../lib/threading'
-import { answerTextFor, parseAskUserAnswers, questionOutcomeLabel, questionOutcomeSummary, selectedOptionLabels, type AskUserQuestionSpec } from '../../lib/askUserAnswers'
+import {
+  answerTextFor,
+  parseAskUserAnswers,
+  questionOutcomeLabel,
+  questionOutcomeSummary,
+  selectedOptionLabels,
+  type AskUserQuestionSpec,
+} from '../../lib/askUserAnswers'
 import type { TuiTranscriptCardLine, TuiTranscriptLineTone } from './types'
 import { line, truncateLine, MAX_CARD_LINES } from './text'
 import { resultTextOf } from './tools'
@@ -33,21 +40,20 @@ export function formatAskUserQuestionTool(thread: ToolThread, expanded: boolean)
   // unanswered outcomes. Older results may only carry a confirmation string.
   const answered = !!thread.result && !isError
 
-  const stateTone: TuiTranscriptLineTone = isError
-    ? 'result_error'
-    : answered
-      ? 'result_ok'
-      : thread.result
-        ? 'dim'
-        : 'thinking'
+  const stateTone: TuiTranscriptLineTone = isError ? 'result_error' : answered ? 'result_ok' : thread.result ? 'dim' : 'thinking'
   const stateGlyph = isError ? '✗' : answered ? '✓' : thread.result ? '○' : '◌'
-  const stateLabel = thread.toolUse.input.asyncUserInput === true ? 'click to answer · or reply in composer' : isError ? 'error' : answered ? questionOutcomeSummary(questions, parsed) ?? 'answered' : thread.result ? 'no answer' : 'pending'
+  const stateLabel =
+    thread.toolUse.input.asyncUserInput === true
+      ? 'click to answer · or reply in composer'
+      : isError
+        ? 'error'
+        : answered
+          ? (questionOutcomeSummary(questions, parsed) ?? 'answered')
+          : thread.result
+            ? 'no answer'
+            : 'pending'
 
-  const headerSummary = questions.length === 0
-    ? 'no questions'
-    : questions.length === 1
-      ? truncateLine(questions[0].question)
-      : `${questions.length} questions`
+  const headerSummary = questions.length === 0 ? 'no questions' : questions.length === 1 ? truncateLine(questions[0].question) : `${questions.length} questions`
 
   const lines: TuiTranscriptCardLine[] = [
     line(`ask user: ${headerSummary}`, 'tool'),
@@ -65,9 +71,7 @@ export function formatAskUserQuestionTool(thread: ToolThread, expanded: boolean)
       const visible = q.options.slice(0, maxOptions)
       for (const opt of visible) {
         const hit = selected.has(opt.label)
-        const marker = hit
-          ? (q.multiSelect ? '☑' : '●')
-          : (q.multiSelect ? '☐' : '○')
+        const marker = hit ? (q.multiSelect ? '☑' : '●') : q.multiSelect ? '☐' : '○'
         const tone: TuiTranscriptLineTone = hit ? 'result_ok' : 'muted'
         lines.push(line(`  ${marker} ${truncateLine(opt.label)}`, tone))
       }
@@ -77,9 +81,8 @@ export function formatAskUserQuestionTool(thread: ToolThread, expanded: boolean)
     } else {
       for (const q of questions.slice(0, 3)) {
         const selected = questionOutcomeLabel(q, parsed) ? new Set<string>() : selectedOptionLabels(q, parsed.answers, raw)
-        const answer = selected.size > 0
-          ? [...selected].join(', ')
-          : (questionOutcomeLabel(q, parsed) || answerTextFor(q, parsed.answers) || (answered ? '—' : 'pending'))
+        const answer =
+          selected.size > 0 ? [...selected].join(', ') : questionOutcomeLabel(q, parsed) || answerTextFor(q, parsed.answers) || (answered ? '—' : 'pending')
         const headerChip = q.header ? `[${q.header}] ` : ''
         const tone: TuiTranscriptLineTone = selected.size > 0 ? 'result_ok' : 'muted'
         lines.push(line(`  ${headerChip}${truncateLine(q.question)} → ${truncateLine(answer)}`, tone))
@@ -102,9 +105,7 @@ export function formatAskUserQuestionTool(thread: ToolThread, expanded: boolean)
     const selected = questionOutcomeLabel(q, parsed) ? new Set<string>() : selectedOptionLabels(q, parsed.answers, raw)
     for (const opt of q.options) {
       const hit = selected.has(opt.label)
-      const marker = hit
-        ? (q.multiSelect ? '☑' : '●')
-        : (q.multiSelect ? '☐' : '○')
+      const marker = hit ? (q.multiSelect ? '☑' : '●') : q.multiSelect ? '☐' : '○'
       const tone: TuiTranscriptLineTone = hit ? 'result_ok' : 'muted'
       lines.push(line(`  ${marker} ${truncateLine(opt.label)}${opt.preview ? '  ⤓' : ''}`, tone))
       if (opt.description) {

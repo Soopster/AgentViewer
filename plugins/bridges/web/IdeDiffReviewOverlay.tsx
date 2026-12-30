@@ -33,7 +33,12 @@ function shortPath(value: string): string {
 // old/new context block the Edit-card comments do.
 function buildDiffContext(oldStr: string, newStr: string): string {
   const block = (prefix: string, text: string) =>
-    text === '' ? `${prefix} ` : text.split('\n').map((line) => `${prefix} ${line}`).join('\n')
+    text === ''
+      ? `${prefix} `
+      : text
+          .split('\n')
+          .map((line) => `${prefix} ${line}`)
+          .join('\n')
   return ['--- original', block('-', oldStr), '+++ updated', block('+', newStr)].join('\n')
 }
 
@@ -141,11 +146,19 @@ export default function IdeDiffReviewOverlay({
         >
           <FileCode2 size={16} color={accentColor} />
           <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
-            <span style={{ fontFamily: "'IBM Plex Mono', monospace", fontSize: 12, fontWeight: 600, color: 'var(--text)' }}>
-              {request.tab_name}
-            </span>
-            <span style={{ fontFamily: "'IBM Plex Mono', monospace", fontSize: 10, color: 'var(--text-3)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-              {newPath}{isNewFile ? ' · new file' : ''} · the session is blocked until you respond
+            <span style={{ fontFamily: "'IBM Plex Mono', monospace", fontSize: 12, fontWeight: 600, color: 'var(--text)' }}>{request.tab_name}</span>
+            <span
+              style={{
+                fontFamily: "'IBM Plex Mono', monospace",
+                fontSize: 10,
+                color: 'var(--text-3)',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              {newPath}
+              {isNewFile ? ' · new file' : ''} · the session is blocked until you respond
             </span>
           </div>
           <div style={{ flex: 1 }} />
@@ -185,7 +198,18 @@ export default function IdeDiffReviewOverlay({
             onClick={onClose}
             title="Back to panel (esc) — leaves the change pending"
             aria-label="Close"
-            style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: 28, height: 28, background: 'transparent', border: 'none', borderRadius: 6, color: 'var(--text-3)', cursor: 'pointer' }}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              width: 28,
+              height: 28,
+              background: 'transparent',
+              border: 'none',
+              borderRadius: 6,
+              color: 'var(--text-3)',
+              cursor: 'pointer',
+            }}
           >
             <X size={16} />
           </button>
@@ -225,7 +249,16 @@ export default function IdeDiffReviewOverlay({
             type="button"
             className="brumby-hover-control"
             onClick={() => onResolve('reject')}
-            style={{ padding: '7px 16px', borderRadius: 7, border: '1px solid var(--border-2)', background: 'var(--surface)', color: 'var(--text-2)', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}
+            style={{
+              padding: '7px 16px',
+              borderRadius: 7,
+              border: '1px solid var(--border-2)',
+              background: 'var(--surface)',
+              color: 'var(--text-2)',
+              fontSize: 12,
+              fontWeight: 600,
+              cursor: 'pointer',
+            }}
           >
             Reject
           </button>
@@ -233,7 +266,19 @@ export default function IdeDiffReviewOverlay({
             type="button"
             className="brumby-hover-control"
             onClick={() => onResolve('accept')}
-            style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '7px 16px', borderRadius: 7, border: `1px solid ${accentBorder}`, background: accentBg, color: accentColor, fontSize: 12, fontWeight: 600, cursor: 'pointer' }}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 6,
+              padding: '7px 16px',
+              borderRadius: 7,
+              border: `1px solid ${accentBorder}`,
+              background: accentBg,
+              color: accentColor,
+              fontSize: 12,
+              fontWeight: 600,
+              cursor: 'pointer',
+            }}
           >
             <Check size={14} /> Accept changes
           </button>

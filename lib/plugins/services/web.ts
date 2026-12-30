@@ -14,25 +14,38 @@ function start(): ServiceWorker {
   let ended = false
   const early: unknown[] = []
   const worker: ServiceWorker = {
-    onmessage: null, onerror: null,
-    postMessage(message) { if (child) child.send(message as object); else early.push(message) },
-    terminate() { ended = true; if (child) killProcessTree(child, 'SIGTERM') },
+    onmessage: null,
+    onerror: null,
+    postMessage(message) {
+      if (child) child.send(message as object)
+      else early.push(message)
+    },
+    terminate() {
+      ended = true
+      if (child) killProcessTree(child, 'SIGTERM')
+    },
     // The server outlives it either way.
-    ref() {}, unref() {},
+    ref() {},
+    unref() {},
   }
   const fail = (message: string) => {
     if (ended) return
     ended = true
     worker.onerror?.({ message, preventDefault() {} } as ErrorEvent)
   }
-  void startProcess().then(started => {
-    child = started
-    if (ended) { killProcessTree(child, 'SIGTERM'); return }
-    child.on('message', data => worker.onmessage?.({ data } as MessageEvent))
-    child.once('error', error => fail(error.message))
-    child.once('exit', () => fail('The plugin process ended'))
-    for (const message of early.splice(0)) child.send(message as object)
-  }).catch(error => fail(String(error)))
+  void startProcess()
+    .then((started) => {
+      child = started
+      if (ended) {
+        killProcessTree(child, 'SIGTERM')
+        return
+      }
+      child.on('message', (data) => worker.onmessage?.({ data } as MessageEvent))
+      child.once('error', (error) => fail(error.message))
+      child.once('exit', () => fail('The plugin process ended'))
+      for (const message of early.splice(0)) child.send(message as object)
+    })
+    .catch((error) => fail(String(error)))
   return worker
 }
 
@@ -41,4 +54,4 @@ declare global {
   // eslint-disable-next-line no-var
   var __brumbyPluginServices: ReturnType<typeof createPluginServices> | undefined
 }
-export const pluginService: ReturnType<typeof createPluginServices> = name => (globalThis.__brumbyPluginServices ??= createPluginServices(start))(name)
+export const pluginService: ReturnType<typeof createPluginServices> = (name) => (globalThis.__brumbyPluginServices ??= createPluginServices(start))(name)

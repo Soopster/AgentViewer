@@ -41,12 +41,14 @@ createServer(async (incoming, outgoing) => {
         const { sessionId } = await response.clone().json()
         await coordinator.createExternalProtocolRun({
           runId: `chat-${createHash('sha256').update(`${body.provider}:${sessionId}`).digest('hex').slice(0, 40)}`,
-          provider: body.provider, baseCwd: body.cwd, participantName: 'lead',
-          prompt: 'Isolated live plan approval test', requirePlanApproval: true,
+          provider: body.provider,
+          baseCwd: body.cwd,
+          participantName: 'lead',
+          prompt: 'Isolated live plan approval test',
+          requirePlanApproval: true,
         })
       }
-    }
-    else if (session) {
+    } else if (session) {
       const routes = session[2] === 'messages' ? messages : coordination
       const handler = incoming.method === 'GET' ? routes.GET : routes.POST
       response = await handler(request, { params: Promise.resolve({ sessionId: decodeURIComponent(session[1]) }) })

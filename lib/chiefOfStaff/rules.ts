@@ -27,8 +27,7 @@ export interface RulesProblem {
 
 export const MAX_RULES = 40
 
-const text = (value: unknown, max: number): string | undefined =>
-  typeof value === 'string' && value.trim() ? value.trim().slice(0, max) : undefined
+const text = (value: unknown, max: number): string | undefined => (typeof value === 'string' && value.trim() ? value.trim().slice(0, max) : undefined)
 
 /** Reads the rules file's text. Anything wrong with a rule is a problem, not an exception. */
 export function parseRules(source: string | null): { rules: CosRule[]; problems: RulesProblem[] } {
@@ -50,11 +49,21 @@ export function parseRules(source: string | null): { rules: CosRule[]; problems:
     const item = (entry ?? {}) as Record<string, unknown>
     const match = text(item.match, 200)
     const provider = text(item.provider, 40)
-    if (!match) { problems.push({ rule: at, message: 'has no "match" (what kind of work it is for)' }); return }
-    if (!provider) { problems.push({ rule: at, message: `"${match}" has no provider` }); return }
-    if (!(COS_PROVIDERS as readonly string[]).includes(provider)) { problems.push({ rule: at, message: `"${match}" names an unknown provider "${provider}"` }); return }
+    if (!match) {
+      problems.push({ rule: at, message: 'has no "match" (what kind of work it is for)' })
+      return
+    }
+    if (!provider) {
+      problems.push({ rule: at, message: `"${match}" has no provider` })
+      return
+    }
+    if (!(COS_PROVIDERS as readonly string[]).includes(provider)) {
+      problems.push({ rule: at, message: `"${match}" names an unknown provider "${provider}"` })
+      return
+    }
     rules.push({
-      match, provider,
+      match,
+      provider,
       ...(text(item.instance, 80) ? { instance: text(item.instance, 80) } : {}),
       ...(text(item.model, 120) ? { model: text(item.model, 120) } : {}),
       ...(text(item.effort, 20) ? { effort: text(item.effort, 20) } : {}),
@@ -72,22 +81,33 @@ export type SelectionCheck = (provider: string, cwd: string, model?: string, eff
 export async function validateRules(rules: readonly CosRule[], cwd: string, check: SelectionCheck): Promise<{ valid: CosRule[]; problems: RulesProblem[] }> {
   const valid: CosRule[] = []
   const problems: RulesProblem[] = []
-  await Promise.all(rules.map(async (rule, index) => {
-    const at = (rule as CosRule & { at?: number }).at ?? index + 1
-    try {
-      await check(rule.provider, cwd, rule.model, rule.effort, rule.instance)
-      valid[index] = rule
-    } catch (error) {
-      problems.push({ rule: at, message: `"${rule.match}": ${error instanceof Error ? error.message : String(error)}` })
-    }
-  }))
+  await Promise.all(
+    rules.map(async (rule, index) => {
+      const at = (rule as CosRule & { at?: number }).at ?? index + 1
+      try {
+        await check(rule.provider, cwd, rule.model, rule.effort, rule.instance)
+        valid[index] = rule
+      } catch (error) {
+        problems.push({ rule: at, message: `"${rule.match}": ${error instanceof Error ? error.message : String(error)}` })
+      }
+    }),
+  )
   return { valid: valid.filter(Boolean), problems: problems.sort((a, b) => a.rule - b.rule) }
 }
 
 export function formatRoutingTable(rules: readonly CosRule[], problems: readonly RulesProblem[]): string {
   const lines = rules.length
-    ? rules.map(rule => `- ${rule.match} → ${rule.provider}${rule.instance ? `/${rule.instance}` : ''}${rule.model ? ` ${rule.model}` : ''}${rule.effort ? ` (${rule.effort} effort)` : ''}${rule.role ? `, role ${rule.role}` : ''}${rule.worktree === false ? ', no worktree' : ''}`)
+    ? rules.map(
+        (rule) =>
+          `- ${rule.match} → ${rule.provider}${rule.instance ? `/${rule.instance}` : ''}${rule.model ? ` ${rule.model}` : ''}${rule.effort ? ` (${rule.effort} effort)` : ''}${rule.role ? `, role ${rule.role}` : ''}${rule.worktree === false ? ', no worktree' : ''}`,
+      )
     : ['- (no routing rules: choose a provider and model by fit)']
-  const skipped = problems.length ? ['', 'Rules that were NOT applied (tell the user if one matters):', ...problems.map(problem => `- ${problem.rule ? `#${problem.rule} ` : ''}${problem.message}`)] : []
+  const skipped = problems.length
+    ? [
+        '',
+        'Rules that were NOT applied (tell the user if one matters):',
+        ...problems.map((problem) => `- ${problem.rule ? `#${problem.rule} ` : ''}${problem.message}`),
+      ]
+    : []
   return ['Routing table (pass these as coord_delegate provider/model/effort):', ...lines, ...skipped].join('\n')
 }

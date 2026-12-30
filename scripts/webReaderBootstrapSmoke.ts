@@ -36,22 +36,30 @@ try {
 
   // One request for everything asked at once, and a slow read holds up no other.
   let release = () => {}
-  batch = paths => new Response(new ReadableStream({
-    async start(controller) {
-      const bytes = new TextEncoder().encode(line(1, { path: paths[1], text: 'é' }))
-      controller.enqueue(bytes.slice(0, bytes.length - 6)) // a line and a character may arrive in two pieces
-      controller.enqueue(bytes.slice(bytes.length - 6))
-      controller.enqueue(new TextEncoder().encode(line(2, { error: 'broken' }, 500)))
-      await new Promise<void>(resolve => { release = resolve })
-      controller.enqueue(new TextEncoder().encode(line(0, { path: paths[0] })))
-      controller.close()
-    },
-  }))
+  batch = (paths) =>
+    new Response(
+      new ReadableStream({
+        async start(controller) {
+          const bytes = new TextEncoder().encode(line(1, { path: paths[1], text: 'é' }))
+          controller.enqueue(bytes.slice(0, bytes.length - 6)) // a line and a character may arrive in two pieces
+          controller.enqueue(bytes.slice(bytes.length - 6))
+          controller.enqueue(new TextEncoder().encode(line(2, { error: 'broken' }, 500)))
+          await new Promise<void>((resolve) => {
+            release = resolve
+          })
+          controller.enqueue(new TextEncoder().encode(line(0, { path: paths[0] })))
+          controller.close()
+        },
+      }),
+    )
   const session = { sessionId: 'saved/session', provider: 'codex' as const, providerInstanceId: 'work' }
   let slowDone = false
-  const slow = readWebReaderSection(session, 'commands').then(result => { slowDone = true; return result })
+  const slow = readWebReaderSection(session, 'commands').then((result) => {
+    slowDone = true
+    return result
+  })
   const info = readWebReaderSection(session, 'info')
-  const failed = readJson('/api/focus', 'Focus failed').catch(error => (error as Error).message)
+  const failed = readJson('/api/focus', 'Focus failed').catch((error) => (error as Error).message)
   const infoAgain = readWebReaderSection(session, 'info')
   assert.deepEqual((await info).body, { path: '/api/sessions/saved%2Fsession?provider=codex&providerInstanceId=work', text: 'é' })
   assert.equal(await failed, 'broken', "a failure keeps the route's own message")
@@ -64,7 +72,7 @@ try {
   // One read alone is an ordinary GET; an aborted one is never sent.
   calls = []
   const aborted = new AbortController()
-  const dropped = fetchJson('/api/views', aborted.signal).catch(error => (error as Error).name)
+  const dropped = fetchJson('/api/views', aborted.signal).catch((error) => (error as Error).name)
   const alone = fetchJson('/api/focus')
   aborted.abort()
   assert.equal(await dropped, 'AbortError')
@@ -74,11 +82,25 @@ try {
   // Whatever a batch does not answer is asked for on its own: a refusal, or a connection cut half way.
   calls = []
   batch = () => Response.json(null, { status: 404 })
-  assert.deepEqual((await Promise.all([fetchJson('/api/focus'), fetchJson('/api/views')])).map(read => read.body), [{ alone: '/api/focus' }, { alone: '/api/views' }])
+  assert.deepEqual(
+    (await Promise.all([fetchJson('/api/focus'), fetchJson('/api/views')])).map((read) => read.body),
+    [{ alone: '/api/focus' }, { alone: '/api/views' }],
+  )
   let sent = 0
-  batch = () => new Response(new ReadableStream({ pull(controller) { if (sent++) controller.error(new Error('cut')); else controller.enqueue(new TextEncoder().encode(line(0, 'kept'))) } }))
+  batch = () =>
+    new Response(
+      new ReadableStream({
+        pull(controller) {
+          if (sent++) controller.error(new Error('cut'))
+          else controller.enqueue(new TextEncoder().encode(line(0, 'kept')))
+        },
+      }),
+    )
   calls = []
-  assert.deepEqual((await Promise.all([fetchJson('/api/focus'), fetchJson('/api/views')])).map(read => read.body), ['kept', { alone: '/api/views' }])
+  assert.deepEqual(
+    (await Promise.all([fetchJson('/api/focus'), fetchJson('/api/views')])).map((read) => read.body),
+    ['kept', { alone: '/api/views' }],
+  )
   assert.deepEqual(calls, ['/api/web/batch', '/api/views'])
 
   // The real route: the same answers as asking each route itself, and nothing outside the list.
@@ -89,8 +111,19 @@ try {
   const bookmarks = '/api/sessions/a%2Fb/bookmarks?provider=claude'
   const answer = await post(['/api/remote-access', bookmarks, '/api/views', 'http://example.com/api/views', '/api/sessions/a/raw', 7])
   assert.match(answer.headers.get('content-type') ?? '', /^application\/json/, 'the type Next compresses')
-  const lines = new Map((await answer.text()).trim().split('\n').map(text => { const value = JSON.parse(text) as WebBatchLine; return [value.index, value] }))
-  assert.deepEqual([0, 3, 4, 5].map(index => lines.get(index)?.status), [404, 404, 404, 404])
+  const lines = new Map(
+    (await answer.text())
+      .trim()
+      .split('\n')
+      .map((text) => {
+        const value = JSON.parse(text) as WebBatchLine
+        return [value.index, value]
+      }),
+  )
+  assert.deepEqual(
+    [0, 3, 4, 5].map((index) => lines.get(index)?.status),
+    [404, 404, 404, 404],
+  )
   assert.equal((lines.get(1)!.body as { sessionId: string }).sessionId, 'a/b')
   const { GET } = await import('../app/api/views/route')
   assert.deepEqual(lines.get(2)!.body, await (await GET()).json())
@@ -98,7 +131,8 @@ try {
 
   // Shared reads still answer from memory for as long as they are asked to.
   calls = []
-  await sharedJson('/api/focus', 1000); await sharedJson('/api/focus', 1000)
+  await sharedJson('/api/focus', 1000)
+  await sharedJson('/api/focus', 1000)
   assert.equal(calls.length, 1)
 } finally {
   globalThis.fetch = fetchBefore

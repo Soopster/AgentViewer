@@ -93,14 +93,16 @@ const codexQuestion = extractCodexApproval({
     method: 'item/tool/requestUserInput',
     threadId: 'thread-1',
     params: {
-      questions: [{
-        id: 'scope',
-        header: 'Scope',
-        question: 'Which scope?',
-        isOther: true,
-        isSecret: true,
-        options: [{ label: 'Current file', description: 'Only edit the active file.' }],
-      }],
+      questions: [
+        {
+          id: 'scope',
+          header: 'Scope',
+          question: 'Which scope?',
+          isOther: true,
+          isSecret: true,
+          options: [{ label: 'Current file', description: 'Only edit the active file.' }],
+        },
+      ],
     },
   },
 })
@@ -134,109 +136,161 @@ const codexElicitation = extractCodexApproval({
 })
 assert.equal(codexElicitation?.title, 'Configure the export')
 assert.equal(codexElicitation?.elicitation?.mode, 'form')
-assert.deepEqual(codexElicitation?.questions?.map((question) => question.id), ['format', 'notes', 'includeDrafts'])
-assert.deepEqual(codexElicitation?.questions?.[0]?.options.map((option) => option.value), ['json', 'csv'])
+assert.deepEqual(
+  codexElicitation?.questions?.map((question) => question.id),
+  ['format', 'notes', 'includeDrafts'],
+)
+assert.deepEqual(
+  codexElicitation?.questions?.[0]?.options.map((option) => option.value),
+  ['json', 'csv'],
+)
 assert.equal(codexElicitation?.questions?.[0]?.required, true)
 assert.equal(codexElicitation?.questions?.[1]?.allowFreeform, true)
-assert.deepEqual(codexElicitation?.questions?.[2]?.options.map((option) => option.value), ['true', 'false'])
-const claudeElicitation = extractPendingPermissions([{
-  type: 'claude_elicitation',
-  event: {
-    type: 'elicitation.requested',
-    data: {
-      requestId: 'claude-elicit-1',
-      sessionId: 'claude-session',
-      serverName: 'example-mcp',
-      message: 'Provide an email',
-      mode: 'form',
-      requestedSchema: {
-        type: 'object',
-        required: ['email'],
-        properties: { email: { type: 'string', title: 'Email', format: 'email' } },
+assert.deepEqual(
+  codexElicitation?.questions?.[2]?.options.map((option) => option.value),
+  ['true', 'false'],
+)
+const claudeElicitation = extractPendingPermissions(
+  [
+    {
+      type: 'claude_elicitation',
+      event: {
+        type: 'elicitation.requested',
+        data: {
+          requestId: 'claude-elicit-1',
+          sessionId: 'claude-session',
+          serverName: 'example-mcp',
+          message: 'Provide an email',
+          mode: 'form',
+          requestedSchema: {
+            type: 'object',
+            required: ['email'],
+            properties: { email: { type: 'string', title: 'Email', format: 'email' } },
+          },
+        },
       },
     },
-  },
-}], { sessionId: 'fallback', provider: 'claude' })[0]
+  ],
+  { sessionId: 'fallback', provider: 'claude' },
+)[0]
 assert.equal(claudeElicitation?.id, 'claude-elicit-1')
 assert.equal(claudeElicitation?.elicitation?.serverName, 'example-mcp')
 assert.equal(claudeElicitation?.questions?.[0]?.allowFreeform, true)
-const copilotElicitation = extractPendingPermissions([{
-  type: 'copilot_event',
-  event: {
-    type: 'elicitation.requested',
-    data: {
-      requestId: 'copilot-elicit-1',
-      message: 'Choose a target',
-      mode: 'form',
-      elicitationSource: 'copilot-mcp',
-      requestedSchema: {
-        type: 'object',
-        required: ['target'],
-        properties: { target: { type: 'string', title: 'Target', enum: ['local', 'remote'] } },
+const copilotElicitation = extractPendingPermissions(
+  [
+    {
+      type: 'copilot_event',
+      event: {
+        type: 'elicitation.requested',
+        data: {
+          requestId: 'copilot-elicit-1',
+          message: 'Choose a target',
+          mode: 'form',
+          elicitationSource: 'copilot-mcp',
+          requestedSchema: {
+            type: 'object',
+            required: ['target'],
+            properties: { target: { type: 'string', title: 'Target', enum: ['local', 'remote'] } },
+          },
+        },
       },
     },
-  },
-}], { sessionId: 'copilot-session', provider: 'copilot' })[0]
+  ],
+  { sessionId: 'copilot-session', provider: 'copilot' },
+)[0]
 assert.equal(copilotElicitation?.id, 'copilot-elicit-1')
 assert.equal(copilotElicitation?.elicitation?.serverName, 'copilot-mcp')
-assert.deepEqual(copilotElicitation?.questions?.[0]?.options.map((option) => option.value), ['local', 'remote'])
-const openCodeQuestion = extractPendingPermissions([{
-  type: 'opencode_event',
-  event: {
-    type: 'question.asked',
-    properties: {
-      id: 'opencode-question-1',
-      sessionID: 'opencode-session',
-      questions: [{
-        header: 'Strategy',
-        question: 'How should this be implemented?',
-        multiple: false,
-        custom: true,
-        options: [
-          { label: 'Minimal', description: 'Make the smallest change.' },
-          { label: 'Complete', description: 'Cover the full workflow.' },
-        ],
-      }],
+assert.deepEqual(
+  copilotElicitation?.questions?.[0]?.options.map((option) => option.value),
+  ['local', 'remote'],
+)
+const openCodeQuestion = extractPendingPermissions(
+  [
+    {
+      type: 'opencode_event',
+      event: {
+        type: 'question.asked',
+        properties: {
+          id: 'opencode-question-1',
+          sessionID: 'opencode-session',
+          questions: [
+            {
+              header: 'Strategy',
+              question: 'How should this be implemented?',
+              multiple: false,
+              custom: true,
+              options: [
+                { label: 'Minimal', description: 'Make the smallest change.' },
+                { label: 'Complete', description: 'Cover the full workflow.' },
+              ],
+            },
+          ],
+        },
+      },
     },
-  },
-}], { sessionId: 'fallback', provider: 'opencode' })[0]
+  ],
+  { sessionId: 'fallback', provider: 'opencode' },
+)[0]
 assert.equal(openCodeQuestion?.id, 'opencode-question-1')
 assert.equal(openCodeQuestion?.sessionId, 'opencode-session')
 assert.equal(openCodeQuestion?.questions?.[0]?.id, '0')
 assert.equal(openCodeQuestion?.questions?.[0]?.allowFreeform, true)
-assert.deepEqual(openCodeQuestion?.questions?.[0]?.options.map((option) => option.value), ['Minimal', 'Complete'])
-const piQuestion = extractPendingPermissions([{
-  type: 'pi_ui',
-  event: {
-    type: 'question.requested',
-    data: {
-      requestId: 'pi-ui-1',
-      sessionId: 'pi-session',
-      method: 'confirm',
-      title: 'Deploy changes?',
-      message: 'This will publish the current branch.',
+assert.deepEqual(
+  openCodeQuestion?.questions?.[0]?.options.map((option) => option.value),
+  ['Minimal', 'Complete'],
+)
+const piQuestion = extractPendingPermissions(
+  [
+    {
+      type: 'pi_ui',
+      event: {
+        type: 'question.requested',
+        data: {
+          requestId: 'pi-ui-1',
+          sessionId: 'pi-session',
+          method: 'confirm',
+          title: 'Deploy changes?',
+          message: 'This will publish the current branch.',
+        },
+      },
     },
-  },
-}], { sessionId: 'fallback', provider: 'pi' })[0]
+  ],
+  { sessionId: 'fallback', provider: 'pi' },
+)[0]
 assert.equal(piQuestion?.id, 'pi-ui-1')
 assert.equal(piQuestion?.sessionId, 'pi-session')
-assert.deepEqual(piQuestion?.questions?.[0]?.options.map((option) => option.value), ['true', 'false'])
-const reattachedPermissions = extractPendingPermissions([
-  {
-    type: 'opencode_event',
-    event: { type: 'permission.updated', properties: { id: 'oc-1', type: 'bash', title: 'Run tests' } },
-  },
-  {
-    type: 'copilot_event',
-    event: {
-      type: 'permission.requested',
-      data: { requestId: 'cp-1', permissionRequest: { kind: 'url', url: 'https://example.test' } },
+assert.deepEqual(
+  piQuestion?.questions?.[0]?.options.map((option) => option.value),
+  ['true', 'false'],
+)
+const reattachedPermissions = extractPendingPermissions(
+  [
+    {
+      type: 'opencode_event',
+      event: { type: 'permission.updated', properties: { id: 'oc-1', type: 'bash', title: 'Run tests' } },
     },
-  },
-], { sessionId: 'reattached-session', provider: 'opencode' })
-assert.deepEqual(reattachedPermissions.map((permission) => permission.id), ['oc-1', 'cp-1'])
-assert.deepEqual(reattachedPermissions.map((permission) => permission.sessionId), ['reattached-session', 'reattached-session'])
-assert.deepEqual(reattachedPermissions.map((permission) => permission.provider), ['opencode', 'copilot'])
+    {
+      type: 'copilot_event',
+      event: {
+        type: 'permission.requested',
+        data: { requestId: 'cp-1', permissionRequest: { kind: 'url', url: 'https://example.test' } },
+      },
+    },
+  ],
+  { sessionId: 'reattached-session', provider: 'opencode' },
+)
+assert.deepEqual(
+  reattachedPermissions.map((permission) => permission.id),
+  ['oc-1', 'cp-1'],
+)
+assert.deepEqual(
+  reattachedPermissions.map((permission) => permission.sessionId),
+  ['reattached-session', 'reattached-session'],
+)
+assert.deepEqual(
+  reattachedPermissions.map((permission) => permission.provider),
+  ['opencode', 'copilot'],
+)
 assert.equal(resolveLocalComposerAttachmentPath('src/index.ts', '/workspace/project'), '/workspace/project/src/index.ts')
 assert.equal(resolveLocalComposerAttachmentPath('/absolute/index.ts', '/workspace/project'), '/absolute/index.ts')
 const restoredComposer = restoreComposerDraftPayload(
@@ -256,7 +310,10 @@ const restoredComposer = restoreComposerDraftPayload(
   },
 )
 assert.equal(restoredComposer.text, 'Failed prompt\n\nQueued follow-up\n\nNewest draft')
-assert.deepEqual(restoredComposer.attachments.map((attachment) => attachment.id), ['failed', 'queued', 'new'])
+assert.deepEqual(
+  restoredComposer.attachments.map((attachment) => attachment.id),
+  ['failed', 'queued', 'new'],
+)
 const sessionOwnedQueue = [
   { id: 'a-1', targetKey: 'claude:a', text: 'first' },
   { id: 'b-1', targetKey: 'codex:b', text: 'other session' },
@@ -331,7 +388,10 @@ const expectedNative: Partial<Record<AgentProvider, SendAttachment['type'][]>> =
 
 for (const provider of providers) {
   const plan = planComposerAttachments(provider, attachmentMatrix)
-  assert.deepEqual(plan.native.map((attachment) => attachment.type), expectedNative[provider])
+  assert.deepEqual(
+    plan.native.map((attachment) => attachment.type),
+    expectedNative[provider],
+  )
   // A raw blob carries no path and no text, so a text-only backend has nothing
   // truthful to degrade it to — it must surface as unsupported (the composer
   // then refuses the send) rather than silently shipping a "[blob: x.png]"
@@ -370,13 +430,20 @@ assert.deepEqual(
   ['claude', 'copilot', 'pi', 'lmstudio'],
 )
 
-const native = buildCodexComposerInput('Inspect these.', [
-  { type: 'file', path: 'lib/types.ts', displayName: 'types.ts' },
-  { type: 'image', path: 'https://example.test/screenshot.png' },
-], '/workspace/project')
+const native = buildCodexComposerInput(
+  'Inspect these.',
+  [
+    { type: 'file', path: 'lib/types.ts', displayName: 'types.ts' },
+    { type: 'image', path: 'https://example.test/screenshot.png' },
+  ],
+  '/workspace/project',
+)
 assert.equal(native[0]?.type, 'text')
 assert.equal(native[0]?.type === 'text' ? native[0].text : '', 'Inspect these.')
-assert.deepEqual(native.slice(1).map((input) => input.type), ['mention', 'image'])
+assert.deepEqual(
+  native.slice(1).map((input) => input.type),
+  ['mention', 'image'],
+)
 assert.equal(native[1]?.type === 'mention' ? native[1].path : '', '/workspace/project/lib/types.ts')
 
 const portable = buildCodexComposerInput('Fix the selected behavior.', [
@@ -408,9 +475,7 @@ assert.match(portableText, /\[agent: reviewer\]\n@reviewer/)
 assert.match(portableText, /\[extension_context: Issue context\]\n\{"issue":42,"state":"open"\}/)
 
 assert.throws(
-  () => buildCodexComposerInput('Read this.', [
-    { type: 'blob', displayName: 'opaque.bin', mimeType: 'application/octet-stream', data: 'AA==' },
-  ]),
+  () => buildCodexComposerInput('Read this.', [{ type: 'blob', displayName: 'opaque.bin', mimeType: 'application/octet-stream', data: 'AA==' }]),
   /cannot represent blob attachment "opaque\.bin"/,
 )
 
@@ -439,13 +504,19 @@ let steeredMessages = 0
 setRunningSession(lifecycleSessionId, {
   provider: 'codex',
   requestId: 'turn-old',
-  interrupt: async () => { oldInterrupts += 1 },
+  interrupt: async () => {
+    oldInterrupts += 1
+  },
 })
 setRunningSession(lifecycleSessionId, {
   provider: 'codex',
   requestId: 'turn-new',
-  interrupt: async () => { newInterrupts += 1 },
-  steer: async () => { steeredMessages += 1 },
+  interrupt: async () => {
+    newInterrupts += 1
+  },
+  steer: async () => {
+    steeredMessages += 1
+  },
 })
 assert.equal(clearRunningSession(lifecycleSessionId, 'turn-old'), false)
 assert.deepEqual(getRunningSessionInfo(lifecycleSessionId), {
@@ -466,31 +537,29 @@ const idempotentResults = await Promise.all([
   steerRunningSessionIdempotent(lifecycleSessionId, 'exactly once', 'turn-new', 'steer-request-1'),
   steerRunningSessionIdempotent(lifecycleSessionId, 'exactly once', 'turn-new', 'steer-request-1'),
 ])
-assert.equal(idempotentResults.every((result) => result.delivered), true)
-assert.equal(steeredMessages, 2, 'concurrent retries with one steer request id must invoke the provider once')
-await assert.rejects(
-  steerRunningSessionIdempotent(lifecycleSessionId, 'different payload', 'turn-new', 'steer-request-1'),
-  /different payload/,
+assert.equal(
+  idempotentResults.every((result) => result.delivered),
+  true,
 )
+assert.equal(steeredMessages, 2, 'concurrent retries with one steer request id must invoke the provider once')
+await assert.rejects(steerRunningSessionIdempotent(lifecycleSessionId, 'different payload', 'turn-new', 'steer-request-1'), /different payload/)
 
 let ambiguousTransportAttempts = 0
 const ambiguousTransportRequestIds = new Set<string>()
-const retryResult = await deliverComposerSteer(async (payload) => {
-  ambiguousTransportAttempts += 1
-  ambiguousTransportRequestIds.add(payload.steerRequestId)
-  const result = await steerRunningSessionIdempotent(
-    lifecycleSessionId,
-    payload.message,
-    payload.turnRequestId,
-    payload.steerRequestId,
-  )
-  if (ambiguousTransportAttempts === 1) throw new Error('response connection lost after delivery')
-  return result
-}, {
-  message: 'retry safely',
-  provider: 'codex',
-  turnRequestId: 'turn-new',
-})
+const retryResult = await deliverComposerSteer(
+  async (payload) => {
+    ambiguousTransportAttempts += 1
+    ambiguousTransportRequestIds.add(payload.steerRequestId)
+    const result = await steerRunningSessionIdempotent(lifecycleSessionId, payload.message, payload.turnRequestId, payload.steerRequestId)
+    if (ambiguousTransportAttempts === 1) throw new Error('response connection lost after delivery')
+    return result
+  },
+  {
+    message: 'retry safely',
+    provider: 'codex',
+    turnRequestId: 'turn-new',
+  },
+)
 assert.equal(retryResult.delivered, true)
 assert.equal(ambiguousTransportAttempts, 2)
 assert.equal(ambiguousTransportRequestIds.size, 1, 'transport retry must reuse one request id')
@@ -506,7 +575,10 @@ const actionResults = await Promise.all([
   runViewSessionAction({ sessionId: lifecycleSessionId, body: actionPayload, provider: 'codex' }),
   runViewSessionAction({ sessionId: lifecycleSessionId, body: actionPayload, provider: 'codex' }),
 ])
-assert.equal(actionResults.every((result) => result.delivered === true), true)
+assert.equal(
+  actionResults.every((result) => result.delivered === true),
+  true,
+)
 assert.equal(steeredMessages, 4, 'action-layer retries must share the runtime steer receipt')
 await assert.rejects(
   runViewSessionAction({
@@ -518,14 +590,17 @@ await assert.rejects(
 )
 
 let definiteRejectionAttempts = 0
-const definiteRejection = await deliverComposerSteer(async () => {
-  definiteRejectionAttempts += 1
-  return { delivered: false }
-}, {
-  message: 'queue this instead',
-  provider: 'codex',
-  turnRequestId: 'turn-new',
-})
+const definiteRejection = await deliverComposerSteer(
+  async () => {
+    definiteRejectionAttempts += 1
+    return { delivered: false }
+  },
+  {
+    message: 'queue this instead',
+    provider: 'codex',
+    turnRequestId: 'turn-new',
+  },
+)
 assert.equal(definiteRejection.delivered, false)
 assert.equal(definiteRejectionAttempts, 1, 'a definite not-delivered result must fall back without retrying')
 await interruptRunningSession(lifecycleSessionId, 'turn-new')
@@ -536,7 +611,9 @@ assert.equal(getRunningSessionInfo(lifecycleSessionId).running, false)
 let uncorrelatedInterrupts = 0
 setRunningSession(lifecycleSessionId, {
   provider: 'pi',
-  interrupt: async () => { uncorrelatedInterrupts += 1 },
+  interrupt: async () => {
+    uncorrelatedInterrupts += 1
+  },
 })
 await interruptRunningSession(lifecycleSessionId, 'turn-targeted')
 assert.equal(uncorrelatedInterrupts, 0)
@@ -549,14 +626,18 @@ await interruptRunningSession(lifecycleSessionId, 'turn-future')
 setRunningSession(lifecycleSessionId, {
   provider: 'opencode',
   requestId: 'turn-unrelated',
-  interrupt: async () => { pendingInterrupts += 100 },
+  interrupt: async () => {
+    pendingInterrupts += 100
+  },
 })
 await new Promise((resolve) => setTimeout(resolve, 0))
 assert.equal(pendingInterrupts, 0)
 setRunningSession(lifecycleSessionId, {
   provider: 'opencode',
   requestId: 'turn-future',
-  interrupt: async () => { pendingInterrupts += 1 },
+  interrupt: async () => {
+    pendingInterrupts += 1
+  },
 })
 await new Promise((resolve) => setTimeout(resolve, 0))
 assert.equal(pendingInterrupts, 1)
@@ -572,7 +653,7 @@ setRunningSession(lifecycleSessionId, {
   steer: async () => {},
 })
 const reloadedRuntimeUrl = new URL(`../lib/sessionRuntime.ts?composer-reload=${Date.now()}`, import.meta.url).href
-const reloadedRuntime = await import(reloadedRuntimeUrl) as typeof import('../lib/sessionRuntime')
+const reloadedRuntime = (await import(reloadedRuntimeUrl)) as typeof import('../lib/sessionRuntime')
 assert.deepEqual(reloadedRuntime.getRunningSessionInfo(lifecycleSessionId), {
   running: true,
   provider: 'claude',
@@ -588,11 +669,11 @@ assert.equal(getRunningSessionInfo(lifecycleSessionId).running, false)
 // index (which would force an all-session disk scan on the next send).
 const codexClient = getCodexClient()
 const reloadedCodexUrl = new URL(`../lib/codexClient.ts?composer-reload=${Date.now()}`, import.meta.url).href
-const reloadedCodex = await import(reloadedCodexUrl) as typeof import('../lib/codexClient')
+const reloadedCodex = (await import(reloadedCodexUrl)) as typeof import('../lib/codexClient')
 assert.equal(reloadedCodex.getCodexClient(), codexClient)
 globalThis.__brumbyPiSessionPathCache?.set('composer-reload-path', '/tmp/composer-reload-path.jsonl')
 const reloadedPiUrl = new URL(`../lib/piClient.ts?composer-reload=${Date.now()}`, import.meta.url).href
-const reloadedPi = await import(reloadedPiUrl) as typeof import('../lib/piClient')
+const reloadedPi = (await import(reloadedPiUrl)) as typeof import('../lib/piClient')
 assert.equal(piSessionPathCacheSize(), 1)
 assert.equal(reloadedPi.piSessionPathCacheSize(), 1)
 
@@ -604,8 +685,14 @@ const slashEntries = [
   { command: '/agent-context', description: '' },
   { command: '/context', description: '' },
 ]
-assert.deepEqual(filterSlashCommands(slashEntries, 'co').map((entry) => entry.command), ['/cost', '/context', '/agent-context', '/find-skills'])
-assert.deepEqual(filterSlashCommands(slashEntries, 'context --verbose').map((entry) => entry.command), ['/context', '/agent-context'],
-  'arguments after the command do not stop it matching')
+assert.deepEqual(
+  filterSlashCommands(slashEntries, 'co').map((entry) => entry.command),
+  ['/cost', '/context', '/agent-context', '/find-skills'],
+)
+assert.deepEqual(
+  filterSlashCommands(slashEntries, 'context --verbose').map((entry) => entry.command),
+  ['/context', '/agent-context'],
+  'arguments after the command do not stop it matching',
+)
 
 console.log('cross-provider composer attachment and lifecycle conformance passed')

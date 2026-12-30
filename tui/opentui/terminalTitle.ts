@@ -36,14 +36,9 @@ export function writeTerminalTitle(renderer: CliRenderer, title: string): boolea
  * Keeps the terminal title current. It writes past the scene and never
  * touches React state: a tick that re-rendered the root would repaint the whole app.
  */
-export function useTerminalTitle(
-  renderer: CliRenderer,
-  title: string,
-  busy: boolean,
-  mode: ViewActivityMarker,
-): void {
+export function useTerminalTitle(renderer: CliRenderer, title: string, busy: boolean, mode: ViewActivityMarker): void {
   useEffect(() => {
-    const frame = (beat: number) => busy ? `${titleMarker(mode, beat)} ${title}` : title
+    const frame = (beat: number) => (busy ? `${titleMarker(mode, beat)} ${title}` : title)
     const still = !busy || mode === 'static'
     let beat = 0
     if (writeTerminalTitle(renderer, frame(0)) && still) return

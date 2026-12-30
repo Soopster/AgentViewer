@@ -30,16 +30,10 @@ const CANDIDATE_FACTOR = 4
 
 type Candidate = { entry: ComposerMentionFileEntry; tier: number; order: number }
 
-function rank(
-  candidates: Candidate[],
-  limit: number,
-  scoreOf: (entry: ComposerMentionFileEntry) => number,
-): ComposerMentionFileEntry[] {
+function rank(candidates: Candidate[], limit: number, scoreOf: (entry: ComposerMentionFileEntry) => number): ComposerMentionFileEntry[] {
   return candidates
     .map((candidate) => ({ ...candidate, score: scoreOf(candidate.entry) }))
-    .sort((left, right) => left.tier - right.tier
-      || right.score - left.score
-      || left.order - right.order)
+    .sort((left, right) => left.tier - right.tier || right.score - left.score || left.order - right.order)
     .slice(0, limit)
     .map((candidate) => candidate.entry)
 }
@@ -63,7 +57,10 @@ function filterEntries(
       let finite = true
       for (const entry of entries) {
         const score = scoreOf(entry)
-        if (!Number.isFinite(score)) { finite = false; break }
+        if (!Number.isFinite(score)) {
+          finite = false
+          break
+        }
         if (best.length === limit && score <= best[best.length - 1]!.score) continue
         let low = 0
         let high = best.length
@@ -92,11 +89,16 @@ function filterEntries(
     if (candidates.length >= pool) break
     const lower = entry.path.toLowerCase()
     const base = entry.basename.toLowerCase()
-    const tier = base === query ? TIER_EXACT
-      : base.startsWith(query) ? TIER_BASENAME_PREFIX
-      : base.includes(query) ? TIER_BASENAME_SUBSTRING
-      : lower.includes(query) ? TIER_PATH_SUBSTRING
-      : null
+    const tier =
+      base === query
+        ? TIER_EXACT
+        : base.startsWith(query)
+          ? TIER_BASENAME_PREFIX
+          : base.includes(query)
+            ? TIER_BASENAME_SUBSTRING
+            : lower.includes(query)
+              ? TIER_PATH_SUBSTRING
+              : null
     if (tier === null) continue
     candidates.push({ entry, tier, order: candidates.length })
     seen.add(entry)
@@ -127,8 +129,6 @@ export function filterComposerMentionEntries(
   // Without a query or history every entry ties; preserve file-walk order
   // directly instead of allocating and sorting the entire project.
   if (!query && !frecency) return entries.slice(0, limit)
-  const scoreOf = frecency
-    ? (entry: ComposerMentionFileEntry) => frecency[frecencyPrefix ? `${frecencyPrefix}/${entry.path}` : entry.path] ?? 0
-    : () => 0
+  const scoreOf = frecency ? (entry: ComposerMentionFileEntry) => frecency[frecencyPrefix ? `${frecencyPrefix}/${entry.path}` : entry.path] ?? 0 : () => 0
   return filterEntries(entries, query, limit, scoreOf)
 }

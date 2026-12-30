@@ -11,10 +11,18 @@ export const manifest = {
   group: 'Interface',
   renderers: ['tui'],
   stateVersion: 1,
-  surfaces: [{
-    id: 'theme-picker', title: '◐ Theme', pin: null, single: true, windowLabel: 'Theme picker',
-    // Its search field and arrows are the menu's own, ahead of every global shortcut.
-    keys: 'capture', placements: ['overlay'], services: ['themes'],
-  }],
+  surfaces: [
+    {
+      id: 'theme-picker',
+      title: '◐ Theme',
+      pin: null,
+      single: true,
+      windowLabel: 'Theme picker',
+      // Its search field and arrows are the menu's own, ahead of every global shortcut.
+      keys: 'capture',
+      placements: ['overlay'],
+      services: ['themes'],
+    },
+  ],
   commands: [],
 } as const satisfies PluginManifest

@@ -3,7 +3,7 @@ import { fetchPullRequestWorkspace, mutatePullRequest, type PullRequestMutation 
 
 export async function POST(request: NextRequest) {
   try {
-    const body = await request.json() as { cwd?: string; number?: number; mutation?: PullRequestMutation }
+    const body = (await request.json()) as { cwd?: string; number?: number; mutation?: PullRequestMutation }
     if (!body.cwd || typeof body.cwd !== 'string') return NextResponse.json({ error: 'Invalid working directory.' }, { status: 400 })
     if (body.mutation) {
       if (body.mutation.number < 1) return NextResponse.json({ error: 'Invalid PR mutation.' }, { status: 400 })

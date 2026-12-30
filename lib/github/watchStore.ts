@@ -35,7 +35,9 @@ export function readPrWatches(): PrWatch[] {
   try {
     const parsed = JSON.parse(readFileSync(prWatchFile(), 'utf8')) as { version?: number; watches?: PrWatch[] }
     return parsed.version === 1 && Array.isArray(parsed.watches) ? parsed.watches : []
-  } catch { return [] }
+  } catch {
+    return []
+  }
 }
 
 export function updatePrWatches(mutate: (watches: PrWatch[]) => PrWatch[]): PrWatch[] {
@@ -52,16 +54,28 @@ export function updatePrWatches(mutate: (watches: PrWatch[]) => PrWatch[]): PrWa
 export const prWatchKey = (target: PrWatchTarget) => sessionInboxKey(target.provider, target.sessionId, target.providerInstanceId)
 
 export function findPrWatch(target: PrWatchTarget): PrWatch | null {
-  return readPrWatches().find(watch => watch.key === prWatchKey(target)) ?? null
+  return readPrWatches().find((watch) => watch.key === prWatchKey(target)) ?? null
 }
 
 export function startPrWatch(target: PrWatchTarget, pr: LinkedPullRequest, cwd: string): PrWatch {
-  const watch: PrWatch = { key: prWatchKey(target), provider: target.provider, sessionId: target.sessionId, providerInstanceId: target.providerInstanceId, pr, cwd, startedAt: Date.now(), pending: [], wakes: 0, commentWakes: 0, failedReads: 0 }
-  updatePrWatches(watches => [...watches.filter(entry => entry.key !== watch.key), watch])
+  const watch: PrWatch = {
+    key: prWatchKey(target),
+    provider: target.provider,
+    sessionId: target.sessionId,
+    providerInstanceId: target.providerInstanceId,
+    pr,
+    cwd,
+    startedAt: Date.now(),
+    pending: [],
+    wakes: 0,
+    commentWakes: 0,
+    failedReads: 0,
+  }
+  updatePrWatches((watches) => [...watches.filter((entry) => entry.key !== watch.key), watch])
   return watch
 }
 
 export function stopPrWatch(target: PrWatchTarget): void {
   const key = prWatchKey(target)
-  updatePrWatches(watches => watches.filter(watch => watch.key !== key))
+  updatePrWatches((watches) => watches.filter((watch) => watch.key !== key))
 }

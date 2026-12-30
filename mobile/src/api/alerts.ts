@@ -9,8 +9,8 @@ export function newAlerts(before: Running | null, now: Running, wanted: 'off' | 
   if (!before || wanted === 'off') return []
   const alerts: Alert[] = []
   for (const [key, asks] of now) {
-    const known = new Set(before.get(key)?.map(ask => ask.id))
-    if (asks.some(ask => !known.has(ask.id))) alerts.push({ key, kind: 'needs' })
+    const known = new Set(before.get(key)?.map((ask) => ask.id))
+    if (asks.some((ask) => !known.has(ask.id))) alerts.push({ key, kind: 'needs' })
   }
   if (wanted === 'all') for (const key of before.keys()) if (!now.has(key)) alerts.push({ key, kind: 'finished' })
   return alerts
@@ -30,5 +30,7 @@ export function readAlertId(id: string): { machine: string; key: string } | null
   try {
     const [machine, key] = JSON.parse(id) as unknown[]
     return typeof machine === 'string' && typeof key === 'string' ? { machine, key } : null
-  } catch { return null }
+  } catch {
+    return null
+  }
 }

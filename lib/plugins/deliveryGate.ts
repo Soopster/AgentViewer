@@ -22,11 +22,17 @@ let gate: DeliveryGate | null = null
 
 export function setDeliveryGate(next: DeliveryGate): () => void {
   gate = next
-  return () => { if (gate === next) gate = null }
+  return () => {
+    if (gate === next) gate = null
+  }
 }
 
 /** Ask before delivering. An urgent item is never offered to the gate at all. */
 export function holdDelivery(item: DeliveryItem): boolean {
   if (item.urgent || !gate) return false
-  try { return gate(item) } catch { return false }
+  try {
+    return gate(item)
+  } catch {
+    return false
+  }
 }

@@ -3,7 +3,14 @@ import { countLinesUpTo } from '../../lib/boundedLineCount'
 import { extractClaudeReadFileSummary } from '../../lib/claudeSdkFeatures'
 import type { ThreadedBlock } from '../../lib/threading'
 import type { ContentBlock, ToolResultBlock } from '../../lib/types'
-import { ESTIMATED_CHARS_PER_LINE, ESTIMATED_TIMELINE_ROW_HEIGHT, TIMELINE_CALIBRATION_MIN_SAMPLES, TIMELINE_CALIBRATION_BUCKET_CONFIDENCE, TIMELINE_CALIBRATION_MIN_RATIO, TIMELINE_CALIBRATION_MAX_RATIO } from './constants'
+import {
+  ESTIMATED_CHARS_PER_LINE,
+  ESTIMATED_TIMELINE_ROW_HEIGHT,
+  TIMELINE_CALIBRATION_MIN_SAMPLES,
+  TIMELINE_CALIBRATION_BUCKET_CONFIDENCE,
+  TIMELINE_CALIBRATION_MIN_RATIO,
+  TIMELINE_CALIBRATION_MAX_RATIO,
+} from './constants'
 import type { TimelineRow, TimelineEstimateBucket, TimelineEstimateCalibration } from './types'
 import type { WebViewMode, MessageDensity } from '../MessageItem'
 
@@ -22,7 +29,7 @@ function estimateWrappedLines(text: string, charsPerLine = ESTIMATED_CHARS_PER_L
 }
 function estimateTextSectionHeight(
   text: string,
-  { lineHeight = 24, padding = 26, min = 56, max }: { lineHeight?: number; padding?: number; min?: number; max?: number}  = {}
+  { lineHeight = 24, padding = 26, min = 56, max }: { lineHeight?: number; padding?: number; min?: number; max?: number } = {},
 ): number {
   const estimated = padding + estimateWrappedLines(text) * lineHeight
   const bounded = max != null ? Math.min(estimated, max) : estimated
@@ -80,7 +87,7 @@ function toolResultContentToText(content: ToolResultBlock['content']): string {
         if (typeof record.text === 'string') return record.text
         const file = record.file
         if (file && typeof file === 'object' && typeof (file as Record<string, unknown>).content === 'string') {
-          return (file as { content: string} ).content
+          return (file as { content: string }).content
         }
         return JSON.stringify(block)
       })
@@ -90,9 +97,9 @@ function toolResultContentToText(content: ToolResultBlock['content']): string {
   return JSON.stringify(content, null, 2)
 }
 function toolResultHasImage(content: ToolResultBlock['content']): boolean {
-  return Array.isArray(content) && content.some((block) => !!block && typeof block === 'object' && (block as { type?: unknown} ).type === 'image')
+  return Array.isArray(content) && content.some((block) => !!block && typeof block === 'object' && (block as { type?: unknown }).type === 'image')
 }
-function estimateLimitedPreHeight(text: string, limit: number): { lineHeight: number; hidden: boolean}  {
+function estimateLimitedPreHeight(text: string, limit: number): { lineHeight: number; hidden: boolean } {
   const lineCount = countLinesUpTo(text, limit + 1)
   const visibleLines = Math.min(lineCount, limit)
   return {
@@ -139,28 +146,31 @@ function estimateSimpleToolHeaderHeight(toolName: string, input: Record<string, 
   }
   return 38
 }
-function estimateToolThreadHeight(block: Extract<ThreadedBlock, { type: 'tool_thread'} >): number {
+function estimateToolThreadHeight(block: Extract<ThreadedBlock, { type: 'tool_thread' }>): number {
   const { toolUse, result } = block
   const input = toolUse.input as Record<string, unknown>
-  const diffHeight = (result?.fileChanges?.files ?? []).reduce((total, file) =>
-    total + 34 + estimateTextSectionHeight(file.diff, { lineHeight: 17, padding: 20, min: 60, max: 420 }), 0)
+  const diffHeight = (result?.fileChanges?.files ?? []).reduce(
+    (total, file) => total + 34 + estimateTextSectionHeight(file.diff, { lineHeight: 17, padding: 20, min: 60, max: 420 }),
+    0,
+  )
 
   if (toolUse.name === 'FileChange') {
     const changes = Array.isArray(input.changes) ? input.changes : []
-    const bodyHeight = changes.length === 0
-      ? 56
-      : changes.reduce((total, change) => {
-        const record = change && typeof change === 'object' ? change as Record<string, unknown> : {}
-        const diff = typeof record.diff === 'string' ? record.diff : ''
-        return total + 84 + estimateTextSectionHeight(diff, { lineHeight: 17, padding: 20, min: 96, max: 420 })
-      }, 0)
+    const bodyHeight =
+      changes.length === 0
+        ? 56
+        : changes.reduce((total, change) => {
+            const record = change && typeof change === 'object' ? (change as Record<string, unknown>) : {}
+            const diff = typeof record.diff === 'string' ? record.diff : ''
+            return total + 84 + estimateTextSectionHeight(diff, { lineHeight: 17, padding: 20, min: 96, max: 420 })
+          }, 0)
     return 72 + bodyHeight
   }
 
   if (toolUse.name === 'MultiEdit') {
     const edits = Array.isArray(input.edits) ? input.edits : []
     const bodyHeight = edits.reduce((total, edit) => {
-      const record = edit && typeof edit === 'object' ? edit as Record<string, unknown> : {}
+      const record = edit && typeof edit === 'object' ? (edit as Record<string, unknown>) : {}
       const oldString = typeof record.old_string === 'string' ? record.old_string : ''
       const newString = typeof record.new_string === 'string' ? record.new_string : ''
       const diffText = `${oldString}\n${newString}`.trim()
@@ -181,9 +191,7 @@ function estimateToolThreadHeight(block: Extract<ThreadedBlock, { type: 'tool_th
 
   if (toolUse.name === 'Read' || toolUse.name === 'Glob' || toolUse.name === 'Grep' || toolUse.name === 'Bash') {
     const filePath = typeof input.file_path === 'string' ? input.file_path : undefined
-    const bodyHeight = toolUse.name === 'Bash' && typeof input.description === 'string' && input.description
-      ? 24
-      : 0
+    const bodyHeight = toolUse.name === 'Bash' && typeof input.description === 'string' && input.description ? 24 : 0
     return 8 + estimateSimpleToolHeaderHeight(toolUse.name, input) + bodyHeight + diffHeight + estimateToolResultHeight(result, toolUse.name, filePath)
   }
 
@@ -222,29 +230,21 @@ function estimateThreadedBlockHeight(block: ThreadedBlock): number {
 export function timelineEstimateBucket(row: TimelineRow, viewMode: WebViewMode): TimelineEstimateBucket {
   if (viewMode === 'stream') return 'stream'
   if (row.message.role === 'system') return 'system'
-  if (row.message.blocks.some((block) => (
-    block.type === 'image' ||
-    (block.type === 'text' && hasStandaloneDataImage(block.text))
-  ))) return 'media'
+  if (row.message.blocks.some((block) => block.type === 'image' || (block.type === 'text' && hasStandaloneDataImage(block.text)))) return 'media'
   if (row.message.blocks.some((block) => block.type === 'tool_thread')) return 'tool'
   return 'text'
 }
-export function estimateTimelineRowHeight(
-  row: TimelineRow,
-  density: MessageDensity = 'balanced',
-  viewMode: WebViewMode = 'conversation'): number {
+export function estimateTimelineRowHeight(row: TimelineRow, density: MessageDensity = 'balanced', viewMode: WebViewMode = 'conversation'): number {
   const { message } = row
   if (viewMode === 'stream') {
-    const textHeight = message.blocks.reduce((total: number, block: ThreadedBlock) => (
-      block.type === 'text' ? total + estimateRenderedTextHeight(block.text) : total
-    ), 0)
+    const textHeight = message.blocks.reduce(
+      (total: number, block: ThreadedBlock) => (block.type === 'text' ? total + estimateRenderedTextHeight(block.text) : total),
+      0,
+    )
     const toolRowHeight = density === 'dense' ? 26 : density === 'comfortable' ? 36 : 30
-    const toolHeight = message.blocks.reduce((total: number, block: ThreadedBlock) => (
-      block.type === 'tool_thread' ? total + toolRowHeight : total
-    ), 0)
-    const marginBottom = message.role === 'user'
-      ? (density === 'dense' ? 8 : density === 'comfortable' ? 24 : 14)
-      : (density === 'dense' ? 1 : density === 'comfortable' ? 6 : 2)
+    const toolHeight = message.blocks.reduce((total: number, block: ThreadedBlock) => (block.type === 'tool_thread' ? total + toolRowHeight : total), 0)
+    const marginBottom =
+      message.role === 'user' ? (density === 'dense' ? 8 : density === 'comfortable' ? 24 : 14) : density === 'dense' ? 1 : density === 'comfortable' ? 6 : 2
     const landmarkHeight = (row.streamTurnHint !== undefined ? 24 : 0) + (row.streamTurnFooterHint ? 22 : 0)
     return Math.max(36, 20 + textHeight + toolHeight + marginBottom + landmarkHeight)
   }
@@ -261,7 +261,8 @@ export function calibratedTimelineRowHeight(
   row: TimelineRow,
   rawEstimate: number,
   viewMode: WebViewMode,
-  calibration: ReadonlyMap<TimelineEstimateBucket | 'all', TimelineEstimateCalibration>): number {
+  calibration: ReadonlyMap<TimelineEstimateBucket | 'all', TimelineEstimateCalibration>,
+): number {
   const global = calibration.get('all')
   if (!global || global.sampleCount < TIMELINE_CALIBRATION_MIN_SAMPLES || global.estimatedTotal <= 0) {
     return rawEstimate
@@ -269,19 +270,9 @@ export function calibratedTimelineRowHeight(
 
   const globalRatio = global.measuredTotal / global.estimatedTotal
   const bucket = calibration.get(timelineEstimateBucket(row, viewMode))
-  const bucketRatio = bucket && bucket.estimatedTotal > 0
-    ? bucket.measuredTotal / bucket.estimatedTotal
-    : globalRatio
-  const bucketConfidence = bucket
-    ? Math.min(bucket.sampleCount / TIMELINE_CALIBRATION_BUCKET_CONFIDENCE, 1)
-    : 0
-  const ratio = Math.max(
-    TIMELINE_CALIBRATION_MIN_RATIO,
-    Math.min(
-      TIMELINE_CALIBRATION_MAX_RATIO,
-      globalRatio + (bucketRatio - globalRatio) * bucketConfidence
-    )
-  )
+  const bucketRatio = bucket && bucket.estimatedTotal > 0 ? bucket.measuredTotal / bucket.estimatedTotal : globalRatio
+  const bucketConfidence = bucket ? Math.min(bucket.sampleCount / TIMELINE_CALIBRATION_BUCKET_CONFIDENCE, 1) : 0
+  const ratio = Math.max(TIMELINE_CALIBRATION_MIN_RATIO, Math.min(TIMELINE_CALIBRATION_MAX_RATIO, globalRatio + (bucketRatio - globalRatio) * bucketConfidence))
   return Math.max(48, Math.round(rawEstimate * ratio))
 }
 export function readResizeObserverHeight(entry: ResizeObserverEntry, fallbackNode: HTMLElement): number {

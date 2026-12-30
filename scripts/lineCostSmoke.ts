@@ -33,9 +33,20 @@ const { syncPersistedSessions, syncPersistedSessionMessages } = await import('..
 const now = Date.now()
 const MIN = 60_000
 let seq = 0
-const msg = (sessionId: string, type: 'user' | 'assistant', content: unknown, extra: Record<string, unknown> = {}): SessionMessage =>
-  ({ type, uuid: `${sessionId}-${seq++}`, session_id: sessionId, parent_tool_use_id: null, timestamp: new Date(now - 100 * MIN + seq * MIN).toISOString(), message: { role: type, content, ...extra } as SessionMessage['message'] })
-const edit = (file: string, oldText: string, newText: string) => ({ type: 'tool_use', id: `t${seq++}`, name: 'Edit', input: { file_path: file, old_string: oldText, new_string: newText } })
+const msg = (sessionId: string, type: 'user' | 'assistant', content: unknown, extra: Record<string, unknown> = {}): SessionMessage => ({
+  type,
+  uuid: `${sessionId}-${seq++}`,
+  session_id: sessionId,
+  parent_tool_use_id: null,
+  timestamp: new Date(now - 100 * MIN + seq * MIN).toISOString(),
+  message: { role: type, content, ...extra } as SessionMessage['message'],
+})
+const edit = (file: string, oldText: string, newText: string) => ({
+  type: 'tool_use',
+  id: `t${seq++}`,
+  name: 'Edit',
+  input: { file_path: file, old_string: oldText, new_string: newText },
+})
 const usage = (input: number, output: number) => ({ input_tokens: input, output_tokens: output })
 
 await syncPersistedSessions([
@@ -49,14 +60,22 @@ await writeFile(path.join(repo, 'lib', 'd.ts'), [D, ''].join('\n'))
 // s1, turn 1: $0.03 at Opus 4.5 prices, shared 3:1 by a 3-line edit and a 1-line edit. Turn 2 edits nothing: $0.025 unattributed.
 await syncPersistedSessionMessages('claude', 's1', [
   msg('s1', 'user', 'write the config loader'),
-  msg('s1', 'assistant', [edit(path.join(repo, 'src', 'a.ts'), 'x', A.join('\n')), edit('src/b.ts', 'y', B), edit(path.join(outside, 'x.ts'), 'z', 'const outsideTheRepo = 1')], { model: 'claude-opus-4-5', usage: usage(1000, 1000) }),
+  msg(
+    's1',
+    'assistant',
+    [edit(path.join(repo, 'src', 'a.ts'), 'x', A.join('\n')), edit('src/b.ts', 'y', B), edit(path.join(outside, 'x.ts'), 'z', 'const outsideTheRepo = 1')],
+    { model: 'claude-opus-4-5', usage: usage(1000, 1000) },
+  ),
   msg('s1', 'user', 'what does validate do?'),
   msg('s1', 'assistant', [{ type: 'text', text: 'It checks the schema.' }], { model: 'claude-opus-4-5', usage: usage(0, 1000) }),
 ])
 // s2: $0.04 at GPT-5 prices, shared 1:1 by two one-line rewrites of s1's lines.
 await syncPersistedSessionMessages('codex', 's2', [
   msg('s2', 'user', 'make normalization strict and read retries from config'),
-  msg('s2', 'assistant', [edit(path.join(repo, 'src', 'a.ts'), A[2], A3_NEW), edit(path.join(repo, 'src', 'b.ts'), B, B_NEW)], { model: 'gpt-5-codex', usage: usage(0, 4000) }),
+  msg('s2', 'assistant', [edit(path.join(repo, 'src', 'a.ts'), A[2], A3_NEW), edit(path.join(repo, 'src', 'b.ts'), B, B_NEW)], {
+    model: 'gpt-5-codex',
+    usage: usage(0, 4000),
+  }),
 ])
 // s3: no usage recorded at all (relative path from a subdirectory cwd).
 await syncPersistedSessionMessages('pi', 's3', [
@@ -76,15 +95,15 @@ const { groupFiles } = await import('../lib/lineCost/model')
 const report = await readLineCostReport(repo)
 const near = (actual: number, expected: number, what: string) => assert(Math.abs(actual - expected) < 1e-9, `${what}: ${actual} != ${expected}`)
 const file = (rel: string) => {
-  const found = report.files.find(entry => entry.path === rel)
-  assert(found, `${rel} missing from ${report.files.map(entry => entry.path).join(', ')}`)
+  const found = report.files.find((entry) => entry.path === rel)
+  assert(found, `${rel} missing from ${report.files.map((entry) => entry.path).join(', ')}`)
   return found
 }
 
 assert.equal(report.sessions, 4)
 near(file('lib/d.ts').spent, 0.025, 'a split API message counted once')
 // Outside the repository is not this repository's cost.
-assert(!report.files.some(entry => entry.path.includes('x.ts')), 'an edit outside the repository was counted')
+assert(!report.files.some((entry) => entry.path.includes('x.ts')), 'an edit outside the repository was counted')
 // a.ts: s1's 3-line share ($0.0225) of which 2 lines survive ($0.015), plus s2's line ($0.02), all surviving.
 const a = file('src/a.ts')
 near(a.spent, 0.0425, 'a.ts spent')
@@ -104,12 +123,15 @@ assert.equal(c.spent, 0)
 near(report.totals.unattributed, 0.025, 'unattributed')
 near(report.totals.spent, 0.095, 'total spent')
 assert.equal(report.totals.unpricedEdits, 1)
-assert.deepEqual(report.coverage.find(entry => entry.provider === 'pi'), { provider: 'pi', turns: 1, pricedTurns: 0 })
+assert.deepEqual(
+  report.coverage.find((entry) => entry.provider === 'pi'),
+  { provider: 'pi', turns: 1, pricedTurns: 0 },
+)
 // Directory rollup sums its files; models are named.
 const groups = groupFiles(report.files, 1)
-near(groups.find(group => group.key === 'src/')!.spent, 0.07, 'src/ rollup')
-assert.equal(groups.find(group => group.key === 'src/')!.topModel, 'gpt-5-codex')
-assert.deepEqual(report.models.map(entry => entry.model).sort(), ['claude-opus-4-5', 'gpt-5-codex'])
+near(groups.find((group) => group.key === 'src/')!.spent, 0.07, 'src/ rollup')
+assert.equal(groups.find((group) => group.key === 'src/')!.topModel, 'gpt-5-codex')
+assert.deepEqual(report.models.map((entry) => entry.model).sort(), ['claude-opus-4-5', 'gpt-5-codex'])
 // One file by path, from any directory.
 near((await readFileLineCost('src/a.ts', repo))!.surviving, 0.035, 'file lookup')
 // Cached until the file changes; a change is seen.
@@ -118,6 +140,8 @@ await writeFile(path.join(repo, 'src', 'a.ts'), [A[0], A3_NEW, ''].join('\n'))
 near(file.call(null, 'src/a.ts').surviving, 0.035, 'old report object is unchanged')
 const after = await readLineCostReport(repo)
 assert.notEqual(after, report, 'a changed file was served from cache')
-near(after.files.find(entry => entry.path === 'src/a.ts')!.surviving, 0.0275, 'surviving after a line was deleted')
+near(after.files.find((entry) => entry.path === 'src/a.ts')!.surviving, 0.0275, 'surviving after a line was deleted')
 
-console.log('Cost of code: turns split at prompts, shared by line weight; rewrites discarded, no-edit turns unattributed, unknown usage unpriced, outside files excluded, cache follows the disk.')
+console.log(
+  'Cost of code: turns split at prompts, shared by line weight; rewrites discarded, no-edit turns unattributed, unknown usage unpriced, outside files excluded, cache follows the disk.',
+)

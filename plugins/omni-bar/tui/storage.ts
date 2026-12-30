@@ -6,8 +6,14 @@ const file = () => path.join(process.cwd(), '.brumby-data', 'omni-bar.json')
 
 /** The TUI's layout lives beside the other local state; written temp-and-rename so a torn write never reads as a layout. */
 export const omniLayoutStore = createLayoutStore({
-  read: () => { try { return JSON.parse(readFileSync(file(), 'utf8')) } catch { return null } },
-  write: layout => {
+  read: () => {
+    try {
+      return JSON.parse(readFileSync(file(), 'utf8'))
+    } catch {
+      return null
+    }
+  },
+  write: (layout) => {
     const target = file()
     mkdirSync(path.dirname(target), { recursive: true })
     const temp = `${target}.${process.pid}.tmp`

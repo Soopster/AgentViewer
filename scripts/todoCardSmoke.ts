@@ -39,14 +39,22 @@ const threaded = buildThreadedMessages(messages(TODOS))
 const expanded = formatMessageExpanded(threaded, 'todo-call').map((entry) => entry.text)
 
 // Every todo appears, with the status glyph the web card uses.
-assert.ok(expanded.some((text) => text.includes('✓ Read the failing test')), `completed todo missing:\n${expanded.join('\n')}`)
-assert.ok(expanded.some((text) => text.includes('◐ Fix the off-by-one in the parser')), `active todo missing:\n${expanded.join('\n')}`)
-assert.ok(expanded.some((text) => text.includes('○ Run the suite')), `pending todo missing:\n${expanded.join('\n')}`)
+assert.ok(
+  expanded.some((text) => text.includes('✓ Read the failing test')),
+  `completed todo missing:\n${expanded.join('\n')}`,
+)
+assert.ok(
+  expanded.some((text) => text.includes('◐ Fix the off-by-one in the parser')),
+  `active todo missing:\n${expanded.join('\n')}`,
+)
+assert.ok(
+  expanded.some((text) => text.includes('○ Run the suite')),
+  `pending todo missing:\n${expanded.join('\n')}`,
+)
 
 // Completed items read as done, active as foreground, pending as secondary —
 // the tone carries the status once the glyph scrolls past.
-const toneOf = (needle: string) =>
-  formatMessageExpanded(threaded, 'todo-call').find((entry) => entry.text.includes(needle))?.tone
+const toneOf = (needle: string) => formatMessageExpanded(threaded, 'todo-call').find((entry) => entry.text.includes(needle))?.tone
 assert.equal(toneOf('Read the failing test'), 'dim')
 assert.equal(toneOf('Fix the off-by-one'), 'default')
 assert.equal(toneOf('Run the suite'), 'muted')
@@ -55,19 +63,27 @@ assert.equal(toneOf('Run the suite'), 'muted')
 // the todo actually in flight rather than only tallying statuses.
 const cards = formatTranscriptCards(threaded)
 const preview = cards.flatMap((card) => card.lines.map((entry) => entry.text))
-assert.ok(preview.some((text) => text.includes('tool TodoWrite: 3 todos')), `preview header missing:\n${preview.join('\n')}`)
+assert.ok(
+  preview.some((text) => text.includes('tool TodoWrite: 3 todos')),
+  `preview header missing:\n${preview.join('\n')}`,
+)
 assert.ok(
   preview.some((text) => text.includes('◐ Fixing the off-by-one in the parser') && text.includes('1 done')),
   `preview did not name the in-flight todo:\n${preview.join('\n')}`,
 )
 
 // With nothing in progress the preview falls back to the tally.
-const doneOnly = buildThreadedMessages(messages([
-  { content: 'Read the failing test', status: 'completed' },
-  { content: 'Run the suite', status: 'pending' },
-]))
+const doneOnly = buildThreadedMessages(
+  messages([
+    { content: 'Read the failing test', status: 'completed' },
+    { content: 'Run the suite', status: 'pending' },
+  ]),
+)
 const donePreview = formatTranscriptCards(doneOnly).flatMap((card) => card.lines.map((entry) => entry.text))
-assert.ok(donePreview.some((text) => text.trim() === '1 done · 1 pending'), `tally fallback missing:\n${donePreview.join('\n')}`)
+assert.ok(
+  donePreview.some((text) => text.trim() === '1 done · 1 pending'),
+  `tally fallback missing:\n${donePreview.join('\n')}`,
+)
 
 // Malformed todos must not crash the transcript or render "undefined".
 const malformed = buildThreadedMessages(messages([null, 'nope', { status: 'in_progress' }]))
@@ -77,6 +93,9 @@ const malformedLines = [
 ]
 assert.ok(malformedLines.length > 0)
 assert.ok(!malformedLines.some((text) => /undefined|null|\[object/.test(text)), `malformed todos leaked:\n${malformedLines.join('\n')}`)
-assert.ok(malformedLines.some((text) => text.includes('(untitled todo)')), `untitled placeholder missing:\n${malformedLines.join('\n')}`)
+assert.ok(
+  malformedLines.some((text) => text.includes('(untitled todo)')),
+  `untitled placeholder missing:\n${malformedLines.join('\n')}`,
+)
 
 console.log('TodoWrite transcript card smoke passed')

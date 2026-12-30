@@ -17,7 +17,9 @@ function GitHubSurface({ services, theme, width, height, placement, registerKeys
       height={height}
       onClose={close}
       onNotice={services.notices?.show ?? NO_NOTICES}
-      onAskAgent={(prompt) => { composer?.insertText?.(prompt, 'GitHub context added to composer') }}
+      onAskAgent={(prompt) => {
+        composer?.insertText?.(prompt, 'GitHub context added to composer')
+      }}
       onKeyHandlerReady={registerKeys}
     />
   )

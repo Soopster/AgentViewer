@@ -19,8 +19,7 @@ export function layoutDiffText(text: string, columns: number, tabWidth: number, 
   tabWidth = Math.max(1, tabWidth)
   // Unstyled printable ASCII has one cell per code unit. Slice whole rows
   // instead of growing the same span one character at a time.
-  if (!spans && Number.isSafeInteger(columns) && Number.isSafeInteger(offset) && offset >= 0
-    && /^[\x20-\x7e]*$/.test(text)) {
+  if (!spans && Number.isSafeInteger(columns) && Number.isSafeInteger(offset) && offset >= 0 && /^[\x20-\x7e]*$/.test(text)) {
     const rows: TuiRenderSpan[][] = []
     for (let start = wrap ? 0 : offset; start < text.length; start += columns) {
       rows.push([{ text: text.slice(start, start + columns), fg: undefined, bg: undefined }])
@@ -45,17 +44,24 @@ export function layoutDiffText(text: string, columns: number, tabWidth: number, 
     while (spans && sourceIndex >= spanEnd && spanIndex < spans.length - 1) spanEnd += spans[++spanIndex]!.text.length
     const style = spans?.[spanIndex]
     sourceIndex += glyph.length
-    const width = glyph === '\t' ? tabWidth - sourceColumn % tabWidth : glyph.length === 1 && glyph.charCodeAt(0) < 127 ? 1 : runtime.Bun.stringWidth(glyph)
+    const width = glyph === '\t' ? tabWidth - (sourceColumn % tabWidth) : glyph.length === 1 && glyph.charCodeAt(0) < 127 ? 1 : runtime.Bun.stringWidth(glyph)
     const value = glyph === '\t' ? ' '.repeat(width) : glyph
     if (wrap) {
       // Tabs are spaces and may span a wrap boundary; a grapheme never splits across rows.
       if (glyph === '\t') {
         for (let cell = 0; cell < width; cell++) {
-          if (paintedColumn >= columns) { lines.push([]); paintedColumn = 0 }
-          push(' ', style); paintedColumn++
+          if (paintedColumn >= columns) {
+            lines.push([])
+            paintedColumn = 0
+          }
+          push(' ', style)
+          paintedColumn++
         }
       } else {
-        if (paintedColumn + width > columns && paintedColumn > 0) { lines.push([]); paintedColumn = 0 }
+        if (paintedColumn + width > columns && paintedColumn > 0) {
+          lines.push([])
+          paintedColumn = 0
+        }
         push(width > columns ? '�' : value, style)
         paintedColumn += Math.min(width, columns)
       }
@@ -82,7 +88,7 @@ function asciiWidth(text: string, tabWidth: number): number {
   let width = text.length
   for (let i = text.indexOf('\t'); i >= 0; i = text.indexOf('\t', i + 1)) {
     const column = i + (width - text.length)
-    width += tabWidth - column % tabWidth - 1
+    width += tabWidth - (column % tabWidth) - 1
   }
   return width
 }
@@ -90,17 +96,22 @@ function asciiWidth(text: string, tabWidth: number): number {
 export function diffTextWidth(text: string, tabWidth: number): number {
   if (ascii.test(text)) return asciiWidth(text, tabWidth)
   let width = 0
-  for (const glyph of graphemes(text)) width += glyph === '\t' ? tabWidth - width % tabWidth : glyph.length === 1 && glyph.charCodeAt(0) < 127 ? 1 : runtime.Bun.stringWidth(glyph)
+  for (const glyph of graphemes(text))
+    width += glyph === '\t' ? tabWidth - (width % tabWidth) : glyph.length === 1 && glyph.charCodeAt(0) < 127 ? 1 : runtime.Bun.stringWidth(glyph)
   return width
 }
 
 export type DiffLayoutMode = 'auto' | 'stack' | 'split'
 export function resolveDiffLayout(mode: DiffLayoutMode, width: number): 'stack' | 'split' {
-  return mode === 'auto' ? width >= 100 ? 'split' : 'stack' : mode
+  return mode === 'auto' ? (width >= 100 ? 'split' : 'stack') : mode
 }
 
 /** Whitespace-separated path terms narrow the review without changing its source. */
 export function matchesDiffFile(path: string, query: string): boolean {
   const lower = path.toLocaleLowerCase()
-  return query.trim().toLocaleLowerCase().split(/\s+/).every(term => lower.includes(term))
+  return query
+    .trim()
+    .toLocaleLowerCase()
+    .split(/\s+/)
+    .every((term) => lower.includes(term))
 }

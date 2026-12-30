@@ -61,7 +61,8 @@ export function promptIndex(cards: readonly TuiTranscriptCard[]): PromptIndex {
 
 // Last prompt at or before the given card. No prompt yet yields -1.
 export function promptAt(offsets: readonly number[], at: number): number {
-  let lo = 0, hi = offsets.length
+  let lo = 0,
+    hi = offsets.length
   while (lo < hi) {
     const mid = (lo + hi) >>> 1
     if (offsets[mid]! <= at) lo = mid + 1
@@ -77,7 +78,7 @@ export function promptAt(offsets: readonly number[], at: number): number {
 
 export function createLazyTranscriptIndexLookup(
   cards: readonly TuiTranscriptCard[],
-  stablePrefix?: { length: number; lookup: TranscriptIndexLookup }
+  stablePrefix?: { length: number; lookup: TranscriptIndexLookup },
 ): TranscriptIndexLookup {
   const prefix = !stablePrefix && projectedPrefix(cards)
   if (prefix) stablePrefix = { length: prefix.length, lookup: createLazyTranscriptIndexLookup(prefix) }

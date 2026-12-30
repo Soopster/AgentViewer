@@ -57,14 +57,7 @@ function openAgent(agent: SmokeAgent): void {
 
 function readerSession(): Session | null {
   const selectedIndex = resolveSelectedSessionIndex(selectedSessionKey, sessions, transcriptSessionKey)
-  return resolveSelectedSession(
-    selectedSessionKey,
-    selectedIndex,
-    sessions,
-    openTabSessions,
-    transcriptSessionKey,
-    (session) => Boolean(session.isPending),
-  )
+  return resolveSelectedSession(selectedSessionKey, selectedIndex, sessions, openTabSessions, transcriptSessionKey, (session) => Boolean(session.isPending))
 }
 
 function assertReaderShows(agent: { name: string; provider: Session['provider']; sessionId: string }): void {

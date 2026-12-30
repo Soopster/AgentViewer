@@ -7,17 +7,25 @@ import { SpacesController } from './spacesStore'
 const root = mkdtempSync(path.join(tmpdir(), 'spaces-background-'))
 process.chdir(root)
 const bunTestSpecifier = 'bun:test'
-const { mock } = await import(bunTestSpecifier) as { mock: { module(specifier: string, factory: () => unknown): void } }
+const { mock } = (await import(bunTestSpecifier)) as { mock: { module(specifier: string, factory: () => unknown): void } }
 const snapshot = {
   run: { id: 'run', leadAgentId: 'lead', status: 'running', requireReview: false, review: { status: 'pending' } },
-  agents: [{ id: 'lead', name: 'Lead', role: 'lead', provider: 'claude', sessionId: 'lead' }, { id: 'nova', name: 'Nova', role: 'teammate', provider: 'codex', sessionId: 'nova' }],
+  agents: [
+    { id: 'lead', name: 'Lead', role: 'lead', provider: 'claude', sessionId: 'lead' },
+    { id: 'nova', name: 'Nova', role: 'teammate', provider: 'codex', sessionId: 'nova' },
+  ],
   tasks: [{ id: 'blocked', title: 'Needs input', ownerAgentId: 'nova', status: 'blocked', updatedAt: '1' }],
-  events: [], locks: [], messages: [],
+  events: [],
+  locks: [],
+  messages: [],
 } as unknown as ProtocolRunSnapshot
 let running = false
 const reads: string[] = []
 mock.module('./threadingWorkerClient', () => ({
-  readTuiSessionsAsync: async (provider: string) => { reads.push(provider); return [] },
+  readTuiSessionsAsync: async (provider: string) => {
+    reads.push(provider)
+    return []
+  },
 }))
 mock.module('../../lib/tui/service', () => ({
   readTuiRuntimeActivity: async () => ({ running: running ? [{ provider: 'claude', sessionId: 'lead' }] : [], waiting: [], attention: [] }),
@@ -53,10 +61,10 @@ globalThis.setInterval = interval
 const advance = async (ms: number) => {
   now += ms
   poll()
-  await new Promise(resolve => setImmediate(resolve))
+  await new Promise((resolve) => setImmediate(resolve))
 }
 try {
-  await new Promise(resolve => setImmediate(resolve))
+  await new Promise((resolve) => setImmediate(resolve))
   assert.deepEqual(reads, [])
   await advance(5000)
   assert.deepEqual(reads, ['claude', 'codex'])

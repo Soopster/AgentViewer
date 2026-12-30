@@ -151,7 +151,11 @@ const TOOL_DEFINITIONS = [
     },
   },
   { name: 'getCurrentSelection', description: 'Get the current text selection in the active editor', inputSchema: { type: 'object', properties: {} } },
-  { name: 'getLatestSelection', description: 'Get the most recent text selection (even if not in active editor)', inputSchema: { type: 'object', properties: {} } },
+  {
+    name: 'getLatestSelection',
+    description: 'Get the most recent text selection (even if not in active editor)',
+    inputSchema: { type: 'object', properties: {} },
+  },
   { name: 'getOpenEditors', description: 'Get information about currently open editors', inputSchema: { type: 'object', properties: {} } },
   { name: 'getWorkspaceFolders', description: 'Get all workspace folders currently open in the IDE', inputSchema: { type: 'object', properties: {} } },
   {
@@ -169,7 +173,11 @@ const TOOL_DEFINITIONS = [
     description: 'Save a document with unsaved changes',
     inputSchema: { type: 'object', properties: { filePath: { type: 'string' } }, required: ['filePath'] },
   },
-  { name: 'close_tab', description: 'Close a tab by name', inputSchema: { type: 'object', properties: { tab_name: { type: 'string' } }, required: ['tab_name'] } },
+  {
+    name: 'close_tab',
+    description: 'Close a tab by name',
+    inputSchema: { type: 'object', properties: { tab_name: { type: 'string' } }, required: ['tab_name'] },
+  },
   { name: 'closeAllDiffTabs', description: 'Close all diff tabs in the editor', inputSchema: { type: 'object', properties: {} } },
   {
     name: 'executeCode',
@@ -229,9 +237,19 @@ async function handleToolCall(name: string, args: Record<string, unknown>): Prom
       // Claude treat the edit as not applied. Reject carries the tab name.
       // (Matches the coder/claudecode.nvim diff resolver.)
       if (behavior === 'accept') {
-        return { content: [{ type: 'text', text: 'FILE_SAVED' }, { type: 'text', text: newContents }] }
+        return {
+          content: [
+            { type: 'text', text: 'FILE_SAVED' },
+            { type: 'text', text: newContents },
+          ],
+        }
       }
-      return { content: [{ type: 'text', text: 'DIFF_REJECTED' }, { type: 'text', text: tabName }] }
+      return {
+        content: [
+          { type: 'text', text: 'DIFF_REJECTED' },
+          { type: 'text', text: tabName },
+        ],
+      }
     }
 
     case 'getCurrentSelection': {
@@ -478,16 +496,12 @@ function startControlBridge() {
               req.signal.addEventListener('abort', () => controlListeners.delete(emit))
             },
           })
-          return withCors(
-            new Response(stream, { headers: { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache' } }),
-          )
+          return withCors(new Response(stream, { headers: { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache' } }))
         }
 
         // Lightweight status probe (used to render "host up" without subscribing).
         if (req.method === 'GET' && url.pathname === '/status') {
-          return withCors(
-            Response.json({ wsPort: WS_PORT, controlPort: CONTROL_PORT, ideName: IDE_NAME, claudeConnected: !!claudeSocket }),
-          )
+          return withCors(Response.json({ wsPort: WS_PORT, controlPort: CONTROL_PORT, ideName: IDE_NAME, claudeConnected: !!claudeSocket }))
         }
 
         // Push an at-mention into the running session (file + optional line range).
@@ -533,8 +547,7 @@ function startControlBridge() {
           const body = (await req.json()) as Partial<typeof editorState>
           if (Array.isArray(body.openEditors)) editorState.openEditors = body.openEditors
           if (Array.isArray(body.diagnostics)) editorState.diagnostics = body.diagnostics
-          if (Array.isArray(body.workspaceFolders) && body.workspaceFolders.length)
-            editorState.workspaceFolders = body.workspaceFolders
+          if (Array.isArray(body.workspaceFolders) && body.workspaceFolders.length) editorState.workspaceFolders = body.workspaceFolders
           return withCors(new Response('ok'))
         }
 

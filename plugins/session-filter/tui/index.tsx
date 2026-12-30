@@ -5,4 +5,8 @@ import { PanelView } from '../../../tui/opentui/shell/sdkPanel'
 
 const SessionFilter = (props: TuiPluginViewProps) => <PanelView {...props} panel="session-filter" />
 
-export const module: PluginViewModule<TuiPluginView> = { apiVersion: PLUGIN_API_VERSION, pluginId: 'session-filter', views: { 'session-filter': SessionFilter } }
+export const module: PluginViewModule<TuiPluginView> = {
+  apiVersion: PLUGIN_API_VERSION,
+  pluginId: 'session-filter',
+  views: { 'session-filter': SessionFilter },
+}

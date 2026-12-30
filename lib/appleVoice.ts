@@ -71,5 +71,5 @@ export type VoiceEngine = 'apple' | 'whisper' | 'auto'
 export function voiceEngine(platform: string = process.platform, setting = process.env.BRUMBY_VOICE_ENGINE): VoiceEngine {
   if (setting && !['auto', 'apple', 'whisper'].includes(setting)) throw new Error('BRUMBY_VOICE_ENGINE must be auto, apple, or whisper.')
   if (setting === 'apple' && platform !== 'darwin') throw new Error('Apple transcription requires macOS.')
-  return setting === 'whisper' ? 'whisper' : platform === 'darwin' ? setting === 'apple' ? 'apple' : 'auto' : 'whisper'
+  return setting === 'whisper' ? 'whisper' : platform === 'darwin' ? (setting === 'apple' ? 'apple' : 'auto') : 'whisper'
 }

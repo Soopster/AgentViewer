@@ -14,12 +14,11 @@ if (process.argv[2] === 'desktop') {
   // Inspect npm's actual selection, including any nested ignore rules.
   // Disable lifecycle hooks on the inner invocation to prevent recursion.
   const options = { encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 }
-  const [pack] = JSON.parse(execFileSync(process.execPath, [
-    process.env.npm_execpath, 'pack', '--dry-run', '--ignore-scripts', '--json', '--offline', '--no-update-notifier',
-  ], options))
-  const files = new Set(pack.files.map(entry => entry.path))
-  const required = ['app/.well-known/agent-card.json/route.ts', 'channels/.mcp.json',
-    '.agents/skills/coordinate-agents/SKILL.md', 'bin/brumby.mjs']
+  const [pack] = JSON.parse(
+    execFileSync(process.execPath, [process.env.npm_execpath, 'pack', '--dry-run', '--ignore-scripts', '--json', '--offline', '--no-update-notifier'], options),
+  )
+  const files = new Set(pack.files.map((entry) => entry.path))
+  const required = ['app/.well-known/agent-card.json/route.ts', 'channels/.mcp.json', '.agents/skills/coordinate-agents/SKILL.md', 'bin/brumby.mjs']
   for (const path of required) {
     if (!files.has(path)) throw new Error('Required npm file missing: ' + path)
   }

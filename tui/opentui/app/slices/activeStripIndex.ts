@@ -40,8 +40,8 @@ export type UseActiveStripIndexGroupContext = {
   provider: ProviderSelection
   sessions: Session[]
   normalizedSessionQueryCell: ReadableCell<string>
-  scratchFilterCell: ReadableCell<{ sessions: Session[]; hidden: number; }>
-  settledFilterCell: ReadableCell<{ sessions: Session[]; hidden: number; }>
+  scratchFilterCell: ReadableCell<{ sessions: Session[]; hidden: number }>
+  settledFilterCell: ReadableCell<{ sessions: Session[]; hidden: number }>
   sidebarFilteredSessionsCell: ReadableCell<Session[]>
   spaceSessionsCell: ReadableCell<Session[]>
   providerInstances: TuiProviderInstanceChoice[]
@@ -92,23 +92,73 @@ export type UseActiveStripIndexGroupContext = {
 
 export function useActiveStripIndexGroup(ctx: UseActiveStripIndexGroupContext) {
   const {
-    shownPopoverTab, visibleTabSessions, popoverTabs, activeTabIndex, mainContentHeight,
-    effectiveSurfacePanelRows, composerStatusBlockHeight, composerPopoverHeight, embeddedComposer,
-    composerDockHeight, fullscreenMode, rightSidePanelVisible, composerAreaOffset, composerAccessoryRows, workspacesEnabled, spacesState,
-    sidebarWidth, provider, sessions, normalizedSessionQueryCell, scratchFilterCell, settledFilterCell,
-    sidebarFilteredSessionsCell, spaceSessionsCell, providerInstances, providerInstanceId,
-    sidebarSortLabel, sessionSearchQueryCell, coordinatorHeaderCounts, themeMode, transcriptDiffNotesCell,
-    transcriptDiffDraftCell, hoveredTranscriptDiffAnchorCell, activateTranscriptDiffHover,
-    openScopedTranscriptDiffNote, sendScopedTranscriptDiffNote, transcriptDiffPlainCardKeysCell,
-    transcriptDiffHiddenLineNumberCardKeysCell, transcriptDiffHiddenHunkHeaderCardKeysCell,
-    transcriptDiffRowCursorByCardKeyCell, transcriptDiffSelectionAnchorByCardKeyCell,
-    setTranscriptDiffRowCursorForCard, setTranscriptDiffSelectionAnchorForCard,
-    setAgentToolCursorByGroupKey, sessionRequestRef, setLoadingSessions,
-    providerSwitchRef, setError, providerInstanceIdRef, pendingInboxEditsRef,
-    selectedSessionKeyRef, sessionsRef, setSessions, setSelectedSessionKey, openTabSessionsRef, otherSpaceProvidersRef,
-    setRunningSessions, runningSessionsRef, tabsEnabledRef, composerTargetSessionRef,
-    sessionContextUsageCacheRef, sessionMetadataFetchedAtRef, sessionDetailCacheRef,
-    sessionMetadataInFlightRef, setContextUsageStatus, setTuiReportedModelByKey, setContextUsage,
+    shownPopoverTab,
+    visibleTabSessions,
+    popoverTabs,
+    activeTabIndex,
+    mainContentHeight,
+    effectiveSurfacePanelRows,
+    composerStatusBlockHeight,
+    composerPopoverHeight,
+    embeddedComposer,
+    composerDockHeight,
+    fullscreenMode,
+    rightSidePanelVisible,
+    composerAreaOffset,
+    composerAccessoryRows,
+    workspacesEnabled,
+    spacesState,
+    sidebarWidth,
+    provider,
+    sessions,
+    normalizedSessionQueryCell,
+    scratchFilterCell,
+    settledFilterCell,
+    sidebarFilteredSessionsCell,
+    spaceSessionsCell,
+    providerInstances,
+    providerInstanceId,
+    sidebarSortLabel,
+    sessionSearchQueryCell,
+    coordinatorHeaderCounts,
+    themeMode,
+    transcriptDiffNotesCell,
+    transcriptDiffDraftCell,
+    hoveredTranscriptDiffAnchorCell,
+    activateTranscriptDiffHover,
+    openScopedTranscriptDiffNote,
+    sendScopedTranscriptDiffNote,
+    transcriptDiffPlainCardKeysCell,
+    transcriptDiffHiddenLineNumberCardKeysCell,
+    transcriptDiffHiddenHunkHeaderCardKeysCell,
+    transcriptDiffRowCursorByCardKeyCell,
+    transcriptDiffSelectionAnchorByCardKeyCell,
+    setTranscriptDiffRowCursorForCard,
+    setTranscriptDiffSelectionAnchorForCard,
+    setAgentToolCursorByGroupKey,
+    sessionRequestRef,
+    setLoadingSessions,
+    providerSwitchRef,
+    setError,
+    providerInstanceIdRef,
+    pendingInboxEditsRef,
+    selectedSessionKeyRef,
+    sessionsRef,
+    setSessions,
+    setSelectedSessionKey,
+    openTabSessionsRef,
+    otherSpaceProvidersRef,
+    setRunningSessions,
+    runningSessionsRef,
+    tabsEnabledRef,
+    composerTargetSessionRef,
+    sessionContextUsageCacheRef,
+    sessionMetadataFetchedAtRef,
+    sessionDetailCacheRef,
+    sessionMetadataInFlightRef,
+    setContextUsageStatus,
+    setTuiReportedModelByKey,
+    setContextUsage,
     setSessionDetail,
   } = ctx
 
@@ -122,8 +172,13 @@ export function useActiveStripIndexGroup(ctx: UseActiveStripIndexGroupContext) {
   // composer instead of leaving a blank block below itself.
   const surfacePanelHeight = Math.max(
     8,
-    mainContentHeight + effectiveSurfacePanelRows + composerStatusBlockHeight + composerPopoverHeight + composerAccessoryRows
-      + (embeddedComposer ? 0 : composerDockHeight) + (fullscreenMode ? 0 : 2),
+    mainContentHeight +
+      effectiveSurfacePanelRows +
+      composerStatusBlockHeight +
+      composerPopoverHeight +
+      composerAccessoryRows +
+      (embeddedComposer ? 0 : composerDockHeight) +
+      (fullscreenMode ? 0 : 2),
   )
 
   // A dock kept to the reader column (a right-hand panel is open, or the view
@@ -132,72 +187,125 @@ export function useActiveStripIndexGroup(ctx: UseActiveStripIndexGroupContext) {
   const sidebarExtraRows = rightSidePanelVisible || composerAreaOffset > 0 ? Math.max(surfacePanelHeight - mainContentHeight, 0) : effectiveSurfacePanelRows
   // Extended, the rail outgrows its row, so nothing clips the list to the
   // frame any more: budget the list to the frame's inside.
-  const sidebarRowBudget = Math.max((sidebarExtraRows > 0 ? mainContentHeight + sidebarExtraRows - 2 : mainContentHeight) - (workspacesEnabled ? (spacesState.spaces.length === 1 ? 1 : Math.min(4, spacesState.spaces.length) + 2) + 1 : 0), 4)
+  const sidebarRowBudget = Math.max(
+    (sidebarExtraRows > 0 ? mainContentHeight + sidebarExtraRows - 2 : mainContentHeight) -
+      (workspacesEnabled ? (spacesState.spaces.length === 1 ? 1 : Math.min(4, spacesState.spaces.length) + 2) + 1 : 0),
+    4,
+  )
   const sidebarInnerWidth = Math.max(sidebarWidth - 5, 17)
   // A provider listed across several instances (ACP agents, accounts) is
   // several stores' sessions, and a row has to say whose it is.
-  const showProviderInSessionRows = provider === 'all'
-    || new Set(sessions.map((session) => session.providerInstanceId ?? session.provider)).size > 1
+  const showProviderInSessionRows = provider === 'all' || new Set(sessions.map((session) => session.providerInstanceId ?? session.provider)).size > 1
   // The count lives in the rail's bottom border (`58 of 59`); the title only names the list.
-  const sidebarCountLabelCell = useDerivedCell([normalizedSessionQueryCell, scratchFilterCell, settledFilterCell, sidebarFilteredSessionsCell, spaceSessionsCell], () => normalizedSessionQueryCell.get() || scratchFilterCell.get().hidden > 0 || settledFilterCell.get().hidden > 0 || sidebarFilteredSessionsCell.get().length !== spaceSessionsCell.get().length
-    ? `${sidebarFilteredSessionsCell.get().length} of ${spaceSessionsCell.get().length}`
-    : `${spaceSessionsCell.get().length}`, [])
+  const sidebarCountLabelCell = useDerivedCell(
+    [normalizedSessionQueryCell, scratchFilterCell, settledFilterCell, sidebarFilteredSessionsCell, spaceSessionsCell],
+    () =>
+      normalizedSessionQueryCell.get() ||
+      scratchFilterCell.get().hidden > 0 ||
+      settledFilterCell.get().hidden > 0 ||
+      sidebarFilteredSessionsCell.get().length !== spaceSessionsCell.get().length
+        ? `${sidebarFilteredSessionsCell.get().length} of ${spaceSessionsCell.get().length}`
+        : `${spaceSessionsCell.get().length}`,
+    [],
+  )
   const sidebarSessionCountLabel = railTitleText()
-  const sidebarProviderLabel = provider === 'all'
-    ? 'ALL'
-    : providerInstances.find((instance) => instance.providerInstanceId === providerInstanceId)?.label.toUpperCase() ?? formatProviderLabel(provider)
+  const sidebarProviderLabel =
+    provider === 'all'
+      ? 'ALL'
+      : (providerInstances.find((instance) => instance.providerInstanceId === providerInstanceId)?.label.toUpperCase() ?? formatProviderLabel(provider))
   const sidebarHeaderWidth = Math.max(sidebarInnerWidth, 12)
   const sidebarProviderBadgeText = ` ${fitText(sidebarProviderLabel, Math.max(sidebarHeaderWidth - 13, 3)).trimEnd()} ${railBadgeArrow()} `
   const sidebarHeaderPrefix = `${sidebarSessionCountLabel} · `
-  const sidebarHeaderPrefixWidth = Math.min(
-    sidebarHeaderPrefix.length,
-    Math.max(sidebarHeaderWidth - sidebarProviderBadgeText.length - 1, 8),
+  const sidebarHeaderPrefixWidth = Math.min(sidebarHeaderPrefix.length, Math.max(sidebarHeaderWidth - sidebarProviderBadgeText.length - 1, 8))
+  const sidebarHeaderBaseTextCell = useDerivedCell(
+    [scratchFilterCell, settledFilterCell, normalizedSessionQueryCell, sessionSearchQueryCell],
+    () => {
+      const scratchFilter = scratchFilterCell.get(),
+        settledFilter = settledFilterCell.get(),
+        normalizedSessionQuery = normalizedSessionQueryCell.get(),
+        sessionSearchQuery = sessionSearchQueryCell.get()
+      const sidebarHeaderSuffix = ` · ${joinMeta([
+        `sort ${sidebarSortLabel}`,
+        scratchFilter.hidden > 0 ? `${scratchFilter.hidden} scratch hidden` : null,
+        settledFilter.hidden > 0 ? `${settledFilter.hidden} settled` : null,
+        normalizedSessionQuery ? `/${sessionSearchQuery}` : '/ search',
+        'a agents',
+      ])}`
+      const sidebarHeaderSuffixWidth = Math.max(sidebarHeaderWidth - sidebarHeaderPrefixWidth - sidebarProviderBadgeText.length, 0)
+      return `${fitText(sidebarHeaderPrefix, sidebarHeaderPrefixWidth)}${sidebarProviderBadgeText}${
+        sidebarHeaderSuffixWidth >= sidebarHeaderSuffix.length ? sidebarHeaderSuffix : ''
+      }`
+    },
+    [sidebarSortLabel, sidebarHeaderWidth, sidebarHeaderPrefix, sidebarHeaderPrefixWidth, sidebarProviderBadgeText],
   )
-  const sidebarHeaderBaseTextCell = useDerivedCell([scratchFilterCell, settledFilterCell, normalizedSessionQueryCell, sessionSearchQueryCell], () => {
-    const scratchFilter = scratchFilterCell.get(), settledFilter = settledFilterCell.get(), normalizedSessionQuery = normalizedSessionQueryCell.get(), sessionSearchQuery = sessionSearchQueryCell.get()
-    const sidebarHeaderSuffix = ` · ${joinMeta([
-      `sort ${sidebarSortLabel}`,
-      scratchFilter.hidden > 0 ? `${scratchFilter.hidden} scratch hidden` : null,
-      settledFilter.hidden > 0 ? `${settledFilter.hidden} settled` : null,
-      normalizedSessionQuery ? `/${sessionSearchQuery}` : '/ search',
-      'a agents',
-    ])}`
-    const sidebarHeaderSuffixWidth = Math.max(
-      sidebarHeaderWidth - sidebarHeaderPrefixWidth - sidebarProviderBadgeText.length,
-      0,
-    )
-    return `${fitText(sidebarHeaderPrefix, sidebarHeaderPrefixWidth)}${sidebarProviderBadgeText}${
-      sidebarHeaderSuffixWidth >= sidebarHeaderSuffix.length ? sidebarHeaderSuffix : ''
-    }`
-  }, [sidebarSortLabel, sidebarHeaderWidth, sidebarHeaderPrefix, sidebarHeaderPrefixWidth, sidebarProviderBadgeText])
   const sidebarProviderAccent = getProviderAccent(provider)
   const coordinatorSidebarHeader = useMemo(
     () => fitText(coordinatorSidebarHeaderText(Number(coordinatorHeaderCounts) || 0), Math.max(sidebarInnerWidth - 2, 12)).trimEnd(),
     [sidebarInnerWidth, coordinatorHeaderCounts],
   )
   const imessageStyle = themeMode === 'imessage'
-  const transcriptDiffControls = useMemo<TranscriptDiffSource>(() => ({
-    cells: {
-      diffNotes: transcriptDiffNotesCell, diffDraft: transcriptDiffDraftCell, hoveredDiffAnchor: hoveredTranscriptDiffAnchorCell,
-      diffPlainCardKeys: transcriptDiffPlainCardKeysCell, diffHiddenLineNumberCardKeys: transcriptDiffHiddenLineNumberCardKeysCell,
-      diffHiddenHunkHeaderCardKeys: transcriptDiffHiddenHunkHeaderCardKeysCell, diffRowCursorByCardKey: transcriptDiffRowCursorByCardKeyCell,
-      diffSelectionAnchorByCardKey: transcriptDiffSelectionAnchorByCardKeyCell,
-    },
-    activateDiffHover: activateTranscriptDiffHover, openDiffNote: openScopedTranscriptDiffNote,
-    sendDiffNoteToComposer: sendScopedTranscriptDiffNote,
-    setDiffRowCursor: setTranscriptDiffRowCursorForCard, setDiffSelectionAnchor: setTranscriptDiffSelectionAnchorForCard,
-  }), [transcriptDiffNotesCell, transcriptDiffDraftCell, hoveredTranscriptDiffAnchorCell, transcriptDiffPlainCardKeysCell,
-    transcriptDiffHiddenLineNumberCardKeysCell, transcriptDiffHiddenHunkHeaderCardKeysCell, transcriptDiffRowCursorByCardKeyCell,
-    transcriptDiffSelectionAnchorByCardKeyCell, activateTranscriptDiffHover, openScopedTranscriptDiffNote, sendScopedTranscriptDiffNote,
-    setTranscriptDiffRowCursorForCard, setTranscriptDiffSelectionAnchorForCard])
+  const transcriptDiffControls = useMemo<TranscriptDiffSource>(
+    () => ({
+      cells: {
+        diffNotes: transcriptDiffNotesCell,
+        diffDraft: transcriptDiffDraftCell,
+        hoveredDiffAnchor: hoveredTranscriptDiffAnchorCell,
+        diffPlainCardKeys: transcriptDiffPlainCardKeysCell,
+        diffHiddenLineNumberCardKeys: transcriptDiffHiddenLineNumberCardKeysCell,
+        diffHiddenHunkHeaderCardKeys: transcriptDiffHiddenHunkHeaderCardKeysCell,
+        diffRowCursorByCardKey: transcriptDiffRowCursorByCardKeyCell,
+        diffSelectionAnchorByCardKey: transcriptDiffSelectionAnchorByCardKeyCell,
+      },
+      activateDiffHover: activateTranscriptDiffHover,
+      openDiffNote: openScopedTranscriptDiffNote,
+      sendDiffNoteToComposer: sendScopedTranscriptDiffNote,
+      setDiffRowCursor: setTranscriptDiffRowCursorForCard,
+      setDiffSelectionAnchor: setTranscriptDiffSelectionAnchorForCard,
+    }),
+    [
+      transcriptDiffNotesCell,
+      transcriptDiffDraftCell,
+      hoveredTranscriptDiffAnchorCell,
+      transcriptDiffPlainCardKeysCell,
+      transcriptDiffHiddenLineNumberCardKeysCell,
+      transcriptDiffHiddenHunkHeaderCardKeysCell,
+      transcriptDiffRowCursorByCardKeyCell,
+      transcriptDiffSelectionAnchorByCardKeyCell,
+      activateTranscriptDiffHover,
+      openScopedTranscriptDiffNote,
+      sendScopedTranscriptDiffNote,
+      setTranscriptDiffRowCursorForCard,
+      setTranscriptDiffSelectionAnchorForCard,
+    ],
+  )
   const selectAgentTool = useCallback((groupKey: string, toolKey: string) => {
-    setAgentToolCursorByGroupKey((current) => current[groupKey] === toolKey ? current : { ...current, [groupKey]: toolKey })
+    setAgentToolCursorByGroupKey((current) => (current[groupKey] === toolKey ? current : { ...current, [groupKey]: toolKey }))
   }, [])
-  const refreshSessions = useCallback(async (nextProvider: ProviderSelection, preserveSelection = true, foreground = true, poll = false) => runRefreshSessions({
-    sessionRequestRef, setLoadingSessions, providerSwitchRef, setError,
-    providerInstanceIdRef, pendingInboxEditsRef, selectedSessionKeyRef, sessionsRef, setSessions,
-    setSelectedSessionKey, openTabSessionsRef, otherSpaceProvidersRef, runningSessionsRef,
-  }, nextProvider, preserveSelection, foreground, poll), [])
+  const refreshSessions = useCallback(
+    async (nextProvider: ProviderSelection, preserveSelection = true, foreground = true, poll = false) =>
+      runRefreshSessions(
+        {
+          sessionRequestRef,
+          setLoadingSessions,
+          providerSwitchRef,
+          setError,
+          providerInstanceIdRef,
+          pendingInboxEditsRef,
+          selectedSessionKeyRef,
+          sessionsRef,
+          setSessions,
+          setSelectedSessionKey,
+          openTabSessionsRef,
+          otherSpaceProvidersRef,
+          runningSessionsRef,
+        },
+        nextProvider,
+        preserveSelection,
+        foreground,
+        poll,
+      ),
+    [],
+  )
 
   const markSessionRunning = useCallback((ref: RunningSessionRef) => {
     setRunningSessions((prev) => {
@@ -213,18 +321,53 @@ export function useActiveStripIndexGroup(ctx: UseActiveStripIndexGroupContext) {
     })
   }, [])
 
-  const refreshSessionMetadata = useCallback((session: Session, foreground = false, detailSnapshot?: TuiSessionDetail, cachedDetailSnapshot?: TuiSessionDetail | null, includeContextUsage = true) => runRefreshSessionMetadata({
-    selectedSessionKeyRef, runningSessionsRef, tabsEnabledRef, openTabSessionsRef,
-    composerTargetSessionRef, sessionContextUsageCacheRef, sessionMetadataFetchedAtRef,
-    sessionDetailCacheRef, sessionMetadataInFlightRef, setContextUsageStatus,
-    setTuiReportedModelByKey, setContextUsage, setSessionDetail,
-  }, session, foreground, detailSnapshot, cachedDetailSnapshot, includeContextUsage), [])
+  const refreshSessionMetadata = useCallback(
+    (session: Session, foreground = false, detailSnapshot?: TuiSessionDetail, cachedDetailSnapshot?: TuiSessionDetail | null, includeContextUsage = true) =>
+      runRefreshSessionMetadata(
+        {
+          selectedSessionKeyRef,
+          runningSessionsRef,
+          tabsEnabledRef,
+          openTabSessionsRef,
+          composerTargetSessionRef,
+          sessionContextUsageCacheRef,
+          sessionMetadataFetchedAtRef,
+          sessionDetailCacheRef,
+          sessionMetadataInFlightRef,
+          setContextUsageStatus,
+          setTuiReportedModelByKey,
+          setContextUsage,
+          setSessionDetail,
+        },
+        session,
+        foreground,
+        detailSnapshot,
+        cachedDetailSnapshot,
+        includeContextUsage,
+      ),
+    [],
+  )
 
   return {
-    activeStripIndex, tabStripLength, surfacePanelHeight, sidebarExtraRows, sidebarRowBudget,
-    sidebarInnerWidth, showProviderInSessionRows, sidebarProviderBadgeText,
-    sidebarHeaderPrefixWidth, sidebarHeaderBaseTextCell, sidebarProviderAccent, sidebarCountLabelCell,
-    coordinatorSidebarHeader, imessageStyle, transcriptDiffControls, selectAgentTool,
-    refreshSessions, markSessionRunning, clearSessionRunning, refreshSessionMetadata,
+    activeStripIndex,
+    tabStripLength,
+    surfacePanelHeight,
+    sidebarExtraRows,
+    sidebarRowBudget,
+    sidebarInnerWidth,
+    showProviderInSessionRows,
+    sidebarProviderBadgeText,
+    sidebarHeaderPrefixWidth,
+    sidebarHeaderBaseTextCell,
+    sidebarProviderAccent,
+    sidebarCountLabelCell,
+    coordinatorSidebarHeader,
+    imessageStyle,
+    transcriptDiffControls,
+    selectAgentTool,
+    refreshSessions,
+    markSessionRunning,
+    clearSessionRunning,
+    refreshSessionMetadata,
   }
 }

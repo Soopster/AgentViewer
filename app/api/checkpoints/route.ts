@@ -1,7 +1,15 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import {
-  changesSinceCheckpoint, commitAllChanges, createReviewPullRequest, deleteUntrackedFile, diffSinceCheckpoint,
-  listTurnCheckpoints, listWorkingDiffHunks, readFileCheckpointHistory, rejectWorkingHunk, revertFileHistoryHunk,
+  changesSinceCheckpoint,
+  commitAllChanges,
+  createReviewPullRequest,
+  deleteUntrackedFile,
+  diffSinceCheckpoint,
+  listTurnCheckpoints,
+  listWorkingDiffHunks,
+  readFileCheckpointHistory,
+  rejectWorkingHunk,
+  revertFileHistoryHunk,
 } from '@/lib/checkpoints'
 import { restoreCheckpointForSession } from '@/lib/checkpointRestore'
 
@@ -15,7 +23,7 @@ const fail = (error: unknown, status = 500) => NextResponse.json({ error: error 
 
 async function knownCheckpoint(cwd: string, sha: unknown): Promise<string | null> {
   if (typeof sha !== 'string' || !/^[0-9a-f]{7,64}$/.test(sha)) return null
-  return (await listTurnCheckpoints(cwd)).some(checkpoint => checkpoint.sha === sha) ? sha : null
+  return (await listTurnCheckpoints(cwd)).some((checkpoint) => checkpoint.sha === sha) ? sha : null
 }
 
 export async function GET(request: NextRequest) {
@@ -46,7 +54,7 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  const body = await request.json().catch(() => null) as Record<string, unknown> | null
+  const body = (await request.json().catch(() => null)) as Record<string, unknown> | null
   const cwd = typeof body?.cwd === 'string' ? body.cwd : null
   if (!body || !cwd) return fail('cwd is required', 400)
   try {
@@ -56,15 +64,19 @@ export async function POST(request: NextRequest) {
         if (!sha) return fail('unknown checkpoint', 404)
         const paths = Array.isArray(body.paths) ? body.paths.filter((entry): entry is string => typeof entry === 'string') : undefined
         if (paths) {
-          const changed = new Set((await changesSinceCheckpoint(cwd, sha)).map(change => change.path))
-          if (paths.some(entry => !changed.has(entry))) return fail('a path is not among the checkpoint\'s changes', 400)
+          const changed = new Set((await changesSinceCheckpoint(cwd, sha)).map((change) => change.path))
+          if (paths.some((entry) => !changed.has(entry))) return fail("a path is not among the checkpoint's changes", 400)
         }
-        const context = body.context && typeof body.context === 'object' ? body.context as { sessionId?: string; provider?: string; providerInstanceId?: string } : undefined
+        const context =
+          body.context && typeof body.context === 'object'
+            ? (body.context as { sessionId?: string; provider?: string; providerInstanceId?: string })
+            : undefined
         return NextResponse.json(await restoreCheckpointForSession(cwd, sha, paths, context))
       }
       case 'reject-hunk': {
         const { hunks } = await listWorkingDiffHunks(cwd)
-        if (typeof body.patchText !== 'string' || !hunks.some(hunk => hunk.patchText === body.patchText)) return fail('that hunk is no longer in the working diff', 409)
+        if (typeof body.patchText !== 'string' || !hunks.some((hunk) => hunk.patchText === body.patchText))
+          return fail('that hunk is no longer in the working diff', 409)
         await rejectWorkingHunk(cwd, body.patchText)
         return NextResponse.json({ ok: true })
       }
@@ -72,7 +84,8 @@ export async function POST(request: NextRequest) {
         // The history is re-derived here, and the patch must be one of its hunks.
         if (typeof body.path !== 'string' || typeof body.patchText !== 'string') return fail('path and patchText are required', 400)
         const history = await readFileCheckpointHistory(cwd, body.path)
-        if (!history.steps.some(step => step.hunks.some(hunk => hunk.patchText === body.patchText))) return fail('that change is not in this file\'s history', 409)
+        if (!history.steps.some((step) => step.hunks.some((hunk) => hunk.patchText === body.patchText)))
+          return fail("that change is not in this file's history", 409)
         await revertFileHistoryHunk(history.repoRoot, body.patchText)
         return NextResponse.json({ ok: true })
       }

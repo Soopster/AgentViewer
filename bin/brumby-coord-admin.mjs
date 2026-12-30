@@ -106,14 +106,20 @@ function executableCheck(name, ...envNames) {
         name,
         executable,
         ok,
-        version: ok ? String(stdout || stderr).trim().split('\n')[0] : undefined,
-        error: timedOut
-          ? `ETIMEDOUT after ${PROVIDER_CHECK_TIMEOUT_MS}ms`
-          : error?.message || (!ok ? stderr.trim() || `exit ${status}` : undefined),
+        version: ok
+          ? String(stdout || stderr)
+              .trim()
+              .split('\n')[0]
+          : undefined,
+        error: timedOut ? `ETIMEDOUT after ${PROVIDER_CHECK_TIMEOUT_MS}ms` : error?.message || (!ok ? stderr.trim() || `exit ${status}` : undefined),
       })
     }
-    child.stdout?.on('data', (chunk) => { stdout = `${stdout}${chunk}`.slice(-16_000) })
-    child.stderr?.on('data', (chunk) => { stderr = `${stderr}${chunk}`.slice(-16_000) })
+    child.stdout?.on('data', (chunk) => {
+      stdout = `${stdout}${chunk}`.slice(-16_000)
+    })
+    child.stderr?.on('data', (chunk) => {
+      stderr = `${stderr}${chunk}`.slice(-16_000)
+    })
     child.on('error', (error) => finish(null, error))
     child.on('exit', (status) => finish(status))
     timer = setTimeout(() => {
@@ -135,7 +141,14 @@ async function daemonCheck(baseUrl) {
 
 async function protocolCheck(baseUrl, identityFile) {
   if (!identityFile) {
-    return { ok: true, serverExpected: 2, minimumCompatible: 1, observedServer: null, negotiated: null, detail: 'identity not supplied; live negotiation not probed' }
+    return {
+      ok: true,
+      serverExpected: 2,
+      minimumCompatible: 1,
+      observedServer: null,
+      negotiated: null,
+      detail: 'identity not supplied; live negotiation not probed',
+    }
   }
   try {
     const identity = JSON.parse(await readFile(identityFile, 'utf8'))
@@ -167,9 +180,7 @@ async function doctor() {
   const limit = boundedIntegerOption('--limit', 20, 1, 1_000)
   const records = await listWorkerRecords()
   const identity = identityFile ? await inspectIdentity(path.resolve(identityFile)) : null
-  const scopedRecords = identity?.runId
-    ? records.filter((record) => record.runId === identity.runId)
-    : records
+  const scopedRecords = identity?.runId ? records.filter((record) => record.runId === identity.runId) : records
   const baseUrl = normalizeUrl(option('--attach', process.env.BRUMBY_ATTACH || identity?.attach))
   const providerClis = await Promise.all([
     executableCheck('codex', 'CODEX_PATH'),
@@ -213,7 +224,9 @@ async function doctor() {
     console.log(`Daemon: ${checks.daemon.ok ? 'reachable' : `unreachable (${checks.daemon.error})`}`)
     for (const cli of checks.providerClis) console.log(`${cli.name}: ${cli.ok ? cli.version : `unavailable (${cli.error})`}`)
     if (checks.identity) console.log(`Identity: ${checks.identity.ok && checks.identity.secureMode ? 'valid 0600' : 'invalid or insecure'}`)
-    console.log(`Workers: ${workerSummary.total} registered, ${workerSummary.alive} alive, ${workerSummary.stale} stale${workerSummary.shown < workerSummary.total ? ` (${workerSummary.shown} shown; use --limit)` : ''}`)
+    console.log(
+      `Workers: ${workerSummary.total} registered, ${workerSummary.alive} alive, ${workerSummary.stale} stale${workerSummary.shown < workerSummary.total ? ` (${workerSummary.shown} shown; use --limit)` : ''}`,
+    )
   }
   if (!report.ok) process.exitCode = 1
 }
@@ -237,7 +250,13 @@ async function workers() {
     .filter((record) => !activity || (record.alive && (record.activity?.state || 'unknown') === activity))
     .slice(0, limit)
   if (args.includes('--json')) {
-    console.log(JSON.stringify(records.map(({ token: _token, ...record }) => record), null, 2))
+    console.log(
+      JSON.stringify(
+        records.map(({ token: _token, ...record }) => record),
+        null,
+        2,
+      ),
+    )
     return
   }
   if (records.length === 0) {
@@ -245,17 +264,19 @@ async function workers() {
     return
   }
   for (const record of records) {
-    console.log([
-      record.stale ? 'stale' : record.status || 'stopped',
-      record.alive ? record.activity?.state || 'unknown' : '-',
-      record.name || record.agentId || 'unknown',
-      record.provider || 'unknown',
-      record.runId || 'unknown-run',
-      `pid=${record.pid || '-'}`,
-      ...(record.alive && record.activity?.taskId ? [`task=${record.activity.taskId}`] : []),
-      ...(record.alive && record.activity?.reason ? [record.activity.reason] : []),
-      record.identityFile,
-    ].join('\t'))
+    console.log(
+      [
+        record.stale ? 'stale' : record.status || 'stopped',
+        record.alive ? record.activity?.state || 'unknown' : '-',
+        record.name || record.agentId || 'unknown',
+        record.provider || 'unknown',
+        record.runId || 'unknown-run',
+        `pid=${record.pid || '-'}`,
+        ...(record.alive && record.activity?.taskId ? [`task=${record.activity.taskId}`] : []),
+        ...(record.alive && record.activity?.reason ? [record.activity.reason] : []),
+        record.identityFile,
+      ].join('\t'),
+    )
   }
 }
 
@@ -269,8 +290,10 @@ async function restart() {
   const record = await resolveWorkerRecord(selector)
   if (!record.identityFile) throw new Error('Worker record has no identity file')
   const expectedAttempt = option('--reconcile-attempt')
-  if (expectedAttempt && expectedAttempt !== record.providerAttempt?.id) throw new Error('The inspected provider attempt changed; inspect the worker again before restart')
-  if (!processAlive(Number(record.pid)) && workerAttemptUnresolved(record.providerAttempt)) reconcileWorkerAttempt({ providerAttempt: record.providerAttempt }, expectedAttempt)
+  if (expectedAttempt && expectedAttempt !== record.providerAttempt?.id)
+    throw new Error('The inspected provider attempt changed; inspect the worker again before restart')
+  if (!processAlive(Number(record.pid)) && workerAttemptUnresolved(record.providerAttempt))
+    reconcileWorkerAttempt({ providerAttempt: record.providerAttempt }, expectedAttempt)
   if (processAlive(Number(record.pid))) {
     const verifiedWorker = managedWorkerProcess(Number(record.pid), record)
     if (!verifiedWorker) {
@@ -284,22 +307,23 @@ async function restart() {
         await new Promise((resolve) => setTimeout(resolve, 50))
       }
       if (processAlive(Number(record.pid))) {
-        throw new Error(
-          `Worker pid ${record.pid} did not stop within ${WORKER_STOP_TIMEOUT_MS}ms; refusing to start a duplicate supervisor`,
-        )
+        throw new Error(`Worker pid ${record.pid} did not stop within ${WORKER_STOP_TIMEOUT_MS}ms; refusing to start a duplicate supervisor`)
       }
     }
   }
-  const started = await launchDetachedWorker([
-    '--identity', record.identityFile,
-    ...(option('--reconcile-attempt') ? ['--reconcile-attempt', option('--reconcile-attempt')] : []),
-    ...(provider ? ['--provider', provider] : []),
-  ], {
-    cwd: record.cwd || process.cwd(),
-    env: { ...process.env, BRUMBY_COORD_HOME: coordinatorStateRoot() },
-  })
+  const started = await launchDetachedWorker(
+    [
+      '--identity',
+      record.identityFile,
+      ...(option('--reconcile-attempt') ? ['--reconcile-attempt', option('--reconcile-attempt')] : []),
+      ...(provider ? ['--provider', provider] : []),
+    ],
+    {
+      cwd: record.cwd || process.cwd(),
+      env: { ...process.env, BRUMBY_COORD_HOME: coordinatorStateRoot() },
+    },
+  )
   console.log(`Restarted ${record.name || record.agentId} as pid ${started.pid}.`)
-
 }
 
 async function logs() {
@@ -314,7 +338,9 @@ async function logs() {
   async function printTail(initial) {
     let content = ''
     let identity = null
-    try { content = await readFile(file, 'utf8') } catch (error) {
+    try {
+      content = await readFile(file, 'utf8')
+    } catch (error) {
       if (initial) throw new Error(`Cannot read worker log ${file}: ${error instanceof Error ? error.message : error}`)
       return
     }

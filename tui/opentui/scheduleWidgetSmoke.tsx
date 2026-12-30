@@ -8,7 +8,7 @@ import { widgets } from '../../plugins/schedules/tui/widget'
 import type { Schedule } from '../../lib/schedules/types'
 
 const now = 1_000_000
-const make = (name: string, enabled: boolean, nextRunAt?: number) => ({ id: name, name, enabled, nextRunAt } as unknown as Schedule)
+const make = (name: string, enabled: boolean, nextRunAt?: number) => ({ id: name, name, enabled, nextRunAt }) as unknown as Schedule
 assert.equal(nextScheduledRun([]), null)
 assert.equal(nextScheduledRun([make('off', false, now + 1000)]), null, 'a paused schedule is not next')
 assert.equal(nextScheduledRun([make('nodate', true)]), null, 'no next time, nothing to show')
@@ -23,7 +23,10 @@ let list: Schedule[] = []
 const services = { schedules: { list: async () => list } }
 const render = async () => {
   const setup = await testRender(<Widget services={services} theme={DARK_THEME} width={50} height={10} slot="corner" />, { width: 50, height: 5 })
-  await act(async () => { await new Promise(r => setTimeout(r, 500)); await setup.flush() })
+  await act(async () => {
+    await new Promise((r) => setTimeout(r, 500))
+    await setup.flush()
+  })
   await setup.renderOnce()
   const screen = setup.captureCharFrame()
   setup.renderer.destroy?.()

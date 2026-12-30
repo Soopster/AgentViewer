@@ -3,7 +3,14 @@ import { extractClaudeStreamToolUse } from '../../lib/claudeMapper'
 import { isOpenCodeAssistantStreamEnvelope } from '../../lib/opencodeStreamEvents'
 import type { ThreadedMessage } from '../../lib/threading'
 import type { ToolUseBlock, Session, SessionInfo } from '../../lib/types'
-export { createSseFrameReader, extractSseFrames, extractTextContent, extractStreamingAssistantText, extractStreamingReasoningText, shouldReplaceLiveAssistantText } from '../../lib/composerStream'
+export {
+  createSseFrameReader,
+  extractSseFrames,
+  extractTextContent,
+  extractStreamingAssistantText,
+  extractStreamingReasoningText,
+  shouldReplaceLiveAssistantText,
+} from '../../lib/composerStream'
 
 function formatToolLabel(name: string): string {
   return name
@@ -12,7 +19,7 @@ function formatToolLabel(name: string): string {
     .map((part) => part[0]?.toUpperCase() + part.slice(1))
     .join(' ')
 }
-function codexItemToolLabel(item: Record<string, unknown>): { label: string; detail?: string}  | null {
+function codexItemToolLabel(item: Record<string, unknown>): { label: string; detail?: string } | null {
   const type = typeof item.type === 'string' ? item.type : ''
   switch (type) {
     case 'commandExecution':
@@ -34,30 +41,27 @@ function codexItemToolLabel(item: Record<string, unknown>): { label: string; det
       return null
   }
 }
-function opencodeToolLabel(item: Record<string, unknown>): { label: string; detail?: string}  | null {
+function opencodeToolLabel(item: Record<string, unknown>): { label: string; detail?: string } | null {
   if (item.type !== 'tool' || typeof item.tool !== 'string') return null
 
   const state = item.state
-  const detail = state && typeof state === 'object' && typeof (state as Record<string, unknown>).title === 'string'
-    ? (state as Record<string, unknown>).title as string
-    : undefined
+  const detail =
+    state && typeof state === 'object' && typeof (state as Record<string, unknown>).title === 'string'
+      ? ((state as Record<string, unknown>).title as string)
+      : undefined
 
   return {
     label: formatToolLabel(item.tool),
     detail,
   }
 }
-function copilotToolLabel(event: Record<string, unknown>): { label: string; detail?: string}  | null {
+function copilotToolLabel(event: Record<string, unknown>): { label: string; detail?: string } | null {
   if (event.type !== 'tool.execution_start' && event.type !== 'tool.execution_complete') return null
 
   const data = event.data
   if (!data || typeof data !== 'object') return null
   const dataRecord = data as Record<string, unknown>
-  const toolName = typeof dataRecord.toolName === 'string'
-    ? dataRecord.toolName
-    : typeof dataRecord.mcpToolName === 'string'
-      ? dataRecord.mcpToolName
-      : null
+  const toolName = typeof dataRecord.toolName === 'string' ? dataRecord.toolName : typeof dataRecord.mcpToolName === 'string' ? dataRecord.mcpToolName : null
   if (!toolName) return null
 
   return {
@@ -65,7 +69,7 @@ function copilotToolLabel(event: Record<string, unknown>): { label: string; deta
     detail: typeof dataRecord.mcpServerName === 'string' ? dataRecord.mcpServerName : undefined,
   }
 }
-export function extractLiveToolStart(payload: unknown): { index: number; key: string; label: string; detail?: string; toolUse?: ToolUseBlock}  | null {
+export function extractLiveToolStart(payload: unknown): { index: number; key: string; label: string; detail?: string; toolUse?: ToolUseBlock } | null {
   if (!payload || typeof payload !== 'object') return null
   const record = payload as Record<string, unknown>
 
@@ -102,9 +106,7 @@ export function extractLiveToolStart(payload: unknown): { index: number; key: st
 
     const state = partRecord.state
     if (!state || typeof state !== 'object') return null
-    const status = typeof (state as Record<string, unknown>).status === 'string'
-      ? ((state as Record<string, unknown>).status as string)
-      : ''
+    const status = typeof (state as Record<string, unknown>).status === 'string' ? ((state as Record<string, unknown>).status as string) : ''
     if (!['pending', 'running', 'completed', 'error'].includes(status)) return null
 
     return {
@@ -209,13 +211,9 @@ export function extractCompletedToolKey(payload: unknown): string | null {
 
     const state = partRecord.state
     if (!state || typeof state !== 'object') return null
-    const status = typeof (state as Record<string, unknown>).status === 'string'
-      ? ((state as Record<string, unknown>).status as string)
-      : ''
+    const status = typeof (state as Record<string, unknown>).status === 'string' ? ((state as Record<string, unknown>).status as string) : ''
 
-    return status === 'completed' || status === 'error'
-      ? (typeof partRecord.callID === 'string' ? partRecord.callID : String(partRecord.id ?? 'tool'))
-      : null
+    return status === 'completed' || status === 'error' ? (typeof partRecord.callID === 'string' ? partRecord.callID : String(partRecord.id ?? 'tool')) : null
   }
 
   if (record.type === 'copilot_event') {

@@ -17,9 +17,7 @@
 
 export type LspPosition = { line: number; character: number }
 
-export type LspContentChange =
-  | { text: string }
-  | { range: { start: LspPosition; end: LspPosition }; rangeLength: number; text: string }
+export type LspContentChange = { text: string } | { range: { start: LspPosition; end: LspPosition }; rangeLength: number; text: string }
 
 /** LSP TextDocumentSyncKind. */
 export const LSP_SYNC_NONE = 0
@@ -38,9 +36,7 @@ export type LspSyncKind = typeof LSP_SYNC_NONE | typeof LSP_SYNC_FULL | typeof L
  * it read the capability, so an unhelpful server is no worse off than it was.
  */
 export function lspSyncKind(capability: unknown): LspSyncKind {
-  const raw = capability && typeof capability === 'object'
-    ? (capability as { change?: unknown }).change
-    : capability
+  const raw = capability && typeof capability === 'object' ? (capability as { change?: unknown }).change : capability
   if (raw === LSP_SYNC_NONE || raw === LSP_SYNC_FULL || raw === LSP_SYNC_INCREMENTAL) return raw
   return LSP_SYNC_FULL
 }
@@ -62,10 +58,7 @@ function isLowSurrogate(code: number): boolean {
  * multi-cursor edit. It is not a minimal diff and does not try to be: the point
  * is to stop sending the whole file, not to send the smallest possible patch.
  */
-export function lspChangedRange(
-  before: string,
-  after: string,
-): { start: number; oldEnd: number; newEnd: number } | null {
+export function lspChangedRange(before: string, after: string): { start: number; oldEnd: number; newEnd: number } | null {
   if (before === after) return null
   let start = 0
   const shortest = Math.min(before.length, after.length)
@@ -129,13 +122,15 @@ export function lspContentChanges(before: string, after: string, syncKind: LspSy
   const changed = lspChangedRange(before, after)
   if (!changed) return []
   const [start, end] = positionsAt(before, changed.start, changed.oldEnd)
-  return [{
-    range: { start, end },
-    // Deprecated in the spec but still read by servers written against older
-    // versions, and cheap to be right about.
-    rangeLength: changed.oldEnd - changed.start,
-    text: after.slice(changed.start, changed.newEnd),
-  }]
+  return [
+    {
+      range: { start, end },
+      // Deprecated in the spec but still read by servers written against older
+      // versions, and cheap to be right about.
+      rangeLength: changed.oldEnd - changed.start,
+      text: after.slice(changed.start, changed.newEnd),
+    },
+  ]
 }
 
 /**

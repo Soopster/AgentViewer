@@ -34,11 +34,15 @@ export function codexReviewArgs(schemaFile: string, outputFile: string, model: s
   return [
     'exec',
     '--ephemeral',
-    '--sandbox', 'read-only',
-    '-c', 'approval_policy="never"',
+    '--sandbox',
+    'read-only',
+    '-c',
+    'approval_policy="never"',
     '--skip-git-repo-check',
-    '--output-schema', schemaFile,
-    '-o', outputFile,
+    '--output-schema',
+    schemaFile,
+    '-o',
+    outputFile,
     ...(model ? ['-m', model] : []),
     // The prompt arrives on stdin.
     '-',
@@ -46,7 +50,19 @@ export function codexReviewArgs(schemaFile: string, outputFile: string, model: s
 }
 
 /** One tool-less `codex exec` turn whose reply must match `schema`, returned parsed. Shared with the Advisor plugin. */
-export async function runCodexOneShot({ prompt, model, signal, schema, scratchPrefix = 'brumby-second-opinion-' }: { prompt: string; model: string; signal: AbortSignal; schema: Record<string, unknown>; scratchPrefix?: string }): Promise<unknown> {
+export async function runCodexOneShot({
+  prompt,
+  model,
+  signal,
+  schema,
+  scratchPrefix = 'brumby-second-opinion-',
+}: {
+  prompt: string
+  model: string
+  signal: AbortSignal
+  schema: Record<string, unknown>
+  scratchPrefix?: string
+}): Promise<unknown> {
   // An empty directory: with nothing to read, the prompt is all it sees.
   const scratch = await mkdtemp(path.join(/* turbopackIgnore: true */ tmpdir(), scratchPrefix))
   const workdir = path.join(scratch, 'work')
@@ -57,17 +73,21 @@ export async function runCodexOneShot({ prompt, model, signal, schema, scratchPr
     await writeFile(schemaFile, JSON.stringify(schema), 'utf8')
     await new Promise<void>((resolve, reject) => {
       const child = spawn(/* turbopackIgnore: true */ codexExecutable(), codexReviewArgs(schemaFile, outputFile, model), {
-        cwd: workdir, stdio: ['pipe', 'ignore', 'pipe'], shell: false,
+        cwd: workdir,
+        stdio: ['pipe', 'ignore', 'pipe'],
+        shell: false,
       })
       let stderr = ''
       const abort = () => killProcessTree(child, 'SIGTERM')
       signal.addEventListener('abort', abort, { once: true })
-      child.stderr.on('data', chunk => { stderr = (stderr + String(chunk)).slice(-4000) })
-      child.on('error', error => {
+      child.stderr.on('data', (chunk) => {
+        stderr = (stderr + String(chunk)).slice(-4000)
+      })
+      child.on('error', (error) => {
         signal.removeEventListener('abort', abort)
         reject((error as NodeJS.ErrnoException).code === 'ENOENT' ? new ReviewerUnavailableError('Codex CLI is not installed') : error)
       })
-      child.on('close', code => {
+      child.on('close', (code) => {
         signal.removeEventListener('abort', abort)
         if (signal.aborted) reject(new Error('The review was cancelled.'))
         else if (code === 0) resolve()

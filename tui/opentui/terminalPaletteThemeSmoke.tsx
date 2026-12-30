@@ -17,7 +17,7 @@ writeFileSync(path.join(cwd, '.brumby-data', 'tui.json'), JSON.stringify({ theme
 process.chdir(cwd)
 
 const bunTestSpecifier = 'bun:test'
-const { mock } = await import(bunTestSpecifier) as {
+const { mock } = (await import(bunTestSpecifier)) as {
   mock: { module(specifier: string, factory: () => unknown): void }
 }
 const detailClient = await import('./sessionDetailWorkerClient')
@@ -29,8 +29,12 @@ const { terminalPaletteTheme } = await import('../theme')
 const { default: OpenTuiApp } = await import('./App')
 const setup = await testRender(<OpenTuiApp />, { width: 120, height: 40, kittyKeyboard: true })
 const settle = async (ms = 300) => {
-  await act(async () => { await new Promise((resolve) => setTimeout(resolve, ms)) })
-  await act(async () => { await setup.flush() })
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, ms))
+  })
+  await act(async () => {
+    await setup.flush()
+  })
 }
 const fail = (message: string): never => {
   console.error(message)
@@ -42,10 +46,30 @@ const fail = (message: string): never => {
 const SCHEME = {
   background: '#0b1f24',
   foreground: '#d8e6e3',
-  ansi: ['#0b1f24', '#e06c75', '#7fbf6a', '#e5c07b', '#5aa9e6', '#c678dd', '#56b6c2', '#c0cfcc',
-    '#40565b', '#ff7b86', '#98d982', '#f0d08c', '#7cc0f0', '#d692e8', '#6fd0dc', '#ffffff'],
+  ansi: [
+    '#0b1f24',
+    '#e06c75',
+    '#7fbf6a',
+    '#e5c07b',
+    '#5aa9e6',
+    '#c678dd',
+    '#56b6c2',
+    '#c0cfcc',
+    '#40565b',
+    '#ff7b86',
+    '#98d982',
+    '#f0d08c',
+    '#7cc0f0',
+    '#d692e8',
+    '#6fd0dc',
+    '#ffffff',
+  ],
 }
-const hex = (value: [number, number, number, number]) => `#${value.slice(0, 3).map((n) => n.toString(16).padStart(2, '0')).join('')}`
+const hex = (value: [number, number, number, number]) =>
+  `#${value
+    .slice(0, 3)
+    .map((n) => n.toString(16).padStart(2, '0'))
+    .join('')}`
 const painted = () => {
   const counts = new Map<string, number>()
   for (const line of setup.captureSpans().lines) {
@@ -76,14 +100,22 @@ if (expected!.red !== SCHEME.ansi[1] || expected!.text !== SCHEME.foreground || 
 }
 const colours = painted()
 if (!colours.has(expected!.surface)) {
-  fail(`nothing on screen is the terminal theme's surface ${expected!.surface}; most painted: ${[...colours].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([c]) => c).join(', ')}`)
+  fail(
+    `nothing on screen is the terminal theme's surface ${expected!.surface}; most painted: ${[...colours]
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 5)
+      .map(([c]) => c)
+      .join(', ')}`,
+  )
 }
 if (!colours.has(expected!.text)) fail(`no text is painted in the terminal's foreground ${expected!.text}`)
 
 // The terminal's colours change (an appearance flip, a new scheme): OpenTUI
 // re-reads them and says so, and the theme follows without being asked.
 const LIGHT_SCHEME = { ...reported, defaultForeground: '#1d2a2e', defaultBackground: '#f4f1e8' }
-await act(async () => { setup.renderer.emit('palette', LIGHT_SCHEME) })
+await act(async () => {
+  setup.renderer.emit('palette', LIGHT_SCHEME)
+})
 await settle()
 const relit = terminalPaletteTheme(LIGHT_SCHEME)!
 if (!painted().has(relit.surface)) fail(`a changed palette was not repainted (expected surface ${relit.surface})`)

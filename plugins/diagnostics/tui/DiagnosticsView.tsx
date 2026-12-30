@@ -47,21 +47,27 @@ export function DiagnosticsView({ services, theme, width, height, placement, tar
     return () => scope.dispose()
   }, [request, setBusy, setLoading])
 
-  const refresh = useCallback(async (target: Session) => {
-    const signal = lifetime.current
-    if (!signal || signal.aborted) return
-    const sequence = ++readSequence.current
-    setLoading(true)
-    setError(null)
-    try {
-      const next = await diagnostics.read(target, signal)
-      if (!signal.aborted && sequence === readSequence.current) { setSections(next); setLoaded(true) }
-    } catch (err) {
-      if (!signal.aborted && sequence === readSequence.current) setError(err instanceof Error ? err.message : 'Failed to load diagnostics')
-    } finally {
-      if (!signal.aborted && sequence === readSequence.current) setLoading(false)
-    }
-  }, [diagnostics, setError, setLoading, setSections, setLoaded])
+  const refresh = useCallback(
+    async (target: Session) => {
+      const signal = lifetime.current
+      if (!signal || signal.aborted) return
+      const sequence = ++readSequence.current
+      setLoading(true)
+      setError(null)
+      try {
+        const next = await diagnostics.read(target, signal)
+        if (!signal.aborted && sequence === readSequence.current) {
+          setSections(next)
+          setLoaded(true)
+        }
+      } catch (err) {
+        if (!signal.aborted && sequence === readSequence.current) setError(err instanceof Error ? err.message : 'Failed to load diagnostics')
+      } finally {
+        if (!signal.aborted && sequence === readSequence.current) setLoading(false)
+      }
+    },
+    [diagnostics, setError, setLoading, setSections, setLoaded],
+  )
 
   // A new open (the host's request count moved) reads the session it names.
   useEffect(() => {
@@ -72,193 +78,241 @@ export function DiagnosticsView({ services, theme, width, height, placement, tar
     setLoaded(false)
     setMcpIndex(0)
     void refresh(offered)
-  // Only a new request or a first session starts a read; see the header.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+    // Only a new request or a first session starts a read; see the header.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [request, offered === null])
 
   const controls = session ? diagnostics.hasControls(session) : false
-  const compaction = sections.find(section => section.compaction)?.compaction
+  const compaction = sections.find((section) => section.compaction)?.compaction
   useEffect(() => {
     if (!session || !compaction?.busy || loading || busy) return
-    const timer = setTimeout(() => { void refresh(session) }, 2000)
+    const timer = setTimeout(() => {
+      void refresh(session)
+    }, 2000)
     return () => clearTimeout(timer)
   }, [session, compaction, loading, busy, refresh])
-  const shownSections = useMemo(() => sections.map(section => !controls && section.id === 'mcp' && mcpFilter.trim()
-    ? { ...section, items: section.items.filter(item => item.toLowerCase().includes(mcpFilter.trim().toLowerCase())) }
-    : section), [sections, controls, mcpFilter])
+  const shownSections = useMemo(
+    () =>
+      sections.map((section) =>
+        !controls && section.id === 'mcp' && mcpFilter.trim()
+          ? { ...section, items: section.items.filter((item) => item.toLowerCase().includes(mcpFilter.trim().toLowerCase())) }
+          : section,
+      ),
+    [sections, controls, mcpFilter],
+  )
   const mcpRows = useMemo(() => sections.find((s) => s.id === 'mcp')?.items.filter((i) => i !== 'None') ?? [], [sections])
 
-  const runAction = useCallback(async (action: string, extra: Record<string, unknown>, busyKey: string) => {
-    const signal = lifetime.current
-    if (!session || !signal || signal.aborted || actionBusy.current || (action === COMPACT_CONTEXT_ACTION ? !compaction || compaction.busy : !diagnostics.hasControls(session))) return null
-    ++readSequence.current
-    actionBusy.current = true
-    setLoading(false)
-    setBusy(busyKey)
-    setError(null)
-    setNotice(null)
-    try {
-      const result = await diagnostics.run(session, action, extra, signal)
-      if (signal.aborted) return null
-      if (action === 'resolveSettings') {
-        const sources = typeof result.sourceCount === 'number'
-          ? result.sourceCount
-          : Array.isArray(result.sources) ? result.sources.length : null
-        const effective = typeof result.effectiveKeyCount === 'number'
-          ? result.effectiveKeyCount
-          : Array.isArray(result.effectiveKeys) ? result.effectiveKeys.length : null
-        setNotice(`Settings resolved${sources == null ? '' : ` · ${sources} source${sources === 1 ? '' : 's'}`}${effective == null ? '' : ` · ${effective} effective key${effective === 1 ? '' : 's'}`}`)
-      } else if (action === 'reloadSkills') {
-        setNotice('Skills reloaded')
-      } else if (action === 'reloadPlugins') {
-        setNotice('Plugins reloaded')
-      } else if (action === 'setMcpPermissionModeOverride') {
-        const mode = extra.mode == null ? 'cleared' : `set to ${String(extra.mode)}`
-        setNotice(`MCP policy ${mode}`)
-      } else if (action === 'setMcpServers') {
-        const dynamicServers = Array.isArray(result.dynamicServers) ? result.dynamicServers.length : 0
-        const authRequired = Array.isArray(result.authRequired)
-          ? result.authRequired.filter((name): name is string => typeof name === 'string')
-          : []
-        const errors = result.errors && typeof result.errors === 'object' && !Array.isArray(result.errors)
-          ? Object.keys(result.errors)
-          : []
-        setNotice(
-          authRequired.length > 0
-            ? `Dynamic MCP updated · authentication required: ${authRequired.join(', ')}`
-            : errors.length > 0
-              ? `Dynamic MCP updated · connection failed: ${errors.join(', ')}`
-              : `Dynamic MCP updated · ${dynamicServers} server${dynamicServers === 1 ? '' : 's'}`,
-        )
-      } else if (action === 'listHookEvents') {
-        const events = Array.isArray(result.events) ? result.events as Array<Record<string, unknown>> : []
-        const items = events.map((event) => `${String(event.timestamp ?? '')} · ${String(event.summary ?? event.event ?? 'Hook')}`)
-        setSections((current) => current.map((section) => section.id === 'hooks'
-          ? { ...section, items: items.length > 0 ? items : ['None'] }
-          : section))
-        setNotice(`Hook timeline · ${events.length} match${events.length === 1 ? '' : 'es'}`)
+  const runAction = useCallback(
+    async (action: string, extra: Record<string, unknown>, busyKey: string) => {
+      const signal = lifetime.current
+      if (
+        !session ||
+        !signal ||
+        signal.aborted ||
+        actionBusy.current ||
+        (action === COMPACT_CONTEXT_ACTION ? !compaction || compaction.busy : !diagnostics.hasControls(session))
+      )
+        return null
+      ++readSequence.current
+      actionBusy.current = true
+      setLoading(false)
+      setBusy(busyKey)
+      setError(null)
+      setNotice(null)
+      try {
+        const result = await diagnostics.run(session, action, extra, signal)
+        if (signal.aborted) return null
+        if (action === 'resolveSettings') {
+          const sources = typeof result.sourceCount === 'number' ? result.sourceCount : Array.isArray(result.sources) ? result.sources.length : null
+          const effective =
+            typeof result.effectiveKeyCount === 'number' ? result.effectiveKeyCount : Array.isArray(result.effectiveKeys) ? result.effectiveKeys.length : null
+          setNotice(
+            `Settings resolved${sources == null ? '' : ` · ${sources} source${sources === 1 ? '' : 's'}`}${effective == null ? '' : ` · ${effective} effective key${effective === 1 ? '' : 's'}`}`,
+          )
+        } else if (action === 'reloadSkills') {
+          setNotice('Skills reloaded')
+        } else if (action === 'reloadPlugins') {
+          setNotice('Plugins reloaded')
+        } else if (action === 'setMcpPermissionModeOverride') {
+          const mode = extra.mode == null ? 'cleared' : `set to ${String(extra.mode)}`
+          setNotice(`MCP policy ${mode}`)
+        } else if (action === 'setMcpServers') {
+          const dynamicServers = Array.isArray(result.dynamicServers) ? result.dynamicServers.length : 0
+          const authRequired = Array.isArray(result.authRequired) ? result.authRequired.filter((name): name is string => typeof name === 'string') : []
+          const errors = result.errors && typeof result.errors === 'object' && !Array.isArray(result.errors) ? Object.keys(result.errors) : []
+          setNotice(
+            authRequired.length > 0
+              ? `Dynamic MCP updated · authentication required: ${authRequired.join(', ')}`
+              : errors.length > 0
+                ? `Dynamic MCP updated · connection failed: ${errors.join(', ')}`
+                : `Dynamic MCP updated · ${dynamicServers} server${dynamicServers === 1 ? '' : 's'}`,
+          )
+        } else if (action === 'listHookEvents') {
+          const events = Array.isArray(result.events) ? (result.events as Array<Record<string, unknown>>) : []
+          const items = events.map((event) => `${String(event.timestamp ?? '')} · ${String(event.summary ?? event.event ?? 'Hook')}`)
+          setSections((current) => current.map((section) => (section.id === 'hooks' ? { ...section, items: items.length > 0 ? items : ['None'] } : section)))
+          setNotice(`Hook timeline · ${events.length} match${events.length === 1 ? '' : 'es'}`)
+        }
+        if (action !== 'listHookEvents') await refresh(session)
+        return result
+      } catch (err) {
+        if (!signal.aborted) setError(err instanceof Error ? err.message : 'Action failed')
+        return null
+      } finally {
+        if (!signal.aborted) {
+          actionBusy.current = false
+          setBusy(null)
+        }
       }
-      if (action !== 'listHookEvents') await refresh(session)
-      return result
-    } catch (err) {
-      if (!signal.aborted) setError(err instanceof Error ? err.message : 'Action failed')
-      return null
-    } finally {
-      if (!signal.aborted) { actionBusy.current = false; setBusy(null) }
-    }
-  }, [diagnostics, refresh, session, compaction, setBusy, setError, setNotice, setSections])
+    },
+    [diagnostics, refresh, session, compaction, setBusy, setError, setNotice, setSections],
+  )
 
   const readDraft = services.composer?.readDraft
-  const handleKey = useCallback((key: TuiPluginKeyEvent) => {
-    const shortcut = { ...key, meta: key.meta ?? false, option: key.option ?? false }
-    if (filtering) {
-      if (key.name === 'escape' || key.name === 'return') { setFiltering(false); return true }
-      return false
-    }
-    if (key.name === 'escape' || isShiftedKey(shortcut, 'D') || isCtrlKey(shortcut, 'c')) {
-      close()
-      return
-    }
-    // Scrolling is bound before the controls below: the sections that overflow
-    // (context window, permission rules) exist for one runtime, but every
-    // provider's diagnostics can outgrow the panel, and a panel that silently
-    // clips is worse than one that scrolls.
-    const scroll = scrollRef.current
-    if (scroll) {
-      const page = Math.max(Math.floor(scroll.height / 2), 1)
-      if (isCtrlKey(shortcut, 'd') || key.name === 'pagedown') {
-        scroll.scrollTo(scroll.scrollTop + page)
+  const handleKey = useCallback(
+    (key: TuiPluginKeyEvent) => {
+      const shortcut = { ...key, meta: key.meta ?? false, option: key.option ?? false }
+      if (filtering) {
+        if (key.name === 'escape' || key.name === 'return') {
+          setFiltering(false)
+          return true
+        }
+        return false
+      }
+      if (key.name === 'escape' || isShiftedKey(shortcut, 'D') || isCtrlKey(shortcut, 'c')) {
+        close()
         return
       }
-      if (isCtrlKey(shortcut, 'u') || key.name === 'pageup') {
-        scroll.scrollTo(Math.max(scroll.scrollTop - page, 0))
+      // Scrolling is bound before the controls below: the sections that overflow
+      // (context window, permission rules) exist for one runtime, but every
+      // provider's diagnostics can outgrow the panel, and a panel that silently
+      // clips is worse than one that scrolls.
+      const scroll = scrollRef.current
+      if (scroll) {
+        const page = Math.max(Math.floor(scroll.height / 2), 1)
+        if (isCtrlKey(shortcut, 'd') || key.name === 'pagedown') {
+          scroll.scrollTo(scroll.scrollTop + page)
+          return
+        }
+        if (isCtrlKey(shortcut, 'u') || key.name === 'pageup') {
+          scroll.scrollTo(Math.max(scroll.scrollTop - page, 0))
+          return
+        }
+      }
+      if (session && compaction && !controls) {
+        if (key.name === 'c' && !compaction.busy && !loading) void runAction(COMPACT_CONTEXT_ACTION, {}, COMPACT_CONTEXT_ACTION)
+        if (key.name === 'r' && !loading && !busy) void refresh(session)
+        if (key.sequence === '/') setFiltering(true)
+      }
+      if (!session || !controls) return
+      if (mcpRows.length === 0 && key.name !== 'p' && key.name !== 's' && key.name !== 'g') return
+      if (key.name === 'up' || key.name === 'k') {
+        setMcpIndex((i) => Math.max(0, i - 1))
         return
       }
-    }
-    if (session && compaction && !controls) {
-      if (key.name === 'c' && !compaction.busy && !loading) void runAction(COMPACT_CONTEXT_ACTION, {}, COMPACT_CONTEXT_ACTION)
-      if (key.name === 'r' && !loading && !busy) void refresh(session)
-      if (key.sequence === '/') setFiltering(true)
-    }
-    if (!session || !controls) return
-    if (mcpRows.length === 0 && key.name !== 'p' && key.name !== 's' && key.name !== 'g') return
-    if (key.name === 'up' || key.name === 'k') {
-      setMcpIndex((i) => Math.max(0, i - 1))
-      return
-    }
-    if (key.name === 'down' || key.name === 'j') {
-      setMcpIndex((i) => Math.min(mcpRows.length - 1, i + 1))
-      return
-    }
-    const row = mcpRows[mcpIndex]
-    if (key.name === 'r' && row) {
-      const name = row.split(' · ')[0]?.trim() ?? ''
-      if (name) void runAction('reconnectMcpServer', { serverName: name }, `mcp:${name}`)
-      return
-    }
-    if (key.name === 't' && row) {
-      const [rawName, rawStatus] = row.split(' · ')
-      const name = rawName?.trim() ?? ''
-      const status = rawStatus?.trim() ?? ''
-      if (name) void runAction('toggleMcpServer', { serverName: name, enabled: status === 'disabled' }, `mcp:toggle:${name}`)
-      return
-    }
-    if (key.name === 'o' && row) {
-      const name = row.split(' · ')[0]?.trim() ?? ''
-      if (name) {
-        const policyKey = `${session.sessionId}:${name}`
-        const previous: McpPolicy | undefined = mcpPolicies[policyKey]
-        const mode: McpPolicy | null = previous == null ? 'default' : previous === 'default' ? 'auto' : null
-        setMcpPolicies((current) => {
-          const next = { ...current }
-          if (mode === null) delete next[policyKey]
-          else next[policyKey] = mode
-          return next
-        })
-        void runAction('setMcpPermissionModeOverride', { serverName: name, mode }, `mcp:permission:${name}`).then((result) => {
-          if (result) return
+      if (key.name === 'down' || key.name === 'j') {
+        setMcpIndex((i) => Math.min(mcpRows.length - 1, i + 1))
+        return
+      }
+      const row = mcpRows[mcpIndex]
+      if (key.name === 'r' && row) {
+        const name = row.split(' · ')[0]?.trim() ?? ''
+        if (name) void runAction('reconnectMcpServer', { serverName: name }, `mcp:${name}`)
+        return
+      }
+      if (key.name === 't' && row) {
+        const [rawName, rawStatus] = row.split(' · ')
+        const name = rawName?.trim() ?? ''
+        const status = rawStatus?.trim() ?? ''
+        if (name) void runAction('toggleMcpServer', { serverName: name, enabled: status === 'disabled' }, `mcp:toggle:${name}`)
+        return
+      }
+      if (key.name === 'o' && row) {
+        const name = row.split(' · ')[0]?.trim() ?? ''
+        if (name) {
+          const policyKey = `${session.sessionId}:${name}`
+          const previous: McpPolicy | undefined = mcpPolicies[policyKey]
+          const mode: McpPolicy | null = previous == null ? 'default' : previous === 'default' ? 'auto' : null
           setMcpPolicies((current) => {
             const next = { ...current }
-            if (previous) next[policyKey] = previous
-            else delete next[policyKey]
+            if (mode === null) delete next[policyKey]
+            else next[policyKey] = mode
             return next
           })
-        })
-      }
-      return
-    }
-    if (key.name === 'd' && row?.endsWith(' · dynamic')) {
-      const name = row.split(' · ')[0]?.trim() ?? ''
-      if (name) void runAction('setMcpServers', { operation: 'remove', serverName: name }, `mcp:remove:${name}`)
-      return
-    }
-    if (key.name === 'a') {
-      const source = readDraft?.().trim() ?? ''
-      if (!source) {
-        setError('Put a JSON object of MCP servers in the composer first')
+          void runAction('setMcpPermissionModeOverride', { serverName: name, mode }, `mcp:permission:${name}`).then((result) => {
+            if (result) return
+            setMcpPolicies((current) => {
+              const next = { ...current }
+              if (previous) next[policyKey] = previous
+              else delete next[policyKey]
+              return next
+            })
+          })
+        }
         return
       }
-      try {
-        const servers = JSON.parse(source) as unknown
-        void runAction('setMcpServers', { servers }, 'mcp:set')
-      } catch (err) {
-        setError(err instanceof Error ? err.message : 'Invalid MCP JSON')
+      if (key.name === 'd' && row?.endsWith(' · dynamic')) {
+        const name = row.split(' · ')[0]?.trim() ?? ''
+        if (name) void runAction('setMcpServers', { operation: 'remove', serverName: name }, `mcp:remove:${name}`)
+        return
       }
-      return
-    }
-    if (key.name === 'f') {
-      void runAction('listHookEvents', { query: readDraft?.().trim() ?? '', limit: 100 }, 'hooks:search')
-      return
-    }
-    if (key.name === 'p') { void runAction('reloadPlugins', {}, 'reload-plugins'); return }
-    if (key.name === 's') { void runAction('reloadSkills', {}, 'reload-skills'); return }
-    if (key.name === 'g') { void runAction('resolveSettings', {}, 'resolve-settings') }
-  }, [close, controls, compaction, filtering, setFiltering, loading, busy, refresh, mcpIndex, mcpPolicies, mcpRows, readDraft, runAction, session, setError, setMcpIndex, setMcpPolicies])
-  useEffect(() => { registerKeys(handleKey) }, [handleKey, registerKeys])
+      if (key.name === 'a') {
+        const source = readDraft?.().trim() ?? ''
+        if (!source) {
+          setError('Put a JSON object of MCP servers in the composer first')
+          return
+        }
+        try {
+          const servers = JSON.parse(source) as unknown
+          void runAction('setMcpServers', { servers }, 'mcp:set')
+        } catch (err) {
+          setError(err instanceof Error ? err.message : 'Invalid MCP JSON')
+        }
+        return
+      }
+      if (key.name === 'f') {
+        void runAction('listHookEvents', { query: readDraft?.().trim() ?? '', limit: 100 }, 'hooks:search')
+        return
+      }
+      if (key.name === 'p') {
+        void runAction('reloadPlugins', {}, 'reload-plugins')
+        return
+      }
+      if (key.name === 's') {
+        void runAction('reloadSkills', {}, 'reload-skills')
+        return
+      }
+      if (key.name === 'g') {
+        void runAction('resolveSettings', {}, 'resolve-settings')
+      }
+    },
+    [
+      close,
+      controls,
+      compaction,
+      filtering,
+      setFiltering,
+      loading,
+      busy,
+      refresh,
+      mcpIndex,
+      mcpPolicies,
+      mcpRows,
+      readDraft,
+      runAction,
+      session,
+      setError,
+      setMcpIndex,
+      setMcpPolicies,
+    ],
+  )
+  useEffect(() => {
+    registerKeys(handleKey)
+  }, [handleKey, registerKeys])
 
   const docked = placement !== 'overlay'
   const scrollbarOptions = useMemo(() => ({ trackOptions: { foregroundColor: theme.muted, backgroundColor: theme.surface2 } }), [theme.muted, theme.surface2])
-  if (!session && !offered) return <text fg={theme.dim}>  No session selected.</text>
+  if (!session && !offered) return <text fg={theme.dim}>{'  No session selected.'}</text>
   const overlayWidth = docked ? width : Math.min(76, Math.max(width - 4, 40))
   const overlayHeight = docked ? height : Math.min(height - 2, 28)
   return (
@@ -276,12 +330,16 @@ export function DiagnosticsView({ services, theme, width, height, placement, tar
       </box>
       {error ? (
         <box paddingX={1}>
-          <text fg={theme.red} wrapMode="none">{fitText(error, overlayWidth - 4)}</text>
+          <text fg={theme.red} wrapMode="none">
+            {fitText(error, overlayWidth - 4)}
+          </text>
         </box>
       ) : null}
       {notice ? (
         <box paddingX={1}>
-          <text fg={theme.green} wrapMode="none">{fitText(notice, overlayWidth - 4)}</text>
+          <text fg={theme.green} wrapMode="none">
+            {fitText(notice, overlayWidth - 4)}
+          </text>
         </box>
       ) : null}
       {/* Scrollable, not clipped. Fifteen sections never fitted the 28-row
@@ -302,29 +360,58 @@ export function DiagnosticsView({ services, theme, width, height, placement, tar
       >
         {shownSections.map((section) => (
           <box key={section.id} flexDirection="column" marginTop={1} flexShrink={0}>
-            <box flexShrink={0} height={1}><text fg={theme.dim}>{section.title}</text></box>
-            {section.compaction && <text fg={theme.dim}>{[compactionLabel(section.compaction.status), section.compaction.busy ? (section.compaction.status ? null : 'Session busy') : 'c Compact now', 'r Refresh'].filter(Boolean).join(' · ')}</text>}
-            {section.id === 'mcp' && !controls && compaction && (
-              filtering ? (
+            <box flexShrink={0} height={1}>
+              <text fg={theme.dim}>{section.title}</text>
+            </box>
+            {section.compaction && (
+              <text fg={theme.dim}>
+                {[
+                  compactionLabel(section.compaction.status),
+                  section.compaction.busy ? (section.compaction.status ? null : 'Session busy') : 'c Compact now',
+                  'r Refresh',
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </text>
+            )}
+            {section.id === 'mcp' &&
+              !controls &&
+              compaction &&
+              (filtering ? (
                 <box gap={1}>
                   <text fg={theme.dim}>Filter MCP</text>
                   <input focused value={mcpFilter} onInput={setMcpFilter} />
                 </box>
-              ) : <text fg={theme.dim}>/ Filter MCP{mcpFilter ? ` · ${mcpFilter}` : ''}</text>
-            )}
+              ) : (
+                <text fg={theme.dim}>/ Filter MCP{mcpFilter ? ` · ${mcpFilter}` : ''}</text>
+              ))}
             {section.items.length === 0 || (section.items.length === 1 && section.items[0] === 'None') ? (
-              <box flexShrink={0} height={1}><text fg={theme.muted}>{section.id === 'mcp' && mcpFilter ? '  No matching entries' : '  None'}</text></box>
+              <box flexShrink={0} height={1}>
+                <text fg={theme.muted}>{section.id === 'mcp' && mcpFilter ? '  No matching entries' : '  None'}</text>
+              </box>
             ) : section.id === 'mcp' && controls ? (
               section.items.map((item, idx) => {
-                if (item === 'None') return <box key={idx} flexShrink={0} height={1}><text fg={theme.muted}>  None</text></box>
+                if (item === 'None')
+                  return (
+                    <box key={idx} flexShrink={0} height={1}>
+                      <text fg={theme.muted}>{'  None'}</text>
+                    </box>
+                  )
                 const [, rawStatus] = item.split(' · ')
                 const status = rawStatus?.trim() ?? ''
                 const selected = idx === mcpIndex
                 const serverName = item.split(' · ')[0]?.trim() ?? ''
                 const policy = mcpPolicies[`${session?.sessionId ?? ''}:${serverName}`]
                 return (
-                  <box key={idx} flexShrink={0} height={1} onMouseDown={(event: { button: number }) => { if (event.button === 0) setMcpIndex(idx) }}>
-                    <text fg={selected ? theme.cyan : (status === 'disabled' ? theme.dim : theme.text)} wrapMode="none">
+                  <box
+                    key={idx}
+                    flexShrink={0}
+                    height={1}
+                    onMouseDown={(event: { button: number }) => {
+                      if (event.button === 0) setMcpIndex(idx)
+                    }}
+                  >
+                    <text fg={selected ? theme.cyan : status === 'disabled' ? theme.dim : theme.text} wrapMode="none">
                       {fitText(`  ${selected ? icons.g('▶') : ' '} ${item} · ${policy ? `applied ${policy}` : 'policy —'}`, overlayWidth - 4)}
                     </text>
                   </box>
@@ -337,23 +424,36 @@ export function DiagnosticsView({ services, theme, width, height, placement, tar
               // already applies and announces. One place truncates, and it says so.
               // Rows that share fields are a table: aligned columns, and a long
               // field wraps instead of being cut at the edge.
-              diagnosticRuns(section.items).map((run) => (run.kind === 'table' ? (
-                <box key={run.start} flexShrink={0} paddingLeft={2}>
-                  <DiagnosticsTable rows={run.rows} theme={theme} width={overlayWidth - 7} />
-                </box>
-              ) : run.items.map((item, idx) => (
-                <box key={run.start + idx} flexShrink={0} height={1}>
-                  <text fg={theme.text} wrapMode="none">{fitText(`  ${item}`, overlayWidth - 4)}</text>
-                </box>
-              ))))
+              diagnosticRuns(section.items).map((run) =>
+                run.kind === 'table' ? (
+                  <box key={run.start} flexShrink={0} paddingLeft={2}>
+                    <DiagnosticsTable rows={run.rows} theme={theme} width={overlayWidth - 7} />
+                  </box>
+                ) : (
+                  run.items.map((item, idx) => (
+                    <box key={run.start + idx} flexShrink={0} height={1}>
+                      <text fg={theme.text} wrapMode="none">
+                        {fitText(`  ${item}`, overlayWidth - 4)}
+                      </text>
+                    </box>
+                  ))
+                ),
+              )
             )}
           </box>
         ))}
       </scrollbox>
       <box paddingX={1} paddingBottom={1}>
-        <KeyHints width={overlayWidth - 4} hint={controls
+        <KeyHints
+          width={overlayWidth - 4}
+          hint={
+            controls
               ? `${mcpRows.length > 0 ? '↑↓ MCP · r reconnect · t toggle · o policy · d remove · ' : ''}⌃u/⌃d scroll · a set MCP JSON · f filter hooks · p/s/g reload · Esc close`
-              : '⌃u/⌃d scroll · Esc close'} theme={theme} fg={theme.dim} />
+              : '⌃u/⌃d scroll · Esc close'
+          }
+          theme={theme}
+          fg={theme.dim}
+        />
       </box>
     </box>
   )

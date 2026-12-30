@@ -19,7 +19,8 @@ export function sessionStatus(record: ArchiveRecord, now: number): SessionStatus
   return idle < STALE_MS ? 'stale' : 'unclean'
 }
 
-export const FILTER_HELP = 'agent:claude project:name min:3 status:active|stale|unclean label:k=v pr:owner/repo#1 -single -automated -unknown, other words match titles'
+export const FILTER_HELP =
+  'agent:claude project:name min:3 status:active|stale|unclean label:k=v pr:owner/repo#1 -single -automated -unknown, other words match titles'
 
 type Extra = { labels: (id: string) => string[]; pr: (record: ArchiveRecord) => string; now: number }
 
@@ -27,17 +28,27 @@ export function matchesFilter(record: ArchiveRecord, query: string, extra: Extra
   for (const word of query.trim().split(/\s+/).filter(Boolean)) {
     const [, key, value] = /^(agent|project|min|status|label|pr):(.+)$/i.exec(word) ?? []
     const flag = word.toLowerCase()
-    const ok = flag === '-single' ? record.prompts > 1
-      : flag === '-automated' ? record.health.archetype !== 'automation'
-      : flag === '-unknown' ? Boolean(record.cwd)
-      : !key ? `${record.title} ${record.sessionId}`.toLowerCase().includes(flag)
-      : key === 'agent' ? record.provider === value.toLowerCase()
-      : key === 'project' ? projectName(projectRoot(record.cwd)).toLowerCase().includes(value.toLowerCase())
-      : key === 'min' ? record.prompts >= Number(value)
-      : key === 'status' ? sessionStatus(record, extra.now) === value.toLowerCase()
-      : key === 'label' ? extra.labels(record.sessionId).includes(value)
-      // owner/repo#12 against the linked pull request's address.
-      : `${extra.pr(record)}/`.toLowerCase().includes(`/${value.toLowerCase().replace('#', '/pull/')}/`)
+    const ok =
+      flag === '-single'
+        ? record.prompts > 1
+        : flag === '-automated'
+          ? record.health.archetype !== 'automation'
+          : flag === '-unknown'
+            ? Boolean(record.cwd)
+            : !key
+              ? `${record.title} ${record.sessionId}`.toLowerCase().includes(flag)
+              : key === 'agent'
+                ? record.provider === value.toLowerCase()
+                : key === 'project'
+                  ? projectName(projectRoot(record.cwd)).toLowerCase().includes(value.toLowerCase())
+                  : key === 'min'
+                    ? record.prompts >= Number(value)
+                    : key === 'status'
+                      ? sessionStatus(record, extra.now) === value.toLowerCase()
+                      : key === 'label'
+                        ? extra.labels(record.sessionId).includes(value)
+                        : // owner/repo#12 against the linked pull request's address.
+                          `${extra.pr(record)}/`.toLowerCase().includes(`/${value.toLowerCase().replace('#', '/pull/')}/`)
     if (!ok) return false
   }
   return true
@@ -59,7 +70,10 @@ export const sessionFilter: PanelModule = {
     const found = await findSessions(query)
     return {
       title: 'Find sessions',
-      note: !query && !found.length ? 'No sessions on record yet. Open Analytics or run `brumby report scan`.' : `${found.length} sessions${found.length > SHOWN ? `, newest ${SHOWN} shown` : ''}. Search: ${FILTER_HELP}`,
+      note:
+        !query && !found.length
+          ? 'No sessions on record yet. Open Analytics or run `brumby report scan`.'
+          : `${found.length} sessions${found.length > SHOWN ? `, newest ${SHOWN} shown` : ''}. Search: ${FILTER_HELP}`,
       rows: found.slice(0, SHOWN).map(({ record, status, labels }) => ({
         id: record.sessionId,
         label: record.title || record.sessionId,

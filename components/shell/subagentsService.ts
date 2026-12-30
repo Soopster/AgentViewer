@@ -8,7 +8,11 @@ export type WebSubagentTranscriptService = {
 }
 
 export function createWebSubagentTranscriptService(fetcher: typeof fetch = (...args) => fetch(...args)): WebSubagentTranscriptService {
-  const query = (session: Pick<Session, 'provider' | 'providerInstanceId'>) => new URLSearchParams({ ...(session.provider ? { provider: session.provider } : {}), ...(session.providerInstanceId ? { providerInstanceId: session.providerInstanceId } : {}) })
+  const query = (session: Pick<Session, 'provider' | 'providerInstanceId'>) =>
+    new URLSearchParams({
+      ...(session.provider ? { provider: session.provider } : {}),
+      ...(session.providerInstanceId ? { providerInstanceId: session.providerInstanceId } : {}),
+    })
   const json = async (url: string, signal?: AbortSignal) => {
     const response = await fetcher(url, { signal })
     const body = await response.json().catch(() => ({}))
@@ -17,7 +21,9 @@ export function createWebSubagentTranscriptService(fetcher: typeof fetch = (...a
   }
   return {
     list: async (session, signal) => (await json(`/api/sessions/${encodeURIComponent(session.sessionId)}/subagents?${query(session)}`, signal)).subagents ?? [],
-    load: async (session, agentId, signal) => (await json(`/api/sessions/${encodeURIComponent(session.sessionId)}/subagents/${encodeURIComponent(agentId)}/messages?${query(session)}`, signal)).messages ?? [],
+    load: async (session, agentId, signal) =>
+      (await json(`/api/sessions/${encodeURIComponent(session.sessionId)}/subagents/${encodeURIComponent(agentId)}/messages?${query(session)}`, signal))
+        .messages ?? [],
   }
 }
 

@@ -30,28 +30,30 @@ const base = (id: string, patch: Partial<Schedule> = {}): Schedule => ({
 })
 
 const fired: string[] = []
-setScheduleRunner(async schedule => {
+setScheduleRunner(async (schedule) => {
   fired.push(schedule.id)
   return schedule.id === 'boom' ? { outcome: 'failed', error: 'nope' } : { outcome: 'ok', sessionId: 's1' }
 })
-const settle = () => new Promise(resolve => setTimeout(resolve, 30))
+const settle = () => new Promise((resolve) => setTimeout(resolve, 30))
 const T = 1_000_000_000_000
 
 // First tick only plans; nothing fires.
-updateScheduleState(state => { state.schedules.push(base('a'), base('boom'), base('stale', { catchUp: 'skip' }), base('exp', { expiresAt: T - 1 }), base('off', { enabled: false })) })
+updateScheduleState((state) => {
+  state.schedules.push(base('a'), base('boom'), base('stale', { catchUp: 'skip' }), base('exp', { expiresAt: T - 1 }), base('off', { enabled: false }))
+})
 await runScheduleTick(T)
 assert.deepEqual(fired, [], 'a fresh schedule is planned, not fired')
 const planned = readScheduleState().schedules
-assert.equal(planned.find(s => s.id === 'a')!.nextRunAt, T + 60_000)
-assert.equal(planned.find(s => s.id === 'exp')!.enabled, false, 'an expired schedule disables itself')
+assert.equal(planned.find((s) => s.id === 'a')!.nextRunAt, T + 60_000)
+assert.equal(planned.find((s) => s.id === 'exp')!.enabled, false, 'an expired schedule disables itself')
 
 // Due: fires once, advances, records a run.
 await runScheduleTick(T + 60_000)
 await settle()
 assert.deepEqual(fired.sort(), ['a', 'boom', 'stale'].sort())
-assert.equal(readScheduleState().schedules.find(s => s.id === 'a')!.nextRunAt, T + 120_000)
-assert.equal(readScheduleState().runs.filter(r => r.scheduleId === 'a' && r.outcome === 'ok').length, 1)
-assert.equal(readScheduleState().runs.find(r => r.scheduleId === 'boom')!.outcome, 'failed')
+assert.equal(readScheduleState().schedules.find((s) => s.id === 'a')!.nextRunAt, T + 120_000)
+assert.equal(readScheduleState().runs.filter((r) => r.scheduleId === 'a' && r.outcome === 'ok').length, 1)
+assert.equal(readScheduleState().runs.find((r) => r.scheduleId === 'boom')!.outcome, 'failed')
 
 // Re-ticking the same instant does not double-fire.
 fired.length = 0
@@ -65,9 +67,14 @@ const late = T + 60_000 + SCHEDULE_TICK_MS * 10 + 5 * 60_000
 await runScheduleTick(late)
 await settle()
 assert.ok((fired as string[]).includes('a'), 'catchUp once fires a missed run')
-assert.equal((fired as string[]).filter(id => id === 'a').length, 1, 'and only once')
+assert.equal((fired as string[]).filter((id) => id === 'a').length, 1, 'and only once')
 assert.ok(!(fired as string[]).includes('stale'), 'catchUp skip does not fire')
-assert.equal(readScheduleState().runs.filter(r => r.scheduleId === 'stale').at(-1)!.outcome, 'skipped')
+assert.equal(
+  readScheduleState()
+    .runs.filter((r) => r.scheduleId === 'stale')
+    .at(-1)!.outcome,
+  'skipped',
+)
 
 // Lease: a live second process is denied; this one still owns it.
 assert.equal(acquireScheduleLease(), true)
@@ -81,17 +88,23 @@ assert.equal(takeover.stdout, 'owner', 'a stale lease is taken over')
 // Seconds-level wake and one-offs.
 const { nextWakeDelay } = await import('../lib/schedules/engine')
 const wakeNow = Date.now()
-updateScheduleState(state => {
+updateScheduleState((state) => {
   state.schedules = [base('fast', { trigger: { kind: 'every', amount: 10, unit: 's' }, nextRunAt: wakeNow + 4000 })]
 })
 assert.ok(nextWakeDelay(wakeNow) >= 3900 && nextWakeDelay(wakeNow) <= 4000, 'wakes for the nearest due schedule, not a fixed tick')
-updateScheduleState(state => { state.schedules = [base('idle', { nextRunAt: wakeNow + 3_600_000 })] })
+updateScheduleState((state) => {
+  state.schedules = [base('idle', { nextRunAt: wakeNow + 3_600_000 })]
+})
 assert.equal(nextWakeDelay(wakeNow), SCHEDULE_TICK_MS, 'never sleeps past a tick')
-updateScheduleState(state => { state.schedules = [base('due', { nextRunAt: wakeNow - 5000 })] })
+updateScheduleState((state) => {
+  state.schedules = [base('due', { nextRunAt: wakeNow - 5000 })]
+})
 assert.equal(nextWakeDelay(wakeNow), 1000, 'never spins faster than once a second')
 fired.length = 0
 const at = wakeNow + 1000
-updateScheduleState(state => { state.schedules = [base('once', { trigger: { kind: 'at', at }, nextRunAt: at })] })
+updateScheduleState((state) => {
+  state.schedules = [base('once', { trigger: { kind: 'at', at }, nextRunAt: at })]
+})
 await runScheduleTick(at)
 await settle()
 assert.deepEqual(fired, ['once'], 'a one-off fires')

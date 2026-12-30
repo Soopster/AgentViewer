@@ -28,7 +28,12 @@ export type RailBrowse = {
  * highlight, and again when the window and the transcript followed. The highlight is now a cell the rail draws from;
  * the selection, its window and its transcript change together, in one render, when it rests.
  */
-export function useRailBrowse({ selectedKey, select, open, read }: {
+export function useRailBrowse({
+  selectedKey,
+  select,
+  open,
+  read,
+}: {
   selectedKey: string | null
   select: (key: string) => void
   /** Show the session just selected: its window and its transcript. */
@@ -46,12 +51,18 @@ export function useRailBrowse({ selectedKey, select, open, read }: {
     if (current) clearTimeout(current.timer)
     return current?.session ?? null
   }
-  const cancel = useStableEvent(() => { take(); browsedKeyCell.set(null) })
+  const cancel = useStableEvent(() => {
+    take()
+    browsedKeyCell.set(null)
+  })
   const settle = useStableEvent(() => {
     const session = take()
     if (!session) return false
     const key = sessionKey(session)
-    if (key === selectedKey) { browsedKeyCell.set(null); return false }
+    if (key === selectedKey) {
+      browsedKeyCell.set(null)
+      return false
+    }
     // The highlight stays until the selection is on the screen, or the old row would light up in between.
     settled.current = key
     select(key)
@@ -60,8 +71,13 @@ export function useRailBrowse({ selectedKey, select, open, read }: {
   })
   const rest = useStableEvent((session: Session, since: number) => {
     const reading = read(session, since)
-    if (!reading) { settle(); return }
-    const arrived = () => { if (pending.current?.session === session) settle() }
+    if (!reading) {
+      settle()
+      return
+    }
+    const arrived = () => {
+      if (pending.current?.session === session) settle()
+    }
     pending.current = { session, timer: setTimeout(arrived, READ_WAIT_MS) }
     reading.then(arrived, arrived)
   })
@@ -81,7 +97,13 @@ export function useRailBrowse({ selectedKey, select, open, read }: {
     cancel()
   }, [selectedKey])
   // Leaving the workspace keeps where the highlight got to.
-  useEffect(() => () => { const session = take(); if (session) select(sessionKey(session)) }, [])
+  useEffect(
+    () => () => {
+      const session = take()
+      if (session) select(sessionKey(session))
+    },
+    [],
+  )
   return { browsedKeyCell, browse, settle, cancel }
 }
 

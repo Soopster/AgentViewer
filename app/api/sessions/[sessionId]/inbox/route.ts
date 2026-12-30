@@ -5,9 +5,7 @@ import { resolveProviderInstance } from '@/lib/providerInstances'
 import { readSessionInboxState, updateSessionInboxState, type SessionInboxAction } from '@/lib/sessionInbox'
 import type { LinkedPullRequest } from '@/lib/types'
 
-const ACTIONS = new Set<SessionInboxAction>([
-  'pin', 'unpin', 'settle', 'reopen', 'snooze', 'unsnooze', 'seen', 'link-pr', 'auto-link-pr', 'unlink-pr',
-])
+const ACTIONS = new Set<SessionInboxAction>(['pin', 'unpin', 'settle', 'reopen', 'snooze', 'unsnooze', 'seen', 'link-pr', 'auto-link-pr', 'unlink-pr'])
 
 /** Accepts only the fields a client is allowed to set; `state`/`checkedAt` are
  *  the sweep's to write, never the caller's. */
@@ -45,11 +43,9 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
 
 export async function POST(request: NextRequest, { params }: { params: Promise<{ sessionId: string }> }) {
   const { sessionId } = await params
-  const body = await request.json().catch(() => ({})) as Record<string, unknown>
+  const body = (await request.json().catch(() => ({}))) as Record<string, unknown>
   const provider = isAgentProvider(body.provider) ? body.provider : undefined
-  const action = typeof body.action === 'string' && ACTIONS.has(body.action as SessionInboxAction)
-    ? body.action as SessionInboxAction
-    : undefined
+  const action = typeof body.action === 'string' && ACTIONS.has(body.action as SessionInboxAction) ? (body.action as SessionInboxAction) : undefined
   if (!provider || !action) return NextResponse.json({ error: 'provider and a valid inbox action are required' }, { status: 400 })
   if ((action === 'link-pr' || action === 'auto-link-pr') && !parseLinkedPr(body.linkedPr)) {
     return NextResponse.json({ error: `${action} requires linkedPr { repo, number }` }, { status: 400 })

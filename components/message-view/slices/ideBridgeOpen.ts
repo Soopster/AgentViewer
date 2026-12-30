@@ -5,14 +5,12 @@ import { usePresentationInterest } from '../../../lib/plugins/usePresentationInt
 import { useIdeBridge } from '../../useIdeBridge'
 
 export type UseIdeBridgeOpenGroupContext = {
-  projectView: { key: string; sessionCount: number; providerMode: 'current' | 'all'; } | undefined
+  projectView: { key: string; sessionCount: number; providerMode: 'current' | 'all' } | undefined
   session: Session | null
 }
 
 export function useIdeBridgeOpenGroup(ctx: UseIdeBridgeOpenGroupContext) {
-  const {
-    projectView, session,
-  } = ctx
+  const { projectView, session } = ctx
 
   // IDE bridge — the third Claude composer flow (brumby hosts an IDE
   // endpoint an external `claude` connects to; see channels/brumby-ide.ts).
@@ -23,6 +21,9 @@ export function useIdeBridgeOpenGroup(ctx: UseIdeBridgeOpenGroupContext) {
   const ideBridgeRef = useRef(ideBridge)
 
   return {
-    canUseIdeBridge, ideBridge, ideBridgeRef, acquireIdeBridgeView: idePresentation.acquire,
+    canUseIdeBridge,
+    ideBridge,
+    ideBridgeRef,
+    acquireIdeBridgeView: idePresentation.acquire,
   }
 }

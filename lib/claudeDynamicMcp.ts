@@ -9,8 +9,7 @@ declare global {
   var __brumbyClaudeDynamicMcp: Map<string, DynamicMcpServers> | undefined
 }
 
-const bySession = globalThis.__brumbyClaudeDynamicMcp
-  ?? (globalThis.__brumbyClaudeDynamicMcp = new Map<string, DynamicMcpServers>())
+const bySession = globalThis.__brumbyClaudeDynamicMcp ?? (globalThis.__brumbyClaudeDynamicMcp = new Map<string, DynamicMcpServers>())
 const MAX_TRACKED_SESSIONS = 256
 
 function stringRecord(value: unknown): Record<string, string> | undefined {
@@ -48,9 +47,7 @@ function toolPolicies(value: unknown): McpServerToolPolicy[] | undefined {
 function parseServer(value: unknown): McpServerConfigForProcessTransport {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('Each MCP server must be a configuration object')
   const input = value as Record<string, unknown>
-  const timeout = typeof input.timeout === 'number' && Number.isFinite(input.timeout) && input.timeout >= 1000
-    ? Math.floor(input.timeout)
-    : undefined
+  const timeout = typeof input.timeout === 'number' && Number.isFinite(input.timeout) && input.timeout >= 1000 ? Math.floor(input.timeout) : undefined
   const alwaysLoad = typeof input.alwaysLoad === 'boolean' ? input.alwaysLoad : undefined
   if (input.type === 'http' || input.type === 'sse') {
     const url = typeof input.url === 'string' ? input.url.trim() : ''
@@ -76,11 +73,14 @@ function parseServer(value: unknown): McpServerConfigForProcessTransport {
   if (input.type !== undefined && input.type !== 'stdio') throw new Error('MCP type must be stdio, http, sse, or sdk')
   const command = typeof input.command === 'string' ? input.command.trim() : ''
   if (!command) throw new Error('stdio MCP server requires command')
-  const args = input.args === undefined
-    ? undefined
-    : Array.isArray(input.args) && input.args.every((item) => typeof item === 'string')
-      ? input.args as string[]
-      : (() => { throw new Error('MCP args must be an array of strings') })()
+  const args =
+    input.args === undefined
+      ? undefined
+      : Array.isArray(input.args) && input.args.every((item) => typeof item === 'string')
+        ? (input.args as string[])
+        : (() => {
+            throw new Error('MCP args must be an array of strings')
+          })()
   const env = stringRecord(input.env)
   return {
     type: 'stdio',

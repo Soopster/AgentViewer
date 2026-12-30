@@ -13,7 +13,16 @@ export const DiffFooterContext = createContext<{
   notice: (text: string) => void
 } | null>(null)
 
-export function DiffFooter({ width, theme, plain, layout, numbers, headers, syntax, onAction }: {
+export function DiffFooter({
+  width,
+  theme,
+  plain,
+  layout,
+  numbers,
+  headers,
+  syntax,
+  onAction,
+}: {
   width: number
   theme: TuiThemePalette
   plain: boolean
@@ -27,8 +36,7 @@ export function DiffFooter({ width, theme, plain, layout, numbers, headers, synt
   const segments: (InlineTextSegment & { command?: DiffAction })[] = []
   const add = (text: string, command?: DiffAction, fg = theme.cyan) => {
     const hot = command && hover === command
-    segments.push({ text, command, fg: hot ? theme.text : fg, bg: hot ? theme.surface3 : undefined,
-      attributes: hot ? TextAttributes.UNDERLINE : undefined })
+    segments.push({ text, command, fg: hot ? theme.text : fg, bg: hot ? theme.surface3 : undefined, attributes: hot ? TextAttributes.UNDERLINE : undefined })
   }
   const item = (key: DiffAction, label: string) => {
     if (segments.length) add('  ')
@@ -59,18 +67,26 @@ export function DiffFooter({ width, theme, plain, layout, numbers, headers, synt
     const index = inlineSegmentIndexAt(segments, width, event.x - (event.currentTarget?.x ?? event.x))
     return index == null ? undefined : segments[index]?.command
   }
-  return <box marginTop={1} width={width} height={1}
-    onMouseOver={event => setHover(target(event))}
-    onMouseMove={event => setHover(target(event))}
-    onMouseOut={() => setHover(undefined)}
-    onMouseUp={event => {
-      if (event.button !== 0) return
-      const action = target(event)
-      if (!action) return
-      event.stopPropagation()
-      setHover(undefined)
-      onAction(action)
-    }}>
-    <SpanText fg={theme.cyan} wrapMode="none">{renderInlineTextSegments(segments, width, theme.dim)}</SpanText>
-  </box>
+  return (
+    <box
+      marginTop={1}
+      width={width}
+      height={1}
+      onMouseOver={(event) => setHover(target(event))}
+      onMouseMove={(event) => setHover(target(event))}
+      onMouseOut={() => setHover(undefined)}
+      onMouseUp={(event) => {
+        if (event.button !== 0) return
+        const action = target(event)
+        if (!action) return
+        event.stopPropagation()
+        setHover(undefined)
+        onAction(action)
+      }}
+    >
+      <SpanText fg={theme.cyan} wrapMode="none">
+        {renderInlineTextSegments(segments, width, theme.dim)}
+      </SpanText>
+    </box>
+  )
 }

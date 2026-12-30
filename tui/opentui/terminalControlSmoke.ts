@@ -13,9 +13,12 @@ const { startShell, getShells, resetShellsForTest } = await import('./shellStore
 
 // Keys.
 assert.equal(encodeKeySpecs(['C-c'], false), '\x03')
-assert.equal(encodeKeySpecs(['Up'], false), '\x1b[A'); assert.equal(encodeKeySpecs(['Up'], true), '\x1bOA')
-assert.equal(encodeKeySpecs(['Enter'], false), '\r'); assert.equal(encodeKeySpecs(['Esc', 'Tab'], false), '\x1b\t')
-assert.equal(encodeKeySpecs(['M-b'], false), '\x1bb'); assert.equal(encodeKeySpecs(['S-Tab'], false), '\x1b[Z')
+assert.equal(encodeKeySpecs(['Up'], false), '\x1b[A')
+assert.equal(encodeKeySpecs(['Up'], true), '\x1bOA')
+assert.equal(encodeKeySpecs(['Enter'], false), '\r')
+assert.equal(encodeKeySpecs(['Esc', 'Tab'], false), '\x1b\t')
+assert.equal(encodeKeySpecs(['M-b'], false), '\x1bb')
+assert.equal(encodeKeySpecs(['S-Tab'], false), '\x1b[Z')
 assert.equal(encodeKeySpecs(['a', 'B'], false), 'aB')
 assert.throws(() => parseKeySpec('Hyper'), /Unknown key/)
 
@@ -27,7 +30,8 @@ assert.deepEqual(JSON.parse(/const TERMINAL_CLI_VERBS = (\[[^\]]*\])/.exec(launc
 writeFileSync(join(dir, 'terminal-999999.sock'), '')
 const control = await startTerminalControl(dir)
 assert.equal(existsSync(join(dir, 'terminal-999999.sock')), false, 'a stale socket is removed')
-assert.equal(statSync(dir).mode & 0o777, 0o700); assert.equal(statSync(control.socketPath).mode & 0o777, 0o600)
+assert.equal(statSync(dir).mode & 0o777, 0o700)
+assert.equal(statSync(control.socketPath).mode & 0o777, 0o600)
 assert.equal(findControlSockets(dir).length, 1)
 
 const cwd = realpathSync(mkdtempSync(join(tmpdir(), 'avc-cwd-')))
@@ -38,19 +42,32 @@ const shellId = await startShell({ cwd, cols: 100, rows: 30, ownerId: 'ws' })
 async function cli(...argv: string[]) {
   const lines: string[] = []
   const original = console.log
-  console.log = (line: unknown) => { lines.push(String(line)) }
-  try { const code = await runTerminalCli([...argv, '--compact']); return { code, out: lines.length ? JSON.parse(lines.join('\n')) : null } } finally { console.log = original }
+  console.log = (line: unknown) => {
+    lines.push(String(line))
+  }
+  try {
+    const code = await runTerminalCli([...argv, '--compact'])
+    return { code, out: lines.length ? JSON.parse(lines.join('\n')) : null }
+  } finally {
+    console.log = original
+  }
 }
 async function until(check: () => Promise<boolean>, what: string, ms = 8000) {
   const end = Date.now() + ms
-  while (Date.now() < end) { if (await check()) return; await new Promise((resolve) => setTimeout(resolve, 100)) }
+  while (Date.now() < end) {
+    if (await check()) return
+    await new Promise((resolve) => setTimeout(resolve, 100))
+  }
   throw new Error(`timed out: ${what}`)
 }
 const screen = async (...extra: string[]) => ((await cli('read', shellId, ...extra)).out.lines as string[]).join('\n')
 
 try {
   const listed = (await cli('list')).out.terminals
-  assert.equal(listed.length, 1); assert.equal(listed[0].id, shellId); assert.equal(listed[0].kind, 'shell'); assert.equal(listed[0].cwd, cwd)
+  assert.equal(listed.length, 1)
+  assert.equal(listed[0].id, shellId)
+  assert.equal(listed[0].kind, 'shell')
+  assert.equal(listed[0].cwd, cwd)
 
   // run: argv is quoted, so a value cannot become syntax.
   await until(async () => (await screen()).trim().length > 0, 'the shell drew a prompt')
@@ -75,9 +92,11 @@ try {
   await cli('run', shellId, '--command', `printf 'output\\n──────────────\\n Enter to select · ↑/↓ to navigate · Esc to cancel\\n'`)
   await until(async () => (await cli('list')).out.terminals[0].agentState === 'blocked', 'the agent state reads blocked')
   const blocked = await cli('wait', shellId, '--until', 'blocked', '--timeout', '3000')
-  assert.equal(blocked.code, 0); assert.equal(blocked.out.agent, 'claude')
+  assert.equal(blocked.code, 0)
+  assert.equal(blocked.out.agent, 'claude')
   const timedOut = await cli('wait', shellId, '--until', 'working', '--timeout', '700')
-  assert.equal(timedOut.code, 3); assert.equal(timedOut.out.reached, false)
+  assert.equal(timedOut.code, 3)
+  assert.equal(timedOut.out.reached, false)
 
   // Refusals are errors, not silence.
   await assert.rejects(cli('read', 'shell-nope'), /No terminal/)
@@ -98,9 +117,17 @@ try {
   const { registerWindowBridge } = await import('./windowControlBridge')
   const acted: string[] = []
   registerWindowBridge({
-    list: () => [{ number: 1, key: 'claude:a', title: 'A', focused: true }, { number: 2, key: 'surface:terminal', title: 'Terminal', focused: false }],
-    act: (key, action) => { acted.push(`${key}:${action}`); return true },
-    arrange: (arrangement) => { acted.push(`layout:${arrangement}`) },
+    list: () => [
+      { number: 1, key: 'claude:a', title: 'A', focused: true },
+      { number: 2, key: 'surface:terminal', title: 'Terminal', focused: false },
+    ],
+    act: (key, action) => {
+      acted.push(`${key}:${action}`)
+      return true
+    },
+    arrange: (arrangement) => {
+      acted.push(`layout:${arrangement}`)
+    },
   })
   assert.equal(((await cli('windows')).out as { windows: unknown[] }).windows.length, 2)
   await cli('window', '2', 'float')

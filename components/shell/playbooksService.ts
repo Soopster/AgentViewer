@@ -14,8 +14,11 @@ export function createWebPlaybooksService(fetcher: typeof fetch = (...args) => f
   return {
     list: (cwd, signal) => request({ signal }, cwd),
     read: async (cwd, name, signal) => (await request<{ playbook: Awaited<ReturnType<PluginPlaybookService['read']>> }>({ signal }, cwd, name)).playbook,
-    write: (cwd, playbook, previousName, signal) => request({ method: 'PUT', signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cwd, playbook, previousName }) }, cwd),
-    remove: async (cwd, name, signal) => { await request({ method: 'DELETE', signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cwd, name }) }, cwd) },
+    write: (cwd, playbook, previousName, signal) =>
+      request({ method: 'PUT', signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cwd, playbook, previousName }) }, cwd),
+    remove: async (cwd, name, signal) => {
+      await request({ method: 'DELETE', signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cwd, name }) }, cwd)
+    },
   }
 }
 

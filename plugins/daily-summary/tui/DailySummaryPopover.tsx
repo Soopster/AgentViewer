@@ -8,13 +8,7 @@ import { MODAL_CONTENT_Z_INDEX, PopoverDetachButton, popoverFrameCells, popoverR
 import { useTuiIcons } from '../../../tui/opentui/shell/sdk'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ScrollBoxRenderable } from '@opentui/core'
-import {
-  DAILY_SUMMARY_RANGES,
-  dailySummaryLineTone,
-  formatDailySummaryMarkdown,
-  type DailySummary,
-  type DailySummaryRange,
-} from '../../../lib/dailySummary'
+import { DAILY_SUMMARY_RANGES, dailySummaryLineTone, formatDailySummaryMarkdown, type DailySummary, type DailySummaryRange } from '../../../lib/dailySummary'
 
 type DailySummaryKeyEvent = { name: string; ctrl: boolean; shift: boolean; sequence: string }
 
@@ -77,15 +71,23 @@ export function DailySummaryPopover({
     const controller = new AbortController()
     setLoading(true)
     setError(null)
-    readRef.current(range, controller.signal)
+    readRef
+      .current(range, controller.signal)
       .then((next) => {
         if (cancelled) return
         setSummary(next)
         if (scrollRef.current) scrollRef.current.scrollTop = 0
       })
-      .catch((err: unknown) => { if (!cancelled) setError(err instanceof Error ? err.message : 'Could not read the summary') })
-      .finally(() => { if (!cancelled) setLoading(false) })
-    return () => { cancelled = true; controller.abort() }
+      .catch((err: unknown) => {
+        if (!cancelled) setError(err instanceof Error ? err.message : 'Could not read the summary')
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false)
+      })
+    return () => {
+      cancelled = true
+      controller.abort()
+    }
   }, [range, reloadToken])
 
   const markdown = useMemo(() => (summary ? formatDailySummaryMarkdown(summary) : ''), [summary])
@@ -101,52 +103,97 @@ export function DailySummaryPopover({
   const footerH = 2
   const bodyH = Math.max(popH - headerH - footerH - frame, 4)
 
-  const scrollBody = useCallback((delta: number) => {
-    const box = scrollRef.current
-    if (!box) return
-    box.scrollTop = Math.max(0, Math.min(box.scrollTop + delta, Math.max(box.scrollHeight - bodyH, 0)))
-  }, [bodyH])
+  const scrollBody = useCallback(
+    (delta: number) => {
+      const box = scrollRef.current
+      if (!box) return
+      box.scrollTop = Math.max(0, Math.min(box.scrollTop + delta, Math.max(box.scrollHeight - bodyH, 0)))
+    },
+    [bodyH],
+  )
 
-  const handleKey = useCallback((key: DailySummaryKeyEvent) => {
-    if (key.name === 'escape' || key.sequence === 'q') { onClose(); return }
-    const direct = RANGE_KEYS[key.sequence]
-    if (direct) { setRange(direct); return }
-    if (key.name === 'tab' || key.name === 'right' || key.name === 'left') {
-      const step = key.shift || key.name === 'left' ? -1 : 1
-      setRange((current) => DAILY_SUMMARY_RANGES[(DAILY_SUMMARY_RANGES.indexOf(current) + step + DAILY_SUMMARY_RANGES.length) % DAILY_SUMMARY_RANGES.length]!)
-      return
-    }
-    if (key.name === 'j' || key.name === 'down') { scrollBody(1); return }
-    if (key.name === 'k' || key.name === 'up') { scrollBody(-1); return }
-    if (key.name === 'pagedown' || key.name === 'space' || (key.ctrl && key.name === 'd')) { scrollBody(bodyH); return }
-    if (key.name === 'pageup' || (key.ctrl && key.name === 'u')) { scrollBody(-bodyH); return }
-    if (key.sequence === 'g' || key.name === 'home') { scrollBody(-Number.MAX_SAFE_INTEGER); return }
-    if (key.sequence === 'G' || key.name === 'end') { scrollBody(Number.MAX_SAFE_INTEGER); return }
-    if (key.sequence === 'r') { setReloadToken((token) => token + 1); return }
-    if (!summary) return
-    if (key.sequence === 'c' && onCopy) {
-      onCopy(markdown)
-      onNotice('info', `Copied the summary for ${RANGE_LABELS[range]}`, 3000)
-      return
-    }
-    if (key.sequence === 'a' && onSendToComposer) {
-      onSendToComposer(`Turn this record of my agents' work into a short status update: what got done, what is in progress, and what is blocked on me. Keep it factual and do not invent work that is not listed.\n\n${markdown}`)
-      return
-    }
-  }, [bodyH, markdown, onClose, onCopy, onNotice, onSendToComposer, range, scrollBody, summary])
+  const handleKey = useCallback(
+    (key: DailySummaryKeyEvent) => {
+      if (key.name === 'escape' || key.sequence === 'q') {
+        onClose()
+        return
+      }
+      const direct = RANGE_KEYS[key.sequence]
+      if (direct) {
+        setRange(direct)
+        return
+      }
+      if (key.name === 'tab' || key.name === 'right' || key.name === 'left') {
+        const step = key.shift || key.name === 'left' ? -1 : 1
+        setRange((current) => DAILY_SUMMARY_RANGES[(DAILY_SUMMARY_RANGES.indexOf(current) + step + DAILY_SUMMARY_RANGES.length) % DAILY_SUMMARY_RANGES.length]!)
+        return
+      }
+      if (key.name === 'j' || key.name === 'down') {
+        scrollBody(1)
+        return
+      }
+      if (key.name === 'k' || key.name === 'up') {
+        scrollBody(-1)
+        return
+      }
+      if (key.name === 'pagedown' || key.name === 'space' || (key.ctrl && key.name === 'd')) {
+        scrollBody(bodyH)
+        return
+      }
+      if (key.name === 'pageup' || (key.ctrl && key.name === 'u')) {
+        scrollBody(-bodyH)
+        return
+      }
+      if (key.sequence === 'g' || key.name === 'home') {
+        scrollBody(-Number.MAX_SAFE_INTEGER)
+        return
+      }
+      if (key.sequence === 'G' || key.name === 'end') {
+        scrollBody(Number.MAX_SAFE_INTEGER)
+        return
+      }
+      if (key.sequence === 'r') {
+        setReloadToken((token) => token + 1)
+        return
+      }
+      if (!summary) return
+      if (key.sequence === 'c' && onCopy) {
+        onCopy(markdown)
+        onNotice('info', `Copied the summary for ${RANGE_LABELS[range]}`, 3000)
+        return
+      }
+      if (key.sequence === 'a' && onSendToComposer) {
+        onSendToComposer(
+          `Turn this record of my agents' work into a short status update: what got done, what is in progress, and what is blocked on me. Keep it factual and do not invent work that is not listed.\n\n${markdown}`,
+        )
+        return
+      }
+    },
+    [bodyH, markdown, onClose, onCopy, onNotice, onSendToComposer, range, scrollBody, summary],
+  )
 
-  useEffect(() => { onKeyHandlerReady(handleKey) }, [handleKey, onKeyHandlerReady])
+  useEffect(() => {
+    onKeyHandlerReady(handleKey)
+  }, [handleKey, onKeyHandlerReady])
 
   const toneColor = (tone: ReturnType<typeof dailySummaryLineTone>): string => {
     switch (tone) {
-      case 'title': return accentColor
-      case 'repo': return theme.cyan
-      case 'waiting': return theme.amber
-      case 'heading': return theme.muted
-      case 'prompt': return theme.muted
-      case 'item': return theme.text
-      case 'note': return theme.dim
-      default: return theme.dim
+      case 'title':
+        return accentColor
+      case 'repo':
+        return theme.cyan
+      case 'waiting':
+        return theme.amber
+      case 'heading':
+        return theme.muted
+      case 'prompt':
+        return theme.muted
+      case 'item':
+        return theme.text
+      case 'note':
+        return theme.dim
+      default:
+        return theme.dim
     }
   }
 
@@ -167,12 +214,24 @@ export function DailySummaryPopover({
       <box height={headerH} paddingX={1} border={['bottom']} borderStyle="single" borderColor={theme.border} flexDirection="row">
         {/* One text per range, so each is its own click target. */}
         {DAILY_SUMMARY_RANGES.map((entry) => (
-          <text key={entry} fg={entry === range ? accentColor : theme.dim} wrapMode="none" selectable={false} flexShrink={0}
-            onMouseDown={(event: { button: number; stopPropagation?: () => void }) => { if (event.button !== 0) return; event.stopPropagation?.(); setRange(entry) }}>
+          <text
+            key={entry}
+            fg={entry === range ? accentColor : theme.dim}
+            wrapMode="none"
+            selectable={false}
+            flexShrink={0}
+            onMouseDown={(event: { button: number; stopPropagation?: () => void }) => {
+              if (event.button !== 0) return
+              event.stopPropagation?.()
+              setRange(entry)
+            }}
+          >
             {`${entry === range ? `${icons.g('●')} ` : `${icons.g('○')} `}${RANGE_LABELS[entry]}   `}
           </text>
         ))}
-        <text fg={theme.dim} wrapMode="none">{loading ? 'reading…' : ''}</text>
+        <text fg={theme.dim} wrapMode="none">
+          {loading ? 'reading…' : ''}
+        </text>
       </box>
 
       <scrollbox
@@ -185,7 +244,9 @@ export function DailySummaryPopover({
       >
         <box paddingX={1} flexDirection="column">
           {error ? (
-            <text fg={theme.red} wrapMode="word" width={innerW}>{error}</text>
+            <text fg={theme.red} wrapMode="word" width={innerW}>
+              {error}
+            </text>
           ) : !summary ? (
             <text fg={theme.dim}>Reading sessions, commits and pull requests…</text>
           ) : (

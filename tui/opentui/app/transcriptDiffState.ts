@@ -2,9 +2,17 @@ import { useMemo } from 'react'
 import { useCellValue, type Cell } from '../cell'
 import type { TranscriptDiffControls } from './SplitTranscriptPane'
 
-type Values = Pick<TranscriptDiffControls,
-  | 'diffNotes' | 'diffDraft' | 'hoveredDiffAnchor' | 'diffPlainCardKeys' | 'diffHiddenLineNumberCardKeys'
-  | 'diffHiddenHunkHeaderCardKeys' | 'diffRowCursorByCardKey' | 'diffSelectionAnchorByCardKey'>
+type Values = Pick<
+  TranscriptDiffControls,
+  | 'diffNotes'
+  | 'diffDraft'
+  | 'hoveredDiffAnchor'
+  | 'diffPlainCardKeys'
+  | 'diffHiddenLineNumberCardKeys'
+  | 'diffHiddenHunkHeaderCardKeys'
+  | 'diffRowCursorByCardKey'
+  | 'diffSelectionAnchorByCardKey'
+>
 
 /** Review state of the diffs in a transcript. Only the windows drawing them read it, so hovering a row or typing a note is theirs to render. */
 export type TranscriptDiffSource = Omit<TranscriptDiffControls, keyof Values> & {
@@ -21,10 +29,29 @@ export function useTranscriptDiffControls(source: TranscriptDiffSource): Transcr
   const diffHiddenHunkHeaderCardKeys = useCellValue(cells.diffHiddenHunkHeaderCardKeys)
   const diffRowCursorByCardKey = useCellValue(cells.diffRowCursorByCardKey)
   const diffSelectionAnchorByCardKey = useCellValue(cells.diffSelectionAnchorByCardKey)
-  return useMemo(() => ({
-    ...actions, diffNotes, diffDraft, hoveredDiffAnchor, diffPlainCardKeys, diffHiddenLineNumberCardKeys,
-    diffHiddenHunkHeaderCardKeys, diffRowCursorByCardKey, diffSelectionAnchorByCardKey,
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }), [source, diffNotes, diffDraft, hoveredDiffAnchor, diffPlainCardKeys, diffHiddenLineNumberCardKeys,
-    diffHiddenHunkHeaderCardKeys, diffRowCursorByCardKey, diffSelectionAnchorByCardKey])
+  return useMemo(
+    () => ({
+      ...actions,
+      diffNotes,
+      diffDraft,
+      hoveredDiffAnchor,
+      diffPlainCardKeys,
+      diffHiddenLineNumberCardKeys,
+      diffHiddenHunkHeaderCardKeys,
+      diffRowCursorByCardKey,
+      diffSelectionAnchorByCardKey,
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }),
+    [
+      source,
+      diffNotes,
+      diffDraft,
+      hoveredDiffAnchor,
+      diffPlainCardKeys,
+      diffHiddenLineNumberCardKeys,
+      diffHiddenHunkHeaderCardKeys,
+      diffRowCursorByCardKey,
+      diffSelectionAnchorByCardKey,
+    ],
+  )
 }

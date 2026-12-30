@@ -10,12 +10,7 @@ import {
 } from '@/lib/remoteAuth'
 import { listAdvertisedEndpoints, setPreferredEndpointKind } from '@/lib/remoteEndpoints'
 import type { EndpointKind } from '@/lib/remoteEndpoints'
-import {
-  disableTailscaleServe,
-  enableTailscaleServe,
-  readTailscaleStatus,
-  tailscaleEndpoints,
-} from '@/lib/tailscale'
+import { disableTailscaleServe, enableTailscaleServe, readTailscaleStatus, tailscaleEndpoints } from '@/lib/tailscale'
 
 const VALID_KINDS: EndpointKind[] = ['loopback', 'lan', 'private', 'tunnel']
 
@@ -89,17 +84,14 @@ export async function POST(request: NextRequest) {
     return respond(request)
   }
   if (action === 'tailscale-serve') {
-    const result = body?.enabled === false
-      ? await disableTailscaleServe()
-      : await enableTailscaleServe(resolvePort(request))
+    const result = body?.enabled === false ? await disableTailscaleServe() : await enableTailscaleServe(resolvePort(request))
     if (!result.ok) return NextResponse.json({ error: result.error ?? 'Tailscale command failed' }, { status: 400 })
     return respond(request)
   }
 
   return NextResponse.json(
     {
-      error:
-        'action must be enable, disable, pair, revoke, revoke-all, prefer-endpoint, or tailscale-serve',
+      error: 'action must be enable, disable, pair, revoke, revoke-all, prefer-endpoint, or tailscale-serve',
     },
     { status: 400 },
   )

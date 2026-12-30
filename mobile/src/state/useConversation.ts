@@ -21,46 +21,55 @@ export function useConversation(client: Client, session: Session) {
     // Nothing is recorded for a new session until its first message.
     if (pending) return
     const target = { sessionId, ...(provider ? { provider } : {}), ...(providerInstanceId ? { providerInstanceId } : {}) } as Session
-    const show = (next: Transcript | null) => { held.current = next; setTranscript(next) }
+    const show = (next: Transcript | null) => {
+      held.current = next
+      setTranscript(next)
+    }
     show(null)
     let resuming = true
     let restart: (() => void) | undefined
-    const start = () => keepStream({
-      client,
-      // A stream from the end sends 2,000 rows; reading a page first keeps a phone's first paint small.
-      path: async () => {
-        resuming = true
-        let from = held.current
-        if (!from) {
-          const page = await client.json<MessageWindow>(sessionPath(target, 'messages', { tail: 1, limit: PAGE, media: 'ref' }))
-          from = mergeWindow(null, page)!
-          show(from)
-        }
-        const offset = Math.max(from.offset, from.offset + from.messages.length - OVERLAP)
-        return sessionPath(target, 'messages/events', { offset, backfill: OVERLAP, media: 'ref' })
-      },
-      stallMs: 45_000,
-      onConnection: (state, message) => {
-        setConnection(state)
-        setError(state === 'live' || state === 'connecting' ? null : message ?? null)
-      },
-      onFrame: ({ event, data }) => {
-        if (event === 'error') {
-          const message = (data as { error?: unknown } | null)?.error
-          setError(typeof message === 'string' ? message : 'The transcript could not be read.')
-          return
-        }
-        if (event !== 'messages' || !isWindow(data)) return
-        const next = mergeWindow(held.current, data, resuming)
-        resuming = false
-        show(next)
-        // Rewritten beneath us: read it again from its end.
-        if (!next) restart?.()
-      },
-    })
+    const start = () =>
+      keepStream({
+        client,
+        // A stream from the end sends 2,000 rows; reading a page first keeps a phone's first paint small.
+        path: async () => {
+          resuming = true
+          let from = held.current
+          if (!from) {
+            const page = await client.json<MessageWindow>(sessionPath(target, 'messages', { tail: 1, limit: PAGE, media: 'ref' }))
+            from = mergeWindow(null, page)!
+            show(from)
+          }
+          const offset = Math.max(from.offset, from.offset + from.messages.length - OVERLAP)
+          return sessionPath(target, 'messages/events', { offset, backfill: OVERLAP, media: 'ref' })
+        },
+        stallMs: 45_000,
+        onConnection: (state, message) => {
+          setConnection(state)
+          setError(state === 'live' || state === 'connecting' ? null : (message ?? null))
+        },
+        onFrame: ({ event, data }) => {
+          if (event === 'error') {
+            const message = (data as { error?: unknown } | null)?.error
+            setError(typeof message === 'string' ? message : 'The transcript could not be read.')
+            return
+          }
+          if (event !== 'messages' || !isWindow(data)) return
+          const next = mergeWindow(held.current, data, resuming)
+          resuming = false
+          show(next)
+          // Rewritten beneath us: read it again from its end.
+          if (!next) restart?.()
+        },
+      })
     let stop = start()
-    restart = () => { stop(); stop = start() }
-    return () => { stop() }
+    restart = () => {
+      stop()
+      stop = start()
+    }
+    return () => {
+      stop()
+    }
   }, [client, sessionId, provider, providerInstanceId, pending])
 
   const loadEarlier = useCallback(() => {
@@ -68,10 +77,14 @@ export function useConversation(client: Client, session: Session) {
     if (!from || from.offset === 0 || loadingEarlier) return
     const offset = Math.max(0, from.offset - PAGE)
     setLoadingEarlier(true)
-    client.json<MessageWindow>(sessionPath(session, 'messages', { offset, limit: from.offset - offset, media: 'ref' }))
-      .then(page => {
+    client
+      .json<MessageWindow>(sessionPath(session, 'messages', { offset, limit: from.offset - offset, media: 'ref' }))
+      .then((page) => {
         const next = held.current && prependPage(held.current, page)
-        if (next) { held.current = next; setTranscript(next) }
+        if (next) {
+          held.current = next
+          setTranscript(next)
+        }
       })
       .catch((reason: unknown) => setError(reason instanceof Error ? reason.message : String(reason)))
       .finally(() => setLoadingEarlier(false))

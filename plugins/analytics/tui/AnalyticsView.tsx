@@ -85,17 +85,13 @@ type Props = {
 // Chart components
 // ---------------------------------------------------------------------------
 
-function Sparkline({
-  values, width, height, theme, colors,
-}: {
-  values: number[]
-  width: number
-  height: number
-  theme: TuiThemePalette
-  colors: string[]
-}) {
+function Sparkline({ values, width, height, theme, colors }: { values: number[]; width: number; height: number; theme: TuiThemePalette; colors: string[] }) {
   if (values.length === 0 || height < 2) {
-    return <box width={width}><text fg={theme.dim}>(no data)</text></box>
+    return (
+      <box width={width}>
+        <text fg={theme.dim}>(no data)</text>
+      </box>
+    )
   }
   const max = Math.max(1, ...values)
   // Sample to fit width
@@ -118,17 +114,37 @@ function Sparkline({
     }
     const color = colors[Math.min(colors.length - 1, Math.floor(((height - 1 - r) / height) * colors.length))] ?? theme.cyan
     rows.push(
-      <box key={r}><text fg={color} wrapMode="none">{chars.join('')}</text></box>
+      <box key={r}>
+        <text fg={color} wrapMode="none">
+          {chars.join('')}
+        </text>
+      </box>,
     )
   }
-  return <box flexDirection="column" width={width}>{rows}</box>
+  return (
+    <box flexDirection="column" width={width}>
+      {rows}
+    </box>
+  )
 }
 
 // ---------------------------------------------------------------------------
 // AnalyticsPopover
 // ---------------------------------------------------------------------------
 
-export function AnalyticsPopover({ detail, theme, width, height, onClose, onKeyHandlerReady, docked = false, onDetach, pane: controlledPane, onPaneChange, header }: Props) {
+export function AnalyticsPopover({
+  detail,
+  theme,
+  width,
+  height,
+  onClose,
+  onKeyHandlerReady,
+  docked = false,
+  onDetach,
+  pane: controlledPane,
+  onPaneChange,
+  header,
+}: Props) {
   const [analytics, setAnalytics] = useState<Analytics | null>(null)
   // Health is a cheap single-pass computation, so it stays on the main thread
   // rather than round-tripping through the analytics worker.
@@ -166,23 +182,43 @@ export function AnalyticsPopover({ detail, theme, width, height, onClose, onKeyH
     }
   }, [detail])
 
-  const handleKey = useCallback((key: AnalyticsKeyEvent) => {
-    if (key.name === 'escape') { onClose(); return }
-    if (key.sequence >= '0' && key.sequence <= '6') {
-      setPane(parseInt(key.sequence, 10) as PaneId)
-      return
-    }
-    if (key.name === 'tab') {
-      setPane((p) => ((p + 1) % PANE_COUNT) as PaneId)
-      return
-    }
-    if (key.name === 'j' || key.name === 'down') { scrollRef.current?.scrollBy(1); return }
-    if (key.name === 'k' || key.name === 'up')   { scrollRef.current?.scrollBy(-1); return }
-    if (key.name === 'd')                         { scrollRef.current?.scrollBy(10); return }
-    if (key.name === 'u')                         { scrollRef.current?.scrollBy(-10); return }
-  }, [onClose, setPane])
+  const handleKey = useCallback(
+    (key: AnalyticsKeyEvent) => {
+      if (key.name === 'escape') {
+        onClose()
+        return
+      }
+      if (key.sequence >= '0' && key.sequence <= '6') {
+        setPane(parseInt(key.sequence, 10) as PaneId)
+        return
+      }
+      if (key.name === 'tab') {
+        setPane((p) => ((p + 1) % PANE_COUNT) as PaneId)
+        return
+      }
+      if (key.name === 'j' || key.name === 'down') {
+        scrollRef.current?.scrollBy(1)
+        return
+      }
+      if (key.name === 'k' || key.name === 'up') {
+        scrollRef.current?.scrollBy(-1)
+        return
+      }
+      if (key.name === 'd') {
+        scrollRef.current?.scrollBy(10)
+        return
+      }
+      if (key.name === 'u') {
+        scrollRef.current?.scrollBy(-10)
+        return
+      }
+    },
+    [onClose, setPane],
+  )
 
-  useEffect(() => { onKeyHandlerReady(handleKey) }, [handleKey, onKeyHandlerReady])
+  useEffect(() => {
+    onKeyHandlerReady(handleKey)
+  }, [handleKey, onKeyHandlerReady])
 
   const frame = popoverFrameCells(docked)
   const popW = docked ? width : Math.min(width - 4, 140)
@@ -206,25 +242,20 @@ export function AnalyticsPopover({ detail, theme, width, height, onClose, onKeyH
       {!docked && onDetach ? <PopoverDetachButton theme={theme} onPress={onDetach} /> : null}
       {header}
       {/* Tabs */}
-      <box
-        height={tabsH}
-        flexDirection="row"
-        paddingX={1}
-        border={['bottom']}
-        borderStyle="single"
-        borderColor={theme.border}
-      >
+      <box height={tabsH} flexDirection="row" paddingX={1} border={['bottom']} borderStyle="single" borderColor={theme.border}>
         {([0, 1, 2, 3, 4, 5, 6] as PaneId[]).map((p) => (
           <box
             key={p}
             paddingX={1}
             marginRight={1}
             backgroundColor={pane === p ? theme.cyan : 'transparent'}
-            onMouseDown={(event: { button: number; stopPropagation?: () => void }) => { if (event.button !== 0) return; event.stopPropagation?.(); setPane(p) }}
+            onMouseDown={(event: { button: number; stopPropagation?: () => void }) => {
+              if (event.button !== 0) return
+              event.stopPropagation?.()
+              setPane(p)
+            }}
           >
-            <text fg={pane === p ? theme.surface : theme.muted}>
-              {`[${p}] ${PANE_TITLES[p]}`}
-            </text>
+            <text fg={pane === p ? theme.surface : theme.muted}>{`[${p}] ${PANE_TITLES[p]}`}</text>
           </box>
         ))}
         <box flexGrow={1} />
@@ -266,12 +297,18 @@ export function AnalyticsPopover({ detail, theme, width, height, onClose, onKeyH
 
 function tuiGradeColor(grade: HealthGrade, theme: TuiThemePalette): string {
   switch (grade) {
-    case 'A': return theme.green
-    case 'B': return theme.cyan
-    case 'C': return theme.amber
-    case 'D': return theme.amber
-    case 'F': return theme.red
-    default:  return theme.dim
+    case 'A':
+      return theme.green
+    case 'B':
+      return theme.cyan
+    case 'C':
+      return theme.amber
+    case 'D':
+      return theme.amber
+    case 'F':
+      return theme.red
+    default:
+      return theme.dim
   }
 }
 
@@ -283,20 +320,35 @@ function HealthBlock({ health, theme, width }: { health: HealthReport; theme: Tu
   return (
     <box flexDirection="column" marginBottom={1} width={width} border borderStyle="single" borderColor={theme.border} paddingX={1}>
       <box flexDirection="row">
-        <SpanText wrapMode="none"><span fg={theme.cyan}>┄ Session health  </span><span fg={color}>{gradeText}</span></SpanText>
+        <SpanText wrapMode="none">
+          <span fg={theme.cyan}>{'┄ Session health  '}</span>
+          <span fg={color}>{gradeText}</span>
+        </SpanText>
       </box>
       <box marginTop={0}>
         <text fg={theme.dim} wrapMode="none">{`  ${archetypeLabel(health.archetype)} · outcome: ${health.outcome.outcome}`}</text>
       </box>
       {!scored ? (
-        <box><text fg={theme.dim} wrapMode="none">{`  ${health.outcome.isRecent ? 'still active — scored once it settles' : 'too little signal to grade'}`}</text></box>
+        <box>
+          <text fg={theme.dim} wrapMode="none">{`  ${health.outcome.isRecent ? 'still active — scored once it settles' : 'too little signal to grade'}`}</text>
+        </box>
       ) : penalties.length === 0 ? (
-        <box><text fg={theme.green} wrapMode="none">{'  no penalties — clean session'}</text></box>
+        <box>
+          <text fg={theme.green} wrapMode="none">
+            {'  no penalties — clean session'}
+          </text>
+        </box>
       ) : (
         penalties.map(([key, pts]) => (
           <box key={key} flexDirection="row" width={width - 2}>
-            <box width={5}><text fg={theme.red} wrapMode="none">{`−${pts}`}</text></box>
-            <box flexGrow={1}><text fg={theme.text} wrapMode="none">{penaltyLabel(key)}</text></box>
+            <box width={5}>
+              <text fg={theme.red} wrapMode="none">{`−${pts}`}</text>
+            </box>
+            <box flexGrow={1}>
+              <text fg={theme.text} wrapMode="none">
+                {penaltyLabel(key)}
+              </text>
+            </box>
           </box>
         ))
       )}
@@ -306,17 +358,16 @@ function HealthBlock({ health, theme, width }: { health: HealthReport; theme: Tu
 
 function SummaryPane({ a, health, theme, width }: { a: Analytics; health: HealthReport; theme: TuiThemePalette; width: number }) {
   const colWidth = Math.floor((width - 2) / 2)
-  const rateInPerMin = a.durationMs && a.durationMs > 0
-    ? (a.inputTokens / (a.durationMs / 60_000))
-    : null
-  const rateOutPerMin = a.durationMs && a.durationMs > 0
-    ? (a.outputTokens / (a.durationMs / 60_000))
-    : null
+  const rateInPerMin = a.durationMs && a.durationMs > 0 ? a.inputTokens / (a.durationMs / 60_000) : null
+  const rateOutPerMin = a.durationMs && a.durationMs > 0 ? a.outputTokens / (a.durationMs / 60_000) : null
 
   return (
     <box flexDirection="column" paddingX={1} width={width}>
       <box marginBottom={1}>
-        <SpanText wrapMode="none"><span fg={theme.cyan}>┄ Session totals</span><span fg={theme.dim}>{`  ${a.provider ?? '—'} · ${a.model}`}</span></SpanText>
+        <SpanText wrapMode="none">
+          <span fg={theme.cyan}>┄ Session totals</span>
+          <span fg={theme.dim}>{`  ${a.provider ?? '—'} · ${a.model}`}</span>
+        </SpanText>
       </box>
 
       {a.compacted ? <text fg={theme.amber}>Counts only what came after the last compaction. The Health tab has the whole session.</text> : null}
@@ -324,112 +375,227 @@ function SummaryPane({ a, health, theme, width }: { a: Analytics; health: Health
 
       {/* KPI grid */}
       <box flexDirection="row" width={width}>
-        <Kpi theme={theme} width={colWidth} label="Messages"    value={String(a.messages)} accent={theme.cyan}
-             sub={`${a.userMessages} user · ${a.assistantMessages} assistant · ${a.systemMessages} system`} />
-        <Kpi theme={theme} width={colWidth} label="Total tokens" value={fmtNum(a.totalTokens)} accent={theme.violet}
-             sub={`${fmtNum(a.inputTokens)} in · ${fmtNum(a.outputTokens)} out`} />
+        <Kpi
+          theme={theme}
+          width={colWidth}
+          label="Messages"
+          value={String(a.messages)}
+          accent={theme.cyan}
+          sub={`${a.userMessages} user · ${a.assistantMessages} assistant · ${a.systemMessages} system`}
+        />
+        <Kpi
+          theme={theme}
+          width={colWidth}
+          label="Total tokens"
+          value={fmtNum(a.totalTokens)}
+          accent={theme.violet}
+          sub={`${fmtNum(a.inputTokens)} in · ${fmtNum(a.outputTokens)} out`}
+        />
       </box>
       <box flexDirection="row" width={width}>
-        <Kpi theme={theme} width={colWidth} label="Cost (est.)" value={fmtCost(a.cost)} accent={theme.green}
-             sub={a.cost === 0 ? 'no usage reported' : `@ ${a.model}`} />
-        <Kpi theme={theme} width={colWidth} label="Duration"    value={fmtDuration(a.durationMs)} accent={theme.amber}
-             sub={a.startTs && a.endTs ? new Date(a.startTs).toLocaleString() : '—'} />
+        <Kpi
+          theme={theme}
+          width={colWidth}
+          label="Cost (est.)"
+          value={fmtCost(a.cost)}
+          accent={theme.green}
+          sub={a.cost === 0 ? 'no usage reported' : `@ ${a.model}`}
+        />
+        <Kpi
+          theme={theme}
+          width={colWidth}
+          label="Duration"
+          value={fmtDuration(a.durationMs)}
+          accent={theme.amber}
+          sub={a.startTs && a.endTs ? new Date(a.startTs).toLocaleString() : '—'}
+        />
       </box>
       <box flexDirection="row" width={width}>
-        <Kpi theme={theme} width={colWidth} label="Tool uses"   value={String(a.toolUses)} accent={theme.pink}
-             sub={`${a.toolErrors} errors (${(a.errorRate * 100).toFixed(1)}%) · ${a.tools.length} distinct`} />
-        <Kpi theme={theme} width={colWidth} label="Cache hit rate" value={`${(a.cacheHitRate * 100).toFixed(1)}%`}
-             accent={theme.cyan}
-             sub={`${fmtNum(a.cacheReadTokens)} read · ${fmtNum(a.cacheWriteTokens)} write`} />
+        <Kpi
+          theme={theme}
+          width={colWidth}
+          label="Tool uses"
+          value={String(a.toolUses)}
+          accent={theme.pink}
+          sub={`${a.toolErrors} errors (${(a.errorRate * 100).toFixed(1)}%) · ${a.tools.length} distinct`}
+        />
+        <Kpi
+          theme={theme}
+          width={colWidth}
+          label="Cache hit rate"
+          value={`${(a.cacheHitRate * 100).toFixed(1)}%`}
+          accent={theme.cyan}
+          sub={`${fmtNum(a.cacheReadTokens)} read · ${fmtNum(a.cacheWriteTokens)} write`}
+        />
       </box>
       <box flexDirection="row" width={width}>
-        <Kpi theme={theme} width={colWidth} label="Turns" value={String(a.turns)} accent={theme.violet}
-             sub={a.turns > 0 ? `${fmtCost(a.costPerTurn)}/turn · ${fmtNum(a.totalTokens / a.turns)} tok/turn` : '—'} />
-        <Kpi theme={theme} width={colWidth} label="Response latency"
-             value={a.medianFirstResponseMs !== null ? fmtDuration(a.medianFirstResponseMs) : '—'}
-             accent={theme.green}
-             sub={a.avgFirstResponseMs !== null ? `avg ${fmtDuration(a.avgFirstResponseMs)}` : 'no paired turns'} />
+        <Kpi
+          theme={theme}
+          width={colWidth}
+          label="Turns"
+          value={String(a.turns)}
+          accent={theme.violet}
+          sub={a.turns > 0 ? `${fmtCost(a.costPerTurn)}/turn · ${fmtNum(a.totalTokens / a.turns)} tok/turn` : '—'}
+        />
+        <Kpi
+          theme={theme}
+          width={colWidth}
+          label="Response latency"
+          value={a.medianFirstResponseMs !== null ? fmtDuration(a.medianFirstResponseMs) : '—'}
+          accent={theme.green}
+          sub={a.avgFirstResponseMs !== null ? `avg ${fmtDuration(a.avgFirstResponseMs)}` : 'no paired turns'}
+        />
       </box>
       <box flexDirection="row" width={width}>
-        <Kpi theme={theme} width={colWidth} label="Thinking" value={String(a.thinkingBlocks)} accent={theme.amber}
-             sub={`${fmtNum(a.thinkingChars)} chars in reasoning blocks`} />
-        <Kpi theme={theme} width={colWidth} label="Text volume" value={fmtNum(a.assistantTextChars)} accent={theme.pink}
-             sub={`assistant · ${fmtNum(a.userTextChars)} user`} />
+        <Kpi
+          theme={theme}
+          width={colWidth}
+          label="Thinking"
+          value={String(a.thinkingBlocks)}
+          accent={theme.amber}
+          sub={`${fmtNum(a.thinkingChars)} chars in reasoning blocks`}
+        />
+        <Kpi
+          theme={theme}
+          width={colWidth}
+          label="Text volume"
+          value={fmtNum(a.assistantTextChars)}
+          accent={theme.pink}
+          sub={`assistant · ${fmtNum(a.userTextChars)} user`}
+        />
       </box>
       <box flexDirection="row" width={width}>
-        <Kpi theme={theme} width={colWidth} label="Active time"
-             value={fmtDuration(a.activeMs > 0 ? a.activeMs : null)}
-             accent={theme.green}
-             sub={a.idleMs > 0 ? `idle ${fmtDuration(a.idleMs)} · longest gap ${fmtDuration(a.longestIdleMs)}` : 'no idle gaps > 2m'} />
-        <Kpi theme={theme} width={colWidth} label="Avg output / reply"
-             value={fmtNum(a.avgOutputPerAssistant)}
-             accent={theme.violet}
-             sub={a.assistantMessages > 0 ? `${a.assistantMessages} replies · max ${fmtNum(a.maxOutputInReply)}` : '—'} />
+        <Kpi
+          theme={theme}
+          width={colWidth}
+          label="Active time"
+          value={fmtDuration(a.activeMs > 0 ? a.activeMs : null)}
+          accent={theme.green}
+          sub={a.idleMs > 0 ? `idle ${fmtDuration(a.idleMs)} · longest gap ${fmtDuration(a.longestIdleMs)}` : 'no idle gaps > 2m'}
+        />
+        <Kpi
+          theme={theme}
+          width={colWidth}
+          label="Avg output / reply"
+          value={fmtNum(a.avgOutputPerAssistant)}
+          accent={theme.violet}
+          sub={a.assistantMessages > 0 ? `${a.assistantMessages} replies · max ${fmtNum(a.maxOutputInReply)}` : '—'}
+        />
       </box>
       <box flexDirection="row" width={width}>
-        <Kpi theme={theme} width={colWidth} label="Cache savings"
-             value={fmtCost(a.cacheSavings)} accent={theme.green}
-             sub={a.cacheReadTokens > 0
-               ? `${fmtNum(a.cacheReadTokens)} tok read at cache rate`
-               : 'no cache hits'} />
-        <Kpi theme={theme} width={colWidth} label="Agent depth"
-             value={a.toolsPerTurn > 0 ? a.toolsPerTurn.toFixed(1) : '0'} accent={theme.pink}
-             sub={`tools/turn · longest chain ${a.longestAssistantChain}`} />
+        <Kpi
+          theme={theme}
+          width={colWidth}
+          label="Cache savings"
+          value={fmtCost(a.cacheSavings)}
+          accent={theme.green}
+          sub={a.cacheReadTokens > 0 ? `${fmtNum(a.cacheReadTokens)} tok read at cache rate` : 'no cache hits'}
+        />
+        <Kpi
+          theme={theme}
+          width={colWidth}
+          label="Agent depth"
+          value={a.toolsPerTurn > 0 ? a.toolsPerTurn.toFixed(1) : '0'}
+          accent={theme.pink}
+          sub={`tools/turn · longest chain ${a.longestAssistantChain}`}
+        />
       </box>
       <box flexDirection="row" width={width}>
-        <Kpi theme={theme} width={colWidth} label="Throughput"
-             value={a.tokensPerSecond > 0 ? `${fmtNum(a.tokensPerSecond)} tok/s` : '—'}
-             accent={theme.cyan}
-             sub="output tokens / active second" />
-        <Kpi theme={theme} width={colWidth} label="Slash / stdout"
-             value={`${a.slashCommands} / ${fmtNum(a.shellOutputLines)}`}
-             accent={theme.amber}
-             sub="slash commands · shell stdout lines" />
+        <Kpi
+          theme={theme}
+          width={colWidth}
+          label="Throughput"
+          value={a.tokensPerSecond > 0 ? `${fmtNum(a.tokensPerSecond)} tok/s` : '—'}
+          accent={theme.cyan}
+          sub="output tokens / active second"
+        />
+        <Kpi
+          theme={theme}
+          width={colWidth}
+          label="Slash / stdout"
+          value={`${a.slashCommands} / ${fmtNum(a.shellOutputLines)}`}
+          accent={theme.amber}
+          sub="slash commands · shell stdout lines"
+        />
       </box>
 
       {/* Token composition */}
       <box marginTop={1} marginBottom={1}>
-        <text fg={theme.cyan} wrapMode="none">┄ Token composition</text>
+        <text fg={theme.cyan} wrapMode="none">
+          ┄ Token composition
+        </text>
       </box>
-      <CompositionBar theme={theme} width={width - 2} segments={[
-        { label: 'input',      value: a.inputTokens,       color: theme.cyan },
-        { label: 'output',     value: a.outputTokens,      color: theme.violet },
-        { label: 'cache read', value: a.cacheReadTokens,   color: theme.green },
-        { label: 'cache write',value: a.cacheWriteTokens,  color: theme.amber },
-      ]} />
+      <CompositionBar
+        theme={theme}
+        width={width - 2}
+        segments={[
+          { label: 'input', value: a.inputTokens, color: theme.cyan },
+          { label: 'output', value: a.outputTokens, color: theme.violet },
+          { label: 'cache read', value: a.cacheReadTokens, color: theme.green },
+          { label: 'cache write', value: a.cacheWriteTokens, color: theme.amber },
+        ]}
+      />
 
       {/* Cost composition */}
       {a.cost > 0 ? (
         <box marginTop={1} flexDirection="column">
-          <text fg={theme.cyan} wrapMode="none">┄ Cost composition</text>
-          <CompositionBar theme={theme} width={width - 2} segments={[
-            { label: `input ${fmtCost(a.costByCategory.input)}`,         value: a.costByCategory.input,      color: theme.cyan },
-            { label: `output ${fmtCost(a.costByCategory.output)}`,       value: a.costByCategory.output,     color: theme.violet },
-            { label: `cache-read ${fmtCost(a.costByCategory.cacheRead)}`, value: a.costByCategory.cacheRead,  color: theme.green },
-            { label: `cache-write ${fmtCost(a.costByCategory.cacheWrite)}`,value: a.costByCategory.cacheWrite, color: theme.amber },
-          ]} />
+          <text fg={theme.cyan} wrapMode="none">
+            ┄ Cost composition
+          </text>
+          <CompositionBar
+            theme={theme}
+            width={width - 2}
+            segments={[
+              { label: `input ${fmtCost(a.costByCategory.input)}`, value: a.costByCategory.input, color: theme.cyan },
+              { label: `output ${fmtCost(a.costByCategory.output)}`, value: a.costByCategory.output, color: theme.violet },
+              { label: `cache-read ${fmtCost(a.costByCategory.cacheRead)}`, value: a.costByCategory.cacheRead, color: theme.green },
+              { label: `cache-write ${fmtCost(a.costByCategory.cacheWrite)}`, value: a.costByCategory.cacheWrite, color: theme.amber },
+            ]}
+          />
         </box>
       ) : null}
 
       {/* Rates */}
       {rateInPerMin !== null ? (
         <box marginTop={1} flexDirection="column">
-          <text fg={theme.cyan} wrapMode="none">┄ Throughput</text>
-          <box><text fg={theme.text}>{`  input  ${fmtNum(rateInPerMin)} tok/min`}</text></box>
-          <box><text fg={theme.text}>{`  output ${fmtNum(rateOutPerMin ?? 0)} tok/min`}</text></box>
+          <text fg={theme.cyan} wrapMode="none">
+            ┄ Throughput
+          </text>
+          <box>
+            <text fg={theme.text}>{`  input  ${fmtNum(rateInPerMin)} tok/min`}</text>
+          </box>
+          <box>
+            <text fg={theme.text}>{`  output ${fmtNum(rateOutPerMin ?? 0)} tok/min`}</text>
+          </box>
         </box>
       ) : null}
 
       {/* Models */}
       {a.models.length > 0 ? (
         <box marginTop={1} flexDirection="column">
-          <text fg={theme.cyan} wrapMode="none">┄ By model</text>
+          <text fg={theme.cyan} wrapMode="none">
+            ┄ By model
+          </text>
           {a.models.slice(0, 6).map((m) => (
             <box key={m.model} flexDirection="row" width={width - 2}>
-              <box width={24}><text fg={theme.text} wrapMode="none">{m.model}</text></box>
-              <box width={14}><text fg={theme.green} wrapMode="none">{fmtCost(m.cost)}</text></box>
-              <box width={14}><text fg={theme.violet} wrapMode="none">{fmtNum(m.inputTokens + m.outputTokens)} tok</text></box>
-              <box flexGrow={1}><text fg={theme.dim} wrapMode="none">{`${m.messages} msgs`}</text></box>
+              <box width={24}>
+                <text fg={theme.text} wrapMode="none">
+                  {m.model}
+                </text>
+              </box>
+              <box width={14}>
+                <text fg={theme.green} wrapMode="none">
+                  {fmtCost(m.cost)}
+                </text>
+              </box>
+              <box width={14}>
+                <text fg={theme.violet} wrapMode="none">
+                  {fmtNum(m.inputTokens + m.outputTokens)} tok
+                </text>
+              </box>
+              <box flexGrow={1}>
+                <text fg={theme.dim} wrapMode="none">{`${m.messages} msgs`}</text>
+              </box>
             </box>
           ))}
         </box>
@@ -439,9 +605,19 @@ function SummaryPane({ a, health, theme, width }: { a: Analytics; health: Health
 }
 
 function Kpi({
-  theme, width, label, value, sub, accent,
+  theme,
+  width,
+  label,
+  value,
+  sub,
+  accent,
 }: {
-  theme: TuiThemePalette; width: number; label: string; value: string; sub?: string; accent: string
+  theme: TuiThemePalette
+  width: number
+  label: string
+  value: string
+  sub?: string
+  accent: string
 }) {
   return (
     <box
@@ -458,24 +634,30 @@ function Kpi({
     >
       <box width={1} marginRight={1} backgroundColor={accent} />
       <box flexDirection="column" flexGrow={1}>
-        <text fg={accent} wrapMode="none">{label}</text>
-        <text fg={theme.text} wrapMode="none">{value}</text>
-        {sub ? <text fg={theme.muted} wrapMode="none">{sub}</text> : null}
+        <text fg={accent} wrapMode="none">
+          {label}
+        </text>
+        <text fg={theme.text} wrapMode="none">
+          {value}
+        </text>
+        {sub ? (
+          <text fg={theme.muted} wrapMode="none">
+            {sub}
+          </text>
+        ) : null}
       </box>
     </box>
   )
 }
 
-function CompositionBar({
-  theme, width, segments,
-}: {
-  theme: TuiThemePalette
-  width: number
-  segments: { label: string; value: number; color: string }[]
-}) {
+function CompositionBar({ theme, width, segments }: { theme: TuiThemePalette; width: number; segments: { label: string; value: number; color: string }[] }) {
   const total = segments.reduce((a, s) => a + s.value, 0)
   if (total === 0) {
-    return <box width={width}><text fg={theme.dim}>(no tokens recorded)</text></box>
+    return (
+      <box width={width}>
+        <text fg={theme.dim}>(no tokens recorded)</text>
+      </box>
+    )
   }
   const chunks: React.ReactNode[] = []
   let used = 0
@@ -486,12 +668,16 @@ function CompositionBar({
     if (size <= 0) continue
     used += size
     chunks.push(
-      <text key={seg.label} fg={seg.color} wrapMode="none">{'█'.repeat(size)}</text>
+      <text key={seg.label} fg={seg.color} wrapMode="none">
+        {'█'.repeat(size)}
+      </text>,
     )
   }
   return (
     <box flexDirection="column" width={width}>
-      <box flexDirection="row" width={width}>{chunks}</box>
+      <box flexDirection="row" width={width}>
+        {chunks}
+      </box>
       <box flexDirection="row" width={width} marginTop={0}>
         {segments.map((s) => (
           <box key={s.label} marginRight={2} flexDirection="row">
@@ -510,8 +696,8 @@ function CompositionBar({
 
 function TokensPane({ a, theme, width }: { a: Analytics; theme: TuiThemePalette; width: number }) {
   const outputSeries = a.timeline.map((p) => p.outputTokens)
-  const inputSeries  = a.timeline.map((p) => p.inputTokens)
-  const cacheSeries  = a.timeline.map((p) => p.cacheReadTokens)
+  const inputSeries = a.timeline.map((p) => p.inputTokens)
+  const cacheSeries = a.timeline.map((p) => p.cacheReadTokens)
 
   const chartH = 10
   const chartW = Math.max(20, width - 4)
@@ -522,32 +708,46 @@ function TokensPane({ a, theme, width }: { a: Analytics; theme: TuiThemePalette;
 
   return (
     <box flexDirection="column" paddingX={1} width={width}>
-      <box><text fg={theme.cyan} wrapMode="none">┄ Output tokens per message</text></box>
-      <Sparkline values={outputSeries} width={chartW} height={chartH} theme={theme}
-                 colors={[theme.cyan, theme.violet, theme.pink]} />
+      <box>
+        <text fg={theme.cyan} wrapMode="none">
+          ┄ Output tokens per message
+        </text>
+      </box>
+      <Sparkline values={outputSeries} width={chartW} height={chartH} theme={theme} colors={[theme.cyan, theme.violet, theme.pink]} />
 
-      <box marginTop={1}><text fg={theme.cyan} wrapMode="none">┄ Input tokens per message</text></box>
-      <Sparkline values={inputSeries} width={chartW} height={chartH} theme={theme}
-                 colors={[theme.green, theme.cyan]} />
+      <box marginTop={1}>
+        <text fg={theme.cyan} wrapMode="none">
+          ┄ Input tokens per message
+        </text>
+      </box>
+      <Sparkline values={inputSeries} width={chartW} height={chartH} theme={theme} colors={[theme.green, theme.cyan]} />
 
-      <box marginTop={1}><text fg={theme.muted}>Cumulative output tokens</text></box>
-      <Sparkline values={cumulative} width={chartW} height={chartH / 2} theme={theme}
-                 colors={[theme.amber]} />
+      <box marginTop={1}>
+        <text fg={theme.muted}>Cumulative output tokens</text>
+      </box>
+      <Sparkline values={cumulative} width={chartW} height={chartH / 2} theme={theme} colors={[theme.amber]} />
 
-      <box marginTop={1}><text fg={theme.cyan} wrapMode="none">┄ Cache read tokens per message</text></box>
-      <Sparkline values={cacheSeries} width={chartW} height={chartH / 2} theme={theme}
-                 colors={[theme.green]} />
+      <box marginTop={1}>
+        <text fg={theme.cyan} wrapMode="none">
+          ┄ Cache read tokens per message
+        </text>
+      </box>
+      <Sparkline values={cacheSeries} width={chartW} height={chartH / 2} theme={theme} colors={[theme.green]} />
 
       {a.cost > 0 ? (
         <box marginTop={1} flexDirection="column">
-          <SpanText wrapMode="none"><span fg={theme.cyan}>┄ Cumulative cost</span><span fg={theme.dim}>{`  ${fmtCost(a.cost)} total`}</span></SpanText>
-          <Sparkline values={a.cumulativeCost} width={chartW} height={chartH / 2} theme={theme}
-                     colors={[theme.green, theme.amber]} />
+          <SpanText wrapMode="none">
+            <span fg={theme.cyan}>┄ Cumulative cost</span>
+            <span fg={theme.dim}>{`  ${fmtCost(a.cost)} total`}</span>
+          </SpanText>
+          <Sparkline values={a.cumulativeCost} width={chartW} height={chartH / 2} theme={theme} colors={[theme.green, theme.amber]} />
         </box>
       ) : null}
 
       <box marginTop={1} flexDirection="column">
-        <text fg={theme.cyan} wrapMode="none">┄ Top token-producing turns</text>
+        <text fg={theme.cyan} wrapMode="none">
+          ┄ Top token-producing turns
+        </text>
         {a.timeline
           .toSorted((x, y) => y.outputTokens - x.outputTokens)
           .slice(0, 8)
@@ -556,10 +756,18 @@ function TokensPane({ a, theme, width }: { a: Analytics; theme: TuiThemePalette;
             const barWidth = Math.max(10, width - 40)
             return (
               <box key={p.index} flexDirection="row" width={width - 2}>
-                <box width={6}><text fg={theme.dim} wrapMode="none">{`#${p.index + 1}`}</text></box>
-                <box width={10}><text fg={theme.cyan} wrapMode="none">{fmtNum(p.outputTokens)}</text></box>
+                <box width={6}>
+                  <text fg={theme.dim} wrapMode="none">{`#${p.index + 1}`}</text>
+                </box>
+                <box width={10}>
+                  <text fg={theme.cyan} wrapMode="none">
+                    {fmtNum(p.outputTokens)}
+                  </text>
+                </box>
                 <box width={barWidth}>
-                  <text fg={theme.violet} wrapMode="none">{bar(p.outputTokens, maxOut, barWidth)}</text>
+                  <text fg={theme.violet} wrapMode="none">
+                    {bar(p.outputTokens, maxOut, barWidth)}
+                  </text>
                 </box>
                 <box flexGrow={1}>
                   <text fg={theme.muted} wrapMode="none">
@@ -572,7 +780,9 @@ function TokensPane({ a, theme, width }: { a: Analytics; theme: TuiThemePalette;
       </box>
 
       <box marginTop={1} flexDirection="column">
-        <text fg={theme.cyan} wrapMode="none">┄ Message size distribution (tokens)</text>
+        <text fg={theme.cyan} wrapMode="none">
+          ┄ Message size distribution (tokens)
+        </text>
         <SizeHistogram values={a.messageSizes} theme={theme} width={width - 2} />
       </box>
     </box>
@@ -586,7 +796,9 @@ function TokensPane({ a, theme, width }: { a: Analytics; theme: TuiThemePalette;
 function ToolsPane({ a, theme, width }: { a: Analytics; theme: TuiThemePalette; width: number }) {
   if (a.tools.length === 0) {
     return (
-      <box paddingX={1}><text fg={theme.dim}>(no tool calls in this session)</text></box>
+      <box paddingX={1}>
+        <text fg={theme.dim}>(no tool calls in this session)</text>
+      </box>
     )
   }
   const max = a.tools[0]!.count
@@ -604,13 +816,25 @@ function ToolsPane({ a, theme, width }: { a: Analytics; theme: TuiThemePalette; 
         const errSuffix = t.errors > 0 ? `  (${t.errors} err)` : ''
         return (
           <box key={t.name} flexDirection="row" width={width - 2}>
-            <box width={nameW}><text fg={theme.text} wrapMode="none">{t.name}</text></box>
-            <box width={countW}><text fg={theme.violet} wrapMode="none">{String(t.count)}</text></box>
+            <box width={nameW}>
+              <text fg={theme.text} wrapMode="none">
+                {t.name}
+              </text>
+            </box>
+            <box width={countW}>
+              <text fg={theme.violet} wrapMode="none">
+                {String(t.count)}
+              </text>
+            </box>
             <box width={barWidth}>
-              <text fg={color} wrapMode="none">{bar(t.count, max, barWidth)}</text>
+              <text fg={color} wrapMode="none">
+                {bar(t.count, max, barWidth)}
+              </text>
             </box>
             <box flexGrow={1}>
-              <text fg={t.errors > 0 ? theme.red : theme.dim} wrapMode="none">{errSuffix}</text>
+              <text fg={t.errors > 0 ? theme.red : theme.dim} wrapMode="none">
+                {errSuffix}
+              </text>
             </box>
           </box>
         )
@@ -626,13 +850,13 @@ function ToolsPane({ a, theme, width }: { a: Analytics; theme: TuiThemePalette; 
 function ActivityPane({ a, theme, width }: { a: Analytics; theme: TuiThemePalette; width: number }) {
   const ops = a.ops
   const rows: { label: string; count: number; color: string }[] = [
-    { label: 'File reads',     count: ops.reads,        color: theme.cyan },
-    { label: 'Edits',          count: ops.edits,        color: theme.violet },
-    { label: 'MultiEdits',     count: ops.multiEdits,   color: theme.violet },
-    { label: 'Writes',         count: ops.writes,       color: theme.amber },
-    { label: 'Bash commands',  count: ops.bashCommands, color: theme.green },
-    { label: 'Searches',       count: ops.searches,     color: theme.pink },
-    { label: 'Web calls',      count: ops.webFetches,   color: theme.cyan },
+    { label: 'File reads', count: ops.reads, color: theme.cyan },
+    { label: 'Edits', count: ops.edits, color: theme.violet },
+    { label: 'MultiEdits', count: ops.multiEdits, color: theme.violet },
+    { label: 'Writes', count: ops.writes, color: theme.amber },
+    { label: 'Bash commands', count: ops.bashCommands, color: theme.green },
+    { label: 'Searches', count: ops.searches, color: theme.pink },
+    { label: 'Web calls', count: ops.webFetches, color: theme.cyan },
   ]
   const max = Math.max(1, ...rows.map((r) => r.count))
   const labelW = 16
@@ -643,50 +867,88 @@ function ActivityPane({ a, theme, width }: { a: Analytics; theme: TuiThemePalett
   const colWidth = Math.floor((width - 2) / 2)
 
   // Latency distribution (ms → log-ish buckets)
-  const latencies = a.timeline
-    .map((p) => p.latencyMs)
-    .filter((v): v is number => typeof v === 'number' && v >= 0)
+  const latencies = a.timeline.map((p) => p.latencyMs).filter((v): v is number => typeof v === 'number' && v >= 0)
 
   return (
     <box flexDirection="column" paddingX={1} width={width}>
-      <box marginBottom={1}><text fg={theme.muted}>Code & file activity</text></box>
-
-      <box flexDirection="row" width={width}>
-        <Kpi theme={theme} width={colWidth} label="Lines added"
-             value={`+${ops.linesAdded.toLocaleString()}`} accent={theme.green}
-             sub={`${ops.edits + ops.multiEdits} edits · ${ops.writes} writes`} />
-        <Kpi theme={theme} width={colWidth} label="Lines removed"
-             value={`-${ops.linesRemoved.toLocaleString()}`} accent={theme.red}
-             sub={`net ${netLines >= 0 ? '+' : ''}${netLines.toLocaleString()}`} />
-      </box>
-      <box flexDirection="row" width={width}>
-        <Kpi theme={theme} width={colWidth} label="Files touched"
-             value={String(ops.filesTouched.size)} accent={theme.pink}
-             sub={`${ops.reads} reads · ${ops.edits + ops.multiEdits + ops.writes} writes` } />
-        <Kpi theme={theme} width={colWidth} label="Shell commands"
-             value={String(ops.bashCommands)} accent={theme.amber}
-             sub={`${ops.searches} searches · ${ops.webFetches} web`} />
+      <box marginBottom={1}>
+        <text fg={theme.muted}>Code & file activity</text>
       </box>
 
-      <box marginTop={1} marginBottom={1}><text fg={theme.cyan} wrapMode="none">┄ Operations breakdown</text></box>
+      <box flexDirection="row" width={width}>
+        <Kpi
+          theme={theme}
+          width={colWidth}
+          label="Lines added"
+          value={`+${ops.linesAdded.toLocaleString()}`}
+          accent={theme.green}
+          sub={`${ops.edits + ops.multiEdits} edits · ${ops.writes} writes`}
+        />
+        <Kpi
+          theme={theme}
+          width={colWidth}
+          label="Lines removed"
+          value={`-${ops.linesRemoved.toLocaleString()}`}
+          accent={theme.red}
+          sub={`net ${netLines >= 0 ? '+' : ''}${netLines.toLocaleString()}`}
+        />
+      </box>
+      <box flexDirection="row" width={width}>
+        <Kpi
+          theme={theme}
+          width={colWidth}
+          label="Files touched"
+          value={String(ops.filesTouched.size)}
+          accent={theme.pink}
+          sub={`${ops.reads} reads · ${ops.edits + ops.multiEdits + ops.writes} writes`}
+        />
+        <Kpi
+          theme={theme}
+          width={colWidth}
+          label="Shell commands"
+          value={String(ops.bashCommands)}
+          accent={theme.amber}
+          sub={`${ops.searches} searches · ${ops.webFetches} web`}
+        />
+      </box>
+
+      <box marginTop={1} marginBottom={1}>
+        <text fg={theme.cyan} wrapMode="none">
+          ┄ Operations breakdown
+        </text>
+      </box>
       {rows.map((r) => (
         <box key={r.label} flexDirection="row" width={width - 2}>
-          <box width={labelW}><text fg={theme.text} wrapMode="none">{r.label}</text></box>
-          <box width={countW}><text fg={r.color} wrapMode="none">{String(r.count)}</text></box>
+          <box width={labelW}>
+            <text fg={theme.text} wrapMode="none">
+              {r.label}
+            </text>
+          </box>
+          <box width={countW}>
+            <text fg={r.color} wrapMode="none">
+              {String(r.count)}
+            </text>
+          </box>
           <box width={barWidth}>
-            <text fg={r.color} wrapMode="none">{bar(r.count, max, barWidth)}</text>
+            <text fg={r.color} wrapMode="none">
+              {bar(r.count, max, barWidth)}
+            </text>
           </box>
         </box>
       ))}
 
       {/* Diff visualization */}
-      {(ops.linesAdded + ops.linesRemoved) > 0 ? (
+      {ops.linesAdded + ops.linesRemoved > 0 ? (
         <box flexDirection="column" width={width} marginTop={1}>
           <text fg={theme.muted}>Added vs removed</text>
-          <CompositionBar theme={theme} width={width - 2} segments={[
-            { label: 'added',   value: ops.linesAdded,   color: theme.green },
-            { label: 'removed', value: ops.linesRemoved, color: theme.red },
-          ]} />
+          <CompositionBar
+            theme={theme}
+            width={width - 2}
+            segments={[
+              { label: 'added', value: ops.linesAdded, color: theme.green },
+              { label: 'removed', value: ops.linesRemoved, color: theme.red },
+            ]}
+          />
         </box>
       ) : null}
 
@@ -694,9 +956,7 @@ function ActivityPane({ a, theme, width }: { a: Analytics; theme: TuiThemePalett
       {ops.editsByFile.size > 0 ? (
         <box flexDirection="column" width={width} marginTop={1}>
           <text fg={theme.muted}>Most-edited files</text>
-          <RankedBars theme={theme} width={width - 2}
-            entries={[...ops.editsByFile.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8)}
-            color={theme.violet} />
+          <RankedBars theme={theme} width={width - 2} entries={[...ops.editsByFile.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8)} color={theme.violet} />
         </box>
       ) : null}
 
@@ -704,19 +964,17 @@ function ActivityPane({ a, theme, width }: { a: Analytics; theme: TuiThemePalett
       {ops.readsByFile.size > 0 ? (
         <box flexDirection="column" width={width} marginTop={1}>
           <text fg={theme.muted}>Most-read files</text>
-          <RankedBars theme={theme} width={width - 2}
-            entries={[...ops.readsByFile.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8)}
-            color={theme.cyan} />
+          <RankedBars theme={theme} width={width - 2} entries={[...ops.readsByFile.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8)} color={theme.cyan} />
         </box>
       ) : null}
 
       {/* Top shell commands */}
       {ops.bashByVerb.size > 0 ? (
         <box flexDirection="column" width={width} marginTop={1}>
-          <text fg={theme.cyan} wrapMode="none">┄ Top shell commands</text>
-          <RankedBars theme={theme} width={width - 2}
-            entries={[...ops.bashByVerb.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10)}
-            color={theme.amber} />
+          <text fg={theme.cyan} wrapMode="none">
+            ┄ Top shell commands
+          </text>
+          <RankedBars theme={theme} width={width - 2} entries={[...ops.bashByVerb.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10)} color={theme.amber} />
         </box>
       ) : null}
 
@@ -724,28 +982,33 @@ function ActivityPane({ a, theme, width }: { a: Analytics; theme: TuiThemePalett
       {a.fileExtensions.length > 0 ? (
         <box flexDirection="column" width={width} marginTop={1}>
           <text fg={theme.muted}>File extensions touched</text>
-          <RankedBars theme={theme} width={width - 2}
-            entries={a.fileExtensions.slice(0, 12)}
-            color={theme.pink} />
+          <RankedBars theme={theme} width={width - 2} entries={a.fileExtensions.slice(0, 12)} color={theme.pink} />
         </box>
       ) : null}
 
       {/* Block types */}
       <box flexDirection="column" width={width} marginTop={1}>
         <text fg={theme.muted}>Block types</text>
-        <CompositionBar theme={theme} width={width - 2} segments={[
-          { label: `text (${a.blockTypes.text})`,              value: a.blockTypes.text,       color: theme.cyan },
-          { label: `thinking (${a.blockTypes.thinking})`,      value: a.blockTypes.thinking,   color: theme.amber },
-          { label: `tool use (${a.blockTypes.toolUse})`,       value: a.blockTypes.toolUse,    color: theme.violet },
-          { label: `tool result (${a.blockTypes.toolResult})`, value: a.blockTypes.toolResult, color: theme.green },
-          { label: `other (${a.blockTypes.other})`,            value: a.blockTypes.other,      color: theme.dim },
-        ]} />
+        <CompositionBar
+          theme={theme}
+          width={width - 2}
+          segments={[
+            { label: `text (${a.blockTypes.text})`, value: a.blockTypes.text, color: theme.cyan },
+            { label: `thinking (${a.blockTypes.thinking})`, value: a.blockTypes.thinking, color: theme.amber },
+            { label: `tool use (${a.blockTypes.toolUse})`, value: a.blockTypes.toolUse, color: theme.violet },
+            { label: `tool result (${a.blockTypes.toolResult})`, value: a.blockTypes.toolResult, color: theme.green },
+            { label: `other (${a.blockTypes.other})`, value: a.blockTypes.other, color: theme.dim },
+          ]}
+        />
       </box>
 
       {/* Latency histogram */}
       {latencies.length > 0 ? (
         <box flexDirection="column" width={width} marginTop={1}>
-          <SpanText wrapMode="none"><span fg={theme.cyan}>┄ Response latency distribution</span><span fg={theme.dim}>{`  ${latencies.length} paired turns`}</span></SpanText>
+          <SpanText wrapMode="none">
+            <span fg={theme.cyan}>┄ Response latency distribution</span>
+            <span fg={theme.dim}>{`  ${latencies.length} paired turns`}</span>
+          </SpanText>
           <LatencyHistogram latencies={latencies} theme={theme} width={width - 4} />
         </box>
       ) : null}
@@ -753,11 +1016,7 @@ function ActivityPane({ a, theme, width }: { a: Analytics; theme: TuiThemePalett
   )
 }
 
-function RankedBars({
-  entries, theme, width, color,
-}: {
-  entries: [string, number][]; theme: TuiThemePalette; width: number; color: string
-}) {
+function RankedBars({ entries, theme, width, color }: { entries: [string, number][]; theme: TuiThemePalette; width: number; color: string }) {
   if (entries.length === 0) return null
   const max = Math.max(1, ...entries.map(([, v]) => v))
   const labelW = Math.min(40, Math.max(12, ...entries.map(([k]) => Math.min(40, k.length))))
@@ -769,10 +1028,20 @@ function RankedBars({
         const trimmed = key.length > labelW ? '…' + key.slice(-(labelW - 1)) : key
         return (
           <box key={key} flexDirection="row" width={width}>
-            <box width={labelW}><text fg={theme.text} wrapMode="none">{trimmed}</text></box>
-            <box width={countW}><text fg={color} wrapMode="none">{String(count)}</text></box>
+            <box width={labelW}>
+              <text fg={theme.text} wrapMode="none">
+                {trimmed}
+              </text>
+            </box>
+            <box width={countW}>
+              <text fg={color} wrapMode="none">
+                {String(count)}
+              </text>
+            </box>
             <box width={barWidth}>
-              <text fg={color} wrapMode="none">{bar(count, max, barWidth)}</text>
+              <text fg={color} wrapMode="none">
+                {bar(count, max, barWidth)}
+              </text>
             </box>
           </box>
         )
@@ -781,15 +1050,14 @@ function RankedBars({
   )
 }
 
-function LatencyHistogram({
-  latencies, theme, width,
-}: {
-  latencies: number[]; theme: TuiThemePalette; width: number
-}) {
+function LatencyHistogram({ latencies, theme, width }: { latencies: number[]; theme: TuiThemePalette; width: number }) {
   const buckets = LATENCY_HISTOGRAM_BUCKETS.map((bucket) => ({ ...bucket, count: 0 }))
   for (const l of latencies) {
     for (const b of buckets) {
-      if (l < b.max) { b.count += 1; break }
+      if (l < b.max) {
+        b.count += 1
+        break
+      }
     }
   }
   const max = Math.max(1, ...buckets.map((b) => b.count))
@@ -800,10 +1068,20 @@ function LatencyHistogram({
     <box flexDirection="column" width={width}>
       {buckets.map((b) => (
         <box key={b.label} flexDirection="row" width={width}>
-          <box width={labelW}><text fg={theme.dim} wrapMode="none">{b.label}</text></box>
-          <box width={countW}><text fg={theme.violet} wrapMode="none">{String(b.count)}</text></box>
+          <box width={labelW}>
+            <text fg={theme.dim} wrapMode="none">
+              {b.label}
+            </text>
+          </box>
+          <box width={countW}>
+            <text fg={theme.violet} wrapMode="none">
+              {String(b.count)}
+            </text>
+          </box>
           <box width={barWidth}>
-            <text fg={theme.cyan} wrapMode="none">{bar(b.count, max, barWidth)}</text>
+            <text fg={theme.cyan} wrapMode="none">
+              {bar(b.count, max, barWidth)}
+            </text>
           </box>
         </box>
       ))}
@@ -818,7 +1096,9 @@ function LatencyHistogram({
 function TimelinePane({ a, theme, width }: { a: Analytics; theme: TuiThemePalette; width: number }) {
   if (a.timeline.length === 0 || a.startTs === null || a.endTs === null) {
     return (
-      <box paddingX={1}><text fg={theme.dim}>(no timestamped messages)</text></box>
+      <box paddingX={1}>
+        <text fg={theme.dim}>(no timestamped messages)</text>
+      </box>
     )
   }
   const span = Math.max(1, a.endTs - a.startTs)
@@ -840,40 +1120,50 @@ function TimelinePane({ a, theme, width }: { a: Analytics; theme: TuiThemePalett
 
   return (
     <box flexDirection="column" paddingX={1} width={width}>
-      <box><text fg={theme.muted}>{`${startLabel}  →  ${endLabel}`}</text></box>
-      <box marginBottom={1}><text fg={theme.dim}>{`${buckets} buckets · ~${fmtDuration(bucketMs)} per bucket`}</text></box>
+      <box>
+        <text fg={theme.muted}>{`${startLabel}  →  ${endLabel}`}</text>
+      </box>
+      <box marginBottom={1}>
+        <text fg={theme.dim}>{`${buckets} buckets · ~${fmtDuration(bucketMs)} per bucket`}</text>
+      </box>
 
-      <box marginTop={1}><text fg={theme.muted}>Messages per bucket</text></box>
-      <Sparkline values={msgCounts} width={buckets} height={8} theme={theme}
-                 colors={[theme.cyan, theme.violet]} />
+      <box marginTop={1}>
+        <text fg={theme.muted}>Messages per bucket</text>
+      </box>
+      <Sparkline values={msgCounts} width={buckets} height={8} theme={theme} colors={[theme.cyan, theme.violet]} />
 
-      <box marginTop={1}><text fg={theme.cyan} wrapMode="none">┄ Output tokens per bucket</text></box>
-      <Sparkline values={outTokens} width={buckets} height={8} theme={theme}
-                 colors={[theme.green, theme.amber, theme.pink]} />
+      <box marginTop={1}>
+        <text fg={theme.cyan} wrapMode="none">
+          ┄ Output tokens per bucket
+        </text>
+      </box>
+      <Sparkline values={outTokens} width={buckets} height={8} theme={theme} colors={[theme.green, theme.amber, theme.pink]} />
 
       <box marginTop={1} flexDirection="column">
-        <text fg={theme.cyan} wrapMode="none">┄ Role distribution over time</text>
+        <text fg={theme.cyan} wrapMode="none">
+          ┄ Role distribution over time
+        </text>
         <RoleStrip theme={theme} timeline={a.timeline} width={Math.max(16, width - 4)} />
       </box>
 
       <box marginTop={1} flexDirection="column">
-        <text fg={theme.cyan} wrapMode="none">┄ Activity by hour of day (local)</text>
+        <text fg={theme.cyan} wrapMode="none">
+          ┄ Activity by hour of day (local)
+        </text>
         <HourHeatmap counts={a.hourActivity} theme={theme} width={Math.max(48, width - 4)} />
       </box>
 
       <box marginTop={1} flexDirection="column">
-        <text fg={theme.cyan} wrapMode="none">┄ Activity by day of week (local)</text>
+        <text fg={theme.cyan} wrapMode="none">
+          ┄ Activity by day of week (local)
+        </text>
         <DayOfWeekBar counts={a.dayOfWeekActivity} theme={theme} width={Math.max(28, width - 4)} />
       </box>
     </box>
   )
 }
 
-function HourHeatmap({
-  counts, theme, width,
-}: {
-  counts: number[]; theme: TuiThemePalette; width: number
-}) {
+function HourHeatmap({ counts, theme, width }: { counts: number[]; theme: TuiThemePalette; width: number }) {
   const max = Math.max(1, ...counts)
   // Each hour gets a cell. Cell width scales with terminal width.
   const cellW = Math.max(1, Math.floor((width - 6) / 24))
@@ -886,16 +1176,18 @@ function HourHeatmap({
     for (let h = 0; h < 24; h += 1) {
       const on = (heights[h] ?? 0) >= r
       const intensity = (counts[h] ?? 0) / max
-      const color = !on
-        ? theme.surface2
-        : intensity > 0.66 ? theme.amber
-        : intensity > 0.33 ? theme.violet
-        : theme.cyan
+      const color = !on ? theme.surface2 : intensity > 0.66 ? theme.amber : intensity > 0.33 ? theme.violet : theme.cyan
       cells.push(
-        <text key={h} fg={color} wrapMode="none">{(on ? '█' : '░').repeat(cellW)}</text>
+        <text key={h} fg={color} wrapMode="none">
+          {(on ? '█' : '░').repeat(cellW)}
+        </text>,
       )
     }
-    rows.push(<box key={r} flexDirection="row">{cells}</box>)
+    rows.push(
+      <box key={r} flexDirection="row">
+        {cells}
+      </box>,
+    )
   }
   // Hour axis
   const axis: React.ReactNode[] = []
@@ -904,7 +1196,7 @@ function HourHeatmap({
     axis.push(
       <text key={h} fg={theme.dim} wrapMode="none">
         {label.padEnd(cellW, ' ').slice(0, cellW)}
-      </text>
+      </text>,
     )
   }
   return (
@@ -915,11 +1207,7 @@ function HourHeatmap({
   )
 }
 
-function RoleStrip({
-  theme, timeline, width,
-}: {
-  theme: TuiThemePalette; timeline: TimelinePoint[]; width: number
-}) {
+function RoleStrip({ theme, timeline, width }: { theme: TuiThemePalette; timeline: TimelinePoint[]; width: number }) {
   if (timeline.length === 0) return null
   const cols = Math.min(width, timeline.length)
   const step = timeline.length / cols
@@ -934,7 +1222,9 @@ function RoleStrip({
   return (
     <box flexDirection="row" width={width}>
       {chars.map((c, i) => (
-        <text key={i} fg={c.color}>{c.ch}</text>
+        <text key={i} fg={c.color}>
+          {c.ch}
+        </text>
       ))}
     </box>
   )
@@ -972,22 +1262,8 @@ function InsightsPane({ a, theme, width }: { a: Analytics; theme: TuiThemePalett
           accent={theme.green}
           sub={a.turns > 0 ? `${fmtCost(a.costPerTurn)}/turn` : 'no turns'}
         />
-        <Kpi
-          theme={theme}
-          width={Math.floor((width - 2) / 3)}
-          label="Risk"
-          value={riskSummary.label}
-          accent={riskSummary.accent}
-          sub={riskSummary.detail}
-        />
-        <Kpi
-          theme={theme}
-          width={Math.floor((width - 2) / 3)}
-          label="Pace"
-          value={paceSummary.label}
-          accent={paceSummary.accent}
-          sub={paceSummary.detail}
-        />
+        <Kpi theme={theme} width={Math.floor((width - 2) / 3)} label="Risk" value={riskSummary.label} accent={riskSummary.accent} sub={riskSummary.detail} />
+        <Kpi theme={theme} width={Math.floor((width - 2) / 3)} label="Pace" value={paceSummary.label} accent={paceSummary.accent} sub={paceSummary.detail} />
       </box>
       <box flexDirection="row" width={width - 2}>
         <Kpi
@@ -1021,7 +1297,9 @@ function InsightsPane({ a, theme, width }: { a: Analytics; theme: TuiThemePalett
       {topTakeaways.length > 0 ? (
         <box flexDirection="column" marginBottom={1}>
           <box marginBottom={0}>
-            <text fg={theme.cyan} wrapMode="none">┄ Top takeaways</text>
+            <text fg={theme.cyan} wrapMode="none">
+              ┄ Top takeaways
+            </text>
           </box>
           {topTakeaways.map((ins, i) => {
             const c = accentForSeverity(ins.severity)
@@ -1032,7 +1310,9 @@ function InsightsPane({ a, theme, width }: { a: Analytics; theme: TuiThemePalett
                 </box>
                 <box flexDirection="column" flexGrow={1}>
                   <text fg={c} wrapMode="none">{`${ins.icon} ${ins.title}`}</text>
-                  <text fg={theme.muted} wrapMode="word">{ins.detail}</text>
+                  <text fg={theme.muted} wrapMode="word">
+                    {ins.detail}
+                  </text>
                 </box>
               </box>
             )
@@ -1055,11 +1335,17 @@ function InsightsPane({ a, theme, width }: { a: Analytics; theme: TuiThemePalett
             borderColor={theme.border}
           >
             <box width={3}>
-              <text fg={c} wrapMode="none">{ins.icon}</text>
+              <text fg={c} wrapMode="none">
+                {ins.icon}
+              </text>
             </box>
             <box flexDirection="column" flexGrow={1}>
-              <text fg={c} wrapMode="none">{ins.title}</text>
-              <text fg={theme.muted} wrapMode="word">{ins.detail}</text>
+              <text fg={c} wrapMode="none">
+                {ins.title}
+              </text>
+              <text fg={theme.muted} wrapMode="word">
+                {ins.detail}
+              </text>
             </box>
           </box>
         )
@@ -1068,11 +1354,7 @@ function InsightsPane({ a, theme, width }: { a: Analytics; theme: TuiThemePalett
   )
 }
 
-function DayOfWeekBar({
-  counts, theme, width,
-}: {
-  counts: number[]; theme: TuiThemePalette; width: number
-}) {
+function DayOfWeekBar({ counts, theme, width }: { counts: number[]; theme: TuiThemePalette; width: number }) {
   const max = Math.max(1, ...counts)
   const cellW = Math.max(1, Math.floor((width - 6) / 7))
   const rows: React.ReactNode[] = []
@@ -1082,20 +1364,24 @@ function DayOfWeekBar({
       const pct = (counts[d] ?? 0) / max
       const filled = Math.round(pct * 4)
       const on = filled >= r
-      const color = !on
-        ? theme.surface2
-        : pct > 0.66 ? theme.violet
-        : pct > 0.33 ? theme.cyan
-        : theme.amber
+      const color = !on ? theme.surface2 : pct > 0.66 ? theme.violet : pct > 0.33 ? theme.cyan : theme.amber
       cells.push(
-        <text key={d} fg={color} wrapMode="none">{(on ? '█' : '░').repeat(cellW)}</text>
+        <text key={d} fg={color} wrapMode="none">
+          {(on ? '█' : '░').repeat(cellW)}
+        </text>,
       )
     }
-    rows.push(<box key={r} flexDirection="row">{cells}</box>)
+    rows.push(
+      <box key={r} flexDirection="row">
+        {cells}
+      </box>,
+    )
   }
   const axis: React.ReactNode[] = DAY_LABELS.map((label, i) => (
     <box key={label} width={cellW} marginRight={i < 6 ? 0 : 0}>
-      <text fg={theme.dim} wrapMode="none">{label.slice(0, cellW)}</text>
+      <text fg={theme.dim} wrapMode="none">
+        {label.slice(0, cellW)}
+      </text>
     </box>
   ))
   return (
@@ -1106,18 +1392,21 @@ function DayOfWeekBar({
   )
 }
 
-function SizeHistogram({
-  values, theme, width,
-}: {
-  values: number[]; theme: TuiThemePalette; width: number
-}) {
+function SizeHistogram({ values, theme, width }: { values: number[]; theme: TuiThemePalette; width: number }) {
   if (values.length === 0) {
-    return <box width={width}><text fg={theme.dim}>(no data)</text></box>
+    return (
+      <box width={width}>
+        <text fg={theme.dim}>(no data)</text>
+      </box>
+    )
   }
   const buckets = SIZE_HISTOGRAM_BUCKETS.map((bucket) => ({ ...bucket, count: 0 }))
   for (const v of values) {
     for (const b of buckets) {
-      if (v < b.max) { b.count += 1; break }
+      if (v < b.max) {
+        b.count += 1
+        break
+      }
     }
   }
   const max = Math.max(1, ...buckets.map((b) => b.count))
@@ -1128,10 +1417,20 @@ function SizeHistogram({
     <box flexDirection="column" width={width}>
       {buckets.map((b) => (
         <box key={b.label} flexDirection="row" width={width}>
-          <box width={labelW}><text fg={theme.dim} wrapMode="none">{b.label}</text></box>
-          <box width={countW}><text fg={theme.violet} wrapMode="none">{String(b.count)}</text></box>
+          <box width={labelW}>
+            <text fg={theme.dim} wrapMode="none">
+              {b.label}
+            </text>
+          </box>
+          <box width={countW}>
+            <text fg={theme.violet} wrapMode="none">
+              {String(b.count)}
+            </text>
+          </box>
           <box width={barW}>
-            <text fg={theme.cyan} wrapMode="none">{bar(b.count, max, barW)}</text>
+            <text fg={theme.cyan} wrapMode="none">
+              {bar(b.count, max, barW)}
+            </text>
           </box>
         </box>
       ))}
@@ -1146,28 +1445,46 @@ function ProfilePane({ a, theme, width }: { a: Analytics; theme: TuiThemePalette
   return (
     <box flexDirection="column" paddingX={1} width={width}>
       <box flexDirection="row" width={width}>
-        <Kpi theme={theme} width={colWidth} label="Tokens / tool"
-             value={a.tokensPerToolUse > 0 ? fmtNum(a.tokensPerToolUse) : '—'}
-             accent={theme.violet}
-             sub={`${a.toolUses} tool uses · output only`} />
-        <Kpi theme={theme} width={colWidth} label="Avg chain"
-             value={a.avgAssistantChain > 0 ? a.avgAssistantChain.toFixed(1) : '0'}
-             accent={theme.pink}
-             sub={`max ${a.longestAssistantChain} assistant replies`} />
+        <Kpi
+          theme={theme}
+          width={colWidth}
+          label="Tokens / tool"
+          value={a.tokensPerToolUse > 0 ? fmtNum(a.tokensPerToolUse) : '—'}
+          accent={theme.violet}
+          sub={`${a.toolUses} tool uses · output only`}
+        />
+        <Kpi
+          theme={theme}
+          width={colWidth}
+          label="Avg chain"
+          value={a.avgAssistantChain > 0 ? a.avgAssistantChain.toFixed(1) : '0'}
+          accent={theme.pink}
+          sub={`max ${a.longestAssistantChain} assistant replies`}
+        />
       </box>
       <box flexDirection="row" width={width}>
-        <Kpi theme={theme} width={colWidth} label="Files touched"
-             value={fmtNum(a.ops.filesTouched.size)}
-             accent={theme.cyan}
-             sub={a.costPerFileTouched > 0 ? `${fmtCost(a.costPerFileTouched)}/file` : 'no files'} />
-        <Kpi theme={theme} width={colWidth} label="Lines changed"
-             value={fmtNum(a.ops.linesAdded + a.ops.linesRemoved)}
-             accent={theme.amber}
-             sub={a.costPerLineChanged > 0 ? `${fmtCost(a.costPerLineChanged)}/line` : 'no diff'} />
+        <Kpi
+          theme={theme}
+          width={colWidth}
+          label="Files touched"
+          value={fmtNum(a.ops.filesTouched.size)}
+          accent={theme.cyan}
+          sub={a.costPerFileTouched > 0 ? `${fmtCost(a.costPerFileTouched)}/file` : 'no files'}
+        />
+        <Kpi
+          theme={theme}
+          width={colWidth}
+          label="Lines changed"
+          value={fmtNum(a.ops.linesAdded + a.ops.linesRemoved)}
+          accent={theme.amber}
+          sub={a.costPerLineChanged > 0 ? `${fmtCost(a.costPerLineChanged)}/line` : 'no diff'}
+        />
       </box>
 
       <box marginTop={1} marginBottom={1}>
-        <text fg={theme.cyan} wrapMode="none">┄ Activity by day of week</text>
+        <text fg={theme.cyan} wrapMode="none">
+          ┄ Activity by day of week
+        </text>
       </box>
       <DayOfWeekBar counts={a.dayOfWeekActivity} theme={theme} width={width - 2} />
 
@@ -1184,22 +1501,30 @@ function ProfilePane({ a, theme, width }: { a: Analytics; theme: TuiThemePalette
           </box>
         </box>
       ) : (
-        <box><text fg={theme.dim}>(no file extensions recorded)</text></box>
+        <box>
+          <text fg={theme.dim}>(no file extensions recorded)</text>
+        </box>
       )}
 
       <box marginTop={1} marginBottom={1}>
         <text fg={theme.muted}>Block types</text>
       </box>
-      <CompositionBar theme={theme} width={width - 2} segments={[
-        { label: `text (${a.blockTypes.text})`, value: a.blockTypes.text, color: theme.cyan },
-        { label: `thinking (${a.blockTypes.thinking})`, value: a.blockTypes.thinking, color: theme.amber },
-        { label: `tool use (${a.blockTypes.toolUse})`, value: a.blockTypes.toolUse, color: theme.violet },
-        { label: `tool result (${a.blockTypes.toolResult})`, value: a.blockTypes.toolResult, color: theme.green },
-        { label: `other (${a.blockTypes.other})`, value: a.blockTypes.other, color: theme.dim },
-      ]} />
+      <CompositionBar
+        theme={theme}
+        width={width - 2}
+        segments={[
+          { label: `text (${a.blockTypes.text})`, value: a.blockTypes.text, color: theme.cyan },
+          { label: `thinking (${a.blockTypes.thinking})`, value: a.blockTypes.thinking, color: theme.amber },
+          { label: `tool use (${a.blockTypes.toolUse})`, value: a.blockTypes.toolUse, color: theme.violet },
+          { label: `tool result (${a.blockTypes.toolResult})`, value: a.blockTypes.toolResult, color: theme.green },
+          { label: `other (${a.blockTypes.other})`, value: a.blockTypes.other, color: theme.dim },
+        ]}
+      />
 
       <box marginTop={1} marginBottom={1}>
-        <text fg={theme.cyan} wrapMode="none">┄ Message size distribution</text>
+        <text fg={theme.cyan} wrapMode="none">
+          ┄ Message size distribution
+        </text>
       </box>
       <SizeHistogram values={a.messageSizes} theme={theme} width={width - 2} />
     </box>

@@ -3,12 +3,7 @@ import type { PluginSessionInsightsService } from '../plugins/sessionInsights'
 import { beginProviderLoading } from '../providerLoading'
 import { timeSendPhase } from '../sendPhaseTrace'
 import { blockParsersVersion } from '../blockRegistry'
-import {
-  buildThreadedMessages,
-  buildThreadedMessagesIncremental,
-  type IncrementalThreadingCache,
-  type ThreadedMessage,
-} from '../threading'
+import { buildThreadedMessages, buildThreadedMessagesIncremental, type IncrementalThreadingCache, type ThreadedMessage } from '../threading'
 import { withSessionInstance } from '../sessionInstances'
 import { getConfiguredProvider, getConfiguredProviderTarget, setConfiguredProviderTarget } from '../providerState'
 import { peekClaudePlanLimits, readClaudePlanLimits, type ClaudePlanLimits } from '../claudePlanLimits'
@@ -163,13 +158,7 @@ import {
   remoteStream,
   subscribeRemoteProtocolRunChanges,
 } from './remote'
-import {
-  getSessionBookmarkIds,
-  listAllBookmarks,
-  setMessageBookmark,
-  type MessageBookmark,
-  type SetMessageBookmarkInput,
-} from '../messageBookmarks'
+import { getSessionBookmarkIds, listAllBookmarks, setMessageBookmark, type MessageBookmark, type SetMessageBookmarkInput } from '../messageBookmarks'
 import type { PromptRecord, PromptSummary, SavePromptInput } from '../promptLibrary'
 import {
   createWorktreeTask,
@@ -199,18 +188,25 @@ import {
 } from '../checkpoints'
 import type { SelectionHistoryEntry } from '../selectionAsk'
 
-import type { AgentProtocolEvent, PlaybookSummary, ProtocolRun, ProtocolRunSnapshot, RunPlaybook, StartProtocolRunParams, StartProtocolRunResult } from '../agentProtocol'
+import type {
+  AgentProtocolEvent,
+  PlaybookSummary,
+  ProtocolRun,
+  ProtocolRunSnapshot,
+  RunPlaybook,
+  StartProtocolRunParams,
+  StartProtocolRunResult,
+} from '../agentProtocol'
 import type { AgentProvider, ContextUsage, ProviderSelection, Session, SessionDiagnosticSection, SessionInfo, SessionMessage, SessionModelInfo } from '../types'
 import type { TuiDensity, TuiThemeMode, TuiTranscriptView } from '../../tui/theme'
 import type { TuiTranscriptCard } from '../../tui/format'
-import { hasSessionCoordinatorSync, openCoordinationLedgerReadOnly, readInteractiveAttentionReadOnly, type InteractiveAttentionSummary } from '../coordinatorLedger'
 import {
-  listAddressableSessions,
-  sendCrossSessionMessage,
-  type AddressableSession,
-  type SendCrossSessionMessageResult,
-} from '../crossSessionMessaging'
-
+  hasSessionCoordinatorSync,
+  openCoordinationLedgerReadOnly,
+  readInteractiveAttentionReadOnly,
+  type InteractiveAttentionSummary,
+} from '../coordinatorLedger'
+import { listAddressableSessions, sendCrossSessionMessage, type AddressableSession, type SendCrossSessionMessageResult } from '../crossSessionMessaging'
 
 export type TuiSessionDetail = {
   /** Worker-computed retention estimate; avoids walking transcript payloads on the UI thread. */
@@ -232,13 +228,19 @@ export type TuiSessionDetail = {
   provisional?: boolean
 }
 
-
 export async function readTuiCoordinatorCapabilities(sessionId: string, provider: AgentProvider, targetProvider: AgentProvider, providerInstanceId?: string) {
-  if (isRemoteAttached()) return remoteJson<import('../coordinatorCapabilities').CoordinatorCapabilities>(`/api/sessions/${encodeURIComponent(sessionId)}/coordination?provider=${provider}&inspect=capabilities&targetProvider=${targetProvider}${providerInstanceId ? `&targetProviderInstanceId=${encodeURIComponent(providerInstanceId)}` : ''}`)
+  if (isRemoteAttached())
+    return remoteJson<import('../coordinatorCapabilities').CoordinatorCapabilities>(
+      `/api/sessions/${encodeURIComponent(sessionId)}/coordination?provider=${provider}&inspect=capabilities&targetProvider=${targetProvider}${providerInstanceId ? `&targetProviderInstanceId=${encodeURIComponent(providerInstanceId)}` : ''}`,
+    )
   const coord = await import('../agentCoordination')
   const snapshot = await coord.readSessionCoordinator(sessionId, provider)
   if (!snapshot) throw new Error('Enable Coordinator first')
-  return (await import('../coordinatorCapabilities')).readCoordinatorCapabilities(targetProvider, snapshot.run.baseCwd, providerInstanceId ?? snapshot.agents.find(agent => agent.role === 'lead' && agent.provider === targetProvider)?.providerInstanceId)
+  return (await import('../coordinatorCapabilities')).readCoordinatorCapabilities(
+    targetProvider,
+    snapshot.run.baseCwd,
+    providerInstanceId ?? snapshot.agents.find((agent) => agent.role === 'lead' && agent.provider === targetProvider)?.providerInstanceId,
+  )
 }
 
 export async function readTuiProvider(): Promise<ProviderSelection> {
@@ -269,16 +271,19 @@ export type TuiProviderInstanceChoice = { provider: AgentProvider; providerInsta
  */
 export async function readTuiProviderInstances(): Promise<{ selected: string | null; choices: TuiProviderInstanceChoice[] }> {
   if (isRemoteAttached()) {
-    const state = await remoteJson<{ provider: ProviderSelection; providerInstanceId?: string; instances?: import('../types').ProviderInstanceSummary[] }>('/api/provider')
+    const state = await remoteJson<{ provider: ProviderSelection; providerInstanceId?: string; instances?: import('../types').ProviderInstanceSummary[] }>(
+      '/api/provider',
+    )
     return {
       selected: state.providerInstanceId && state.providerInstanceId !== state.provider ? state.providerInstanceId : null,
-      choices: (state.instances ?? []).filter(instance => !instance.isDefault)
-        .map(instance => ({ provider: instance.provider, providerInstanceId: instance.id, label: instance.displayName })),
+      choices: (state.instances ?? [])
+        .filter((instance) => !instance.isDefault)
+        .map((instance) => ({ provider: instance.provider, providerInstanceId: instance.id, label: instance.displayName })),
     }
   }
   const [target, staffing] = await Promise.all([
     getConfiguredProviderTarget(),
-    import('../coordinatorCapabilities').then(module => module.readCoordinatorStaffing()),
+    import('../coordinatorCapabilities').then((module) => module.readCoordinatorStaffing()),
   ])
   // Provider mods are agents to browse and talk to, not Coordinator staff, so
   // they join the menu here rather than the staffing list.
@@ -286,8 +291,8 @@ export async function readTuiProviderInstances(): Promise<{ selected: string | n
   return {
     selected: target.providerInstanceId && target.providerInstanceId !== target.provider ? target.providerInstanceId : null,
     choices: [
-      ...staffing.filter(choice => !choice.isDefault).map(({ provider, providerInstanceId, label }) => ({ provider, providerInstanceId, label })),
-      ...listModProviderInstances().map(mod => ({ provider: 'mod' as const, providerInstanceId: mod.id, label: mod.displayName })),
+      ...staffing.filter((choice) => !choice.isDefault).map(({ provider, providerInstanceId, label }) => ({ provider, providerInstanceId, label })),
+      ...listModProviderInstances().map((mod) => ({ provider: 'mod' as const, providerInstanceId: mod.id, label: mod.displayName })),
     ],
   }
 }
@@ -301,7 +306,9 @@ export async function listTuiAddressableSessions(excludeSessionId?: string, read
   return listAddressableSessions(excludeSessionId, readRecent)
 }
 
-export async function sendTuiCrossSessionMessage(params: import('../crossSessionMessagingTypes').SendCrossSessionMessageParams): Promise<SendCrossSessionMessageResult> {
+export async function sendTuiCrossSessionMessage(
+  params: import('../crossSessionMessagingTypes').SendCrossSessionMessageParams,
+): Promise<SendCrossSessionMessageResult> {
   if (isRemoteAttached()) {
     return remoteJson<SendCrossSessionMessageResult>('/api/agents/message', {
       method: 'POST',
@@ -352,7 +359,6 @@ export async function readTuiBorders(): Promise<boolean> {
 export async function writeTuiBorders(borders: boolean): Promise<void> {
   await setConfiguredTuiBorders(borders)
 }
-
 
 export async function readTuiSidebarWidth(): Promise<number> {
   return getConfiguredTuiSidebarWidth()
@@ -535,7 +541,12 @@ export async function updateTuiSessionInbox(
   if (isRemoteAttached()) {
     const result = await remoteJson<{ inbox: SessionInboxState }>(encodeSessionPath(session.sessionId, '/inbox'), {
       method: 'POST',
-      body: JSON.stringify({ provider, action, ...(linkedPr ? { linkedPr } : {}), ...(session.providerInstanceId ? { providerInstanceId: session.providerInstanceId } : {}) }),
+      body: JSON.stringify({
+        provider,
+        action,
+        ...(linkedPr ? { linkedPr } : {}),
+        ...(session.providerInstanceId ? { providerInstanceId: session.providerInstanceId } : {}),
+      }),
     })
     return result.inbox
   }
@@ -548,13 +559,9 @@ export async function readTuiSessionReaderState(sessionKey: string): Promise<Tui
   return getConfiguredTuiSessionReaderState(sessionKey)
 }
 
-export async function writeTuiSessionReaderState(
-  sessionKey: string,
-  sessionReaderState: TuiSessionReaderState,
-): Promise<void> {
+export async function writeTuiSessionReaderState(sessionKey: string, sessionReaderState: TuiSessionReaderState): Promise<void> {
   await setConfiguredTuiSessionReaderState(sessionKey, sessionReaderState)
 }
-
 
 const THREADING_CACHE_LIMIT = 3
 const threadingCacheByKey = new Map<string, IncrementalThreadingCache>()
@@ -596,16 +603,12 @@ export async function readTuiSessionDetail(session: Session): Promise<TuiSession
   }
 }
 
-
 /**
  * Runs a send-path call as the instance the session belongs to. The read path
  * does this for itself (lib/sessionReads.ts); the send path is still a provider
  * switch, so the TUI scopes it here, where it has the session in hand.
  */
-async function asSessionInstance<T>(
-  session: { sessionId: string; provider?: AgentProvider; providerInstanceId?: string },
-  run: () => Promise<T>,
-): Promise<T> {
+async function asSessionInstance<T>(session: { sessionId: string; provider?: AgentProvider; providerInstanceId?: string }, run: () => Promise<T>): Promise<T> {
   if (!session.provider) return run()
   noteTuiSessionInstance(session)
   if (session.providerInstanceId) {
@@ -626,26 +629,29 @@ export async function patchTuiSession(session: Session, body: Record<string, unk
   return patchViewSession(session.sessionId, body, session.provider)
 }
 
-export async function streamTuiSessionTurn(
-  session: Session,
-  body: Record<string, unknown>,
-  signal?: AbortSignal,
-): Promise<Response> {
+export async function streamTuiSessionTurn(session: Session, body: Record<string, unknown>, signal?: AbortSignal): Promise<Response> {
   if (isRemoteAttached()) {
     // The daemon runs the turn; this Response is just the SSE view of it. The
     // turn survives this TUI aborting/dying — the reattach poll picks it up.
-    return remoteStream(encodeSessionPath(session.sessionId, '/messages'), {
-      ...body,
-      provider: session.provider,
-    }, signal)
+    return remoteStream(
+      encodeSessionPath(session.sessionId, '/messages'),
+      {
+        ...body,
+        provider: session.provider,
+      },
+      signal,
+    )
   }
-  return asSessionInstance(session, async () => (await coordination()).withCooperativeInbox(session.sessionId, body, async outgoing =>
-    (await sendPath()).streamViewSessionTurn({
-      sessionId: session.sessionId,
-      signal: signal ?? new AbortController().signal,
-      body: outgoing,
-      provider: session.provider as AgentProvider | undefined,
-    })))
+  return asSessionInstance(session, async () =>
+    (await coordination()).withCooperativeInbox(session.sessionId, body, async (outgoing) =>
+      (await sendPath()).streamViewSessionTurn({
+        sessionId: session.sessionId,
+        signal: signal ?? new AbortController().signal,
+        body: outgoing,
+        provider: session.provider as AgentProvider | undefined,
+      }),
+    ),
+  )
 }
 
 /**
@@ -653,7 +659,12 @@ export async function streamTuiSessionTurn(
  * messages that survive the interrupt (Claude interrupt_receipt_v1), when the
  * provider reports them.
  */
-export async function interruptTuiSessionTurn(session: { sessionId: string; provider?: AgentProvider; providerInstanceId?: string; turnRequestId?: string }): Promise<string[] | undefined> {
+export async function interruptTuiSessionTurn(session: {
+  sessionId: string
+  provider?: AgentProvider
+  providerInstanceId?: string
+  turnRequestId?: string
+}): Promise<string[] | undefined> {
   if (isRemoteAttached()) {
     const response = await remoteJson<{ stillQueued?: unknown }>(encodeSessionPath(session.sessionId, '/interrupt'), {
       method: 'POST',
@@ -664,9 +675,7 @@ export async function interruptTuiSessionTurn(session: { sessionId: string; prov
         cancelQueued: true,
       }),
     })
-    return Array.isArray(response?.stillQueued)
-      ? response.stillQueued.filter((uuid): uuid is string => typeof uuid === 'string')
-      : undefined
+    return Array.isArray(response?.stillQueued) ? response.stillQueued.filter((uuid): uuid is string => typeof uuid === 'string') : undefined
   }
   return asSessionInstance(session, async () => (await sendPath()).interruptViewSession(session.sessionId, session.turnRequestId, true))
 }
@@ -714,8 +723,11 @@ export async function readTuiCoordinatorRunGoals(runIds: readonly string[]): Pro
   const db = await openCoordinationLedgerReadOnly()
   if (!db) return {}
   try {
-    const rows = db.prepare(`SELECT id, prompt FROM protocol_runs WHERE id IN (${runIds.map(() => '?').join(',')})`).all(...runIds) as Array<{ id: string; prompt: string }>
-    return Object.fromEntries(rows.filter(row => row.prompt).map(row => [String(row.id), String(row.prompt)]))
+    const rows = db.prepare(`SELECT id, prompt FROM protocol_runs WHERE id IN (${runIds.map(() => '?').join(',')})`).all(...runIds) as Array<{
+      id: string
+      prompt: string
+    }>
+    return Object.fromEntries(rows.filter((row) => row.prompt).map((row) => [String(row.id), String(row.prompt)]))
   } catch {
     return {}
   }
@@ -733,7 +745,10 @@ export async function readTuiHasSessionCoordinator(sessionId: string, provider: 
   }
 }
 
-export async function readTuiInteractiveTeardown(sessionId: string, provider: AgentProvider): Promise<{
+export async function readTuiInteractiveTeardown(
+  sessionId: string,
+  provider: AgentProvider,
+): Promise<{
   worktrees: Array<{ agentName: string; branch: string; path: string; changedFiles: number }>
   runningTurns: string[]
 }> {
@@ -919,12 +934,17 @@ export type { TurnCheckpoint, CheckpointFileChange, WorkingDiffHunk, FileHistory
  * it) and, per file, how many of those lines still survive in the working tree. `edits` is empty
  * when attached to a daemon, whose route returns only the per-file summary.
  */
-export async function readTuiSessionProvenance(provider: AgentProvider, sessionId: string): Promise<{
+export async function readTuiSessionProvenance(
+  provider: AgentProvider,
+  sessionId: string,
+): Promise<{
   summary: import('../provenance').SessionProvenanceResult
   edits: import('../session-index/types').PersistedFileEditRecord[]
 }> {
   if (isRemoteAttached()) {
-    const summary = await remoteJson<import('../provenance').SessionProvenanceResult>(`/api/sessions/${encodeURIComponent(sessionId)}/provenance?provider=${provider}`)
+    const summary = await remoteJson<import('../provenance').SessionProvenanceResult>(
+      `/api/sessions/${encodeURIComponent(sessionId)}/provenance?provider=${provider}`,
+    )
     return { summary, edits: [] }
   }
   const [{ sessionProvenanceSummary }, { readFileEditsForSession }] = await Promise.all([import('../provenance'), import('../sessionPersistence')])
@@ -985,7 +1005,12 @@ export async function listTuiRunPlaybooks(cwd: string): Promise<{ playbooks: Pla
   return (await coordination()).listRunPlaybooks(cwd)
 }
 
-export async function previewTuiInteractiveWorkflow(cwd: string, name: string, provider: AgentProvider, args?: unknown): Promise<import('../agentCoordination').InteractiveWorkflowPreview> {
+export async function previewTuiInteractiveWorkflow(
+  cwd: string,
+  name: string,
+  provider: AgentProvider,
+  args?: unknown,
+): Promise<import('../agentCoordination').InteractiveWorkflowPreview> {
   if (isRemoteAttached()) {
     const query = new URLSearchParams({ cwd, name, provider, preview: 'interactive' })
     if (args !== undefined) query.set('args', JSON.stringify(args))
@@ -1068,7 +1093,10 @@ export async function stopTuiProtocolRun(runId: string): Promise<ProtocolRunSnap
   return (await coordination()).stopProtocolRun(runId)
 }
 
-export async function cleanupTuiProtocolRunWorktrees(runId: string, opts?: { force?: boolean }): Promise<Awaited<ReturnType<CoordinationModule['cleanupProtocolRunWorktrees']>>> {
+export async function cleanupTuiProtocolRunWorktrees(
+  runId: string,
+  opts?: { force?: boolean },
+): Promise<Awaited<ReturnType<CoordinationModule['cleanupProtocolRunWorktrees']>>> {
   if (isRemoteAttached()) {
     return remoteJson(`/api/agent-protocol/runs/${encodeURIComponent(runId)}/cleanup`, {
       method: 'POST',
@@ -1106,10 +1134,7 @@ export async function appendTuiProtocolEvent(event: AgentProtocolEvent): Promise
  * ever look at. The coordination module below loads it anyway — but only once
  * the panel is actually opened, not from a poll.
  */
-export async function readTuiSessionCoordinator(
-  sessionId: string,
-  provider: AgentProvider,
-): Promise<CoordinatorInteractiveState> {
+export async function readTuiSessionCoordinator(sessionId: string, provider: AgentProvider): Promise<CoordinatorInteractiveState> {
   if (isRemoteAttached()) {
     return remoteJson(`${encodeSessionPath(sessionId, '/coordination')}${providerQuery(provider)}`)
   }
@@ -1122,21 +1147,30 @@ export async function readTuiSessionCoordinator(
   const deadAgents = snapshot ? await coord.readInteractiveDeadAgents(snapshot.run.id) : []
   const running = new Map(listViewRunningSessions().map((entry) => [entry.sessionId, entry]))
   const runningAgentIds: string[] = []
-  const permissions = snapshot?.agents.flatMap((agent) => {
-    const info = running.get(agent.sessionId)
-    if (!info) return []
-    runningAgentIds.push(agent.id)
-    return extractPendingPermissions(info.pendingPermissions, { sessionId: agent.sessionId, provider: agent.provider })
-      .map((permission) => ({ agentId: agent.id, agentName: agent.name, permission }))
-  }) ?? []
+  const permissions =
+    snapshot?.agents.flatMap((agent) => {
+      const info = running.get(agent.sessionId)
+      if (!info) return []
+      runningAgentIds.push(agent.id)
+      return extractPendingPermissions(info.pendingPermissions, { sessionId: agent.sessionId, provider: agent.provider }).map((permission) => ({
+        agentId: agent.id,
+        agentName: agent.name,
+        permission,
+      }))
+    }) ?? []
   const backgroundAgents = snapshot ? coordinatorBackgroundAgents(snapshot.agents, listWaitingSessions()) : []
   const staffing = await (await import('../coordinatorCapabilities')).readCoordinatorStaffing()
   return { snapshot, interactive, recoveries, settledExecutions, deadAgents, permissions, runningAgentIds, backgroundAgents, staffing }
 }
 
-export async function inspectTuiCoordinatorRecovery(sessionId: string, provider: AgentProvider): Promise<import('../coordinatorRecovery').RecoveryInspection | null> {
+export async function inspectTuiCoordinatorRecovery(
+  sessionId: string,
+  provider: AgentProvider,
+): Promise<import('../coordinatorRecovery').RecoveryInspection | null> {
   if (isRemoteAttached()) {
-    const response = await remoteJson<{ inspection: import('../coordinatorRecovery').RecoveryInspection | null }>(`${encodeSessionPath(sessionId, '/coordination')}${providerQuery(provider)}&inspect=recovery`)
+    const response = await remoteJson<{ inspection: import('../coordinatorRecovery').RecoveryInspection | null }>(
+      `${encodeSessionPath(sessionId, '/coordination')}${providerQuery(provider)}&inspect=recovery`,
+    )
     return response.inspection
   }
   const snapshot = await (await coordination()).readSessionCoordinator(sessionId, provider)
@@ -1146,7 +1180,22 @@ export async function inspectTuiCoordinatorRecovery(sessionId: string, provider:
 export type TuiSessionCoordinationRequest = import('../coordinatorNativePermission').CoordinatorNativeAnswer & {
   providerInstanceId?: string
   token?: string
-  action: 'native-answer' | 'start-workflow' | 'integrate-result' | 'disable' | 'enable' | 'settings' | 'reconcile' | 'resume-agent' | 'reconcile-agent' | 'interrupt-agent' | 'cancel-task' | 'delegate' | 'message' | 'review-plan' | 'decision'
+  action:
+    | 'native-answer'
+    | 'start-workflow'
+    | 'integrate-result'
+    | 'disable'
+    | 'enable'
+    | 'settings'
+    | 'reconcile'
+    | 'resume-agent'
+    | 'reconcile-agent'
+    | 'interrupt-agent'
+    | 'cancel-task'
+    | 'delegate'
+    | 'message'
+    | 'review-plan'
+    | 'decision'
   /** Provider for a NEW teammate; an existing one keeps its own. */
   teammateProvider?: AgentProvider
   /** Name for a NEW teammate (herdr's `agent start <name>`). */
@@ -1183,7 +1232,11 @@ export type TuiSessionCoordinationRequest = import('../coordinatorNativePermissi
  * verbatim when a request's outcome is unknown — a retry with the same key
  * reconciles rather than repeating the mutation.
  */
-export async function sendTuiSessionCoordination(sessionId: string, provider: AgentProvider, request: TuiSessionCoordinationRequest): Promise<CoordinatorInteractiveState> {
+export async function sendTuiSessionCoordination(
+  sessionId: string,
+  provider: AgentProvider,
+  request: TuiSessionCoordinationRequest,
+): Promise<CoordinatorInteractiveState> {
   const { withProviderInstance } = await import('../providerInstances')
   return withProviderInstance(request.providerInstanceId, provider, () => sendTuiSessionCoordinationScoped(sessionId, provider, request))
 }
@@ -1198,20 +1251,28 @@ async function sendTuiSessionCoordinationScoped(
       method: 'POST',
       body: JSON.stringify({ provider, ...request }),
     })
-    if (response.result?.warnings?.length) throw new Error(`Workflow saved; ${response.result.warnings.join('; ')}. Retry the same request to reconcile staffing.`)
+    if (response.result?.warnings?.length)
+      throw new Error(`Workflow saved; ${response.result.warnings.join('; ')}. Retry the same request to reconcile staffing.`)
     return response
   }
   const coord = await coordination()
   if (request.expectedRunId) {
     const snapshot = await coord.readSessionCoordinator(sessionId, provider)
     if (snapshot?.run.id !== request.expectedRunId) throw new Error('Coordinator team changed; refresh before sending to this conversation')
-    if (request.expectedAgent && !snapshot.agents.some(agent => agent.id === request.expectedAgent!.id && agent.sessionId === request.expectedAgent!.sessionId && agent.provider === request.expectedAgent!.provider)) {
+    if (
+      request.expectedAgent &&
+      !snapshot.agents.some(
+        (agent) =>
+          agent.id === request.expectedAgent!.id && agent.sessionId === request.expectedAgent!.sessionId && agent.provider === request.expectedAgent!.provider,
+      )
+    ) {
       throw new Error('Teammate identity changed; refresh before sending')
     }
   }
   if (request.action === 'native-answer') {
     if (!request.expectedRunId) throw new Error('Bind the team before answering a native request')
-    if (await coord.readCoordinatorNativeAnswerReceipt(sessionId, provider, request.expectedRunId, request.requestId)) return readTuiSessionCoordinator(sessionId, provider)
+    if (await coord.readCoordinatorNativeAnswerReceipt(sessionId, provider, request.expectedRunId, request.requestId))
+      return readTuiSessionCoordinator(sessionId, provider)
   }
   if (request.action === 'integrate-result') {
     if (!request.taskId || !request.token) throw new Error('Review the result before integrating')
@@ -1220,7 +1281,14 @@ async function sendTuiSessionCoordinationScoped(
   }
   if (request.action === 'disable' || request.action === 'enable') {
     const info = request.action === 'enable' ? await readViewSessionInfo(sessionId, provider).catch(() => null) : null
-    await coord.setInteractiveCoordinatorEnabled({ sessionId, provider, requestId: request.requestId, enabled: request.action === 'enable', cwd: info?.cwd || request.cwd, autoContinue: request.autoContinue })
+    await coord.setInteractiveCoordinatorEnabled({
+      sessionId,
+      provider,
+      requestId: request.requestId,
+      enabled: request.action === 'enable',
+      cwd: info?.cwd || request.cwd,
+      autoContinue: request.autoContinue,
+    })
     return readTuiSessionCoordinator(sessionId, provider)
   }
   if (request.action === 'start-workflow' || request.action === 'delegate' || request.action === 'settings') {
@@ -1242,8 +1310,14 @@ async function sendTuiSessionCoordinationScoped(
     if (request.action === 'settings') {
       const snapshot = await coord.readSessionCoordinator(sessionId, provider)
       await coord.configureInteractiveCoordinator({
-        sessionId, provider, cwd: snapshot!.run.baseCwd, autoContinue: request.autoContinue, autoResume: request.autoResume,
-        useWorktrees: request.useWorktrees, maxAgents: request.maxAgents, budget: request.budget,
+        sessionId,
+        provider,
+        cwd: snapshot!.run.baseCwd,
+        autoContinue: request.autoContinue,
+        autoResume: request.autoResume,
+        useWorktrees: request.useWorktrees,
+        maxAgents: request.maxAgents,
+        budget: request.budget,
       })
       return { configured: true }
     }
@@ -1275,7 +1349,8 @@ async function sendTuiSessionCoordinationScoped(
       return coord.createExternalProtocolTask(identity, {
         requestedProvider: request.teammateProvider,
         requestedProviderInstanceId: request.requestedProviderInstanceId,
-        requestedModel: request.requestedModel, requestedEffort: request.requestedEffort,
+        requestedModel: request.requestedModel,
+        requestedEffort: request.requestedEffort,
         teammateName: request.teammateName,
         assignTo: request.to ?? 'auto',
         title: request.detail.split('\n')[0]!.slice(0, 160),
@@ -1292,7 +1367,12 @@ async function sendTuiSessionCoordinationScoped(
       return coord.resolveProtocolDecisionAdmin(identity.runId, { taskId: request.taskId, decisionId: request.decisionId, answer: request.detail })
     }
     if (!request.to) throw new Error('Choose a teammate')
-    return coord.sendExternalProtocolMessage(identity, { to: request.to, body: request.detail, inReplyTo: request.inReplyTo, kind: request.inReplyTo ? 'response' : 'request' })
+    return coord.sendExternalProtocolMessage(identity, {
+      to: request.to,
+      body: request.detail,
+      inReplyTo: request.inReplyTo,
+      kind: request.inReplyTo ? 'response' : 'request',
+    })
   })
   return readTuiSessionCoordinator(sessionId, provider)
 }
@@ -1326,10 +1406,11 @@ export async function createTuiSession(params: {
     // selected session's), else the default one, else — when that has no command
     // — the first agent that does.
     const staffing = (await (await import('../coordinatorCapabilities')).readCoordinatorStaffing()).filter((choice) => choice.provider === 'acp')
-    const instanceId = staffing.find((choice) => choice.providerInstanceId === providerInstanceId)?.providerInstanceId
-      ?? staffing.find((choice) => choice.isDefault)?.providerInstanceId
-      ?? staffing[0]?.providerInstanceId
-      ?? 'acp'
+    const instanceId =
+      staffing.find((choice) => choice.providerInstanceId === providerInstanceId)?.providerInstanceId ??
+      staffing.find((choice) => choice.isDefault)?.providerInstanceId ??
+      staffing[0]?.providerInstanceId ??
+      'acp'
     const created = await withProviderInstance(instanceId, 'acp', async () => (await sendPath()).createNewViewSession(rest))
     return { ...created, providerInstanceId: instanceId }
   } finally {
@@ -1368,7 +1449,9 @@ export async function rewindTuiSession(
       body: JSON.stringify({ provider: session.provider, ...body }),
     })
   }
-  return asSessionInstance(session, async () => (await sendPath()).rewindOrRollbackViewSession({ sessionId: session.sessionId, provider: session.provider, body }))
+  return asSessionInstance(session, async () =>
+    (await sendPath()).rewindOrRollbackViewSession({ sessionId: session.sessionId, provider: session.provider, body }),
+  )
 }
 
 /** Warm the send path (Claude pool spawn, Codex thread resume) while the user types. */
@@ -1391,22 +1474,22 @@ export async function prewarmTuiSession(
       })
       return
     }
-    await asSessionInstance(session, async () => (await sendPath()).prewarmViewSession({
-      sessionId: session.sessionId,
-      provider: session.provider as AgentProvider | undefined,
-      cwd: session.cwd ?? undefined,
-      model: opts?.model,
-      effort: opts?.effort,
-      isPending: opts?.isPending,
-    }))
+    await asSessionInstance(session, async () =>
+      (await sendPath()).prewarmViewSession({
+        sessionId: session.sessionId,
+        provider: session.provider as AgentProvider | undefined,
+        cwd: session.cwd ?? undefined,
+        model: opts?.model,
+        effort: opts?.effort,
+        isPending: opts?.isPending,
+      }),
+    )
   } finally {
     finishLoading()
   }
 }
 
-export async function readTuiSessionDiagnostics(
-  session: Session,
-): Promise<{ sections: SessionDiagnosticSection[]; currentModel: string | null }> {
+export async function readTuiSessionDiagnostics(session: Session): Promise<{ sections: SessionDiagnosticSection[]; currentModel: string | null }> {
   if (isRemoteAttached()) {
     const query = new URLSearchParams()
     if (session.provider) query.set('provider', session.provider)
@@ -1416,34 +1499,28 @@ export async function readTuiSessionDiagnostics(
   return asSessionInstance(session, () => readViewSessionDiagnostics(session.sessionId, session.provider))
 }
 
-export async function runTuiSessionAction(
-  session: Session,
-  body: Record<string, unknown>,
-): Promise<Record<string, unknown>> {
+export async function runTuiSessionAction(session: Session, body: Record<string, unknown>): Promise<Record<string, unknown>> {
   if (isRemoteAttached()) {
-    const { result } = await remoteJson<{ result: Record<string, unknown> }>(
-      encodeSessionPath(session.sessionId, '/actions'),
-      { method: 'POST', body: JSON.stringify({ ...body, provider: session.provider, providerInstanceId: session.providerInstanceId }) },
-    )
+    const { result } = await remoteJson<{ result: Record<string, unknown> }>(encodeSessionPath(session.sessionId, '/actions'), {
+      method: 'POST',
+      body: JSON.stringify({ ...body, provider: session.provider, providerInstanceId: session.providerInstanceId }),
+    })
     return result ?? {}
   }
-  return asSessionInstance(session, async () => (await sendPath()).runViewSessionAction({
-    sessionId: session.sessionId,
-    body,
-    provider: session.provider as AgentProvider | undefined,
-  }))
+  return asSessionInstance(session, async () =>
+    (await sendPath()).runViewSessionAction({
+      sessionId: session.sessionId,
+      body,
+      provider: session.provider as AgentProvider | undefined,
+    }),
+  )
 }
 
 export async function readTuiSessionBookmarkIds(session: Session): Promise<string[]> {
   return getSessionBookmarkIds(session.provider as AgentProvider | undefined, session.sessionId)
 }
 
-export async function toggleTuiSessionBookmark(
-  session: Session,
-  uuid: string,
-  bookmarked: boolean,
-  meta?: SetMessageBookmarkInput['meta'],
-): Promise<string[]> {
+export async function toggleTuiSessionBookmark(session: Session, uuid: string, bookmarked: boolean, meta?: SetMessageBookmarkInput['meta']): Promise<string[]> {
   const next = await setMessageBookmark({
     provider: session.provider as AgentProvider | undefined,
     sessionId: session.sessionId,
@@ -1478,7 +1555,11 @@ export async function deleteTuiPrompt(slug: string): Promise<boolean> {
   return (await promptLibrary()).deletePrompt(slug)
 }
 
-export async function readTuiCoordinatorResult(sessionId: string, provider: AgentProvider, taskId: string): Promise<import('../coordinatorResultReview').CoordinatorResultReview> {
+export async function readTuiCoordinatorResult(
+  sessionId: string,
+  provider: AgentProvider,
+  taskId: string,
+): Promise<import('../coordinatorResultReview').CoordinatorResultReview> {
   if (isRemoteAttached()) return remoteJson(`${encodeSessionPath(sessionId, '/coordination/results/' + encodeURIComponent(taskId))}${providerQuery(provider)}`)
   return (await import('../coordinatorResultReviewServer')).readCoordinatorResultReview(sessionId, provider, taskId)
 }
@@ -1508,9 +1589,7 @@ function goalBody(session: { provider?: AgentProvider; providerInstanceId?: stri
 
 export async function readTuiSessionGoal(session: Session): Promise<TuiSessionGoal | null> {
   if (isRemoteAttached()) {
-    const result = await remoteJson<{ goal: TuiSessionGoal | null }>(
-      `${encodeSessionPath(session.sessionId, '/goal')}${goalQueryString(session)}`,
-    )
+    const result = await remoteJson<{ goal: TuiSessionGoal | null }>(`${encodeSessionPath(session.sessionId, '/goal')}${goalQueryString(session)}`)
     return result.goal ?? null
   }
   const goal = await asSessionInstance(session, async () => {
@@ -1528,10 +1607,7 @@ export async function readTuiSessionGoal(session: Session): Promise<TuiSessionGo
   return goal
 }
 
-export async function startTuiSessionGoal(
-  session: Session,
-  input: { objective: string; tokenBudget?: number | null },
-): Promise<TuiSessionGoal> {
+export async function startTuiSessionGoal(session: Session, input: { objective: string; tokenBudget?: number | null }): Promise<TuiSessionGoal> {
   if (isRemoteAttached()) {
     const result = await remoteJson<{ goal: TuiSessionGoal }>(encodeSessionPath(session.sessionId, '/goal'), {
       method: 'POST',
@@ -1554,10 +1630,7 @@ export async function startTuiSessionGoal(
   return goal
 }
 
-export async function patchTuiSessionGoal(
-  session: Session,
-  patch: Record<string, unknown>,
-): Promise<TuiSessionGoal | null> {
+export async function patchTuiSessionGoal(session: Session, patch: Record<string, unknown>): Promise<TuiSessionGoal | null> {
   if (isRemoteAttached()) {
     const result = await remoteJson<{ goal: TuiSessionGoal }>(encodeSessionPath(session.sessionId, '/goal'), {
       method: 'PATCH',
@@ -1660,8 +1733,12 @@ export function readTuiWorktreePaths(cwd: string): Promise<string[]> {
   const read = readWorktreePathsUncached(cwd)
   worktreePathCache.set(cwd, { at: entry?.at ?? 0, paths: entry?.paths ?? [], read })
   void read.then(
-    paths => { worktreePathCache.set(cwd, { at: Date.now(), paths }) },
-    () => { worktreePathCache.delete(cwd) },
+    (paths) => {
+      worktreePathCache.set(cwd, { at: Date.now(), paths })
+    },
+    () => {
+      worktreePathCache.delete(cwd)
+    },
   )
   return read
 }
@@ -1672,15 +1749,30 @@ async function readWorktreePathsUncached(cwd: string): Promise<string[]> {
   const raw = await new Promise<string>((resolve) => {
     execFile('git', ['worktree', 'list', '--porcelain'], { cwd, timeout: 5000 }, (error, stdout) => resolve(error ? '' : stdout))
   })
-  return parseWorktreeList(raw).filter((record) => record.state !== 'prunable' && record.state !== 'bare').map((record) => record.path)
+  return parseWorktreeList(raw)
+    .filter((record) => record.state !== 'prunable' && record.state !== 'bare')
+    .map((record) => record.path)
 }
 
 /** Composer research uses the daemon when attached, like ordinary turns. */
-export async function researchTuiPrompt(session: import('../sessionIdentity').SessionIdentity & { cwd?: string }, draft: string, signal: AbortSignal, onProgress?: (progress: import('../plugins/betterProgress').BetterProgress) => void): Promise<import('../promptResearch').BetterResult> {
+export async function researchTuiPrompt(
+  session: import('../sessionIdentity').SessionIdentity & { cwd?: string },
+  draft: string,
+  signal: AbortSignal,
+  onProgress?: (progress: import('../plugins/betterProgress').BetterProgress) => void,
+): Promise<import('../promptResearch').BetterResult> {
   if (isRemoteAttached()) {
     const { remoteStream } = await import('./remote')
     const { readBetterResponse } = await import('../plugins/betterTransport')
-    return readBetterResponse(await remoteStream(encodeSessionPath(session.sessionId, '/better'), { ...goalBody(session), provider: session.provider ?? 'claude', cwd: session.cwd, draft }, signal), signal, onProgress)
+    return readBetterResponse(
+      await remoteStream(
+        encodeSessionPath(session.sessionId, '/better'),
+        { ...goalBody(session), provider: session.provider ?? 'claude', cwd: session.cwd, draft },
+        signal,
+      ),
+      signal,
+      onProgress,
+    )
   }
   const { researchBetterPrompt } = await import('../promptResearch')
   return researchBetterPrompt(session, draft, signal, onProgress)

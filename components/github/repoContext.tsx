@@ -25,8 +25,11 @@ function readRepo(cwd: string): Promise<GithubRepoRef | null> {
   let read = repoReads.get(cwd)
   if (!read) {
     read = getJson<{ repo: GithubRepoRef | null }>(`/api/github/link?cwd=${encodeURIComponent(cwd)}`)
-      .then(body => body.repo)
-      .catch(() => { repoReads.delete(cwd); return null })
+      .then((body) => body.repo)
+      .catch(() => {
+        repoReads.delete(cwd)
+        return null
+      })
     repoReads.set(cwd, read)
   }
   return read
@@ -36,7 +39,9 @@ export function readLinkPreview(cwd: string, url: string): Promise<GithubLinkPre
   const key = `${cwd}\u0000${url}`
   const known = previewReads.get(key)
   if (known && Date.now() - known.at < PREVIEW_TTL_MS) return known.read
-  const read = getJson<{ preview: GithubLinkPreview }>(`/api/github/link?cwd=${encodeURIComponent(cwd)}&url=${encodeURIComponent(url)}`).then(body => body.preview)
+  const read = getJson<{ preview: GithubLinkPreview }>(`/api/github/link?cwd=${encodeURIComponent(cwd)}&url=${encodeURIComponent(url)}`).then(
+    (body) => body.preview,
+  )
   previewReads.set(key, { at: Date.now(), read })
   read.catch(() => previewReads.delete(key))
   while (previewReads.size > MAX_PREVIEWS) previewReads.delete(previewReads.keys().next().value!)
@@ -48,11 +53,15 @@ export function GithubRepoProvider({ cwd, children }: { cwd?: string | null; chi
   useEffect(() => {
     if (!cwd) return
     let live = true
-    void readRepo(cwd).then(repo => { if (live) setResolved({ cwd, repo }) })
-    return () => { live = false }
+    void readRepo(cwd).then((repo) => {
+      if (live) setResolved({ cwd, repo })
+    })
+    return () => {
+      live = false
+    }
   }, [cwd])
   const repo = resolved && resolved.cwd === cwd ? resolved.repo : null
-  const value = useMemo(() => cwd ? { cwd, repo } : null, [cwd, repo])
+  const value = useMemo(() => (cwd ? { cwd, repo } : null), [cwd, repo])
   return <GithubRepoContext.Provider value={value}>{children}</GithubRepoContext.Provider>
 }
 
@@ -68,6 +77,6 @@ export function useTranscriptRemarkPlugins(): PluggableList {
   const repo = use(GithubRepoContext)?.repo
   if (!repo) return PLAIN
   let plugins = perRepo.get(repo)
-  if (!plugins) perRepo.set(repo, plugins = [remarkGfm, remarkGithubReferences(repo)])
+  if (!plugins) perRepo.set(repo, (plugins = [remarkGfm, remarkGithubReferences(repo)]))
   return plugins
 }

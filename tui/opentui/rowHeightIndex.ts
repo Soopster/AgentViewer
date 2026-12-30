@@ -8,7 +8,9 @@ const MASK = SIZE - 1
  * offset lookups are logarithmic; scroll events never scan the document. */
 export class RowHeightIndex {
   private version = 0
-  get revision() { return this.version }
+  get revision() {
+    return this.version
+  }
   readonly length: number
   private pages: Float64Array[]
   private shared: Uint8Array
@@ -66,8 +68,7 @@ export class RowHeightIndex {
   // A page turn replaces hydrated rows with directory estimates and vice
   // versa. Fork the index for React isolation, then visit only those
   // two spans. Overlapping rows can have new bodies and are read once.
-  withPage(previous: { start: number; end: number }, next: { start: number; end: number },
-    heightAt: (index: number) => number) {
+  withPage(previous: { start: number; end: number }, next: { start: number; end: number }, heightAt: (index: number) => number) {
     const rows = new RowHeightIndex(this)
     for (let i = previous.start; i < previous.end; i++) {
       if (i < next.start || i >= next.end) rows.update(i, heightAt(i))
@@ -75,9 +76,15 @@ export class RowHeightIndex {
     for (let i = next.start; i < next.end; i++) rows.update(i, heightAt(i))
     return rows
   }
-  private static valid(height: number) { return Number.isFinite(height) ? Math.max(1, Math.ceil(height)) : 1 }
-  private node(i: number) { return this.pages[i >>> SHIFT]![i & MASK]! }
-  get total() { return this.offset(this.length) }
+  private static valid(height: number) {
+    return Number.isFinite(height) ? Math.max(1, Math.ceil(height)) : 1
+  }
+  private node(i: number) {
+    return this.pages[i >>> SHIFT]![i & MASK]!
+  }
+  get total() {
+    return this.offset(this.length)
+  }
   // Each node holds a range ending at this row. Remove its preceding
   // subtrees to recover the point value without a second per-row array.
   height(index: number) {

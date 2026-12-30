@@ -20,10 +20,7 @@ function PopoverContent({ className, align = 'end', sideOffset = 8, ...props }: 
         data-slot="popover-content"
         align={align}
         sideOffset={sideOffset}
-        className={cn(
-          'z-50 w-80 rounded-xl border border-border bg-popover p-4 text-popover-foreground shadow-md outline-none',
-          className,
-        )}
+        className={cn('z-50 w-80 rounded-xl border border-border bg-popover p-4 text-popover-foreground shadow-md outline-none', className)}
         {...props}
       />
     </PopoverPrimitive.Portal>

@@ -48,9 +48,8 @@ assert.equal(provider.supportsLongContext, true)
 assert.equal(provider.description, 'Long context available')
 assert.equal(basic.supportsLongContext, false)
 assert.equal(basic.description, '')
-const usage = { type: 'assistant.usage', data: { model: priced.value, inputTokens: 128_000 } } as
-  Extract<SessionEvent, { type: 'assistant.usage' }>
-const modelsById = new Map(catalog.map(model => [model.id, model]))
+const usage = { type: 'assistant.usage', data: { model: priced.value, inputTokens: 128_000 } } as Extract<SessionEvent, { type: 'assistant.usage' }>
+const modelsById = new Map(catalog.map((model) => [model.id, model]))
 assert.equal(mapCopilotUsageToContextUsage(usage, modelsById)?.maxTokens, 128_000)
 assert.equal(mapCopilotUsageToContextUsage(usage, modelsById, 'long_context')?.percentage, 50)
 const providerUsage = { ...usage, data: { ...usage.data, model: provider.value } }

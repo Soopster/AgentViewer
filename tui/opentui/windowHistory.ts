@@ -3,9 +3,15 @@
 export class WindowHistory<T> {
   private entries: Array<{ key: string; value: T }> = []
 
-  constructor(private readonly keyOf: (value: T) => string, private readonly limit = 50) {}
+  constructor(
+    private readonly keyOf: (value: T) => string,
+    private readonly limit = 50,
+  ) {}
 
-  clear(): void { this.entries = []; this.future = [] }
+  clear(): void {
+    this.entries = []
+    this.future = []
+  }
 
   private future: T[] = []
 
@@ -28,7 +34,10 @@ export class WindowHistory<T> {
     const key = this.keyOf(current)
     while (this.entries.length) {
       const entry = this.entries.pop()!
-      if (entry.key !== key) { this.future.push(current); return entry.value }
+      if (entry.key !== key) {
+        this.future.push(current)
+        return entry.value
+      }
     }
     return null
   }

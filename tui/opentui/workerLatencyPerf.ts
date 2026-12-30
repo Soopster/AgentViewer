@@ -28,10 +28,12 @@ function makeMessage(index: number): SessionMessage {
     type: 'assistant',
     message: {
       role: 'assistant',
-      content: [{
-        type: 'text',
-        text: `Module ${index} preserves ordering, card identity, and streaming output.`,
-      }],
+      content: [
+        {
+          type: 'text',
+          text: `Module ${index} preserves ordering, card identity, and streaming output.`,
+        },
+      ],
     },
   }
 }
@@ -43,27 +45,32 @@ function makeTaskListMessages(index: number): SessionMessage[] {
     parent_tool_use_id: null,
     provider: 'codex' as const,
   }
-  return [{
-    ...common,
-    uuid: `${toolId}-use`,
-    type: 'assistant',
-    message: {
-      role: 'assistant',
-      content: [{ type: 'tool_use', id: toolId, name: 'TaskList', input: {} }],
+  return [
+    {
+      ...common,
+      uuid: `${toolId}-use`,
+      type: 'assistant',
+      message: {
+        role: 'assistant',
+        content: [{ type: 'tool_use', id: toolId, name: 'TaskList', input: {} }],
+      },
     },
-  }, {
-    ...common,
-    uuid: `${toolId}-result`,
-    type: 'user',
-    message: {
-      role: 'user',
-      content: [{
-        type: 'tool_result',
-        tool_use_id: toolId,
-        content: JSON.stringify({ tasks: [{ id: '1', subject: 'Verify fallback', status: 'in_progress' }] }),
-      }],
+    {
+      ...common,
+      uuid: `${toolId}-result`,
+      type: 'user',
+      message: {
+        role: 'user',
+        content: [
+          {
+            type: 'tool_result',
+            tool_use_id: toolId,
+            content: JSON.stringify({ tasks: [{ id: '1', subject: 'Verify fallback', status: 'in_progress' }] }),
+          },
+        ],
+      },
     },
-  }]
+  ]
 }
 
 function makeTaskUpdateMessages(index: number): SessionMessage[] {
@@ -73,32 +80,39 @@ function makeTaskUpdateMessages(index: number): SessionMessage[] {
     parent_tool_use_id: null,
     provider: 'codex' as const,
   }
-  return [{
-    ...common,
-    uuid: `${toolId}-use`,
-    type: 'assistant',
-    message: {
-      role: 'assistant',
-      content: [{
-        type: 'tool_use',
-        id: toolId,
-        name: 'TaskUpdate',
-        input: { taskId: '1', activeForm: `Verifying fallback ${index}` },
-      }],
+  return [
+    {
+      ...common,
+      uuid: `${toolId}-use`,
+      type: 'assistant',
+      message: {
+        role: 'assistant',
+        content: [
+          {
+            type: 'tool_use',
+            id: toolId,
+            name: 'TaskUpdate',
+            input: { taskId: '1', activeForm: `Verifying fallback ${index}` },
+          },
+        ],
+      },
     },
-  }, {
-    ...common,
-    uuid: `${toolId}-result`,
-    type: 'user',
-    message: {
-      role: 'user',
-      content: [{
-        type: 'tool_result',
-        tool_use_id: toolId,
-        content: JSON.stringify({ success: true, taskId: '1', updatedFields: ['activeForm'] }),
-      }],
+    {
+      ...common,
+      uuid: `${toolId}-result`,
+      type: 'user',
+      message: {
+        role: 'user',
+        content: [
+          {
+            type: 'tool_result',
+            tool_use_id: toolId,
+            content: JSON.stringify({ success: true, taskId: '1', updatedFields: ['activeForm'] }),
+          },
+        ],
+      },
     },
-  }]
+  ]
 }
 
 function percentile(values: number[], quantile: number): number {
@@ -148,12 +162,7 @@ async function main(): Promise<void> {
   const fullRoundTrips: number[] = []
   let firstWorkerCards = null as Awaited<ReturnType<typeof formatTranscriptCardsAsync>> | null
   for (let run = 0; run < RUNS; run += 1) {
-    const sample = await timed(() => formatTranscriptCardsAsync(
-      session(`full-${run}`),
-      threaded,
-      'balanced',
-      true,
-    ))
+    const sample = await timed(() => formatTranscriptCardsAsync(session(`full-${run}`), threaded, 'balanced', true))
     fullRoundTrips.push(sample.durationMs)
     firstWorkerCards ??= sample.value
   }
@@ -167,24 +176,14 @@ async function main(): Promise<void> {
   for (let run = 0; run < RUNS; run += 1) {
     streamingRaw = [...streamingRaw, makeMessage(MESSAGE_COUNT + run)]
     finalStreamingThreaded = buildThreadedMessages(streamingRaw)
-    const sample = await timed(() => formatTranscriptCardsAsync(
-      streamingSession,
-      finalStreamingThreaded,
-      'balanced',
-      true,
-    ))
+    const sample = await timed(() => formatTranscriptCardsAsync(streamingSession, finalStreamingThreaded, 'balanced', true))
     streamingRoundTrips.push(sample.durationMs)
     finalStreamingCards = sample.value
   }
 
   const cachedRoundTrips: number[] = []
   for (let run = 0; run < RUNS; run += 1) {
-    const sample = await timed(() => formatTranscriptCardsAsync(
-      streamingSession,
-      finalStreamingThreaded,
-      'balanced',
-      true,
-    ))
+    const sample = await timed(() => formatTranscriptCardsAsync(streamingSession, finalStreamingThreaded, 'balanced', true))
     cachedRoundTrips.push(sample.durationMs)
   }
 
@@ -217,12 +216,7 @@ async function main(): Promise<void> {
       message: { role: 'user', content: `Mutated content ${run} must preserve byte-identical output.` },
     }
     mutatedThreaded = buildThreadedMessages(mutatedRaw)
-    const sample = await timed(() => formatTranscriptCardsAsync(
-      mutationSession,
-      mutatedThreaded,
-      'balanced',
-      true,
-    ))
+    const sample = await timed(() => formatTranscriptCardsAsync(mutationSession, mutatedThreaded, 'balanced', true))
     mutationRoundTrips.push(sample.durationMs)
     mutatedCards = sample.value
   }
@@ -236,12 +230,7 @@ async function main(): Promise<void> {
   for (let run = 0; run < RUNS; run += 1) {
     truncatedRaw = rawMessages.slice(0, -(run + 1))
     truncatedThreaded = buildThreadedMessages(truncatedRaw)
-    const sample = await timed(() => formatTranscriptCardsAsync(
-      truncationSession,
-      truncatedThreaded,
-      'balanced',
-      true,
-    ))
+    const sample = await timed(() => formatTranscriptCardsAsync(truncationSession, truncatedThreaded, 'balanced', true))
     truncationRoundTrips.push(sample.durationMs)
     truncatedCards = sample.value
   }
@@ -254,12 +243,7 @@ async function main(): Promise<void> {
   for (let run = 0; run < RUNS; run += 1) {
     taskListRaw = [...taskListRaw, ...makeTaskUpdateMessages(MESSAGE_COUNT + run)]
     taskListThreaded = buildThreadedMessages(taskListRaw)
-    const sample = await timed(() => formatTranscriptCardsAsync(
-      taskListSession,
-      taskListThreaded,
-      'balanced',
-      true,
-    ))
+    const sample = await timed(() => formatTranscriptCardsAsync(taskListSession, taskListThreaded, 'balanced', true))
     taskListRoundTrips.push(sample.durationMs)
     taskListCards = sample.value
   }
@@ -313,8 +297,10 @@ async function main(): Promise<void> {
 
 // The app unrefs its worker so it cannot delay terminal exit. Keep this
 // standalone probe alive until main reports results or exits on failure.
-setTimeout(() => { throw new Error('Threading worker benchmark timed out') }, 300_000)
+setTimeout(() => {
+  throw new Error('Threading worker benchmark timed out')
+}, 300_000)
 void main().catch((error) => {
-  process.stderr.write(`${error instanceof Error ? error.stack ?? error.message : String(error)}\n`)
+  process.stderr.write(`${error instanceof Error ? (error.stack ?? error.message) : String(error)}\n`)
   process.exit(1)
 })

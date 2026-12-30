@@ -1,10 +1,7 @@
 import assert from 'node:assert/strict'
 
 import { mapCopilotUsageToContextUsage } from '../lib/copilotMapper.ts'
-import {
-  mapOpenCodeContextUsage,
-  updateOpenCodeTurnOutputUsage,
-} from '../lib/opencodeMapper.ts'
+import { mapOpenCodeContextUsage, updateOpenCodeTurnOutputUsage } from '../lib/opencodeMapper.ts'
 
 const openCodeUsageMessage = {
   id: 'message',
@@ -49,19 +46,22 @@ openCodeTurnOutput = updateOpenCodeTurnOutputUsage(
 assert.equal(openCodeTurnOutput, 140, 'OpenCode message snapshots should replace prior counts and sum model passes')
 
 const models = new Map([
-  ['claude-sonnet', {
-    id: 'claude-sonnet',
-    name: 'Claude Sonnet',
-    capabilities: {
-      supports: { vision: true, reasoningEffort: true },
-      limits: { max_context_window_tokens: 200_000 },
-    },
-    billing: {
-      tokenPrices: {
-        longContext: { contextMax: 1_000_000 },
+  [
+    'claude-sonnet',
+    {
+      id: 'claude-sonnet',
+      name: 'Claude Sonnet',
+      capabilities: {
+        supports: { vision: true, reasoningEffort: true },
+        limits: { max_context_window_tokens: 200_000 },
+      },
+      billing: {
+        tokenPrices: {
+          longContext: { contextMax: 1_000_000 },
+        },
       },
     },
-  }],
+  ],
 ])
 
 const rootUsageEvent = {
@@ -90,37 +90,49 @@ assert.equal(
   'sub-agent usage must not replace root conversation context',
 )
 assert.equal(
-  mapCopilotUsageToContextUsage({
-    ...rootUsageEvent,
-    data: { ...rootUsageEvent.data, initiator: 'mcp-sampling' },
-  }, models),
+  mapCopilotUsageToContextUsage(
+    {
+      ...rootUsageEvent,
+      data: { ...rootUsageEvent.data, initiator: 'mcp-sampling' },
+    },
+    models,
+  ),
   null,
   'internally initiated API calls must not replace root conversation context',
 )
 
-const unknownModelUsage = mapCopilotUsageToContextUsage({
-  ...rootUsageEvent,
-  data: { ...rootUsageEvent.data, model: 'unknown' },
-}, new Map())
+const unknownModelUsage = mapCopilotUsageToContextUsage(
+  {
+    ...rootUsageEvent,
+    data: { ...rootUsageEvent.data, model: 'unknown' },
+  },
+  new Map(),
+)
 assert.equal(unknownModelUsage?.maxTokens, 0, 'missing model metadata should omit the percentage instead of reporting 100%')
 
-const openAiUsage = mapCopilotUsageToContextUsage({
-  ...rootUsageEvent,
-  data: {
-    ...rootUsageEvent.data,
-    model: 'gpt-5',
-    apiEndpoint: '/responses',
-  },
-}, new Map([
-  ['gpt-5', {
-    id: 'gpt-5',
-    name: 'GPT-5',
-    capabilities: {
-      supports: { vision: true, reasoningEffort: true },
-      limits: { max_context_window_tokens: 400_000 },
+const openAiUsage = mapCopilotUsageToContextUsage(
+  {
+    ...rootUsageEvent,
+    data: {
+      ...rootUsageEvent.data,
+      model: 'gpt-5',
+      apiEndpoint: '/responses',
     },
-  }],
-]))
+  },
+  new Map([
+    [
+      'gpt-5',
+      {
+        id: 'gpt-5',
+        name: 'GPT-5',
+        capabilities: {
+          supports: { vision: true, reasoningEffort: true },
+          limits: { max_context_window_tokens: 400_000 },
+        },
+      },
+    ],
+  ]),
+)
 assert.equal(openAiUsage?.totalTokens, 10_500, 'OpenAI cached tokens are already included in input and must not be added again')
 
 console.log('provider context usage checks passed')

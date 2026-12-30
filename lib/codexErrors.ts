@@ -15,4 +15,3 @@ export function isCodexActiveWriterError(err: unknown): boolean {
   const message = err instanceof Error ? err.message : String(err)
   return /thread .+ already has an active writer/i.test(message)
 }
-

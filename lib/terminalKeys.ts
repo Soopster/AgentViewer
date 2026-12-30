@@ -25,16 +25,45 @@ const CSI = '\x1b['
 const SS3 = '\x1bO'
 
 const TILDE_KEYS: Record<string, number> = {
-  insert: 2, delete: 3, pageup: 5, pagedown: 6,
-  f5: 15, f6: 17, f7: 18, f8: 19, f9: 20, f10: 21, f11: 23, f12: 24,
+  insert: 2,
+  delete: 3,
+  pageup: 5,
+  pagedown: 6,
+  f5: 15,
+  f6: 17,
+  f7: 18,
+  f8: 19,
+  f9: 20,
+  f10: 21,
+  f11: 23,
+  f12: 24,
 }
 const LETTER_KEYS: Record<string, string> = {
-  up: 'A', down: 'B', right: 'C', left: 'D', home: 'H', end: 'F',
-  f1: 'P', f2: 'Q', f3: 'R', f4: 'S',
+  up: 'A',
+  down: 'B',
+  right: 'C',
+  left: 'D',
+  home: 'H',
+  end: 'F',
+  f1: 'P',
+  f2: 'Q',
+  f3: 'R',
+  f4: 'S',
 }
 const CTRL_SYMBOLS: Record<string, string> = {
-  '@': '\x00', '2': '\x00', space: '\x00', ' ': '\x00',
-  '[': '\x1b', '\\': '\x1c', ']': '\x1d', '^': '\x1e', '6': '\x1e', '_': '\x1f', '-': '\x1f', '/': '\x1f', '?': '\x7f',
+  '@': '\x00',
+  '2': '\x00',
+  space: '\x00',
+  ' ': '\x00',
+  '[': '\x1b',
+  '\\': '\x1c',
+  ']': '\x1d',
+  '^': '\x1e',
+  '6': '\x1e',
+  _: '\x1f',
+  '-': '\x1f',
+  '/': '\x1f',
+  '?': '\x7f',
 }
 
 /** xterm's modifier parameter: 1 + shift + 2·alt + 4·ctrl. */

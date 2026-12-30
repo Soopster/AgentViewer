@@ -10,8 +10,16 @@ export function syncCodeGraphInWorker(cwd: string, force: boolean, signal?: Abor
   return new Promise((resolve, reject) => {
     const id = ++counter
     const worker = startWorker('lib/codeGraph/indexWorker')
-    const finish = () => { signal?.removeEventListener('abort', onAbort); worker.onmessage = null; worker.onerror = null; worker.terminate() }
-    const onAbort = () => { finish(); reject(new DOMException('Code graph sync cancelled', 'AbortError')) }
+    const finish = () => {
+      signal?.removeEventListener('abort', onAbort)
+      worker.onmessage = null
+      worker.onerror = null
+      worker.terminate()
+    }
+    const onAbort = () => {
+      finish()
+      reject(new DOMException('Code graph sync cancelled', 'AbortError'))
+    }
     signal?.addEventListener('abort', onAbort, { once: true })
     worker.onmessage = (event: MessageEvent<Response>) => {
       if (event.data.id !== id) return
@@ -19,7 +27,10 @@ export function syncCodeGraphInWorker(cwd: string, force: boolean, signal?: Abor
       if (event.data.ok) resolve({ parsed: event.data.parsed, removed: event.data.removed, durationMs: event.data.durationMs })
       else reject(new Error(event.data.error))
     }
-    worker.onerror = event => { finish(); reject(new Error(typeof event === 'object' && event && 'message' in event ? String((event as { message?: unknown }).message) : 'code graph worker error')) }
+    worker.onerror = (event) => {
+      finish()
+      reject(new Error(typeof event === 'object' && event && 'message' in event ? String((event as { message?: unknown }).message) : 'code graph worker error'))
+    }
     worker.postMessage({ id, cwd, force })
   })
 }

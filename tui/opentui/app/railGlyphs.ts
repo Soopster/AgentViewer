@@ -1,7 +1,10 @@
 import type { ViewIconSet, ViewSpec } from '../../viewSpec'
 import { tuiGlyph, tuiIcon } from '../icons'
 
-export type RailGlyphs = Pick<ViewSpec, 'railSelectedMarker' | 'railActivityGlyphs' | 'railPinGlyphs' | 'railSettledMarker' | 'railFoldMarkers' | 'dateLabels' | 'railSnoozeMarker'>
+export type RailGlyphs = Pick<
+  ViewSpec,
+  'railSelectedMarker' | 'railActivityGlyphs' | 'railPinGlyphs' | 'railSettledMarker' | 'railFoldMarkers' | 'dateLabels' | 'railSnoozeMarker'
+>
 
 const cache = new WeakMap<ViewSpec, RailGlyphs>()
 /** The rail's slice of a spec, one object per spec so the row builder's dependencies hold. */
@@ -9,8 +12,13 @@ export function railGlyphsOf(spec: ViewSpec): RailGlyphs {
   let glyphs = cache.get(spec)
   if (!glyphs) {
     glyphs = {
-      railSelectedMarker: spec.railSelectedMarker, railActivityGlyphs: spec.railActivityGlyphs, railPinGlyphs: spec.railPinGlyphs,
-      railSettledMarker: spec.railSettledMarker, railFoldMarkers: spec.railFoldMarkers, dateLabels: spec.dateLabels, railSnoozeMarker: spec.railSnoozeMarker,
+      railSelectedMarker: spec.railSelectedMarker,
+      railActivityGlyphs: spec.railActivityGlyphs,
+      railPinGlyphs: spec.railPinGlyphs,
+      railSettledMarker: spec.railSettledMarker,
+      railFoldMarkers: spec.railFoldMarkers,
+      dateLabels: spec.dateLabels,
+      railSnoozeMarker: spec.railSnoozeMarker,
     }
     cache.set(spec, glyphs)
   }
@@ -18,7 +26,13 @@ export function railGlyphsOf(spec: ViewSpec): RailGlyphs {
 }
 
 export const DEFAULT_RAIL_GLYPHS: RailGlyphs = {
-  railSelectedMarker: '▎', railActivityGlyphs: 'default', railPinGlyphs: 'stars', railSettledMarker: '✓', railFoldMarkers: 'triangles', dateLabels: 'words', railSnoozeMarker: 'z',
+  railSelectedMarker: '▎',
+  railActivityGlyphs: 'default',
+  railPinGlyphs: 'stars',
+  railSettledMarker: '✓',
+  railFoldMarkers: 'triangles',
+  dateLabels: 'words',
+  railSnoozeMarker: 'z',
 }
 
 type Activity = 'needs-input' | 'running' | 'waiting' | 'recent'

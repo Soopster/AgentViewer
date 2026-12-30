@@ -24,8 +24,8 @@ const ACP_AGENT_DEFAULTS: Record<Exclude<AcpAgentKind, 'custom'>, { command: str
 export const CUSTOM_ACP_COMMAND_ENV = 'BRUMBY_ACP_COMMAND'
 
 export const CUSTOM_ACP_UNCONFIGURED =
-  `No ACP agent is configured. Set ${CUSTOM_ACP_COMMAND_ENV} to its command (for example "gemini --experimental-acp"), `
-  + 'or add an "acp" entry with an "executable" to .brumby-data/provider-instances.json.'
+  `No ACP agent is configured. Set ${CUSTOM_ACP_COMMAND_ENV} to its command (for example "gemini --experimental-acp"), ` +
+  'or add an "acp" entry with an "executable" to .brumby-data/provider-instances.json.'
 
 // The provider id the UI uses and the agent kind the spawner uses are different
 // vocabularies, and conflating them is a real mistake rather than a typo: the

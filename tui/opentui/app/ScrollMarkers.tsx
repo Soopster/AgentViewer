@@ -21,9 +21,7 @@ export function scrollMarkerGlyph(kind: ScrollMarkerKind, iconSet: ViewIconSet):
   return tuiIcon(iconSet, MARKER_ICONS[kind], kind === 'prompt' ? '·' : '▪')
 }
 
-export function ScrollbarThumb({ id, top, size, style, color }: {
-  id?: string; top: number; size: number; style: ViewScrollbarStyle; color: string
-}) {
+export function ScrollbarThumb({ id, top, size, style, color }: { id?: string; top: number; size: number; style: ViewScrollbarStyle; color: string }) {
   if (size < 1) return null
   let glyphs: string | undefined
   if (style === 'pill') {
@@ -34,7 +32,11 @@ export function ScrollbarThumb({ id, top, size, style, color }: {
   }
   return (
     <box id={id} position="absolute" top={top} left={0} width={1} height={size} backgroundColor={style === 'solid' ? color : undefined}>
-      {glyphs ? <text fg={color} wrapMode="none" selectable={false}>{glyphs}</text> : null}
+      {glyphs ? (
+        <text fg={color} wrapMode="none" selectable={false}>
+          {glyphs}
+        </text>
+      ) : null}
     </box>
   )
 }
@@ -118,7 +120,11 @@ function markerCandidates(cards: readonly TuiTranscriptCard[]): Candidates {
 }
 
 /** Highest priority wins a shared row. Within a kind the first card wins. */
-export function scrollMarkerTargets(cards: readonly TuiTranscriptCard[], track: TranscriptTrack | null, rows: number): Map<number, { kind: ScrollMarkerKind; key: string }> {
+export function scrollMarkerTargets(
+  cards: readonly TuiTranscriptCard[],
+  track: TranscriptTrack | null,
+  rows: number,
+): Map<number, { kind: ScrollMarkerKind; key: string }> {
   const markers = new Map<number, { kind: ScrollMarkerKind; key: string }>()
   if (!track || rows < 2) return markers
   const total = trackTotal(track)
@@ -163,7 +169,10 @@ export function readTranscriptTrack(sb: ScrollBoxRenderable, heights: RowHeightI
   const scrollHeight = sb.scrollHeight
   const children = sb.content.getChildren() as Renderable[]
   const contentY = sb.content.y
-  const indexOf = (row: Renderable) => { const key = readerRowKey(row); return key == null ? undefined : keyIndex.get(key) }
+  const indexOf = (row: Renderable) => {
+    const key = readerRowKey(row)
+    return key == null ? undefined : keyIndex.get(key)
+  }
   let first = 0
   while (first < children.length && indexOf(children[first]!) === undefined) first++
   let last = children.length - 1
@@ -192,9 +201,12 @@ export function readTranscriptTrack(sb: ScrollBoxRenderable, heights: RowHeightI
   while (anchor > first && indexOf(children[anchor]!) === undefined) anchor--
   const anchorTop = children[anchor]!.y - contentY
   const anchorIndex = indexOf(children[anchor]!)!
-  const top = scrollTop < firstTop
-    ? (firstIndex === 0 ? scrollTop : heights.offset(firstIndex) - (firstTop - scrollTop))
-    : lead + heights.offset(anchorIndex) + (scrollTop - anchorTop)
+  const top =
+    scrollTop < firstTop
+      ? firstIndex === 0
+        ? scrollTop
+        : heights.offset(firstIndex) - (firstTop - scrollTop)
+      : lead + heights.offset(anchorIndex) + (scrollTop - anchorTop)
   const track: TranscriptTrack = { lead, cards: heights, trail, top, viewport, at: { index: anchorIndex, row: scrollTop - anchorTop } }
   // The ends are exact: the window holding the transcript's first or last card at its own edge.
   if (firstIndex === 0 && scrollTop <= 0) track.top = 0
@@ -203,7 +215,8 @@ export function readTranscriptTrack(sb: ScrollBoxRenderable, heights: RowHeightI
 }
 
 type TrackState = { thumb: { top: number; size: number }; markers: Map<number, { kind: ScrollMarkerKind; key: string }>; track: TranscriptTrack }
-const sameMarkers = (a: TrackState['markers'], b: TrackState['markers']) => a.size === b.size && [...a].every(([row, m]) => b.get(row)?.key === m.key && b.get(row)?.kind === m.kind)
+const sameMarkers = (a: TrackState['markers'], b: TrackState['markers']) =>
+  a.size === b.size && [...a].every(([row, m]) => b.get(row)?.key === m.key && b.get(row)?.kind === m.kind)
 
 /**
  * The transcript's scrollbar, drawn over the scrollbox's own track (whose thumb is painted in the
@@ -211,7 +224,19 @@ const sameMarkers = (a: TrackState['markers'], b: TrackState['markers']) => a.si
  * markers sit in the column beside the track, never on it, so the thumb reads as one piece.
  * Re-read on each painted frame, and set only when what is drawn changed.
  */
-export const TranscriptScrollbar = React.memo(function TranscriptScrollbar({ scrollRef, heightsRef, cards, rows, theme, focused, markers, style, iconSet, onJump, onSeek }: {
+export const TranscriptScrollbar = React.memo(function TranscriptScrollbar({
+  scrollRef,
+  heightsRef,
+  cards,
+  rows,
+  theme,
+  focused,
+  markers,
+  style,
+  iconSet,
+  onJump,
+  onSeek,
+}: {
   scrollRef: RefObject<ScrollBoxRenderable | null>
   /** Reads the transcript's height index (the window gauge's), which is mutated in place as cards are measured. */
   heightsRef: RefObject<{ rows?: RowHeightIndex }>
@@ -230,7 +255,9 @@ export const TranscriptScrollbar = React.memo(function TranscriptScrollbar({ scr
   const [state, setState] = useState<TrackState | null>(null)
   const keyIndex = useMemo(() => createLazyTranscriptIndexLookup(cards), [cards])
   const stateRef = useRef(state)
-  useLayoutEffect(() => { stateRef.current = state }, [state])
+  useLayoutEffect(() => {
+    stateRef.current = state
+  }, [state])
   useEffect(() => {
     let lastSignature = ''
     let lastHeights: RowHeightIndex | undefined
@@ -265,7 +292,12 @@ export const TranscriptScrollbar = React.memo(function TranscriptScrollbar({ scr
       }
       const previous = stateRef.current
       const nextMarkers = targets
-      if (previous && previous.thumb.top === thumb.top && previous.thumb.size === thumb.size && (previous.markers === nextMarkers || sameMarkers(previous.markers, nextMarkers))) {
+      if (
+        previous &&
+        previous.thumb.top === thumb.top &&
+        previous.thumb.size === thumb.size &&
+        (previous.markers === nextMarkers || sameMarkers(previous.markers, nextMarkers))
+      ) {
         previous.track = track
         return
       }
@@ -290,17 +322,27 @@ export const TranscriptScrollbar = React.memo(function TranscriptScrollbar({ scr
   const markerText = useMemo(() => {
     if (!markersNow?.size) return null
     const color = { error: parseColor(theme.red), edit: parseColor(theme.green), prompt: parseColor(theme.cyan) }
-    return new StyledText(Array.from({ length: rows }, (_, row) => {
-      const kind = markersNow.get(row)?.kind
-      return { __isChunk: true as const, text: `${kind ? scrollMarkerGlyph(kind, iconSet) : ' '}${row < rows - 1 ? '\n' : ''}`, fg: kind && color[kind] }
-    }))
+    return new StyledText(
+      Array.from({ length: rows }, (_, row) => {
+        const kind = markersNow.get(row)?.kind
+        return { __isChunk: true as const, text: `${kind ? scrollMarkerGlyph(kind, iconSet) : ' '}${row < rows - 1 ? '\n' : ''}`, fg: kind && color[kind] }
+      }),
+    )
   }, [markersNow, rows, theme, iconSet])
   if (!state) return null
   const { thumb } = state
   const thumbColor = focused ? theme.cyan : theme.border
   return (
     <>
-      <box ref={barRef} id="transcript-scrollbar" position="absolute" top={0} right={1} width={1} height={rows} zIndex={2}
+      <box
+        ref={barRef}
+        id="transcript-scrollbar"
+        position="absolute"
+        top={0}
+        right={1}
+        width={1}
+        height={rows}
+        zIndex={2}
         onMouseDown={(event) => {
           if (event.button !== 0 || !onSeek) return
           event.stopPropagation()
@@ -314,17 +356,32 @@ export const TranscriptScrollbar = React.memo(function TranscriptScrollbar({ scr
           event.stopPropagation()
           seekTo(event)
         }}
-        onMouseUp={() => { grabRef.current = null }}
+        onMouseUp={() => {
+          grabRef.current = null
+        }}
       >
         <ScrollbarThumb id="transcript-scrollbar-thumb" top={thumb.top} size={thumb.size} style={style} color={thumbColor} />
       </box>
-      {markerText ? <text id="scroll-markers" position="absolute" top={0} right={0} width={1} height={rows} zIndex={2} wrapMode="none" selectable={false} content={markerText}
-        onMouseDown={event => {
-          const target = event.button === 0 && onJump ? stateRef.current?.markers.get(event.y - (barRef.current?.y ?? 0)) : undefined
-          if (!target) return
-          event.stopPropagation()
-          onJump!(target.key)
-        }} /> : null}
+      {markerText ? (
+        <text
+          id="scroll-markers"
+          position="absolute"
+          top={0}
+          right={0}
+          width={1}
+          height={rows}
+          zIndex={2}
+          wrapMode="none"
+          selectable={false}
+          content={markerText}
+          onMouseDown={(event) => {
+            const target = event.button === 0 && onJump ? stateRef.current?.markers.get(event.y - (barRef.current?.y ?? 0)) : undefined
+            if (!target) return
+            event.stopPropagation()
+            onJump!(target.key)
+          }}
+        />
+      ) : null}
     </>
   )
 })

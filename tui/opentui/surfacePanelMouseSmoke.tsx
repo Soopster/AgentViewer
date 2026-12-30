@@ -28,8 +28,12 @@ const WIDTH = 160
 const HEIGHT = 48
 const setup = await testRender(<OpenTuiApp />, { width: WIDTH, height: HEIGHT, kittyKeyboard: true, exitOnCtrlC: false })
 const settle = async (ms = 250) => {
-  await act(async () => { await new Promise((resolve) => setTimeout(resolve, ms)) })
-  await act(async () => { await setup.flush() })
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, ms))
+  })
+  await act(async () => {
+    await setup.flush()
+  })
 }
 type Frame = { x: number; y: number; width: number; height: number }
 const frame = (id: string): Frame | null => {
@@ -53,21 +57,29 @@ const locate = (needle: string): { x: number; y: number } => {
 }
 // A press, then motion a cell at a time, as a terminal reports a drag.
 const drag = async (from: { x: number; y: number }, to: { x: number; y: number }) => {
-  await act(async () => { await setup.mockMouse.pressDown(from.x, from.y) })
+  await act(async () => {
+    await setup.mockMouse.pressDown(from.x, from.y)
+  })
   await settle(80)
   const steps = Math.max(Math.abs(to.x - from.x), Math.abs(to.y - from.y))
   for (let step = 1; step <= steps; step += 1) {
     const x = Math.round(from.x + ((to.x - from.x) * step) / steps)
     const y = Math.round(from.y + ((to.y - from.y) * step) / steps)
-    await act(async () => { await setup.mockMouse.emitMouseEvent('drag', x, y) })
+    await act(async () => {
+      await setup.mockMouse.emitMouseEvent('drag', x, y)
+    })
     await settle(30)
   }
-  await act(async () => { await setup.mockMouse.release(to.x, to.y) })
+  await act(async () => {
+    await setup.mockMouse.release(to.x, to.y)
+  })
   await settle()
 }
 const click = async (needle: string, offset = 1) => {
   const at = locate(needle)
-  await act(async () => { await setup.mockMouse.click(at.x + offset, at.y) })
+  await act(async () => {
+    await setup.mockMouse.click(at.x + offset, at.y)
+  })
   await settle()
 }
 const shellText = () => {
@@ -83,7 +95,9 @@ const until = async (predicate: () => boolean, what: string, timeoutMs = 8000) =
 
 try {
   await settle(2500)
-  act(() => { setup.mockInput.pressKey('O', { shift: true }) })
+  act(() => {
+    setup.mockInput.pressKey('O', { shift: true })
+  })
   await settle(400)
 
   // ── The bar's buttons and the border ─────────────────────────────────────
@@ -98,7 +112,10 @@ try {
   await drag({ x: grabX, y: handle.y }, { x: grabX, y: handle.y - 4 })
   assert(panel().height === under.height + 4, `dragging the top border up did not grow the panel: ${under.height} → ${panel().height}`)
   // The border is text; a drag that also selected it would copy a run of ─ on release.
-  assert(!setup.renderer.getSelection()?.getSelectedText?.(), `the resize drag selected text: ${JSON.stringify(setup.renderer.getSelection()?.getSelectedText?.())}`)
+  assert(
+    !setup.renderer.getSelection()?.getSelectedText?.(),
+    `the resize drag selected text: ${JSON.stringify(setup.renderer.getSelection()?.getSelectedText?.())}`,
+  )
   await click('⇥ beside')
   const back = panel()
   assert(back.x + back.width === WIDTH, 'the beside button did not move it back')
@@ -109,20 +126,28 @@ try {
   assert(panel().width > back.width + 6 && setup.captureCharFrame().includes('▭ restore'), `expand did not expand (${back.width + 6} → ${panel().width})`)
   await click('▭ restore')
   assert(panel().width === back.width + 6, 'restore did not restore the dragged width')
-  console.log('The bar\'s buttons move and expand the panel, and its inner border drags to resize.')
+  console.log("The bar's buttons move and expand the panel, and its inner border drags to resize.")
 
   // ── The Terminal tab ─────────────────────────────────────────────────────
   await click('Terminal')
   await click('+ shell')
   await until(() => /[$#%>] ?$/m.test(shellText()), '+ shell did not start a shell')
-  await act(async () => { await setup.mockInput.typeText('printf "\\033[?1000h\\033[?1006h"; cat -v') })
-  act(() => { setup.mockInput.pressEnter() })
+  await act(async () => {
+    await setup.mockInput.typeText('printf "\\033[?1000h\\033[?1006h"; cat -v')
+  })
+  act(() => {
+    setup.mockInput.pressEnter()
+  })
   await settle(400)
   // The program asked for the mouse: the wheel goes to it, as SGR bytes cat -v makes visible.
   const shellArea = locate('cat -v')
-  await act(async () => { await setup.mockMouse.scroll(shellArea.x + 2, shellArea.y + 1, 'up') })
+  await act(async () => {
+    await setup.mockMouse.scroll(shellArea.x + 2, shellArea.y + 1, 'up')
+  })
   await until(() => shellText().includes('^[[<64;'), 'the wheel did not reach a program that asked for the mouse')
-  act(() => { setup.mockInput.pressKey('c', { ctrl: true }) })
+  act(() => {
+    setup.mockInput.pressKey('c', { ctrl: true })
+  })
   await settle(200)
   console.log('A program that asks for the mouse is sent it.')
 
@@ -130,8 +155,12 @@ try {
   await click('⌃] leaves the shell', 0)
   assert(!setup.captureCharFrame().includes('typing into the shell'), 'the ⌃] hint did not hand the keys back')
   await click('+ command')
-  await act(async () => { await setup.mockInput.typeText('echo from-a-click') })
-  act(() => { setup.mockInput.pressEnter() })
+  await act(async () => {
+    await setup.mockInput.typeText('echo from-a-click')
+  })
+  act(() => {
+    setup.mockInput.pressEnter()
+  })
   await until(() => getProcesses().some((entry) => entry.command === 'echo from-a-click' && entry.lines.includes('from-a-click')), '+ command did not run it')
   await click('❯ sh')
   assert(setup.captureCharFrame().includes('shell ·'), `the shell tab did not select the shell:\n${setup.captureCharFrame()}`)

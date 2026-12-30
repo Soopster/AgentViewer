@@ -27,7 +27,10 @@ function closing(line: string, mark: string, from: number): number {
   for (let at = line.indexOf(mark, from); at > 0; at = line.indexOf(mark, at + 1)) {
     if (at === from || /\s/.test(line[at - 1]!)) continue
     // `*` inside a `**` pair, and `_` inside a word, close nothing. A single mark after a letter opens nothing either: `2*3*4`.
-    if (mark.length === 1 && (line[at + 1] === mark || line[at - 1] === mark)) { if (line[at + 1] === mark) at++; continue }
+    if (mark.length === 1 && (line[at + 1] === mark || line[at - 1] === mark)) {
+      if (line[at + 1] === mark) at++
+      continue
+    }
     if (mark[0] === '_' && /\w/.test(line[at + mark.length] ?? '')) continue
     return at
   }
@@ -39,18 +42,29 @@ function inline(line: string, out: Out): void {
   const open = new Set<string>()
   for (let at = 0; at < line.length;) {
     const char = line[at]!
-    if (char === '\\' && ESCAPED.test(line[at + 1] ?? '')) { out.text += line[at + 1]; at += 2; continue }
+    if (char === '\\' && ESCAPED.test(line[at + 1] ?? '')) {
+      out.text += line[at + 1]
+      at += 2
+      continue
+    }
     if (char === '`') {
       const ticks = /^`+/.exec(line.slice(at))![0]
       let end = open.has(ticks) ? -1 : line.indexOf(ticks, at + ticks.length)
-      while (end > 0 && line[end + ticks.length] === '`') { while (line[end] === '`') end++; end = line.indexOf(ticks, end) }
+      while (end > 0 && line[end + ticks.length] === '`') {
+        while (line[end] === '`') end++
+        end = line.indexOf(ticks, end)
+      }
       if (end > 0) {
         const code = line.slice(at + ticks.length, end)
         const from = out.text.length
         out.text += /^ .*\S.* $/.test(code) ? code.slice(1, -1) : code
         out.runs.push(from, out.text.length, RUN.code, 0)
         at = end + ticks.length
-      } else { open.add(ticks); out.text += ticks; at += ticks.length }
+      } else {
+        open.add(ticks)
+        out.text += ticks
+        at += ticks.length
+      }
       continue
     }
     if (char === '*' || char === '_' || char === '~') {
@@ -63,7 +77,10 @@ function inline(line: string, out: Out): void {
         inline(line.slice(at + mark.length, end), out)
         out.runs.push(from, out.text.length, char === '~' ? RUN.strike : mark.length === 2 ? RUN.bold : RUN.italic, 0)
         at = end + mark.length
-      } else { out.text += mark; at += mark.length }
+      } else {
+        out.text += mark
+        at += mark.length
+      }
       continue
     }
     if (char === '[') {
@@ -101,7 +118,10 @@ export function marked(source: string): Marked {
   const out: Out = { text: '', runs: [], links: [] }
   let gap = false
   for (const line of source.split('\n')) {
-    if (!line.trim()) { gap = out.text !== ''; continue }
+    if (!line.trim()) {
+      gap = out.text !== ''
+      continue
+    }
     if (out.text) out.text += '\n'
     const from = out.text.length
     const quote = /^\s{0,3}((?:>\s?)+)/.exec(line)
@@ -121,8 +141,14 @@ export function marked(source: string): Marked {
   return out
 }
 
-const cells = (line: string) => line.trim().replace(/^\||(?<!\\)\|$/g, '').split(/(?<!\\)\|/).map(cell => cell.trim().replace(/\\\|/g, '|'))
-const isRule = (line: string | undefined) => line !== undefined && line.includes('-') && line.includes('|') && /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/.test(line)
+const cells = (line: string) =>
+  line
+    .trim()
+    .replace(/^\||(?<!\\)\|$/g, '')
+    .split(/(?<!\\)\|/)
+    .map((cell) => cell.trim().replace(/\\\|/g, '|'))
+const isRule = (line: string | undefined) =>
+  line !== undefined && line.includes('-') && line.includes('|') && /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/.test(line)
 
 export type Table = { head: string[]; body: string[][] }
 /** A table starting at this line, and how many lines it takes. */

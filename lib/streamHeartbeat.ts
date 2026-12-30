@@ -16,13 +16,19 @@ export function withStreamHeartbeat(response: Response, quietMs = STREAM_HEARTBE
   const body = new ReadableStream<Uint8Array>({
     start(controller) {
       controller.enqueue(pulse())
-      timer = setInterval(() => { if (betweenFrames) controller.enqueue(pulse()) }, quietMs)
+      timer = setInterval(() => {
+        if (betweenFrames) controller.enqueue(pulse())
+      }, quietMs)
       ;(timer as { unref?: () => void }).unref?.()
     },
     async pull(controller) {
       try {
         const { done, value } = await reader.read()
-        if (done) { clearInterval(timer); controller.close(); return }
+        if (done) {
+          clearInterval(timer)
+          controller.close()
+          return
+        }
         betweenFrames = value.at(-1) === 10 && value.at(-2) === 10
         ;(timer as { refresh?: () => void } | undefined)?.refresh?.()
         controller.enqueue(value)

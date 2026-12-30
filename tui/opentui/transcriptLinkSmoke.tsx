@@ -27,7 +27,7 @@ const CWD = mkdtempSync(path.join(tmpdir(), 'brumby-link-smoke-'))
 process.chdir(CWD)
 
 const bunTestSpecifier = 'bun:test'
-const { mock } = await import(bunTestSpecifier) as {
+const { mock } = (await import(bunTestSpecifier)) as {
   mock: { module(specifier: string, factory: () => unknown): void }
 }
 
@@ -109,7 +109,9 @@ let openedUrl: string | null = null
 const browser = await import('./terminalBrowser')
 mock.module('./terminalBrowser', () => ({
   ...browser,
-  openExternalUrl: async (url: string) => { openedUrl = url },
+  openExternalUrl: async (url: string) => {
+    openedUrl = url
+  },
 }))
 
 const { default: OpenTuiApp } = await import('./App')
@@ -141,13 +143,17 @@ const locate = (needle: string): { x: number; y: number } => {
 }
 
 const click = async (x: number, y: number) => {
-  await act(async () => { await setup.mockMouse.click(x, y) })
+  await act(async () => {
+    await setup.mockMouse.click(x, y)
+  })
   await settle(120)
 }
 
 try {
   await settle(2500)
-  act(() => { setup.mockInput.pressEnter() })
+  act(() => {
+    setup.mockInput.pressEnter()
+  })
   await settle(700)
 
   if (process.env.DUMP_FRAME) console.log(setup.captureCharFrame())
@@ -191,7 +197,9 @@ try {
   // than following it, and this is the guard that makes both possible. Press on
   // the link, release further along it: nothing should open.
   openedUrl = null
-  await act(async () => { await setup.mockMouse.drag(url.x + 2, url.y, url.x + 10, url.y) })
+  await act(async () => {
+    await setup.mockMouse.drag(url.x + 2, url.y, url.x + 10, url.y)
+  })
   await settle(120)
   if (openedUrl !== null || editorOpenedWith !== null) {
     fail('a drag beginning on a link followed the link instead of selecting text')
@@ -217,5 +225,7 @@ try {
 
   console.log('Transcript link smoke passed (link cells, boundaries, path:line, prose, click, drag guard)')
 } finally {
-  act(() => { setup.renderer.destroy() })
+  act(() => {
+    setup.renderer.destroy()
+  })
 }

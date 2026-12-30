@@ -11,7 +11,7 @@ function noisePng(seed: number): Uint8Array {
   const rows = Buffer.alloc(SIZE * (SIZE * 3 + 1))
   let value = seed
   for (let i = 0; i < rows.length; i++) {
-    value = Math.imul(value, 1103515245) + 12345 | 0
+    value = (Math.imul(value, 1103515245) + 12345) | 0
     rows[i] = i % (SIZE * 3 + 1) === 0 ? 0 : value >>> 16
   }
   const chunk = (type: string, data: Buffer) => {
@@ -37,8 +37,16 @@ function App() {
     let count = 0
     const titles = setInterval(() => writeTerminalTitle(renderer, `title ${count++}`), 5)
     const next = setInterval(() => setShown((at) => (at + 1) % images.length), 700)
-    const stop = setTimeout(() => { clearInterval(titles); clearInterval(next); renderer.destroy() }, 4000)
-    return () => { clearInterval(titles); clearInterval(next); clearTimeout(stop) }
+    const stop = setTimeout(() => {
+      clearInterval(titles)
+      clearInterval(next)
+      renderer.destroy()
+    }, 4000)
+    return () => {
+      clearInterval(titles)
+      clearInterval(next)
+      clearTimeout(stop)
+    }
   }, [])
   return <image key={shown} source={images[shown]!} width={60} height={20} protocol="kitty" />
 }

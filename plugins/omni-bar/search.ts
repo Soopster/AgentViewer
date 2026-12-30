@@ -30,32 +30,46 @@ function openSession(overview: PluginShellOverview, session: Parameters<NonNulla
 export function localRows(overview: PluginShellOverview, query: string, limit = SEARCH_RESULT_LIMIT): OmniSearchRow[] {
   const { mode, term } = parseSearch(query)
   if (mode === 'sessions') {
-    return searchSessions(overview.listSessions?.() ?? [], term, sessionTrail.recent(), overview.snapshot.sessionKey, limit)
-      .map(session => ({ key: session.key, title: session.title, detail: [session.project, session.provider].filter(Boolean).join(' · '), run: () => openSession(overview, session) }))
+    return searchSessions(overview.listSessions?.() ?? [], term, sessionTrail.recent(), overview.snapshot.sessionKey, limit).map((session) => ({
+      key: session.key,
+      title: session.title,
+      detail: [session.project, session.provider].filter(Boolean).join(' · '),
+      run: () => openSession(overview, session),
+    }))
   }
   if (mode !== 'commands') return []
   const words = term.toLowerCase().split(/\s+/).filter(Boolean)
   const lead = words.join(' ')
   return (overview.commands?.list?.() ?? [])
-    .filter(command => words.every(word => `${command.label} ${command.id} ${command.detail ?? ''}`.toLowerCase().includes(word)))
+    .filter((command) => words.every((word) => `${command.label} ${command.id} ${command.detail ?? ''}`.toLowerCase().includes(word)))
     .sort((a, b) => Number(!a.label.toLowerCase().startsWith(lead)) - Number(!b.label.toLowerCase().startsWith(lead)) || a.label.localeCompare(b.label))
     .slice(0, limit)
-    .map(command => ({ key: command.id, title: command.label, detail: command.detail || 'command', run: command.run ?? (() => overview.commands!.run(command.id)) }))
+    .map((command) => ({
+      key: command.id,
+      title: command.label,
+      detail: command.detail || 'command',
+      run: command.run ?? (() => overview.commands!.run(command.id)),
+    }))
 }
 
 /** Rows the host has to fetch, or null when this query needs none. */
 export function remoteRows(overview: PluginShellOverview, query: string, limit = SEARCH_RESULT_LIMIT): (() => Promise<OmniSearchRow[]>) | null {
   const { mode, term } = parseSearch(query)
   if (mode === 'files' && overview.searchFiles && overview.openFile) {
-    return async () => (await overview.searchFiles!(term)).slice(0, limit).map(path => {
-      const slash = path.lastIndexOf('/')
-      return { key: path, title: path.slice(slash + 1), detail: path.slice(0, Math.max(0, slash)), run: () => overview.openFile!(path) }
-    })
+    return async () =>
+      (await overview.searchFiles!(term)).slice(0, limit).map((path) => {
+        const slash = path.lastIndexOf('/')
+        return { key: path, title: path.slice(slash + 1), detail: path.slice(0, Math.max(0, slash)), run: () => overview.openFile!(path) }
+      })
   }
   if (mode === 'history' && overview.searchHistory && term.length >= HISTORY_MIN_CHARS) {
-    return async () => (await overview.searchHistory!(term)).slice(0, limit).map(hit => ({
-      key: hit.session.key, title: clean(hit.session.title), detail: clean(hit.snippet), run: () => openSession(overview, hit.session),
-    }))
+    return async () =>
+      (await overview.searchHistory!(term)).slice(0, limit).map((hit) => ({
+        key: hit.session.key,
+        title: clean(hit.session.title),
+        detail: clean(hit.snippet),
+        run: () => openSession(overview, hit.session),
+      }))
   }
   return null
 }

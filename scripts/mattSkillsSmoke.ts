@@ -21,33 +21,47 @@ try {
   // Every skill another skill tells the agent to call, and every file it links, must be shipped.
   for (const name of skills) {
     const dir = path.dirname(mattLibrary.skillFile(name))
-    for (const file of readdirSync(dir).filter(item => item.endsWith('.md'))) {
+    for (const file of readdirSync(dir).filter((item) => item.endsWith('.md'))) {
       const text = readFileSync(path.join(dir, file), 'utf8')
-      for (const line of text.split('\n').filter(item => /Skill tool/.test(item))) {
+      for (const line of text.split('\n').filter((item) => /Skill tool/.test(item))) {
         for (const [, called] of line.matchAll(/["`]([a-z]+(?:-[a-z]+)*)["`]/g)) assert(skills.includes(called!), `${name} calls ${called}`)
       }
       // Skill files link siblings; the format docs also show example links that exist only in a user's repo.
-      if (file === 'SKILL.md') for (const [, target] of text.matchAll(/\]\((?:\.\/)?([A-Za-z0-9_-]+\.(?:md|sh))\)/g)) assert(existsSync(path.join(dir, target!)), `${name} links ${target}`)
+      if (file === 'SKILL.md')
+        for (const [, target] of text.matchAll(/\]\((?:\.\/)?([A-Za-z0-9_-]+\.(?:md|sh))\)/g))
+          assert(existsSync(path.join(dir, target!)), `${name} links ${target}`)
     }
   }
   assert.equal(MATT_PACK.playbooks[0]!.phases.length, 2)
 
   for (const renderer of ['web', 'tui'] as const) {
-    assert(listPluginComposerSlashCommands(renderer, 'pi').some(item => item.command === '/matt'), `${renderer} lists /matt`)
+    assert(
+      listPluginComposerSlashCommands(renderer, 'pi').some((item) => item.command === '/matt'),
+      `${renderer} lists /matt`,
+    )
     assert.equal(matchPluginComposerSlashCommand('/matt fix it', renderer, 'pi'), undefined, 'never handled locally')
   }
 
   // Setup is the checkout's, also from a subdirectory.
-  const repo = path.join(home, 'repo'), nested = path.join(repo, 'a', 'b')
+  const repo = path.join(home, 'repo'),
+    nested = path.join(repo, 'a', 'b')
   mkdirSync(path.join(repo, '.git'), { recursive: true })
   mkdirSync(nested, { recursive: true })
   const before = await readMattSkills(nested)
   assert(before.version !== 'missing' && !before.setup.configured && before.setup.root === repo)
-  assert(before.skills.every(skill => skill.description && !/^["']/.test(skill.description)), 'every description is read')
-  assert(before.skills.find(skill => skill.name === 'grill-me')!.userInvoked)
-  assert(!before.skills.find(skill => skill.name === 'tdd')!.userInvoked)
+  assert(
+    before.skills.every((skill) => skill.description && !/^["']/.test(skill.description)),
+    'every description is read',
+  )
+  assert(before.skills.find((skill) => skill.name === 'grill-me')!.userInvoked)
+  assert(!before.skills.find((skill) => skill.name === 'tdd')!.userInvoked)
 
-  const send = (message: string) => applyPluginBeforeTurn({ target: { provider: 'pi' as const, sessionId: 'matt-smoke' }, body: { message, cwd: nested }, signal: new AbortController().signal })
+  const send = (message: string) =>
+    applyPluginBeforeTurn({
+      target: { provider: 'pi' as const, sessionId: 'matt-smoke' },
+      body: { message, cwd: nested },
+      signal: new AbortController().signal,
+    })
   const routed = (await send('/matt I have a vague feature idea')).message as string
   assert(routed.startsWith('I have a vague feature idea\n\n<matt_skills_context skill="ask-matt">'), routed.slice(0, 200))
   for (const file of [`${mattLibrary.dir()}/adapter.md`, mattLibrary.skillFile('ask-matt')]) assert(routed.includes(file) && existsSync(file), file)
@@ -68,8 +82,10 @@ try {
 
   const context = await skillsContext()
   const snapshot = await createSkillsManager(async () => ({ ...context, home, environment: {}, instances: [], dataDir: path.join(home, 'data') })).scan(repo)
-  const root = snapshot.roots.find(item => item.label === 'Matt Pocock skills (bundled)')
-  assert(root && !root.writable && root.consumers.every(label => label.includes('not loaded by providers')), JSON.stringify(root))
-  assert.equal(snapshot.skills.filter(item => item.rootId === root.id).length, 27)
+  const root = snapshot.roots.find((item) => item.label === 'Matt Pocock skills (bundled)')
+  assert(root && !root.writable && root.consumers.every((label) => label.includes('not loaded by providers')), JSON.stringify(root))
+  assert.equal(snapshot.skills.filter((item) => item.rootId === root.id).length, 27)
   console.log(`mattSkillsSmoke ok (${skills.length} skills)`)
-} finally { rmSync(home, { recursive: true, force: true }) }
+} finally {
+  rmSync(home, { recursive: true, force: true })
+}

@@ -173,12 +173,8 @@ async function readState(): Promise<RemoteAccessState> {
     const parsed = JSON.parse(contents) as Record<string, unknown>
     const enabled = parsed.enabled === true
     const createdAt = typeof parsed.createdAt === 'string' ? parsed.createdAt : null
-    const pairings = Array.isArray(parsed.pairings)
-      ? parsed.pairings.map(parsePairing).filter((entry): entry is RemotePairing => entry !== null)
-      : []
-    const sessions = Array.isArray(parsed.sessions)
-      ? parsed.sessions.map(parseSession).filter((entry): entry is RemoteDeviceSession => entry !== null)
-      : []
+    const pairings = Array.isArray(parsed.pairings) ? parsed.pairings.map(parsePairing).filter((entry): entry is RemotePairing => entry !== null) : []
+    const sessions = Array.isArray(parsed.sessions) ? parsed.sessions.map(parseSession).filter((entry): entry is RemoteDeviceSession => entry !== null) : []
 
     if (typeof parsed.token === 'string' && parsed.token && !Array.isArray(parsed.sessions)) {
       sessions.push({
@@ -262,16 +258,11 @@ export interface PublicRemoteAccessState {
 export async function getPublicRemoteAccessState(): Promise<PublicRemoteAccessState> {
   const state = await readState()
   const live = prunePairings(state.pairings, Date.now())
-  const newest = live.reduce<RemotePairing | null>(
-    (best, entry) => (!best || Date.parse(entry.createdAt) > Date.parse(best.createdAt) ? entry : best),
-    null,
-  )
+  const newest = live.reduce<RemotePairing | null>((best, entry) => (!best || Date.parse(entry.createdAt) > Date.parse(best.createdAt) ? entry : best), null)
   return {
     enabled: state.enabled,
     createdAt: state.createdAt,
-    pairing: newest
-      ? { id: newest.id, token: newest.token, scope: newest.scope, expiresAt: newest.expiresAt }
-      : null,
+    pairing: newest ? { id: newest.id, token: newest.token, scope: newest.scope, expiresAt: newest.expiresAt } : null,
     sessions: state.sessions.map(({ secretHash: _secretHash, ...rest }) => rest),
   }
 }
@@ -298,9 +289,7 @@ export async function disableRemoteAccess(): Promise<RemoteAccessState> {
 
 /** Mints a single-use, short-lived pairing token for one QR code. Supersedes
  *  any earlier live pairing so only one code is ever scannable at a time. */
-export async function mintPairing(
-  options: { ttlMs?: number; scope?: RemoteScope } = {},
-): Promise<RemotePairing> {
+export async function mintPairing(options: { ttlMs?: number; scope?: RemoteScope } = {}): Promise<RemotePairing> {
   const ttlMs = options.ttlMs ?? DEFAULT_PAIRING_TTL_MS
   const now = Date.now()
   const pairing: RemotePairing = {
@@ -330,10 +319,7 @@ export interface ConsumedPairing {
 /** Redeems a pairing token for a per-device session. Single-use: the pairing
  *  is removed in the same write that creates the session, so a replayed QR
  *  scan (or a token lifted from a log) cannot pair a second device. */
-export async function consumePairing(
-  token: string,
-  details: { label?: string; userAgent?: string | null } = {},
-): Promise<ConsumedPairing | null> {
+export async function consumePairing(token: string, details: { label?: string; userAgent?: string | null } = {}): Promise<ConsumedPairing | null> {
   if (!token) return null
   return mutate(async (current) => {
     if (!current.enabled) return { state: current, result: null }

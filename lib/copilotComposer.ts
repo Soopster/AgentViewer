@@ -39,9 +39,7 @@ export function parseCopilotContextTier(value: unknown): CopilotContextTier | un
 }
 
 export function parseCopilotMode(value: unknown): CopilotAgentMode | undefined {
-  return value === 'interactive' || value === 'plan' || value === 'autopilot' || value === 'shell'
-    ? value
-    : undefined
+  return value === 'interactive' || value === 'plan' || value === 'autopilot' || value === 'shell' ? value : undefined
 }
 
 export function parseCopilotModeResponse(value: unknown): CopilotAgentMode | undefined {

@@ -14,11 +14,7 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { Check, Radio, Send, Settings2, X } from 'lucide-react'
-import {
-  channelPermissionToPending,
-  DEFAULT_CHANNEL_BRIDGE_URL,
-  type ChannelBridgeStatus,
-} from '@/lib/channelBridge'
+import { channelPermissionToPending, DEFAULT_CHANNEL_BRIDGE_URL, type ChannelBridgeStatus } from '@/lib/channelBridge'
 import type { ChannelBridgeViewService, ChannelBridgeLogEntry as ChannelLogEntry } from '../../../lib/plugins/bridges'
 import type { WebPluginViewProps } from '../../../components/shell/pluginTypes'
 
@@ -26,18 +22,25 @@ export type ChannelBridgeAccent = { cssVar: string; cssRgb: string; label: strin
 
 function statusLabel(status: ChannelBridgeStatus): string {
   switch (status) {
-    case 'connected': return 'connected'
-    case 'connecting': return 'connecting…'
-    case 'error': return 'disconnected — retrying'
-    default: return 'idle'
+    case 'connected':
+      return 'connected'
+    case 'connecting':
+      return 'connecting…'
+    case 'error':
+      return 'disconnected — retrying'
+    default:
+      return 'idle'
   }
 }
 
 function statusColor(status: ChannelBridgeStatus): string {
   switch (status) {
-    case 'connected': return 'rgba(45,212,160,0.9)'
-    case 'error': return 'rgba(248,113,113,0.85)'
-    default: return 'var(--text-3)'
+    case 'connected':
+      return 'rgba(45,212,160,0.9)'
+    case 'error':
+      return 'rgba(248,113,113,0.85)'
+    default:
+      return 'var(--text-3)'
   }
 }
 
@@ -113,21 +116,7 @@ export default function ChannelBridgePanel({
   useState: WebPluginViewProps['useState']
   onClose: () => void
 }) {
-  const {
-    baseUrl,
-    token,
-    setBaseUrl,
-    setToken,
-    status,
-    entries,
-    sending,
-    sendError,
-    setSendError,
-    routeComposer,
-    setRouteComposer,
-    send,
-    respond,
-  } = bridge
+  const { baseUrl, token, setBaseUrl, setToken, status, entries, sending, sendError, setSendError, routeComposer, setRouteComposer, send, respond } = bridge
 
   const [configOpen, setConfigOpen] = useScopedState('config-open', false)
   const [draft, setDraft] = useScopedState('draft', '')
@@ -148,7 +137,9 @@ export default function ChannelBridgePanel({
     if (node) node.scrollTop = node.scrollHeight
   }, [entries])
 
-  useEffect(() => { draftRef.current?.focus() }, [])
+  useEffect(() => {
+    draftRef.current?.focus()
+  }, [])
 
   const handleSend = useCallback(async () => {
     const text = draft.trim()
@@ -170,7 +161,9 @@ export default function ChannelBridgePanel({
   const handleVerdict = useCallback(
     (entry: Extract<ChannelLogEntry, { kind: 'permission' }>, behavior: 'allow' | 'deny') => {
       if (signal.aborted) return
-      void respond(entry, behavior).catch(error => { if (!signal.aborted) setActionError(error instanceof Error ? error.message : 'Could not respond to permission') })
+      void respond(entry, behavior).catch((error) => {
+        if (!signal.aborted) setActionError(error instanceof Error ? error.message : 'Could not respond to permission')
+      })
     },
     [respond, signal],
   )
@@ -190,9 +183,7 @@ export default function ChannelBridgePanel({
       <div style={headerStyle}>
         <Radio size={14} color={accentColor} />
         <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
-          <span style={{ fontFamily: "'IBM Plex Mono', monospace", fontSize: 11, fontWeight: 600, color: 'var(--text)' }}>
-            Live CLI bridge
-          </span>
+          <span style={{ fontFamily: "'IBM Plex Mono', monospace", fontSize: 11, fontWeight: 600, color: 'var(--text)' }}>Live CLI bridge</span>
           <span style={{ fontFamily: "'IBM Plex Mono', monospace", fontSize: 11, color: statusColor(status) }}>
             {statusLabel(status)} · {baseUrl.replace(/^https?:\/\//, '')}
           </span>
@@ -260,21 +251,28 @@ export default function ChannelBridgePanel({
           />
         </span>
         <span style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
-          <span style={{ fontSize: 11.5, fontWeight: 600, color: routeComposer ? accentColor : 'var(--text)' }}>
-            Route composer through bridge
-          </span>
+          <span style={{ fontSize: 11.5, fontWeight: 600, color: routeComposer ? accentColor : 'var(--text)' }}>Route composer through bridge</span>
           <span style={{ fontSize: 11.5, color: 'var(--text-3)', lineHeight: 1.4 }}>
-            {routeComposer
-              ? 'Main composer sends land in the live CLI session'
-              : 'Main composer sends go to the active provider'}
+            {routeComposer ? 'Main composer sends land in the live CLI session' : 'Main composer sends go to the active provider'}
           </span>
         </span>
       </button>
 
       {configOpen && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 6, padding: '8px 10px', borderBottom: '1px solid var(--border)', background: 'var(--surface-2)' }}>
+        <div
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 6,
+            padding: '8px 10px',
+            borderBottom: '1px solid var(--border)',
+            background: 'var(--surface-2)',
+          }}
+        >
           <label style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
-            <span style={{ fontFamily: "'IBM Plex Mono', monospace", fontSize: 11, letterSpacing: '0.04em', color: 'var(--text-3)', textTransform: 'capitalize' }}>
+            <span
+              style={{ fontFamily: "'IBM Plex Mono', monospace", fontSize: 11, letterSpacing: '0.04em', color: 'var(--text-3)', textTransform: 'capitalize' }}
+            >
               Channel server URL
             </span>
             <input
@@ -286,7 +284,9 @@ export default function ChannelBridgePanel({
             />
           </label>
           <label style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
-            <span style={{ fontFamily: "'IBM Plex Mono', monospace", fontSize: 11, letterSpacing: '0.04em', color: 'var(--text-3)', textTransform: 'capitalize' }}>
+            <span
+              style={{ fontFamily: "'IBM Plex Mono', monospace", fontSize: 11, letterSpacing: '0.04em', color: 'var(--text-3)', textTransform: 'capitalize' }}
+            >
               Token (optional — BRUMBY_CHANNEL_TOKEN)
             </span>
             <input
@@ -298,8 +298,7 @@ export default function ChannelBridgePanel({
             />
           </label>
           <span style={{ fontSize: 10, color: 'var(--text-3)', lineHeight: 1.4 }}>
-            Run <code>claude --dangerously-load-development-channels server:brumby</code> from{' '}
-            <code>channels/</code> in another terminal first.
+            Run <code>claude --dangerously-load-development-channels server:brumby</code> from <code>channels/</code> in another terminal first.
           </span>
         </div>
       )}
@@ -307,8 +306,8 @@ export default function ChannelBridgePanel({
       <div ref={logRef} style={{ flex: 1, minHeight: 160, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 8, padding: '10px' }}>
         {entries.length === 0 ? (
           <div style={{ margin: 'auto', textAlign: 'center', maxWidth: 280, color: 'var(--text-3)', fontSize: 11, lineHeight: 1.6 }}>
-            Messages you send here land live in a <code>claude</code> CLI session running
-            alongside brumby. Replies and permission prompts from that session stream back here.
+            Messages you send here land live in a <code>claude</code> CLI session running alongside brumby. Replies and permission prompts from that session
+            stream back here.
           </div>
         ) : (
           entries.map((entry) => {
@@ -355,9 +354,7 @@ export default function ChannelBridgePanel({
                 }}
               >
                 <div style={{ display: 'flex', alignItems: 'baseline', gap: 6 }}>
-                  <span style={{ fontFamily: "'IBM Plex Mono', monospace", fontSize: 11, fontWeight: 600, color: accentColor }}>
-                    {pending.title}
-                  </span>
+                  <span style={{ fontFamily: "'IBM Plex Mono', monospace", fontSize: 11, fontWeight: 600, color: accentColor }}>{pending.title}</span>
                   <span style={{ fontSize: 10, color: 'var(--text-3)' }}>wants approval</span>
                 </div>
                 <div style={{ fontSize: 11, color: 'var(--text-2)', lineHeight: 1.45 }}>{pending.detail}</div>
@@ -379,7 +376,15 @@ export default function ChannelBridgePanel({
                   </code>
                 )}
                 {resolved ? (
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 11, color: resolved === 'allow' ? 'rgba(45,212,160,0.9)' : 'rgba(248,113,113,0.85)' }}>
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 5,
+                      fontSize: 11,
+                      color: resolved === 'allow' ? 'rgba(45,212,160,0.9)' : 'rgba(248,113,113,0.85)',
+                    }}
+                  >
                     <Check size={12} />
                     {resolved === 'allow' ? 'Allowed' : 'Denied'} — answered from brumby
                   </div>
@@ -433,12 +438,27 @@ export default function ChannelBridgePanel({
       </div>
 
       {(actionError || sendError) && (
-        <div style={{ padding: '6px 10px', fontSize: 11, color: 'rgba(248,113,113,0.85)', borderTop: '1px solid var(--border)', display: 'flex', alignItems: 'center', gap: 8 }}>
-          <span role="alert" style={{ flex: 1 }}>{actionError || sendError}</span>
+        <div
+          style={{
+            padding: '6px 10px',
+            fontSize: 11,
+            color: 'rgba(248,113,113,0.85)',
+            borderTop: '1px solid var(--border)',
+            display: 'flex',
+            alignItems: 'center',
+            gap: 8,
+          }}
+        >
+          <span role="alert" style={{ flex: 1 }}>
+            {actionError || sendError}
+          </span>
           <button
             type="button"
             className="brumby-hover-control"
-            onClick={() => { setActionError(null); setSendError(null) }}
+            onClick={() => {
+              setActionError(null)
+              setSendError(null)
+            }}
             style={{ ...iconButtonStyle, width: 18, height: 18 }}
             aria-label="Dismiss error"
           >
@@ -448,12 +468,17 @@ export default function ChannelBridgePanel({
       )}
 
       <div style={{ display: 'flex', gap: 6, padding: '8px 10px', borderTop: '1px solid var(--border)', background: 'var(--surface-2)' }}>
-        <label htmlFor="channel-bridge-message" style={{ alignSelf: 'center', fontSize: 10, color: 'var(--text-3)' }}>Message</label>
+        <label htmlFor="channel-bridge-message" style={{ alignSelf: 'center', fontSize: 10, color: 'var(--text-3)' }}>
+          Message
+        </label>
         <textarea
           id="channel-bridge-message"
           ref={draftRef}
           value={draft}
-          onChange={(event) => { draftVersion.current++; setDraft(event.target.value) }}
+          onChange={(event) => {
+            draftVersion.current++
+            setDraft(event.target.value)
+          }}
           onKeyDown={onDraftKeyDown}
           placeholder="Message the live CLI session…"
           rows={1}
@@ -474,7 +499,9 @@ export default function ChannelBridgePanel({
         <button
           type="button"
           className="brumby-hover-control"
-          onClick={() => { void handleSend() }}
+          onClick={() => {
+            void handleSend()
+          }}
           disabled={sending || !draft.trim()}
           style={{
             display: 'flex',

@@ -5,7 +5,11 @@ import { chmod, lstat, mkdir, readFile, realpath, rename, stat, writeFile } from
 import path from 'node:path'
 import { withFileLock } from '../fileLock'
 
-export interface Artifact { path: string; content: string; sha256: string }
+export interface Artifact {
+  path: string
+  content: string
+  sha256: string
+}
 export interface ArtifactAreas {
   /** Repo-relative directories whose files may be named. */
   directories: readonly string[]
@@ -18,13 +22,17 @@ export interface ArtifactAreas {
 const MAX_BYTES = 1_000_000
 export const STALE_ARTIFACT = 'The file changed since you opened it. Reload it, then apply your change again.'
 export const artifactHash = (content: string) => createHash('sha256').update(content, 'utf8').digest('hex')
-export const insideDirectory = (parent: string, child: string) => { const relative = path.relative(parent, child); return !!relative && !relative.startsWith('..') && !path.isAbsolute(relative) }
+export const insideDirectory = (parent: string, child: string) => {
+  const relative = path.relative(parent, child)
+  return !!relative && !relative.startsWith('..') && !path.isAbsolute(relative)
+}
 
 async function artifactFile(root: string, relative: string, areas: ArtifactAreas): Promise<string> {
   const file = path.resolve(root, relative)
   const refuse = () => new Error(`Not a ${areas.label} artifact: ${relative.slice(0, 200)}`)
-  const allowed = (base: string, candidate: string) => areas.directories.some(area => insideDirectory(path.join(base, area), candidate))
-    || (areas.files ?? []).some(name => path.join(base, name) === candidate)
+  const allowed = (base: string, candidate: string) =>
+    areas.directories.some((area) => insideDirectory(path.join(base, area), candidate)) ||
+    (areas.files ?? []).some((name) => path.join(base, name) === candidate)
   if (!allowed(root, file)) throw refuse()
   // The real file, so a symlink inside an area cannot name something outside it.
   const real = await realpath(file).catch(() => null)
@@ -39,7 +47,14 @@ export async function readPackArtifact(root: string, relative: string, areas: Ar
   return { path: relative, content, sha256: artifactHash(content) }
 }
 
-export async function updatePackArtifact(root: string, relative: string, expected: string, areas: ArtifactAreas, lock: string, change: (content: string) => string): Promise<Artifact> {
+export async function updatePackArtifact(
+  root: string,
+  relative: string,
+  expected: string,
+  areas: ArtifactAreas,
+  lock: string,
+  change: (content: string) => string,
+): Promise<Artifact> {
   const file = await artifactFile(root, relative, areas)
   await mkdir(path.dirname(lock), { recursive: true })
   return withFileLock(lock, async () => {
@@ -57,4 +72,4 @@ export async function updatePackArtifact(root: string, relative: string, expecte
 }
 
 /** Keep the file's own line endings: an editor hands back LF. */
-export const keepLineEndings = (content: string) => (current: string) => current.includes('\r\n') ? content.replace(/\r?\n/g, '\r\n') : content
+export const keepLineEndings = (content: string) => (current: string) => (current.includes('\r\n') ? content.replace(/\r?\n/g, '\r\n') : content)

@@ -4,7 +4,7 @@ import { ToolTimingPopover } from './ToolTimingPopover'
 
 export function ToolTimingSurface({ services, theme, width, height, placement, registerKeys, close, detach }: TuiPluginViewProps) {
   const transcript = services['session-transcript']
-  if (transcript?.status === 'gone') return <text fg={theme.dim}>  That session is no longer available.</text>
+  if (transcript?.status === 'gone') return <text fg={theme.dim}>{'  That session is no longer available.'}</text>
   return (
     <ToolTimingPopover
       docked={placement !== 'overlay'}
@@ -19,4 +19,3 @@ export function ToolTimingSurface({ services, theme, width, height, placement, r
     />
   )
 }
-

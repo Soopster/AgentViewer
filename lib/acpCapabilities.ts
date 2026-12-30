@@ -134,11 +134,17 @@ async function withProbe<T>(agentKind: AcpAgentKind, use: (probe: Probe) => Prom
   const kill = () => {
     // End stdin first: the agent sees EOF and stops writing, which is what lets
     // the read side finish cleanly instead of being cut mid-chunk.
-    try { child.stdin?.end() } catch { /* already closed */ }
+    try {
+      child.stdin?.end()
+    } catch {
+      /* already closed */
+    }
     killProcessTree(child, 'SIGKILL')
   }
   let settled = false
-  const timer = setTimeout(() => { if (!settled) kill() }, PROBE_TIMEOUT_MS)
+  const timer = setTimeout(() => {
+    if (!settled) kill()
+  }, PROBE_TIMEOUT_MS)
   try {
     const stream = ndJsonStream(Writable.toWeb(child.stdin!), Readable.toWeb(child.stdout!) as ReadableStream)
     let capabilities: AgentCapabilities | undefined
@@ -148,16 +154,18 @@ async function withProbe<T>(agentKind: AcpAgentKind, use: (probe: Probe) => Prom
       // Registered before connecting: a `session/load` replay arrives as
       // notifications while its own request is still pending, so a handler
       // attached afterwards would miss the whole history.
-      .onNotification('session/update', async (note) => { updates.push(note.params as SessionNotification) })
+      .onNotification('session/update', async (note) => {
+        updates.push(note.params as SessionNotification)
+      })
       .connectWith(stream, async (ctx) => {
-      const initialized = await ctx.request('initialize', {
-        protocolVersion: PROTOCOL_VERSION,
-        clientCapabilities: { fs: { readTextFile: false, writeTextFile: false } },
-        clientInfo: { name: 'brumby', title: 'Brumby', version: '0.1.0' },
-      }) as { agentCapabilities?: AgentCapabilities }
-      capabilities = initialized?.agentCapabilities
-      result = await use({ ctx, child, capabilities, updates, close: kill })
-    })
+        const initialized = (await ctx.request('initialize', {
+          protocolVersion: PROTOCOL_VERSION,
+          clientCapabilities: { fs: { readTextFile: false, writeTextFile: false } },
+          clientInfo: { name: 'brumby', title: 'Brumby', version: '0.1.0' },
+        })) as { agentCapabilities?: AgentCapabilities }
+        capabilities = initialized?.agentCapabilities
+        result = await use({ ctx, child, capabilities, updates, close: kill })
+      })
     return result
   } finally {
     settled = true
@@ -181,13 +189,7 @@ const listCache = new Map<string, Cached<AcpSessionInfo[]>>()
  * refresh. A stale answer beats a subprocess spawn on a 5s poll, and two
  * concurrent readers must not spawn two agents.
  */
-function cachedRead<T>(
-  cache: Map<string, Cached<T>>,
-  agentKind: AcpAgentKind,
-  ttlMs: number,
-  fallback: T,
-  read: () => Promise<T>,
-): Promise<T> {
+function cachedRead<T>(cache: Map<string, Cached<T>>, agentKind: AcpAgentKind, ttlMs: number, fallback: T, read: () => Promise<T>): Promise<T> {
   // An agent nobody configured has nothing to probe: answering without a spawn
   // keeps the 5s sidebar poll from failing a spawn every tick.
   if (!isAcpAgentConfigured(agentKind)) return Promise.resolve(fallback)
@@ -228,9 +230,9 @@ function cachedRead<T>(
 
 /** What this agent advertises. Cached; never throws. */
 export function readAcpAgentCapabilities(agentKind: AcpAgentKind): Promise<AcpAgentSupport> {
-  return cachedRead(supportCache, agentKind, CAPABILITY_TTL_MS, NO_SUPPORT, async () => (
-    withProbe(agentKind, async (probe) => readAcpAgentSupport(probe.capabilities))
-  ))
+  return cachedRead(supportCache, agentKind, CAPABILITY_TTL_MS, NO_SUPPORT, async () =>
+    withProbe(agentKind, async (probe) => readAcpAgentSupport(probe.capabilities)),
+  )
 }
 
 /**
@@ -273,7 +275,7 @@ function verifyAcpHistoryReadable(agentKind: AcpAgentKind, candidate: AcpSession
  * missing.
  */
 export function listAcpAgentSessions(agentKind: AcpAgentKind, cwd?: string): Promise<AcpSessionInfo[]> {
-  return cachedRead(listCache, agentKind, SESSION_LIST_TTL_MS, [], async () => (
+  return cachedRead(listCache, agentKind, SESSION_LIST_TTL_MS, [], async () =>
     withProbe(agentKind, async (probe) => {
       if (!readAcpAgentSupport(probe.capabilities).listSessions) return []
       const sessions: AcpSessionInfo[] = []
@@ -281,10 +283,10 @@ export function listAcpAgentSessions(agentKind: AcpAgentKind, cwd?: string): Pro
       // Paginate, but bounded: a cursor loop driven by the agent's own response
       // is not something to trust unbounded on a polled read path.
       for (let page = 0; page < 10; page += 1) {
-        const response = await probe.ctx.request('session/list', {
+        const response = (await probe.ctx.request('session/list', {
           ...(cwd ? { cwd } : {}),
           ...(cursor ? { cursor } : {}),
-        }) as { sessions?: AcpSessionInfo[]; nextCursor?: string | null }
+        })) as { sessions?: AcpSessionInfo[]; nextCursor?: string | null }
         for (const entry of response?.sessions ?? []) sessions.push(entry)
         cursor = response?.nextCursor
         if (!cursor) break
@@ -293,9 +295,9 @@ export function listAcpAgentSessions(agentKind: AcpAgentKind, cwd?: string): Pro
       // Newest first, so the readability check uses the thread most likely to
       // be healthy and the caller gets the useful ordering for free.
       sessions.sort((a, b) => String(b.updatedAt ?? '').localeCompare(String(a.updatedAt ?? '')))
-      return await verifyAcpHistoryReadable(agentKind, sessions[0]) ? sessions : []
-    })
-  ))
+      return (await verifyAcpHistoryReadable(agentKind, sessions[0])) ? sessions : []
+    }),
+  )
 }
 
 /**
@@ -331,11 +333,7 @@ export function clearAcpCapabilityCaches(): void {
  * Returns null when the agent cannot load — the caller then falls back to the
  * live pool buffer, which is what a session created in this process has.
  */
-export async function loadAcpSessionHistory(
-  agentKind: AcpAgentKind,
-  sessionId: string,
-  cwd: string,
-): Promise<AcpBufferedMessage[] | null> {
+export async function loadAcpSessionHistory(agentKind: AcpAgentKind, sessionId: string, cwd: string): Promise<AcpBufferedMessage[] | null> {
   if (!isAcpAgentConfigured(agentKind)) return null
   try {
     return await withProbe(agentKind, async (probe) => {

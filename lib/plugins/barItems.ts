@@ -20,7 +20,12 @@ export type BarItemReading = { readonly text: string; readonly tone?: BarItemTon
 export type BarItemContext = {
   readonly cwd: string
   readonly sessionKey: string | null
-  readonly services: { readonly beads?: import('./beads').PluginBeadsService; readonly schedules?: PluginSchedulesService; readonly 'focus-mode'?: FocusService; readonly projects?: import('./projects').PluginProjectsService }
+  readonly services: {
+    readonly beads?: import('./beads').PluginBeadsService
+    readonly schedules?: PluginSchedulesService
+    readonly 'focus-mode'?: FocusService
+    readonly projects?: import('./projects').PluginProjectsService
+  }
 }
 /** Starts reading and returns how to stop. One source serves both renderers. */
 export type BarItemSource = (context: BarItemContext, emit: (reading: BarItemReading | null) => void) => () => void
@@ -47,8 +52,14 @@ export const BAR_ITEM_TEXT_LIMIT = 40
 export const POPOVER_MAX_ROWS = 40
 export const POPOVER_TEXT_LIMIT = 120
 
-const cleanText = (text: unknown, limit: number) => typeof text === 'string' ? text.replace(/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]+/g, ' ').trim().slice(0, limit) : ''
-const decodeTone = (tone: unknown): BarItemTone | undefined => tone === 'dim' || tone === 'good' || tone === 'warn' || tone === 'bad' ? tone : undefined
+const cleanText = (text: unknown, limit: number) =>
+  typeof text === 'string'
+    ? text
+        .replace(/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]+/g, ' ')
+        .trim()
+        .slice(0, limit)
+    : ''
+const decodeTone = (tone: unknown): BarItemTone | undefined => (tone === 'dim' || tone === 'good' || tone === 'warn' || tone === 'bad' ? tone : undefined)
 
 /** A popover is untrusted like a reading: short single-line rows, a bounded count, known tones, or nothing. */
 export function decodePopover(value: unknown): ReadingPopover | null {
@@ -74,23 +85,32 @@ export function decodePopover(value: unknown): ReadingPopover | null {
 export function decodeBarItemReading(value: unknown): BarItemReading | null {
   if (!value || typeof value !== 'object') return null
   const raw = value as Record<string, unknown>
-  const clean = (text: unknown) => typeof text === 'string' ? text.replace(/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]+/g, ' ').trim() : ''
+  const clean = (text: unknown) => (typeof text === 'string' ? text.replace(/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]+/g, ' ').trim() : '')
   const text = clean(raw.text)
   if (!text) return null
   const tone = raw.tone === 'dim' || raw.tone === 'good' || raw.tone === 'warn' || raw.tone === 'bad' ? raw.tone : undefined
   const detail = clean(raw.detail).slice(0, 400)
   const popover = decodePopover(raw.popover)
-  return { text: text.length > BAR_ITEM_TEXT_LIMIT ? `${text.slice(0, BAR_ITEM_TEXT_LIMIT - 1)}…` : text, ...(tone ? { tone } : {}), ...(detail ? { detail } : {}), ...(popover ? { popover } : {}) }
+  return {
+    text: text.length > BAR_ITEM_TEXT_LIMIT ? `${text.slice(0, BAR_ITEM_TEXT_LIMIT - 1)}…` : text,
+    ...(tone ? { tone } : {}),
+    ...(detail ? { detail } : {}),
+    ...(popover ? { popover } : {}),
+  }
 }
 
 /** `field` picks which manifest list the loaders answer: the Omni bar's, or the composer strip's. */
-export function createBarItemRegistry(loaders: Readonly<Record<string, () => Promise<PluginBarItemModule>>>, manifests: readonly PluginManifest[], field: 'barItems' | 'stripItems' = 'barItems') {
-  const contributors = manifests.filter(manifest => manifest[field]?.length)
+export function createBarItemRegistry(
+  loaders: Readonly<Record<string, () => Promise<PluginBarItemModule>>>,
+  manifests: readonly PluginManifest[],
+  field: 'barItems' | 'stripItems' = 'barItems',
+) {
+  const contributors = manifests.filter((manifest) => manifest[field]?.length)
   for (const manifest of contributors) {
     if (!Object.hasOwn(loaders, manifest.id)) throw new Error(`Plugin ${manifest.id} declares bar items but has no bar item loader`)
   }
   const registry = createLazyRegistry(loaders, (id, module) => {
-    const manifest = contributors.find(entry => entry.id === id)
+    const manifest = contributors.find((entry) => entry.id === id)
     if (!manifest || module?.apiVersion !== PLUGIN_API_VERSION || module.pluginId !== id) throw new Error(`Plugin ${id} bar item API or identity mismatch`)
     for (const item of manifest[field] ?? []) if (typeof module.items?.[item.id] !== 'function') throw new Error(`Plugin ${id} has no bar item ${item.id}`)
   })
@@ -99,7 +119,11 @@ export function createBarItemRegistry(loaders: Readonly<Record<string, () => Pro
       if (isPluginEnabled(manifest.id)) continue
       const loaded = registry.peek(manifest.id)
       registry.evict(manifest.id)
-      try { loaded?.deactivate?.() } catch (error) { console.error(`Plugin ${manifest.id} bar item cleanup failed:`, error) }
+      try {
+        loaded?.deactivate?.()
+      } catch (error) {
+        console.error(`Plugin ${manifest.id} bar item cleanup failed:`, error)
+      }
     }
   })
   return registry
@@ -107,7 +131,13 @@ export function createBarItemRegistry(loaders: Readonly<Record<string, () => Pro
 export type BarItemRegistry = ReturnType<typeof createBarItemRegistry>
 
 /** A failing or stopped source shows nothing; it never reaches the bar. */
-export function watchBundled(registry: BarItemRegistry, pluginId: string, itemId: string, context: () => BarItemContext, listener: (reading: BarItemReading | null) => void): () => void {
+export function watchBundled(
+  registry: BarItemRegistry,
+  pluginId: string,
+  itemId: string,
+  context: () => BarItemContext,
+  listener: (reading: BarItemReading | null) => void,
+): () => void {
   let stopped = false
   let stop: (() => void) | undefined
   const fail = (error: unknown) => {
@@ -115,13 +145,22 @@ export function watchBundled(registry: BarItemRegistry, pluginId: string, itemId
     console.error(`Plugin ${pluginId} bar item ${itemId} failed:`, error)
     if (!stopped) listener(null)
   }
-  registry.get(pluginId).then(module => {
-    if (stopped || !isPluginEnabled(pluginId)) return
-    stop = module.items[itemId]!(context(), value => { if (!stopped) listener(decodeBarItemReading(value)) })
-  }).catch(fail)
+  registry
+    .get(pluginId)
+    .then((module) => {
+      if (stopped || !isPluginEnabled(pluginId)) return
+      stop = module.items[itemId]!(context(), (value) => {
+        if (!stopped) listener(decodeBarItemReading(value))
+      })
+    })
+    .catch(fail)
   return () => {
     stopped = true
-    try { stop?.() } catch (error) { fail(error) }
+    try {
+      stop?.()
+    } catch (error) {
+      fail(error)
+    }
   }
 }
 
@@ -134,18 +173,30 @@ export function listBarItems(options: {
   runCommand: (id: string) => void
 }): ShellOverviewBarItem[] {
   const { renderer, manifests, disabled, registry, context, runCommand } = options
-  return manifests.filter(manifest => manifest.renderers.includes(renderer) && !disabled.has(manifest.id))
-    .flatMap(manifest => (manifest.barItems ?? []).map((spec: PluginBarItemSpec) => ({
-      key: `${manifest.id}:${spec.id}`,
-      label: spec.label,
-      glyph: spec.glyph ?? '·',
-      enabled: spec.enabled === true,
-      id: JSON.stringify([manifest.id, spec.id, context.cwd, context.sessionKey]),
-      watch: (listener: (reading: BarItemReading | null) => void) => isLocalManifest(manifest)
-        ? watchLocalPluginWidget(manifest.id, spec.id, content => listener(content ? decodeBarItemReading({
-            text: content.lines[0], tone: content.tone === 'error' ? 'bad' : content.tone === 'warning' ? 'warn' : content.tone === 'success' ? 'good' : 'dim', detail: content.lines.join(' · '),
-          }) : null))
-        : watchBundled(registry, manifest.id, spec.id, () => context, listener),
-      ...(spec.command ? { run: () => runCommand(spec.command!) } : {}),
-    })))
+  return manifests
+    .filter((manifest) => manifest.renderers.includes(renderer) && !disabled.has(manifest.id))
+    .flatMap((manifest) =>
+      (manifest.barItems ?? []).map((spec: PluginBarItemSpec) => ({
+        key: `${manifest.id}:${spec.id}`,
+        label: spec.label,
+        glyph: spec.glyph ?? '·',
+        enabled: spec.enabled === true,
+        id: JSON.stringify([manifest.id, spec.id, context.cwd, context.sessionKey]),
+        watch: (listener: (reading: BarItemReading | null) => void) =>
+          isLocalManifest(manifest)
+            ? watchLocalPluginWidget(manifest.id, spec.id, (content) =>
+                listener(
+                  content
+                    ? decodeBarItemReading({
+                        text: content.lines[0],
+                        tone: content.tone === 'error' ? 'bad' : content.tone === 'warning' ? 'warn' : content.tone === 'success' ? 'good' : 'dim',
+                        detail: content.lines.join(' · '),
+                      })
+                    : null,
+                ),
+              )
+            : watchBundled(registry, manifest.id, spec.id, () => context, listener),
+        ...(spec.command ? { run: () => runCommand(spec.command!) } : {}),
+      })),
+    )
 }

@@ -10,7 +10,7 @@ export function observePiMcpStatus(bus: EventBus) {
     if (!payload || typeof payload !== 'object') return
     const { version, servers } = payload as Record<string, unknown>
     if (version !== 1 || !Array.isArray(servers)) return
-    const rows = servers.slice(0, 500).flatMap(server => {
+    const rows = servers.slice(0, 500).flatMap((server) => {
       if (!server || typeof server.name !== 'string' || !statuses.has(server.status)) return []
       const name = scrubCardText(server.name, 160).replace(/\s+/g, ' ').trim()
       if (!name) return []
@@ -19,7 +19,9 @@ export function observePiMcpStatus(bus: EventBus) {
     })
     inventory = rows.length ? rows : ['None']
   })
-  return (session: AgentSession) => { readers.set(session, () => inventory) }
+  return (session: AgentSession) => {
+    readers.set(session, () => inventory)
+  }
 }
 
 export function readPiMcpStatus(session: AgentSession): string[] | undefined {

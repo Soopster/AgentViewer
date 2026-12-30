@@ -71,7 +71,9 @@ const SPINNER_STYLE_FRAMES: Record<Exclude<ViewSpinnerFrames, 'auto'>, readonly 
 // Module state, like the turn-summary opener: the spinners tick on their own timers and read it each
 // frame, so the root never re-renders to change a frame set. App writes it from the view's spec.
 let spinnerFramesStyle: ViewSpinnerFrames = 'auto'
-export function setSpinnerFramesStyle(style: ViewSpinnerFrames): void { spinnerFramesStyle = style }
+export function setSpinnerFramesStyle(style: ViewSpinnerFrames): void {
+  spinnerFramesStyle = style
+}
 /** The frames a spinner draws: the view's chosen set, else one picked from the session's hash. */
 function spinnerFramesFor(hash: number, automatic: readonly (readonly string[])[]): readonly string[] {
   if (spinnerFramesStyle !== 'auto') return SPINNER_STYLE_FRAMES[spinnerFramesStyle]
@@ -89,21 +91,25 @@ const COMPOSER_WAITING_MESSAGES = [
   'Lining up the response',
   'Waiting on the model',
 ] as const
-export class TuiErrorBoundary extends React.Component<
-  { children: React.ReactNode} , { error: Error | null} 
-> {
-  constructor(props: { children: React.ReactNode} ) {
+export class TuiErrorBoundary extends React.Component<{ children: React.ReactNode }, { error: Error | null }> {
+  constructor(props: { children: React.ReactNode }) {
     super(props)
     this.state = { error: null }
   }
-  static getDerivedStateFromError(error: Error) { return { error } }
+  static getDerivedStateFromError(error: Error) {
+    return { error }
+  }
   render() {
     const { error } = this.state
     if (error) {
       return (
         <box flexDirection="column" paddingX={2} paddingY={1}>
-          <text fg="#ff6b6b" wrapMode="word">Render error: {error.message}</text>
-          <text fg="#888888" wrapMode="none">Malformed transcript — scroll past this card or reload.</text>
+          <text fg="#ff6b6b" wrapMode="word">
+            Render error: {error.message}
+          </text>
+          <text fg="#888888" wrapMode="none">
+            Malformed transcript — scroll past this card or reload.
+          </text>
         </box>
       )
     }
@@ -111,7 +117,11 @@ export class TuiErrorBoundary extends React.Component<
   }
 }
 export function Spinner({
-  label, fg, labelFg = fg, frames = SPINNER_FRAMES, intervalMs = ANIMATION_STEP_MS,
+  label,
+  fg,
+  labelFg = fg,
+  frames = SPINNER_FRAMES,
+  intervalMs = ANIMATION_STEP_MS,
 }: {
   label: string
   fg: string
@@ -139,10 +149,7 @@ export function IdleTicker({ seed, theme }: { seed: string; theme: TuiThemePalet
   const [phraseIndex, setPhraseIndex] = useState(() => (hash >>> 8) % IDLE_TICKER_PHRASES.length)
   useEffect(() => {
     if (!visible) return
-    const id = setInterval(
-      () => setPhraseIndex((i) => (i + 1) % IDLE_TICKER_PHRASES.length),
-      IDLE_TICKER_ROTATE_MS
-    )
+    const id = setInterval(() => setPhraseIndex((i) => (i + 1) % IDLE_TICKER_PHRASES.length), IDLE_TICKER_ROTATE_MS)
     return () => clearInterval(id)
   }, [visible])
   return (
@@ -152,7 +159,8 @@ export function IdleTicker({ seed, theme }: { seed: string; theme: TuiThemePalet
         fg={theme.cyan}
         labelFg={theme.violet}
         frames={spinnerFrames}
-        intervalMs={idleTickerPeriod(IDLE_TICKER_FRAME_MS)} />
+        intervalMs={idleTickerPeriod(IDLE_TICKER_FRAME_MS)}
+      />
     </WindowVisibleContext>
   )
 }
@@ -160,24 +168,54 @@ export function IdleTicker({ seed, theme }: { seed: string; theme: TuiThemePalet
 export function useVisibleElapsed(startedAt: number | null): string | null {
   const visible = useWindowVisible()
   const started = startedAt !== null && Number.isFinite(startedAt) ? startedAt : null
-  const read = () => started === null ? null : formatElapsedClock(Date.now() - started)
+  const read = () => (started === null ? null : formatElapsedClock(Date.now() - started))
   useBeatValue(1000, visible && started !== null, () => read()?.length ?? 0)
   return read()
 }
 
 /** The seconds of a `useVisibleElapsed`, `left` cells into the text it is part of. */
-export function ElapsedCells({ startedAt, elapsed, fg, left, width, selectable }: {
-  startedAt: number | null; elapsed: string | null; fg: string; left: number; width: number; selectable?: boolean
+export function ElapsedCells({
+  startedAt,
+  elapsed,
+  fg,
+  left,
+  width,
+  selectable,
+}: {
+  startedAt: number | null
+  elapsed: string | null
+  fg: string
+  left: number
+  width: number
+  selectable?: boolean
 }) {
   const visible = useWindowVisible()
   if (startedAt === null || !Number.isFinite(startedAt) || elapsed === null) return null
-  return <ClockCells text={elapsed} read={() => formatElapsedClock(Date.now() - startedAt)} fg={fg} active={visible} left={left} width={width} selectable={selectable} />
+  return (
+    <ClockCells
+      text={elapsed}
+      read={() => formatElapsedClock(Date.now() - startedAt)}
+      fg={fg}
+      active={visible}
+      left={left}
+      width={width}
+      selectable={selectable}
+    />
+  )
 }
 
 const WORKING_PULSE_WEIGHTS = [0.55, 0.66, 0.79, 0.91, 1, 0.91, 0.79, 0.66]
 
 export function ComposerWaitingStatus({
-  startedAt, seed, suffix: givenSuffix, theme, width, message: messageOverride, animation = 'spinner', marker = '●', preview = false,
+  startedAt,
+  seed,
+  suffix: givenSuffix,
+  theme,
+  width,
+  message: messageOverride,
+  animation = 'spinner',
+  marker = '●',
+  preview = false,
 }: {
   startedAt: number | null
   seed: string
@@ -191,23 +229,24 @@ export function ComposerWaitingStatus({
   preview?: boolean
 }) {
   const suffixCell = givenSuffix && typeof givenSuffix === 'object' ? givenSuffix : null
-  const suffix = useDerived(suffixCell ? [suffixCell] : [], () => suffixCell ? suffixCell.get() : givenSuffix as string | null)
+  const suffix = useDerived(suffixCell ? [suffixCell] : [], () => (suffixCell ? suffixCell.get() : (givenSuffix as string | null)))
   const visible = useWindowVisible()
   const elapsed = useVisibleElapsed(startedAt) ?? (preview ? '12s' : animation === 'spinner' ? '0s' : null)
   const hash = stableHash(seed)
   const frames = spinnerFramesFor(hash, COMPOSER_WAITING_SPINNER_FRAMES)
-  const message = preview ? 'Working' : messageOverride ?? COMPOSER_WAITING_MESSAGES[hash % COMPOSER_WAITING_MESSAGES.length] ?? COMPOSER_WAITING_MESSAGES[0]
+  const message = preview ? 'Working' : (messageOverride ?? COMPOSER_WAITING_MESSAGES[hash % COMPOSER_WAITING_MESSAGES.length] ?? COMPOSER_WAITING_MESSAGES[0])
 
   if (animation === 'status-text') {
     const metadata = [elapsed, suffix].filter(Boolean).join(' · ')
     const words = messageOverride ?? 'Working'
-    return <CellHost>
-      <SpanText wrapMode="none">{renderInlineTextSegments([
-        { text: words, fg: theme.text },
-        ...(metadata ? [{ text: ` (${metadata})`, fg: theme.dim }] : []),
-      ], width, theme.dim)}</SpanText>
-      <ElapsedCells startedAt={startedAt} elapsed={elapsed} fg={theme.dim} left={words.length + 2} width={width} />
-    </CellHost>
+    return (
+      <CellHost>
+        <SpanText wrapMode="none">
+          {renderInlineTextSegments([{ text: words, fg: theme.text }, ...(metadata ? [{ text: ` (${metadata})`, fg: theme.dim }] : [])], width, theme.dim)}
+        </SpanText>
+        <ElapsedCells startedAt={startedAt} elapsed={elapsed} fg={theme.dim} left={words.length + 2} width={width} />
+      </CellHost>
+    )
   }
 
   const pulse = animation === 'pulse' && !messageOverride
@@ -217,11 +256,18 @@ export function ComposerWaitingStatus({
   const words = preview ? message : `${message}…`
   // What moves is drawn over the line, so a step never redraws the rest of it (cellAnimation.tsx).
   const moving: { frames: CellFrame[]; periodMs: number } | null =
-    animation === 'spinner' ? { frames: glyphFrames(frames, theme.cyan), periodMs: ANIMATION_STEP_MS }
-    : messageOverride ? null
-    : flash ? { frames: [theme.amber, theme.dim].map((fg) => ({ text: glyph, fg })), periodMs: 650 }
-    : pulse ? { frames: WORKING_PULSE_WEIGHTS.map((weight) => ({ text: `${glyph} ${words}`, fg: mixHexColor(theme.cyan, theme.muted, weight) ?? theme.cyan })), periodMs: 180 }
-    : null
+    animation === 'spinner'
+      ? { frames: glyphFrames(frames, theme.cyan), periodMs: ANIMATION_STEP_MS }
+      : messageOverride
+        ? null
+        : flash
+          ? { frames: [theme.amber, theme.dim].map((fg) => ({ text: glyph, fg })), periodMs: 650 }
+          : pulse
+            ? {
+                frames: WORKING_PULSE_WEIGHTS.map((weight) => ({ text: `${glyph} ${words}`, fg: mixHexColor(theme.cyan, theme.muted, weight) ?? theme.cyan })),
+                periodMs: 180,
+              }
+            : null
   const segs: InlineTextSegment[] = [
     { text: `${glyph} `, fg: accent },
     { text: words, fg: pulse ? accent : theme.text },

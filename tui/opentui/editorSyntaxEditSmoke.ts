@@ -33,9 +33,7 @@ function check(before: string, after: string, starts: readonly number[], label: 
   if (!edit) throw new Error(`${label}: a changed content produced no edit`)
 
   // The range must actually describe the transformation.
-  const rebuilt = before.slice(0, edit.startIndex)
-    + after.slice(edit.startIndex, edit.newEndIndex)
-    + before.slice(edit.oldEndIndex)
+  const rebuilt = before.slice(0, edit.startIndex) + after.slice(edit.startIndex, edit.newEndIndex) + before.slice(edit.oldEndIndex)
   if (rebuilt !== after) throw new Error(`${label}: the edit range does not reconstruct the new content`)
   if (edit.startIndex > edit.oldEndIndex || edit.startIndex > edit.newEndIndex) {
     throw new Error(`${label}: the edit range runs backwards`)
@@ -50,19 +48,13 @@ function check(before: string, after: string, starts: readonly number[], label: 
     const actual = edit[key]
     const want = expected[key]
     if (actual.row !== want.row || actual.column !== want.column) {
-      throw new Error(
-        `${label}: ${key} was ${actual.row}:${actual.column}, expected ${want.row}:${want.column}`,
-      )
+      throw new Error(`${label}: ${key} was ${actual.row}:${actual.column}, expected ${want.row}:${want.column}`)
     }
   }
 
-  const advanced = advanceLineStarts(
-    starts, after, edit.startIndex, edit.oldEndIndex, edit.newEndIndex, edit.startPosition.row,
-  )
+  const advanced = advanceLineStarts(starts, after, edit.startIndex, edit.oldEndIndex, edit.newEndIndex, edit.startPosition.row)
   if (advanced.length !== fresh.length || advanced.some((value, index) => value !== fresh[index])) {
-    throw new Error(
-      `${label}: the carried line table diverged (${advanced.length} entries vs ${fresh.length})`,
-    )
+    throw new Error(`${label}: the carried line table diverged (${advanced.length} entries vs ${fresh.length})`)
   }
   return advanced
 }
@@ -97,18 +89,24 @@ if (content.length < 8_192) throw new Error('The randomized corpus is too small 
 
 let seed = 0x2f6e2b1
 const random = () => {
-  seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5
+  seed ^= seed << 13
+  seed ^= seed >>> 17
+  seed ^= seed << 5
   return ((seed >>> 0) % 1_000_000) / 1_000_000
 }
 const inserts = ['x', '\n', 'const ', '\n  return 1\n', '()', '😀', '// note\n']
 for (let step = 0; step < 3_000; step += 1) {
   const offset = Math.floor(random() * (content.length + 1))
-  const after = random() < 0.35
-    ? content.slice(0, offset) + content.slice(Math.min(content.length, offset + 1 + Math.floor(random() * 40)))
-    : content.slice(0, offset) + inserts[Math.floor(random() * inserts.length)]! + content.slice(offset)
+  const after =
+    random() < 0.35
+      ? content.slice(0, offset) + content.slice(Math.min(content.length, offset + 1 + Math.floor(random() * 40)))
+      : content.slice(0, offset) + inserts[Math.floor(random() * inserts.length)]! + content.slice(offset)
   starts = check(content, after, starts, `randomized step ${step} at ${offset}`)
   content = after
-  if (content.length === 0) { content = 'a\nb\n'; starts = editorLineStarts(content) }
+  if (content.length === 0) {
+    content = 'a\nb\n'
+    starts = editorLineStarts(content)
+  }
 }
 
 console.log('editor syntax edit smoke passed')

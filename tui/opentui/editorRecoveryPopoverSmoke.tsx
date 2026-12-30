@@ -44,16 +44,27 @@ try {
   })
   await writeFile(conflictPath, 'const conflict = 3\n', 'utf8')
 
-  const setup = await testRenderWithSyntaxStyle(syntaxStyleDefinitions, (style) => { syntaxStyle = style; return (<EditorPopover
-      cwd={root}
-      initialPath={null}
-      theme={DARK_THEME}
-      width={100}
-      height={30}
-      syntaxStyle={syntaxStyle}
-      onClose={() => { closeState.count += 1 }}
-      onKeyHandlerReady={(handler) => { handleKey = handler }}
-    />) },
+  const setup = await testRenderWithSyntaxStyle(
+    syntaxStyleDefinitions,
+    (style) => {
+      syntaxStyle = style
+      return (
+        <EditorPopover
+          cwd={root}
+          initialPath={null}
+          theme={DARK_THEME}
+          width={100}
+          height={30}
+          syntaxStyle={syntaxStyle}
+          onClose={() => {
+            closeState.count += 1
+          }}
+          onKeyHandlerReady={(handler) => {
+            handleKey = handler
+          }}
+        />
+      )
+    },
     { width: 100, height: 30 },
   )
 
@@ -64,7 +75,9 @@ try {
       throw new Error(`Recovery conflict was not gated behind an explicit picker:\n${conflictFrame}`)
     }
 
-    act(() => { handleKey?.({ name: 'escape', ctrl: false, shift: false, sequence: '\u001b' }) })
+    act(() => {
+      handleKey?.({ name: 'escape', ctrl: false, shift: false, sequence: '\u001b' })
+    })
     await flush(setup)
     const editor = setup.renderer.root.findDescendantById('project-editor-textarea') as TextareaRenderable | null
     if (editor?.plainText !== 'const safe = 2\n') {
@@ -80,13 +93,17 @@ try {
       throw new Error(`Recovery autosave did not retain safe and conflicted buffers: ${JSON.stringify(retained)}`)
     }
 
-    act(() => { handleKey?.({ name: 'q', ctrl: true, shift: false, sequence: '\u0011' }) })
+    act(() => {
+      handleKey?.({ name: 'q', ctrl: true, shift: false, sequence: '\u0011' })
+    })
     await flush(setup)
     const confirmFrame = setup.captureCharFrame()
     if (closeState.count !== 0 || !confirmFrame.includes('modified file')) {
       throw new Error(`First Ctrl+Q did not require confirmation for a recovered dirty buffer: ${closeState.count}\n${confirmFrame}`)
     }
-    act(() => { handleKey?.({ name: 'q', ctrl: true, shift: false, sequence: '\u0011' }) })
+    act(() => {
+      handleKey?.({ name: 'q', ctrl: true, shift: false, sequence: '\u0011' })
+    })
     await flush(setup)
     if (Number(closeState.count) !== 1) throw new Error(`Confirmed recovery discard did not close exactly once: ${closeState.count}`)
     const cleared = await readEditorRecovery(root)

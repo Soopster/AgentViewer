@@ -16,7 +16,9 @@ type StoredMarkers = { state: 'missing' } | { state: 'unreadable' } | { state: '
 
 function readStored(scope: string): StoredMarkers {
   let text: string
-  try { text = readFileSync(fileFor(scope), 'utf8') } catch (error) {
+  try {
+    text = readFileSync(fileFor(scope), 'utf8')
+  } catch (error) {
     return (error as NodeJS.ErrnoException).code === 'ENOENT' ? { state: 'missing' } : { state: 'unreadable' }
   }
   try {
@@ -60,7 +62,11 @@ export function writeCoordinatorReviewed(scope: string, reviewed: readonly strin
     writeFileSync(temporary, JSON.stringify({ scope, reviewed: merged }), { mode: 0o600 })
     renameSync(temporary, file)
   } catch {
-    try { unlinkSync(temporary) } catch { /* nothing was written */ }
+    try {
+      unlinkSync(temporary)
+    } catch {
+      /* nothing was written */
+    }
   }
   return merged
 }

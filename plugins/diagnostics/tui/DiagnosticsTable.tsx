@@ -15,9 +15,7 @@ declare module '@opentui/react' {
 /** What a provider joins a diagnostics row's fields with. */
 const FIELD_SEPARATOR = ' · '
 
-export type DiagnosticRun =
-  | { kind: 'lines'; start: number; items: string[] }
-  | { kind: 'table'; start: number; rows: string[][] }
+export type DiagnosticRun = { kind: 'lines'; start: number; items: string[] } | { kind: 'table'; start: number; rows: string[][] }
 
 /**
  * Splits a section's rows into runs that are tables and runs that are prose.
@@ -54,24 +52,16 @@ export function diagnosticRuns(items: string[]): DiagnosticRun[] {
   return runs
 }
 
-export const DiagnosticsTable = memo(function DiagnosticsTable({
-  rows,
-  theme,
-  width,
-}: {
-  rows: string[][]
-  theme: TuiThemePalette
-  width: number
-}) {
+export const DiagnosticsTable = memo(function DiagnosticsTable({ rows, theme, width }: { rows: string[][]; theme: TuiThemePalette; width: number }) {
   const content = useMemo<TextTableContent>(() => {
     const columns = rows.reduce((most, row) => Math.max(most, row.length), 0)
     const lead = RGBA.fromHex(theme.text)
     const rest = RGBA.fromHex(theme.muted)
-    return rows.map((row) => Array.from({ length: columns }, (_, column) => (
-      row[column] === undefined
-        ? null
-        : [{ __isChunk: true as const, text: row[column]!, fg: column === 0 ? lead : rest }]
-    )))
+    return rows.map((row) =>
+      Array.from({ length: columns }, (_, column) =>
+        row[column] === undefined ? null : [{ __isChunk: true as const, text: row[column]!, fg: column === 0 ? lead : rest }],
+      ),
+    )
   }, [rows, theme.text, theme.muted])
   return (
     <textTable

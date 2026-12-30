@@ -2,37 +2,84 @@
 // View Studio preview and the web composer, so they cannot disagree.
 import type { ViewSpec } from '../tui/viewSpec'
 
-export type ComposerStripSpec = Pick<ViewSpec, 'stripPlugins' | 'stripBadge' | 'stripSeparator' | 'stripColor' | 'stripModel' | 'stripEffort'
-  | 'stripContext' | 'stripCost' | 'stripFolder' | 'stripGit' | 'stripLabels' | 'stripContextStyle'
-  | 'stripLimits' | 'stripPr' | 'stripTokens' | 'stripCache' | 'stripLines' | 'stripDuration'>
+export type ComposerStripSpec = Pick<
+  ViewSpec,
+  | 'stripPlugins'
+  | 'stripBadge'
+  | 'stripSeparator'
+  | 'stripColor'
+  | 'stripModel'
+  | 'stripEffort'
+  | 'stripContext'
+  | 'stripCost'
+  | 'stripFolder'
+  | 'stripGit'
+  | 'stripLabels'
+  | 'stripContextStyle'
+  | 'stripLimits'
+  | 'stripPr'
+  | 'stripTokens'
+  | 'stripCache'
+  | 'stripLines'
+  | 'stripDuration'
+>
 
-export type ComposerStripPart = 'model' | 'effort' | 'context' | 'limit' | 'cost' | 'folder' | 'branch' | 'git-count'
-  | 'pr' | 'tokens' | 'cache' | 'lines' | 'duration'
+export type ComposerStripPart =
+  | 'model'
+  | 'effort'
+  | 'context'
+  | 'limit'
+  | 'cost'
+  | 'folder'
+  | 'branch'
+  | 'git-count'
+  | 'pr'
+  | 'tokens'
+  | 'cache'
+  | 'lines'
+  | 'duration'
   /** A reading a plugin adds: `plugin:<plugin>.<item>` (lib/plugins/stripItems.ts). */
   | `plugin:${string}`
 
 export function stripShows(spec: ComposerStripSpec, segment: { part?: ComposerStripPart; urgent?: boolean; tightest?: boolean }): boolean {
   if (segment.urgent) return true
   switch (segment.part) {
-    case 'model': return spec.stripModel
-    case 'effort': return spec.stripEffort
-    case 'context': return spec.stripContext
-    case 'limit': return spec.stripLimits === 'all' || (spec.stripLimits === 'tightest' && segment.tightest === true)
-    case 'pr': return spec.stripPr
-    case 'tokens': return spec.stripTokens
-    case 'cache': return spec.stripCache
-    case 'lines': return spec.stripLines
-    case 'duration': return spec.stripDuration
-    case 'cost': return spec.stripCost
-    case 'folder': return spec.stripFolder
-    case 'branch': return spec.stripGit !== 'off'
-    case 'git-count': return spec.stripGit === 'full'
-    default: return segment.part?.startsWith('plugin:') ? spec.stripPlugins : true
+    case 'model':
+      return spec.stripModel
+    case 'effort':
+      return spec.stripEffort
+    case 'context':
+      return spec.stripContext
+    case 'limit':
+      return spec.stripLimits === 'all' || (spec.stripLimits === 'tightest' && segment.tightest === true)
+    case 'pr':
+      return spec.stripPr
+    case 'tokens':
+      return spec.stripTokens
+    case 'cache':
+      return spec.stripCache
+    case 'lines':
+      return spec.stripLines
+    case 'duration':
+      return spec.stripDuration
+    case 'cost':
+      return spec.stripCost
+    case 'folder':
+      return spec.stripFolder
+    case 'branch':
+      return spec.stripGit !== 'off'
+    case 'git-count':
+      return spec.stripGit === 'full'
+    default:
+      return segment.part?.startsWith('plugin:') ? spec.stripPlugins : true
   }
 }
 
 const SHORT_LABELS: Partial<Record<ComposerStripPart, [string, string]>> = {
-  model: ['model:', 'm:'], effort: ['effort:', 'e:'], context: ['ctx:', 'c:'], cost: ['cost:', '$:'],
+  model: ['model:', 'm:'],
+  effort: ['effort:', 'e:'],
+  context: ['ctx:', 'c:'],
+  cost: ['cost:', '$:'],
 }
 
 /** Five steps, rounded up so any use at all shows. */
@@ -61,13 +108,14 @@ export type StripPalette = { muted: string; accent: string; bright: string }
  * without a `part` (modes and warnings) are left as they are.
  */
 export function shapeStripSegments<T extends { text: string; fg: string; part?: ComposerStripPart; urgent?: boolean; percent?: number; tightest?: boolean }>(
-  segments: T[], spec: ComposerStripSpec, palette: StripPalette,
+  segments: T[],
+  spec: ComposerStripSpec,
+  palette: StripPalette,
 ): T[] {
   const colour = spec.stripColor === 'default' ? null : palette[spec.stripColor]
-  return segments.filter(segment => stripShows(spec, segment))
-    .map(segment => segment.part
-      ? { ...segment, text: stripText(spec, segment), fg: colour && !segment.urgent ? colour : segment.fg }
-      : segment)
+  return segments
+    .filter((segment) => stripShows(spec, segment))
+    .map((segment) => (segment.part ? { ...segment, text: stripText(spec, segment), fg: colour && !segment.urgent ? colour : segment.fg } : segment))
 }
 
 /**
@@ -77,7 +125,7 @@ export function shapeStripSegments<T extends { text: string; fg: string; part?: 
  */
 export function orderStripGroups<T extends { part?: ComposerStripPart }>(order: ViewSpec['stripOrder'], settings: T[], location: T[]): [T[], T[], T[]] {
   if (order === 'settings') return [settings, location, []]
-  const warnings = settings.findIndex(segment => segment.part !== undefined)
+  const warnings = settings.findIndex((segment) => segment.part !== undefined)
   const lead = warnings === -1 ? settings.length : warnings
   return [settings.slice(0, lead), location, settings.slice(lead)]
 }

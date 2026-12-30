@@ -1,7 +1,7 @@
 /** @jsxImportSource @opentui/react */
 import { useCell, useDerivedCell } from '../../cell'
 import { useDistinctState } from '../../useDistinctState'
-import { useRef,  } from 'react'
+import { useRef } from 'react'
 import { type TuiPluginCapture } from '../../shell/pluginTypes'
 import { useWorkspaceState, useAppState, useWorkspaceCell } from '../../workspaceContext'
 import { useEngineeringWorkspaceState, useEngineeringAppState } from '../../engineering/state'
@@ -33,7 +33,8 @@ export function useSidebarPreferenceState() {
   const [surfacePanelPlacement, setSurfacePanelPlacement] = useEngineeringWorkspaceState<'right' | 'bottom'>('surfacePanelPlacement', 'right')
   const [surfacePanelRows, setSurfacePanelRows] = useEngineeringWorkspaceState('surfacePanelRows', SURFACE_PANEL_DEFAULT_ROWS)
   // A border drag in progress, and the last column/row the pointer was at.
-  const surfacePanelResizingCell = useCell(false), setSurfacePanelResizing = surfacePanelResizingCell.set
+  const surfacePanelResizingCell = useCell(false),
+    setSurfacePanelResizing = surfacePanelResizingCell.set
   const surfacePanelResizeFromRef = useRef<number | null>(null)
   // Expanded: the panel takes everything the sidebar and the reader's minimum
   // leave. The reader stays mounted rather than being torn down — it keeps the
@@ -41,7 +42,8 @@ export function useSidebarPreferenceState() {
   // collapsing the panel again is instant instead of a full re-read.
   const [surfacePanelExpanded, setSurfacePanelExpanded] = useEngineeringWorkspaceState('surfacePanelExpanded', false)
   const [surfacePanel, setSurfacePanel] = useEngineeringWorkspaceState('surfacePanel', EMPTY_SURFACE_PANEL)
-  const surfaceBrowserRecentCell = useWorkspaceCell<string[]>('surfaceBrowserRecent', []), setSurfaceBrowserRecent = surfaceBrowserRecentCell.set
+  const surfaceBrowserRecentCell = useWorkspaceCell<string[]>('surfaceBrowserRecent', []),
+    setSurfaceBrowserRecent = surfaceBrowserRecentCell.set
   const surfacePanelKeyHandlerRef = useRef<((key: { name: string; ctrl: boolean; shift: boolean; sequence: string }) => void) | null>(null)
   // The side panel's plugin surface: its key handler and its claim on input
   // (TuiPluginCapture). The Terminal claims `input` while a command is typed
@@ -51,31 +53,80 @@ export function useSidebarPreferenceState() {
   const surfacePluginKeyCaptureRef = useRef<TuiPluginCapture>(false)
   const [sessions, setSessions] = useWorkspaceState<Session[]>('sessions', [], false)
   const sessionsRef = useRef<Session[]>([])
-  const runningSessionsCell = useCell<RunningSessionRef[]>([]), setRunningSessions = runningSessionsCell.set
+  const runningSessionsCell = useCell<RunningSessionRef[]>([]),
+    setRunningSessions = runningSessionsCell.set
   // The live-turn registry's last answer is kept by the workspace (not persisted), so a remount
   // shows it at once and the next poll changes nothing unless the registry did.
-  const waitingSessionsCell = useWorkspaceCell<Awaited<ReturnType<typeof readTuiRuntimeActivity>>['waiting']>('runtimeWaiting', [], false), setWaitingSessions = waitingSessionsCell.set
-  const brumbyAttentionNotesCell = useWorkspaceCell<Awaited<ReturnType<typeof readTuiRuntimeActivity>>['attention']>('runtimeAttention', [], false), setBrumbyAttentionNotes = brumbyAttentionNotesCell.set
+  const waitingSessionsCell = useWorkspaceCell<Awaited<ReturnType<typeof readTuiRuntimeActivity>>['waiting']>('runtimeWaiting', [], false),
+    setWaitingSessions = waitingSessionsCell.set
+  const brumbyAttentionNotesCell = useWorkspaceCell<Awaited<ReturnType<typeof readTuiRuntimeActivity>>['attention']>('runtimeAttention', [], false),
+    setBrumbyAttentionNotes = brumbyAttentionNotesCell.set
 
   // The sub-agents each session has at work: reported live, from the same poll, or read off the transcripts of the
   // chat on screen when another program runs it. Drawn by the roster and the windows; the root reads only counts.
-  const runtimeSubagentsCell = useWorkspaceCell<LiveSubagentSession[]>('runtimeSubagents', [], false), setLiveSubagents = runtimeSubagentsCell.set
-  const externalSubagentsCell = useCell<LiveSubagentSession[]>([]), setExternalSubagents = externalSubagentsCell.set
-  const liveSubagentsCell = useDerivedCell([runtimeSubagentsCell, externalSubagentsCell], () => [...runtimeSubagentsCell.get(), ...externalSubagentsCell.get()], [])
+  const runtimeSubagentsCell = useWorkspaceCell<LiveSubagentSession[]>('runtimeSubagents', [], false),
+    setLiveSubagents = runtimeSubagentsCell.set
+  const externalSubagentsCell = useCell<LiveSubagentSession[]>([]),
+    setExternalSubagents = externalSubagentsCell.set
+  const liveSubagentsCell = useDerivedCell(
+    [runtimeSubagentsCell, externalSubagentsCell],
+    () => [...runtimeSubagentsCell.get(), ...externalSubagentsCell.get()],
+    [],
+  )
 
   return {
-    liveSubagentsCell, setLiveSubagents, setExternalSubagents,
-    showToolCalls, setShowToolCalls, velocityScrollEnabled, setVelocityScrollEnabled, sidebarSort,
-    setSidebarSort, hideScratch, setHideScratch, showSettled, setShowSettled, pendingInboxEditsRef,
-    sidebarView, setSidebarView, sidebarWidthPreference, setSidebarWidthPreference, taskPanelWidth,
-    setTaskPanelWidth, taskPanelExpanded, setTaskPanelExpanded, surfacePanelOpen,
-    setSurfacePanelOpen, surfacePanelFocused, setSurfacePanelFocused, surfacePanelWidth,
-    setSurfacePanelWidth, surfacePanelPlacement, setSurfacePanelPlacement, surfacePanelRows,
-    setSurfacePanelRows, surfacePanelResizingCell, setSurfacePanelResizing, surfacePanelResizeFromRef,
-    surfacePanelExpanded, setSurfacePanelExpanded, surfacePanel, setSurfacePanel,
-    surfaceBrowserRecentCell, setSurfaceBrowserRecent, surfacePanelKeyHandlerRef, surfacePluginKeyRef,
-    surfacePluginKeyCaptureRef, sessions, setSessions, sessionsRef, runningSessionsCell,
-    setRunningSessions, waitingSessionsCell, setWaitingSessions, brumbyAttentionNotesCell,
+    liveSubagentsCell,
+    setLiveSubagents,
+    setExternalSubagents,
+    showToolCalls,
+    setShowToolCalls,
+    velocityScrollEnabled,
+    setVelocityScrollEnabled,
+    sidebarSort,
+    setSidebarSort,
+    hideScratch,
+    setHideScratch,
+    showSettled,
+    setShowSettled,
+    pendingInboxEditsRef,
+    sidebarView,
+    setSidebarView,
+    sidebarWidthPreference,
+    setSidebarWidthPreference,
+    taskPanelWidth,
+    setTaskPanelWidth,
+    taskPanelExpanded,
+    setTaskPanelExpanded,
+    surfacePanelOpen,
+    setSurfacePanelOpen,
+    surfacePanelFocused,
+    setSurfacePanelFocused,
+    surfacePanelWidth,
+    setSurfacePanelWidth,
+    surfacePanelPlacement,
+    setSurfacePanelPlacement,
+    surfacePanelRows,
+    setSurfacePanelRows,
+    surfacePanelResizingCell,
+    setSurfacePanelResizing,
+    surfacePanelResizeFromRef,
+    surfacePanelExpanded,
+    setSurfacePanelExpanded,
+    surfacePanel,
+    setSurfacePanel,
+    surfaceBrowserRecentCell,
+    setSurfaceBrowserRecent,
+    surfacePanelKeyHandlerRef,
+    surfacePluginKeyRef,
+    surfacePluginKeyCaptureRef,
+    sessions,
+    setSessions,
+    sessionsRef,
+    runningSessionsCell,
+    setRunningSessions,
+    waitingSessionsCell,
+    setWaitingSessions,
+    brumbyAttentionNotesCell,
     setBrumbyAttentionNotes,
   }
 }

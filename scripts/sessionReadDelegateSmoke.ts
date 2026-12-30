@@ -16,8 +16,22 @@ function writeSession(configDir: string, label: string): string {
   const project = path.join(configDir, 'projects', '-tmp-delegate-smoke')
   mkdirSync(project, { recursive: true })
   const base = { isSidechain: false, sessionId, cwd: '/tmp/delegate-smoke', userType: 'external', version: '2.1.0' }
-  const user = { ...base, parentUuid: null, type: 'user', uuid: randomUUID(), timestamp: new Date().toISOString(), message: { role: 'user', content: `prompt in ${label}` } }
-  const reply = { ...base, parentUuid: user.uuid, type: 'assistant', uuid: randomUUID(), timestamp: new Date().toISOString(), message: { id: `msg_${sessionId}`, type: 'message', role: 'assistant', model: 'smoke', content: [{ type: 'text', text: `reply in ${label}` }] } }
+  const user = {
+    ...base,
+    parentUuid: null,
+    type: 'user',
+    uuid: randomUUID(),
+    timestamp: new Date().toISOString(),
+    message: { role: 'user', content: `prompt in ${label}` },
+  }
+  const reply = {
+    ...base,
+    parentUuid: user.uuid,
+    type: 'assistant',
+    uuid: randomUUID(),
+    timestamp: new Date().toISOString(),
+    message: { id: `msg_${sessionId}`, type: 'message', role: 'assistant', model: 'smoke', content: [{ type: 'text', text: `reply in ${label}` }] },
+  }
   writeFileSync(path.join(project, `${sessionId}.jsonl`), `${JSON.stringify(user)}\n${JSON.stringify(reply)}\n`)
   return sessionId
 }
@@ -28,11 +42,17 @@ if (process.argv[2] !== 'child') {
   const work = path.join(dir, 'work')
   const ids = [writeSession(personal, 'personal'), writeSession(work, 'work')]
   mkdirSync(path.join(dir, '.brumby-data'), { recursive: true })
-  writeFileSync(path.join(dir, '.brumby-data', 'provider-instances.json'), JSON.stringify({
-    version: 1, instances: [{ id: 'work', provider: 'claude', displayName: 'Work', environment: { CLAUDE_CONFIG_DIR: work } }],
-  }))
+  writeFileSync(
+    path.join(dir, '.brumby-data', 'provider-instances.json'),
+    JSON.stringify({
+      version: 1,
+      instances: [{ id: 'work', provider: 'claude', displayName: 'Work', environment: { CLAUDE_CONFIG_DIR: work } }],
+    }),
+  )
   const child = spawnSync(process.execPath, [fileURLToPath(import.meta.url), 'child', dir, ...ids], {
-    stdio: 'inherit', env: { ...process.env, CLAUDE_CONFIG_DIR: personal }, timeout: 60_000,
+    stdio: 'inherit',
+    env: { ...process.env, CLAUDE_CONFIG_DIR: personal },
+    timeout: 60_000,
   })
   rmSync(dir, { recursive: true, force: true })
   assert.equal(child.status, 0, 'session read delegate smoke child failed')
@@ -41,9 +61,15 @@ if (process.argv[2] !== 'child') {
   const loaded: string[] = []
   type ResolveBuild = { onResolve(options: { filter: RegExp }, callback: (args: { path: string }) => undefined): void }
   const { Bun } = globalThis as unknown as { Bun: { plugin(plugin: { name: string; setup(build: ResolveBuild): void }): void } }
-  Bun.plugin({ name: 'adapter-trace', setup(build) {
-    build.onResolve({ filter: /(claude\/adapter|adapters\/claude|claude-agent-sdk)/ }, (args) => { loaded.push(args.path); return undefined })
-  } })
+  Bun.plugin({
+    name: 'adapter-trace',
+    setup(build) {
+      build.onResolve({ filter: /(claude\/adapter|adapters\/claude|claude-agent-sdk)/ }, (args) => {
+        loaded.push(args.path)
+        return undefined
+      })
+    },
+  })
   process.chdir(dir)
   const reads = await import('../lib/sessionReads')
   const { withProviderInstance } = await import('../lib/providerInstances')
@@ -55,7 +81,11 @@ if (process.argv[2] !== 'child') {
 
   assert.match(text(await reads.listViewSessionMessageWindow(personalId, window, 'claude')), /reply in personal/)
   assert.match(text(await reads.listViewSessionMessageWindow(workId, window, 'claude', 'work')), /reply in work/, 'the named instance did not reach the worker')
-  assert.match(text(await withProviderInstance('work', 'claude', () => reads.listViewSessionMessageWindow(workId, window, 'claude'))), /reply in work/, 'the instance the call runs under did not reach the worker')
+  assert.match(
+    text(await withProviderInstance('work', 'claude', () => reads.listViewSessionMessageWindow(workId, window, 'claude'))),
+    /reply in work/,
+    'the instance the call runs under did not reach the worker',
+  )
   assert.equal((await reads.readViewSessionInfo(personalId, 'claude'))?.sessionId, personalId)
   assert.deepEqual(loaded, [], 'a transcript was read on the render thread')
 

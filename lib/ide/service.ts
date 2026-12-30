@@ -8,7 +8,11 @@ import { detectIdes, editorCommand, ideCommand, launchDetached } from './launch'
 function editorState(): IdeState['editor'] {
   const command = process.env.VISUAL?.trim() || process.env.EDITOR?.trim()
   if (!command) return null
-  try { return { command, terminal: editorCommand('/x', null).terminal } } catch { return null }
+  try {
+    return { command, terminal: editorCommand('/x', null).terminal }
+  } catch {
+    return null
+  }
 }
 
 async function read(): Promise<IdeState> {
@@ -23,11 +27,12 @@ export const nativeIde: PluginIdeService = {
     return read()
   },
   async open(input) {
-    const ide = input.ide ?? await getConfiguredIde()
+    const ide = input.ide ?? (await getConfiguredIde())
     if (!ide || ide === 'builtin') throw new Error('No editor chosen — palette: "Open files in…"')
     const command = ideCommand(ide, input)
     // A terminal editor needs this terminal, which a detached child cannot have.
-    if (command.terminal) throw new Error(`${command.label} runs in a terminal — choose a GUI editor, or use the built-in editor (⌃G edits the prompt in $EDITOR)`)
+    if (command.terminal)
+      throw new Error(`${command.label} runs in a terminal — choose a GUI editor, or use the built-in editor (⌃G edits the prompt in $EDITOR)`)
     await launchDetached(command)
     return { label: command.label }
   },

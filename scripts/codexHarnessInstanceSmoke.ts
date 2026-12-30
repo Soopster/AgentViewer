@@ -2,26 +2,34 @@ import assert from 'node:assert/strict'
 import type { CodexNotification } from '../lib/codexProtocol'
 
 const bunTestSpecifier = 'bun:test'
-const { mock } = await import(bunTestSpecifier) as {
+const { mock } = (await import(bunTestSpecifier)) as {
   mock: { module(specifier: string, factory: () => unknown): void }
 }
 
 let instance = 'codex-primary'
-const clients = new Map<string, {
-  notifications: Set<(notification: CodexNotification) => void>
-  disconnects: Set<() => void>
-  subscribe: (listener: (notification: CodexNotification) => void) => void
-  subscribeDisconnect: (listener: () => void) => void
-}>()
+const clients = new Map<
+  string,
+  {
+    notifications: Set<(notification: CodexNotification) => void>
+    disconnects: Set<() => void>
+    subscribe: (listener: (notification: CodexNotification) => void) => void
+    subscribeDisconnect: (listener: () => void) => void
+  }
+>()
 function clientFor(id: string) {
   let client = clients.get(id)
   if (!client) {
     const notifications = new Set<(notification: CodexNotification) => void>()
     const disconnects = new Set<() => void>()
     client = {
-      notifications, disconnects,
-      subscribe: listener => { notifications.add(listener) },
-      subscribeDisconnect: listener => { disconnects.add(listener) },
+      notifications,
+      disconnects,
+      subscribe: (listener) => {
+        notifications.add(listener)
+      },
+      subscribeDisconnect: (listener) => {
+        disconnects.add(listener)
+      },
     }
     clients.set(id, client)
   }
@@ -46,10 +54,7 @@ try {
   } satisfies CodexNotification
   for (const listener of clientFor(instance).notifications) listener(delta)
   const missing = Symbol('missing live delta')
-  const received = await Promise.race([
-    second.events.next(),
-    new Promise<typeof missing>(resolve => setTimeout(() => resolve(missing), 100)),
-  ])
+  const received = await Promise.race([second.events.next(), new Promise<typeof missing>((resolve) => setTimeout(() => resolve(missing), 100))])
   assert.notEqual(received, missing, 'Codex live delta was lost after switching provider instances')
   if (received === missing) throw new Error('missing live delta')
   assert.deepEqual(received.value, { type: 'notification', notification: delta, threadId: 'shared-thread' })

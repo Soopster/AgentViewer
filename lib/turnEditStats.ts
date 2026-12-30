@@ -38,7 +38,7 @@ export function shellWrittenFiles(command: string): FileEditStat[] {
   }
   for (const line of command.split(/\n|;|&&|\|\|/)) {
     if (/\bsed\b/.test(line) && /\s(?:-[a-zA-Z]*i\S*|--in-place\S*)(?:\s|$)/.test(line)) {
-      const file = [...line.matchAll(/(?:^|\s)['"]?([\w./~-]+\.[A-Za-z]\w{0,5})['"]?(?=\s|$)/g)].map(m => m[1]!).pop()
+      const file = [...line.matchAll(/(?:^|\s)['"]?([\w./~-]+\.[A-Za-z]\w{0,5})['"]?(?=\s|$)/g)].map((m) => m[1]!).pop()
       if (file) note(file)
     }
     const tee = /\btee\s+(?:-a\s+)?['"]?([\w./~-]+\.[A-Za-z]\w{0,5})/.exec(line)
@@ -80,7 +80,10 @@ export function fileEditStatsFromToolCalls(
   const byPath = new Map<string, FileEditStat>()
   const add = (path: string, added: number, removed: number) => {
     const entry = byPath.get(path)
-    if (entry) { entry.added += added; entry.removed += removed } else byPath.set(path, { path, added, removed })
+    if (entry) {
+      entry.added += added
+      entry.removed += removed
+    } else byPath.set(path, { path, added, removed })
   }
   for (const call of calls) {
     // Recorded diffs are exact, and a command that failed may still have written first.

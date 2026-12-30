@@ -12,7 +12,11 @@ export function parseCoordinatorSessionTitle(title: string): CoordinatorSessionT
 }
 
 const oneLine = (text: string, max: number) => {
-  const line = text.split('\n').map(part => part.trim()).find(Boolean) ?? ''
+  const line =
+    text
+      .split('\n')
+      .map((part) => part.trim())
+      .find(Boolean) ?? ''
   return line.length > max ? `${line.slice(0, max - 1)}…` : line
 }
 

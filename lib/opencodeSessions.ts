@@ -5,11 +5,7 @@
 
 import { getOpenCodeClient } from './opencodeClient'
 import { MAPPED_MESSAGE_CACHE_MAX } from './mappedMessagesCache'
-import type {
-  Message as OpenCodeMessage,
-  Part as OpenCodePart,
-  Session as OpenCodeSession,
-} from '@opencode-ai/sdk'
+import type { Message as OpenCodeMessage, Part as OpenCodePart, Session as OpenCodeSession } from '@opencode-ai/sdk'
 
 export const OPENCODE_OPTIONS = {
   responseStyle: 'data' as const,
@@ -70,7 +66,10 @@ export function openCodeDirectoryQuery(session: OpenCodeSession): { directory?: 
 /** Reads project-level facts (models, agents, commands) where a session ran. A session outlives its
  *  folder: once a worktree is removed the server refuses the location, and the session's own
  *  transcript is still readable, so those facts come from the server's default location instead. */
-export async function readAtOpenCodeSessionLocation<T>(session: OpenCodeSession | null, read: (query: { directory?: string } | undefined) => Promise<T>): Promise<T> {
+export async function readAtOpenCodeSessionLocation<T>(
+  session: OpenCodeSession | null,
+  read: (query: { directory?: string } | undefined) => Promise<T>,
+): Promise<T> {
   const query = session ? openCodeDirectoryQuery(session) : undefined
   try {
     return await read(query)
@@ -86,11 +85,14 @@ export async function readAtOpenCodeSessionLocation<T>(session: OpenCodeSession 
 // SDK often enough that the active transcript's fallback poll is meaningful.
 export const OPENCODE_TRANSCRIPT_EVENT_CACHE_MAX_AGE_MS = 1_000
 
-const openCodeTranscriptVerifications = new Map<string, {
-  version: string
-  signature: string
-  at: number
-}>()
+const openCodeTranscriptVerifications = new Map<
+  string,
+  {
+    version: string
+    signature: string
+    at: number
+  }
+>()
 
 export function readOpenCodeTranscriptVerification(sessionId: string) {
   return openCodeTranscriptVerifications.get(sessionId)

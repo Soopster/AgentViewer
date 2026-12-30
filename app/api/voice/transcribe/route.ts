@@ -22,10 +22,14 @@ export async function POST(request: Request) {
         }
         chunks.push(value)
       }
-    } finally { reader.releaseLock() }
+    } finally {
+      reader.releaseLock()
+    }
     const audio = Buffer.concat(chunks)
     return Response.json({ text: await transcribeVoice(audio, request.signal) })
   } catch (error) {
     return Response.json({ error: error instanceof Error ? error.message : 'Transcription failed.' }, { status: 400 })
-  } finally { busy = false }
+  } finally {
+    busy = false
+  }
 }

@@ -19,7 +19,10 @@ assert.equal(isPluginEnabled('pi-interview'), true)
 
 const active = new Set<string>()
 const frames: string[] = []
-const remove = installPiUiHandler('interview-smoke', createPiUiBridge('interview-smoke', frame => frames.push(frame), active))
+const remove = installPiUiHandler(
+  'interview-smoke',
+  createPiUiBridge('interview-smoke', (frame) => frames.push(frame), active),
+)
 const [tool] = await loadPiPluginTools(['pi-interview'])
 const context = { sessionManager: { getSessionId: () => 'interview-smoke' } } as Parameters<typeof tool.execute>[4]
 const params = {
@@ -50,7 +53,7 @@ try {
   controller.abort()
   assert.match(JSON.stringify((await interrupted).content), /ended without a submission/)
   assert.equal(active.size, 0)
-  assert.equal(frames.filter(frame => frame.includes('question.completed')).length, 3)
+  assert.equal(frames.filter((frame) => frame.includes('question.completed')).length, 3)
 } finally {
   remove()
   applyPluginSettings(DEFAULT_PLUGIN_SETTINGS)
@@ -60,7 +63,13 @@ const session = {} as AgentSession
 const bus = createEventBus()
 observePiMcpStatus(bus)(session)
 assert.equal(readPiMcpStatus(session), undefined)
-bus.emit('pi-mcp-adapter/status/v1', { version: 1, servers: [{ name: 'docs', status: 'cached', toolCount: 4 }, { name: 'ignore', status: 'unexpected' }] })
+bus.emit('pi-mcp-adapter/status/v1', {
+  version: 1,
+  servers: [
+    { name: 'docs', status: 'cached', toolCount: 4 },
+    { name: 'ignore', status: 'unexpected' },
+  ],
+})
 assert.deepEqual(readPiMcpStatus(session), ['docs · cached · 4 tools'])
 assert.equal(readPiMcpStatus({} as AgentSession), undefined)
 
@@ -85,8 +94,32 @@ assert.equal(rows[0]?.status, 'running')
 assert.equal(rows[0]?.childSessionId, 'child-1')
 assert.equal(piSubagentRows('worker', { runId: 'deferred', state: 'queued' })[0]?.childSessionId, undefined)
 
-const result = { text: 'raw output', isError: false, truncated: false, structured: { queries: [{ results: [{ title: 'Pi docs', url: 'https://pi.dev/docs', snippet: 'API guide' }, { title: 'Invalid source', url: 'javascript:alert(1)' }] }] } }
+const result = {
+  text: 'raw output',
+  isError: false,
+  truncated: false,
+  structured: {
+    queries: [
+      {
+        results: [
+          { title: 'Pi docs', url: 'https://pi.dev/docs', snippet: 'API guide' },
+          { title: 'Invalid source', url: 'javascript:alert(1)' },
+        ],
+      },
+    ],
+  },
+}
 const card = await webResults.toolCard!({ target: { sessionId: 'web', provider: 'pi' }, tool: { id: 'search', name: 'web_search', input: {} }, result })
-assert.deepEqual(card && card.blocks, [{ type: 'link', label: 'Pi docs', url: 'https://pi.dev/docs' }, { type: 'text', text: 'API guide' }])
-assert.equal(await webResults.toolCard!({ target: { sessionId: 'web', provider: 'pi' }, tool: { id: 'bad', name: 'web_search', input: {} }, result: { ...result, isError: true } }), undefined)
+assert.deepEqual(card && card.blocks, [
+  { type: 'link', label: 'Pi docs', url: 'https://pi.dev/docs' },
+  { type: 'text', text: 'API guide' },
+])
+assert.equal(
+  await webResults.toolCard!({
+    target: { sessionId: 'web', provider: 'pi' },
+    tool: { id: 'bad', name: 'web_search', input: {} },
+    result: { ...result, isError: true },
+  }),
+  undefined,
+)
 console.log('Provider plugin adaptations smoke passed')

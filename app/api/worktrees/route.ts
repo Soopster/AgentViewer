@@ -32,7 +32,7 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  const body = await request.json().catch(() => ({})) as Record<string, unknown>
+  const body = (await request.json().catch(() => ({}))) as Record<string, unknown>
   const action = typeof body.action === 'string' ? body.action : ''
   if (action !== 'merge') {
     return NextResponse.json({ error: 'Unsupported worktree action' }, { status: 400 })

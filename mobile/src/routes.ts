@@ -4,7 +4,24 @@ export type Routes = {
   Home: undefined
   Conversation: { machine: string; session: Session }
   NewSession: undefined
-  SettingsPage: { page: 'views' | 'notifications' | 'general' | 'appearance' | 'light-themes' | 'dark-themes' | 'rows' | 'chat' | 'tabs' | 'keyboard' | 'voice' | 'siri' | 'providers' | 'sessions' | 'schedules' }
+  SettingsPage: {
+    page:
+      | 'views'
+      | 'notifications'
+      | 'general'
+      | 'appearance'
+      | 'light-themes'
+      | 'dark-themes'
+      | 'rows'
+      | 'chat'
+      | 'tabs'
+      | 'keyboard'
+      | 'voice'
+      | 'siri'
+      | 'providers'
+      | 'sessions'
+      | 'schedules'
+  }
   Changes: { machine: string; cwd: string }
   PullRequest: { machine: string; cwd: string; repo: string; number: number; title: string; url: string }
   NewSchedule: undefined

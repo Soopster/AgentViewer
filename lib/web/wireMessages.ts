@@ -9,7 +9,8 @@ type Block = { type?: string; signature?: string; content?: unknown; source?: { 
 export function referableImage(block: Block): { data: string; mediaType: string } | null {
   const source = block?.type === 'image' ? block.source : undefined
   return source?.type === 'base64' && typeof source.data === 'string' && REFERABLE_IMAGE.test(source.media_type ?? '')
-    ? { data: source.data, mediaType: source.media_type! } : null
+    ? { data: source.data, mediaType: source.media_type! }
+    : null
 }
 
 export function imageKey(data: string): string {
@@ -19,7 +20,7 @@ export function imageKey(data: string): string {
 /** Every image a message carries, tool results included. */
 export function messageImages(content: unknown): Array<{ data: string; mediaType: string }> {
   if (!Array.isArray(content)) return []
-  return (content as Block[]).flatMap(block => {
+  return (content as Block[]).flatMap((block) => {
     const image = referableImage(block)
     return image ? [image] : messageImages(block?.content)
   })
@@ -32,7 +33,7 @@ const referenced = new WeakMap<SessionMessage, SessionMessage>()
 
 function slimBlocks(content: Block[], url: ((image: { data: string }) => string) | null): Block[] {
   let changed = false
-  const next = content.map(block => {
+  const next = content.map((block) => {
     let result = block
     if (block?.type === 'thinking' && block.signature) result = { ...block, signature: undefined }
     else if (url && referableImage(block)) {
@@ -57,9 +58,11 @@ export function slimForWire(message: SessionMessage, media?: { sessionId: string
   const body = message.message as { content?: unknown } | undefined
   let result = message
   if (Array.isArray(body?.content)) {
-    const url = media && message.uuid
-      ? ({ data }: { data: string }) => `/api/sessions/${encodeURIComponent(media.sessionId)}/messages/${encodeURIComponent(message.uuid)}/image?v=${imageKey(data)}${media.query}`
-      : null
+    const url =
+      media && message.uuid
+        ? ({ data }: { data: string }) =>
+            `/api/sessions/${encodeURIComponent(media.sessionId)}/messages/${encodeURIComponent(message.uuid)}/image?v=${imageKey(data)}${media.query}`
+        : null
     const content = slimBlocks(body.content as Block[], url)
     if (content !== body.content) result = { ...message, message: { ...body, content } as SessionMessage['message'] }
   }

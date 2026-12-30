@@ -4,10 +4,10 @@ import assert from 'node:assert/strict'
 import { initialBrumbyNavigation, brumbyNavigationReducer, brumbySessionKey } from '../components/brumby-navigation/model'
 import type { Session } from '../lib/types'
 
-const session = (id: string) => ({ sessionId: id, provider: 'claude', summary: id } as Session)
+const session = (id: string) => ({ sessionId: id, provider: 'claude', summary: id }) as Session
 let state = initialBrumbyNavigation()
 for (const id of ['a', 'b', 'c', 'd']) state = brumbyNavigationReducer(state, { type: 'session', session: session(id), target: null })
-const order = () => state.tabs.map(tab => tab.sessionId).join('')
+const order = () => state.tabs.map((tab) => tab.sessionId).join('')
 const key = (id: string) => brumbySessionKey(session(id))
 assert.equal(order(), 'abcd')
 

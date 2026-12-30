@@ -8,7 +8,13 @@ assert.equal(proofKeyAction(key, 'editor'), null)
 assert.equal(proofKeyAction({ ...key, name: 's', ctrl: true }, 'editor'), 'save')
 const check: ProofCheck = { id: 'types', label: 'TypeScript', executable: 'node', args: ['-e', 'process.exit(0)'], cwd: '.', timeoutMs: 5000 }
 const result: ProofResult = { check, status: 'passed', before: 'same', after: 'same' }
-const state: ProofSnapshot = { cwd: '/repo', config: { version: 'v1', checks: [check] }, suggestions: [], fingerprint: 'same', runs: [{ id: 'run', cwd: '/repo', createdAt: 1, finishedAt: 2, configVersion: 'v1', results: [result] }] }
+const state: ProofSnapshot = {
+  cwd: '/repo',
+  config: { version: 'v1', checks: [check] },
+  suggestions: [],
+  fingerprint: 'same',
+  runs: [{ id: 'run', cwd: '/repo', createdAt: 1, finishedAt: 2, configVersion: 'v1', results: [result] }],
+}
 assert.equal(proofSummary(state), 'passed')
 assert.equal(proofFreshness(result, { ...state, fingerprint: 'other' }), 'stale')
 assert.equal(proofFreshness({ ...result, after: 'changed' }, state), 'unstable')

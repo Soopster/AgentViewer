@@ -29,10 +29,15 @@ export function healthActivities(
     // Bucketed to the minute-of-five so the row text changes rarely and polls stay identical.
     const elapsed = Math.floor((now - began) / 300_000) * 300_000
     rows.push({
-      id: `health:long:${key}`, source: HEALTH_SOURCE, kind: 'health', status: 'waiting',
+      id: `health:long:${key}`,
+      source: HEALTH_SOURCE,
+      kind: 'health',
+      status: 'waiting',
       title: `${titles.get(key) || 'Agent session'} has run ${formatDuration(elapsed)}`,
       detail: 'Long turn — check it is progressing rather than stuck',
-      target: targets.get(key), updatedAt: began, dismissKey: `long:${began}`,
+      target: targets.get(key),
+      updatedAt: began,
+      dismissKey: `long:${began}`,
     })
   }
   return rows

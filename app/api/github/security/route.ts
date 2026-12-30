@@ -6,5 +6,9 @@ import { fetchGithubSecurity } from '@/lib/github/security'
 export async function GET(request: NextRequest) {
   const cwd = readGithubCwd(request.nextUrl.searchParams.get('cwd'))
   if (!cwd) return NextResponse.json({ error: 'Invalid working directory.' }, { status: 400 })
-  try { return NextResponse.json({ security: await fetchGithubSecurity(cwd) }) } catch (error) { return githubError(error) }
+  try {
+    return NextResponse.json({ security: await fetchGithubSecurity(cwd) })
+  } catch (error) {
+    return githubError(error)
+  }
 }

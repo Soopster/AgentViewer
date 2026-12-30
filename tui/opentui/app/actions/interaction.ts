@@ -84,11 +84,25 @@ export type SubmitTuiQuestionContext = {
 
 export async function runSubmitTuiQuestion(ctx: SubmitTuiQuestionContext, permission: PendingPermission, options?: QuestionResponseOptions) {
   const {
-    composerTargetSession, permissionActionLoading, questionSelections, questionFreeformAnswers,
-    setQuestionFocusIndex, setQuestionOptionIndex, setAsyncQuestionPrompt, showNotice,
-    composerTextareaRef, composerDraft, setComposerDraft, setComposerActive, setFocusedPane,
-    setPermissionActionLoading, setLiveTranscriptMessages, setPendingPermissions,
-    setQuestionSelections, setQuestionFreeformAnswers, setQuestionFreeformEditing,
+    composerTargetSession,
+    permissionActionLoading,
+    questionSelections,
+    questionFreeformAnswers,
+    setQuestionFocusIndex,
+    setQuestionOptionIndex,
+    setAsyncQuestionPrompt,
+    showNotice,
+    composerTextareaRef,
+    composerDraft,
+    setComposerDraft,
+    setComposerActive,
+    setFocusedPane,
+    setPermissionActionLoading,
+    setLiveTranscriptMessages,
+    setPendingPermissions,
+    setQuestionSelections,
+    setQuestionFreeformAnswers,
+    setQuestionFreeformEditing,
   } = ctx
   const target = composerTargetSession
   if (!target || permissionActionLoading) return
@@ -122,7 +136,13 @@ export async function runSubmitTuiQuestion(ctx: SubmitTuiQuestionContext, permis
   try {
     await runTuiSessionAction(
       { ...target, sessionId: permission.sessionId ?? target.sessionId },
-      { action: 'respondQuestion', permissionId: permission.id, answers: responseOptions?.unanswered ? {} : answers, ...responseOptions, provider: target.provider },
+      {
+        action: 'respondQuestion',
+        permissionId: permission.id,
+        answers: responseOptions?.unanswered ? {} : answers,
+        ...responseOptions,
+        provider: target.provider,
+      },
     )
     setLiveTranscriptMessages((prev) => completeCodexQuestionLiveMessage(prev, permission, answers))
     setPendingPermissions((prev) => keepFiltered(prev, (entry) => entry.id !== permission.id))
@@ -154,13 +174,26 @@ export type RespondToTuiPermissionContext = {
   showNotice: (tone: NoticeTone, text: string, durationMs?: number) => void
 }
 
-export async function runRespondToTuiPermission(ctx: RespondToTuiPermissionContext, permission: PendingPermission, response: PermissionResponse, permissionMode?: TuiPermissionMode) {
+export async function runRespondToTuiPermission(
+  ctx: RespondToTuiPermissionContext,
+  permission: PendingPermission,
+  response: PermissionResponse,
+  permissionMode?: TuiPermissionMode,
+) {
   const {
-    setAsyncQuestionPrompt, composerTargetSession, permissionActionLoading,
-    setPermissionActionLoading, setLiveTranscriptMessages, setPendingPermissions,
-    setPermissionOptionIndex, showNotice,
+    setAsyncQuestionPrompt,
+    composerTargetSession,
+    permissionActionLoading,
+    setPermissionActionLoading,
+    setLiveTranscriptMessages,
+    setPendingPermissions,
+    setPermissionOptionIndex,
+    showNotice,
   } = ctx
-  if (permission.asyncQuestion) { setAsyncQuestionPrompt(null); return }
+  if (permission.asyncQuestion) {
+    setAsyncQuestionPrompt(null)
+    return
+  }
   const target = composerTargetSession
   if (!target || permissionActionLoading) return
   setPermissionActionLoading(permission.id)
@@ -207,36 +240,35 @@ export type ToggleExpansionContext = {
 
 export function runToggleExpansion(ctx: ToggleExpansionContext, scope?: 'selected' | 'parent') {
   const {
-    readCursorIndex, visibleTranscriptCards, groupedToolView, resolvedExpandedKeys,
-    agentToolCursorByGroupKey, transcriptView, isChatLikeView, expandedCardKeys, collapsedCardKeys,
-    setAgentToolCursorByGroupKey, setCollapsedCardKeys, setExpandedCardKeys,
+    readCursorIndex,
+    visibleTranscriptCards,
+    groupedToolView,
+    resolvedExpandedKeys,
+    agentToolCursorByGroupKey,
+    transcriptView,
+    isChatLikeView,
+    expandedCardKeys,
+    collapsedCardKeys,
+    setAgentToolCursorByGroupKey,
+    setCollapsedCardKeys,
+    setExpandedCardKeys,
   } = ctx
   if (scope === undefined) scope = 'selected'
   const cursorIndex = readCursorIndex()
   const card = cursorIndex >= 0 ? visibleTranscriptCards[cursorIndex] : null
   if (!card) return
-  const agentToolCards = groupedToolView && resolvedExpandedKeys.has(card.key)
-    ? agentToolCardsFor(card)
-    : []
+  const agentToolCards = groupedToolView && resolvedExpandedKeys.has(card.key) ? agentToolCardsFor(card) : []
   const agentToolKey = agentToolCursorByGroupKey[card.key] ?? null
-  const selectedAgentTool = scope === 'selected' && agentToolKey
-    ? agentToolCards.find((toolCard) => toolCard.key === agentToolKey) ?? null
-    : null
+  const selectedAgentTool = scope === 'selected' && agentToolKey ? (agentToolCards.find((toolCard) => toolCard.key === agentToolKey) ?? null) : null
   const targetCard = selectedAgentTool ?? card
   const isAgentToolTarget = selectedAgentTool !== null
   const shouldAutoFold = !isAgentToolTarget && cardFoldsByDefault(targetCard, transcriptView, isChatLikeView)
-  const isExpanded = isAgentToolTarget
-    ? agentToolCardIsExpanded(targetCard, expandedCardKeys, collapsedCardKeys)
-    : resolvedExpandedKeys.has(targetCard.key)
+  const isExpanded = isAgentToolTarget ? agentToolCardIsExpanded(targetCard, expandedCardKeys, collapsedCardKeys) : resolvedExpandedKeys.has(targetCard.key)
 
   if (!isAgentToolTarget && !isExpanded && card.key.startsWith('agents-tools:')) {
     const firstTool = agentToolCardsFor(card)[0]
     if (firstTool) {
-      setAgentToolCursorByGroupKey((current) => (
-        current[card.key] === firstTool.key
-          ? current
-          : { ...current, [card.key]: firstTool.key }
-      ))
+      setAgentToolCursorByGroupKey((current) => (current[card.key] === firstTool.key ? current : { ...current, [card.key]: firstTool.key }))
     }
   }
 
@@ -286,8 +318,16 @@ export type CommitRenameContext = {
 
 export async function runCommitRename(ctx: CommitRenameContext) {
   const {
-    renameSessionKey, selectedSession, renameDraft, setRenameSessionKey, setRenameDraft,
-    setSessions, setOpenTabSessions, setSessionDetail, sessionDetailCacheRef, refreshSessions,
+    renameSessionKey,
+    selectedSession,
+    renameDraft,
+    setRenameSessionKey,
+    setRenameDraft,
+    setSessions,
+    setOpenTabSessions,
+    setSessionDetail,
+    sessionDetailCacheRef,
+    refreshSessions,
     provider,
   } = ctx
   if (!renameSessionKey || !selectedSession) return
@@ -295,17 +335,11 @@ export async function runCommitRename(ctx: CommitRenameContext) {
   setRenameSessionKey(null)
   setRenameDraft('')
   if (!trimmed) return
-  setSessions((prev) => prev.map((session) => (
-    sessionKey(session) === renameSessionKey
-      ? { ...session, customTitle: trimmed, summary: trimmed }
-      : session
-  )))
-  setOpenTabSessions((prev) => prev.map((session) => (
-    sessionKey(session) === renameSessionKey
-      ? { ...session, customTitle: trimmed, summary: trimmed }
-      : session
-  )))
-  setSessionDetail((prev) => (
+  setSessions((prev) => prev.map((session) => (sessionKey(session) === renameSessionKey ? { ...session, customTitle: trimmed, summary: trimmed } : session)))
+  setOpenTabSessions((prev) =>
+    prev.map((session) => (sessionKey(session) === renameSessionKey ? { ...session, customTitle: trimmed, summary: trimmed } : session)),
+  )
+  setSessionDetail((prev) =>
     prev && selectedSession && sessionKey(selectedSession) === renameSessionKey && prev.info
       ? {
           ...prev,
@@ -315,8 +349,8 @@ export async function runCommitRename(ctx: CommitRenameContext) {
             summary: trimmed,
           },
         }
-      : prev
-  ))
+      : prev,
+  )
   const cachedDetail = sessionDetailCacheRef.current.get(renameSessionKey)
   if (cachedDetail?.info) {
     touchMapEntry(sessionDetailCacheRef.current, renameSessionKey, {
@@ -354,16 +388,29 @@ export type ConfirmExitContext = {
 
 export function runConfirmExit(ctx: ConfirmExitContext) {
   const {
-    exitInProgressRef, setExitCleanupInProgress, setQueuedComposerSends, queuedComposerSendsRef,
-    workspaceContext, activeComposerSendCleanupRef, composerAbortRef,
-    activeComposerTurnRequestIdRef, composerTargetSessionRef, runningSessionsRef, composerSessions,
-    persistTheme, renderer,
+    exitInProgressRef,
+    setExitCleanupInProgress,
+    setQueuedComposerSends,
+    queuedComposerSendsRef,
+    workspaceContext,
+    activeComposerSendCleanupRef,
+    composerAbortRef,
+    activeComposerTurnRequestIdRef,
+    composerTargetSessionRef,
+    runningSessionsRef,
+    composerSessions,
+    persistTheme,
+    renderer,
   } = ctx
   if (exitInProgressRef.current) return
   exitInProgressRef.current = true
   setExitCleanupInProgress(true)
   setQueuedComposerSends(queuedComposerSendsRef.current)
-  try { workspaceContext.controller.flush() } catch { /* exit reports existing errors */ }
+  try {
+    workspaceContext.controller.flush()
+  } catch {
+    /* exit reports existing errors */
+  }
 
   const cleanupPromise = activeComposerSendCleanupRef.current
   const controller = composerAbortRef.current
@@ -378,12 +425,14 @@ export function runConfirmExit(ctx: ConfirmExitContext) {
     // detach, and interrupting them here would stop work in every other
     // client's view of it. Only the local stream above is dropped.
     if (!ATTACHED_DAEMON_HOST && activeTurnTarget && activeTurnRequestId) {
-      cleanupTasks.push(interruptTuiSessionTurn({
-        sessionId: activeTurnTarget.sessionId,
-        provider: activeTurnTarget.provider,
-        providerInstanceId: activeTurnTarget.providerInstanceId,
-        turnRequestId: activeTurnRequestId,
-      }).catch(() => undefined))
+      cleanupTasks.push(
+        interruptTuiSessionTurn({
+          sessionId: activeTurnTarget.sessionId,
+          provider: activeTurnTarget.provider,
+          providerInstanceId: activeTurnTarget.providerInstanceId,
+          turnRequestId: activeTurnRequestId,
+        }).catch(() => undefined),
+      )
     }
     if (!ATTACHED_DAEMON_HOST && runningRefs.length > 0) {
       cleanupTasks.push(Promise.allSettled(runningRefs.map((running) => interruptTuiSessionTurn(running))))
@@ -393,10 +442,7 @@ export function runConfirmExit(ctx: ConfirmExitContext) {
       if (cleanup) cleanupTasks.push(cleanup.catch(() => undefined))
     }
     if (cleanupTasks.length > 0) {
-      await Promise.race([
-        Promise.all(cleanupTasks).then(() => undefined),
-        new Promise<void>((resolve) => setTimeout(resolve, EXIT_CLEANUP_TIMEOUT_MS)),
-      ])
+      await Promise.race([Promise.all(cleanupTasks).then(() => undefined), new Promise<void>((resolve) => setTimeout(resolve, EXIT_CLEANUP_TIMEOUT_MS))])
     }
     persistTheme()
     renderer.destroy()
@@ -420,22 +466,32 @@ export type RewindConversationToPromptContext = {
 
 export async function runRewindConversationToPrompt(ctx: RewindConversationToPromptContext, chosen: RewindCandidate) {
   const {
-    composerTargetSession, sessionDetail, composerTextareaRef, setComposerDraft, setComposerActive,
-    sessionDetailMtimeRef, loader, refreshSelectedSessionDetail, showNotice, startFreshSession,
-    writeWorkspaceDraft, openCreatedSession,
+    composerTargetSession,
+    sessionDetail,
+    composerTextareaRef,
+    setComposerDraft,
+    setComposerActive,
+    sessionDetailMtimeRef,
+    loader,
+    refreshSelectedSessionDetail,
+    showNotice,
+    startFreshSession,
+    writeWorkspaceDraft,
+    openCreatedSession,
   } = ctx
   const target = composerTargetSession
   const raw = sessionDetail?.rawMessages ?? []
   if (!target) return false
-  const restorePrompt = () => setTimeout(() => {
-    composerTextareaRef.current?.setText(chosen.text)
-    setComposerDraft(chosen.text)
-    setComposerActive(true)
-  }, 0)
+  const restorePrompt = () =>
+    setTimeout(() => {
+      composerTextareaRef.current?.setText(chosen.text)
+      setComposerDraft(chosen.text)
+      setComposerActive(true)
+    }, 0)
   try {
     if (target.provider === 'codex' || target.provider === 'opencode') {
       const turnId = raw.find((message) => message.uuid === chosen.uuid)?.turnId
-      if (target.provider === 'codex' && !turnId) throw new Error('Could not find that prompt\'s turn')
+      if (target.provider === 'codex' && !turnId) throw new Error("Could not find that prompt's turn")
       const body = target.provider === 'codex' ? { beforeTurnId: turnId } : { userMessageId: chosen.uuid }
       await rewindTuiSession(target, body)
       // The cached detail predates the revert and the sidebar's lastModified
@@ -489,10 +545,7 @@ export type HandoffToProviderContext = {
 }
 
 export async function runHandoffToProvider(ctx: HandoffToProviderContext, target: Session, providerName: string) {
-  const {
-    showNotice, newSessionBusy, sessionDetail, setNewSessionBusy, writeWorkspaceDraft,
-    openCreatedSession,
-  } = ctx
+  const { showNotice, newSessionBusy, sessionDetail, setNewSessionBusy, writeWorkspaceDraft, openCreatedSession } = ctx
   const nextProvider = providerName.trim().toLowerCase()
   if (!isAgentProvider(nextProvider)) {
     showNotice('info', 'Usage: /handoff <claude|codex|opencode|copilot|pi>', 5000)
@@ -548,16 +601,22 @@ export type ToggleBookmarkForCursorContext = {
 }
 
 export async function runToggleBookmarkForCursor(ctx: ToggleBookmarkForCursorContext) {
-  const {
-    selectedSessionTarget, showNotice, readCursorIndex, visibleTranscriptCards, bookmarkKeysCell,
-    setBookmarkKeys, readerTitle,
-  } = ctx
+  const { selectedSessionTarget, showNotice, readCursorIndex, visibleTranscriptCards, bookmarkKeysCell, setBookmarkKeys, readerTitle } = ctx
   const target = selectedSessionTarget
-  if (!target) { showNotice('error', 'No session selected'); return }
+  if (!target) {
+    showNotice('error', 'No session selected')
+    return
+  }
   const cursorIndex = readCursorIndex()
   const card = cursorIndex >= 0 ? visibleTranscriptCards[cursorIndex] : null
-  if (!card) { showNotice('error', 'No message selected'); return }
-  if (card.key.startsWith('live-')) { showNotice('error', 'Cannot bookmark a streaming message'); return }
+  if (!card) {
+    showNotice('error', 'No message selected')
+    return
+  }
+  if (card.key.startsWith('live-')) {
+    showNotice('error', 'Cannot bookmark a streaming message')
+    return
+  }
   const uuid = card.key
   const next = !bookmarkKeysCell.get().has(uuid)
   setBookmarkKeys((prev) => {
@@ -576,12 +635,7 @@ export async function runToggleBookmarkForCursor(ctx: ToggleBookmarkForCursorCon
           messageTimestamp: card.timestamp,
         }
       : undefined
-    const ids = await toggleTuiSessionBookmark(
-      { sessionId: target.sessionId, provider: target.provider } as Session,
-      uuid,
-      next,
-      meta,
-    )
+    const ids = await toggleTuiSessionBookmark({ sessionId: target.sessionId, provider: target.provider } as Session, uuid, next, meta)
     setBookmarkKeys(new Set(ids))
     showNotice('info', next ? 'Bookmarked message' : 'Removed bookmark')
   } catch (err) {
@@ -596,7 +650,7 @@ export async function runToggleBookmarkForCursor(ctx: ToggleBookmarkForCursorCon
 }
 
 export type CopySelectedMessageContext = {
-  terminalSelectionRef: React.RefObject<{ text: string; capturedAt: number; } | null>
+  terminalSelectionRef: React.RefObject<{ text: string; capturedAt: number } | null>
   renderer: CliRenderer
   showNotice: (tone: NoticeTone, text: string, durationMs?: number) => void
   readCursorIndex: () => number
@@ -604,15 +658,9 @@ export type CopySelectedMessageContext = {
 }
 
 export async function runCopySelectedMessage(ctx: CopySelectedMessageContext, cardOverride?: TuiTranscriptCard) {
-  const {
-    terminalSelectionRef, renderer, showNotice, readCursorIndex, visibleTranscriptCards,
-  } = ctx
+  const { terminalSelectionRef, renderer, showNotice, readCursorIndex, visibleTranscriptCards } = ctx
   const terminalSelection = terminalSelectionRef.current
-  if (
-    terminalSelection
-    && Date.now() - terminalSelection.capturedAt <= TERMINAL_SELECTION_COPY_WINDOW_MS
-    && terminalSelection.text.trim()
-  ) {
+  if (terminalSelection && Date.now() - terminalSelection.capturedAt <= TERMINAL_SELECTION_COPY_WINDOW_MS && terminalSelection.text.trim()) {
     try {
       await writeClipboard(terminalSelection.text, renderer)
       terminalSelectionRef.current = null
@@ -662,10 +710,21 @@ export type SubmitWorktreeTaskContext = {
 
 export async function runSubmitWorktreeTask(ctx: SubmitWorktreeTaskContext) {
   const {
-    worktreeDraft, worktreeSubmitInFlightRef, selectedSession, sessionDetail, setWorktreeBusy,
-    provider, setOpenTabSessions, setSelectedSessionKey, setComposerPaneTargetKey,
-    setComposerPreferredTargetKey, prepareCreatedSessionForComposer, setWorktreeModalOpen,
-    setWorktreeDraft, setComposerActive, showNotice,
+    worktreeDraft,
+    worktreeSubmitInFlightRef,
+    selectedSession,
+    sessionDetail,
+    setWorktreeBusy,
+    provider,
+    setOpenTabSessions,
+    setSelectedSessionKey,
+    setComposerPaneTargetKey,
+    setComposerPreferredTargetKey,
+    prepareCreatedSessionForComposer,
+    setWorktreeModalOpen,
+    setWorktreeDraft,
+    setComposerActive,
+    showNotice,
   } = ctx
   const name = worktreeDraft.trim()
   // Ref-guarded: Enter can arrive via both the input's onSubmit and the
@@ -687,7 +746,7 @@ export async function runSubmitWorktreeTask(ctx: SubmitWorktreeTaskContext) {
       summary: name,
       isPending: result.isPending,
     }
-    setOpenTabSessions((prev) => prev.some((s) => sessionKey(s) === sessionKey(draft)) ? prev : [...prev, draft])
+    setOpenTabSessions((prev) => (prev.some((s) => sessionKey(s) === sessionKey(draft)) ? prev : [...prev, draft]))
     setSelectedSessionKey(sessionKey(draft))
     setComposerPaneTargetKey(sessionKey(draft))
     setComposerPreferredTargetKey(sessionKey(draft))
@@ -716,8 +775,8 @@ export type SelectSidebarSessionContext = {
   focusedWindowItem: WindowItem | null
   windowItemKey: (item: WindowItem) => string
   orderedWindowKeys: string[]
-  floatingWindow: { key: string; rect: FloatingRect; slot: number; } | null
-  setFloatingWindow: React.Dispatch<React.SetStateAction<{ key: string; rect: FloatingRect; slot: number; } | null>>
+  floatingWindow: { key: string; rect: FloatingRect; slot: number } | null
+  setFloatingWindow: React.Dispatch<React.SetStateAction<{ key: string; rect: FloatingRect; slot: number } | null>>
   commitWindowKeys: (keys: string[], tree?: WindowSplitTree) => void
   setWindowSplitTree: React.Dispatch<React.SetStateAction<WindowSplitTree | null>>
   reconciledSplitTree: WindowSplitTree | null
@@ -734,32 +793,58 @@ export type SelectSidebarSessionContext = {
 
 export function runSelectSidebarSession(ctx: SelectSidebarSessionContext, session: Session) {
   const {
-    setSidebarSubagentCursor, windowItems, focusSplitPane, floatingItem, splitFocusIndex,
-    checkpointWindowLayout, setWorkspaceLaunched, setOpenTabSessions, focusedWindowItem,
-    windowItemKey, orderedWindowKeys, floatingWindow, setFloatingWindow, commitWindowKeys,
-    setWindowSplitTree, reconciledSplitTree, setWindowStacks, liveWindowStacks,
-    setComposerPaneTargetKey, setOverviewPendingTarget, setFocusedPane, setActivePopoverTab,
-    setWorkspaceHasSession, setSelectedSessionKey, setError,
+    setSidebarSubagentCursor,
+    windowItems,
+    focusSplitPane,
+    floatingItem,
+    splitFocusIndex,
+    checkpointWindowLayout,
+    setWorkspaceLaunched,
+    setOpenTabSessions,
+    focusedWindowItem,
+    windowItemKey,
+    orderedWindowKeys,
+    floatingWindow,
+    setFloatingWindow,
+    commitWindowKeys,
+    setWindowSplitTree,
+    reconciledSplitTree,
+    setWindowStacks,
+    liveWindowStacks,
+    setComposerPaneTargetKey,
+    setOverviewPendingTarget,
+    setFocusedPane,
+    setActivePopoverTab,
+    setWorkspaceHasSession,
+    setSelectedSessionKey,
+    setError,
   } = ctx
   setSidebarSubagentCursor(null)
-  const existing = windowItems.findIndex(item => item.kind === 'session' && sessionKey(item.session) === sessionKey(session))
-  if (existing >= 0) { focusSplitPane(existing); return }
-  if (floatingItem?.kind === 'session' && sessionKey(floatingItem.session) === sessionKey(session)) { focusSplitPane(FLOATING_PANE_INDEX); return }
+  const existing = windowItems.findIndex((item) => item.kind === 'session' && sessionKey(item.session) === sessionKey(session))
+  if (existing >= 0) {
+    focusSplitPane(existing)
+    return
+  }
+  if (floatingItem?.kind === 'session' && sessionKey(floatingItem.session) === sessionKey(session)) {
+    focusSplitPane(FLOATING_PANE_INDEX)
+    return
+  }
   const key = sessionKey(session)
   // A focused window takes the selection; otherwise selecting it is enough,
   // and the selected session is put in a window.
   if (splitFocusIndex !== null) {
     checkpointWindowLayout()
     setWorkspaceLaunched(true)
-    setOpenTabSessions(current => current.some(tab => sessionKey(tab) === key) ? current : [...current, session])
+    setOpenTabSessions((current) => (current.some((tab) => sessionKey(tab) === key) ? current : [...current, session]))
     const old = focusedWindowItem?.kind === 'session' ? windowItemKey(focusedWindowItem) : null
-    const nextKeys = old && splitFocusIndex !== FLOATING_PANE_INDEX ? orderedWindowKeys.map(entry => entry === old ? key : entry) : [...orderedWindowKeys, key]
+    const nextKeys =
+      old && splitFocusIndex !== FLOATING_PANE_INDEX ? orderedWindowKeys.map((entry) => (entry === old ? key : entry)) : [...orderedWindowKeys, key]
     if (old && splitFocusIndex === FLOATING_PANE_INDEX && floatingWindow) setFloatingWindow({ ...floatingWindow, key })
     else {
       commitWindowKeys(nextKeys)
       setWindowSplitTree(reconciledSplitTree ? reconcileWindowSplitTree(reconciledSplitTree, nextKeys, false) : arrangePaneTree(nextKeys, false, 'columns'))
     }
-    if (old) setWindowStacks(liveWindowStacks.map(stack => stack.map(entry => entry === old ? key : entry)))
+    if (old) setWindowStacks(liveWindowStacks.map((stack) => stack.map((entry) => (entry === old ? key : entry))))
     setComposerPaneTargetKey(key)
     setOverviewPendingTarget(key)
     setFocusedPane('messages')
@@ -767,7 +852,8 @@ export function runSelectSidebarSession(ctx: SelectSidebarSessionContext, sessio
   }
   setActivePopoverTab(null)
   setComposerPaneTargetKey(key)
-  setWorkspaceHasSession(true); setWorkspaceLaunched(true)
+  setWorkspaceHasSession(true)
+  setWorkspaceLaunched(true)
   setSelectedSessionKey(key)
   setError(null)
   setFocusedPane('sessions')
@@ -787,8 +873,15 @@ export type ReplySelectedMessageContext = {
 
 export function runReplySelectedMessage(ctx: ReplySelectedMessageContext, cardOverride?: TuiTranscriptCard) {
   const {
-    readCursorIndex, visibleTranscriptCards, showNotice, composerTextareaRef, composerDraft,
-    applyComposerSnapshot, composerMentionAttachments, composerPromptParts, setComposerActive,
+    readCursorIndex,
+    visibleTranscriptCards,
+    showNotice,
+    composerTextareaRef,
+    composerDraft,
+    applyComposerSnapshot,
+    composerMentionAttachments,
+    composerPromptParts,
+    setComposerActive,
   } = ctx
   const cursorIndex = readCursorIndex()
   const card = cardOverride ?? (cursorIndex >= 0 ? visibleTranscriptCards[cursorIndex] : null)
@@ -829,10 +922,7 @@ export type MoveAgentToolCursorContext = {
 }
 
 export function runMoveAgentToolCursor(ctx: MoveAgentToolCursorContext, delta: -1 | 1) {
-  const {
-    groupedToolView, readCursorIndex, visibleTranscriptCards, resolvedExpandedKeys,
-    agentToolCursorByGroupKey, setAgentToolCursorByGroupKey,
-  } = ctx
+  const { groupedToolView, readCursorIndex, visibleTranscriptCards, resolvedExpandedKeys, agentToolCursorByGroupKey, setAgentToolCursorByGroupKey } = ctx
   if (!groupedToolView) return false
   const cursorIndex = readCursorIndex()
   const groupCard = cursorIndex >= 0 ? visibleTranscriptCards[cursorIndex] : null
@@ -840,38 +930,38 @@ export function runMoveAgentToolCursor(ctx: MoveAgentToolCursorContext, delta: -
   const toolCards = agentToolCardsFor(groupCard)
   if (toolCards.length === 0) return false
   const currentKey = agentToolCursorByGroupKey[groupCard.key] ?? null
-  const currentIndex = currentKey
-    ? toolCards.findIndex((toolCard) => toolCard.key === currentKey)
-    : -1
+  const currentIndex = currentKey ? toolCards.findIndex((toolCard) => toolCard.key === currentKey) : -1
   if (currentIndex === -1) {
     if (delta < 0) return false
     const first = toolCards[0]
     if (!first) return false
-    setAgentToolCursorByGroupKey((current) => current[groupCard.key] === first.key ? current : { ...current, [groupCard.key]: first.key })
+    setAgentToolCursorByGroupKey((current) => (current[groupCard.key] === first.key ? current : { ...current, [groupCard.key]: first.key }))
     return true
   }
   const nextIndex = currentIndex + delta
   if (nextIndex < 0 || nextIndex >= toolCards.length) return false
   const next = toolCards[nextIndex]
   if (!next) return false
-  setAgentToolCursorByGroupKey((current) => current[groupCard.key] === next.key ? current : { ...current, [groupCard.key]: next.key })
+  setAgentToolCursorByGroupKey((current) => (current[groupCard.key] === next.key ? current : { ...current, [groupCard.key]: next.key }))
   return true
 }
 
 export type ToggleVoiceContext = {
-  voiceJob: React.RefObject<{ controller: AbortController; stop?: () => void; } | null>
+  voiceJob: React.RefObject<{ controller: AbortController; stop?: () => void } | null>
   setVoiceStatus: React.Dispatch<React.SetStateAction<string>>
   setComposerActive: React.Dispatch<React.SetStateAction<boolean>>
   insertComposerTextAtCursor: (textToInsert: string) => void
 }
 
 export function runToggleVoice(ctx: ToggleVoiceContext) {
-  const {
-    voiceJob, setVoiceStatus, setComposerActive, insertComposerTextAtCursor,
-  } = ctx
+  const { voiceJob, setVoiceStatus, setComposerActive, insertComposerTextAtCursor } = ctx
   if (voiceJob.current) {
     if (voiceJob.current.stop) voiceJob.current.stop()
-    else { voiceJob.current.controller.abort(); voiceJob.current = null; setVoiceStatus('Voice input cancelled') }
+    else {
+      voiceJob.current.controller.abort()
+      voiceJob.current = null
+      setVoiceStatus('Voice input cancelled')
+    }
     return
   }
   const job: { controller: AbortController; stop?: () => void } = { controller: new AbortController() }
@@ -879,18 +969,25 @@ export function runToggleVoice(ctx: ToggleVoiceContext) {
   setComposerActive(true)
   setVoiceStatus('Opening microphone…')
   void recordVoice(job.controller.signal, (stop) => {
-    job.stop = () => { stop(); job.stop = undefined; setVoiceStatus('Transcribing locally…') }
-    setVoiceStatus('Listening… Ctrl+Shift+V to stop')
-  }).then(text => {
-    if (!job.controller.signal.aborted) insertComposerTextAtCursor(`${text} `)
-  }).catch(error => {
-    if (!job.controller.signal.aborted) setVoiceStatus(error instanceof Error ? error.message : 'Voice input failed')
-  }).finally(() => {
-    if (voiceJob.current === job) {
-      voiceJob.current = null
-      setVoiceStatus(current => /^(Opening|Listening|Transcribing)/.test(current) ? '' : current)
+    job.stop = () => {
+      stop()
+      job.stop = undefined
+      setVoiceStatus('Transcribing locally…')
     }
+    setVoiceStatus('Listening… Ctrl+Shift+V to stop')
   })
+    .then((text) => {
+      if (!job.controller.signal.aborted) insertComposerTextAtCursor(`${text} `)
+    })
+    .catch((error) => {
+      if (!job.controller.signal.aborted) setVoiceStatus(error instanceof Error ? error.message : 'Voice input failed')
+    })
+    .finally(() => {
+      if (voiceJob.current === job) {
+        voiceJob.current = null
+        setVoiceStatus((current) => (/^(Opening|Listening|Transcribing)/.test(current) ? '' : current))
+      }
+    })
 }
 
 export type RespondToAttentionItemContext = {
@@ -902,18 +999,17 @@ export type RespondToAttentionItemContext = {
 }
 
 export async function runRespondToAttentionItem(ctx: RespondToAttentionItemContext, item: AttentionItem, response: PermissionResponse) {
-  const {
-    attentionRespondingId, setAttentionRespondingId, setPendingPermissions, setBackgroundPrompts,
-    showNotice,
-  } = ctx
+  const { attentionRespondingId, setAttentionRespondingId, setPendingPermissions, setBackgroundPrompts, showNotice } = ctx
   const permission = item.permission
   if (!permission || attentionRespondingId) return
   setAttentionRespondingId(permission.id)
   try {
-    await runTuiSessionAction(
-      { sessionId: item.sessionId, provider: item.provider } as Session,
-      { action: 'respondPermission', permissionId: permission.id, response, provider: item.provider },
-    )
+    await runTuiSessionAction({ sessionId: item.sessionId, provider: item.provider } as Session, {
+      action: 'respondPermission',
+      permissionId: permission.id,
+      response,
+      provider: item.provider,
+    })
     setPendingPermissions((prev) => keepFiltered(prev, (p) => p.id !== permission.id))
     setBackgroundPrompts((prev) => keepFiltered(prev, (p) => p.id !== permission.id))
   } catch (err) {

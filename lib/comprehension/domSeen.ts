@@ -41,9 +41,7 @@ export function visibleAddedTexts(root: Element): Set<string> {
 /** The files' added lines that are among `texts`. */
 export function seenGroupsFor(additions: readonly SeenGroup[], texts: ReadonlySet<string>): SeenGroup[] {
   if (texts.size === 0) return []
-  return additions
-    .map(({ file, lines }) => ({ file, lines: lines.filter(line => texts.has(line)) }))
-    .filter(group => group.lines.length > 0)
+  return additions.map(({ file, lines }) => ({ file, lines: lines.filter((line) => texts.has(line)) })).filter((group) => group.lines.length > 0)
 }
 
 /**
@@ -52,8 +50,14 @@ export function seenGroupsFor(additions: readonly SeenGroup[], texts: ReadonlySe
  * unified diff shown, naming files from the top of the checkout holding `repoCwd`
  * (`fallbackFile` for lines under no `+++` header, such as a lone hunk).
  */
-export function useDomDiffSeen(rootRef: RefObject<Element | null>, patch: string | null | undefined, repoCwd: string | null | undefined, active: boolean, fallbackFile?: string | null): void {
-  const additions = useMemo(() => patch ? addedLinesOfRows(rowsOfUnifiedDiff(patch.split('\n')), fallbackFile) : [], [fallbackFile, patch])
+export function useDomDiffSeen(
+  rootRef: RefObject<Element | null>,
+  patch: string | null | undefined,
+  repoCwd: string | null | undefined,
+  active: boolean,
+  fallbackFile?: string | null,
+): void {
+  const additions = useMemo(() => (patch ? addedLinesOfRows(rowsOfUnifiedDiff(patch.split('\n')), fallbackFile) : []), [fallbackFile, patch])
   useEffect(() => {
     if (!active || !repoCwd || additions.length === 0 || typeof window === 'undefined') return undefined
     let last = ''
@@ -61,10 +65,17 @@ export function useDomDiffSeen(rootRef: RefObject<Element | null>, patch: string
     const recorded = new Set<string>()
     const sample = () => {
       const root = rootRef.current
-      if (!root || document.visibilityState !== 'visible' || !codeSeenRecording()) { last = ''; return }
+      if (!root || document.visibilityState !== 'visible' || !codeSeenRecording()) {
+        last = ''
+        return
+      }
       const groups = seenGroupsFor(additions, visibleAddedTexts(root))
       const key = JSON.stringify(groups)
-      if (key !== last) { last = key; since = Date.now(); return }
+      if (key !== last) {
+        last = key
+        since = Date.now()
+        return
+      }
       if (!groups.length || recorded.has(key) || Date.now() - since < CODE_SEEN_DWELL_MS) return
       recorded.add(key)
       for (const { file, lines } of groups) noteCodeSeen(file, lines, repoCwd)

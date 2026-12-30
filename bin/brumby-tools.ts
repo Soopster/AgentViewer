@@ -70,14 +70,28 @@ const all = process.argv.slice(2)
 const split = all.indexOf('--')
 const args = split < 0 ? all : all.slice(0, split)
 const captured = split < 0 ? [] : all.slice(split + 1)
-const flag = (name: string) => { const at = args.indexOf(`--${name}`); return at >= 0 ? args[at + 1] : undefined }
+const flag = (name: string) => {
+  const at = args.indexOf(`--${name}`)
+  return at >= 0 ? args[at + 1] : undefined
+}
 const has = (name: string) => args.includes(`--${name}`)
-const positional = args.filter((arg, at) => !arg.startsWith('--') && !(at > 0 && args[at - 1].startsWith('--') && !['--yes', '--json', '--records', '--transcripts', '--reveal', '--check', '--force', '--print', '--no-mcp', '--json'].includes(args[at - 1])))
+const positional = args.filter(
+  (arg, at) =>
+    !arg.startsWith('--') &&
+    !(
+      at > 0 &&
+      args[at - 1].startsWith('--') &&
+      !['--yes', '--json', '--records', '--transcripts', '--reveal', '--check', '--force', '--print', '--no-mcp', '--json'].includes(args[at - 1])
+    ),
+)
 const [command, verb, ...rest] = positional
 const print = (value: unknown) => console.log(JSON.stringify(value))
 
 async function main() {
-  if (has('help') || !command) { console.log(HELP); return }
+  if (has('help') || !command) {
+    console.log(HELP)
+    return
+  }
   if (command === 'import') {
     if (!verb) throw new Error('Give the export file.')
     const counts = await importChats(verb)
@@ -89,10 +103,17 @@ async function main() {
       const project = flag('project')
       const list = frictionPatterns(project ? records.filter((record) => record.cwd?.startsWith(project)) : records).slice(0, 50)
       if (has('json')) print(list.map(({ hits: _hits, ...pattern }) => pattern))
-      else for (const pattern of list) console.log(`${pattern.id}  ×${String(pattern.count).padEnd(4)} ${pattern.kind.padEnd(14)} ${pattern.text.replace(/\s+/g, ' ').slice(0, 90)}`)
+      else
+        for (const pattern of list)
+          console.log(`${pattern.id}  ×${String(pattern.count).padEnd(4)} ${pattern.kind.padEnd(14)} ${pattern.text.replace(/\s+/g, ' ').slice(0, 90)}`)
     } else if (verb === 'append') {
       const at = flag('at')
-      const entry = await appendDiagnostic({ source: flag('source') ?? '', message: flag('message') ?? '', at: at ? Date.parse(at) : undefined, id: flag('id') })
+      const entry = await appendDiagnostic({
+        source: flag('source') ?? '',
+        message: flag('message') ?? '',
+        at: at ? Date.parse(at) : undefined,
+        id: flag('id'),
+      })
       print({ id: entry.id, at: new Date(entry.at).toISOString() })
     } else if (['file', 'link', 'unlink'].includes(verb)) {
       if (verb === 'file' && !has('yes')) throw new Error('This creates a GitHub issue. Add --yes.')
@@ -124,7 +145,13 @@ async function main() {
         if (!rest[1] || !knownPriceForModel(rest[1])) throw new Error('Name a model the built-in list prices.')
         pricing[model] = { priceAs: rest[1] }
       } else if (verb === 'set') {
-        const rate = (name: string) => { const value = flag(name); if (value === undefined) return undefined; const n = Number(value); if (!Number.isFinite(n) || n < 0) throw new Error(`--${name} takes a price in dollars per million tokens.`); return n }
+        const rate = (name: string) => {
+          const value = flag(name)
+          if (value === undefined) return undefined
+          const n = Number(value)
+          if (!Number.isFinite(n) || n < 0) throw new Error(`--${name} takes a price in dollars per million tokens.`)
+          return n
+        }
         pricing[model] = { input: rate('input') ?? 0, output: rate('output') ?? 0, cacheRead: rate('cache-read'), cacheWrite: rate('cache-write') }
       } else throw new Error(HELP)
       await mkdir(path.dirname(pricingFile()), { recursive: true })
@@ -136,19 +163,31 @@ async function main() {
     else if (verb === 'setup') {
       const agent = flag('agent')
       if (agent && !(SETUP_AGENTS as readonly string[]).includes(agent)) throw new Error('--agent takes claude or codex.')
-      for (const line of await setupAgents({ agents: agent ? [agent as SetupAgent] : undefined, check: has('check'), force: has('force'), print: has('print'), mcp: !has('no-mcp') })) console.log(line)
+      for (const line of await setupAgents({
+        agents: agent ? [agent as SetupAgent] : undefined,
+        check: has('check'),
+        force: has('force'),
+        print: has('print'),
+        mcp: !has('no-mcp'),
+      }))
+        console.log(line)
     } else throw new Error(HELP)
   } else if (command === 'semantic') {
     if (verb === 'configure') console.log(await configureEmbeddings(rest.join(' ')))
     else if (verb === 'build') {
       await scanArchive()
-      const done = await buildIndex((progress) => { if (process.stderr.isTTY) process.stderr.write(`\r${progress.done}/${progress.total}`) })
+      const done = await buildIndex((progress) => {
+        if (process.stderr.isTTY) process.stderr.write(`\r${progress.done}/${progress.total}`)
+      })
       console.log(`\nIndexed ${done.total - done.failed} sessions${done.failed ? `, ${done.failed} could not be read` : ''}`)
     } else if (verb === 'search' && rest.length) {
       const mode = flag('mode') as SearchMode | undefined
       if (mode && !['words', 'meaning', 'hybrid'].includes(mode)) throw new Error('--mode takes words, meaning or hybrid.')
       const extra = [flag('project') ? `project:${flag('project')}` : '', flag('since') ? `since:${flag('since')}` : ''].filter(Boolean)
-      const hits = (await searchSessions([...rest, ...extra].join(' '), { mode, sort: flag('sort') === 'recency' ? 'recency' : undefined })).slice(0, Number(flag('limit') || 10))
+      const hits = (await searchSessions([...rest, ...extra].join(' '), { mode, sort: flag('sort') === 'recency' ? 'recency' : undefined })).slice(
+        0,
+        Number(flag('limit') || 10),
+      )
       const records = (await readArchive()).records
       // --context N: the N messages either side of each hit, secrets redacted.
       const around = Math.max(0, Math.min(20, Number(flag('context') || 0)))
@@ -157,24 +196,30 @@ async function main() {
         if (!around || !record || !hit.uuid) return []
         const messages = await listViewSessionMessages(record.sessionId, { offset: 0, limit: 5000 }, record.provider, record.providerInstanceId).catch(() => [])
         const at = messages.findIndex((message) => message.uuid === hit.uuid)
-        return at < 0 ? [] : messages.slice(Math.max(0, at - around), at + around + 1).flatMap((message) => {
-          const text = redactText(textOfMessage(message)).text.replace(/\s+/g, ' ').slice(0, 300)
-          return text ? [{ uuid: message.uuid, role: message.type, text, hit: message.uuid === hit.uuid }] : []
-        })
+        return at < 0
+          ? []
+          : messages.slice(Math.max(0, at - around), at + around + 1).flatMap((message) => {
+              const text = redactText(textOfMessage(message)).text.replace(/\s+/g, ' ').slice(0, 300)
+              return text ? [{ uuid: message.uuid, role: message.type, text, hit: message.uuid === hit.uuid }] : []
+            })
       }
-      if (has('json')) print(await Promise.all(hits.map(async (hit) => ({ ...hit, title: records[hit.key]?.title, ...(around ? { context: await context(hit) } : {}) }))))
-      else for (const hit of hits) {
-        console.log(`${hit.score.toFixed(2)}  ${records[hit.key]?.title || hit.key}\n      ${hit.text.replace(/\s+/g, ' ').slice(0, 160)}`)
-        for (const line of await context(hit)) console.log(`      ${line.hit ? '▸' : ' '} ${line.role}: ${line.text.slice(0, 160)}`)
-      }
+      if (has('json'))
+        print(await Promise.all(hits.map(async (hit) => ({ ...hit, title: records[hit.key]?.title, ...(around ? { context: await context(hit) } : {}) }))))
+      else
+        for (const hit of hits) {
+          console.log(`${hit.score.toFixed(2)}  ${records[hit.key]?.title || hit.key}\n      ${hit.text.replace(/\s+/g, ' ').slice(0, 160)}`)
+          for (const line of await context(hit)) console.log(`      ${line.hit ? '▸' : ' '} ${line.role}: ${line.text.slice(0, 160)}`)
+        }
     } else throw new Error(HELP)
   } else if (command === 'trash') {
     const trash = await readTrash()
     if (!verb || verb === 'list') {
       if (has('json')) print(trash)
       else for (const [id, entry] of Object.entries(trash)) console.log(`${id}  ${entry.title}`)
-    } else if (verb === 'restore' && rest[0]) { await removeFromTrash([rest[0]]); console.log('Restored') }
-    else if (verb === 'empty') {
+    } else if (verb === 'restore' && rest[0]) {
+      await removeFromTrash([rest[0]])
+      console.log('Restored')
+    } else if (verb === 'empty') {
       if (!has('yes')) throw new Error(`This permanently deletes ${Object.keys(trash).length} sessions. Add --yes.`)
       const result = await deleteTrashed(Object.keys(trash))
       console.log(`Deleted ${result.deleted}`)
@@ -182,17 +227,28 @@ async function main() {
     } else throw new Error(HELP)
   } else if (command === 'prune') {
     const max = flag('max-messages')
-    const filter: PruneFilter = { agent: flag('agent'), project: flag('project'), before: flag('before'), firstMessage: flag('first-message'), maxMessages: max === undefined ? undefined : Number(max) }
+    const filter: PruneFilter = {
+      agent: flag('agent'),
+      project: flag('project'),
+      before: flag('before'),
+      firstMessage: flag('first-message'),
+      maxMessages: max === undefined ? undefined : Number(max),
+    }
     if (filter.maxMessages !== undefined && !Number.isFinite(filter.maxMessages)) throw new Error('--max-messages takes a number.')
     await scanArchive()
     const trash = await readTrash()
     const matches = pruneMatches(Object.values((await readArchive()).records), filter).filter((record) => !trash[record.key])
     for (const record of matches) console.log(`${record.provider}  ${record.sessionId}  ${record.title.slice(0, 70)}`)
     if (!has('yes')) console.log(`${matches.length} sessions match. Add --yes to move them to the trash.`)
-    else { await addToTrash(matches.map(trashedFrom)); console.log(`Moved ${matches.length} sessions to the trash.`) }
+    else {
+      await addToTrash(matches.map(trashedFrom))
+      console.log(`Moved ${matches.length} sessions to the trash.`)
+    }
   } else if (command === 'projects') {
-    if (verb === 'map' && rest.length > 1) { await mapProject(rest[0], rest.slice(1).join(' ')); console.log('Rule added') }
-    else if (verb === 'unmap' && rest[0]) console.log(await unmapProject(rest[0]) ? 'Rule removed' : 'No rule for that folder')
+    if (verb === 'map' && rest.length > 1) {
+      await mapProject(rest[0], rest.slice(1).join(' '))
+      console.log('Rule added')
+    } else if (verb === 'unmap' && rest[0]) console.log((await unmapProject(rest[0])) ? 'Rule removed' : 'No rule for that folder')
     else if (!verb || verb === 'list') {
       await scanArchive()
       const projects = await projectInventory()
@@ -214,7 +270,9 @@ async function main() {
   } else if (command === 'images') {
     if (verb === 'scan') {
       await scanArchive()
-      const done = await scanImages((at, total) => { if (process.stderr.isTTY) process.stderr.write(`\r${at}/${total}`) })
+      const done = await scanImages((at, total) => {
+        if (process.stderr.isTTY) process.stderr.write(`\r${at}/${total}`)
+      })
       console.log(`Read ${done.images} images in ${done.sessions} sessions`)
     } else if (verb === 'search' && rest.length) {
       const found = await imageSearch.read({ panel: 'image-search', query: rest.join(' ') })
@@ -222,8 +280,10 @@ async function main() {
     } else throw new Error(HELP)
   } else if (command === 'usage-import') {
     const key = process.env.CURSOR_ADMIN_API_KEY
-    if (verb === 'grok' && rest[0]) { const done = await importXaiCsv(rest[0]); console.log(`${done.added} new of ${done.total} usage lines`) }
-    else if (verb === 'cursor') {
+    if (verb === 'grok' && rest[0]) {
+      const done = await importXaiCsv(rest[0])
+      console.log(`${done.added} new of ${done.total} usage lines`)
+    } else if (verb === 'cursor') {
       if (!key) throw new Error('Set CURSOR_ADMIN_API_KEY to a Cursor team admin key.')
       const days = Number(flag('days') || 30)
       if (!(days > 0 && days <= 365)) throw new Error('--days takes 1 to 365.')
@@ -231,11 +291,25 @@ async function main() {
       console.log(`${done.added} new of ${done.total} usage events`)
     } else throw new Error(HELP)
   } else if (command === 'sync') {
-    if (verb === 'dump') { await scanArchive(); process.stdout.write(JSON.stringify(await dumpRecords()), () => process.exit(0)); return new Promise<void>(() => {}) }
-    if (verb === 'pull' && rest[0]) { console.log(`Read ${await pullMachine(rest[0])} sessions from ${rest[0]}`); return }
-    if (verb === 'configure' && rest[0]) { console.log(await configureSync(rest[0])); await scanArchive(); console.log(`Published ${await publishRecords()} sessions`) }
-    else if (verb === 'publish') { await scanArchive(); console.log(`Published ${await publishRecords()} sessions`) }
-    else for (const machine of await readOtherMachines()) console.log(`${machine.machine}  ${machine.records.length} sessions  ${new Date(machine.at).toISOString()}`)
+    if (verb === 'dump') {
+      await scanArchive()
+      process.stdout.write(JSON.stringify(await dumpRecords()), () => process.exit(0))
+      return new Promise<void>(() => {})
+    }
+    if (verb === 'pull' && rest[0]) {
+      console.log(`Read ${await pullMachine(rest[0])} sessions from ${rest[0]}`)
+      return
+    }
+    if (verb === 'configure' && rest[0]) {
+      console.log(await configureSync(rest[0]))
+      await scanArchive()
+      console.log(`Published ${await publishRecords()} sessions`)
+    } else if (verb === 'publish') {
+      await scanArchive()
+      console.log(`Published ${await publishRecords()} sessions`)
+    } else
+      for (const machine of await readOtherMachines())
+        console.log(`${machine.machine}  ${machine.records.length} sessions  ${new Date(machine.at).toISOString()}`)
   } else if (command === 'replica') {
     if (!['postgres', 'clickhouse'].includes(verb) || !rest[0]) throw new Error(HELP)
     await scanArchive()
@@ -249,10 +323,16 @@ async function main() {
       const trash = await readTrash()
       let batch: SharedChat[] = []
       let sent = 0
-      const flush = async () => { if (batch.length) await pushPostgresTranscripts(rest[0], batch); sent += batch.length; batch = [] }
+      const flush = async () => {
+        if (batch.length) await pushPostgresTranscripts(rest[0], batch)
+        sent += batch.length
+        batch = []
+      }
       for (const record of records) {
         if (trash[record.key]) continue
-        const messages = await listViewSessionMessages(record.sessionId, { offset: 0, limit: 10_000 }, record.provider, record.providerInstanceId).catch(() => [])
+        const messages = await listViewSessionMessages(record.sessionId, { offset: 0, limit: 10_000 }, record.provider, record.providerInstanceId).catch(
+          () => [],
+        )
         const chat = sharedChat(record, messages)
         if (chat.messages.length) batch.push(chat)
         if (batch.length >= 25) await flush()
@@ -263,13 +343,24 @@ async function main() {
   } else if (command === 'raw') {
     if (!['export', 'upload'].includes(verb) || !rest[0] || (verb === 'upload' && !rest[1])) throw new Error(HELP)
     const session = await readRawSession(rest[0], { reveal: has('reveal') })
-    if (verb === 'upload') { await uploadRawSession(session, rest[1], process.env.BRUMBY_RAW_TOKEN); console.log(`Uploaded ${session.sessionId} (${session.redacted} strings redacted)`) }
-    else if (flag('out')) { await writeFile(flag('out')!, JSON.stringify(session), { mode: 0o600 }); console.log(`Wrote ${flag('out')}`) }
-    else process.stdout.write(`${JSON.stringify(session)}\n`, () => process.exit(0))
+    if (verb === 'upload') {
+      await uploadRawSession(session, rest[1], process.env.BRUMBY_RAW_TOKEN)
+      console.log(`Uploaded ${session.sessionId} (${session.redacted} strings redacted)`)
+    } else if (flag('out')) {
+      await writeFile(flag('out')!, JSON.stringify(session), { mode: 0o600 })
+      console.log(`Wrote ${flag('out')}`)
+    } else process.stdout.write(`${JSON.stringify(session)}\n`, () => process.exit(0))
     if (verb === 'export' && !flag('out')) return new Promise<void>(() => {})
   } else if (command === 'find') {
     const words = [verb, ...rest].filter((word) => word && word !== '--json').join(' ')
-    const found = (await findSessions(words)).map(({ record, status, labels }) => ({ sessionId: record.sessionId, provider: record.provider, title: record.title, prompts: record.prompts, status, labels }))
+    const found = (await findSessions(words)).map(({ record, status, labels }) => ({
+      sessionId: record.sessionId,
+      provider: record.provider,
+      title: record.title,
+      prompts: record.prompts,
+      status,
+      labels,
+    }))
     if (has('json')) console.log(JSON.stringify(found))
     else console.log(found.map((row) => `${row.sessionId}  ${row.provider}  ${row.status}  ${row.title}`).join('\n') || `No sessions. Filters: ${FILTER_HELP}`)
   } else if (command === 'db') {
@@ -282,7 +373,9 @@ async function main() {
         try {
           const done = await compactDatabase(file.path)
           console.log(`${((done.before - done.after) / 1048576).toFixed(1).padStart(8)} MB freed  ${file.path}`)
-        } catch (error) { console.error(`Skipped ${file.path}: ${error instanceof Error ? error.message : String(error)}`) }
+        } catch (error) {
+          console.error(`Skipped ${file.path}: ${error instanceof Error ? error.message : String(error)}`)
+        }
       }
     } else throw new Error(HELP)
   } else if (command === 'capture') {
@@ -296,4 +389,10 @@ async function main() {
   } else throw new Error(HELP)
 }
 
-main().then(() => process.exit(0), (error) => { console.error(error instanceof Error ? error.message : String(error)); process.exit(1) })
+main().then(
+  () => process.exit(0),
+  (error) => {
+    console.error(error instanceof Error ? error.message : String(error))
+    process.exit(1)
+  },
+)

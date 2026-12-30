@@ -21,9 +21,7 @@ import { getConfiguredProvider } from '../lib/providerState'
 async function resolveProviderArg(): Promise<Parameters<typeof createAcpAgentApp>[0]> {
   const flagIndex = process.argv.findIndex((arg) => arg === '--provider' || arg.startsWith('--provider='))
   if (flagIndex >= 0) {
-    const raw = process.argv[flagIndex].startsWith('--provider=')
-      ? process.argv[flagIndex].slice('--provider='.length)
-      : process.argv[flagIndex + 1]
+    const raw = process.argv[flagIndex].startsWith('--provider=') ? process.argv[flagIndex].slice('--provider='.length) : process.argv[flagIndex + 1]
     if (!isAgentProvider(raw)) {
       throw new Error(`--provider must be one of claude, codex, opencode, copilot, pi (got ${JSON.stringify(raw)})`)
     }
@@ -45,6 +43,6 @@ async function main() {
 }
 
 main().catch((error) => {
-  console.error(error instanceof Error ? error.stack ?? error.message : String(error))
+  console.error(error instanceof Error ? (error.stack ?? error.message) : String(error))
   process.exitCode = 1
 })

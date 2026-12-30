@@ -38,18 +38,39 @@ try {
   const data = await fetchGitData(cwd, runGitCommand)
   const patch = await fetchGitReviewStream(cwd, runGitCommand, { kind: 'working' }, data.status)
   const view = buildPierreDiffView(patch, 'stream', null, 'dark', false)!
-  assert.deepEqual(view.rows.filter(row => row.tone === 'file').map(row => row.filePath),
-    ['a.ts', 'b.ts', 'c.ts', 'deleted.ts', 'rename-after.ts'])
-  assert(view.rows.some(row => row.filePath === 'c.ts' && row.text.includes('charlie-untracked')))
-  assert(view.rows.some(row => row.filePath === 'deleted.ts' && row.tone === 'deletion'))
-  assert(!view.rows.some(row => row.tone === 'tree'), 'stream has no duplicate file-tree summary')
+  assert.deepEqual(
+    view.rows.filter((row) => row.tone === 'file').map((row) => row.filePath),
+    ['a.ts', 'b.ts', 'c.ts', 'deleted.ts', 'rename-after.ts'],
+  )
+  assert(view.rows.some((row) => row.filePath === 'c.ts' && row.text.includes('charlie-untracked')))
+  assert(view.rows.some((row) => row.filePath === 'deleted.ts' && row.tone === 'deletion'))
+  assert(!view.rows.some((row) => row.tone === 'tree'), 'stream has no duplicate file-tree summary')
 
-  const setup = await testRender(<GitPopover cwd={cwd} theme={DARK_THEME} width={120} height={40}
-    onClose={() => {}} onKeyHandlerReady={(handler) => { key = handler }}
-    onSendDiffNoteToComposer={(text) => { composed = text }} />, { width: 120, height: 40 })
+  const setup = await testRender(
+    <GitPopover
+      cwd={cwd}
+      theme={DARK_THEME}
+      width={120}
+      height={40}
+      onClose={() => {}}
+      onKeyHandlerReady={(handler) => {
+        key = handler
+      }}
+      onSendDiffNoteToComposer={(text) => {
+        composed = text
+      }}
+    />,
+    { width: 120, height: 40 },
+  )
   const flush = async () => {
-    await act(async () => { await setup.flush(); await new Promise(resolve => setTimeout(resolve, 260)) })
-    await act(async () => { await setup.flush(); await new Promise(resolve => setTimeout(resolve, 30)) })
+    await act(async () => {
+      await setup.flush()
+      await new Promise((resolve) => setTimeout(resolve, 260))
+    })
+    await act(async () => {
+      await setup.flush()
+      await new Promise((resolve) => setTimeout(resolve, 30))
+    })
     await setup.flush()
   }
   const until = async (predicate: () => boolean, message: string) => {
@@ -57,7 +78,9 @@ try {
     assert(predicate(), `${message}:\n${setup.captureCharFrame()}`)
   }
   const press = async (sequence: string) => {
-    await act(async () => { key?.({ name: sequence, sequence, ctrl: false, shift: false }) })
+    await act(async () => {
+      key?.({ name: sequence, sequence, ctrl: false, shift: false })
+    })
     await flush()
   }
   // The file tree is the LEFT pane. The sticky header names the file under the
@@ -71,11 +94,14 @@ try {
       return column >= 0 && column < TREE_COLUMN_LIMIT
     })
     assert(y >= 0, `${name} is in the file tree:\n${setup.captureCharFrame()}`)
-    await act(async () => { await setup.mockMouse.click(10, y) })
+    await act(async () => {
+      await setup.mockMouse.click(10, y)
+    })
     await flush()
   }
   try {
-    await flush(); await flush()
+    await flush()
+    await flush()
     const scroll = setup.renderer.root.findDescendantById('git-diff-scroll') as ScrollBoxRenderable
     await until(() => scroll.scrollHeight > 320, 'all changed files share one scroll extent')
     const extent = scroll.scrollHeight
@@ -85,19 +111,29 @@ try {
     assert(scroll.scrollTop > 150, 'file-tree selection jumps into stream')
     assert.equal(scroll.scrollHeight, extent, 'file selection does not replace stream')
     const fileTop = scroll.scrollTop
-    await act(async () => { scroll.scrollTo(scroll.scrollTop + 85) })
+    await act(async () => {
+      scroll.scrollTo(scroll.scrollTop + 85)
+    })
     await flush()
     assert(setup.captureCharFrame().includes('bravo-new'), 'tree navigation uses loaded comparison')
     assert(!setup.captureCharFrame().includes('bravo-later'), 'navigation does not silently reload content')
     await select('b.ts')
     assert.equal(scroll.scrollTop, fileTop, 'clicking the selected file jumps back to its header')
-    await act(async () => { scroll.scrollTo(scroll.scrollTop + 85) })
+    await act(async () => {
+      scroll.scrollTo(scroll.scrollTop + 85)
+    })
     await flush()
-    await press('r'); await flush()
+    await press('r')
+    await flush()
     await until(() => setup.captureCharFrame().includes('bravo-later'), 'refresh updates comparison without losing position')
-    await select('a.ts'); await select('b.ts')
-    await press('tab'); await press('}'); await press('j')
-    await press('a'); await press('B'); await press('return')
+    await select('a.ts')
+    await select('b.ts')
+    await press('tab')
+    await press('}')
+    await press('j')
+    await press('a')
+    await press('B')
+    await press('return')
     assert(setup.captureCharFrame().includes('Note'), 'keyboard note attaches in second file')
     await press('A')
     assert(composed.includes('File: b.ts'), composed)
@@ -106,27 +142,51 @@ try {
     assert(setup.captureCharFrame().includes('Note'), 'old-side note survives split layout')
     await press('s')
     await select('a.ts')
-    await press('tab'); await press('}'); await press('j')
-    await press('a'); await press('A'); await press('return')
+    await press('tab')
+    await press('}')
+    await press('j')
+    await press('a')
+    await press('A')
+    await press('return')
     await press('A')
     assert(composed.includes('File: a.ts') && composed.includes('\nA\n'), 'same line in first file has an independent note')
     await select('b.ts')
-    await press('tab'); await press('}'); await press('j'); await press('A')
+    await press('tab')
+    await press('}')
+    await press('j')
+    await press('A')
     assert(composed.includes('File: b.ts') && composed.includes('\nB\n'), 'second-file note was not overwritten')
     await press('}')
     assert(setup.captureCharFrame().includes('charlie-untracked'), 'next hunk crosses file boundary')
-    await press('t'); await press('j'); await press('return'); await flush()
-    await select('b.ts'); await press('tab'); await press('}'); await press('j')
+    await press('t')
+    await press('j')
+    await press('return')
+    await flush()
+    await select('b.ts')
+    await press('tab')
+    await press('}')
+    await press('j')
     composed = ''
     await press('A')
     assert.equal(composed, '', 'notes do not leak into a different comparison source')
-    await press('t'); await press('k'); await press('return'); await flush()
-    await select('b.ts'); await press('tab'); await press('}'); await press('j'); await press('A')
+    await press('t')
+    await press('k')
+    await press('return')
+    await flush()
+    await select('b.ts')
+    await press('tab')
+    await press('}')
+    await press('j')
+    await press('A')
     assert(composed.includes('File: b.ts') && composed.includes('\nB\n'), 'returning to working comparison restores notes')
-    await act(async () => { scroll.scrollTo(0) })
+    await act(async () => {
+      scroll.scrollTo(0)
+    })
     await flush()
     assert(setup.captureCharFrame().includes('alpha-old'), 'earlier files remain in the review stream')
-  } finally { act(() => setup.renderer.destroy()) }
+  } finally {
+    act(() => setup.renderer.destroy())
+  }
   console.log('Git review stream smoke passed: all file types, tree jumps, cached navigation, refresh, cross-file hunks, scoped notes/composer')
 } finally {
   if (previousReviewDirectory === undefined) delete process.env.BRUMBY_REVIEW_DIR

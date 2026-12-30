@@ -39,10 +39,13 @@ export function readDiffBaseLines(cwd: string, oid: string, signal?: AbortSignal
   if (!/^[a-f0-9]{4,64}$/i.test(oid) || /^0+$/.test(oid)) return Promise.reject(new Error('Invalid base blob'))
   return new Promise((resolve, reject) => {
     execFile('git', ['cat-file', 'blob', oid], { cwd, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024, signal }, (error, stdout) => {
-      if (error) { reject(error); return }
+      if (error) {
+        reject(error)
+        return
+      }
       const lines = stdout.split('\n')
       if (lines.at(-1) === '') lines.pop()
-      resolve(lines.map(line => line.replace(/\r$/, '')))
+      resolve(lines.map((line) => line.replace(/\r$/, '')))
     })
   })
 }
@@ -73,7 +76,10 @@ export function applyDiffContext(view: TuiPierreDiffView, expansions: ReadonlyMa
     const result: T[] = []
     for (const row of rows) {
       const gap = row.contextGap
-      if (!gap) { result.push(row); continue }
+      if (!gap) {
+        result.push(row)
+        continue
+      }
       const expansion = expansions.get(gap.id)
       result.push({ ...row, text: gapLabel(gap, expansion) })
       if (!expansion?.count) continue
@@ -82,18 +88,29 @@ export function applyDiffContext(view: TuiPierreDiffView, expansions: ReadonlyMa
         const oldLine = gap.oldStart + offset + index
         const newLine = gap.newStart + offset + index
         const common = { key: `${gap.id}:context:${oldLine}`, filePath: gap.filePath, expandedGapId: gap.id }
-        result.push((split
-          ? { ...common, tone: 'split-context', left: { kind: 'context', text, lineNum: oldLine }, right: { kind: 'context', text, lineNum: newLine } }
-          : { ...common, tone: 'context', text, oldLine, newLine, indicator: ' ' }) as T)
+        result.push(
+          (split
+            ? { ...common, tone: 'split-context', left: { kind: 'context', text, lineNum: oldLine }, right: { kind: 'context', text, lineNum: newLine } }
+            : { ...common, tone: 'context', text, oldLine, newLine, indicator: ' ' }) as T,
+        )
       })
     }
     return result
   }
-  return diffViewOf(view, () => expandRows(view.rows, false), () => expandRows(view.splitRows, true))
+  return diffViewOf(
+    view,
+    () => expandRows(view.rows, false),
+    () => expandRows(view.splitRows, true),
+  )
 }
 
 /** Keyboard actions target the selected gap, expanded line owner, or nearest gap in this file. */
-export function nearestDiffContextGap(rows: Array<TuiPierreDiffRow | TuiPierreSplitRow>, cursor: number, expansions: ReadonlyMap<string, DiffContextExpansion>, collapse: boolean): DiffContextGap | undefined {
+export function nearestDiffContextGap(
+  rows: Array<TuiPierreDiffRow | TuiPierreSplitRow>,
+  cursor: number,
+  expansions: ReadonlyMap<string, DiffContextExpansion>,
+  collapse: boolean,
+): DiffContextGap | undefined {
   const current = rows[cursor]
   if (!current) return
   let best: DiffContextGap | undefined
@@ -102,7 +119,10 @@ export function nearestDiffContextGap(rows: Array<TuiPierreDiffRow | TuiPierreSp
     const gap = row.contextGap
     if (!gap || gap.filePath !== current.filePath || (collapse && !expansions.get(gap.id)?.count)) return
     const nextDistance = current.expandedGapId === gap.id ? -1 : Math.abs(index - cursor)
-    if (nextDistance < distance) { best = gap; distance = nextDistance }
+    if (nextDistance < distance) {
+      best = gap
+      distance = nextDistance
+    }
   })
   return best
 }

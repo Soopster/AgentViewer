@@ -12,15 +12,23 @@ export function useSwitch(session: Session | null | undefined, service: PluginHa
   const working = useRef(false)
   const source = session && { provider: session.provider ?? 'claude', providerInstanceId: session.providerInstanceId, sessionId: session.sessionId }
   useEffect(() => {
-    if (!source) { setError('Select a session first.'); return }
+    if (!source) {
+      setError('Select a session first.')
+      return
+    }
     const abort = new AbortController()
     controller.current = abort
     setPreview(undefined)
     setError('')
     select(0)
-    service.switchProvider({ source }, abort.signal).then(data => {
-      if (!abort.signal.aborted) setPreview(data)
-    }).catch(e => { if (!abort.signal.aborted) setError(e.message) })
+    service
+      .switchProvider({ source }, abort.signal)
+      .then((data) => {
+        if (!abort.signal.aborted) setPreview(data)
+      })
+      .catch((e) => {
+        if (!abort.signal.aborted) setError(e.message)
+      })
     return () => abort.abort()
   }, [source?.provider, source?.providerInstanceId, source?.sessionId, service])
   const choice = preview?.providers[index]
@@ -43,7 +51,8 @@ export function useSwitch(session: Session | null | undefined, service: PluginHa
     }
   }
   const action = busy ? 'Opening…' : preview?.latest ? 'Open latest session' : choice ? 'Continue with ' + choice.label : 'Continue'
-  const description = preview?.latest ? 'This conversation continued in another session.' :
-    'The next message includes recent conversation text and tool status. Attachments, raw tool output and reasoning stay in the original session.'
+  const description = preview?.latest
+    ? 'This conversation continued in another session.'
+    : 'The next message includes recent conversation text and tool status. Attachments, raw tool output and reasoning stay in the original session.'
   return { preview, choice, index, select, busy, proceed, error, action, description }
 }

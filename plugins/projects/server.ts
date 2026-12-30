@@ -9,14 +9,15 @@ import { projectForSession } from '../../lib/projects/store'
 
 /** Tools that change files, across providers. */
 const EDIT_TOOLS = /^(edit|write|multiedit|notebookedit|apply_patch|patch|str_replace\w*|create\w*file|write_file|edit_file)$/i
-const UNASKED = PROJECT_TOOLS.filter(name => !ASKED_TOOLS.includes(name))
-const OWN_TOOLS = new Set(UNASKED.map(name => `mcp__brumby-projects__projects_${name}`))
+const UNASKED = PROJECT_TOOLS.filter((name) => !ASKED_TOOLS.includes(name))
+const OWN_TOOLS = new Set(UNASKED.map((name) => `mcp__brumby-projects__projects_${name}`))
 const ADD_REPOSITORY = 'mcp__brumby-projects__projects_add_repository'
-const VERBS = UNASKED.map(name => name.replace(/_/g, '-'))
+const VERBS = UNASKED.map((name) => name.replace(/_/g, '-'))
 export const COORDINATOR_EDIT_DENIAL = 'A project coordinator does not edit files. Start or message a thread for this.'
 
 export const behavior: PluginBehaviorModule = {
-  apiVersion: PLUGIN_API_VERSION, pluginId: 'projects',
+  apiVersion: PLUGIN_API_VERSION,
+  pluginId: 'projects',
   // A session outside every project passes through untouched.
   async beforeTurn({ target, body }) {
     const message = typeof body.message === 'string' ? body.message : ''
@@ -35,11 +36,13 @@ export const behavior: PluginBehaviorModule = {
     const own = OWN_TOOLS.has(request.toolName ?? '') || words !== null
     if (!edits && !own) return
     const found = await projectForSession(target.sessionId)
-    const adding = request.toolName === ADD_REPOSITORY ? String(request.input?.repository ?? '') : words?.[0] === 'add-repository' ? words[1] ?? '' : null
+    const adding = request.toolName === ADD_REPOSITORY ? String(request.input?.repository ?? '') : words?.[0] === 'add-repository' ? (words[1] ?? '') : null
     // A repository the person never gave the project is theirs to allow.
-    if (found && adding !== null && !found.project.repositories.some(item => item === adding || path.basename(item) === adding)) return
+    if (found && adding !== null && !found.project.repositories.some((item) => item === adding || path.basename(item) === adding)) return
     if (found && own) return { decision: 'allow' }
     if (found && !found.thread) return { decision: 'deny', reason: COORDINATOR_EDIT_DENIAL }
   },
-  tools: Object.fromEntries(PROJECT_TOOLS.map(name => [name, ((args, { session }) => runProjectTool(name, args, { sessionId: session?.sessionId })) satisfies PluginToolHandler])),
+  tools: Object.fromEntries(
+    PROJECT_TOOLS.map((name) => [name, ((args, { session }) => runProjectTool(name, args, { sessionId: session?.sessionId })) satisfies PluginToolHandler]),
+  ),
 }

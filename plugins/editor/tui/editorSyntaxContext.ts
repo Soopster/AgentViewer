@@ -18,7 +18,11 @@ type LanguageSyntax = {
   colonOpensBlock: boolean
 }
 
-const DEFAULT_BRACKETS = [['(', ')'], ['[', ']'], ['{', '}']] as const
+const DEFAULT_BRACKETS = [
+  ['(', ')'],
+  ['[', ']'],
+  ['{', '}'],
+] as const
 
 const C_FAMILY: LanguageSyntax = {
   lineComments: ['//'],
@@ -41,11 +45,30 @@ const HASH_FAMILY: LanguageSyntax = {
 }
 
 const SYNTAX_BY_EXTENSION: Readonly<Record<string, LanguageSyntax>> = {
-  ts: C_FAMILY, tsx: C_FAMILY, js: C_FAMILY, jsx: C_FAMILY, mjs: C_FAMILY, cjs: C_FAMILY,
-  c: C_FAMILY, h: C_FAMILY, cc: C_FAMILY, cpp: C_FAMILY, hpp: C_FAMILY, cs: C_FAMILY,
-  go: C_FAMILY, java: C_FAMILY, kt: C_FAMILY, swift: C_FAMILY, rs: C_FAMILY, scala: C_FAMILY,
-  php: C_FAMILY, dart: C_FAMILY, zig: C_FAMILY, css: { ...C_FAMILY, lineComments: [] },
-  scss: C_FAMILY, less: C_FAMILY,
+  ts: C_FAMILY,
+  tsx: C_FAMILY,
+  js: C_FAMILY,
+  jsx: C_FAMILY,
+  mjs: C_FAMILY,
+  cjs: C_FAMILY,
+  c: C_FAMILY,
+  h: C_FAMILY,
+  cc: C_FAMILY,
+  cpp: C_FAMILY,
+  hpp: C_FAMILY,
+  cs: C_FAMILY,
+  go: C_FAMILY,
+  java: C_FAMILY,
+  kt: C_FAMILY,
+  swift: C_FAMILY,
+  rs: C_FAMILY,
+  scala: C_FAMILY,
+  php: C_FAMILY,
+  dart: C_FAMILY,
+  zig: C_FAMILY,
+  css: { ...C_FAMILY, lineComments: [] },
+  scss: C_FAMILY,
+  less: C_FAMILY,
   py: HASH_FAMILY,
   rb: { ...HASH_FAMILY, tripleQuotes: [], colonOpensBlock: false },
   sh: { ...HASH_FAMILY, tripleQuotes: [], colonOpensBlock: false },
@@ -80,11 +103,17 @@ export function editorSyntaxForPath(path: string): LanguageSyntax {
 type DelimiterSearch = { table: Uint8Array; expression: RegExp }
 let DELIMITER_STARTS = new WeakMap<LanguageSyntax, DelimiterSearch>()
 
-export function clearEditorSyntaxCache(): void { DELIMITER_STARTS = new WeakMap() }
+export function clearEditorSyntaxCache(): void {
+  DELIMITER_STARTS = new WeakMap()
+}
 
 // A candidate can start multiple tokens (Python quotes, Lua comments).
 // Preserve the scanner's precedence while skipping unrelated token lists.
-const LINE = 1, BLOCK = 2, TRIPLE = 4, QUOTE = 8, MULTILINE = 16
+const LINE = 1,
+  BLOCK = 2,
+  TRIPLE = 4,
+  QUOTE = 8,
+  MULTILINE = 16
 
 function delimiterStarts(syntax: LanguageSyntax): DelimiterSearch {
   const cached = DELIMITER_STARTS.get(syntax)
@@ -118,8 +147,7 @@ const BACKSLASH = 92
  */
 export function classifyEditorOffset(content: string, offset: number, path: string): EditorOffsetKind {
   const syntax = editorSyntaxForPath(path)
-  if (!syntax.lineComments.length && !syntax.blockComments.length
-    && !syntax.tripleQuotes.length && !syntax.quotes.length) return 'code'
+  if (!syntax.lineComments.length && !syntax.blockComments.length && !syntax.tripleQuotes.length && !syntax.quotes.length) return 'code'
   const starts = delimiterStarts(syntax)
   starts.expression.lastIndex = 0
   const target = Math.max(0, Math.min(content.length, offset))
@@ -149,21 +177,21 @@ export function classifyEditorOffset(content: string, offset: number, path: stri
       }
     }
     const flags = starts.table[code]!
-    const lineComment = (flags & LINE) && syntax.lineComments.find((token) => content.startsWith(token, index))
+    const lineComment = flags & LINE && syntax.lineComments.find((token) => content.startsWith(token, index))
     if (lineComment) {
       const lineEnd = content.indexOf('\n', index)
       if (lineEnd < 0 || lineEnd >= target) return 'comment'
       index = lineEnd + 1
       continue
     }
-    const blockComment = (flags & BLOCK) && syntax.blockComments.find(([open]) => content.startsWith(open, index))
+    const blockComment = flags & BLOCK && syntax.blockComments.find(([open]) => content.startsWith(open, index))
     if (blockComment) {
       const close = content.indexOf(blockComment[1], index + blockComment[0].length)
       if (close < 0 || close + blockComment[1].length > target) return 'comment'
       index = close + blockComment[1].length
       continue
     }
-    const tripleQuote = (flags & TRIPLE) && syntax.tripleQuotes.find((token) => content.startsWith(token, index))
+    const tripleQuote = flags & TRIPLE && syntax.tripleQuotes.find((token) => content.startsWith(token, index))
     if (tripleQuote) {
       const close = content.indexOf(tripleQuote, index + tripleQuote.length)
       if (close < 0 || close + tripleQuote.length > target) return 'string'
@@ -175,7 +203,10 @@ export function classifyEditorOffset(content: string, offset: number, path: stri
       let scan = index + 1
       while (scan < content.length) {
         const inner = content.charCodeAt(scan)
-        if (inner === BACKSLASH) { scan += 2; continue }
+        if (inner === BACKSLASH) {
+          scan += 2
+          continue
+        }
         if (inner === code) break
         if (inner === NEWLINE && !multiline) break
         scan += 1
@@ -240,19 +271,13 @@ function scanBrackets(content: string, from: number, same: string, partner: stri
   return null
 }
 
-
 /**
  * The indentation a closing bracket typed at `offset` should sit at: the
  * indentation of the line holding its opener. Returns null when the caret is
  * not on a blank line, the bracket is unbalanced, or the pair opened and closed
  * on the same line (where re-indenting would be wrong).
  */
-export function indentForClosingBracket(
-  content: string,
-  offset: number,
-  closer: string,
-  path: string,
-): string | null {
+export function indentForClosingBracket(content: string, offset: number, closer: string, path: string): string | null {
   const pair = editorSyntaxForPath(path).brackets.find(([, close]) => close === closer)
   if (!pair) return null
   const lineStart = content.lastIndexOf('\n', Math.max(0, offset - 1)) + 1

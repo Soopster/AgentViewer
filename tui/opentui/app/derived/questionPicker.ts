@@ -33,8 +33,16 @@ export type QuestionPickerPlanContext = {
 
 export function runQuestionPickerPlan(ctx: QuestionPickerPlanContext): QuestionPickerPlan | null {
   const {
-    pendingPermissions, questionFocusIndex, questionOptionIndex, questionPreviewLines, height,
-    workspacesEnabled, searchMode, sessionSearchMode, embeddedComposer, composerDockHeight,
+    pendingPermissions,
+    questionFocusIndex,
+    questionOptionIndex,
+    questionPreviewLines,
+    height,
+    workspacesEnabled,
+    searchMode,
+    sessionSearchMode,
+    embeddedComposer,
+    composerDockHeight,
     composerPopoverHeight,
   } = ctx
   const permission = pendingPermissions[0]
@@ -47,18 +55,22 @@ export function runQuestionPickerPlan(ctx: QuestionPickerPlanContext): QuestionP
   // beyond that floor is rows the screen does not have — which is exactly
   // when yoga starts compositing the card's rows onto each other.
   const budget = Math.max(
-    height
-    - (workspacesEnabled ? 3 : 2)
-    - (searchMode || sessionSearchMode ? 4 : 1)
-    - (embeddedComposer ? 0 : composerDockHeight)
-    - composerPopoverHeight
-    - (ctx.accessoryRows ?? 0)
-    - QUESTION_PICKER_MIN_TRANSCRIPT_ROWS,
+    height -
+      (workspacesEnabled ? 3 : 2) -
+      (searchMode || sessionSearchMode ? 4 : 1) -
+      (embeddedComposer ? 0 : composerDockHeight) -
+      composerPopoverHeight -
+      (ctx.accessoryRows ?? 0) -
+      QUESTION_PICKER_MIN_TRANSCRIPT_ROWS,
     QUESTION_PICKER_MIN_ROWS,
   )
   if (isTabbedQuestionnaire(permission)) {
     return runCodexQuestionnairePlan({
-      questions, questionFocusIndex, questionOptionIndex, questionPreviewLines, budget,
+      questions,
+      questionFocusIndex,
+      questionOptionIndex,
+      questionPreviewLines,
+      budget,
     })
   }
   const focusIndex = Math.min(Math.max(questionFocusIndex, 0), questions.length - 1)
@@ -88,7 +100,16 @@ export function runQuestionPickerPlan(ctx: QuestionPickerPlanContext): QuestionP
   // illustration of one of its entries.
   const withoutPreview = fullRows - previewRows
   if (previewRows > 0 && withoutPreview <= budget) {
-    return { questions, focusIndex, collapsed: false, optionStart: 0, optionCount: optionRowsFor(focusIndex), previewLines: [], rows: withoutPreview, tabbed: false }
+    return {
+      questions,
+      focusIndex,
+      collapsed: false,
+      optionStart: 0,
+      optionCount: optionRowsFor(focusIndex),
+      previewLines: [],
+      rows: withoutPreview,
+      tabbed: false,
+    }
   }
   // Collapsed: every question keeps its own row, only the focused one shows
   // options, so ←/→ still reaches all of them.
@@ -96,18 +117,13 @@ export function runQuestionPickerPlan(ctx: QuestionPickerPlanContext): QuestionP
   const optionCount = Math.max(Math.min(optionRowsFor(focusIndex), budget - collapsedChrome), 1)
   const cursor = Math.min(Math.max(questionOptionIndex, 0), Math.max(optionRowsFor(focusIndex) - 1, 0))
   // Window around the cursor so the option the keys act on is always drawn.
-  const optionStart = Math.min(
-    Math.max(cursor - Math.floor(optionCount / 2), 0),
-    Math.max(optionRowsFor(focusIndex) - optionCount, 0),
-  )
+  const optionStart = Math.min(Math.max(cursor - Math.floor(optionCount / 2), 0), Math.max(optionRowsFor(focusIndex) - optionCount, 0))
   const collapsedRows = collapsedChrome + optionCount
   // Once collapsed the card is already short of room, so a preview only
   // appears if the leftover budget genuinely holds one — and it is trimmed to
   // what is left rather than pushing options off the bottom.
   const previewBudget = budget - collapsedRows - 1
-  const collapsedPreview = previewLines.length > 0 && previewBudget + 1 >= QUESTION_PREVIEW_MIN_ROWS
-    ? previewLines.slice(0, Math.max(previewBudget, 0))
-    : []
+  const collapsedPreview = previewLines.length > 0 && previewBudget + 1 >= QUESTION_PREVIEW_MIN_ROWS ? previewLines.slice(0, Math.max(previewBudget, 0)) : []
   return {
     questions,
     focusIndex,
@@ -127,7 +143,11 @@ export function runQuestionPickerPlan(ctx: QuestionPickerPlanContext): QuestionP
  * hint(1) + tab bar(1).
  */
 function runCodexQuestionnairePlan({
-  questions, questionFocusIndex, questionOptionIndex, questionPreviewLines, budget,
+  questions,
+  questionFocusIndex,
+  questionOptionIndex,
+  questionPreviewLines,
+  budget,
 }: {
   questions: PendingQuestion[]
   questionFocusIndex: number
@@ -144,8 +164,14 @@ function runCodexQuestionnairePlan({
     // the screen does not have.
     const summaryRows = Math.max(Math.min(questions.length, budget - chrome), 1)
     return {
-      questions, focusIndex, collapsed: false, optionStart: 0, optionCount: summaryRows,
-      previewLines: [], rows: chrome + summaryRows, tabbed: true,
+      questions,
+      focusIndex,
+      collapsed: false,
+      optionStart: 0,
+      optionCount: summaryRows,
+      previewLines: [],
+      rows: chrome + summaryRows,
+      tabbed: true,
     }
   }
   const question = questions[focusIndex]!
@@ -164,15 +190,10 @@ function runCodexQuestionnairePlan({
     return { ...base, collapsed: false, optionStart: 0, optionCount: optionRows, previewLines: [], rows: withoutPreview }
   }
   const optionCount = Math.max(Math.min(optionRows, budget - chrome - questionRows), 1)
-  const optionStart = Math.min(
-    Math.max(cursor - Math.floor(optionCount / 2), 0),
-    Math.max(optionRows - optionCount, 0),
-  )
+  const optionStart = Math.min(Math.max(cursor - Math.floor(optionCount / 2), 0), Math.max(optionRows - optionCount, 0))
   const collapsedRows = chrome + questionRows + optionCount
   const previewBudget = budget - collapsedRows - 1
-  const collapsedPreview = previewLines.length > 0 && previewBudget + 1 >= QUESTION_PREVIEW_MIN_ROWS
-    ? previewLines.slice(0, Math.max(previewBudget, 0))
-    : []
+  const collapsedPreview = previewLines.length > 0 && previewBudget + 1 >= QUESTION_PREVIEW_MIN_ROWS ? previewLines.slice(0, Math.max(previewBudget, 0)) : []
   return {
     ...base,
     collapsed: true,

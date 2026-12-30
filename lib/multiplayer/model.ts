@@ -33,13 +33,13 @@ export type SessionComment = {
 }
 
 export function livePresence(entries: readonly Presence[], now = Date.now()): Presence[] {
-  return entries.filter(entry => now - entry.at <= PRESENCE_TTL_MS).sort((a, b) => a.name.localeCompare(b.name) || a.clientId.localeCompare(b.clientId))
+  return entries.filter((entry) => now - entry.at <= PRESENCE_TTL_MS).sort((a, b) => a.name.localeCompare(b.name) || a.clientId.localeCompare(b.clientId))
 }
 
 /** Everyone else with this session open. */
 export function othersOn(entries: readonly Presence[], sessionKey: string | null, selfId: string, now = Date.now()): Presence[] {
   if (!sessionKey) return []
-  return livePresence(entries, now).filter(entry => entry.sessionKey === sessionKey && entry.clientId !== selfId)
+  return livePresence(entries, now).filter((entry) => entry.sessionKey === sessionKey && entry.clientId !== selfId)
 }
 
 export function presenceLabel(entry: Presence): string {

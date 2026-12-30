@@ -6,10 +6,10 @@ const DISK_REASONS: Record<string, string> = { ENOSPC: 'the disk was full', EDQU
 export function lostWritesText(payload: Record<string, unknown>): string {
   const lost = Array.isArray(payload.lost) ? payload.lost : []
   const code = typeof payload.error_code === 'string' ? payload.error_code : ''
-  const what = [
-    lost.includes('transcript') ? 'part of this conversation' : '',
-    lost.includes('global_config') ? 'changes to ~/.claude.json' : '',
-  ].filter(Boolean).join(' and ') || 'some of its files'
+  const what =
+    [lost.includes('transcript') ? 'part of this conversation' : '', lost.includes('global_config') ? 'changes to ~/.claude.json' : '']
+      .filter(Boolean)
+      .join(' and ') || 'some of its files'
   const reason = DISK_REASONS[code] ?? (code ? `writing failed (${code})` : 'writing failed')
   return `Claude could not save ${what} because ${reason}.${lost.includes('transcript') ? ' Resuming may miss the latest messages. Free some space before you continue.' : ''}`
 }
@@ -30,14 +30,17 @@ function tokens(value: number): string {
 }
 
 export function compactionText(payload: Record<string, unknown>): string {
-  const meta = payload.compact_metadata && typeof payload.compact_metadata === 'object' ? payload.compact_metadata as Record<string, unknown> : {}
+  const meta = payload.compact_metadata && typeof payload.compact_metadata === 'object' ? (payload.compact_metadata as Record<string, unknown>) : {}
   const before = typeof meta.pre_tokens === 'number' ? tokens(meta.pre_tokens) : null
   const after = typeof meta.post_tokens === 'number' ? tokens(meta.post_tokens) : null
-  return ['Conversation compacted',
+  return [
+    'Conversation compacted',
     before && after ? `${before} → ${after} tokens` : before ? `from ${before} tokens` : '',
     typeof meta.duration_ms === 'number' ? `${(meta.duration_ms / 1000).toFixed(1)}s` : '',
     typeof meta.trigger === 'string' ? meta.trigger : '',
-  ].filter(Boolean).join(' · ')
+  ]
+    .filter(Boolean)
+    .join(' · ')
 }
 
 export function compactionFailureText(payload: Record<string, unknown>): string {

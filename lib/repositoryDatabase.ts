@@ -14,14 +14,15 @@ const MAX_OPEN = 4
 
 let driver: Promise<(file: string) => RepositoryDatabase> | undefined
 // Neither module may be seen by a bundler.
-const opener = () => driver ??= (async () => {
-  if (process.versions.bun) {
-    const { Database } = await (0, eval)('import("bun:sqlite")')
-    return (file: string) => new Database(file, { create: true }) as RepositoryDatabase
-  }
-  const { DatabaseSync } = await (0, eval)('import("node:sqlite")')
-  return (file: string) => new DatabaseSync(file) as RepositoryDatabase
-})()
+const opener = () =>
+  (driver ??= (async () => {
+    if (process.versions.bun) {
+      const { Database } = await (0, eval)('import("bun:sqlite")')
+      return (file: string) => new Database(file, { create: true }) as RepositoryDatabase
+    }
+    const { DatabaseSync } = await (0, eval)('import("node:sqlite")')
+    return (file: string) => new DatabaseSync(file) as RepositoryDatabase
+  })())
 
 export function createRepositoryDatabases(prepare: (db: RepositoryDatabase) => void) {
   /** Least recently used first. */
@@ -40,7 +41,10 @@ export function createRepositoryDatabases(prepare: (db: RepositoryDatabase) => v
           chmodSync(file, 0o600)
           db.exec('PRAGMA busy_timeout=5000; PRAGMA journal_mode=WAL')
           prepare(db)
-        } catch (error) { db.close(); throw error }
+        } catch (error) {
+          db.close()
+          throw error
+        }
       }
       open.delete(file)
       open.set(file, db)
@@ -56,6 +60,12 @@ export function createRepositoryDatabases(prepare: (db: RepositoryDatabase) => v
 
 export function writeTransaction<T>(db: RepositoryDatabase, run: () => T): T {
   db.exec('BEGIN IMMEDIATE')
-  try { const result = run(); db.exec('COMMIT'); return result }
-  catch (error) { db.exec('ROLLBACK'); throw error }
+  try {
+    const result = run()
+    db.exec('COMMIT')
+    return result
+  } catch (error) {
+    db.exec('ROLLBACK')
+    throw error
+  }
 }

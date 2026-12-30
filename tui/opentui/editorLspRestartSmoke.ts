@@ -84,10 +84,10 @@ try {
   const statuses: EditorLspStatus[] = []
   let diagnosticText: string | null = null
   let diagnosticSource: string | undefined
-  const client = new EditorLspClient(cwd, 'typescript', sourcePath, [
-    { command: process.execPath, args: [serverPath], name: 'crashy-lsp' },
-  ])
-  client.onStatus((status) => { statuses.push(status) })
+  const client = new EditorLspClient(cwd, 'typescript', sourcePath, [{ command: process.execPath, args: [serverPath], name: 'crashy-lsp' }])
+  client.onStatus((status) => {
+    statuses.push(status)
+  })
   client.onDiagnostics((diagnostics) => {
     if (diagnostics.length === 0) return
     diagnosticText = diagnostics[0]!.message
@@ -106,8 +106,7 @@ try {
     assert(diagnosticText === 'const value = 2', `Restart reopened stale buffer content: ${diagnosticText}`)
 
     const completions = await client.completion({ line: 0, character: 1 })
-    assert(completions[0]?.label === 'alive-run-2',
-      `The restarted server is not answering requests: ${JSON.stringify(completions)}`)
+    assert(completions[0]?.label === 'alive-run-2', `The restarted server is not answering requests: ${JSON.stringify(completions)}`)
     const ready = statuses.filter((status) => status.state === 'ready')
     assert(ready.length >= 2, `A recovered server must report itself ready again: ${JSON.stringify(statuses)}`)
     console.log('Editor LSP crash-recovery smoke passed (server restarted with current buffer content)')
@@ -121,17 +120,19 @@ try {
   const brokenPath = join(cwd, 'broken-lsp.mjs')
   await writeFile(brokenPath, `import { appendFileSync } from 'node:fs'\nappendFileSync(process.env.RUNS_PATH, 'start\\n')\nprocess.exit(1)\n`, 'utf8')
   const brokenStatuses: EditorLspStatus[] = []
-  const broken = new EditorLspClient(cwd, 'typescript', sourcePath, [
-    { command: process.execPath, args: [brokenPath], name: 'broken-lsp' },
-  ])
-  broken.onStatus((status) => { brokenStatuses.push(status) })
+  const broken = new EditorLspClient(cwd, 'typescript', sourcePath, [{ command: process.execPath, args: [brokenPath], name: 'broken-lsp' }])
+  broken.onStatus((status) => {
+    brokenStatuses.push(status)
+  })
   try {
     await broken.start('const value = 1\n')
     await new Promise((resolve) => setTimeout(resolve, 1_500))
     const attempts = (await import('node:fs')).readFileSync(runsPath, 'utf8').trim().split('\n').filter(Boolean).length
     assert(attempts <= 4, `A server that never initializes was respawned ${attempts} times`)
-    assert(brokenStatuses.at(-1)?.state === 'error' || brokenStatuses.at(-1)?.state === 'unavailable',
-      `A server that cannot start must end in a failed state: ${JSON.stringify(brokenStatuses.at(-1))}`)
+    assert(
+      brokenStatuses.at(-1)?.state === 'error' || brokenStatuses.at(-1)?.state === 'unavailable',
+      `A server that cannot start must end in a failed state: ${JSON.stringify(brokenStatuses.at(-1))}`,
+    )
     console.log('Editor LSP restart-cap smoke passed (a server that cannot start is not respawned forever)')
   } finally {
     broken.stop()

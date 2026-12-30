@@ -72,7 +72,11 @@ export function createActivityFeed(clock: () => number = Date.now) {
     saveTimer = setTimeout(() => {
       const cutoff = clock() - DISMISSAL_TTL_MS
       const rows = [...dismissed].filter(([, value]) => value.at >= cutoff).slice(-DISMISSAL_LIMIT)
-      try { store?.save(rows.map(([id, value]) => ({ id, key: value.key, at: value.at }))) } catch { /* presentation state; a failed write only re-shows rows */ }
+      try {
+        store?.save(rows.map(([id, value]) => ({ id, key: value.key, at: value.at })))
+      } catch {
+        /* presentation state; a failed write only re-shows rows */
+      }
     }, 250)
     if (typeof saveTimer === 'object' && 'unref' in saveTimer) saveTimer.unref()
   }
@@ -83,7 +87,11 @@ export function createActivityFeed(clock: () => number = Date.now) {
   const reap = () => {
     const now = clock()
     let changed = false
-    for (const [id, entry] of dismissed) if (entry.absentSince !== undefined && now - entry.absentSince >= DISMISSAL_GRACE_MS) { dismissed.delete(id); changed = true }
+    for (const [id, entry] of dismissed)
+      if (entry.absentSince !== undefined && now - entry.absentSince >= DISMISSAL_GRACE_MS) {
+        dismissed.delete(id)
+        changed = true
+      }
     if (changed) persist()
   }
   const listeners = new Set<() => void>()
@@ -93,13 +101,25 @@ export function createActivityFeed(clock: () => number = Date.now) {
   let holds = 0
   let heldOrder: string[] = []
   let timer: ReturnType<typeof setTimeout> | undefined
-  const fingerprint = (item: AppActivity) => JSON.stringify([item.source, item.kind, item.status, item.title, item.detail, item.progress, item.target, item.messageUuid, item.context, item.actions?.map(action => [action.id, action.label, action.tone])])
+  const fingerprint = (item: AppActivity) =>
+    JSON.stringify([
+      item.source,
+      item.kind,
+      item.status,
+      item.title,
+      item.detail,
+      item.progress,
+      item.target,
+      item.messageUuid,
+      item.context,
+      item.actions?.map((action) => [action.id, action.label, action.tone]),
+    ])
   const dismissal = (item: AppActivity) => item.dismissKey ?? fingerprint(item)
   const schedule = () => {
     clearTimeout(timer)
     timer = undefined
     if (holds || !listeners.size) return
-    const expiry = Math.min(...[...entries.values()].flatMap(item => item.expiresAt === undefined ? [] : [item.expiresAt]))
+    const expiry = Math.min(...[...entries.values()].flatMap((item) => (item.expiresAt === undefined ? [] : [item.expiresAt])))
     if (Number.isFinite(expiry)) {
       timer = setTimeout(expire, Math.max(1, expiry - clock()))
       // Feed expiry should not hold a native process open.
@@ -108,12 +128,13 @@ export function createActivityFeed(clock: () => number = Date.now) {
   }
   const emit = () => {
     reap()
-    snapshot = [...entries.values()].filter(item => dismissed.get(item.id)?.key !== dismissal(item))
+    snapshot = [...entries.values()]
+      .filter((item) => dismissed.get(item.id)?.key !== dismissal(item))
       .sort((a, b) => PRIORITY[a.status] - PRIORITY[b.status] || kindRank(a) - kindRank(b) || b.updatedAt - a.updatedAt || a.id.localeCompare(b.id))
     if (holds) {
       const positions = new Map(heldOrder.map((id, index) => [id, index]))
       snapshot = [...snapshot].sort((a, b) => (positions.get(a.id) ?? heldOrder.length) - (positions.get(b.id) ?? heldOrder.length))
-      heldOrder = snapshot.map(item => item.id)
+      heldOrder = snapshot.map((item) => item.id)
     }
     for (const listener of listeners) listener()
     schedule()
@@ -123,7 +144,9 @@ export function createActivityFeed(clock: () => number = Date.now) {
     let changed = false
     for (const [id, item] of entries) {
       if (item.expiresAt !== undefined && item.expiresAt <= clock()) {
-        entries.delete(id); retire(id); changed = true
+        entries.delete(id)
+        retire(id)
+        changed = true
       }
     }
     if (changed) emit()
@@ -137,68 +160,113 @@ export function createActivityFeed(clock: () => number = Date.now) {
     getSnapshot: () => snapshot,
     getServerSnapshot: () => EMPTY,
     subscribe(listener: () => void) {
-      listeners.add(listener); expire(); schedule()
-      return () => { listeners.delete(listener); schedule() }
+      listeners.add(listener)
+      expire()
+      schedule()
+      return () => {
+        listeners.delete(listener)
+        schedule()
+      }
     },
     publish(input: ActivityInput) {
       // A dismissal whose row has been gone long enough is forgotten before this row can claim it.
       reap()
       const previous = entries.get(input.id)
-      const item: AppActivity = Object.freeze({ ...input, ...(input.target ? { target: Object.freeze({ ...input.target }) } : {}), progress: input.progress === undefined ? undefined : Math.max(0, Math.min(1, input.progress)), updatedAt: input.updatedAt ?? clock() })
+      const item: AppActivity = Object.freeze({
+        ...input,
+        ...(input.target ? { target: Object.freeze({ ...input.target }) } : {}),
+        progress: input.progress === undefined ? undefined : Math.max(0, Math.min(1, input.progress)),
+        updatedAt: input.updatedAt ?? clock(),
+      })
       if (previous && fingerprint(previous) === fingerprint(item) && previous.expiresAt === item.expiresAt) return
       entries.set(item.id, item)
       const back = dismissed.get(item.id)
       if (back) back.absentSince = undefined
       // Bound transient notices without dropping ongoing work or unresolved errors.
-      const transient = [...entries.values()].filter(row => row.expiresAt !== undefined)
-      for (const old of transient.slice(0, Math.max(0, transient.length - 50))) { entries.delete(old.id); retire(old.id) }
+      const transient = [...entries.values()].filter((row) => row.expiresAt !== undefined)
+      for (const old of transient.slice(0, Math.max(0, transient.length - 50))) {
+        entries.delete(old.id)
+        retire(old.id)
+      }
       emit()
     },
     remove,
     replaceSource(source: string, items: readonly ActivityInput[]) {
-      const ids = new Set(items.map(item => item.id))
+      const ids = new Set(items.map((item) => item.id))
       let removed = false
       // Include dismissed entries: a source resolving an item resets its dismissal.
-      for (const [id, item] of entries) if (item.source === source && !ids.has(id)) {
-        entries.delete(id); retire(id); removed = true
-      }
+      for (const [id, item] of entries)
+        if (item.source === source && !ids.has(id)) {
+          entries.delete(id)
+          retire(id)
+          removed = true
+        }
       for (const item of items) feed.publish({ ...item, source })
       if (removed) emit()
     },
     removeSource(source: string) {
       let removed = false
-      for (const [id, item] of entries) if (item.source === source) { entries.delete(id); retire(id); removed = true }
+      for (const [id, item] of entries)
+        if (item.source === source) {
+          entries.delete(id)
+          retire(id)
+          removed = true
+        }
       // Removing nothing must not mint a new snapshot: observers call this on every poll.
       if (removed) emit()
     },
     dismiss(id: string) {
       const item = entries.get(id)
       if (!item) return
-      dismissed.set(id, { key: dismissal(item), at: clock() }); persist(); emit()
+      dismissed.set(id, { key: dismissal(item), at: clock() })
+      persist()
+      emit()
     },
     /** Dismisses every row currently shown, as one change. */
     dismissAll() {
       if (!snapshot.length) return
       const at = clock()
       for (const item of snapshot) dismissed.set(item.id, { key: dismissal(item), at })
-      persist(); emit()
+      persist()
+      emit()
     },
     hold() {
-      if (!holds) heldOrder = snapshot.map(item => item.id)
-      holds++; schedule()
+      if (!holds) heldOrder = snapshot.map((item) => item.id)
+      holds++
+      schedule()
       let released = false
-      return () => { if (!released) { released = true; holds--; expire(); if (!holds) { heldOrder = []; emit() } } }
+      return () => {
+        if (!released) {
+          released = true
+          holds--
+          expire()
+          if (!holds) {
+            heldOrder = []
+            emit()
+          }
+        }
+      }
     },
     isPresented: () => consumers > 0,
-    subscribePresentation(listener: () => void) { presentationListeners.add(listener); return () => { presentationListeners.delete(listener) } },
+    subscribePresentation(listener: () => void) {
+      presentationListeners.add(listener)
+      return () => {
+        presentationListeners.delete(listener)
+      }
+    },
     claimPresentation() {
       consumers++
       for (const listener of presentationListeners) listener()
       let released = false
       return () => {
         if (released) return
-        released = true; consumers--
-        if (!consumers) { for (const id of entries.keys()) retire(id); entries.clear(); emit() }
+        released = true
+        consumers--
+        if (!consumers) {
+          for (const id of entries.keys()) retire(id)
+          entries.clear()
+          emit()
+        }
         for (const listener of presentationListeners) listener()
       }
     },
@@ -208,9 +276,14 @@ export function createActivityFeed(clock: () => number = Date.now) {
       try {
         const cutoff = clock() - DISMISSAL_TTL_MS
         for (const row of next.load()) if (row.at >= cutoff && !dismissed.has(row.id)) dismissed.set(row.id, { key: row.key, at: row.at })
-      } catch { /* unreadable saved state only re-shows rows */ }
+      } catch {
+        /* unreadable saved state only re-shows rows */
+      }
       emit()
-      return () => { if (store === next) store = undefined; clearTimeout(saveTimer) }
+      return () => {
+        if (store === next) store = undefined
+        clearTimeout(saveTimer)
+      }
     },
     expire,
   }

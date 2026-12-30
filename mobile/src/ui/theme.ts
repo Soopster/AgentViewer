@@ -12,18 +12,32 @@ export type ThemeChoice = { id: string; label: string; scheme: Scheme; pack: str
 const choice = (id: string, label: string, scheme: Scheme, pack: string, theme: () => Theme, given?: string): ThemeChoice => {
   let held: Theme | undefined
   return {
-    id, label, scheme, pack,
+    id,
+    label,
+    scheme,
+    pack,
     // Three hundred are listed and a few are ever drawn.
-    get theme() { return held ??= theme() },
-    get swatches() { return given ? given.split(' ').map(color => `#${color}`) : [this.theme.accent, this.theme.good, this.theme.warn, this.theme.bad, this.theme.raised] },
+    get theme() {
+      return (held ??= theme())
+    },
+    get swatches() {
+      return given ? given.split(' ').map((color) => `#${color}`) : [this.theme.accent, this.theme.good, this.theme.warn, this.theme.bad, this.theme.raised]
+    },
   }
 }
-const OWN: Record<Scheme, ThemeChoice> = { light: choice('brumby', 'Brumby', 'light', 'Brumby', () => light), dark: choice('brumby', 'Brumby', 'dark', 'Brumby', () => dark) }
-const PACKED = THEME_PACKS.flatMap(pack => pack.themes.map(([id, label, scheme, colors, given]) => choice(id, label, scheme === 'dark' ? 'dark' : 'light', pack.label, () => unpackTheme(scheme, colors), given)))
-const byId = new Map(PACKED.map(held => [held.id, held]))
+const OWN: Record<Scheme, ThemeChoice> = {
+  light: choice('brumby', 'Brumby', 'light', 'Brumby', () => light),
+  dark: choice('brumby', 'Brumby', 'dark', 'Brumby', () => dark),
+}
+const PACKED = THEME_PACKS.flatMap((pack) =>
+  pack.themes.map(([id, label, scheme, colors, given]) =>
+    choice(id, label, scheme === 'dark' ? 'dark' : 'light', pack.label, () => unpackTheme(scheme, colors), given),
+  ),
+)
+const byId = new Map(PACKED.map((held) => [held.id, held]))
 
 /** Every theme Brumby ships for one scheme, its own first. */
-export const themesFor = (scheme: Scheme): ThemeChoice[] => [OWN[scheme], ...PACKED.filter(held => held.scheme === scheme)]
+export const themesFor = (scheme: Scheme): ThemeChoice[] => [OWN[scheme], ...PACKED.filter((held) => held.scheme === scheme)]
 
 /** A theme that is no longer shipped falls back to Brumby's own. */
 export function chosenTheme(id: string, scheme: Scheme): ThemeChoice {
@@ -38,7 +52,10 @@ const stronger = new WeakMap<Theme, Theme>()
 /** With Increase Contrast on, quiet text is no quieter than the rest and edges can be seen. */
 function strong(theme: Theme): Theme {
   let held = stronger.get(theme)
-  if (!held) { held = { ...theme, muted: theme.text, faint: theme.muted, border: theme.muted }; stronger.set(theme, held) }
+  if (!held) {
+    held = { ...theme, muted: theme.text, faint: theme.muted, border: theme.muted }
+    stronger.set(theme, held)
+  }
   return held
 }
 

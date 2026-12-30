@@ -23,11 +23,7 @@ export function isEditorPathWithin(root: string, candidate: string, pathApi: Edi
 
 const isWithin = isEditorPathWithin
 
-export function normalizeEditorFilePath(
-  root: string,
-  input: string,
-  pathApi: EditorPathApi = nodePath,
-): { absolute: string; path: string } {
+export function normalizeEditorFilePath(root: string, input: string, pathApi: EditorPathApi = nodePath): { absolute: string; path: string } {
   const trimmed = input.trim()
   if (!trimmed || trimmed.includes('\0')) throw new Error('Enter a valid workspace-relative path')
   const absoluteRoot = pathApi.resolve(root)

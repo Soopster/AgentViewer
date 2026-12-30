@@ -18,35 +18,101 @@ function Fixture() {
   useMouseHover(ink)
   const [overlay, setOverlay] = useState(false)
   const [custom, setCustom] = useState(false)
-  toggleOverlay = () => setOverlay(show => !show)
-  return <box width={40} height={12} backgroundColor={surface}>
-    <SidebarSessionRow id="sidebar:alpha" preview={{ key: 'alpha', title: 'Alpha', width: 30 }} selected
-      height={2} width={30} backgroundColor={cursor} onMouseDown={() => { clicked = 'alpha' }}>
-      <text fg={ink} selectable={false}>▎ Alpha</text>
-      <text fg={ink} selectable={false}>  Metadata</text>
-      <box position="absolute" right={0} top={0} width={4} height={1}
-        onMouseDown={event => { event.stopPropagation(); clicked = 'pin' }}>
-        <text fg={ink}> Pin </text>
+  toggleOverlay = () => setOverlay((show) => !show)
+  return (
+    <box width={40} height={12} backgroundColor={surface}>
+      <SidebarSessionRow
+        id="sidebar:alpha"
+        preview={{ key: 'alpha', title: 'Alpha', width: 30 }}
+        selected
+        height={2}
+        width={30}
+        backgroundColor={cursor}
+        onMouseDown={() => {
+          clicked = 'alpha'
+        }}
+      >
+        <text fg={ink} selectable={false}>
+          ▎ Alpha
+        </text>
+        <text fg={ink} selectable={false}>
+          {'  Metadata'}
+        </text>
+        <box
+          position="absolute"
+          right={0}
+          top={0}
+          width={4}
+          height={1}
+          onMouseDown={(event) => {
+            event.stopPropagation()
+            clicked = 'pin'
+          }}
+        >
+          <text fg={ink}> Pin </text>
+        </box>
+      </SidebarSessionRow>
+      <box
+        width={30}
+        height={1}
+        onMouseUp={() => {
+          clicked = 'bravo'
+        }}
+      >
+        <text fg={ink}>Bravo</text>
       </box>
-    </SidebarSessionRow>
-    <box width={30} height={1} onMouseUp={() => { clicked = 'bravo' }}><text fg={ink}>Bravo</text></box>
-    <box width={30} height={1}><text fg={ink}>Plain content</text></box>
-    <box width={30} height={1} backgroundColor={custom ? overlayFill : surface}
-      onMouseOver={() => setCustom(true)} onMouseOut={() => setCustom(false)} onMouseDown={() => { clicked = 'custom' }}>
-      <text fg={ink}>Custom</text>
+      <box width={30} height={1}>
+        <text fg={ink}>Plain content</text>
+      </box>
+      <box
+        width={30}
+        height={1}
+        backgroundColor={custom ? overlayFill : surface}
+        onMouseOver={() => setCustom(true)}
+        onMouseOut={() => setCustom(false)}
+        onMouseDown={() => {
+          clicked = 'custom'
+        }}
+      >
+        <text fg={ink}>Custom</text>
+      </box>
+      <select
+        width={30}
+        height={3}
+        options={[
+          { name: 'First', description: '' },
+          { name: 'Second', description: '' },
+        ]}
+        selectedIndex={0}
+        backgroundColor={surface}
+        selectedBackgroundColor={cursor}
+        showDescription={false}
+      />
+      <input width={20} placeholder="Search" backgroundColor={surface} />
+      <box height={2} width={30} overflow="hidden">
+        <box width={30} height={1}>
+          <text fg={ink}>Viewport heading</text>
+        </box>
+        <box
+          id="sidebar:clipped"
+          width={30}
+          height={2}
+          flexShrink={0}
+          backgroundColor={surface}
+          onMouseDown={() => {
+            clicked = 'clipped'
+          }}
+        >
+          <text fg={ink}>Clipped row</text>
+        </box>
+      </box>
+      {overlay ? (
+        <box position="absolute" zIndex={20} top={0} left={8} width={15} height={3} backgroundColor={overlayFill}>
+          <text>Overlay</text>
+        </box>
+      ) : null}
     </box>
-    <select width={30} height={3} options={[{ name: 'First', description: '' }, { name: 'Second', description: '' }]}
-      selectedIndex={0} backgroundColor={surface} selectedBackgroundColor={cursor} showDescription={false} />
-    <input width={20} placeholder="Search" backgroundColor={surface} />
-    <box height={2} width={30} overflow="hidden">
-      <box width={30} height={1}><text fg={ink}>Viewport heading</text></box>
-      <box id="sidebar:clipped" width={30} height={2} flexShrink={0} backgroundColor={surface}
-        onMouseDown={() => { clicked = 'clipped' }}><text fg={ink}>Clipped row</text></box>
-    </box>
-    {overlay ? <box position="absolute" zIndex={20} top={0} left={8} width={15} height={3} backgroundColor={overlayFill}>
-      <text>Overlay</text>
-    </box> : null}
-  </box>
+  )
 }
 
 const setup = await testRender(<Fixture />, { width: 40, height: 12 })
@@ -59,7 +125,9 @@ const at = (x: number, y: number) => {
   throw new Error(`Missing cell ${x},${y}`)
 }
 const move = async (x: number, y: number) => {
-  await act(async () => { await setup.mockMouse.moveTo(x, y) })
+  await act(async () => {
+    await setup.mockMouse.moveTo(x, y)
+  })
   await setup.flush()
 }
 try {
@@ -76,20 +144,24 @@ try {
   await move(27, 0)
   assert.deepEqual(at(4, 0).bg, parseColor(cursor), 'nested actions take over from the parent hover')
   assert.notDeepEqual(at(27, 0).bg, parseColor(cursor), 'the nested action is highlighted')
-  await act(async () => { await setup.mockMouse.click(27, 0) })
+  await act(async () => {
+    await setup.mockMouse.click(27, 0)
+  })
   assert.equal(clicked, 'pin')
   // The wheel turning under a still pointer: no highlight comes or goes between its ticks.
   await move(2, 3)
   let frames = 0
-  const count = () => { frames += 1 }
-  await new Promise(resolve => setTimeout(resolve, 60))
+  const count = () => {
+    frames += 1
+  }
+  await new Promise((resolve) => setTimeout(resolve, 60))
   setup.renderer.on('frame', count)
   for (let tick = 0; tick < 4; tick++) {
     await setup.mockMouse.scroll(2, 2, 'down')
-    await new Promise(resolve => setTimeout(resolve, 30))
+    await new Promise((resolve) => setTimeout(resolve, 30))
   }
   assert.equal(frames, 0, 'hover waits for the wheel to stop')
-  await new Promise(resolve => setTimeout(resolve, 200))
+  await new Promise((resolve) => setTimeout(resolve, 200))
   setup.renderer.off('frame', count)
   assert.equal(frames, 1, 'then lights the row it stopped on, once')
   assert.notDeepEqual(at(2, 2).bg, parseColor(surface), 'the row under the pointer after the wheel stops')
@@ -116,15 +188,24 @@ try {
   await act(async () => setup.renderer.destroy())
 }
 // A row's full title opens once the pointer rests on it, not for each row it passes.
-const titles = ['First', 'Second', 'Third'].map(name => `${name} session with a title much longer than its row`)
-const rail = await testRender(<SidebarTitlePreview theme={getThemePalette('dark')} width={30} height={20} enabled>
-  {titles.map(title => <SidebarSessionRow key={title} id={`sidebar:${title}`} preview={{ key: title, title, width: 20 }} selected={false} height={1} width={28}>
-    <text>{title.slice(0, 12)}</text><text>age</text>
-  </SidebarSessionRow>)}
-</SidebarTitlePreview>, { width: 30, height: 20 })
+const titles = ['First', 'Second', 'Third'].map((name) => `${name} session with a title much longer than its row`)
+const rail = await testRender(
+  <SidebarTitlePreview theme={getThemePalette('dark')} width={30} height={20} enabled>
+    {titles.map((title) => (
+      <SidebarSessionRow key={title} id={`sidebar:${title}`} preview={{ key: title, title, width: 20 }} selected={false} height={1} width={28}>
+        <text>{title.slice(0, 12)}</text>
+        <text>age</text>
+      </SidebarSessionRow>
+    ))}
+  </SidebarTitlePreview>,
+  { width: 30, height: 20 },
+)
 const preview = () => rail.renderer.root.findDescendantById('sidebar-title-detail')
 const point = async (x: number, y: number, ms: number) => {
-  await act(async () => { await rail.mockMouse.moveTo(x, y); await new Promise(resolve => setTimeout(resolve, ms)) })
+  await act(async () => {
+    await rail.mockMouse.moveTo(x, y)
+    await new Promise((resolve) => setTimeout(resolve, ms))
+  })
 }
 const text = () => rail.captureCharFrame().replace(/[│\s]+/g, ' ')
 try {

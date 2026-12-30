@@ -11,39 +11,71 @@ const directory = await mkdtemp(path.join(tmpdir(), 'web-prompt-plugin-'))
 let browser, server
 try {
   const bundle = path.join(directory, 'fixture.js')
-  await build({ entryPoints: ['scripts/webPromptPluginBrowserFixture.tsx'], bundle: true,
-    platform: 'browser', jsx: 'automatic', outfile: bundle, logLevel: 'silent',
-    plugins: [{ name: 'isolated-plugin-registry', setup(build) {
-      // Use the real host/registry, isolating this view from unrelated optional modules.
-      build.onLoad({ filter: /components\/shell\/pluginViews\.ts$/ }, () => ({
-        resolveDir: process.cwd(), loader: 'ts', contents: `
+  await build({
+    entryPoints: ['scripts/webPromptPluginBrowserFixture.tsx'],
+    bundle: true,
+    platform: 'browser',
+    jsx: 'automatic',
+    outfile: bundle,
+    logLevel: 'silent',
+    plugins: [
+      {
+        name: 'isolated-plugin-registry',
+        setup(build) {
+          // Use the real host/registry, isolating this view from unrelated optional modules.
+          build.onLoad({ filter: /components\/shell\/pluginViews\.ts$/ }, () => ({
+            resolveDir: process.cwd(),
+            loader: 'ts',
+            contents: `
           import { createPluginViewRegistry } from './lib/plugins/activation'
           import { manifest } from './plugins/prompt-library/manifest'
           globalThis.__promptLoads = 0
           export const webPluginViews = createPluginViewRegistry('web', {
             'prompt-library': async () => { globalThis.__promptLoads++; return (await import('./plugins/prompt-library/web')).module }
           }, ['composer', 'session'], [manifest])`,
-      }))
-    } }],
+          }))
+        },
+      },
+    ],
   })
   const script = await readFile(bundle)
   server = createServer((request, response) => {
     response.setHeader('Content-Type', request.url === '/fixture.js' ? 'text/javascript' : 'text/html')
     response.end(request.url === '/fixture.js' ? script : '<!doctype html><div id="root"></div><script src="/fixture.js"></script>')
   })
-  await new Promise((resolve, reject) => { server.once('error', reject); server.listen(0, '127.0.0.1', resolve) })
+  await new Promise((resolve, reject) => {
+    server.once('error', reject)
+    server.listen(0, '127.0.0.1', resolve)
+  })
   const chrome = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
   browser = await chromium.launch({ headless: true, executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE ?? (existsSync(chrome) ? chrome : undefined) })
   const page = await browser.newPage()
   const errors = []
-  page.on('pageerror', error => errors.push(error.message))
-  const prompt = { slug: 'review', title: 'Review fixture', description: 'A template', tags: [], providers: [], createdAt: '', updatedAt: '', preview: 'Review {{file}}', placeholders: ['file'] }
-  let holdReads = false, releaseRead, readStarted
-  const pendingRead = new Promise(resolve => { readStarted = resolve })
-  await page.route('**/api/prompts**', async route => {
+  page.on('pageerror', (error) => errors.push(error.message))
+  const prompt = {
+    slug: 'review',
+    title: 'Review fixture',
+    description: 'A template',
+    tags: [],
+    providers: [],
+    createdAt: '',
+    updatedAt: '',
+    preview: 'Review {{file}}',
+    placeholders: ['file'],
+  }
+  let holdReads = false,
+    releaseRead,
+    readStarted
+  const pendingRead = new Promise((resolve) => {
+    readStarted = resolve
+  })
+  await page.route('**/api/prompts**', async (route) => {
     if (route.request().url().endsWith('/api/prompts')) return route.fulfill({ json: { prompts: [prompt] } })
     if (holdReads) {
-      await new Promise(resolve => { releaseRead = resolve; readStarted() })
+      await new Promise((resolve) => {
+        releaseRead = resolve
+        readStarted()
+      })
       return route.fulfill({ json: { prompt: { meta: prompt, body: 'MUST NOT INSERT AFTER CLOSE', placeholders: [] } } })
     }
     return route.fulfill({ json: { prompt: { meta: prompt, body: 'Review {{file}} carefully.', placeholders: ['file'] } } })
@@ -86,6 +118,6 @@ try {
   console.log('Web prompt plugin: PASS (lazy command, placement draft retention, template fill/insertion, disable/re-enable, late-read isolation)')
 } finally {
   await browser?.close()
-  if (server) await new Promise(resolve => server.close(resolve))
+  if (server) await new Promise((resolve) => server.close(resolve))
   await rm(directory, { recursive: true, force: true })
 }

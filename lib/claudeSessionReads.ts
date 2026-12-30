@@ -9,11 +9,7 @@ import { registerProviderDiagnostics } from './providerDiagnostics'
 // list of anonymous agents, so it is resolved once here and encoded into the
 // message origin (`subagent:parent/child`) rather than re-derived per renderer.
 
-import {
-  getSessionInfo,
-  getSubagentMessages,
-  listSubagents,
-} from '@anthropic-ai/claude-agent-sdk'
+import { getSessionInfo, getSubagentMessages, listSubagents } from '@anthropic-ai/claude-agent-sdk'
 import { claudeSessionStoreOptions } from './claudeSessionStore'
 import { claudeSessionOptions, readClaudeSessionInfo } from './claudeSessionFolder'
 import { claudeArtifactStore } from './claudeArtifactStore'
@@ -122,7 +118,6 @@ export function formatClaudeSubagentTree(agentIds: string[], parentByAgent: Map<
   return items
 }
 
-
 /**
  * A transcript's identity without reading it: file size, mtime, and the set of
  * subagents beside it. getSessionInfo answers this from the file's header and a
@@ -143,7 +138,7 @@ function claudeTranscriptToken(info: SessionInfoCacheEntry['result'] | null, sub
 /** The revision readClaudeSessionMessages itself trusts to skip a parse. */
 export async function readClaudeTranscriptRevision(sessionId: string): Promise<string | null> {
   const info = await readClaudeSessionInfo(sessionId).catch(() => null)
-  const subagentIds = info && await listSubagents(sessionId, claudeSessionOptions(sessionId)).catch(() => null)
+  const subagentIds = info && (await listSubagents(sessionId, claudeSessionOptions(sessionId)).catch(() => null))
   const token = subagentIds && claudeTranscriptToken(info, subagentIds)
   return token ? `${token}:artifacts:${await claudeArtifactStore.token(sessionId)}` : null
 }
@@ -177,10 +172,11 @@ export async function readClaudeSessionMessages(sessionId: string, diffsMayFollo
     const pending = transcriptReads.get(readKey)
     if (pending) return pending
     // Only the diffs are missing from a transcript that has not changed.
-    const read = (fresh
-      ? hydrateClaudeShellEdits(sessionId, fresh, undefined, true).then(messages => writeMappedMessagesCache(cacheKey, token, messages))
-      : loadClaudeSessionMessages(sessionId, cacheKey, subagentIds, token, artifactToken, postpone))
-      .finally(() => transcriptReads.delete(readKey))
+    const read = (
+      fresh
+        ? hydrateClaudeShellEdits(sessionId, fresh, undefined, true).then((messages) => writeMappedMessagesCache(cacheKey, token, messages))
+        : loadClaudeSessionMessages(sessionId, cacheKey, subagentIds, token, artifactToken, postpone)
+    ).finally(() => transcriptReads.delete(readKey))
     transcriptReads.set(readKey, read)
     return read
   }
@@ -203,14 +199,15 @@ async function loadClaudeSessionMessages(
   // Content signature for the case where no token could be derived: the same
   // guarantee the cache had before the token existed.
   const lastMain = mainRaw.at(-1) as { uuid?: string } | undefined
-  const signature = token
-    ?? `${mainRaw.length}:${lastMain?.uuid ?? ''}:${subagentIds.length}:${subagentIds.at(-1) ?? ''}:artifacts:${artifactToken}`
+  const signature = token ?? `${mainRaw.length}:${lastMain?.uuid ?? ''}:${subagentIds.length}:${subagentIds.at(-1) ?? ''}:artifacts:${artifactToken}`
   const cached = token ? null : readMappedMessagesCache(cacheKey, signature)
   if (cached) return cached
 
-  const subagentRows = !subagentIds.length ? [] : sessionStore
-    ? await Promise.all(subagentIds.map(id => getSubagentMessages(sessionId, id, { sessionStore }).catch(() => null)))
-    : await claudeBulkRead('subagents', { sessionId, ids: subagentIds })
+  const subagentRows = !subagentIds.length
+    ? []
+    : sessionStore
+      ? await Promise.all(subagentIds.map((id) => getSubagentMessages(sessionId, id, { sessionStore }).catch(() => null)))
+      : await claudeBulkRead('subagents', { sessionId, ids: subagentIds })
   const subagentRaw = subagentIds.map((agentId, index) => ({ agentId, messages: subagentRows[index] ?? [] }))
 
   // parent_agent_id (SDK 0.3.202+) names the subagent that spawned each agent,
@@ -221,17 +218,11 @@ async function loadClaudeSessionMessages(
     parentByAgent.set(agentId, claudeSubagentParentId(messages as unknown[]))
   }
   const subagentMessages = subagentRaw.map(({ agentId, messages }) =>
-    withOriginKind(
-      normalizeClaudeHistoryMessages(messages as unknown[]),
-      `subagent:${claudeSubagentSpawnPath(agentId, parentByAgent)}`,
-    ),
+    withOriginKind(normalizeClaudeHistoryMessages(messages as unknown[]), `subagent:${claudeSubagentSpawnPath(agentId, parentByAgent)}`),
   )
 
   const deduped = new Map<string, SessionMessage>()
-  for (const message of [
-    ...await claudeArtifactStore.hydrate(sessionId, normalizeClaudeHistoryMessages(mainRaw as unknown[])),
-    ...subagentMessages.flat(),
-  ]) {
+  for (const message of [...(await claudeArtifactStore.hydrate(sessionId, normalizeClaudeHistoryMessages(mainRaw as unknown[]))), ...subagentMessages.flat()]) {
     deduped.set(`${message.provider ?? 'claude'}:${message.uuid}`, message)
   }
 

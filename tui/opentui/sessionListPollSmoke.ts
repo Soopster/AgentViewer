@@ -26,5 +26,7 @@ try {
   await assert.rejects(read('codex', 'broken', true), /offline/)
   await assert.rejects(read('codex', 'broken', true), /offline/)
   assert.equal(calls, 7)
-} finally { Date.now = clock }
+} finally {
+  Date.now = clock
+}
 console.log('Session list reuse, expiry, identity, explicit refresh and retry passed')

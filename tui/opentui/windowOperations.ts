@@ -9,30 +9,48 @@ export type WindowArrangementState = {
   count: number
 }
 
-export function planWindowArrangement(action: Exclude<WindowLayoutAction, 'fullscreen'>, current: WindowArrangementState, available: number): WindowArrangementState {
+export function planWindowArrangement(
+  action: Exclude<WindowLayoutAction, 'fullscreen'>,
+  current: WindowArrangementState,
+  available: number,
+): WindowArrangementState {
   const keep = Math.min(Math.max(current.count, 1), 2)
   const plan = (arrangement: WindowArrangement, orientation: SplitPaneOrientation, readerLast: boolean, wanted: number) => ({
-    arrangement, orientation, readerLast, count: Math.min(wanted, available),
+    arrangement,
+    orientation,
+    readerLast,
+    count: Math.min(wanted, available),
   })
   switch (action) {
-    case 'fill': return { ...current, count: 0 }
-    case 'reader-left': return plan('split', 'columns', false, keep)
-    case 'reader-right': return plan('split', 'columns', true, keep)
-    case 'reader-top': return plan('split', 'rows', false, keep)
-    case 'reader-bottom': return plan('split', 'rows', true, keep)
-    case 'two': return plan('split', 'columns', false, 1)
-    case 'main-stack': return plan('main-stack', current.orientation, false, Math.max(2, Math.min(current.count, 3)))
-    case 'grid': return plan('grid', current.orientation, false, 3)
-    case 'grid-six': return plan('grid', current.orientation, false, 5)
+    case 'fill':
+      return { ...current, count: 0 }
+    case 'reader-left':
+      return plan('split', 'columns', false, keep)
+    case 'reader-right':
+      return plan('split', 'columns', true, keep)
+    case 'reader-top':
+      return plan('split', 'rows', false, keep)
+    case 'reader-bottom':
+      return plan('split', 'rows', true, keep)
+    case 'two':
+      return plan('split', 'columns', false, 1)
+    case 'main-stack':
+      return plan('main-stack', current.orientation, false, Math.max(2, Math.min(current.count, 3)))
+    case 'grid':
+      return plan('grid', current.orientation, false, 3)
+    case 'grid-six':
+      return plan('grid', current.orientation, false, 5)
   }
 }
 
 export type WindowSessionDrop =
-  | { kind: 'replace'; index: number }
-  | { kind: 'insert'; index: number; edge: WindowDropZone }
-  | { kind: 'edge'; zone: Exclude<WindowDropZone, 'center'> }
+  { kind: 'replace'; index: number } | { kind: 'insert'; index: number; edge: WindowDropZone } | { kind: 'edge'; zone: Exclude<WindowDropZone, 'center'> }
 
-export function planWindowSessionDrop(current: WindowArrangementState & { pins: string[] }, key: string, drop: WindowSessionDrop): (WindowArrangementState & { pins: string[] }) | null {
+export function planWindowSessionDrop(
+  current: WindowArrangementState & { pins: string[] },
+  key: string,
+  drop: WindowSessionDrop,
+): (WindowArrangementState & { pins: string[] }) | null {
   const max = current.arrangement === 'split' ? 2 : 5
   const existing = current.pins.indexOf(key)
   if (drop.kind === 'replace') {

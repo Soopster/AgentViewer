@@ -11,8 +11,13 @@ export function useComposerAccessoryController(renderer: PluginRenderer, owner: 
   const current = useRef(controller)
   current.current = controller
   const disabled = useDisabledPlugins()
-  useLayoutEffect(() => { controller.prune() }, [controller, disabled])
-  useEffect(() => { controller.activate(); return () => controller.dispose() }, [controller])
+  useLayoutEffect(() => {
+    controller.prune()
+  }, [controller, disabled])
+  useEffect(() => {
+    controller.activate()
+    return () => controller.dispose()
+  }, [controller])
   const isCurrent = useCallback(() => current.current === controller, [controller])
   return { controller, isCurrent }
 }

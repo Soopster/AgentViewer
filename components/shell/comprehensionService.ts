@@ -9,7 +9,11 @@ export const webComprehension: PluginComprehensionService = {
     return body as ComprehensionReport
   },
   async markRead(file) {
-    const response = await fetch('/api/comprehension', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ file, all: true }) })
+    const response = await fetch('/api/comprehension', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ file, all: true }),
+    })
     if (!response.ok) throw new Error(`Could not mark ${file} read (${response.status})`)
   },
 }

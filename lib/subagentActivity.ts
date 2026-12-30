@@ -34,8 +34,12 @@ export function subagentSessionOf(
 ): LiveSubagentSession | undefined {
   if (!session) return undefined
   const provider = session.provider ?? 'claude'
-  return sessions?.find(entry => entry.sessionId === session.sessionId && entry.provider === provider
-    && (entry.providerInstanceId ?? provider) === (session.providerInstanceId ?? provider))
+  return sessions?.find(
+    (entry) =>
+      entry.sessionId === session.sessionId &&
+      entry.provider === provider &&
+      (entry.providerInstanceId ?? provider) === (session.providerInstanceId ?? provider),
+  )
 }
 
 /** `Waiting for 4 background agents to finish`, in parts so the count can be emphasised. */
@@ -59,26 +63,45 @@ export type StoredSubagent = LiveSubagent & {
   lastAt: number
 }
 
-const fileOf = (value: unknown) => typeof value === 'string' ? value.split(/[\\/]/).at(-1) ?? '' : ''
-const oneLine = (value: unknown) => typeof value === 'string' ? value.replace(/[\s\u0000-\u001f\u007f-\u009f]+/g, ' ').trim().slice(0, 200) : ''
+const fileOf = (value: unknown) => (typeof value === 'string' ? (value.split(/[\\/]/).at(-1) ?? '') : '')
+const oneLine = (value: unknown) =>
+  typeof value === 'string'
+    ? value
+        .replace(/[\s\u0000-\u001f\u007f-\u009f]+/g, ' ')
+        .trim()
+        .slice(0, 200)
+    : ''
 
 /** What a tool call is doing, in the words of Claude's own progress line. */
 export function subagentActivityOfTool(name: string, input: Record<string, unknown>): string {
   const file = oneLine(fileOf(input.file_path ?? input.notebook_path))
   switch (name) {
-    case 'Bash': case 'PowerShell': {
+    case 'Bash':
+    case 'PowerShell': {
       if (oneLine(input.description)) return oneLine(input.description)
       // A whole script says less than the agent's task, which the caller falls back to.
       const command = oneLine(input.command).replace(/^cd \S+ *(?:;|&&) */, '')
       return command && command.length <= 60 ? `Running ${command}` : ''
     }
-    case 'Read': return `Reading ${file}`
-    case 'Edit': case 'MultiEdit': case 'NotebookEdit': return `Editing ${file}`
-    case 'Write': return `Writing ${file}`
-    case 'Grep': case 'Glob': return `Searching for ${oneLine(input.pattern)}`
-    case 'WebSearch': return `Searching the web for ${oneLine(input.query)}`
-    case 'WebFetch': return `Reading ${oneLine(input.url)}`
-    case 'Agent': case 'Task': return `Starting an agent: ${oneLine(input.description)}`
-    default: return oneLine(input.description) || `Using ${oneLine(name.replace(/^mcp__(.+?)__/, '$1 '))}`
+    case 'Read':
+      return `Reading ${file}`
+    case 'Edit':
+    case 'MultiEdit':
+    case 'NotebookEdit':
+      return `Editing ${file}`
+    case 'Write':
+      return `Writing ${file}`
+    case 'Grep':
+    case 'Glob':
+      return `Searching for ${oneLine(input.pattern)}`
+    case 'WebSearch':
+      return `Searching the web for ${oneLine(input.query)}`
+    case 'WebFetch':
+      return `Reading ${oneLine(input.url)}`
+    case 'Agent':
+    case 'Task':
+      return `Starting an agent: ${oneLine(input.description)}`
+    default:
+      return oneLine(input.description) || `Using ${oneLine(name.replace(/^mcp__(.+?)__/, '$1 '))}`
   }
 }

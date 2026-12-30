@@ -14,17 +14,9 @@ export const composer: ProviderComposerConfig = {
   // placeholderStreaming above already promises it.
   footerHintSending: 'Esc view transcript · ⌃C cancel · ⏎ steer/queue follow-up',
   sendVerb: 'Send',
-  examples: [
-    'Try "summarise this file"',
-    'Try "explain this error message"',
-    'Try "write a haiku about debugging"',
-  ],
+  examples: ['Try "summarise this file"', 'Try "explain this error message"', 'Try "write a haiku about debugging"'],
   tuiAccentKey: 'red',
   welcomeTitle: '$ LM Studio',
-  welcomeSubtitle: 'Local models via LM Studio\'s server · set LMSTUDIO_BASE_URL to change host',
-  welcomeBullets: [
-    'summarise this file',
-    'explain this error message',
-    'write a haiku about debugging',
-  ],
+  welcomeSubtitle: "Local models via LM Studio's server · set LMSTUDIO_BASE_URL to change host",
+  welcomeBullets: ['summarise this file', 'explain this error message', 'write a haiku about debugging'],
 }

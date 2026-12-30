@@ -6,7 +6,10 @@ import type { ApiMessage, ContentBlock } from './types'
 
 export function toolResultBlocks(event: Extract<SessionEvent, { type: 'tool.execution_complete' }>, assets: Map<string, unknown>): string | ContentBlock[] {
   const candidates = [...(event.data.result?.contents ?? []), ...(event.data.result?.binaryResultsForLlm ?? [])]
-  const images = candidates.flatMap(value => { const image = inlineImageBlock(value) ?? inlineImageBlock('assetId' in value ? assets.get(value.assetId) : null); return image ? [image] : [] })
+  const images = candidates.flatMap((value) => {
+    const image = inlineImageBlock(value) ?? inlineImageBlock('assetId' in value ? assets.get(value.assetId) : null)
+    return image ? [image] : []
+  })
   return images.length ? [{ type: 'text', text: toolResultContent(event) }, ...images] : toolResultContent(event)
 }
 
@@ -27,9 +30,7 @@ function applyCitations(content: string, citations: Citations | undefined): stri
   const spansByEndDesc = [...citations.spans].sort((a, b) => b.endIndex - a.endIndex)
   let marked = content
   for (const span of spansByEndDesc) {
-    const indices = [...new Set(span.references.map((ref) => sourceIndexById.get(ref.sourceId)))]
-      .filter((n): n is number => n != null)
-      .sort((a, b) => a - b)
+    const indices = [...new Set(span.references.map((ref) => sourceIndexById.get(ref.sourceId)))].filter((n): n is number => n != null).sort((a, b) => a - b)
     if (indices.length === 0) continue
     const marker = indices.map((n) => `[${n}]`).join('')
     const offset = Math.max(0, Math.min(span.endIndex, marked.length))
@@ -77,8 +78,7 @@ export function assistantMessageContent(event: Extract<SessionEvent, { type: 'as
 }
 
 export function toolResultContent(event: Extract<SessionEvent, { type: 'tool.execution_complete' }>): string {
-  return event.data.result?.detailedContent
-    ?? event.data.result?.content
-    ?? event.data.error?.message
-    ?? (event.data.success ? 'Tool completed.' : 'Tool failed.')
+  return (
+    event.data.result?.detailedContent ?? event.data.result?.content ?? event.data.error?.message ?? (event.data.success ? 'Tool completed.' : 'Tool failed.')
+  )
 }

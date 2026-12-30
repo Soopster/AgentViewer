@@ -1,8 +1,4 @@
-import type {
-  Options,
-  SpawnedProcess,
-  SpawnOptions,
-} from '@anthropic-ai/claude-agent-sdk'
+import type { Options, SpawnedProcess, SpawnOptions } from '@anthropic-ai/claude-agent-sdk'
 import { spawn } from 'node:child_process'
 import path from 'node:path'
 
@@ -35,7 +31,7 @@ export type ClaudeProcessTransportStatus = {
 
 function registry(): Registry {
   const root = globalThis as typeof globalThis & { __brumbyClaudeProcessSpawner?: Registry }
-  return root.__brumbyClaudeProcessSpawner ??= { spawner: null }
+  return (root.__brumbyClaudeProcessSpawner ??= { spawner: null })
 }
 
 declare global {
@@ -44,8 +40,7 @@ declare global {
 }
 
 function transportStatus(): ClaudeProcessTransportStatus {
-  return globalThis.__brumbyClaudeTransportStatus
-    ?? (globalThis.__brumbyClaudeTransportStatus = { kind: 'local', healthy: true, active: 0 })
+  return globalThis.__brumbyClaudeTransportStatus ?? (globalThis.__brumbyClaudeTransportStatus = { kind: 'local', healthy: true, active: 0 })
 }
 
 function shellQuote(value: string): string {
@@ -73,21 +68,24 @@ export function buildClaudeSshInvocation(options: SpawnOptions, config: ClaudeSs
   if (config.user && (!/^[A-Za-z0-9._-]+$/.test(config.user) || config.user.startsWith('-'))) throw new Error('Invalid Claude SSH user')
   const args = [
     '-T',
-    '-o', 'BatchMode=yes',
-    '-o', 'ServerAliveInterval=15',
-    '-o', 'ServerAliveCountMax=3',
-    '-o', 'ConnectTimeout=10',
-    '-o', 'StrictHostKeyChecking=yes',
+    '-o',
+    'BatchMode=yes',
+    '-o',
+    'ServerAliveInterval=15',
+    '-o',
+    'ServerAliveCountMax=3',
+    '-o',
+    'ConnectTimeout=10',
+    '-o',
+    'StrictHostKeyChecking=yes',
   ]
   if (config.port) args.push('-p', String(config.port))
   if (config.identityFile) args.push('-i', config.identityFile)
   if (config.knownHostsFile) args.push('-o', `UserKnownHostsFile=${config.knownHostsFile}`)
-  const env = Object.entries(options.env).filter(([name, value]) => (
-    value !== undefined
-    && /^[A-Za-z_][A-Za-z0-9_]*$/.test(name)
-    && SAFE_REMOTE_ENV.test(name)
-    && (config.forwardSecrets || !SECRET_REMOTE_ENV.test(name))
-  ))
+  const env = Object.entries(options.env).filter(
+    ([name, value]) =>
+      value !== undefined && /^[A-Za-z_][A-Za-z0-9_]*$/.test(name) && SAFE_REMOTE_ENV.test(name) && (config.forwardSecrets || !SECRET_REMOTE_ENV.test(name)),
+  )
   const commandParts = [
     ...(mappedRemoteCwd(options.cwd, config) ? ['cd', '--', mappedRemoteCwd(options.cwd, config)!, '&&'] : []),
     'env',
@@ -95,7 +93,7 @@ export function buildClaudeSshInvocation(options: SpawnOptions, config: ClaudeSs
     remoteCommand,
     ...options.args,
   ]
-  const command = commandParts.map((part) => part === '&&' ? part : shellQuote(part)).join(' ')
+  const command = commandParts.map((part) => (part === '&&' ? part : shellQuote(part))).join(' ')
   args.push(target, command)
   return { args, target, command }
 }
@@ -116,7 +114,9 @@ export function createClaudeSshProcessSpawner(config: ClaudeSshSpawnerConfig): C
       stdio: ['pipe', 'pipe', 'pipe'],
       signal: options.signal,
     })
-    child.stderr?.on('data', () => { /* drain SSH diagnostics; exit/error state is reported below */ })
+    child.stderr?.on('data', () => {
+      /* drain SSH diagnostics; exit/error state is reported below */
+    })
     child.once('error', (error) => {
       status.healthy = false
       status.lastError = error.message.slice(0, 500)
@@ -162,13 +162,19 @@ export function claudeProcessTransportStatus(): ClaudeProcessTransportStatus {
 }
 
 function assertSpawnedProcess(process: SpawnedProcess): SpawnedProcess {
-  if (!process || !process.stdin || typeof process.stdin.write !== 'function'
-    || !process.stdout || typeof process.stdout.on !== 'function'
-    || !('killed' in process) || !('exitCode' in process)
-    || typeof process.kill !== 'function'
-    || typeof process.on !== 'function'
-    || typeof process.once !== 'function'
-    || typeof process.off !== 'function') {
+  if (
+    !process ||
+    !process.stdin ||
+    typeof process.stdin.write !== 'function' ||
+    !process.stdout ||
+    typeof process.stdout.on !== 'function' ||
+    !('killed' in process) ||
+    !('exitCode' in process) ||
+    typeof process.kill !== 'function' ||
+    typeof process.on !== 'function' ||
+    typeof process.once !== 'function' ||
+    typeof process.off !== 'function'
+  ) {
     throw new Error('Claude process spawner must return the full SDK SpawnedProcess contract')
   }
   return process

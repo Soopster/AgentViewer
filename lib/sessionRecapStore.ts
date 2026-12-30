@@ -94,7 +94,9 @@ export async function readSessionRecapsEnabled(): Promise<boolean> {
 }
 
 export async function setSessionRecapsEnabled(enabled: boolean): Promise<boolean> {
-  await mutate((file) => { file.enabled = enabled })
+  await mutate((file) => {
+    file.enabled = enabled
+  })
   return enabled
 }
 
@@ -117,7 +119,9 @@ export async function writeSessionRecap(target: SessionRecapTarget, recap: Sessi
       keys
         .sort((a, b) => Date.parse(file.recaps[a].at) - Date.parse(file.recaps[b].at))
         .slice(0, keys.length - MAX_RECAPS)
-        .forEach((key) => { delete file.recaps[key] })
+        .forEach((key) => {
+          delete file.recaps[key]
+        })
     }
   })
 }
@@ -126,6 +130,8 @@ export async function removeSessionRecap(target: SessionRecapTarget): Promise<bo
   const key = sessionRecapKey(target.provider, target.providerInstanceId, target.sessionId)
   const file = await currentFile()
   if (!(key in file.recaps)) return false
-  await mutate((next) => { delete next.recaps[key] })
+  await mutate((next) => {
+    delete next.recaps[key]
+  })
   return true
 }

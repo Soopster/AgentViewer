@@ -22,10 +22,19 @@ export function watchFacts(target: FactsTarget, load: LoadFacts, update: (state:
     }
   }
 
-  queueMicrotask(() => { void refresh() })
-  const timer = setInterval(() => { void refresh() }, FACTS_REFRESH_MS)
+  queueMicrotask(() => {
+    void refresh()
+  })
+  const timer = setInterval(() => {
+    void refresh()
+  }, FACTS_REFRESH_MS)
   return {
-    refresh: () => { void refresh(true) },
-    dispose: () => { controller.abort(); clearInterval(timer) },
+    refresh: () => {
+      void refresh(true)
+    },
+    dispose: () => {
+      controller.abort()
+      clearInterval(timer)
+    },
   }
 }

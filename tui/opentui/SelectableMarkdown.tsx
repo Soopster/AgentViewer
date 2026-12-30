@@ -24,15 +24,7 @@ export type SelectableMarkdownProps = {
   streaming?: boolean
 }
 
-export function NativeSelectableMarkdown({
-  content,
-  syntaxStyle,
-  fg,
-  width,
-  selectionColors,
-  borderColor,
-  streaming = false,
-}: SelectableMarkdownProps) {
+export function NativeSelectableMarkdown({ content, syntaxStyle, fg, width, selectionColors, borderColor, streaming = false }: SelectableMarkdownProps) {
   const renderer = useRenderer()
   const markdownRef = useRef<MarkdownRenderable | null>(null)
   const panels = markdownPanels()
@@ -47,7 +39,10 @@ export function NativeSelectableMarkdown({
   const taskMarkers = useMemo(() => ({ unchecked, checked }), [unchecked, checked])
   const borderStyle = markdownTableBorder()
   const inner = markdownInnerTables()
-  const tableOptions = useMemo(() => ({ widthMode: inner ? 'full' : 'content', outerBorder: !inner, borders: true, borderStyle, borderColor, selectable: true }) as const, [inner, borderStyle, borderColor])
+  const tableOptions = useMemo(
+    () => ({ widthMode: inner ? 'full' : 'content', outerBorder: !inner, borders: true, borderStyle, borderColor, selectable: true }) as const,
+    [inner, borderStyle, borderColor],
+  )
 
   return (
     <markdown
@@ -77,24 +72,58 @@ export function SelectableMarkdown(props: SelectableMarkdownProps) {
     if (!large || !visible || !viewport || parsed?.source === props.content) return
     let cancelled = false
     const abort = new AbortController()
-    void parseMarkdownBlocksAsync(props.content, abort.signal).then(blocks => {
-      if (!cancelled) setParsed({ source: props.content, blocks })
-    }).catch(() => { if (!cancelled) setParsed({ source: props.content, blocks: [] }) })
-    return () => { cancelled = true; abort.abort() }
+    void parseMarkdownBlocksAsync(props.content, abort.signal)
+      .then((blocks) => {
+        if (!cancelled) setParsed({ source: props.content, blocks })
+      })
+      .catch(() => {
+        if (!cancelled) setParsed({ source: props.content, blocks: [] })
+      })
+    return () => {
+      cancelled = true
+      abort.abort()
+    }
   }, [large, visible, viewport, props.content, parsed])
-  if (!large || !viewport || parsed?.source === props.content && parsed.blocks.length < 2 && !parsed.blocks.some(block => block.code || block.list || block.table)) return <NativeSelectableMarkdown {...props} />
-  if (parsed?.source !== props.content) return <box id="transcript-block-loading" height={Math.max(1, Math.ceil(props.content.length / Math.max(props.width, 20)))}><text fg={props.fg}>Loading…</text></box>
-  return <VirtualTranscriptRows rows={parsed.blocks} threshold={1} rowKey={block => block.key}
-    documentKey={props.documentKey} geometryKey={`markdown:${props.width}`} estimateHeight={block => Math.max(block.estimatedRows, Math.ceil(block.content.length / Math.max(props.width, 20))) + block.marginBottom}
-    renderRow={block => <box key={block.key} marginBottom={block.marginBottom} flexDirection="column"><MarkdownBlockBody {...props} block={block} /></box>} />
+  if (
+    !large ||
+    !viewport ||
+    (parsed?.source === props.content && parsed.blocks.length < 2 && !parsed.blocks.some((block) => block.code || block.list || block.table))
+  )
+    return <NativeSelectableMarkdown {...props} />
+  if (parsed?.source !== props.content)
+    return (
+      <box id="transcript-block-loading" height={Math.max(1, Math.ceil(props.content.length / Math.max(props.width, 20)))}>
+        <text fg={props.fg}>Loading…</text>
+      </box>
+    )
+  return (
+    <VirtualTranscriptRows
+      rows={parsed.blocks}
+      threshold={1}
+      rowKey={(block) => block.key}
+      documentKey={props.documentKey}
+      geometryKey={`markdown:${props.width}`}
+      estimateHeight={(block) => Math.max(block.estimatedRows, Math.ceil(block.content.length / Math.max(props.width, 20))) + block.marginBottom}
+      renderRow={(block) => (
+        <box key={block.key} marginBottom={block.marginBottom} flexDirection="column">
+          <MarkdownBlockBody {...props} block={block} />
+        </box>
+      )}
+    />
+  )
 }
 
 /** Exported so parity fixtures can force structured paths on small samples. */
 export function MarkdownBlockBody({ block, ...props }: SelectableMarkdownProps & { block: MarkdownBlock }) {
   if (block.code) return <MarkdownCode {...props} block={{ ...block, code: block.code }} />
-  if (block.list) return <MarkdownList {...props} block={{ ...block, list: block.list }} renderBody={(content, width, key) =>
-    <SelectableMarkdown {...props} content={content} width={width} documentKey={`${props.documentKey}:${key}`} />} />
+  if (block.list)
+    return (
+      <MarkdownList
+        {...props}
+        block={{ ...block, list: block.list }}
+        renderBody={(content, width, key) => <SelectableMarkdown {...props} content={content} width={width} documentKey={`${props.documentKey}:${key}`} />}
+      />
+    )
   if (block.table) return <MarkdownTable {...props} block={{ ...block, table: block.table }} />
   return <NativeSelectableMarkdown {...props} content={block.content} />
 }
-

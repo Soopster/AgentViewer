@@ -9,6 +9,8 @@ export const SAFE_SERIES_COLORS = ['#0072b2', '#e69f00', '#009e73', '#cc79a7', '
 let palette: readonly `#${string}`[] = SERIES_COLORS
 
 /** Switches every chart drawn from here on. A renderer sets it from its saved choice. */
-export const setColorBlindSafe = (safe: boolean) => { palette = safe ? SAFE_SERIES_COLORS : SERIES_COLORS }
+export const setColorBlindSafe = (safe: boolean) => {
+  palette = safe ? SAFE_SERIES_COLORS : SERIES_COLORS
+}
 
 export const seriesColor = (index: number) => palette[((index % palette.length) + palette.length) % palette.length]

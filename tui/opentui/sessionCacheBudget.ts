@@ -15,7 +15,9 @@ export class SessionCacheBudget {
   onHeadroom(report: (remaining: number) => void) {
     this.report = report
   }
-  get headroom() { return Math.max(0, this.limit - this.bytes) }
+  get headroom() {
+    return Math.max(0, this.limit - this.bytes)
+  }
   private changed() {
     if (!this.report || this.pending) return
     this.pending = true
@@ -33,11 +35,23 @@ export class SessionCacheBudget {
     this.sizes.set(key, Number.isFinite(bytes) ? Math.max(0, bytes) : 0)
     this.changed()
   }
-  retain(key: string) { this.pins.set(key, (this.pins.get(key) ?? 0) + 1) }
-  release(key: string) { const count = (this.pins.get(key) ?? 0) - 1; if (count > 0) this.pins.set(key, count); else this.pins.delete(key) }
-  isPinned(key: string) { return this.pins.has(key) }
-  forget(key: string) { if (this.sizes.delete(key)) this.changed() }
-  get bytes() { return [...this.sizes.values()].reduce((sum, bytes) => sum + bytes, 0) }
+  retain(key: string) {
+    this.pins.set(key, (this.pins.get(key) ?? 0) + 1)
+  }
+  release(key: string) {
+    const count = (this.pins.get(key) ?? 0) - 1
+    if (count > 0) this.pins.set(key, count)
+    else this.pins.delete(key)
+  }
+  isPinned(key: string) {
+    return this.pins.has(key)
+  }
+  forget(key: string) {
+    if (this.sizes.delete(key)) this.changed()
+  }
+  get bytes() {
+    return [...this.sizes.values()].reduce((sum, bytes) => sum + bytes, 0)
+  }
   evictSession(key: string) {
     this.forget(key)
     for (const reference of this.owners) {

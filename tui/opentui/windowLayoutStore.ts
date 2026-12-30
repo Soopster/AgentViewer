@@ -51,25 +51,46 @@ function storePath(): string {
 }
 
 const object = (value: unknown): value is Record<string, unknown> => Boolean(value && typeof value === 'object' && !Array.isArray(value))
-const strings = (value: unknown): value is string[] => Array.isArray(value) && value.every(item => typeof item === 'string')
+const strings = (value: unknown): value is string[] => Array.isArray(value) && value.every((item) => typeof item === 'string')
 const fraction = (value: unknown) => typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 1
 function validLayout(value: unknown): value is SavedWindowLayout {
-  if (!object(value) || typeof value.id !== 'string' || typeof value.name !== 'string' || typeof value.savedAt !== 'number' || !Number.isFinite(value.savedAt)) return false
+  if (!object(value) || typeof value.id !== 'string' || typeof value.name !== 'string' || typeof value.savedAt !== 'number' || !Number.isFinite(value.savedAt))
+    return false
   if (!['split', 'main-stack', 'grid'].includes(String(value.arrangement)) || !['columns', 'rows'].includes(String(value.orientation))) return false
-  if (typeof value.readerLast !== 'boolean' || !fraction(value.readerShare) || !fraction(value.secondaryShare) || (value.bottomShare !== undefined && !fraction(value.bottomShare))) return false
-  if (value.reader !== null && typeof value.reader !== 'string' || !strings(value.panes) || !strings(value.surfaces)) return false
+  if (
+    typeof value.readerLast !== 'boolean' ||
+    !fraction(value.readerShare) ||
+    !fraction(value.secondaryShare) ||
+    (value.bottomShare !== undefined && !fraction(value.bottomShare))
+  )
+    return false
+  if ((value.reader !== null && typeof value.reader !== 'string') || !strings(value.panes) || !strings(value.surfaces)) return false
   for (const field of ['order', 'popoverTabs']) if (value[field] !== undefined && !strings(value[field])) return false
   if (value.stacks !== undefined && (!Array.isArray(value.stacks) || !value.stacks.every(strings))) return false
   if (value.primaryOpen !== undefined && typeof value.primaryOpen !== 'boolean') return false
   if (value.activePopoverTab != null && typeof value.activePopoverTab !== 'string') return false
   if (value.splitTree !== undefined && !validWindowSplitTree(value.splitTree)) return false
   if (value.surfaceMeta !== undefined && !object(value.surfaceMeta)) return false
-  if (value.surfaceMeta && Object.values(value.surfaceMeta).some(meta => !object(meta) || ['cwd', 'session', 'path'].some(field => meta[field] !== undefined && typeof meta[field] !== 'string'))) return false
+  if (
+    value.surfaceMeta &&
+    Object.values(value.surfaceMeta).some(
+      (meta) => !object(meta) || ['cwd', 'session', 'path'].some((field) => meta[field] !== undefined && typeof meta[field] !== 'string'),
+    )
+  )
+    return false
   if (value.coordinatorRunId !== undefined && typeof value.coordinatorRunId !== 'string') return false
-  if (value.weights !== undefined && (!object(value.weights) || Object.values(value.weights).some(weights => !Array.isArray(weights) || weights.some(weight => typeof weight !== 'number' || !Number.isFinite(weight) || weight <= 0)))) return false
+  if (
+    value.weights !== undefined &&
+    (!object(value.weights) ||
+      Object.values(value.weights).some(
+        (weights) => !Array.isArray(weights) || weights.some((weight) => typeof weight !== 'number' || !Number.isFinite(weight) || weight <= 0),
+      ))
+  )
+    return false
   if (value.floating != null) {
     const floating = value.floating
-    if (!object(floating) || typeof floating.key !== 'string' || !Number.isInteger(floating.slot) || Number(floating.slot) < 0 || !object(floating.rect)) return false
+    if (!object(floating) || typeof floating.key !== 'string' || !Number.isInteger(floating.slot) || Number(floating.slot) < 0 || !object(floating.rect))
+      return false
     for (const field of ['x', 'y', 'width', 'height']) if (typeof floating.rect[field] !== 'number' || !Number.isFinite(floating.rect[field])) return false
     if (Number(floating.rect.width) <= 0 || Number(floating.rect.height) <= 0) return false
   }
@@ -116,7 +137,12 @@ export function saveWindowLayout(project: string, layout: WindowLayoutContents, 
   const taken = new Set(existing.map((entry) => entry.name))
   let number = existing.length + 1
   while (taken.has(`Layout ${number}`)) number += 1
-  const saved: SavedWindowLayout = { ...layout, id: `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, name: name === undefined ? `Layout ${number}` : layoutName(name), savedAt: Date.now() }
+  const saved: SavedWindowLayout = {
+    ...layout,
+    id: `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`,
+    name: name === undefined ? `Layout ${number}` : layoutName(name),
+    savedAt: Date.now(),
+  }
   store.projects[project] = [...existing, saved].sort((a, b) => b.savedAt - a.savedAt).slice(0, MAX_PER_PROJECT)
   writeStore(store)
   return saved
@@ -137,7 +163,8 @@ export function updateWindowLayout(project: string, id: string, change: { name?:
   if (index < 0) throw new Error('That saved layout no longer exists')
   const previous = existing[index]!
   const saved = {
-    ...previous, ...change.layout,
+    ...previous,
+    ...change.layout,
     id: previous.id,
     name: change.name === undefined ? previous.name : layoutName(change.name),
     savedAt: Date.now(),
@@ -158,9 +185,20 @@ export function deleteWindowLayout(project: string, id: string): void {
 export function describeSavedLayout(layout: SavedWindowLayout): string {
   const windows = new Set([
     ...(layout.primaryOpen !== false && layout.reader ? [layout.reader] : []),
-    ...layout.panes, ...layout.surfaces.map(surfaceWindowKey), ...(layout.stacks ?? []).flat(),
-    ...(layout.popoverTabs ?? []).map(surfaceWindowKey), ...(layout.floating ? [layout.floating.key] : []),
+    ...layout.panes,
+    ...layout.surfaces.map(surfaceWindowKey),
+    ...(layout.stacks ?? []).flat(),
+    ...(layout.popoverTabs ?? []).map(surfaceWindowKey),
+    ...(layout.floating ? [layout.floating.key] : []),
   ]).size
-  const shape = layout.splitTree ? 'mixed splits' : layout.arrangement === 'grid' ? 'grid' : layout.arrangement === 'main-stack' ? 'stack' : layout.orientation === 'rows' ? 'stacked split' : 'split'
+  const shape = layout.splitTree
+    ? 'mixed splits'
+    : layout.arrangement === 'grid'
+      ? 'grid'
+      : layout.arrangement === 'main-stack'
+        ? 'stack'
+        : layout.orientation === 'rows'
+          ? 'stacked split'
+          : 'split'
   return `${shape} · ${windows} window${windows === 1 ? '' : 's'}${layout.surfaces.length ? ` · ${layout.surfaces.join(', ')}` : ''}`
 }

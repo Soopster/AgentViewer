@@ -13,7 +13,7 @@ const script = fileURLToPath(import.meta.url)
 const phase = process.argv[2]
 async function until(check: () => boolean) {
   const deadline = Date.now() + 10000
-  while (!check() && Date.now() < deadline) await new Promise(resolve => setTimeout(resolve, 20))
+  while (!check() && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 20))
   assert.ok(check(), 'fixture did not settle')
 }
 if (!phase) {
@@ -23,13 +23,17 @@ if (!phase) {
   execFileSync('git', ['-C', cwd, 'add', '.'])
   execFileSync('git', ['-C', cwd, '-c', 'user.name=Smoke', '-c', 'user.email=smoke@example.test', 'commit', '-qm', 'fixture'])
   const owner = spawn(process.execPath, [script, 'owner', cwd], { stdio: 'ignore' })
-  const exited = new Promise(resolve => owner.once('exit', resolve))
+  const exited = new Promise((resolve) => owner.once('exit', resolve))
   try {
     await until(() => existsSync(path.join(cwd, 'ready.json')))
     execFileSync(process.execPath, [script, 'observer', cwd], { timeout: 20000, stdio: 'pipe' })
-    owner.kill('SIGTERM'); await exited
+    owner.kill('SIGTERM')
+    await exited
     execFileSync(process.execPath, [script, 'takeover', cwd], { timeout: 20000, stdio: 'pipe' })
-  } finally { owner.kill('SIGTERM'); await exited }
+  } finally {
+    owner.kill('SIGTERM')
+    await exited
+  }
 
   // A process that only runs the maintenance sweep — the AHP sidecar that
   // `brumby web` spawns — must never take ownership. It did: a team is
@@ -43,12 +47,17 @@ if (!phase) {
   execFileSync('git', ['-C', sidecarCwd, '-c', 'user.name=Smoke', '-c', 'user.email=smoke@example.test', 'commit', '-qm', 'fixture'])
   execFileSync(process.execPath, [script, 'enable', sidecarCwd], { timeout: 20000, stdio: 'pipe' })
   const sidecar = spawn(process.execPath, [script, 'sidecar', sidecarCwd], { stdio: 'ignore' })
-  const sidecarExited = new Promise(resolve => sidecar.once('exit', resolve))
+  const sidecarExited = new Promise((resolve) => sidecar.once('exit', resolve))
   try {
     await until(() => existsSync(path.join(sidecarCwd, 'swept.json')))
     execFileSync(process.execPath, [script, 'ui', sidecarCwd], { timeout: 20000, stdio: 'pipe' })
-  } finally { sidecar.kill('SIGTERM'); await sidecarExited }
-  console.log('Two live hosts: credentials preserved, duplicate dispatch/recovery/stop blocked, dead-owner takeover retains task and session; a sweeping sidecar never claims, a UI read adopts only a dead owner')
+  } finally {
+    sidecar.kill('SIGTERM')
+    await sidecarExited
+  }
+  console.log(
+    'Two live hosts: credentials preserved, duplicate dispatch/recovery/stop blocked, dead-owner takeover retains task and session; a sweeping sidecar never claims, a UI read adopts only a dead owner',
+  )
 } else {
   process.chdir(process.argv[3]!)
   const { mock } = await (0, eval)('import("bun:test")')
@@ -59,9 +68,13 @@ if (!phase) {
       assert.equal(phase, 'owner')
       return { provider: 'codex', sessionId: 'worker-session', isPending: false }
     },
-    readViewSessionInfo: async (sessionId: string) => sessionId === 'worker-session' ? JSON.parse(readFileSync('native.json', 'utf8')) : { sessionId, provider: 'codex', cwd: process.cwd() },
+    readViewSessionInfo: async (sessionId: string) =>
+      sessionId === 'worker-session' ? JSON.parse(readFileSync('native.json', 'utf8')) : { sessionId, provider: 'codex', cwd: process.cwd() },
     readViewSessionRunning: () => ({ running: false, pendingPermissions: [], pendingPrompts: [] }),
-    streamViewSessionTurn: async () => { starts++; return new Promise<Response>(() => {}) },
+    streamViewSessionTurn: async () => {
+      starts++
+      return new Promise<Response>(() => {})
+    },
   }))
   const coord = await import('../lib/agentCoordination')
   const hostOwner = async () => {
@@ -80,7 +93,9 @@ if (!phase) {
     for (let i = 0; i < 3; i++) await coord.runProtocolMaintenanceSweep()
     assert.equal((await hostOwner())[0]?.owner_pid, enabledBy, 'a maintenance sweep never takes over a team, even from an exited owner')
     writeFileSync('swept.json', JSON.stringify({ pid: process.pid }))
-    setInterval(() => { void coord.runProtocolMaintenanceSweep() }, 200)
+    setInterval(() => {
+      void coord.runProtocolMaintenanceSweep()
+    }, 200)
     await new Promise(() => {})
   }
   if (phase === 'ui') {
@@ -105,21 +120,46 @@ if (!phase) {
     if (phase === 'observer') {
       assert.equal((await coord.readInteractiveCoordinator('lead-chat')).executionElsewhere, true)
       const { executeExternalCoordinatorAction: execute } = await import('../lib/agentCoordinationExternal')
-      const inspected = await execute({ ...lead, action: 'inspect_recovery', agent: 'agent-1' }) as Awaited<ReturnType<typeof coord.inspectExternalProtocolRecovery>>
+      const inspected = (await execute({ ...lead, action: 'inspect_recovery', agent: 'agent-1' })) as Awaited<
+        ReturnType<typeof coord.inspectExternalProtocolRecovery>
+      >
       assert.equal(inspected.executionElsewhere, true)
-      const foreignResult = await execute({ ...lead, action: 'read_result', taskId }) as { checkout: unknown; integrationBlockers: string[] }
+      const foreignResult = (await execute({ ...lead, action: 'read_result', taskId })) as { checkout: unknown; integrationBlockers: string[] }
       assert.equal(foreignResult.checkout, null, 'foreign result inspection does not inspect local checkout paths')
-      assert.ok(foreignResult.integrationBlockers.some(reason => reason.includes('another host')))
-      await assert.rejects(execute({ ...lead, action: 'integrate_result', taskId, reviewToken: 'foreign-review', requestId: 'foreign-integrate' }), /another host/)
+      assert.ok(foreignResult.integrationBlockers.some((reason) => reason.includes('another host')))
+      await assert.rejects(
+        execute({ ...lead, action: 'integrate_result', taskId, reviewToken: 'foreign-review', requestId: 'foreign-integrate' }),
+        /another host/,
+      )
 
-      const taskInspection = await execute({ ...lead, action: 'read_task', taskId }) as Awaited<ReturnType<typeof coord.readExternalProtocolTask>>
-      await assert.rejects(execute({ ...lead, action: 'cancel_task', taskId, expectedRevision: taskInspection.revision, reason: 'Foreign observer must not cancel', requestId: 'foreign-cancel' }), /another local Brumby host/)
+      const taskInspection = (await execute({ ...lead, action: 'read_task', taskId })) as Awaited<ReturnType<typeof coord.readExternalProtocolTask>>
+      await assert.rejects(
+        execute({
+          ...lead,
+          action: 'cancel_task',
+          taskId,
+          expectedRevision: taskInspection.revision,
+          reason: 'Foreign observer must not cancel',
+          requestId: 'foreign-cancel',
+        }),
+        /another local Brumby host/,
+      )
       assert.equal((await coord.readExternalProtocolTask(lead, taskId)).task.status, taskInspection.task.status)
 
       assert.equal(inspected.executions[0]!.canAcknowledge, false)
       assert.equal((await hostOwner())[0]?.owner_pid === process.pid, false, 'MCP inspection never claims the host')
       const reservation = inspected.executions[0]!.reservation!
-      await assert.rejects(execute({ ...lead, action: 'acknowledge_execution', targetAgentId: 'agent-1', expectedTaskId: reservation.taskId, expectedCreatedAt: reservation.createdAt, requestId: 'foreign-host-ack' }), /another local Brumby host/)
+      await assert.rejects(
+        execute({
+          ...lead,
+          action: 'acknowledge_execution',
+          targetAgentId: 'agent-1',
+          expectedTaskId: reservation.taskId,
+          expectedCreatedAt: reservation.createdAt,
+          requestId: 'foreign-host-ack',
+        }),
+        /another local Brumby host/,
+      )
 
       await coord.adoptOrphanedInteractiveHost('lead-chat', 'codex')
       assert.notEqual((await hostOwner())[0]?.owner_pid, process.pid, 'a UI read never displaces a live owner')
@@ -141,7 +181,7 @@ if (!phase) {
       await until(() => starts === 1)
       const snapshot = (await coord.readSessionCoordinator('lead-chat', 'codex'))!
       assert.equal(snapshot.tasks[0].id, taskId)
-      assert.equal(snapshot.agents.find(agent => agent.id === 'agent-1')?.sessionId, 'worker-session')
+      assert.equal(snapshot.agents.find((agent) => agent.id === 'agent-1')?.sessionId, 'worker-session')
     }
     process.exit(0)
   }

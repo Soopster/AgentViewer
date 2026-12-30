@@ -18,17 +18,29 @@ if (!phase) {
     for (const step of ['accepted', 'recover', 'settled']) {
       execFileSync(process.execPath, [fileURLToPath(import.meta.url), step, fixture], { timeout: 15_000, stdio: 'pipe' })
     }
-    console.log('TUI process restart: accepted request survives lost response, explicit retry creates one ledger task, confirmed request clears; scope and journal failures isolated')
-  } finally { rmSync(fixture, { recursive: true, force: true }) }
+    console.log(
+      'TUI process restart: accepted request survives lost response, explicit retry creates one ledger task, confirmed request clears; scope and journal failures isolated',
+    )
+  } finally {
+    rmSync(fixture, { recursive: true, force: true })
+  }
 } else {
   process.chdir(process.argv[3]!)
   delete process.env.BRUMBY_ATTACH
   const coord = await import('../lib/agentCoordination')
-  const identity: ExternalProtocolIdentity = phase === 'accepted'
-    ? (await coord.createExternalProtocolRun({ baseCwd: process.cwd(), provider: 'codex', prompt: 'Request recovery fixture', participantName: 'lead' })).participant
-    : JSON.parse(readFileSync('identity.json', 'utf8'))
+  const identity: ExternalProtocolIdentity =
+    phase === 'accepted'
+      ? (await coord.createExternalProtocolRun({ baseCwd: process.cwd(), provider: 'codex', prompt: 'Request recovery fixture', participantName: 'lead' }))
+          .participant
+      : JSON.parse(readFileSync('identity.json', 'utf8'))
   if (phase === 'accepted') writeFileSync('identity.json', JSON.stringify(identity), { mode: 0o600 })
-  const data = { snapshot: null, interactive: { enabled: true, autoContinue: false, remainingTurns: 4, delivery: null }, recoveries: [], permissions: [], runningAgentIds: [] }
+  const data = {
+    snapshot: null,
+    interactive: { enabled: true, autoContinue: false, remainingTurns: 4, delivery: null },
+    recoveries: [],
+    permissions: [],
+    runningAgentIds: [],
+  }
   const { mock } = await (0, eval)('import("bun:test")')
   let sends = 0
   mock.module(fileURLToPath(new URL('../lib/tui/service.ts', import.meta.url)), () => ({
@@ -37,9 +49,12 @@ if (!phase) {
     subscribeTuiProtocolRunChanges: () => () => {},
     sendTuiSessionCoordination: async (_sessionId: string, _provider: string, request: TuiSessionCoordinationRequest) => {
       sends++
-      await coord.runExternalProtocolIdempotent(identity, 'tui_recovery_test', request.requestId, () => coord.createExternalProtocolTask(identity, {
-        title: request.detail, detail: request.detail,
-      }))
+      await coord.runExternalProtocolIdempotent(identity, 'tui_recovery_test', request.requestId, () =>
+        coord.createExternalProtocolTask(identity, {
+          title: request.detail,
+          detail: request.detail,
+        }),
+      )
       if (phase === 'accepted') {
         writeFileSync('request.json', JSON.stringify(request), { mode: 0o600 })
         // Exit after the server committed the effect, before its response reaches the TUI.
@@ -53,7 +68,7 @@ if (!phase) {
   const journal = await import('../lib/tui/coordinatorRequests')
   const session = { sessionId: 'lead-chat', provider: 'codex' as const, title: 'Restart fixture', cwd: process.cwd() }
   store.openInteractiveCoordinator(session)
-  await new Promise(resolve => setTimeout(resolve, 0))
+  await new Promise((resolve) => setTimeout(resolve, 0))
   const scope = journal.coordinatorRequestScope(session.provider, session.sessionId)
   if (phase === 'accepted') {
     await store.runInteractiveCoordinatorAction({ action: 'delegate', detail: 'Exactly one durable task', to: 'auto' })
@@ -72,7 +87,11 @@ if (!phase) {
     const recordDir = path.join(directory, readdirSync(directory)[0]!)
     assert.equal(statSync(path.join(recordDir, readdirSync(recordDir)[0]!)).mode & 0o777, 0o600)
     process.env.BRUMBY_ATTACH = 'http://127.0.0.1:9999'
-    assert.equal(journal.readPendingCoordinatorRequest(journal.coordinatorRequestScope('codex', session.sessionId)), null, 'remote host must not inherit a local request')
+    assert.equal(
+      journal.readPendingCoordinatorRequest(journal.coordinatorRequestScope('codex', session.sessionId)),
+      null,
+      'remote host must not inherit a local request',
+    )
     delete process.env.BRUMBY_ATTACH
     assert.equal(journal.readPendingCoordinatorRequest(journal.coordinatorRequestScope('claude', session.sessionId)), null, 'provider identities are distinct')
     assert.equal(await store.retryInteractiveCoordinatorAction(), true)
@@ -85,14 +104,18 @@ if (!phase) {
     const pending = { action: 'message' as const, detail: 'Saved for inspection', requestId: 'held-request', to: 'lead' }
     journal.reserveCoordinatorRequest(scope, pending)
     assert.throws(() => journal.reserveCoordinatorRequest(scope, { ...pending, requestId: 'different' }), journal.PendingCoordinatorRequestError)
-    store.closeInteractiveCoordinator(); store.openInteractiveCoordinator(session)
+    store.closeInteractiveCoordinator()
+    store.openInteractiveCoordinator(session)
     assert.deepEqual(store.getInteractiveCoordinatorState().pending, pending)
     store.discardInteractiveCoordinatorAction()
     assert.equal(journal.readPendingCoordinatorRequest(scope), null)
     journal.reserveCoordinatorRequest(scope, pending)
     const root = path.join(process.cwd(), '.brumby-data', 'coordinator-requests-v1')
     const directory = path.join(root, readdirSync(root)[0]!)
-    const file = path.join(directory, readdirSync(directory).find(file => file.endsWith('.json'))!)
+    const file = path.join(
+      directory,
+      readdirSync(directory).find((file) => file.endsWith('.json'))!,
+    )
     writeFileSync(file, '{invalid')
     assert.throws(() => journal.readPendingCoordinatorRequest(scope))
     assert.equal(await store.runInteractiveCoordinatorAction({ action: 'delegate', detail: 'Must not reach server' }), false)
@@ -101,7 +124,7 @@ if (!phase) {
     rmSync(root, { recursive: true, force: true })
     writeFileSync(root, 'not a directory')
     store.openInteractiveCoordinator(session)
-    await new Promise(resolve => setTimeout(resolve, 0))
+    await new Promise((resolve) => setTimeout(resolve, 0))
     assert.match(store.getInteractiveCoordinatorState().error!, /Could not read unconfirmed/)
     assert.equal(await store.runInteractiveCoordinatorAction({ action: 'delegate', detail: 'Cannot save this request' }), false)
     assert.equal(sends, 0, 'failed persistence must prevent submission')

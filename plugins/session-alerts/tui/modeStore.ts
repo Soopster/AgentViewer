@@ -15,7 +15,14 @@ function commit(next: SessionAlertMode): void {
 }
 
 export function loadSessionAlertMode(): void {
-  loaded ??= getConfiguredTuiSessionAlerts().then((value) => { if (!chosen) commit(value) }).catch(() => {}).finally(() => { ready = true })
+  loaded ??= getConfiguredTuiSessionAlerts()
+    .then((value) => {
+      if (!chosen) commit(value)
+    })
+    .catch(() => {})
+    .finally(() => {
+      ready = true
+    })
 }
 
 export const hasLoadedSessionAlertMode = () => ready || chosen
@@ -27,7 +34,9 @@ export function readSessionAlertMode(): SessionAlertMode {
 export function subscribeSessionAlertMode(listener: () => void): () => void {
   loadSessionAlertMode()
   listeners.add(listener)
-  return () => { listeners.delete(listener) }
+  return () => {
+    listeners.delete(listener)
+  }
 }
 
 export function useSessionAlertMode(): SessionAlertMode {

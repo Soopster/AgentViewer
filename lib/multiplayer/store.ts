@@ -19,7 +19,9 @@ function file(name: string): string {
 async function readPresenceFile(): Promise<Presence[]> {
   try {
     const parsed = JSON.parse(await fs.readFile(file('presence.json'), 'utf-8')) as unknown
-    return Array.isArray(parsed) ? parsed.filter((entry): entry is Presence => Boolean(entry && typeof entry === 'object' && typeof (entry as Presence).clientId === 'string')) : []
+    return Array.isArray(parsed)
+      ? parsed.filter((entry): entry is Presence => Boolean(entry && typeof entry === 'object' && typeof (entry as Presence).clientId === 'string'))
+      : []
   } catch {
     return []
   }
@@ -31,7 +33,7 @@ export async function heartbeat(entry: Omit<Presence, 'at'>, leaving = false): P
   await fs.mkdir(path.dirname(target), { recursive: true })
   return withFileLock(target, async () => {
     const now = Date.now()
-    const others = livePresence(await readPresenceFile(), now).filter(existing => existing.clientId !== entry.clientId)
+    const others = livePresence(await readPresenceFile(), now).filter((existing) => existing.clientId !== entry.clientId)
     const next = leaving ? others : [...others, { ...entry, at: now }]
     const temp = `${target}.${process.pid}.tmp`
     await fs.writeFile(temp, JSON.stringify(next), { mode: 0o600 })
@@ -58,7 +60,7 @@ export async function addComment(input: Omit<SessionComment, 'id' | 'at'>): Prom
 
 /** A session's comments, oldest first (the newest `MAX_COMMENTS_READ` overall are read). */
 export async function readComments(sessionKey: string): Promise<SessionComment[]> {
-  return (await allComments()).filter(comment => comment.sessionKey === sessionKey)
+  return (await allComments()).filter((comment) => comment.sessionKey === sessionKey)
 }
 
 // Every beat asks; the file is parsed again only when it has moved. It is append-only, so size says so.
@@ -66,13 +68,16 @@ let parsed: { stamp: string; comments: SessionComment[] } | null = null
 
 async function allComments(): Promise<SessionComment[]> {
   const target = file('comments.jsonl')
-  let text = '', stamp = ''
+  let text = '',
+    stamp = ''
   try {
     const info = await fs.stat(target)
     stamp = `${target}:${info.ino}:${info.size}:${info.mtimeMs}`
     if (parsed?.stamp === stamp) return parsed.comments
     text = await fs.readFile(target, 'utf-8')
-  } catch { return [] }
+  } catch {
+    return []
+  }
   const comments: SessionComment[] = []
   for (const line of text.split('\n').slice(-MAX_COMMENTS_READ)) {
     if (!line) continue

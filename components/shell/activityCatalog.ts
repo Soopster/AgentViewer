@@ -7,7 +7,7 @@ import type { Session } from '@/lib/types'
 // The runtime sends activity changes more often than the catalog changes.
 // Keep only the latest ordering, scoped to this immutable catalog revision.
 export function createActivityCatalog(sessions: readonly Session[]) {
-  const rows = sessions.map(session => ({
+  const rows = sessions.map((session) => ({
     key: sessionIdentityKey(session),
     title: session.customTitle || session.summary || session.firstPrompt || session.sessionId,
     cwd: session.cwd ?? null,

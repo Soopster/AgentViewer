@@ -10,8 +10,12 @@ export async function scaffoldProviderExtension(root, id, displayName) {
   if (typeof displayName !== 'string' || !displayName.trim()) throw new Error('A display name is required.')
   const base = path.join(root, 'lib/extensions/providers')
   const directory = path.join(base, id)
-  try { await access(directory); throw new Error(`Provider directory already exists: ${id}`) }
-  catch (error) { if (error.code !== 'ENOENT') throw error }
+  try {
+    await access(directory)
+    throw new Error(`Provider directory already exists: ${id}`)
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error
+  }
   const catalogPath = path.join(base, 'catalog.ts')
   const registryPath = path.join(base, 'registry.ts')
   const [catalog, registry] = await Promise.all([readFile(catalogPath, 'utf8'), readFile(registryPath, 'utf8')])
@@ -70,7 +74,10 @@ export const runtime: ProviderRuntime = {
   await mkdir(directory)
   await Promise.all(Object.entries({ manifest, server, adapter, runtime }).map(([name, content]) => writeFile(path.join(directory, `${name}.ts`), content)))
   const binding = `provider_${id.replaceAll('-', '_')}`
-  await writeFile(catalogPath, `import { manifest as ${binding} } from './${id}/manifest'\n` + catalog.replace(catalogMarker, `${catalogMarker}\n  '${id}': ${binding},`))
+  await writeFile(
+    catalogPath,
+    `import { manifest as ${binding} } from './${id}/manifest'\n` + catalog.replace(catalogMarker, `${catalogMarker}\n  '${id}': ${binding},`),
+  )
   await writeFile(registryPath, registry.replace(registryMarker, `${registryMarker}\n  '${id}': async () => (await import('./${id}/server')).extension,`))
   return directory
 }

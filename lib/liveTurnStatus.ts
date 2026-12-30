@@ -11,16 +11,14 @@ export function apiRetryStatus(frame: Record<string, unknown>): LiveTurnStatus {
 }
 
 export function usageLimitResetsAt(payload: Record<string, unknown>): number | null {
-  const limit = payload.usage_limit && typeof payload.usage_limit === 'object' ? payload.usage_limit as { resets_at?: unknown } : null
+  const limit = payload.usage_limit && typeof payload.usage_limit === 'object' ? (payload.usage_limit as { resets_at?: unknown }) : null
   return typeof limit?.resets_at === 'number' && Number.isFinite(limit.resets_at) ? limit.resets_at : null
 }
 
 export function usageLimitWaitText(resetsAt: number, now = Date.now()): string {
   const at = new Date(resetsAt * 1000)
   const sameDay = at.toDateString() === new Date(now).toDateString()
-  const when = at.toLocaleString(undefined, sameDay
-    ? { hour: 'numeric', minute: '2-digit' }
-    : { weekday: 'short', hour: 'numeric', minute: '2-digit' })
+  const when = at.toLocaleString(undefined, sameDay ? { hour: 'numeric', minute: '2-digit' } : { weekday: 'short', hour: 'numeric', minute: '2-digit' })
   return `Usage limit reached; Claude continues when it resets at ${when}`
 }
 

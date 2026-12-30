@@ -18,43 +18,57 @@ import path from 'path'
 process.chdir(mkdtempSync(path.join(tmpdir(), 'brumby-typing-render-smoke-')))
 // Keep provider discovery and real session activity out of the render count.
 const specifier: string = 'bun:test'
-const { mock } = await import(specifier) as { mock: { module(name: string, factory: () => unknown): void } }
+const { mock } = (await import(specifier)) as { mock: { module(name: string, factory: () => unknown): void } }
 const session = { provider: 'codex', sessionId: 'typing', cwd: process.cwd(), lastModified: 1, summary: 'Typing' }
 const sessions = [session]
 const detail = { info: session, rawMessages: [], threadedMessages: [], transcriptCards: [], contextUsage: null }
 const metadata = { models: [], currentModel: null, contextUsage: null }
 const client = await import('./sessionDetailWorkerClient')
-mock.module('./sessionDetailWorkerClient', () => ({ ...client,
-  readTuiSessionsAsync: async () => sessions, readTuiSessionDetailAsync: async () => detail,
-}))
+mock.module('./sessionDetailWorkerClient', () => ({ ...client, readTuiSessionsAsync: async () => sessions, readTuiSessionDetailAsync: async () => detail }))
 const metadataClient = await import('./metadataWorkerClient')
 mock.module('./metadataWorkerClient', () => ({ ...metadataClient, readTuiSessionMetadataAsync: async () => metadata }))
 const service = await import('../../lib/tui/service')
-mock.module('../../lib/tui/service', () => ({ ...service,
-  readTuiProvider: async () => 'codex', readTuiSessions: async () => sessions,
-  readTuiSessionDetail: async () => detail, readTuiSessionMetadata: async () => metadata,
+mock.module('../../lib/tui/service', () => ({
+  ...service,
+  readTuiProvider: async () => 'codex',
+  readTuiSessions: async () => sessions,
+  readTuiSessionDetail: async () => detail,
+  readTuiSessionMetadata: async () => metadata,
   readTuiRuntimeActivity: async () => ({ running: [], waiting: [], attention: [] }),
-  listTuiRunningSessions: async () => [], prewarmTuiSession: async () => {},
-  readTuiSlashCommands: async () => [], readTuiComposerOptions: async () => ({ agents: [], models: [] }),
+  listTuiRunningSessions: async () => [],
+  prewarmTuiSession: async () => {},
+  readTuiSlashCommands: async () => [],
+  readTuiComposerOptions: async () => ({ agents: [], models: [] }),
 }))
 const { default: OpenTuiApp, readRootRenderCount } = await import('./App')
 const setup = await testRender(<OpenTuiApp />, { width: 140, height: 40, kittyKeyboard: true })
 const settle = async (ms = 300) => {
-  await act(async () => { await new Promise((resolve) => setTimeout(resolve, ms)) })
-  await act(async () => { await setup.flush() })
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, ms))
+  })
+  await act(async () => {
+    await setup.flush()
+  })
 }
 await settle(2500)
 
-act(() => { setup.mockInput.pressKey('c') })
+act(() => {
+  setup.mockInput.pressKey('c')
+})
 await settle(500)
 // Four characters first: crossing from none to some changes the stats row's
 // shape, which is a legitimate render.
-for (const ch of 'abcd') act(() => { setup.mockInput.pressKey(ch) })
+for (const ch of 'abcd')
+  act(() => {
+    setup.mockInput.pressKey(ch)
+  })
 await settle(500)
 
 const before = readRootRenderCount()
 for (const ch of 'efghi') {
-  act(() => { setup.mockInput.pressKey(ch) })
+  act(() => {
+    setup.mockInput.pressKey(ch)
+  })
   await settle(60)
 }
 await settle(400)

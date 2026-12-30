@@ -31,11 +31,15 @@ try {
   assert.equal(parseSpecCommand('see /speckit'), null)
 
   for (const renderer of ['web', 'tui'] as const) {
-    assert(listPluginComposerSlashCommands(renderer, 'pi').some(item => item.command === '/speckit'), `${renderer} lists /speckit`)
+    assert(
+      listPluginComposerSlashCommands(renderer, 'pi').some((item) => item.command === '/speckit'),
+      `${renderer} lists /speckit`,
+    )
     assert.equal(matchPluginComposerSlashCommand('/speckit add a thing', renderer, 'pi'), undefined)
   }
 
-  const repo = path.join(home, 'repo'), nested = path.join(repo, 'src')
+  const repo = path.join(home, 'repo'),
+    nested = path.join(repo, 'src')
   mkdirSync(path.join(repo, '.git'), { recursive: true })
   mkdirSync(nested)
   const target = { provider: 'pi' as const, sessionId: 'spec-smoke' }
@@ -48,7 +52,8 @@ try {
   assert.equal((await send(first)).message, first, 'never expanded twice')
   let state = await readSpecKit(nested, session)
   assert(state.initialized && state.root === repo && state.active?.id.startsWith('001-'), JSON.stringify(state.active?.id))
-  const feature = state.active!.id, dir = path.join(repo, 'specs', feature)
+  const feature = state.active!.id,
+    dir = path.join(repo, 'specs', feature)
   await assert.rejects(send('/speckit /plan'), /\/speckit \/specify/)
   await assert.rejects(send('/speckit /tasks'), /\/speckit \//)
 
@@ -68,7 +73,10 @@ try {
 
   assert(((await send('/speckit /plan use sqlite')).message as string).includes('IMPL_PLAN'))
   writeFileSync(path.join(dir, 'plan.md'), '# Implementation Plan: Albums\n\n## Technical Context\n\n**Storage**: sqlite\n')
-  writeFileSync(path.join(dir, 'tasks.md'), '# Tasks\n\n## Phase 1: Setup\n\n- [ ] T001 Create src/db.ts\n\n## Phase 2: User Story 1\n\n- [ ] T002 [P] [US1] Albums in src/albums.ts (FR-001)\n\n## Phase 3: User Story 2\n\n- [ ] T003 [US2] Sharing in src/share.ts\n')
+  writeFileSync(
+    path.join(dir, 'tasks.md'),
+    '# Tasks\n\n## Phase 1: Setup\n\n- [ ] T001 Create src/db.ts\n\n## Phase 2: User Story 1\n\n- [ ] T002 [P] [US1] Albums in src/albums.ts (FR-001)\n\n## Phase 3: User Story 2\n\n- [ ] T003 [US2] Sharing in src/share.ts\n',
+  )
   state = await readSpecKit(repo, session)
   assert.equal(state.active!.next.stage, 'implement')
   const tasksPath = `specs/${feature}/tasks.md`
@@ -77,7 +85,7 @@ try {
   assert.equal((await readSpecKit(repo, session)).active!.done, 1)
 
   const playbook = await specTeamPlan(repo, feature)
-  assert(playbook.phases.length >= 2 && playbook.phases.at(-1)!.tasks[0]!.role === 'lead', JSON.stringify(playbook.phases.map(phase => phase.title)))
+  assert(playbook.phases.length >= 2 && playbook.phases.at(-1)!.tasks[0]!.role === 'lead', JSON.stringify(playbook.phases.map((phase) => phase.title)))
 
   // A gated run: specify stops for approval, and an implement turn that ticks nothing pauses.
   const started = (await send('/speckit /run Share albums by link')).message as string
@@ -113,4 +121,7 @@ try {
   const { manifest } = await import('../plugins/spec-kit/manifest')
   assert.deepEqual(manifest.blocks, [SPEC_KIT_BLOCK])
   console.log('specKitSmoke ok')
-} finally { process.chdir(origin); rmSync(home, { recursive: true, force: true }) }
+} finally {
+  process.chdir(origin)
+  rmSync(home, { recursive: true, force: true })
+}

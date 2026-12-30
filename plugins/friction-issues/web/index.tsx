@@ -6,4 +6,8 @@ import { PanelView } from '@/components/shell/sdkPanel'
 
 const FrictionIssues = (props: WebPluginViewProps) => <PanelView {...props} panel="friction-issues" />
 
-export const module: PluginViewModule<WebPluginView> = { apiVersion: PLUGIN_API_VERSION, pluginId: 'friction-issues', views: { 'friction-issues': FrictionIssues } }
+export const module: PluginViewModule<WebPluginView> = {
+  apiVersion: PLUGIN_API_VERSION,
+  pluginId: 'friction-issues',
+  views: { 'friction-issues': FrictionIssues },
+}

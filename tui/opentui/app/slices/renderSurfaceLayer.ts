@@ -33,7 +33,7 @@ import { runRenderSplitPane, runRenderSurfaceLayer, runRenderWindowTabs } from '
 export type UseRenderSurfaceLayerGroupContext = {
   readerAreaWidth: number
   windowAreaHeight: number
-  treeGeometry: { layout: WindowLayout; rects: Map<number, SplitRect>; dividers: SplitDivider[]; } | null
+  treeGeometry: { layout: WindowLayout; rects: Map<number, SplitRect>; dividers: SplitDivider[] } | null
   visibleSplitPaneCount: number
   fittedWindows: WindowLayout
   splitOrientation: SplitPaneOrientation
@@ -44,8 +44,14 @@ export type UseRenderSurfaceLayerGroupContext = {
   liveWindowStacks: WindowStack[]
   floatingKey: string | null
   windowSurfacePeek: string | null
-  renderSurfaceWindow: (surface: WindowSurfaceId, index: number, size: { width: number; height: number; boxHeight: number | undefined; }, hidden?: boolean, place?: { x: number; y: number; zIndex: number; }) => React.ReactNode
-  floatingWindow: { key: string; rect: FloatingRect; slot: number; } | null
+  renderSurfaceWindow: (
+    surface: WindowSurfaceId,
+    index: number,
+    size: { width: number; height: number; boxHeight: number | undefined },
+    hidden?: boolean,
+    place?: { x: number; y: number; zIndex: number },
+  ) => React.ReactNode
+  floatingWindow: { key: string; rect: FloatingRect; slot: number } | null
   fullscreenMode: boolean
   windowStackFor: (key: string) => WindowStack | null
   zooming: boolean
@@ -63,7 +69,7 @@ export type UseRenderSurfaceLayerGroupContext = {
   activeSearchKeyCell: ReadableCell<string | null>
   registerSplitPaneHandle: (paneIndex: number, handle: SplitPaneHandle | null, expected?: SplitPaneHandle) => void
   theme: TuiThemePalette
-  densityState: { cardGap: number; bodyIndent: number; bodyLines: number; headerRows: number; bodyPad: number; streamGap: number; streamUserGap: number; }
+  densityState: { cardGap: number; bodyIndent: number; bodyLines: number; headerRows: number; bodyPad: number; streamGap: number; streamUserGap: number }
   density: TuiDensity
   showToolCalls: boolean
   syntaxStyle: SyntaxStyle | null
@@ -89,16 +95,38 @@ export type UseRenderSurfaceLayerGroupContext = {
   hasLiveText: boolean
   composerActivitySessionKey: string | null
   focusSplitPane: (paneIndex: number) => void
-  splitPaneActions: { close: (paneIndex: number) => void; promote: (session: Session) => void; loadEarlier: (session: Session, direction?: HistoryDirection) => Promise<void>; openLayout: () => void; fullscreen: () => void; sessionMenu: (session: Session, source: 'rail' | 'tab' | 'pane', point: MenuPoint, paneIndex?: number) => void; }
+  splitPaneActions: {
+    close: (paneIndex: number) => void
+    promote: (session: Session) => void
+    loadEarlier: (session: Session, direction?: HistoryDirection) => Promise<void>
+    openLayout: () => void
+    fullscreen: () => void
+    sessionMenu: (session: Session, source: 'rail' | 'tab' | 'pane', point: MenuPoint, paneIndex?: number) => void
+  }
   stickyHeaders: boolean
   lightweightWindows: boolean
   noteTranscriptLinkPress: (event: MouseEvent) => void
   openTranscriptLinkAt: (event: MouseEvent, source: Session) => boolean
   openCardAsyncQuestions: (session: Session, card: TuiTranscriptCard) => void
-  floatGestureHandlers: { start: (event: { x: number; y: number; }) => void; move: (event: { x: number; y: number; }) => void; end: (event: { x: number; y: number; }) => void; }
-  sessionDragHandlers: { press: (session: Session, fromPane: number | null, event: { x: number; y: number; }, onClick?: () => void) => void; move: (event: { x: number; y: number; }) => void; release: (event: { x: number; y: number; }) => void; }
+  floatGestureHandlers: {
+    start: (event: { x: number; y: number }) => void
+    move: (event: { x: number; y: number }) => void
+    end: (event: { x: number; y: number }) => void
+  }
+  sessionDragHandlers: {
+    press: (session: Session, fromPane: number | null, event: { x: number; y: number }, onClick?: () => void) => void
+    move: (event: { x: number; y: number }) => void
+    release: (event: { x: number; y: number }) => void
+  }
   splitPaneShouldYield: () => boolean
-  sessionDragImplRef: React.RefObject<{ press: (_session: Session, _fromPane: number | null, _event: { x: number; y: number; }, _onClick?: () => void) => void; pressSurface: (_surface: WindowSurfaceId, _fromPane: number, _event: { x: number; y: number; }) => void; pressTab: (_key: string, _fromPane: number, _event: { x: number; y: number; }, _onClick?: () => void) => void; pressReader: (_session: Session, _event: { x: number; y: number; }) => void; move: (_event: { x: number; y: number; }) => void; release: (_event: { x: number; y: number; }) => void; }>
+  sessionDragImplRef: React.RefObject<{
+    press: (_session: Session, _fromPane: number | null, _event: { x: number; y: number }, _onClick?: () => void) => void
+    pressSurface: (_surface: WindowSurfaceId, _fromPane: number, _event: { x: number; y: number }) => void
+    pressTab: (_key: string, _fromPane: number, _event: { x: number; y: number }, _onClick?: () => void) => void
+    pressReader: (_session: Session, _event: { x: number; y: number }) => void
+    move: (_event: { x: number; y: number }) => void
+    release: (_event: { x: number; y: number }) => void
+  }>
   activateWindowTab: (key: string) => void
   windowKeyTitle: (key: string) => string
   closeWindowTab: (key: string, remember?: boolean) => void
@@ -121,74 +149,214 @@ export type UseRenderSurfaceLayerGroupContext = {
 
 export function useRenderSurfaceLayerGroup(ctx: UseRenderSurfaceLayerGroupContext) {
   const {
-    readerAreaWidth, windowAreaHeight, treeGeometry, visibleSplitPaneCount, fittedWindows,
-    splitOrientation, splitReaderLast, fittedWindowKeys, zoomedIndex, windowSurfaces,
-    liveWindowStacks, floatingKey, windowSurfacePeek, renderSurfaceWindow, floatingWindow,
-    fullscreenMode, windowStackFor, zooming, selectedSessionKey, chromeWindowIndex,
-    windowNumberOffset, primaryLeaf, effectiveFocus, splitFocusIndex, composerActive,
-    reportSelectedWindowCursor, setFollowTail, normalizedSearchQueryCell,
-    visibleTranscriptCards, activeSearchKeyCell, registerSplitPaneHandle, theme, densityState,
-    density, showToolCalls, syntaxStyle, shouldEnableSyntaxHighlighting, transcriptDiffControls,
-    agentToolCursorByGroupKeyCell, liveSubagentsCell, selectAgentTool, thinkingModeCell, diffLayout, imessageStyle,
-    transcriptWidth, transcriptView, viewSpec, splitPaneLiveMessages, liveTranscriptBaselineRef,
-    splitPaneRunningKeys, badgeForWindow, watchedCoordinator, reportWindowActivity,
-    composerSendState, hasLiveText, composerActivitySessionKey, focusSplitPane,
-    splitPaneActions, stickyHeaders, lightweightWindows, noteTranscriptLinkPress,
-    openTranscriptLinkAt, openCardAsyncQuestions, floatGestureHandlers, sessionDragHandlers,
-    splitPaneShouldYield, sessionDragImplRef, activateWindowTab, windowKeyTitle, closeWindowTab,
-    setSurfacePanelExpanded, surfacePanelAtBottom, setSurfacePanelRows, surfacePanelExpanded,
-    effectiveSurfacePanelRows, surfacePanelMaxRows, setSurfacePanelWidth,
-    effectiveSurfacePanelWidth, surfacePanelMaxWidth, tabSelectRef, tabWidth, visibleTabSessions, pinnedRowCount,
+    readerAreaWidth,
+    windowAreaHeight,
+    treeGeometry,
+    visibleSplitPaneCount,
+    fittedWindows,
+    splitOrientation,
+    splitReaderLast,
+    fittedWindowKeys,
+    zoomedIndex,
+    windowSurfaces,
+    liveWindowStacks,
+    floatingKey,
+    windowSurfacePeek,
+    renderSurfaceWindow,
+    floatingWindow,
+    fullscreenMode,
+    windowStackFor,
+    zooming,
+    selectedSessionKey,
+    chromeWindowIndex,
+    windowNumberOffset,
+    primaryLeaf,
+    effectiveFocus,
+    splitFocusIndex,
+    composerActive,
+    reportSelectedWindowCursor,
+    setFollowTail,
+    normalizedSearchQueryCell,
+    visibleTranscriptCards,
+    activeSearchKeyCell,
+    registerSplitPaneHandle,
+    theme,
+    densityState,
+    density,
+    showToolCalls,
+    syntaxStyle,
+    shouldEnableSyntaxHighlighting,
+    transcriptDiffControls,
+    agentToolCursorByGroupKeyCell,
+    liveSubagentsCell,
+    selectAgentTool,
+    thinkingModeCell,
+    diffLayout,
+    imessageStyle,
+    transcriptWidth,
+    transcriptView,
+    viewSpec,
+    splitPaneLiveMessages,
+    liveTranscriptBaselineRef,
+    splitPaneRunningKeys,
+    badgeForWindow,
+    watchedCoordinator,
+    reportWindowActivity,
+    composerSendState,
+    hasLiveText,
+    composerActivitySessionKey,
+    focusSplitPane,
+    splitPaneActions,
+    stickyHeaders,
+    lightweightWindows,
+    noteTranscriptLinkPress,
+    openTranscriptLinkAt,
+    openCardAsyncQuestions,
+    floatGestureHandlers,
+    sessionDragHandlers,
+    splitPaneShouldYield,
+    sessionDragImplRef,
+    activateWindowTab,
+    windowKeyTitle,
+    closeWindowTab,
+    setSurfacePanelExpanded,
+    surfacePanelAtBottom,
+    setSurfacePanelRows,
+    surfacePanelExpanded,
+    effectiveSurfacePanelRows,
+    surfacePanelMaxRows,
+    setSurfacePanelWidth,
+    effectiveSurfacePanelWidth,
+    surfacePanelMaxWidth,
+    tabSelectRef,
+    tabWidth,
+    visibleTabSessions,
+    pinnedRowCount,
     popoverTabs,
   } = ctx
 
-  const renderSurfaceLayer = () => runRenderSurfaceLayer({
-    readerAreaWidth, windowAreaHeight, treeGeometry, visibleSplitPaneCount, fittedWindows,
-    splitOrientation, splitReaderLast, fittedWindowKeys, zoomedIndex, windowSurfaces,
-    liveWindowStacks, floatingKey, windowSurfacePeek, renderSurfaceWindow, floatingWindow,
-    fullscreenMode, windowStackFor, zooming,
-  })
+  const renderSurfaceLayer = () =>
+    runRenderSurfaceLayer({
+      readerAreaWidth,
+      windowAreaHeight,
+      treeGeometry,
+      visibleSplitPaneCount,
+      fittedWindows,
+      splitOrientation,
+      splitReaderLast,
+      fittedWindowKeys,
+      zoomedIndex,
+      windowSurfaces,
+      liveWindowStacks,
+      floatingKey,
+      windowSurfacePeek,
+      renderSurfaceWindow,
+      floatingWindow,
+      fullscreenMode,
+      windowStackFor,
+      zooming,
+    })
 
   // One split pane's frame, at the size its arrangement gives it.
-  const renderSplitPane = (splitSession: Session, splitIndex: number, size: { width: number; height: number; boxHeight: number | undefined }, hidden = false) => runRenderSplitPane({
-    showTabs: ctx.showTabs,
-    selectedSessionKey, chromeWindowIndex, visibleSplitPaneCount, windowNumberOffset, primaryLeaf,
-    floatingKey, effectiveFocus, splitFocusIndex, composerActive, reportSelectedWindowCursor,
-    setFollowTail, fullscreenMode, normalizedSearchQueryCell, visibleTranscriptCards,
-    activeSearchKeyCell, registerSplitPaneHandle, theme, densityState, density, showToolCalls,
-    syntaxStyle, shouldEnableSyntaxHighlighting, transcriptDiffControls, agentToolCursorByGroupKeyCell, liveSubagentsCell,
-    selectAgentTool, thinkingModeCell, diffLayout, imessageStyle, transcriptWidth, transcriptView, viewSpec,
-    splitPaneLiveMessages, liveTranscriptBaselineRef, splitPaneRunningKeys, badgeForWindow,
-    watchedCoordinator, reportWindowActivity, composerSendState, hasLiveText,
-    composerActivitySessionKey, focusSplitPane, splitPaneActions, stickyHeaders,
-    lightweightWindows, noteTranscriptLinkPress, openTranscriptLinkAt, openCardAsyncQuestions,
-    floatGestureHandlers, sessionDragHandlers, splitPaneShouldYield, renderWindowTabs,
-  }, splitSession, splitIndex, size, hidden)
+  const renderSplitPane = (splitSession: Session, splitIndex: number, size: { width: number; height: number; boxHeight: number | undefined }, hidden = false) =>
+    runRenderSplitPane(
+      {
+        showTabs: ctx.showTabs,
+        selectedSessionKey,
+        chromeWindowIndex,
+        visibleSplitPaneCount,
+        windowNumberOffset,
+        primaryLeaf,
+        floatingKey,
+        effectiveFocus,
+        splitFocusIndex,
+        composerActive,
+        reportSelectedWindowCursor,
+        setFollowTail,
+        fullscreenMode,
+        normalizedSearchQueryCell,
+        visibleTranscriptCards,
+        activeSearchKeyCell,
+        registerSplitPaneHandle,
+        theme,
+        densityState,
+        density,
+        showToolCalls,
+        syntaxStyle,
+        shouldEnableSyntaxHighlighting,
+        transcriptDiffControls,
+        agentToolCursorByGroupKeyCell,
+        liveSubagentsCell,
+        selectAgentTool,
+        thinkingModeCell,
+        diffLayout,
+        imessageStyle,
+        transcriptWidth,
+        transcriptView,
+        viewSpec,
+        splitPaneLiveMessages,
+        liveTranscriptBaselineRef,
+        splitPaneRunningKeys,
+        badgeForWindow,
+        watchedCoordinator,
+        reportWindowActivity,
+        composerSendState,
+        hasLiveText,
+        composerActivitySessionKey,
+        focusSplitPane,
+        splitPaneActions,
+        stickyHeaders,
+        lightweightWindows,
+        noteTranscriptLinkPress,
+        openTranscriptLinkAt,
+        openCardAsyncQuestions,
+        floatGestureHandlers,
+        sessionDragHandlers,
+        splitPaneShouldYield,
+        renderWindowTabs,
+      },
+      splitSession,
+      splitIndex,
+      size,
+      hidden,
+    )
 
   // A frame's tab strip, over its title: one tab per member, the shown one lit.
   // A tab is clicked to show it and dragged to move it; × closes it.
   // `reserve` is the title bar's right end, where the frame's own buttons are.
-  const renderWindowTabs = (key: string, index: number, frameWidth: number, top: number, left: number, reserve: number) => runRenderWindowTabs({
-    windowStackFor, theme, sessionDragImplRef, activateWindowTab, sessionDragHandlers,
-    windowKeyTitle, closeWindowTab,
-  }, key, index, frameWidth, top, left, reserve)
+  const renderWindowTabs = (key: string, index: number, frameWidth: number, top: number, left: number, reserve: number) =>
+    runRenderWindowTabs(
+      {
+        windowStackFor,
+        theme,
+        sessionDragImplRef,
+        activateWindowTab,
+        sessionDragHandlers,
+        windowKeyTitle,
+        closeWindowTab,
+      },
+      key,
+      index,
+      frameWidth,
+      top,
+      left,
+      reserve,
+    )
 
   // Dragging the panel's inner border by `delta` cells toward the reader (positive) or away.
   const resizeSurfacePanelBy = (delta: number) => {
     // A drag sets a size, so it ends an expansion.
     setSurfacePanelExpanded(false)
     if (surfacePanelAtBottom) {
-      setSurfacePanelRows((current) => clamp(
-        (surfacePanelExpanded ? effectiveSurfacePanelRows : current) + delta,
-        SURFACE_PANEL_MIN_ROWS,
-        surfacePanelMaxRows,
-      ))
+      setSurfacePanelRows((current) => clamp((surfacePanelExpanded ? effectiveSurfacePanelRows : current) + delta, SURFACE_PANEL_MIN_ROWS, surfacePanelMaxRows))
     } else {
-      setSurfacePanelWidth((current) => clamp(
-        (surfacePanelExpanded ? effectiveSurfacePanelWidth : current) + delta,
-        SURFACE_PANEL_MIN_WIDTH,
-        Math.min(SURFACE_PANEL_MAX_WIDTH, surfacePanelMaxWidth),
-      ))
+      setSurfacePanelWidth((current) =>
+        clamp(
+          (surfacePanelExpanded ? effectiveSurfacePanelWidth : current) + delta,
+          SURFACE_PANEL_MIN_WIDTH,
+          Math.min(SURFACE_PANEL_MAX_WIDTH, surfacePanelMaxWidth),
+        ),
+      )
     }
   }
 
@@ -210,7 +378,7 @@ export function useRenderSurfaceLayerGroup(ctx: UseRenderSurfaceLayerGroupContex
     if (!instance) return null
     const scrollOffset = (instance as unknown as { scrollOffset: number }).scrollOffset ?? 0
     const index = scrollOffset + Math.floor((x - instance.x) / tabWidth) - (visibleTabSessions.length - pinnedRowCount)
-    return index >= 0 ? popoverTabs[index] ?? null : null
+    return index >= 0 ? (popoverTabs[index] ?? null) : null
   }
   // The open tab under a column of the tab strip.
   const tabAt = (x: number): Session | null => {
@@ -221,7 +389,12 @@ export function useRenderSurfaceLayerGroup(ctx: UseRenderSurfaceLayerGroupContex
   }
 
   return {
-    renderSurfaceLayer, renderSplitPane, renderWindowTabs, resizeSurfacePanelBy, tabCloseHit,
-    popoverTabAt, tabAt,
+    renderSurfaceLayer,
+    renderSplitPane,
+    renderWindowTabs,
+    resizeSurfacePanelBy,
+    tabCloseHit,
+    popoverTabAt,
+    tabAt,
   }
 }

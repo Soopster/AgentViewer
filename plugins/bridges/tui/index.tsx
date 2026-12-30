@@ -14,7 +14,7 @@ function ChannelBridgeSurface({ services, theme, width, height, placement, regis
   const bridge = services['channel-bridge']
   const session = services.session?.session ?? null
   if (!bridge) return <text fg={theme.dim}>{UNAVAILABLE}</text>
-  if (!session) return <text fg={theme.dim}>  That session is no longer available.</text>
+  if (!session) return <text fg={theme.dim}>{'  That session is no longer available.'}</text>
   return (
     <ChannelBridgePopover
       docked={placement !== 'overlay'}

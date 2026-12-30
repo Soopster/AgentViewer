@@ -10,7 +10,10 @@ import { sessionIdentityKey } from './sessionIdentity'
  * Returns the waiting window's session, or null when there is none to keep: nothing is selected,
  * or the selection already has a window (laid out, floating or behind a tab).
  */
-export function waitingPreview(preview: Session | null, input: { pins: readonly string[]; selectedKey: string | null; parked: ReadonlySet<string> }): Session | null {
+export function waitingPreview(
+  preview: Session | null,
+  input: { pins: readonly string[]; selectedKey: string | null; parked: ReadonlySet<string> },
+): Session | null {
   const { pins, selectedKey, parked } = input
   if (!preview || !selectedKey || pins.includes(selectedKey) || parked.has(selectedKey)) return null
   return pins.includes(sessionIdentityKey(preview)) ? preview : null

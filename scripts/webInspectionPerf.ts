@@ -12,7 +12,10 @@ process.env.BRUMBY_PLUGIN_SETTINGS = path.join(temp, 'settings.json')
 try {
   const { POST } = await import('../app/api/plugins/inspection/route')
   const sessions = Array.from({ length: 2000 }, (_, i) => ({
-    key: 'codex:' + i, title: 'Performance session ' + i, cwd: '/tmp/demo', activity: 'idle',
+    key: 'codex:' + i,
+    title: 'Performance session ' + i,
+    cwd: '/tmp/demo',
+    activity: 'idle',
     target: { provider: 'codex', providerInstanceId: 'test', sessionId: String(i) },
   }))
   for (const compact of [false, true]) {
@@ -33,4 +36,6 @@ try {
     console.log({ compact, bytes, medianMs: times[15], p95Ms: times[28] })
     if (!sessionsToken) break
   }
-} finally { rmSync(temp, { recursive: true, force: true }) }
+} finally {
+  rmSync(temp, { recursive: true, force: true })
+}

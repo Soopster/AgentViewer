@@ -33,7 +33,9 @@ mock.module('../lib/sessionBackend', () => ({
 // A separate client writes the thread. No notification reaches this process.
 mock.module('../lib/codexHarness', () => ({
   subscribeToCodexEvents: () => ({
-    events: (async function* () { await new Promise(resolve => abort.signal.addEventListener('abort', resolve)) })(),
+    events: (async function* () {
+      await new Promise((resolve) => abort.signal.addEventListener('abort', resolve))
+    })(),
     close() {},
   }),
 }))
@@ -49,9 +51,13 @@ try {
   assert.equal(await codexTranscriptRefresh(async () => null)(), true)
   assert.equal(await codexTranscriptRefresh(async () => path + '-absent')(), true)
   const { GET } = await import('../app/api/sessions/[sessionId]/messages/events/route')
-  const response = await GET(new Request('http://localhost/messages/events?provider=codex&tail=1', {
-    signal: abort.signal, headers: { 'Accept-Encoding': 'gzip, deflate, br' },
-  }) as NextRequest, { params: Promise.resolve({ sessionId }) })
+  const response = await GET(
+    new Request('http://localhost/messages/events?provider=codex&tail=1', {
+      signal: abort.signal,
+      headers: { 'Accept-Encoding': 'gzip, deflate, br' },
+    }) as NextRequest,
+    { params: Promise.resolve({ sessionId }) },
+  )
   assert.equal(response.headers.get('content-encoding'), null)
   const reader = response.body!.getReader()
   const frame = async () => {
@@ -61,7 +67,7 @@ try {
   }
   const deadline = setTimeout(() => abort.abort(), 8000)
   assert.equal((await frame()).messages.length, 30)
-  await new Promise(resolve => setTimeout(resolve, 3300))
+  await new Promise((resolve) => setTimeout(resolve, 3300))
   assert.equal(reads, 2, 'idle metadata checks must not repeatedly load the transcript')
   messages.push({ uuid: 'new', message: { content: 'external reply' } })
   await appendFile(path, 'changed')

@@ -4,10 +4,7 @@ import { getViewSubagentMessages } from '@/lib/sessionBackend'
 
 export const maxDuration = 3600
 
-export async function GET(
-  request: NextRequest,
-  { params }: { params: Promise<{ sessionId: string; agentId: string }> },
-) {
+export async function GET(request: NextRequest, { params }: { params: Promise<{ sessionId: string; agentId: string }> }) {
   const { sessionId, agentId } = await params
   const providerParam = new URL(request.url).searchParams.get('provider')
   const provider = isAgentProvider(providerParam) ? providerParam : undefined

@@ -20,7 +20,13 @@ function WhatsNewSurface({ services, theme, accent, width, height, placement, re
       onNotice={services.notices?.show ?? NO_NOTICES}
       onKeyHandlerReady={registerKeys}
       onDetach={detach}
-      onCopy={clipboard ? (text) => { void clipboard.write(text) } : undefined}
+      onCopy={
+        clipboard
+          ? (text) => {
+              void clipboard.write(text)
+            }
+          : undefined
+      }
     />
   )
 }

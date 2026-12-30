@@ -22,7 +22,7 @@ assert.ok(client.threadDescendsFrom('root', 'root'), 'a thread is within itself'
 assert.ok(client.threadDescendsFrom('child', 'root'), 'subAgentActivity records the parent')
 assert.ok(client.threadDescendsFrom('grandchild', 'root'), 'descent is transitive')
 assert.ok(client.threadDescendsFrom('sibling', 'root'), 'a collab spawn records its receivers')
-assert.ok(!client.threadDescendsFrom('unrelated', 'root'), 'another chat\'s sub-agent must not be claimed')
+assert.ok(!client.threadDescendsFrom('unrelated', 'root'), "another chat's sub-agent must not be claimed")
 assert.ok(!client.threadDescendsFrom('root', 'child'), 'a parent is not within its child')
 assert.ok(!client.threadDescendsFrom('plain', 'root'), 'a thread with no spawn record is not a sub-agent')
 

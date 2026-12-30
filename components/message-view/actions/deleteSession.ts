@@ -15,10 +15,7 @@ export type HandleDeleteSessionContext = {
 }
 
 export async function runHandleDeleteSession(ctx: HandleDeleteSessionContext) {
-  const {
-    session, deleting, sessionCapabilities, setDeleting, setSessionActionError,
-    setSessionActionNotice, onDelete,
-  } = ctx
+  const { session, deleting, sessionCapabilities, setDeleting, setSessionActionError, setSessionActionNotice, onDelete } = ctx
   if (!session || deleting || !sessionCapabilities?.deleteSession) return
   const confirmed = window.confirm('Delete this session? This cannot be undone from Brumby.')
   if (!confirmed) return
@@ -41,4 +38,3 @@ export async function runHandleDeleteSession(ctx: HandleDeleteSessionContext) {
     setDeleting(false)
   }
 }
-

@@ -7,7 +7,12 @@ const filled = (size: number, value: number) => new Uint8Array(size).fill(value)
 const bytesOf = (file: DeliveryFile, part: PartBytes) => file.read(part as FilePart)
 type Delivery = { rows: string[]; sourcePages: { id: number; bytes: PartBytes }[]; images: { data: PartBytes[] }; partsFile?: string | DeliveryFile }
 const delivery = (rows: string[]): Delivery => ({
-  rows, sourcePages: [{ id: 1, bytes: filled(50_000, 1) }, { id: 2, bytes: filled(60_000, 2) }], images: { data: [filled(300_000, 3)] },
+  rows,
+  sourcePages: [
+    { id: 1, bytes: filled(50_000, 1) },
+    { id: 2, bytes: filled(60_000, 2) },
+  ],
+  images: { data: [filled(300_000, 3)] },
 })
 
 // Too little to be worth a file.
@@ -23,8 +28,14 @@ for (const rows of [['one'], Array.from({ length: 20_000 }, (_, at) => `row ${at
   const got = openPartsFile(structuredClone(sent)) as Delivery
   const file = got.partsFile as DeliveryFile
   assert.deepEqual(got.rows, rows)
-  assert(got.sourcePages.every(page => isFilePart(page.bytes)), 'a page was read before anybody looked at it')
-  assert.deepEqual(got.sourcePages.map(page => page.id), [1, 2])
+  assert(
+    got.sourcePages.every((page) => isFilePart(page.bytes)),
+    'a page was read before anybody looked at it',
+  )
+  assert.deepEqual(
+    got.sourcePages.map((page) => page.id),
+    [1, 2],
+  )
   assert.deepEqual(bytesOf(file, got.sourcePages[1]!.bytes), filled(60_000, 2))
   assert.deepEqual(bytesOf(file, got.sourcePages[0]!.bytes), filled(50_000, 1))
   const copy = file.copyOut(got.images.data[0] as FilePart)

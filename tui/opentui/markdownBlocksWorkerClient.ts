@@ -17,7 +17,10 @@ let worker: TuiWorker | undefined
 let counter = 0
 let active: Job | undefined
 const queue: Job[] = []
-const idleStop = createIdleStop(() => { worker?.terminate(); worker = undefined })
+const idleStop = createIdleStop(() => {
+  worker?.terminate()
+  worker = undefined
+})
 const flights = new Map<string, Job>()
 function finish(job: Job, result?: Result, error?: Error) {
   if (flights.get(job.key) === job) flights.delete(job.key)
@@ -46,7 +49,7 @@ function dispatch() {
           finish(current, data, data.error ? new Error(data.error) : undefined)
           dispatch()
         }
-        worker.onerror = event => {
+        worker.onerror = (event) => {
           const failed = worker
           worker = undefined
           failed?.terminate()
@@ -67,13 +70,13 @@ function dispatch() {
  * consumer's abort removes queued work instead of parsing discarded versions.
  * Finished blocks belong to views; there is no second completed-source cache. */
 export function parseMarkdownBlocksAsync(content: string, signal?: AbortSignal): Promise<MarkdownBlock[]> {
-  return enqueue(content, `markdown:${content}`, signal).then(result => result.blocks ?? [])
+  return enqueue(content, `markdown:${content}`, signal).then((result) => result.blocks ?? [])
 }
 
 /** Partition work reuses the same bounded worker queue. Its capture array is
  * owned by a whole-code syntax request, so distinct parses never share jobs. */
 export function partitionMarkdownCodeAsync(content: string, highlights: SimpleHighlight[], signal?: AbortSignal): Promise<MarkdownCodeChunk[]> {
-  return enqueue(content, `code:${++counter}`, signal, { kind: 'code', highlights }).then(result => result.chunks ?? [])
+  return enqueue(content, `code:${++counter}`, signal, { kind: 'code', highlights }).then((result) => result.chunks ?? [])
 }
 
 function enqueue(content: string, key: string, signal?: AbortSignal, operation?: Operation): Promise<Result> {
@@ -113,8 +116,9 @@ function unpack({ offsets, scopes }: PackedCaptures): SimpleHighlight[] {
 }
 
 export function highlightDisplayCodeAsync(content: string, language: string, signal?: AbortSignal): Promise<SimpleHighlight[] | null> {
-  return enqueue(content, JSON.stringify(['highlight', language, content]), signal, { kind: 'highlight', language })
-    .then(({ captures }) => captures ? unpack(captures) : null)
+  return enqueue(content, JSON.stringify(['highlight', language, content]), signal, { kind: 'highlight', language }).then(({ captures }) =>
+    captures ? unpack(captures) : null,
+  )
 }
 
 /** Colours several texts in one trip. Offsets count through all of them joined by line breaks; `unsupported`
@@ -129,10 +133,12 @@ export async function highlightCodePartsAsync(parts: readonly HighlightPart[]): 
 function attachCaptures(chunk: MarkdownCodeChunk, { offsets, scopes }: PackedCaptures) {
   chunk.styled = offsets.length > 0
   Object.defineProperty(chunk, 'highlights', {
-    enumerable: true, configurable: true,
+    enumerable: true,
+    configurable: true,
     get() {
       const highlights: SimpleHighlight[] = []
-      let low = 0, high = offsets.length / 3
+      let low = 0,
+        high = offsets.length / 3
       while (low < high) {
         const mid = (low + high) >>> 1
         if (offsets[mid * 3 + 1]! <= chunk.from) low = mid + 1

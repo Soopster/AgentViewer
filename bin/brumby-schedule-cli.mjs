@@ -55,14 +55,18 @@ export function triggerFromFlags(flags) {
 export function actionFromFlags(flags) {
   if (typeof flags.provider !== 'string') throw new UsageError('--provider is required.')
   if (typeof flags.session === 'string') return { kind: 'prompt-session', sessionId: flags.session, provider: flags.provider }
-  if (typeof flags.new_cwd === 'string') return { kind: 'new-session', provider: flags.provider, cwd: flags.new_cwd, ...(typeof flags.model === 'string' ? { model: flags.model } : {}) }
+  if (typeof flags.new_cwd === 'string')
+    return { kind: 'new-session', provider: flags.provider, cwd: flags.new_cwd, ...(typeof flags.model === 'string' ? { model: flags.model } : {}) }
   throw new UsageError('A target is required: --session <id> or --new-cwd <dir>.')
 }
 
 export async function runScheduleCli(argv) {
   const { positionals, flags } = parseSessionCliArgs(argv, new Set(['compact']))
   const [verb, ...rest] = positionals
-  if (!verb || flags.help || flags.h) { console.log(USAGE); return 0 }
+  if (!verb || flags.help || flags.h) {
+    console.log(USAGE)
+    return 0
+  }
   if (!SCHEDULE_CLI_VERBS.includes(verb)) throw new UsageError(`Unknown schedule verb: ${verb}`)
   const base = normalizeUrl(String(flags.attach ?? process.env.BRUMBY_ATTACH ?? '3000'))
   let result
@@ -80,7 +84,9 @@ export async function runScheduleCli(argv) {
       action: 'create',
       schedule: {
         name: typeof flags.name === 'string' ? flags.name : prompt.slice(0, 40),
-        trigger, action, prompt,
+        trigger,
+        action,
+        prompt,
         ...(flags.overlap ? { overlap: flags.overlap } : {}),
         ...(flags.catch_up ? { catchUp: flags.catch_up } : {}),
         ...(expiresIn > 0 ? { expiresAt: Date.now() + expiresIn } : {}),
@@ -99,7 +105,9 @@ export async function runScheduleCli(argv) {
 
 if (import.meta.url === `file://${process.argv[1]}`) {
   runScheduleCli(process.argv.slice(2)).then(
-    (code) => { process.exitCode = code },
+    (code) => {
+      process.exitCode = code
+    },
     (error) => {
       const usage = error instanceof UsageError
       console.error(usage ? `${error.message}\n\n${USAGE}` : JSON.stringify({ error: error instanceof Error ? error.message : String(error) }))

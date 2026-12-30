@@ -19,9 +19,8 @@ export function tabConnectionGeometry(tabs: Rect, frame: Rect, index: number, of
   const left = tabs.x + column
   const right = left + tabWidth - 1
   const borderEnd = frame.x + frame.width - 22
-  if (column < 0 || column + tabWidth > tabs.width || tabWidth < 4
-    || tabs.height !== 1 || frame.y !== tabs.y + 1
-    || left < frame.x || right >= borderEnd) return null
+  if (column < 0 || column + tabWidth > tabs.width || tabWidth < 4 || tabs.height !== 1 || frame.y !== tabs.y + 1 || left < frame.x || right >= borderEnd)
+    return null
   return { left, right, flushLeft: left === frame.x, topY: tabs.y - 1, tabY: tabs.y, borderY: frame.y, borderStart: frame.x + 1, borderEnd }
 }
 
@@ -90,7 +89,9 @@ const TAB_PAINT_OCCLUDERS = new Set<() => TabPaintOccluder | null>()
  */
 export function registerTabPaintOccluder(read: () => TabPaintOccluder | null): () => void {
   TAB_PAINT_OCCLUDERS.add(read)
-  return () => { TAB_PAINT_OCCLUDERS.delete(read) }
+  return () => {
+    TAB_PAINT_OCCLUDERS.delete(read)
+  }
 }
 
 function SessionTabConnectionView(props: {
@@ -129,23 +130,49 @@ function SessionTabConnectionView(props: {
 }) {
   const renderer = useRenderer()
   const latest = useRef(props)
-  const colors = useMemo(() => ({
-    foreground: parseColor(props.foreground), background: parseColor(props.background),
-    inactiveForeground: parseColor(props.inactiveForeground), inactiveBackground: parseColor(props.inactiveBackground),
-    hoverForeground: parseColor(props.hoverForeground), hoverBackground: parseColor(props.hoverBackground),
-    alternateHoverBackground: parseColor(props.alternateHoverBackground ?? props.hoverBackground),
-    closeHoverColor: parseColor(props.bubbleClose?.hoverColor ?? props.hoverForeground),
-    pillForeground: parseColor(props.pillForeground ?? props.hoverForeground), pillBackground: parseColor(props.pillBackground ?? props.hoverBackground),
-    windowsBackground: parseColor(props.windowsBackground ?? props.pillBackground ?? props.hoverBackground),
-    windowsInactiveBackground: parseColor(props.windowsInactiveBackground ?? props.inactiveBackground),
-    segmentBackground: parseColor(props.segmentBackground ?? props.hoverBackground),
-    inactiveLabel: parseColor(props.inactiveLabel ?? props.hoverForeground),
-    initials: new Map([...(props.initialColors ?? new Map<string, string>())].map(([key, color]) => [key, parseColor(color)] as const)),
-  }), [props.foreground, props.background, props.inactiveForeground, props.inactiveBackground, props.hoverForeground, props.hoverBackground, props.alternateHoverBackground, props.bubbleClose?.hoverColor, props.pillForeground, props.pillBackground, props.windowsBackground, props.windowsInactiveBackground, props.segmentBackground, props.inactiveLabel, props.initialColors])
+  const colors = useMemo(
+    () => ({
+      foreground: parseColor(props.foreground),
+      background: parseColor(props.background),
+      inactiveForeground: parseColor(props.inactiveForeground),
+      inactiveBackground: parseColor(props.inactiveBackground),
+      hoverForeground: parseColor(props.hoverForeground),
+      hoverBackground: parseColor(props.hoverBackground),
+      alternateHoverBackground: parseColor(props.alternateHoverBackground ?? props.hoverBackground),
+      closeHoverColor: parseColor(props.bubbleClose?.hoverColor ?? props.hoverForeground),
+      pillForeground: parseColor(props.pillForeground ?? props.hoverForeground),
+      pillBackground: parseColor(props.pillBackground ?? props.hoverBackground),
+      windowsBackground: parseColor(props.windowsBackground ?? props.pillBackground ?? props.hoverBackground),
+      windowsInactiveBackground: parseColor(props.windowsInactiveBackground ?? props.inactiveBackground),
+      segmentBackground: parseColor(props.segmentBackground ?? props.hoverBackground),
+      inactiveLabel: parseColor(props.inactiveLabel ?? props.hoverForeground),
+      initials: new Map([...(props.initialColors ?? new Map<string, string>())].map(([key, color]) => [key, parseColor(color)] as const)),
+    }),
+    [
+      props.foreground,
+      props.background,
+      props.inactiveForeground,
+      props.inactiveBackground,
+      props.hoverForeground,
+      props.hoverBackground,
+      props.alternateHoverBackground,
+      props.bubbleClose?.hoverColor,
+      props.pillForeground,
+      props.pillBackground,
+      props.windowsBackground,
+      props.windowsInactiveBackground,
+      props.segmentBackground,
+      props.inactiveLabel,
+      props.initialColors,
+    ],
+  )
   const palette = useRef(colors)
-  useLayoutEffect(() => { latest.current = props; palette.current = colors })
+  useLayoutEffect(() => {
+    latest.current = props
+    palette.current = colors
+  })
   // Drawn after the scene, so nothing in it changes when these do.
-  useFrameOnChange(JSON.stringify(props, (key, value: unknown) => key === 'tabs' ? undefined : value instanceof Map ? [...value] : value))
+  useFrameOnChange(JSON.stringify(props, (key, value: unknown) => (key === 'tabs' ? undefined : value instanceof Map ? [...value] : value)))
   useEffect(() => {
     const paint = (buffer: Parameters<Parameters<typeof renderer.addPostProcessFn>[0]>[0]) => {
       const current = latest.current
@@ -159,14 +186,35 @@ function SessionTabConnectionView(props: {
         for (const read of TAB_PAINT_OCCLUDERS) {
           const rect = read()
           if (!rect || y < rect.y || y >= rect.y + rect.height) continue
-          ranges = ranges.flatMap(([from, to]): Array<[number, number]> => [[from, Math.min(to, rect.x)], [Math.max(from, rect.x + rect.width), to]].filter(([l, r]) => r > l) as Array<[number, number]>)
+          ranges = ranges.flatMap(
+            ([from, to]): Array<[number, number]> =>
+              [
+                [from, Math.min(to, rect.x)],
+                [Math.max(from, rect.x + rect.width), to],
+              ].filter(([l, r]) => r > l) as Array<[number, number]>,
+          )
         }
         return ranges
       }
       const drawText = (text: string, x: number, y: number, fg: RGBA, bg: RGBA, attributes = 0) => {
         for (const [from, to] of paintRanges(x, text.length, y)) buffer.drawText(text.slice(from - x, to - x), from, y, fg, bg, attributes)
       }
-      const { foreground, background, inactiveForeground, inactiveBackground, hoverForeground, hoverBackground, alternateHoverBackground, closeHoverColor, pillForeground, pillBackground, windowsBackground, windowsInactiveBackground, inactiveLabel, initials } = palette.current
+      const {
+        foreground,
+        background,
+        inactiveForeground,
+        inactiveBackground,
+        hoverForeground,
+        hoverBackground,
+        alternateHoverBackground,
+        closeHoverColor,
+        pillForeground,
+        pillBackground,
+        windowsBackground,
+        windowsInactiveBackground,
+        inactiveLabel,
+        initials,
+      } = palette.current
       const hoverStyle = current.hover ?? 'tint'
       const style = current.tabStyle ?? 'chrome'
       const tabWidth = tabs.getTabWidth()
@@ -199,9 +247,16 @@ function SessionTabConnectionView(props: {
           if (width < 4) continue
           const y = tabs.y
           const bg = fill(index)
-          const fg = index === active ? pillForeground
-            : index === lifted ? (hoverStyle === 'accent' ? foreground : hoverForeground)
-            : bubbles ? inactiveLabel : hoverForeground
+          const fg =
+            index === active
+              ? pillForeground
+              : index === lifted
+                ? hoverStyle === 'accent'
+                  ? foreground
+                  : hoverForeground
+                : bubbles
+                  ? inactiveLabel
+                  : hoverForeground
           const bold = (bubbles && index === active) || (index === lifted && hoverStyle === 'text')
           const attributes = bold ? TextAttributes.BOLD : 0
           const option = tabs.options[index]!
@@ -216,12 +271,16 @@ function SessionTabConnectionView(props: {
           // Keep fitting in terminal cells, including when an overlay clips a wide title.
           for (const [from, to] of paintRanges(x + 1, labelWidth, y)) {
             buffer.pushScissorRect(from, y, to - from, 1)
-            try { buffer.drawTextFit(label, x + 1, y, labelWidth, fg, bg, true) }
-            finally { buffer.popScissorRect() }
+            try {
+              buffer.drawTextFit(label, x + 1, y, labelWidth, fg, bg, true)
+            } finally {
+              buffer.popScissorRect()
+            }
             // drawTextFit has no attributes parameter. Keep its native grapheme fitting.
-            if (bold) buffer.withBuffers(cells => {
-              for (let column = from; column < to; column++) cells.attributes[y * cells.width + column] |= attributes
-            })
+            if (bold)
+              buffer.withBuffers((cells) => {
+                for (let column = from; column < to; column++) cells.attributes[y * cells.width + column] |= attributes
+              })
           }
           const provider = index !== active ? initials.get(String(option.value)) : undefined
           const initial = provider && /(?:^|\s)([A-Z]) /.exec(label)
@@ -258,7 +317,7 @@ function SessionTabConnectionView(props: {
       const connection = tabConnectionGeometry(tabs, frame, selected, offset, tabWidth)
       if (!connection || connection.left < 0 || connection.tabY < 0 || connection.borderY >= buffer.height || connection.borderEnd >= buffer.width) return
       // A covering overlay must not acquire a hole in its own border/content.
-      const uncovered = buffer.withBuffers(cells => ['┌', '╭'].some(c => cells.char[frame.y * cells.width + frame.x] === c.codePointAt(0)))
+      const uncovered = buffer.withBuffers((cells) => ['┌', '╭'].some((c) => cells.char[frame.y * cells.width + frame.x] === c.codePointAt(0)))
       if (!uncovered) return
       drawText('─'.repeat(connection.borderEnd - connection.borderStart), connection.borderStart, connection.borderY, foreground, background)
       // Boxed tabs carry their own sides, so they need no separators; Windows
@@ -271,7 +330,7 @@ function SessionTabConnectionView(props: {
         if (inactive) drawText('│', inactive.right, inactive.tabY, inactiveForeground, inactiveBackground)
       }
       const hover = lifted === null ? null : tabConnectionGeometry(tabs, frame, lifted, offset, tabs.getTabWidth())
-      const hoverName = lifted === null ? '' : tabs.options[lifted]?.name ?? ''
+      const hoverName = lifted === null ? '' : (tabs.options[lifted]?.name ?? '')
       if (style === 'windows') {
         // Windows Terminal's inactive tabs are faint blocks, one strip-coloured
         // cell apart, so neighbouring titles do not run together.
@@ -310,7 +369,14 @@ function SessionTabConnectionView(props: {
           drawText('│', hover.right, hover.tabY, inactiveForeground, inactiveBackground)
         } else if (hoverStyle === 'text' || hoverStyle === 'accent') {
           // Only the label changes: brighter and bold, or in the accent colour.
-          drawText(hoverName, hover.left + 1, hover.tabY, hoverStyle === 'accent' ? foreground : hoverForeground, labelBackground, hoverStyle === 'text' ? TextAttributes.BOLD : 0)
+          drawText(
+            hoverName,
+            hover.left + 1,
+            hover.tabY,
+            hoverStyle === 'accent' ? foreground : hoverForeground,
+            labelBackground,
+            hoverStyle === 'text' ? TextAttributes.BOLD : 0,
+          )
         } else if (hoverStyle === 'underline') {
           drawText('━'.repeat(hover.right - hover.left + 1), hover.left, hover.borderY, inactiveForeground, background)
           drawText(hoverName, hover.left + 1, hover.tabY, hoverForeground, labelBackground)
@@ -396,7 +462,9 @@ function SessionTabConnectionView(props: {
       paintTabSpinner(latest.current.tabs.current, buffer)
     }
     renderer.addPostProcessFn(paintStrip)
-    return () => { renderer.removePostProcessFn(paintStrip) }
+    return () => {
+      renderer.removePostProcessFn(paintStrip)
+    }
   }, [renderer])
   return null
 }

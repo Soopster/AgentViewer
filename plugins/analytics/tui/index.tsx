@@ -19,23 +19,40 @@ function AnalyticsSurface(props: TuiPluginViewProps & { session: boolean }) {
   sectionRef.current = section
 
   // `s` and `S` step through the sections ahead of whatever is showing.
-  const register: TuiPluginViewProps['registerKeys'] = (handler) => registerKeys(handler && ((key) => {
-    if ((key.sequence === 's' || key.sequence === 'S') && !key.ctrl) {
-      if (section !== 'current' && handler(key)) return true
-      const at = sections.findIndex((entry) => entry.id === sectionRef.current)
-      setSection(sections[(at + (key.sequence === 's' ? 1 : -1) + sections.length) % sections.length].id)
-      return true
-    }
-    return handler(key)
-  }))
+  const register: TuiPluginViewProps['registerKeys'] = (handler) =>
+    registerKeys(
+      handler &&
+        ((key) => {
+          if ((key.sequence === 's' || key.sequence === 'S') && !key.ctrl) {
+            if (section !== 'current' && handler(key)) return true
+            const at = sections.findIndex((entry) => entry.id === sectionRef.current)
+            setSection(sections[(at + (key.sequence === 's' ? 1 : -1) + sections.length) % sections.length].id)
+            return true
+          }
+          return handler(key)
+        }),
+    )
 
   const header = (
     <box height={1} flexDirection="row" paddingX={1} backgroundColor={theme.surface2}>
-      <text fg={theme.dim} wrapMode="none" selectable={false}>{'s '}</text>
+      <text fg={theme.dim} wrapMode="none" selectable={false}>
+        {'s '}
+      </text>
       {sections.map((entry) => (
-        <box key={entry.id} id={`analytics-section:${entry.id}`} paddingX={1} backgroundColor={entry.id === section ? theme.cyan : theme.surface2}
-          onMouseDown={(event: { button: number; stopPropagation?: () => void }) => { if (event.button !== 0) return; event.stopPropagation?.(); setSection(entry.id) }}>
-          <text fg={entry.id === section ? theme.surface : theme.muted} wrapMode="none" selectable={false}>{entry.label}</text>
+        <box
+          key={entry.id}
+          id={`analytics-section:${entry.id}`}
+          paddingX={1}
+          backgroundColor={entry.id === section ? theme.cyan : theme.surface2}
+          onMouseDown={(event: { button: number; stopPropagation?: () => void }) => {
+            if (event.button !== 0) return
+            event.stopPropagation?.()
+            setSection(entry.id)
+          }}
+        >
+          <text fg={entry.id === section ? theme.surface : theme.muted} wrapMode="none" selectable={false}>
+            {entry.label}
+          </text>
         </box>
       ))}
     </box>
@@ -48,8 +65,20 @@ function AnalyticsSurface(props: TuiPluginViewProps & { session: boolean }) {
   }
   const transcript = services['session-transcript']
   const docked = placement === 'window'
-  if (docked && transcript?.status === 'gone') return <box flexDirection="column">{header}<text fg={theme.dim}>  That session is no longer available.</text></box>
-  if (docked && !transcript?.detail) return <box flexDirection="column">{header}<text fg={theme.dim}>{transcript?.status === 'error' ? '  Could not read the session.' : '  Loading…'}</text></box>
+  if (docked && transcript?.status === 'gone')
+    return (
+      <box flexDirection="column">
+        {header}
+        <text fg={theme.dim}>{'  That session is no longer available.'}</text>
+      </box>
+    )
+  if (docked && !transcript?.detail)
+    return (
+      <box flexDirection="column">
+        {header}
+        <text fg={theme.dim}>{transcript?.status === 'error' ? '  Could not read the session.' : '  Loading…'}</text>
+      </box>
+    )
   return (
     <AnalyticsPopover
       header={header}

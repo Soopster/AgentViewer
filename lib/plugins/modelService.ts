@@ -36,12 +36,17 @@ export const askModel: ModelAsk = async ({ system, prompt, signal, model }) => {
     for await (const message of stream) {
       if (message.type === 'assistant') {
         const content = (message.message as { content?: unknown }).content
-        if (Array.isArray(content)) for (const block of content) if ((block as { type?: string }).type === 'text') text += String((block as { text?: unknown }).text ?? '')
+        if (Array.isArray(content))
+          for (const block of content) if ((block as { type?: string }).type === 'text') text += String((block as { text?: unknown }).text ?? '')
       } else if (message.type === 'result') {
-        if ((message as { is_error?: boolean }).is_error) throw new Error(String((message as { result?: unknown }).result ?? 'the model reported an error').slice(0, 300))
+        if ((message as { is_error?: boolean }).is_error)
+          throw new Error(String((message as { result?: unknown }).result ?? 'the model reported an error').slice(0, 300))
         break
       }
     }
-  } finally { signal?.removeEventListener('abort', abort); stream.close?.() }
+  } finally {
+    signal?.removeEventListener('abort', abort)
+    stream.close?.()
+  }
   return text.trim().slice(0, MODEL_ASK_MAX_CHARS)
 }

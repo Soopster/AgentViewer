@@ -60,11 +60,7 @@ import { readSessionInboxStates } from './sessionInbox'
 import { promptAsWritten } from './sessionDisplayTitle'
 import { isSessionRecapFresh, sessionRecapKey } from './sessionRecap'
 import { readSessionRecaps, readSessionRecapsEnabled } from './sessionRecapStore'
-import {
-  removePersistedSession,
-  syncPersistedSessionMessages,
-  syncPersistedSessions,
-} from './sessionPersistence'
+import { removePersistedSession, syncPersistedSessionMessages, syncPersistedSessions } from './sessionPersistence'
 import { timeAsync } from './perfLog'
 import { createTrailingPace } from './trailingPace'
 import { forgetPreparedTranscripts } from './preparedTranscripts'
@@ -94,7 +90,7 @@ export type ViewSessionModels = {
 }
 
 export async function resolveProvider(provider?: AgentProvider): Promise<AgentProvider> {
-  const resolved = provider ?? await getConfiguredProvider()
+  const resolved = provider ?? (await getConfiguredProvider())
   if (resolved === 'all') {
     throw new Error('provider is required when all providers are active')
   }
@@ -140,17 +136,19 @@ function prunePersistedSessionListSignatures() {
 }
 
 function sessionsPersistSignature(sessions: Session[]): string {
-  return JSON.stringify(sessions.map((session) => [
-    session.provider ?? 'claude',
-    session.sessionId,
-    session.summary ?? '',
-    session.customTitle ?? '',
-    session.firstPrompt ?? '',
-    session.cwd ?? '',
-    session.tag ?? '',
-    session.createdAt ?? '',
-    session.lastModified ?? '',
-  ]))
+  return JSON.stringify(
+    sessions.map((session) => [
+      session.provider ?? 'claude',
+      session.sessionId,
+      session.summary ?? '',
+      session.customTitle ?? '',
+      session.firstPrompt ?? '',
+      session.cwd ?? '',
+      session.tag ?? '',
+      session.createdAt ?? '',
+      session.lastModified ?? '',
+    ]),
+  )
 }
 
 async function syncSessionsBestEffort(sessions: Session[]): Promise<void> {
@@ -201,11 +199,7 @@ function messagesPersistSignature(messages: SessionMessage[]): string {
 // the reader should not pay for each time.
 const messageIndexPace = createTrailingPace(5_000)
 
-async function syncMessagesBestEffort(
-  provider: AgentProvider,
-  sessionId: string,
-  messages: SessionMessage[],
-): Promise<void> {
+async function syncMessagesBestEffort(provider: AgentProvider, sessionId: string, messages: SessionMessage[]): Promise<void> {
   const instanceId = currentProviderInstanceId(provider)
   const key = `${instanceId}:${provider}:${sessionId}`
   const durableMessages = messages.filter((message) => message.ephemeral !== true)
@@ -220,8 +214,11 @@ async function syncMessagesBestEffort(
     try {
       // Stamp the full history only on an actual index write. Neither the
       // durable filter nor the persistence signature depends on provenance.
-      await syncPersistedSessionMessages(provider, sessionId,
-        durableMessages.map(message => messageForProviderInstance(message, instanceId)))
+      await syncPersistedSessionMessages(
+        provider,
+        sessionId,
+        durableMessages.map((message) => messageForProviderInstance(message, instanceId)),
+      )
       rememberPersistedMessagesSignature(key, signature)
     } catch {
       // Persistence is opportunistic and must not break live provider reads.
@@ -233,7 +230,7 @@ export async function removePersistedSessionBestEffort(provider: AgentProvider, 
   forgetKeptTail(sessionId)
   void forgetPreparedTranscripts(sessionId).catch(() => {})
   // A run still waiting would put the deleted session back.
-  messageIndexPace.cancel(key => key.endsWith(`:${provider}:${sessionId}`))
+  messageIndexPace.cancel((key) => key.endsWith(`:${provider}:${sessionId}`))
   try {
     await removePersistedSession(provider, sessionId, providerInstanceId)
   } catch {
@@ -258,10 +255,7 @@ export function persistSignatureCacheDiagnostics(): { messages: number; sessionL
 
 // ── Provider-instance provenance ─────────────────────────────────────────────
 
-export function applyProviderInstance<T extends Session | SessionMessage | SessionInfo>(
-  value: T,
-  instance: ProviderInstance,
-): T {
+export function applyProviderInstance<T extends Session | SessionMessage | SessionInfo>(value: T, instance: ProviderInstance): T {
   return {
     ...value,
     provider: instance.provider,
@@ -312,9 +306,7 @@ async function applyInboxStates(sessions: Session[]): Promise<Session[]> {
     if (!inbox) return session
     // Snoozes expire naturally; keep the persisted state so the next explicit
     // snooze can still be audited, but expose only currently active snoozes.
-    return inbox.snoozedUntil && inbox.snoozedUntil <= Date.now()
-      ? { ...session, inbox: { ...inbox, snoozedUntil: undefined } }
-      : { ...session, inbox }
+    return inbox.snoozedUntil && inbox.snoozedUntil <= Date.now() ? { ...session, inbox: { ...inbox, snoozedUntil: undefined } } : { ...session, inbox }
   })
   return decorated
     .map((session, index) => ({ session, index }))
@@ -358,15 +350,20 @@ export function listViewSessions(params: ListParams): Promise<Session[]> {
 }
 
 async function listViewSessionsImpl(params: ListParams): Promise<Session[]> {
-  const provider = params.provider ?? await getConfiguredProvider()
+  const provider = params.provider ?? (await getConfiguredProvider())
 
   // Every listing ends the same way — stamp instance identity, apply inbox
   // ordering, mirror into the search index — so that tail lives here once
   // instead of in each adapter.
   const folded = await foldedSessionCount()
   const finish = async (sessions: Session[], instances?: Set<string>): Promise<Session[]> => {
-    const visible = await conversationList(sessions.map(withPromptsAsWritten), { ...params, provider, instances, offset: instances || folded ? params.offset : 0,
-      instance: instances ? undefined : params.providerInstanceId ?? currentProviderInstanceId(provider as AgentProvider) })
+    const visible = await conversationList(sessions.map(withPromptsAsWritten), {
+      ...params,
+      provider,
+      instances,
+      offset: instances || folded ? params.offset : 0,
+      instance: instances ? undefined : (params.providerInstanceId ?? currentProviderInstanceId(provider as AgentProvider)),
+    })
     const decorated = await applyRecaps(await applyInboxStates(visible))
     await syncSessionsBestEffort(decorated)
     return withoutTrashed(decorated)
@@ -376,56 +373,63 @@ async function listViewSessionsImpl(params: ListParams): Promise<Session[]> {
   // picker) is asking for every configured agent's sessions, not the default's.
   // The TUI asks the same of any provider (`everyInstance`): a second Claude
   // account's sessions sit beside the first's, each row under its own name.
-  const everyAcpAgent = provider !== 'all' && (provider === 'acp' || params.everyInstance === true)
-    && !params.providerInstanceId && !currentProviderInstance()
+  const everyAcpAgent = provider !== 'all' && (provider === 'acp' || params.everyInstance === true) && !params.providerInstanceId && !currentProviderInstance()
   if (provider === 'all' || everyAcpAgent) {
     const combinedLimit = params.limit + params.offset + folded
     // The two built-in ACP transports reach sessions the native Claude and Codex
     // adapters already list, so they would only duplicate them here. A custom
     // ACP agent's sessions exist nowhere else and do contribute.
-    const instances = (await listProviderInstances()).filter((instance) => everyAcpAgent
-      ? instance.provider === provider
-      : instance.provider !== 'claude-acp' && instance.provider !== 'codex-acp'
+    const instances = (await listProviderInstances()).filter((instance) =>
+      everyAcpAgent ? instance.provider === provider : instance.provider !== 'claude-acp' && instance.provider !== 'codex-acp',
     )
-    const pages = await Promise.all(instances.map((instance) => withProviderInstance(
-      instance.id,
-      instance.provider,
-      async () => {
-        const adapter = await getSessionAdapter(instance.provider)
-        if (!adapter.listSessions) return []
-        const page = await adapter.listSessions({
-          ...params,
-          provider: instance.provider,
-          providerInstanceId: instance.id,
-          limit: combinedLimit,
-          offset: 0,
-        })
-        rememberSessionInstances(instance.provider, page.map((session) => session.sessionId), instance.id)
-        return page.map((session) => applyProviderInstance(session, instance))
-      },
-    )))
-    const merged = dropAcpDuplicates(pages.flat())
-      .sort((a, b) => {
-        const aTime = Number(a.lastModified ?? a.createdAt ?? 0)
-        const bTime = Number(b.lastModified ?? b.createdAt ?? 0)
-        return bTime - aTime
-      })
-    return finish(merged, new Set(instances.map(i => i.id)))
+    const pages = await Promise.all(
+      instances.map((instance) =>
+        withProviderInstance(instance.id, instance.provider, async () => {
+          const adapter = await getSessionAdapter(instance.provider)
+          if (!adapter.listSessions) return []
+          const page = await adapter.listSessions({
+            ...params,
+            provider: instance.provider,
+            providerInstanceId: instance.id,
+            limit: combinedLimit,
+            offset: 0,
+          })
+          rememberSessionInstances(
+            instance.provider,
+            page.map((session) => session.sessionId),
+            instance.id,
+          )
+          return page.map((session) => applyProviderInstance(session, instance))
+        }),
+      ),
+    )
+    const merged = dropAcpDuplicates(pages.flat()).sort((a, b) => {
+      const aTime = Number(a.lastModified ?? a.createdAt ?? 0)
+      const bTime = Number(b.lastModified ?? b.createdAt ?? 0)
+      return bTime - aTime
+    })
+    return finish(merged, new Set(instances.map((i) => i.id)))
   }
 
   const instance = await resolveProviderInstance(params.providerInstanceId, provider)
   if (currentProviderInstanceId(provider) !== instance.id) {
-    return withProviderInstance(instance.id, provider, () => listViewSessionsImpl({
-      ...params,
-      provider,
-      providerInstanceId: instance.id,
-    }))
+    return withProviderInstance(instance.id, provider, () =>
+      listViewSessionsImpl({
+        ...params,
+        provider,
+        providerInstanceId: instance.id,
+      }),
+    )
   }
 
   const adapter = await getSessionAdapter(provider)
   if (!adapter.listSessions) return []
   const page = await adapter.listSessions(folded && params.offset ? { ...params, limit: params.limit + params.offset, offset: 0 } : params)
-  rememberSessionInstances(provider, page.map((session) => session.sessionId), instance.id)
+  rememberSessionInstances(
+    provider,
+    page.map((session) => session.sessionId),
+    instance.id,
+  )
   return finish(page.map((session) => applyProviderInstance(session, instance)))
 }
 
@@ -446,7 +450,7 @@ export async function readViewSessionInfo(sessionId: string, providerOverride?: 
     const linked = part && latest(part) ? conversationSession(part.thread) : null
     if (linked?.isPending) return linked
     const native = await adapter.readSessionInfo!(sessionId)
-    const info = linked && native ? { ...native, summary: linked.summary, cwd: linked.cwd } : native ?? linked
+    const info = linked && native ? { ...native, summary: linked.summary, cwd: linked.cwd } : (native ?? linked)
     const instance = currentProviderInstance()
     return info && instance?.provider === provider ? applyProviderInstance(info, instance) : info
   }
@@ -497,11 +501,21 @@ async function deleteSession(provider: AgentProvider, sessionId: string): Promis
 }
 
 /** A qualified target bypasses the remembered-instance fallback, even for a default instance. */
-export function listViewSessionMessageWindow(sessionId: string, params: MessageListParams, providerOverride?: AgentProvider, providerInstanceId?: string): Promise<SessionMessageWindow> {
+export function listViewSessionMessageWindow(
+  sessionId: string,
+  params: MessageListParams,
+  providerOverride?: AgentProvider,
+  providerInstanceId?: string,
+): Promise<SessionMessageWindow> {
   return timeAsync('listViewSessionMessageWindow', () => listViewSessionMessageWindowImpl(sessionId, params, providerOverride, providerInstanceId))
 }
 
-async function listViewSessionMessageWindowImpl(sessionId: string, params: MessageListParams, providerOverride?: AgentProvider, providerInstanceId?: string): Promise<SessionMessageWindow> {
+async function listViewSessionMessageWindowImpl(
+  sessionId: string,
+  params: MessageListParams,
+  providerOverride?: AgentProvider,
+  providerInstanceId?: string,
+): Promise<SessionMessageWindow> {
   const provider = await resolveProvider(providerOverride)
   const delegate = delegateForMessages(provider, params, !!getLoadedProviderRuntime(provider))
   if (delegate) return delegate.readMessageWindow(sessionId, params, provider, providerInstanceId ?? chosenInstanceId(provider))
@@ -561,28 +575,44 @@ async function readMessageWindow(provider: AgentProvider, sessionId: string, par
   const target = { provider, providerInstanceId: instanceId, sessionId }
   const part = await partFor(target)
   // Asked before the read: a change during it leaves the kept end under a revision that never returns.
-  const revision = !part && preparedWindowsEnabled() ? await adapter.readTranscriptRevision?.(sessionId) ?? null : null
+  const revision = !part && preparedWindowsEnabled() ? ((await adapter.readTranscriptRevision?.(sessionId)) ?? null) : null
   const key = revision && JSON.stringify([provider, instanceId, revision])
   const held = key ? await readKeptTail(sessionId, key) : null
   const kept = held?.diffsFollow && !params.diffsMayFollow ? null : held
   const keptPage = kept && windowFromTail(kept, params)
   if (keptPage) return withPluginToolCards(provider, instanceId, sessionId, kept.diffsFollow ? { ...keptPage, diffsFollow: true } : keptPage)
   const pending = part && latest(part) && part.thread.pending
-  const { messages: native, externalWriter, provisional, diffsFollow } = pending ? { messages: [], externalWriter: false, provisional: false, diffsFollow: false } : await adapter.readAllMessages(sessionId, params)
+  const {
+    messages: native,
+    externalWriter,
+    provisional,
+    diffsFollow,
+  } = pending ? { messages: [], externalWriter: false, provisional: false, diffsFollow: false } : await adapter.readAllMessages(sessionId, params)
   const raw = part?.index ? withoutHistory(native, part.thread.id) : native
   // Slice after joining, so offsets and cursor validation cover the whole conversation.
   // Only the native messages go into this provider's search index.
   const prefix = part?.index ? await conversationPrefix(part) : []
   const page = windowForParams(prefix.length ? prefix.concat(raw) : raw, params)
-  const messages = page.messages.map((message, i) => i + page.offset < prefix.length ? message : messageForProviderInstance(message, instanceId))
+  const messages = page.messages.map((message, i) => (i + page.offset < prefix.length ? message : messageForProviderInstance(message, instanceId)))
   await syncMessagesBestEffort(provider, sessionId, raw)
-  if (key && !kept && !externalWriter && (!provisional || diffsFollow)) keepTail(sessionId, key, raw.map(message => messageForProviderInstance(message, instanceId)), diffsFollow)
+  if (key && !kept && !externalWriter && (!provisional || diffsFollow))
+    keepTail(
+      sessionId,
+      key,
+      raw.map((message) => messageForProviderInstance(message, instanceId)),
+      diffsFollow,
+    )
   const window = await withPluginToolCards(provider, instanceId, sessionId, { ...page, messages, ...(diffsFollow ? { diffsFollow } : {}) })
-  return externalWriter || provisional ? { ...window, ...externalWriter && { externalWriter }, ...provisional && { provisional } } : window
+  return externalWriter || provisional ? { ...window, ...(externalWriter && { externalWriter }), ...(provisional && { provisional }) } : window
 }
 
 /** Plugin presentations of tool calls, when any enabled plugin offers them (lib/plugins/toolCards.ts). */
-async function withPluginToolCards(provider: AgentProvider, instanceId: string | undefined, sessionId: string, window: SessionMessageWindow): Promise<SessionMessageWindow> {
+async function withPluginToolCards(
+  provider: AgentProvider,
+  instanceId: string | undefined,
+  sessionId: string,
+  window: SessionMessageWindow,
+): Promise<SessionMessageWindow> {
   if (!pluginsMayPresentToolCards()) return window
   try {
     const { annotatePluginToolCards } = await import('./plugins/toolCards')
@@ -593,7 +623,12 @@ async function withPluginToolCards(provider: AgentProvider, instanceId: string |
   }
 }
 
-export async function listViewSessionMessages(sessionId: string, params: MessageListParams, providerOverride?: AgentProvider, providerInstanceId?: string): Promise<SessionMessage[]> {
+export async function listViewSessionMessages(
+  sessionId: string,
+  params: MessageListParams,
+  providerOverride?: AgentProvider,
+  providerInstanceId?: string,
+): Promise<SessionMessage[]> {
   const { messages } = await listViewSessionMessageWindow(sessionId, params, providerOverride, providerInstanceId)
   return messages
 }
@@ -602,9 +637,9 @@ export async function listViewEarlierMessages(sessionId: string, before: string,
   const provider = await resolveProvider(providerOverride)
   return withSessionInstance(provider, sessionId, async () => {
     const adapter = await getSessionAdapter(provider)
-    const { messages, before: next } = await adapter.readEarlierMessages?.(sessionId, before) ?? { messages: [] }
+    const { messages, before: next } = (await adapter.readEarlierMessages?.(sessionId, before)) ?? { messages: [] }
     const instanceId = currentProviderInstanceId(provider)
-    return { messages: messages.map(message => messageForProviderInstance(message, instanceId)), before: next }
+    return { messages: messages.map((message) => messageForProviderInstance(message, instanceId)), before: next }
   })
 }
 
@@ -664,11 +699,7 @@ async function readSessionModels(provider: AgentProvider, sessionId: string): Pr
   const key = `${currentProviderInstanceId(provider)}:${provider}:${sessionId}`
   const existing = sessionModelReadsInFlight.get(key)
   if (existing) return existing
-  const read = withTimeout(
-    adapter.readModels(sessionId),
-    PROVIDER_MODEL_DISCOVERY_TIMEOUT_MS,
-    `${provider} model discovery`,
-  )
+  const read = withTimeout(adapter.readModels(sessionId), PROVIDER_MODEL_DISCOVERY_TIMEOUT_MS, `${provider} model discovery`)
   sessionModelReadsInFlight.set(key, read)
   try {
     return await read
@@ -691,7 +722,10 @@ export async function readViewSessionComposerOptions(sessionId: string, provider
   return withSessionInstance(provider, sessionId, () => adapter.readComposerOptions!(sessionId))
 }
 
-export async function readViewSessionSlashCommands(sessionId: string, providerOverride?: AgentProvider): Promise<Array<{ command: string; description: string; argumentHint?: string; builtin?: boolean }>> {
+export async function readViewSessionSlashCommands(
+  sessionId: string,
+  providerOverride?: AgentProvider,
+): Promise<Array<{ command: string; description: string; argumentHint?: string; builtin?: boolean }>> {
   const provider = await resolveProvider(providerOverride)
   const adapter = await getSessionAdapter(provider)
   if (!adapter.readSlashCommands) return []
@@ -699,14 +733,20 @@ export async function readViewSessionSlashCommands(sessionId: string, providerOv
 }
 
 /** For a session that is only looked at. `known`: a provider would have to be started to tell the rest. */
-export async function readViewSessionKnownSlashCommands(sessionId: string, providerOverride?: AgentProvider): Promise<{ commands: Awaited<ReturnType<typeof readViewSessionSlashCommands>>; known?: true }> {
+export async function readViewSessionKnownSlashCommands(
+  sessionId: string,
+  providerOverride?: AgentProvider,
+): Promise<{ commands: Awaited<ReturnType<typeof readViewSessionSlashCommands>>; known?: true }> {
   const provider = await resolveProvider(providerOverride)
   const adapter = await getSessionAdapter(provider)
   if (!adapter.readKnownSlashCommands) return { commands: await readViewSessionSlashCommands(sessionId, provider) }
-  return withSessionInstance(provider, sessionId, async () => ({ commands: await adapter.readKnownSlashCommands!(sessionId) ?? [], known: true }))
+  return withSessionInstance(provider, sessionId, async () => ({ commands: (await adapter.readKnownSlashCommands!(sessionId)) ?? [], known: true }))
 }
 
-export async function readViewSessionDiagnostics(sessionId: string, providerOverride?: AgentProvider): Promise<{ sections: SessionDiagnosticSection[]; currentModel: string | null }> {
+export async function readViewSessionDiagnostics(
+  sessionId: string,
+  providerOverride?: AgentProvider,
+): Promise<{ sections: SessionDiagnosticSection[]; currentModel: string | null }> {
   const provider = await resolveProvider(providerOverride)
   const adapter = await getSessionAdapter(provider)
   if (!adapter.readDiagnostics) unsupported(provider, 'readDiagnostics')

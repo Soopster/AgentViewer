@@ -5,12 +5,19 @@ export type WindowAttention = {
   error: boolean
 }
 
-export function observeWindowAttention(previous: WindowAttention | undefined, source: 'metadata' | 'transcript', version: string, errorVersion: string | null, focused: boolean): WindowAttention {
+export function observeWindowAttention(
+  previous: WindowAttention | undefined,
+  source: 'metadata' | 'transcript',
+  version: string,
+  errorVersion: string | null,
+  focused: boolean,
+): WindowAttention {
   const changed = previous?.versions[source] !== undefined && previous.versions[source] !== version
   const unread = !focused && Boolean(previous?.unread || changed)
-  const nextErrorVersion = source === 'transcript' ? errorVersion : previous?.errorVersion ?? null
+  const nextErrorVersion = source === 'transcript' ? errorVersion : (previous?.errorVersion ?? null)
   const error = !focused && Boolean(previous?.error || (nextErrorVersion && nextErrorVersion !== previous?.errorVersion))
-  if (previous && previous.versions[source] === version && previous.errorVersion === nextErrorVersion && previous.unread === unread && previous.error === error) return previous
+  if (previous && previous.versions[source] === version && previous.errorVersion === nextErrorVersion && previous.unread === unread && previous.error === error)
+    return previous
   return { versions: { ...previous?.versions, [source]: version }, errorVersion: nextErrorVersion, unread, error }
 }
 
@@ -19,7 +26,11 @@ export function readWindowAttention(previous: WindowAttention): WindowAttention 
 }
 
 export function windowAttentionBadge(input: { unread?: boolean; error?: boolean; needsInput?: boolean }, compact = false): string | null {
-  const badges = [input.needsInput ? (compact ? '?' : '? input') : null, input.error ? (compact ? '!' : '! error') : null, input.unread ? (compact ? '●' : '● unread') : null].filter(Boolean)
+  const badges = [
+    input.needsInput ? (compact ? '?' : '? input') : null,
+    input.error ? (compact ? '!' : '! error') : null,
+    input.unread ? (compact ? '●' : '● unread') : null,
+  ].filter(Boolean)
   return badges.length ? badges.join(' · ') : null
 }
 

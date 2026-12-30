@@ -68,12 +68,18 @@ function messageWindowPayload(
     sessionId,
     provider,
     ...window,
-    messages: window.messages.map(message => slimForWire(message, media)),
+    messages: window.messages.map((message) => slimForWire(message, media)),
     ...(replace ? { replace: true } : {}),
   }
 }
 
-async function readReplacementWindow(sessionId: string, provider: AgentProvider | undefined, limit: number, media: ReturnType<typeof wireMedia>, diffsMayFollow = false) {
+async function readReplacementWindow(
+  sessionId: string,
+  provider: AgentProvider | undefined,
+  limit: number,
+  media: ReturnType<typeof wireMedia>,
+  diffsMayFollow = false,
+) {
   const { diffsFollow = false, ...window } = await listViewSessionMessageWindow(sessionId, { offset: 0, limit, tail: true, diffsMayFollow }, provider)
   return { payload: messageWindowPayload(sessionId, provider, window, media, true), diffsFollow }
 }
@@ -131,10 +137,7 @@ type WindowPump = {
  *  `pending` and is picked up when it finishes, so nothing published during
  *  the catch-up window is lost. That ordering is load-bearing. */
 function createWindowPump(options: WindowPumpOptions): WindowPump {
-  const {
-    sessionId, provider, limit, backfill, offset, media,
-    enqueue, close, signal, refetchDebounceMs, fallbackPollMs,
-  } = options
+  const { sessionId, provider, limit, backfill, offset, media, enqueue, close, signal, refetchDebounceMs, fallbackPollMs } = options
 
   const delta = createTranscriptDelta(backfill)
   let deliveredEnd = 0
@@ -215,11 +218,7 @@ function createWindowPump(options: WindowPumpOptions): WindowPump {
       await emitDiffs(withoutDiffs)
       return
     }
-    let window = await listViewSessionMessageWindow(
-      sessionId,
-      { offset: cursorOffset, limit, tail: false },
-      provider,
-    )
+    let window = await listViewSessionMessageWindow(sessionId, { offset: cursorOffset, limit, tail: false }, provider)
     if (window.provisional) owedFrom ??= window.offset
     else if (owedFrom !== null) {
       const from = owedFrom
@@ -252,9 +251,10 @@ function createWindowPump(options: WindowPumpOptions): WindowPump {
     const externalWriter = window.externalWriter === true
     if (skip < payload.messages.length || externalWriter !== lastExternalWriter) {
       // Writer-only events still carry the overlap for existing readers.
-      enqueue('messages', skip && skip < payload.messages.length
-        ? { ...payload, offset: window.offset + skip, messages: payload.messages.slice(skip) }
-        : payload)
+      enqueue(
+        'messages',
+        skip && skip < payload.messages.length ? { ...payload, offset: window.offset + skip, messages: payload.messages.slice(skip) } : payload,
+      )
       deliveredEnd = window.offset + window.messages.length
       lastExternalWriter = externalWriter
       adoptCursor(window.offset, window.messages)
@@ -307,7 +307,7 @@ function createWindowPump(options: WindowPumpOptions): WindowPump {
     if (signal.aborted) return
     fallbackTimer = setTimeout(async () => {
       if (signal.aborted) return
-      const refresh = !options.shouldRefresh || lastExternalWriter || await options.shouldRefresh()
+      const refresh = !options.shouldRefresh || lastExternalWriter || (await options.shouldRefresh())
       if (signal.aborted) return
       if (refresh) void refetch()
       scheduleFallback()
@@ -336,10 +336,7 @@ function createWindowPump(options: WindowPumpOptions): WindowPump {
   return { refetch, scheduleRefetch, scheduleFallback, scheduleHeartbeat, clearTimers }
 }
 
-async function getEventsResponse(
-  request: NextRequest,
-  { params }: { params: Promise<{ sessionId: string }> },
-) {
+async function getEventsResponse(request: NextRequest, { params }: { params: Promise<{ sessionId: string }> }) {
   const { sessionId } = await params
   const { searchParams } = new URL(request.url)
   const providerParam = searchParams.get('provider')
@@ -356,92 +353,99 @@ async function getEventsResponse(
   const gone = new AbortController()
   const signal = AbortSignal.any([request.signal, gone.signal])
 
-  const stream = new ReadableStream<Uint8Array>({
-    start(controller) {
-      const enqueue = (event: string, data: unknown) => {
-        if (closed) return
-        try {
-          if (readerStalled(controller)) throw new Error('The reader stopped reading')
-          controller.enqueue(encoder.encode(sseFrame(event, data)))
-        } catch (error) {
+  const stream = new ReadableStream<Uint8Array>(
+    {
+      start(controller) {
+        const enqueue = (event: string, data: unknown) => {
+          if (closed) return
+          try {
+            if (readerStalled(controller)) throw new Error('The reader stopped reading')
+            controller.enqueue(encoder.encode(sseFrame(event, data)))
+          } catch (error) {
+            closed = true
+            gone.abort()
+            try {
+              controller.error(error)
+            } catch {
+              /* already closed */
+            }
+          }
+        }
+
+        const close = () => {
+          if (closed) return
           closed = true
-          gone.abort()
-          try { controller.error(error) } catch { /* already closed */ }
+          try {
+            controller.close()
+          } catch {
+            /* stream was already closed by the runtime */
+          }
         }
-      }
 
-      const close = () => {
-        if (closed) return
+        if (provider === 'opencode') {
+          void pumpOpenCode({
+            sessionId,
+            provider,
+            limit,
+            backfill,
+            offset,
+            media,
+            enqueue,
+            close,
+            signal,
+          })
+          return
+        }
+
+        if (provider === 'codex') {
+          void pumpCodex({
+            sessionId,
+            provider,
+            limit,
+            backfill,
+            offset,
+            media,
+            enqueue,
+            close,
+            signal,
+          })
+          return
+        }
+
+        if (provider === 'claude') {
+          void pumpClaude({
+            sessionId,
+            provider,
+            limit,
+            backfill,
+            offset,
+            media,
+            enqueue,
+            close,
+            signal,
+          })
+          return
+        }
+
+        void pumpGenericLiveSession({
+          sessionId,
+          provider,
+          limit,
+          backfill,
+          offset,
+          media,
+          enqueue,
+          close,
+          signal,
+        })
+      },
+      cancel() {
         closed = true
-        try {
-          controller.close()
-        } catch {
-          /* stream was already closed by the runtime */
-        }
-      }
-
-      if (provider === 'opencode') {
-        void pumpOpenCode({
-          sessionId,
-          provider,
-          limit,
-          backfill,
-          offset,
-          media,
-          enqueue,
-          close,
-          signal,
-        })
-        return
-      }
-
-      if (provider === 'codex') {
-        void pumpCodex({
-          sessionId,
-          provider,
-          limit,
-          backfill,
-          offset,
-          media,
-          enqueue,
-          close,
-          signal,
-        })
-        return
-      }
-
-      if (provider === 'claude') {
-        void pumpClaude({
-          sessionId,
-          provider,
-          limit,
-          backfill,
-          offset,
-          media,
-          enqueue,
-          close,
-          signal,
-        })
-        return
-      }
-
-      void pumpGenericLiveSession({
-        sessionId,
-        provider,
-        limit,
-        backfill,
-        offset,
-        media,
-        enqueue,
-        close,
-        signal,
-      })
+        gone.abort()
+      },
     },
-    cancel() {
-      closed = true
-      gone.abort()
-    },
-  }, byteBacklog())
+    byteBacklog(),
+  )
 
   // EventSource needs plain UTF-8 frames. Next can strip a route's
   // Content-Encoding header while forwarding the compressed bytes, leaving
@@ -450,7 +454,7 @@ async function getEventsResponse(
     headers: {
       'Content-Type': 'text/event-stream',
       'Cache-Control': 'no-cache, no-transform',
-      'Connection': 'keep-alive',
+      Connection: 'keep-alive',
       'X-Accel-Buffering': 'no',
     },
   })
@@ -480,7 +484,15 @@ type GenericPumpInput = Omit<OpenCodePumpInput, 'provider'> & {
 
 async function pumpGenericLiveSession({ sessionId, provider, limit, backfill, offset, media, enqueue, close, signal }: GenericPumpInput): Promise<void> {
   const { refetch, scheduleRefetch, scheduleFallback, scheduleHeartbeat, clearTimers } = createWindowPump({
-    sessionId, provider, limit, backfill, offset, media, enqueue, close, signal,
+    sessionId,
+    provider,
+    limit,
+    backfill,
+    offset,
+    media,
+    enqueue,
+    close,
+    signal,
     refetchDebounceMs: GENERIC_REFETCH_DEBOUNCE_MS,
     fallbackPollMs: MESSAGE_STREAM_POLL_MS,
   })
@@ -532,7 +544,15 @@ async function pumpOpenCode({ sessionId, provider, limit, backfill, offset, medi
   // whenever the persisted log changes — we just need to refetch and
   // re-emit the canonical window.
   const { refetch, scheduleRefetch, scheduleFallback, scheduleHeartbeat, clearTimers } = createWindowPump({
-    sessionId, provider, limit, backfill, offset, media, enqueue, close, signal,
+    sessionId,
+    provider,
+    limit,
+    backfill,
+    offset,
+    media,
+    enqueue,
+    close,
+    signal,
     refetchDebounceMs: OPENCODE_REFETCH_DEBOUNCE_MS,
     fallbackPollMs: OPENCODE_FALLBACK_POLL_MS,
   })
@@ -630,7 +650,15 @@ const CLAUDE_FALLBACK_POLL_MS = 4000
 
 async function pumpClaude({ sessionId, provider, limit, backfill, offset, media, enqueue, close, signal }: OpenCodePumpInput): Promise<void> {
   const { refetch, scheduleRefetch, scheduleFallback, scheduleHeartbeat, clearTimers } = createWindowPump({
-    sessionId, provider, limit, backfill, offset, media, enqueue, close, signal,
+    sessionId,
+    provider,
+    limit,
+    backfill,
+    offset,
+    media,
+    enqueue,
+    close,
+    signal,
     refetchDebounceMs: CLAUDE_REFETCH_DEBOUNCE_MS,
     fallbackPollMs: CLAUDE_FALLBACK_POLL_MS,
   })
@@ -700,7 +728,15 @@ const CODEX_REFETCH_DEBOUNCE_MS = 80
 
 async function pumpCodex({ sessionId, provider, limit, backfill, offset, media, enqueue, close, signal }: OpenCodePumpInput): Promise<void> {
   const { refetch, scheduleRefetch, scheduleFallback, scheduleHeartbeat, clearTimers } = createWindowPump({
-    sessionId, provider, limit, backfill, offset, media, enqueue, close, signal,
+    sessionId,
+    provider,
+    limit,
+    backfill,
+    offset,
+    media,
+    enqueue,
+    close,
+    signal,
     refetchDebounceMs: CODEX_REFETCH_DEBOUNCE_MS,
     fallbackPollMs: CODEX_FALLBACK_POLL_MS,
     shouldRefresh: codexTranscriptRefresh(async () => (await readCodexThread(sessionId, false)).path),
@@ -721,14 +757,14 @@ async function pumpCodex({ sessionId, provider, limit, backfill, offset, media, 
       const method = event.notification.method
       // Refetch on lifecycle events that mutate the persisted thread log.
       if (
-        method === 'item/started'
-        || method === 'item/completed'
-        || method === 'turn/started'
-        || method === 'turn/completed'
-        || method === 'thread/closed'
-        || method === 'thread/archived'
-        || method === 'thread/name/updated'
-        || method === 'thread/goal/updated'
+        method === 'item/started' ||
+        method === 'item/completed' ||
+        method === 'turn/started' ||
+        method === 'turn/completed' ||
+        method === 'thread/closed' ||
+        method === 'thread/archived' ||
+        method === 'thread/name/updated' ||
+        method === 'thread/goal/updated'
       ) {
         scheduleRefetch()
         continue

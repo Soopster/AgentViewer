@@ -9,27 +9,35 @@ export type PickerRow = { kind: 'header'; label: string } | { kind: 'skill'; ski
  * the draft), then Project, User and Commands, each ordered by use then name.
  */
 export function pickerRows(skills: readonly ComposerSkill[], query: string, draft: string, frecency: (skill: ComposerSkill) => number): PickerRow[] {
-  if (query.trim()) return rankSkills(skills, query, frecency).map(skill => ({ kind: 'skill', skill }))
+  if (query.trim()) return rankSkills(skills, query, frecency).map((skill) => ({ kind: 'skill', skill }))
   const rows: PickerRow[] = []
   const suggested = suggestSkills(skills, draft)
   if (suggested.length) {
-    rows.push({ kind: 'header', label: 'SUGGESTED' }, ...suggested.map(skill => ({ kind: 'skill' as const, skill, suggested: true })))
+    rows.push({ kind: 'header', label: 'SUGGESTED' }, ...suggested.map((skill) => ({ kind: 'skill' as const, skill, suggested: true })))
   }
   const ordered = rankSkills(skills, '', frecency)
-  for (const [source, label] of [['project', 'PROJECT'], ['user', 'USER'], ['command', 'COMMANDS']] as const) {
-    const group = ordered.filter(skill => skill.source === source)
-    if (group.length) rows.push({ kind: 'header', label }, ...group.map(skill => ({ kind: 'skill' as const, skill })))
+  for (const [source, label] of [
+    ['project', 'PROJECT'],
+    ['user', 'USER'],
+    ['command', 'COMMANDS'],
+  ] as const) {
+    const group = ordered.filter((skill) => skill.source === source)
+    if (group.length) rows.push({ kind: 'header', label }, ...group.map((skill) => ({ kind: 'skill' as const, skill })))
   }
   return rows
 }
 
 /** Where "install for this provider" would put a skill: the provider's own project root, else its user root. */
 export function installTarget(snapshot: SkillsSnapshot, provider: string): SkillRoot | null {
-  const mine = snapshot.roots.filter(root => root.writable && root.consumers.some(consumer => {
-    const id = /\(([a-z0-9:_-]+)\)$/i.exec(consumer)?.[1]
-    return id !== undefined && (id === provider || id.startsWith(`${provider}:`) || id.startsWith(`${provider}-`))
-  }))
-  return mine.find(root => root.scope === 'project') ?? mine[0] ?? null
+  const mine = snapshot.roots.filter(
+    (root) =>
+      root.writable &&
+      root.consumers.some((consumer) => {
+        const id = /\(([a-z0-9:_-]+)\)$/i.exec(consumer)?.[1]
+        return id !== undefined && (id === provider || id.startsWith(`${provider}:`) || id.startsWith(`${provider}-`))
+      }),
+  )
+  return mine.find((root) => root.scope === 'project') ?? mine[0] ?? null
 }
 
 /** SKILL.md without its front matter, as lines for a preview pane. */

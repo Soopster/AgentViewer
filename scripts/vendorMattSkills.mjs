@@ -23,7 +23,7 @@ for (const entry of skills) {
 }
 rmSync(target, { recursive: true, force: true })
 // No symlinks: one could make the app serve a file from outside the pack.
-const keep = file => !/node_modules|\.DS_Store/.test(file) && !lstatSync(file).isSymbolicLink()
+const keep = (file) => !/node_modules|\.DS_Store/.test(file) && !lstatSync(file).isSymbolicLink()
 for (const entry of skills) cpSync(path.resolve(clone, entry), path.join(target, 'skills', path.basename(entry)), { recursive: true, filter: keep })
 for (const item of ['LICENSE', 'README.md']) cpSync(path.join(clone, item), path.join(target, item), { filter: keep })
 const commit = execFileSync('git', ['-C', clone, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim()

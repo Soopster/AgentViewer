@@ -18,28 +18,53 @@ execFileSync('git', ['add', '.'])
 execFileSync('git', ['-c', 'user.name=Smoke', '-c', 'user.email=smoke@example.test', 'commit', '-qm', 'fixture'])
 
 const bunTestSpecifier = 'bun:test'
-const { mock } = await import(bunTestSpecifier) as { mock: { module(specifier: string, factory: () => unknown): void } }
+const { mock } = (await import(bunTestSpecifier)) as { mock: { module(specifier: string, factory: () => unknown): void } }
 
 const NAMES = ['alpha', 'bravo', 'charlie', 'delta', 'echo', 'foxtrot']
 const SESSIONS: Session[] = NAMES.map((name, index) => ({
-  sessionId: `win-${name}`, provider: 'claude', cwd: CWD, summary: `Win ${name}`, firstPrompt: `Win ${name}`, lastModified: 1_700_000_000_000 - index * 1000,
+  sessionId: `win-${name}`,
+  provider: 'claude',
+  cwd: CWD,
+  summary: `Win ${name}`,
+  firstPrompt: `Win ${name}`,
+  lastModified: 1_700_000_000_000 - index * 1000,
 }))
 const marker = (session: Session | string) => `${(typeof session === 'string' ? session : session.sessionId).toUpperCase()}-BODY`
 const card = (session: Session): TuiTranscriptCard => ({
-  key: `${session.sessionId}-card`, role: 'assistant', provider: 'claude', label: 'Assistant', category: 'conversation', autoFold: false,
-  compactSummary: marker(session), lines: [{ text: marker(session), tone: 'default' }], expandedLines: [{ text: marker(session), tone: 'default' }],
-  searchText: marker(session), searchHaystackLower: marker(session).toLowerCase(),
+  key: `${session.sessionId}-card`,
+  role: 'assistant',
+  provider: 'claude',
+  label: 'Assistant',
+  category: 'conversation',
+  autoFold: false,
+  compactSummary: marker(session),
+  lines: [{ text: marker(session), tone: 'default' }],
+  expandedLines: [{ text: marker(session), tone: 'default' }],
+  searchText: marker(session),
+  searchHaystackLower: marker(session).toLowerCase(),
 })
 const cardsFor = (session: Session) => [card(session)]
 const detailFor = (session: Session) => ({
   info: { sessionId: session.sessionId, provider: 'claude' as const, cwd: CWD },
-  rawMessages: [], threadedMessages: [], transcriptCards: cardsFor(session),
-  transcriptCardsDensity: 'balanced' as const, transcriptCardsShowToolCalls: true, contextUsage: null,
+  rawMessages: [],
+  threadedMessages: [],
+  transcriptCards: cardsFor(session),
+  transcriptCardsDensity: 'balanced' as const,
+  transcriptCardsShowToolCalls: true,
+  contextUsage: null,
 })
 const detailClient = await import('./sessionDetailWorkerClient')
-mock.module('./sessionDetailWorkerClient', () => ({ ...detailClient, readTuiSessionsAsync: async () => SESSIONS.map((session) => ({ ...session })), readTuiSessionDetailAsync: async (session: Session) => detailFor(session) }))
+mock.module('./sessionDetailWorkerClient', () => ({
+  ...detailClient,
+  readTuiSessionsAsync: async () => SESSIONS.map((session) => ({ ...session })),
+  readTuiSessionDetailAsync: async (session: Session) => detailFor(session),
+}))
 const threadingClient = await import('./threadingWorkerClient')
-mock.module('./threadingWorkerClient', () => ({ ...threadingClient, getTranscriptCardsSync: (session: Session) => cardsFor(session), formatTranscriptCardsAsync: async (session: Session) => cardsFor(session) }))
+mock.module('./threadingWorkerClient', () => ({
+  ...threadingClient,
+  getTranscriptCardsSync: (session: Session) => cardsFor(session),
+  formatTranscriptCardsAsync: async (session: Session) => cardsFor(session),
+}))
 const metadataClient = await import('./metadataWorkerClient')
 mock.module('./metadataWorkerClient', () => ({ ...metadataClient, readTuiSessionMetadataAsync: async () => ({ currentModel: null, contextUsage: null }) }))
 const service = await import('../../lib/tui/service')
@@ -55,17 +80,30 @@ mock.module('../../lib/tui/service', () => ({
 
 const store = await import('./spacesStore')
 let controller: InstanceType<typeof store.SpacesController> | null = null
-mock.module('./spacesStore', () => ({ ...store, SpacesController: class extends store.SpacesController { constructor() { super(); controller = this } } }))
+mock.module('./spacesStore', () => ({
+  ...store,
+  SpacesController: class extends store.SpacesController {
+    constructor() {
+      super()
+      controller = this
+    }
+  },
+}))
 const { default: OpenTuiApp } = await import('./App')
 const setup = await testRender(<OpenTuiApp />, { width: 220, height: 46, kittyKeyboard: process.env.AV_WINDOW_CONTROLS_LEGACY !== '1' })
 const settle = async (ms = 150) => {
-  await act(async () => { await setup.flush(); await new Promise((resolve) => setTimeout(resolve, ms)) })
+  await act(async () => {
+    await setup.flush()
+    await new Promise((resolve) => setTimeout(resolve, ms))
+  })
 }
 const fail = (message: string): never => {
   console.error(`${message}\n${setup.captureCharFrame()}`)
   process.exit(1)
 }
-const check = (condition: unknown, message: string) => { if (!condition) fail(message) }
+const check = (condition: unknown, message: string) => {
+  if (!condition) fail(message)
+}
 const waitFor = async (label: string, test: () => boolean) => {
   const deadline = Date.now() + 10_000
   while (Date.now() < deadline) {
@@ -80,25 +118,37 @@ const frame = (id: string): Frame | null => {
   return box ? { x: box.x, y: box.y, width: box.width, height: box.height } : null
 }
 // Visible panes only: a zoom hides the others but keeps them mounted.
-const panes = () => Array.from({ length: 31 }, (_, index) => index).map((index) => {
-  const box = setup.renderer.root.findDescendantById(`split-pane:${index}`) as unknown as (Frame & { visible?: boolean }) | null
-  return box && box.visible !== false ? { x: box.x, y: box.y, width: box.width, height: box.height } : null
-}).filter((box): box is Frame => box !== null)
+const panes = () =>
+  Array.from({ length: 31 }, (_, index) => index)
+    .map((index) => {
+      const box = setup.renderer.root.findDescendantById(`split-pane:${index}`) as unknown as (Frame & { visible?: boolean }) | null
+      return box && box.visible !== false ? { x: box.x, y: box.y, width: box.width, height: box.height } : null
+    })
+    .filter((box): box is Frame => box !== null)
 const chordKey = async (key: string) => {
-  await act(async () => { setup.mockInput.pressKey('b', { ctrl: true }) })
+  await act(async () => {
+    setup.mockInput.pressKey('b', { ctrl: true })
+  })
   await settle(60)
-  await act(async () => { setup.mockInput.pressKey(key) })
+  await act(async () => {
+    setup.mockInput.pressKey(key)
+  })
   await settle(200)
 }
 const paneHas = (index: number, text: string) => {
   // Index 64 is the floating window, whichever kind it holds.
   const pane = frame(index === 64 ? 'floating-window' : `split-pane:${index}`)
   if (!pane) return false
-  return setup.captureCharFrame().split('\n').slice(pane.y, pane.y + pane.height)
+  return setup
+    .captureCharFrame()
+    .split('\n')
+    .slice(pane.y, pane.y + pane.height)
     .some((line) => line.slice(pane.x, pane.x + pane.width).includes(text))
 }
 const press = async (value: string) => {
-  await act(async () => { setup.mockInput.pressKey(value) })
+  await act(async () => {
+    setup.mockInput.pressKey(value)
+  })
   await settle(250)
 }
 const sessionKey = (session: Session) => `${session.provider}:${session.sessionId}`
@@ -169,9 +219,11 @@ try {
   await press('w')
   await waitFor('replacement floating tab closed', () => !frame('floating-window'))
   check(paneHas(0, marker(SESSIONS[2]!)) && paneHas(1, marker(SESSIONS[1]!)), 'floating close stole a transcript from the tiled windows')
-  await chordKey('1'); await press('w')
+  await chordKey('1')
+  await press('w')
   await waitFor('only final tiled transcript remains', () => panes().length === 1)
-  await chordKey('1'); await press('w')
+  await chordKey('1')
+  await press('w')
   await waitFor('final tiled transcript closed', () => setup.captureCharFrame().includes('No panes open'))
   check(!(runtime.values.get('openTabSessions') as Session[]).length, 'final tiled close left a tab open')
   console.log('Transcript window close parity smoke passed')

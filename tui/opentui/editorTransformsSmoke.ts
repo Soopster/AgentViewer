@@ -12,9 +12,12 @@ const upper = transformEditorCase('const café = 1', 7, 7, 'upper')
 if (upper.content !== 'const CAFÉ = 1') throw new Error(`Unicode word uppercase failed: ${JSON.stringify(upper)}`)
 const trimmed = trimEditorTrailingWhitespace('one  \n two\t\n')
 if (trimmed.content !== 'one\n two\n') throw new Error(`Trailing whitespace cleanup failed: ${JSON.stringify(trimmed)}`)
-if (detectEditorIndentUnit('if true:\n    value = 1\n', 'main.py') !== '    '
-  || detectEditorIndentUnit('if (ok) {\n\treturn\n}', 'main.go') !== '\t'
-  || detectEditorIndentUnit('', 'main.ts') !== '  ') throw new Error('Indent-unit inference failed')
+if (
+  detectEditorIndentUnit('if true:\n    value = 1\n', 'main.py') !== '    ' ||
+  detectEditorIndentUnit('if (ok) {\n\treturn\n}', 'main.go') !== '\t' ||
+  detectEditorIndentUnit('', 'main.ts') !== '  '
+)
+  throw new Error('Indent-unit inference failed')
 
 console.log('Editor move/sort/duplicate/Unicode-case/whitespace transform smoke passed')
 
@@ -31,16 +34,20 @@ if (detectEditorIndentUnit(jsdocTabs, 'main.go') !== '\t') {
 if (detectEditorIndentUnit(jsdocSpaces, 'a.js') !== '    ') {
   throw new Error(`A doc comment shrank a 4-space file: ${JSON.stringify(detectEditorIndentUnit(jsdocSpaces, 'a.js'))}`)
 }
-if (detectEditorIndentUnit('a\n  b\n    c\n', 'a.ts') !== '  '
-  || detectEditorIndentUnit('a\n\tb\n\t\tc\n', 'a.ts') !== '\t'
-  || detectEditorIndentUnit('plain text\n', 'notes.txt') !== '  ') {
+if (
+  detectEditorIndentUnit('a\n  b\n    c\n', 'a.ts') !== '  ' ||
+  detectEditorIndentUnit('a\n\tb\n\t\tc\n', 'a.ts') !== '\t' ||
+  detectEditorIndentUnit('plain text\n', 'notes.txt') !== '  '
+) {
   throw new Error('Plain indent inference drifted')
 }
 
 // Line transforms on a buffer with no trailing newline must not invent one.
-if (transformEditorLines('a\nb', 2, 2, 'move-up').content !== 'b\na'
-  || transformEditorLines('a\nb', 0, 0, 'move-down').content !== 'b\na'
-  || transformEditorLines('abc', 1, 1, 'duplicate').content !== 'abc\nabc') {
+if (
+  transformEditorLines('a\nb', 2, 2, 'move-up').content !== 'b\na' ||
+  transformEditorLines('a\nb', 0, 0, 'move-down').content !== 'b\na' ||
+  transformEditorLines('abc', 1, 1, 'duplicate').content !== 'abc\nabc'
+) {
   throw new Error('Line transforms altered the trailing-newline state of the buffer')
 }
 // The phantom line after a trailing newline is not a line to swap with.

@@ -16,22 +16,32 @@ export const stripItems: PluginBarItemModule = {
       const controller = focusController(service)
       const publish = () => {
         const { state, pendingCount } = controller.getSnapshot()
-        if (!state || !focusActive(state)) { emit(null); return }
+        if (!state || !focusActive(state)) {
+          emit(null)
+          return
+        }
         const left = formatFocusRemaining(state.active!)
         const held = state.held.length + pendingCount
         emit({
           text: `focus ${left} · ${held} held`,
-          popover: { title: 'Focus', rows: [
-            { label: 'Time left', value: left, tone: 'good' },
-            { label: 'Held', value: `${held} notification${held === 1 ? '' : 's'}`, tone: held ? 'warn' : 'dim' },
-          ], footer: 'Approvals and questions still come through' },
+          popover: {
+            title: 'Focus',
+            rows: [
+              { label: 'Time left', value: left, tone: 'good' },
+              { label: 'Held', value: `${held} notification${held === 1 ? '' : 's'}`, tone: held ? 'warn' : 'dim' },
+            ],
+            footer: 'Approvals and questions still come through',
+          },
         })
       }
       const stop = controller.subscribe(publish)
       const timer = setInterval(publish, TICK_MS)
       publish()
       void controller.refresh()
-      return () => { stop(); clearInterval(timer) }
+      return () => {
+        stop()
+        clearInterval(timer)
+      }
     },
   },
 }

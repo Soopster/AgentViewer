@@ -17,7 +17,12 @@ export function spansIn({ records, from, to }: Window): Span[] {
 }
 
 export function concurrency(spans: readonly { start: number; end: number }[]): { peak: number; at: number; activeMs: number; agentMs: number } {
-  const edges = spans.flatMap((span) => [[span.start, 1], [span.end, -1]]).sort((a, b) => a[0] - b[0] || a[1] - b[1])
+  const edges = spans
+    .flatMap((span) => [
+      [span.start, 1],
+      [span.end, -1],
+    ])
+    .sort((a, b) => a[0] - b[0] || a[1] - b[1])
   let live = 0
   let peak = 0
   let at = 0
@@ -26,7 +31,10 @@ export function concurrency(spans: readonly { start: number; end: number }[]): {
   for (const [time, step] of edges) {
     if (live === 0 && step > 0) since = time
     live += step
-    if (live > peak) { peak = live; at = time }
+    if (live > peak) {
+      peak = live
+      at = time
+    }
     if (live === 0) activeMs += time - since
   }
   return { peak, at, activeMs, agentMs: spans.reduce((sum, span) => sum + span.end - span.start, 0) }
@@ -58,7 +66,12 @@ export function calendar(axis: string[], values: Map<string, number>): { weeks: 
 /** Seven weekday rows of 24 hours, filled by `add(day, hour, amount)`. */
 export function weekGrid() {
   const values = Array.from({ length: 7 }, () => new Array<number>(24).fill(0))
-  return { values, add: (day: string, hour: number, amount: number) => { values[(new Date(`${day}T12:00:00`).getDay() + 6) % 7][hour] += amount } }
+  return {
+    values,
+    add: (day: string, hour: number, amount: number) => {
+      values[(new Date(`${day}T12:00:00`).getDay() + 6) % 7][hour] += amount
+    },
+  }
 }
 
 export const spanDay = (span: Span) => localDay(span.start)

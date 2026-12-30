@@ -13,20 +13,12 @@ import { cn } from '@/lib/utils'
 
 const PierrePatchDiffView = dynamic(() => import('./PierreDiffView').then((mod) => mod.PierrePatchDiffView), {
   ssr: false,
-  loading: () => (
-    <pre style={{ margin: 0, fontFamily: "'IBM Plex Mono', monospace", fontSize: 11, color: 'var(--text-3)', padding: 12 }}>
-      Loading diff…
-    </pre>
-  ),
+  loading: () => <pre style={{ margin: 0, fontFamily: "'IBM Plex Mono', monospace", fontSize: 11, color: 'var(--text-3)', padding: 12 }}>Loading diff…</pre>,
 })
 
 const PierreEditableFileDiffView = dynamic(() => import('./PierreDiffView').then((mod) => mod.PierreEditableFileDiffView), {
   ssr: false,
-  loading: () => (
-    <pre style={{ margin: 0, fontFamily: "'IBM Plex Mono', monospace", fontSize: 11, color: 'var(--text-3)', padding: 12 }}>
-      Loading editor…
-    </pre>
-  ),
+  loading: () => <pre style={{ margin: 0, fontFamily: "'IBM Plex Mono', monospace", fontSize: 11, color: 'var(--text-3)', padding: 12 }}>Loading editor…</pre>,
 })
 
 function editActionStyle(accent: string | null): React.CSSProperties {
@@ -75,7 +67,8 @@ type Props = {
   onClose: () => void
 }
 
-const TEST_COMMAND_RE = /\b(npm|pnpm|bun|yarn)\s+(run\s+)?(test|build|lint|typecheck|tui:check)\b|\bnpx\s+tsc\b|\btsc\s+--noEmit\b|\bgo\s+test\b|\bcargo\s+test\b|\bpytest\b|\bvitest\b|\bjest\b/i
+const TEST_COMMAND_RE =
+  /\b(npm|pnpm|bun|yarn)\s+(run\s+)?(test|build|lint|typecheck|tui:check)\b|\bnpx\s+tsc\b|\btsc\s+--noEmit\b|\bgo\s+test\b|\bcargo\s+test\b|\bpytest\b|\bvitest\b|\bjest\b/i
 
 function textValue(value: unknown): string {
   return typeof value === 'string' ? value : ''
@@ -180,7 +173,7 @@ function analyzeMessages(messages: ThreadedMessage[]): ReviewAnalysis {
 
 async function fetchReview(cwd: string): Promise<GitReviewData> {
   const res = await fetch(`/api/git?action=review&cwd=${encodeURIComponent(cwd)}`)
-  const body = await res.json() as { review?: GitReviewData; error?: string }
+  const body = (await res.json()) as { review?: GitReviewData; error?: string }
   if (!res.ok || !body.review) throw new Error(body.error ?? 'Failed to load review')
   return body.review
 }
@@ -195,7 +188,7 @@ type EditableFile = {
 async function fetchEditableFile(cwd: string, path: string): Promise<EditableFile> {
   const params = new URLSearchParams({ cwd, path })
   const res = await fetch(`/api/files/edit?${params.toString()}`)
-  const body = await res.json() as { content?: string; headContent?: string | null; sha256?: string; error?: string }
+  const body = (await res.json()) as { content?: string; headContent?: string | null; sha256?: string; error?: string }
   if (!res.ok || typeof body.content !== 'string' || typeof body.sha256 !== 'string') {
     throw new Error(body.error ?? 'Failed to open file for editing')
   }
@@ -208,7 +201,7 @@ async function saveEditableFile(cwd: string, path: string, content: string, expe
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ cwd, path, content, expectedSha256 }),
   })
-  const body = await res.json() as { sha256?: string; error?: string }
+  const body = (await res.json()) as { sha256?: string; error?: string }
   if (!res.ok || typeof body.sha256 !== 'string') throw new Error(body.error ?? 'Failed to save file')
   return body.sha256
 }
@@ -267,7 +260,17 @@ const EvidenceList = memo(function EvidenceList({
         {title}
       </div>
       {items.length === 0 ? (
-        <div style={{ fontFamily: "'IBM Plex Mono', monospace", fontSize: 12, color: 'var(--text-3)', padding: '10px 12px', border: '1px solid var(--border)', borderRadius: 6, background: 'var(--surface)' }}>
+        <div
+          style={{
+            fontFamily: "'IBM Plex Mono', monospace",
+            fontSize: 12,
+            color: 'var(--text-3)',
+            padding: '10px 12px',
+            border: '1px solid var(--border)',
+            borderRadius: 6,
+            background: 'var(--surface)',
+          }}
+        >
           {empty}
         </div>
       ) : (
@@ -294,10 +297,22 @@ const EvidenceList = memo(function EvidenceList({
             >
               <span style={{ width: 7, height: 7, borderRadius: 999, background: evidenceTone(item.kind), boxShadow: `0 0 14px ${evidenceTone(item.kind)}` }} />
               <span style={{ minWidth: 0 }}>
-                <span style={{ display: 'block', fontFamily: "'IBM Plex Mono', monospace", fontSize: 11, color: evidenceTone(item.kind), letterSpacing: '0.04em' }}>
+                <span
+                  style={{ display: 'block', fontFamily: "'IBM Plex Mono', monospace", fontSize: 11, color: evidenceTone(item.kind), letterSpacing: '0.04em' }}
+                >
                   {item.label}
                 </span>
-                <span style={{ display: 'block', fontFamily: "'IBM Plex Mono', monospace", fontSize: 11, color: 'var(--text-2)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                <span
+                  style={{
+                    display: 'block',
+                    fontFamily: "'IBM Plex Mono', monospace",
+                    fontSize: 11,
+                    color: 'var(--text-2)',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
                   {item.detail}
                 </span>
               </span>
@@ -346,7 +361,7 @@ export default function DiffReviewMode({ session, messages, diffStyle, diffOptio
       // Fresh patches mean any cached whole-file contents may be stale.
       contentsCache.current.clear()
       setReview(next)
-      setSelectedPath((current) => current && next.files.some((file) => file.path === current) ? current : next.files[0]?.path ?? null)
+      setSelectedPath((current) => (current && next.files.some((file) => file.path === current) ? current : (next.files[0]?.path ?? null)))
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load review')
     } finally {
@@ -360,7 +375,7 @@ export default function DiffReviewMode({ session, messages, diffStyle, diffOptio
 
   const analysis = useMemo(() => analyzeMessages(messages), [messages])
   const selectedFile = review?.files.find((file) => file.path === selectedPath) ?? review?.files[0] ?? null
-  const selectedEvidence = selectedFile ? analysis.editsByPath.get(selectedFile.path) ?? [] : []
+  const selectedEvidence = selectedFile ? (analysis.editsByPath.get(selectedFile.path) ?? []) : []
 
   const editingPath = editable?.path ?? null
   const dirty = editable != null && editedContent != null && editedContent !== editable.content
@@ -369,7 +384,7 @@ export default function DiffReviewMode({ session, messages, diffStyle, diffOptio
     const path = selectedFile?.path
     if (!session.cwd || !path) throw new Error('No file selected to expand')
     const cached = contentsCache.current.get(path)
-    const file = cached ?? await fetchEditableFile(session.cwd, path)
+    const file = cached ?? (await fetchEditableFile(session.cwd, path))
     if (!cached) contentsCache.current.set(path, file)
     return {
       oldFile: { name: path, contents: file.headContent },
@@ -461,28 +476,44 @@ export default function DiffReviewMode({ session, messages, diffStyle, diffOptio
   const checks = useMemo(() => healthChecks(review, analysis), [analysis, review])
   const totals = useMemo(() => {
     if (!review) return { additions: 0, deletions: 0, staged: 0, unstaged: 0, untracked: 0 }
-    return review.files.reduce((acc, file) => {
-      acc.additions += file.additions
-      acc.deletions += file.deletions
-      if (file.staged) acc.staged += 1
-      if (file.unstaged) acc.unstaged += 1
-      if (file.untracked) acc.untracked += 1
-      return acc
-    }, { additions: 0, deletions: 0, staged: 0, unstaged: 0, untracked: 0 })
+    return review.files.reduce(
+      (acc, file) => {
+        acc.additions += file.additions
+        acc.deletions += file.deletions
+        if (file.staged) acc.staged += 1
+        if (file.unstaged) acc.unstaged += 1
+        if (file.untracked) acc.untracked += 1
+        return acc
+      },
+      { additions: 0, deletions: 0, staged: 0, unstaged: 0, untracked: 0 },
+    )
   }, [review])
   const pushStatus = review ? remotePushStatus(review) : null
-  const repoFacts = review ? [
-    { label: 'branch', value: review.branch, tone: 'var(--cyan)' },
-    { label: 'dirty files', value: String(review.status.length), tone: review.status.length > 0 ? 'var(--amber)' : 'var(--green)' },
-    { label: 'untracked', value: String(totals.untracked), tone: totals.untracked > 0 ? 'var(--green)' : 'var(--text-3)' },
-    { label: 'commits created', value: review.upstream ? String(review.ahead) : 'unknown', tone: review.ahead > 0 ? 'var(--amber)' : 'var(--text-3)' },
-    { label: 'test status', value: analysis.tests.length > 0 ? 'seen' : 'not seen', tone: analysis.tests.length > 0 ? 'var(--green)' : 'var(--amber)' },
-    { label: 'remote', value: pushStatus?.label ?? 'unknown', tone: pushStatus?.tone ?? 'var(--text-3)' },
-  ] : []
+  const repoFacts = review
+    ? [
+        { label: 'branch', value: review.branch, tone: 'var(--cyan)' },
+        { label: 'dirty files', value: String(review.status.length), tone: review.status.length > 0 ? 'var(--amber)' : 'var(--green)' },
+        { label: 'untracked', value: String(totals.untracked), tone: totals.untracked > 0 ? 'var(--green)' : 'var(--text-3)' },
+        { label: 'commits created', value: review.upstream ? String(review.ahead) : 'unknown', tone: review.ahead > 0 ? 'var(--amber)' : 'var(--text-3)' },
+        { label: 'test status', value: analysis.tests.length > 0 ? 'seen' : 'not seen', tone: analysis.tests.length > 0 ? 'var(--green)' : 'var(--amber)' },
+        { label: 'remote', value: pushStatus?.label ?? 'unknown', tone: pushStatus?.tone ?? 'var(--text-3)' },
+      ]
+    : []
 
   if (!session.cwd) {
     return (
-      <div style={{ flex: 1, minHeight: 0, display: 'grid', placeItems: 'center', padding: 32, color: 'var(--text-3)', fontFamily: "'IBM Plex Mono', monospace", fontSize: 12 }}>
+      <div
+        style={{
+          flex: 1,
+          minHeight: 0,
+          display: 'grid',
+          placeItems: 'center',
+          padding: 32,
+          color: 'var(--text-3)',
+          fontFamily: "'IBM Plex Mono', monospace",
+          fontSize: 12,
+        }}
+      >
         No workspace path for this session.
       </div>
     )
@@ -492,26 +523,83 @@ export default function DiffReviewMode({ session, messages, diffStyle, diffOptio
     <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', gap: 14, padding: '22px 28px 28px', overflow: 'hidden' }}>
       <header style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0 }}>
-          <div style={{ width: 34, height: 34, borderRadius: 7, border: '1px solid color-mix(in srgb, var(--cyan) 35%, var(--border))', display: 'grid', placeItems: 'center', background: 'color-mix(in srgb, var(--cyan) 9%, var(--surface))', color: 'var(--cyan)' }}>
+          <div
+            style={{
+              width: 34,
+              height: 34,
+              borderRadius: 7,
+              border: '1px solid color-mix(in srgb, var(--cyan) 35%, var(--border))',
+              display: 'grid',
+              placeItems: 'center',
+              background: 'color-mix(in srgb, var(--cyan) 9%, var(--surface))',
+              color: 'var(--cyan)',
+            }}
+          >
             <FileCode2 size={18} />
           </div>
           <div style={{ minWidth: 0 }}>
-            <div style={{ fontFamily: "'Oxanium', monospace", fontSize: 16, fontWeight: 650, color: 'var(--text)', letterSpacing: '0.02em' }}>
-              Diff Review
-            </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0, fontFamily: "'IBM Plex Mono', monospace", fontSize: 11, color: 'var(--text-3)' }}>
+            <div style={{ fontFamily: "'Oxanium', monospace", fontSize: 16, fontWeight: 650, color: 'var(--text)', letterSpacing: '0.02em' }}>Diff Review</div>
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 8,
+                minWidth: 0,
+                fontFamily: "'IBM Plex Mono', monospace",
+                fontSize: 11,
+                color: 'var(--text-3)',
+              }}
+            >
               <GitBranch size={12} />
               <span style={{ color: 'var(--text-2)' }}>{review?.branch ?? 'HEAD'}</span>
-              {review?.upstream && <span>↑{review.ahead} ↓{review.behind}</span>}
+              {review?.upstream && (
+                <span>
+                  ↑{review.ahead} ↓{review.behind}
+                </span>
+              )}
               <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{session.cwd}</span>
             </div>
           </div>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <button type="button" className="brumby-hover-control" onClick={loadReview} disabled={loading} title="Refresh review" style={{ height: 30, width: 30, display: 'grid', placeItems: 'center', border: '1px solid var(--border)', borderRadius: 6, background: 'var(--surface)', color: 'var(--text-2)', cursor: loading ? 'not-allowed' : 'pointer', opacity: loading ? 0.6 : 1 }}>
+          <button
+            type="button"
+            className="brumby-hover-control"
+            onClick={loadReview}
+            disabled={loading}
+            title="Refresh review"
+            style={{
+              height: 30,
+              width: 30,
+              display: 'grid',
+              placeItems: 'center',
+              border: '1px solid var(--border)',
+              borderRadius: 6,
+              background: 'var(--surface)',
+              color: 'var(--text-2)',
+              cursor: loading ? 'not-allowed' : 'pointer',
+              opacity: loading ? 0.6 : 1,
+            }}
+          >
             <RefreshCw size={15} className={loading ? 'brumby-spin' : undefined} />
           </button>
-          <button type="button" className="brumby-hover-control" onClick={onClose} style={{ height: 30, padding: '0 11px', border: '1px solid var(--border)', borderRadius: 6, background: 'var(--surface)', color: 'var(--text-2)', fontFamily: "'IBM Plex Mono', monospace", fontSize: 11, letterSpacing: '0.06em', cursor: 'pointer' }}>
+          <button
+            type="button"
+            className="brumby-hover-control"
+            onClick={onClose}
+            style={{
+              height: 30,
+              padding: '0 11px',
+              border: '1px solid var(--border)',
+              borderRadius: 6,
+              background: 'var(--surface)',
+              color: 'var(--text-2)',
+              fontFamily: "'IBM Plex Mono', monospace",
+              fontSize: 11,
+              letterSpacing: '0.06em',
+              cursor: 'pointer',
+            }}
+          >
             TRANSCRIPT
           </button>
         </div>
@@ -519,13 +607,44 @@ export default function DiffReviewMode({ session, messages, diffStyle, diffOptio
 
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
         {checks.map((check) => (
-          <span key={check.key} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, height: 24, padding: '0 9px', borderRadius: 999, border: `1px solid color-mix(in srgb, ${check.ok ? 'var(--green)' : 'var(--amber)'} 30%, var(--border))`, color: check.ok ? 'var(--green)' : 'var(--amber)', background: `color-mix(in srgb, ${check.ok ? 'var(--green)' : 'var(--amber)'} 8%, var(--surface))`, fontFamily: "'IBM Plex Mono', monospace", fontSize: 10, letterSpacing: '0.05em' }}>
+          <span
+            key={check.key}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 6,
+              height: 24,
+              padding: '0 9px',
+              borderRadius: 999,
+              border: `1px solid color-mix(in srgb, ${check.ok ? 'var(--green)' : 'var(--amber)'} 30%, var(--border))`,
+              color: check.ok ? 'var(--green)' : 'var(--amber)',
+              background: `color-mix(in srgb, ${check.ok ? 'var(--green)' : 'var(--amber)'} 8%, var(--surface))`,
+              fontFamily: "'IBM Plex Mono', monospace",
+              fontSize: 10,
+              letterSpacing: '0.05em',
+            }}
+          >
             {check.ok ? <Check size={12} /> : <AlertTriangle size={12} />}
             {check.label}
           </span>
         ))}
         {review && (
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, height: 24, padding: '0 9px', borderRadius: 999, border: '1px solid var(--border)', color: 'var(--text-2)', background: 'var(--surface)', fontFamily: "'IBM Plex Mono', monospace", fontSize: 10, letterSpacing: '0.05em' }}>
+          <span
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 6,
+              height: 24,
+              padding: '0 9px',
+              borderRadius: 999,
+              border: '1px solid var(--border)',
+              color: 'var(--text-2)',
+              background: 'var(--surface)',
+              fontFamily: "'IBM Plex Mono', monospace",
+              fontSize: 10,
+              letterSpacing: '0.05em',
+            }}
+          >
             +{compactNumber(totals.additions)} -{compactNumber(totals.deletions)} · {totals.staged} staged · {totals.unstaged} unstaged · {totals.untracked} new
           </span>
         )}
@@ -534,11 +653,33 @@ export default function DiffReviewMode({ session, messages, diffStyle, diffOptio
       {review && (
         <section style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(110px, 1fr))', gap: 8 }}>
           {repoFacts.map((fact) => (
-            <div key={fact.label} style={{ minWidth: 0, padding: '9px 10px', border: '1px solid var(--border)', borderRadius: 7, background: 'var(--surface-2)' }}>
-              <div style={{ fontFamily: "'IBM Plex Mono', monospace", fontSize: 11, color: 'var(--text-3)', letterSpacing: '0.02em', textTransform: 'capitalize', marginBottom: 4 }}>
+            <div
+              key={fact.label}
+              style={{ minWidth: 0, padding: '9px 10px', border: '1px solid var(--border)', borderRadius: 7, background: 'var(--surface-2)' }}
+            >
+              <div
+                style={{
+                  fontFamily: "'IBM Plex Mono', monospace",
+                  fontSize: 11,
+                  color: 'var(--text-3)',
+                  letterSpacing: '0.02em',
+                  textTransform: 'capitalize',
+                  marginBottom: 4,
+                }}
+              >
                 {fact.label}
               </div>
-              <div style={{ fontFamily: "'IBM Plex Mono', monospace", fontSize: 12, color: fact.tone, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={fact.value}>
+              <div
+                style={{
+                  fontFamily: "'IBM Plex Mono', monospace",
+                  fontSize: 12,
+                  color: fact.tone,
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  whiteSpace: 'nowrap',
+                }}
+                title={fact.value}
+              >
                 {fact.value}
               </div>
             </div>
@@ -547,14 +688,46 @@ export default function DiffReviewMode({ session, messages, diffStyle, diffOptio
       )}
 
       {error && (
-        <div style={{ border: '1px solid color-mix(in srgb, var(--red) 35%, var(--border))', borderRadius: 7, padding: '10px 12px', color: 'var(--red)', background: 'color-mix(in srgb, var(--red) 8%, var(--surface))', fontFamily: "'IBM Plex Mono', monospace", fontSize: 12 }}>
+        <div
+          style={{
+            border: '1px solid color-mix(in srgb, var(--red) 35%, var(--border))',
+            borderRadius: 7,
+            padding: '10px 12px',
+            color: 'var(--red)',
+            background: 'color-mix(in srgb, var(--red) 8%, var(--surface))',
+            fontFamily: "'IBM Plex Mono', monospace",
+            fontSize: 12,
+          }}
+        >
           {error}
         </div>
       )}
 
-      <div className="brumby-diff-review-grid" style={{ flex: 1, minHeight: 0, display: 'grid', gridTemplateColumns: 'minmax(250px, 320px) minmax(0, 1fr)', gap: 14 }}>
-        <aside style={{ minHeight: 0, display: 'flex', flexDirection: 'column', border: '1px solid var(--border)', borderRadius: 8, background: 'var(--surface-2)', overflow: 'hidden' }}>
-          <div style={{ padding: '10px 12px', borderBottom: '1px solid var(--border)', fontFamily: "'IBM Plex Mono', monospace", fontSize: 10, color: 'var(--text-3)', letterSpacing: '0.08em' }}>
+      <div
+        className="brumby-diff-review-grid"
+        style={{ flex: 1, minHeight: 0, display: 'grid', gridTemplateColumns: 'minmax(250px, 320px) minmax(0, 1fr)', gap: 14 }}
+      >
+        <aside
+          style={{
+            minHeight: 0,
+            display: 'flex',
+            flexDirection: 'column',
+            border: '1px solid var(--border)',
+            borderRadius: 8,
+            background: 'var(--surface-2)',
+            overflow: 'hidden',
+          }}
+        >
+          <div
+            style={{
+              padding: '10px 12px',
+              borderBottom: '1px solid var(--border)',
+              fontFamily: "'IBM Plex Mono', monospace",
+              fontSize: 10,
+              color: 'var(--text-3)',
+              letterSpacing: '0.08em',
+            }}
+          >
             FILES {review ? `· ${review.files.length}` : ''}
           </div>
           <div style={{ overflow: 'auto', padding: 8, display: 'flex', flexDirection: 'column', gap: 6 }}>
@@ -585,20 +758,46 @@ export default function DiffReviewMode({ session, messages, diffStyle, diffOptio
                   }}
                 >
                   <span style={{ minWidth: 0 }}>
-                    <span style={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontFamily: "'IBM Plex Mono', monospace", fontSize: 12, color: 'var(--text)' }}>
+                    <span
+                      style={{
+                        display: 'block',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        whiteSpace: 'nowrap',
+                        fontFamily: "'IBM Plex Mono', monospace",
+                        fontSize: 12,
+                        color: 'var(--text)',
+                      }}
+                    >
                       {basename(file.path)}
                     </span>
-                    <span style={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontFamily: "'IBM Plex Mono', monospace", fontSize: 10, color: 'var(--text-3)' }}>
+                    <span
+                      style={{
+                        display: 'block',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        whiteSpace: 'nowrap',
+                        fontFamily: "'IBM Plex Mono', monospace",
+                        fontSize: 10,
+                        color: 'var(--text-3)',
+                      }}
+                    >
                       {file.path}
                     </span>
                   </span>
-                  <span style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 3, fontFamily: "'IBM Plex Mono', monospace", fontSize: 10 }}>
+                  <span
+                    style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 3, fontFamily: "'IBM Plex Mono', monospace", fontSize: 10 }}
+                  >
                     {draftPaths.includes(file.path) ? (
-                      <span style={{ color: 'var(--amber)' }} title="Unsaved edit kept for this file">DRAFT</span>
+                      <span style={{ color: 'var(--amber)' }} title="Unsaved edit kept for this file">
+                        DRAFT
+                      </span>
                     ) : (
                       <span style={{ color: statusColor(file), textTransform: 'capitalize' }}>{file.status}</span>
                     )}
-                    <span><span style={{ color: 'var(--green)' }}>+{file.additions}</span> <span style={{ color: 'var(--red)' }}>-{file.deletions}</span></span>
+                    <span>
+                      <span style={{ color: 'var(--green)' }}>+{file.additions}</span> <span style={{ color: 'var(--red)' }}>-{file.deletions}</span>
+                    </span>
                   </span>
                 </button>
               ))
@@ -611,16 +810,56 @@ export default function DiffReviewMode({ session, messages, diffStyle, diffOptio
           </div>
         </aside>
 
-        <main className="brumby-diff-review-main" style={{ minHeight: 0, display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(260px, 340px)', gap: 14 }}>
-          <section style={{ minHeight: 0, border: '1px solid var(--border)', borderRadius: 8, background: 'var(--surface)', overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
-            <div style={{ padding: '10px 12px', borderBottom: '1px solid var(--border)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+        <main
+          className="brumby-diff-review-main"
+          style={{ minHeight: 0, display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(260px, 340px)', gap: 14 }}
+        >
+          <section
+            style={{
+              minHeight: 0,
+              border: '1px solid var(--border)',
+              borderRadius: 8,
+              background: 'var(--surface)',
+              overflow: 'hidden',
+              display: 'flex',
+              flexDirection: 'column',
+            }}
+          >
+            <div
+              style={{
+                padding: '10px 12px',
+                borderBottom: '1px solid var(--border)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 12,
+              }}
+            >
               <div style={{ minWidth: 0 }}>
-                <div style={{ fontFamily: "'IBM Plex Mono', monospace", fontSize: 13, color: 'var(--text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                <div
+                  style={{
+                    fontFamily: "'IBM Plex Mono', monospace",
+                    fontSize: 13,
+                    color: 'var(--text)',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
                   {selectedFile?.path ?? 'No file selected'}
                 </div>
                 {selectedFile && (
-                  <div style={{ fontFamily: "'IBM Plex Mono', monospace", fontSize: 10, color: statusColor(selectedFile), letterSpacing: '0.02em', textTransform: 'capitalize' }}>
-                    {selectedFile.status} · {selectedFile.staged ? 'staged' : 'unstaged'}{selectedFile.untracked ? ' · untracked' : ''}
+                  <div
+                    style={{
+                      fontFamily: "'IBM Plex Mono', monospace",
+                      fontSize: 10,
+                      color: statusColor(selectedFile),
+                      letterSpacing: '0.02em',
+                      textTransform: 'capitalize',
+                    }}
+                  >
+                    {selectedFile.status} · {selectedFile.staged ? 'staged' : 'unstaged'}
+                    {selectedFile.untracked ? ' · untracked' : ''}
                   </div>
                 )}
               </div>
@@ -685,7 +924,16 @@ export default function DiffReviewMode({ session, messages, diffStyle, diffOptio
               )}
             </div>
             {editError && (
-              <div style={{ padding: '7px 12px', borderBottom: '1px solid var(--border)', color: 'var(--red)', background: 'color-mix(in srgb, var(--red) 8%, var(--surface))', fontFamily: "'IBM Plex Mono', monospace", fontSize: 11 }}>
+              <div
+                style={{
+                  padding: '7px 12px',
+                  borderBottom: '1px solid var(--border)',
+                  color: 'var(--red)',
+                  background: 'color-mix(in srgb, var(--red) 8%, var(--surface))',
+                  fontFamily: "'IBM Plex Mono', monospace",
+                  fontSize: 11,
+                }}
+              >
                 {editError}
               </div>
             )}
@@ -702,16 +950,9 @@ export default function DiffReviewMode({ session, messages, diffStyle, diffOptio
                   onEditedContentChange={setEditedContent}
                 />
               ) : selectedFile ? (
-                <PierrePatchDiffView
-                  patch={selectedFile.patch}
-                  maxHeight={null}
-                  presentation={{ ...diffOptions, diffStyle }}
-                  loadDiffFiles={loadDiffFiles}
-                />
+                <PierrePatchDiffView patch={selectedFile.patch} maxHeight={null} presentation={{ ...diffOptions, diffStyle }} loadDiffFiles={loadDiffFiles} />
               ) : (
-                <div style={{ padding: 18, color: 'var(--text-3)', fontFamily: "'IBM Plex Mono', monospace", fontSize: 12 }}>
-                  Select a file.
-                </div>
+                <div style={{ padding: 18, color: 'var(--text-3)', fontFamily: "'IBM Plex Mono', monospace", fontSize: 12 }}>Select a file.</div>
               )}
             </div>
           </section>
@@ -721,7 +962,9 @@ export default function DiffReviewMode({ session, messages, diffStyle, diffOptio
             <EvidenceList title="Verification" items={analysis.tests} empty="No verification commands found." onJumpToMessage={onJumpToMessage} />
             <EvidenceList title="Tool Errors" items={analysis.errors} empty="No tool errors found." onJumpToMessage={onJumpToMessage} />
             <section style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-              <div style={{ fontFamily: "'IBM Plex Mono', monospace", fontSize: 10, color: 'var(--text-3)', letterSpacing: '0.02em', textTransform: 'capitalize' }}>
+              <div
+                style={{ fontFamily: "'IBM Plex Mono', monospace", fontSize: 10, color: 'var(--text-3)', letterSpacing: '0.02em', textTransform: 'capitalize' }}
+              >
                 Recent Commits
               </div>
               {review?.commits.length ? (
@@ -730,10 +973,27 @@ export default function DiffReviewMode({ session, messages, diffStyle, diffOptio
                     const [hash = '', ...rest] = commit.split(' ')
                     return (
                       <div key={commit} style={{ padding: '8px 10px', border: '1px solid var(--border)', borderRadius: 6, background: 'var(--surface)' }}>
-                        <div style={{ fontFamily: "'IBM Plex Mono', monospace", fontSize: 10, color: review.upstream && review.ahead > 0 ? 'var(--amber)' : 'var(--text-3)', marginBottom: 3 }}>
+                        <div
+                          style={{
+                            fontFamily: "'IBM Plex Mono', monospace",
+                            fontSize: 10,
+                            color: review.upstream && review.ahead > 0 ? 'var(--amber)' : 'var(--text-3)',
+                            marginBottom: 3,
+                          }}
+                        >
                           {hash}
                         </div>
-                        <div style={{ fontFamily: "'IBM Plex Mono', monospace", fontSize: 11, color: 'var(--text-2)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={rest.join(' ')}>
+                        <div
+                          style={{
+                            fontFamily: "'IBM Plex Mono', monospace",
+                            fontSize: 11,
+                            color: 'var(--text-2)',
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                            whiteSpace: 'nowrap',
+                          }}
+                          title={rest.join(' ')}
+                        >
                           {rest.join(' ')}
                         </div>
                       </div>
@@ -741,13 +1001,34 @@ export default function DiffReviewMode({ session, messages, diffStyle, diffOptio
                   })}
                 </div>
               ) : (
-                <div style={{ fontFamily: "'IBM Plex Mono', monospace", fontSize: 12, color: 'var(--text-3)', padding: '10px 12px', border: '1px solid var(--border)', borderRadius: 6, background: 'var(--surface)' }}>
+                <div
+                  style={{
+                    fontFamily: "'IBM Plex Mono', monospace",
+                    fontSize: 12,
+                    color: 'var(--text-3)',
+                    padding: '10px 12px',
+                    border: '1px solid var(--border)',
+                    borderRadius: 6,
+                    background: 'var(--surface)',
+                  }}
+                >
                   No recent commits found.
                 </div>
               )}
             </section>
             <section style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontFamily: "'IBM Plex Mono', monospace", fontSize: 10, color: 'var(--text-3)', letterSpacing: '0.02em', textTransform: 'capitalize' }}>
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 6,
+                  fontFamily: "'IBM Plex Mono', monospace",
+                  fontSize: 10,
+                  color: 'var(--text-3)',
+                  letterSpacing: '0.02em',
+                  textTransform: 'capitalize',
+                }}
+              >
                 <Terminal size={12} />
                 Recent Commands
               </div>

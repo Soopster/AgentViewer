@@ -7,9 +7,7 @@ import type { CustomView } from '../../../viewSpec'
 import { TRANSCRIPT_VIEWS, TRANSCRIPT_VIEW_LABELS, TRANSCRIPT_VIEW_DESCRIPTIONS } from '../commands'
 
 export type ViewMenuItem =
-  | { kind: 'builtin'; key: string; view: TuiTranscriptView }
-  | { kind: 'custom'; key: string; view: CustomView }
-  | { kind: 'new'; key: 'new' }
+  { kind: 'builtin'; key: string; view: TuiTranscriptView } | { kind: 'custom'; key: string; view: CustomView } | { kind: 'new'; key: 'new' }
 
 /** The built-ins, then the user's views, then "New view…". */
 export function viewMenuItems(customViews: readonly CustomView[]): ViewMenuItem[] {
@@ -24,7 +22,21 @@ export function viewMenuItemKey(transcriptView: TuiTranscriptView, customViewId:
   return customViewId ? `custom:${customViewId}` : `builtin:${transcriptView}`
 }
 
-export function TranscriptViewMenuOverlay({ transcriptViewMenuOpen, width, height, viewMenuItems: items, editedBuiltinViews, viewMenuOriginKey, focusMode, theme, transcriptViewMenuIndex, setTranscriptViewMenuIndex, previewViewMenuItem, chooseViewMenuItem, lightweightWindows }: {
+export function TranscriptViewMenuOverlay({
+  transcriptViewMenuOpen,
+  width,
+  height,
+  viewMenuItems: items,
+  editedBuiltinViews,
+  viewMenuOriginKey,
+  focusMode,
+  theme,
+  transcriptViewMenuIndex,
+  setTranscriptViewMenuIndex,
+  previewViewMenuItem,
+  chooseViewMenuItem,
+  lightweightWindows,
+}: {
   transcriptViewMenuOpen: boolean
   width: number
   height: number
@@ -47,14 +59,20 @@ export function TranscriptViewMenuOverlay({ transcriptViewMenuOpen, width, heigh
   const chrome = 6
   const menuHeight = Math.max(Math.min(items.length + chrome, height - top - 2), 11)
   const options = items.map((item) => {
-    const name = item.kind === 'builtin' ? `${TRANSCRIPT_VIEW_LABELS[item.view]}${editedBuiltinViews.has(item.view) ? ' •' : ''}`
-      : item.kind === 'custom' ? `★ ${item.view.name}`
-      : '＋ New view…'
+    const name =
+      item.kind === 'builtin'
+        ? `${TRANSCRIPT_VIEW_LABELS[item.view]}${editedBuiltinViews.has(item.view) ? ' •' : ''}`
+        : item.kind === 'custom'
+          ? `★ ${item.view.name}`
+          : '＋ New view…'
     return {
       name: `${name}${item.key === viewMenuOriginKey ? ' ✓' : ''}`,
-      description: item.kind === 'builtin' ? `${TRANSCRIPT_VIEW_DESCRIPTIONS[item.view]}${editedBuiltinViews.has(item.view) ? ' (edited)' : ''}`
-        : item.kind === 'custom' ? `Custom view based on ${TRANSCRIPT_VIEW_LABELS[item.view.base]}`
-        : 'Compose a view in the View Studio',
+      description:
+        item.kind === 'builtin'
+          ? `${TRANSCRIPT_VIEW_DESCRIPTIONS[item.view]}${editedBuiltinViews.has(item.view) ? ' (edited)' : ''}`
+          : item.kind === 'custom'
+            ? `Custom view based on ${TRANSCRIPT_VIEW_LABELS[item.view.base]}`
+            : 'Compose a view in the View Studio',
       value: item.key,
     }
   })
@@ -75,8 +93,12 @@ export function TranscriptViewMenuOverlay({ transcriptViewMenuOpen, width, heigh
       flexDirection="column"
     >
       <box paddingX={2} paddingBottom={1} flexDirection="row">
-        <text fg={theme.cyan} wrapMode="none">TRANSCRIPT VIEW</text>
-        <box marginLeft={2}><KeyHints hint="v/esc close" theme={theme} /></box>
+        <text fg={theme.cyan} wrapMode="none">
+          TRANSCRIPT VIEW
+        </text>
+        <box marginLeft={2}>
+          <KeyHints hint="v/esc close" theme={theme} />
+        </box>
       </box>
       <box flexGrow={1} paddingX={1} paddingBottom={1}>
         <select
@@ -108,7 +130,12 @@ export function TranscriptViewMenuOverlay({ transcriptViewMenuOpen, width, heigh
         />
       </box>
       <box id="transcript-view-lightweight" height={1} paddingX={2} flexDirection="row">
-        <KeyHints theme={theme} fg={theme.muted} separator="  " hint={`tab ${lightweightWindows ? '● lightweight' : '○ lightweight'} · c ${highlighted?.kind === 'new' ? 'new' : 'clone'}${highlighted?.kind === 'custom' || (highlighted?.kind === 'builtin' && highlighted.view !== 'engineering') ? ' · e edit' : ''}`} />
+        <KeyHints
+          theme={theme}
+          fg={theme.muted}
+          separator="  "
+          hint={`tab ${lightweightWindows ? '● lightweight' : '○ lightweight'} · c ${highlighted?.kind === 'new' ? 'new' : 'clone'}${highlighted?.kind === 'custom' || (highlighted?.kind === 'builtin' && highlighted.view !== 'engineering') ? ' · e edit' : ''}`}
+        />
       </box>
     </box>
   )

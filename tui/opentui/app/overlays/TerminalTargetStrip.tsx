@@ -15,7 +15,13 @@ type Tail = { name: string; state: string | null; lines: string[] }
  * against its answer. It reads only while a terminal is targeted, and sets state
  * only when the text changes: an idle strip must not commit on every tick.
  */
-export function TerminalTargetStrip(props: { targets: readonly { id: string; name: string }[]; theme: TuiThemePalette; left: number; width: number; bottom: number }) {
+export function TerminalTargetStrip(props: {
+  targets: readonly { id: string; name: string }[]
+  theme: TuiThemePalette
+  left: number
+  width: number
+  bottom: number
+}) {
   const { targets, theme, left, width, bottom } = props
   const [tails, setTails] = useState<Tail[]>([])
   useEffect(() => {
@@ -28,20 +34,40 @@ export function TerminalTargetStrip(props: { targets: readonly { id: string; nam
         while (screen.length > 0 && screen[screen.length - 1]!.trim() === '') screen.pop()
         next.push({ name: target.name, state: await readTerminalAgentState(target.id), lines: screen.slice(-TERMINAL_STRIP_ROWS) })
       }
-      if (alive) setTails(prev => JSON.stringify(prev) === JSON.stringify(next) ? prev : next)
+      if (alive) setTails((prev) => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next))
     }
     void read()
-    const timer = setInterval(() => { void read() }, POLL_MS)
-    return () => { alive = false; clearInterval(timer) }
+    const timer = setInterval(() => {
+      void read()
+    }, POLL_MS)
+    return () => {
+      alive = false
+      clearInterval(timer)
+    }
   }, [targets])
   if (tails.length === 0) return null
   const cell = Math.max(10, width - 4)
   return (
-    <box position="absolute" left={left} bottom={bottom} width={width} flexDirection="column" backgroundColor={theme.surface} border borderStyle="single" borderColor={theme.border} zIndex={4}>
-      {tails.map(tail => (
+    <box
+      position="absolute"
+      left={left}
+      bottom={bottom}
+      width={width}
+      flexDirection="column"
+      backgroundColor={theme.surface}
+      border
+      borderStyle="single"
+      borderColor={theme.border}
+      zIndex={4}
+    >
+      {tails.map((tail) => (
         <box key={tail.name} flexDirection="column">
           <text fg={tail.state === 'blocked' ? theme.cyan : theme.dim} wrapMode="none">{`${tail.name}${tail.state ? ` · ${tail.state}` : ''}`}</text>
-          {tail.lines.map((line, index) => <text key={index} fg={theme.text} wrapMode="none">{line.slice(0, cell)}</text>)}
+          {tail.lines.map((line, index) => (
+            <text key={index} fg={theme.text} wrapMode="none">
+              {line.slice(0, cell)}
+            </text>
+          ))}
         </box>
       ))}
     </box>

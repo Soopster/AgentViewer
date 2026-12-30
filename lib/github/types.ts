@@ -2,9 +2,7 @@
 // No Node imports: client components import this file.
 import type { GhUnavailableReason } from './ghRunner'
 
-export type GithubAvailability =
-  | { ok: true; repo: string | null; viewer: string | null }
-  | { ok: false; reason: GhUnavailableReason; message: string }
+export type GithubAvailability = { ok: true; repo: string | null; viewer: string | null } | { ok: false; reason: GhUnavailableReason; message: string }
 
 export type GithubInboxItem = {
   kind: 'pr' | 'issue'
@@ -111,7 +109,16 @@ export type GithubPrAction =
   | { action: 'review'; number: number; verdict: GithubReviewVerdict; body?: string }
   | { action: 'update-branch'; number: number }
   | { action: 'thread'; threadId: string; resolved: boolean }
-  | { action: 'edit'; number: number; addReviewers?: string[]; removeReviewers?: string[]; addLabels?: string[]; removeLabels?: string[]; addAssignees?: string[]; removeAssignees?: string[] }
+  | {
+      action: 'edit'
+      number: number
+      addReviewers?: string[]
+      removeReviewers?: string[]
+      addLabels?: string[]
+      removeLabels?: string[]
+      addAssignees?: string[]
+      removeAssignees?: string[]
+    }
 
 // --- Repository overview -----------------------------------------------------
 export type GithubRepoOverview = {
@@ -164,7 +171,18 @@ export type GithubPrSummary = {
 
 export type GithubPrReview = { author: string; state: string; body: string; submittedAt: string }
 export type GithubPrCheck = { name: string; state: 'success' | 'failure' | 'pending' | 'neutral'; url: string }
-export type GithubPrThread = { id: string; path: string; line: number | null; resolved: boolean; outdated: boolean; author: string; body: string; replies: number; lastAuthor?: string; lastBody?: string }
+export type GithubPrThread = {
+  id: string
+  path: string
+  line: number | null
+  resolved: boolean
+  outdated: boolean
+  author: string
+  body: string
+  replies: number
+  lastAuthor?: string
+  lastBody?: string
+}
 
 export type GithubPrDetail = GithubPrSummary & {
   body: string
@@ -203,7 +221,15 @@ export type GithubRelease = {
   url: string
 }
 export type GithubReleaseDetail = GithubRelease & { body: string; author: string; assets: Array<{ name: string; size: number; downloads: number }> }
-export type GithubReleaseCreate = { tag: string; title?: string; notes?: string; generateNotes?: boolean; draft?: boolean; prerelease?: boolean; target?: string }
+export type GithubReleaseCreate = {
+  tag: string
+  title?: string
+  notes?: string
+  generateNotes?: boolean
+  draft?: boolean
+  prerelease?: boolean
+  target?: string
+}
 
 // --- Security --------------------------------------------------------------------
 export type GithubAlertKind = 'dependabot' | 'code-scanning' | 'secret-scanning'

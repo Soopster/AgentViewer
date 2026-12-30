@@ -24,17 +24,13 @@ for (const key of Object.keys(PORTABLE_COMMAND_CHORDS)) {
 for (const entry of chordEntries(COMMAND_CHORD_MAP)) {
   const dispatched = entry.keys.split(' · ').some((key) => portableCommandChord(key) !== null)
   const cancel = entry.label.includes('cancel')
-  assert.ok(dispatched || cancel,
-    `⌃K help advertises "${entry.keys}" but the dispatcher does not bind it`)
+  assert.ok(dispatched || cancel, `⌃K help advertises "${entry.keys}" but the dispatcher does not bind it`)
 }
 
 // Every chord's label comes from the same entry as the command it runs, so a
 // renamed command cannot keep its old label in the help.
 assert.equal(PORTABLE_COMMAND_CHORDS.a.command, 'coord-board')
-assert.equal(
-  chordEntries(COMMAND_CHORD_MAP).find((entry) => entry.keys === 'a')?.label,
-  PORTABLE_COMMAND_CHORDS.a.label,
-)
+assert.equal(chordEntries(COMMAND_CHORD_MAP).find((entry) => entry.keys === 'a')?.label, PORTABLE_COMMAND_CHORDS.a.label)
 
 // ── the hint lists only what the next keystroke can do ─────────────────────
 // This is the rule that makes a derived hint better than a written one. ⌃B's
@@ -60,16 +56,13 @@ for (const entry of hintless) {
 // it is truncated from the right, and what it loses is how to escape the chord
 // — the one thing a user who is lost actually needs.
 const HINT_BUDGET = 120 - '⌃B  '.length
-assert.ok(splitHint.length <= HINT_BUDGET,
-  `The ⌃B hint is ${splitHint.length} columns and will truncate at 120: ${splitHint}`)
+assert.ok(splitHint.length <= HINT_BUDGET, `The ⌃B hint is ${splitHint.length} columns and will truncate at 120: ${splitHint}`)
 assert.ok(chordHintText(COMMAND_CHORD_MAP).length <= HINT_BUDGET, 'The ⌃K hint must fit too')
-assert.ok(splitHint.includes('cancel') && splitHint.includes('all keys'),
-  'The escape hatch and the help key must survive in the hint')
+assert.ok(splitHint.includes('cancel') && splitHint.includes('all keys'), 'The escape hatch and the help key must survive in the hint')
 const unprefixed = (SPLIT_CHORD_MAP.unprefixedSections ?? []).flatMap((section) => section.entries)
 assert.ok(unprefixed.length > 0, 'The ⌃B table really does carry an unprefixed section')
 for (const entry of unprefixed) {
-  assert.ok(!splitHint.includes(entry.label),
-    `The pending-⌃B hint must not advertise "${entry.label}", which needs no prefix`)
+  assert.ok(!splitHint.includes(entry.label), `The pending-⌃B hint must not advertise "${entry.label}", which needs no prefix`)
 }
 
 const commandHint = chordHintText(COMMAND_CHORD_MAP)
@@ -94,24 +87,27 @@ assert.ok(chordUnknownKeyNotice(COMMAND_CHORD_MAP, '~').startsWith('⌃K ~ is no
 // what happens next, and a reader looking up split keys wants both halves.
 const rows = chordHelpRows(SPLIT_CHORD_MAP)
 const headings = rows.filter((row) => row.keys === null).map((row) => row.label)
-assert.equal(headings.length,
-  SPLIT_CHORD_MAP.sections.length + (SPLIT_CHORD_MAP.unprefixedSections?.length ?? 0),
-  'One heading per section')
-assert.equal(rows.filter((row) => row.keys !== null).length,
+assert.equal(headings.length, SPLIT_CHORD_MAP.sections.length + (SPLIT_CHORD_MAP.unprefixedSections?.length ?? 0), 'One heading per section')
+assert.equal(
+  rows.filter((row) => row.keys !== null).length,
   chordEntries(SPLIT_CHORD_MAP).length + unprefixed.length,
-  'Every entry from every section reaches the overlay')
+  'Every entry from every section reaches the overlay',
+)
 assert.ok(new Set(rows.map((row) => row.id)).size === rows.length, 'Row ids are unique render keys')
-assert.equal(chordHelpKeyWidth(SPLIT_CHORD_MAP),
+assert.equal(
+  chordHelpKeyWidth(SPLIT_CHORD_MAP),
   rows.reduce((widest, row) => Math.max(widest, row.keys?.length ?? 0), 0),
-  'The key gutter is sized to the widest key actually rendered')
+  'The key gutter is sized to the widest key actually rendered',
+)
 
-assert.ok(chordHelpRows(COMMAND_CHORD_MAP).length > Object.keys(PORTABLE_COMMAND_CHORDS).length,
-  'The ⌃K overlay carries its heading and cancel row alongside the chords')
+assert.ok(
+  chordHelpRows(COMMAND_CHORD_MAP).length > Object.keys(PORTABLE_COMMAND_CHORDS).length,
+  'The ⌃K overlay carries its heading and cancel row alongside the chords',
+)
 
 // ── the reveal delay ───────────────────────────────────────────────────────
 // Long enough that typing a chord you know never shows it; short enough to read
 // as an answer to hesitating rather than as a stall.
-assert.ok(CHORD_HELP_REVEAL_MS >= 400 && CHORD_HELP_REVEAL_MS <= 1500,
-  `A which-key reveal delay of ${CHORD_HELP_REVEAL_MS}ms is outside the useful range`)
+assert.ok(CHORD_HELP_REVEAL_MS >= 400 && CHORD_HELP_REVEAL_MS <= 1500, `A which-key reveal delay of ${CHORD_HELP_REVEAL_MS}ms is outside the useful range`)
 
 console.log('Chord help smoke passed (⌃K anti-drift, hint scope, notices, overlay rows, reveal delay)')

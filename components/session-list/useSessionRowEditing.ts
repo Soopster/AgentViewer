@@ -13,13 +13,16 @@ export function useSessionRowEditing(session: Session, { onRename, onTag }: Sess
   const inputRef = useRef<HTMLInputElement>(null)
   const sessionTitle = getSessionTitle(session)
 
-  const startEdit = useCallback((kind: 'title' | 'tag', value: string) => (e: React.MouseEvent) => {
-    e.stopPropagation()
-    setEditValue(value)
-    setEditing(kind)
-    // Focus after next render
-    setTimeout(() => inputRef.current?.select(), 0)
-  }, [])
+  const startEdit = useCallback(
+    (kind: 'title' | 'tag', value: string) => (e: React.MouseEvent) => {
+      e.stopPropagation()
+      setEditValue(value)
+      setEditing(kind)
+      // Focus after next render
+      setTimeout(() => inputRef.current?.select(), 0)
+    },
+    [],
+  )
 
   const commitTitleEdit = useCallback(async () => {
     setEditing(null)
@@ -32,7 +35,9 @@ export function useSessionRowEditing(session: Session, { onRename, onTag }: Sess
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ title: value, provider: session.provider, providerInstanceId: session.providerInstanceId }),
       })
-    } catch { /* optimistic — ignore errors */ }
+    } catch {
+      /* optimistic — ignore errors */
+    }
   }, [editValue, onRename, session, sessionTitle])
 
   const commitTagEdit = useCallback(async () => {
@@ -49,16 +54,21 @@ export function useSessionRowEditing(session: Session, { onRename, onTag }: Sess
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ tag: nextTag, provider: session.provider, providerInstanceId: session.providerInstanceId }),
       })
-    } catch { /* optimistic — ignore errors */ }
+    } catch {
+      /* optimistic — ignore errors */
+    }
   }, [editValue, onTag, session])
 
-  const handleKeyDown = useCallback((e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === 'Enter') {
-      if (editing === 'title') void commitTitleEdit()
-      if (editing === 'tag') void commitTagEdit()
-    }
-    if (e.key === 'Escape') setEditing(null)
-  }, [commitTagEdit, commitTitleEdit, editing])
+  const handleKeyDown = useCallback(
+    (e: React.KeyboardEvent<HTMLInputElement>) => {
+      if (e.key === 'Enter') {
+        if (editing === 'title') void commitTitleEdit()
+        if (editing === 'tag') void commitTagEdit()
+      }
+      if (e.key === 'Escape') setEditing(null)
+    },
+    [commitTagEdit, commitTitleEdit, editing],
+  )
 
   return { editing, editValue, setEditValue, inputRef, startEdit, commitTitleEdit, commitTagEdit, handleKeyDown }
 }

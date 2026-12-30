@@ -5,10 +5,14 @@ import { fileURLToPath } from 'node:url'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const providers = {
-  claude: ['@anthropic-ai/claude-agent-sdk'], codex: [],
-  opencode: ['@opencode-ai/sdk'], copilot: ['@microsoft/copilot-sdk'],
+  claude: ['@anthropic-ai/claude-agent-sdk'],
+  codex: [],
+  opencode: ['@opencode-ai/sdk'],
+  copilot: ['@microsoft/copilot-sdk'],
   pi: ['@earendil-works/pi-coding-agent'],
-  acp: ['@agentclientprotocol/sdk'], 'claude-acp': ['@agentclientprotocol/sdk'], 'codex-acp': ['@agentclientprotocol/sdk'],
+  acp: ['@agentclientprotocol/sdk'],
+  'claude-acp': ['@agentclientprotocol/sdk'],
+  'codex-acp': ['@agentclientprotocol/sdk'],
   lmstudio: [],
 }
 // What a warm-up loads after the runtime: the Claude pool, and the Coordinator every provider's tools reach.
@@ -16,8 +20,12 @@ const warmModules = { claude: ['./lib/claudePool', './lib/agentCoordination'] }
 // Packages an SDK brings with it. Every other package is refused, not only the other SDKs: TypeBox,
 // two OpenCode clients and @pierre/diffs once loaded with every Claude turn (~27MB of footprint).
 const support = {
-  claude: ['zod'], opencode: ['@opencode/client', 'cross-spawn', 'which', 'isexe', 'path-key', 'shebang-command', 'shebang-regex'],
-  copilot: ['vscode-jsonrpc', 'zod'], acp: ['zod'], 'claude-acp': ['zod'], 'codex-acp': ['zod'],
+  claude: ['zod'],
+  opencode: ['@opencode/client', 'cross-spawn', 'which', 'isexe', 'path-key', 'shebang-command', 'shebang-regex'],
+  copilot: ['vscode-jsonrpc', 'zod'],
+  acp: ['zod'],
+  'claude-acp': ['zod'],
+  'codex-acp': ['zod'],
 }
 for (const [provider, allowed] of Object.entries(providers)) {
   // A fresh isolate is essential: another provider's preceding import must
@@ -36,7 +44,13 @@ for (const [provider, allowed] of Object.entries(providers)) {
     console.log(JSON.stringify({ provider: ${JSON.stringify(provider)}, loadedSdkPackages: loaded() }))
     process.exit(0)
   `
-  const result = spawnSync('bun', ['-e', script], { cwd: root, env: { ...process.env, BRUMBY_PLUGIN_SETTINGS: path.join(root, 'node_modules', '.no-plugin-settings.json') }, encoding: 'utf8', timeout: 60_000, maxBuffer: 1024 * 1024 })
+  const result = spawnSync('bun', ['-e', script], {
+    cwd: root,
+    env: { ...process.env, BRUMBY_PLUGIN_SETTINGS: path.join(root, 'node_modules', '.no-plugin-settings.json') },
+    encoding: 'utf8',
+    timeout: 60_000,
+    maxBuffer: 1024 * 1024,
+  })
   if (result.stdout) process.stdout.write(result.stdout)
   if (result.stderr) process.stderr.write(result.stderr)
   if (result.error) throw result.error

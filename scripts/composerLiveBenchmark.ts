@@ -15,18 +15,22 @@ type Sample = Target & {
 }
 
 const PROVIDERS: AgentProvider[] = ['claude', 'codex', 'opencode', 'copilot', 'pi']
-const args = new Map(process.argv.slice(2).flatMap((arg) => {
-  const match = /^--([^=]+)=(.*)$/.exec(arg)
-  return match ? [[match[1]!, match[2]!] as const] : []
-}))
+const args = new Map(
+  process.argv.slice(2).flatMap((arg) => {
+    const match = /^--([^=]+)=(.*)$/.exec(arg)
+    return match ? [[match[1]!, match[2]!] as const] : []
+  }),
+)
 if (process.argv.includes('--help')) {
-  console.log([
-    'Usage: BRUMBY_ALLOW_LIVE_BENCHMARK=1 npm run composer:benchmark -- \\',
-    '  --base-url=http://127.0.0.1:3000 --runs=3 --claude=<session-id> [--codex=<session-id> ...]',
-    '',
-    'The default synthetic prompt is: Reply with exactly OK. Do not inspect files or use tools.',
-    'Each sample is emitted as JSON followed by per-provider p50/p95 and failure summaries.',
-  ].join('\n'))
+  console.log(
+    [
+      'Usage: BRUMBY_ALLOW_LIVE_BENCHMARK=1 npm run composer:benchmark -- \\',
+      '  --base-url=http://127.0.0.1:3000 --runs=3 --claude=<session-id> [--codex=<session-id> ...]',
+      '',
+      'The default synthetic prompt is: Reply with exactly OK. Do not inspect files or use tools.',
+      'Each sample is emitted as JSON followed by per-provider p50/p95 and failure summaries.',
+    ].join('\n'),
+  )
   process.exit(0)
 }
 const baseUrl = (args.get('base-url') ?? 'http://127.0.0.1:3000').replace(/\/$/, '')
@@ -65,9 +69,18 @@ function extractFrames(buffer: string): { frames: string[]; remaining: string } 
 
 function isProviderEvent(frame: string): boolean {
   if (!frame || frame.startsWith(':')) return false
-  const event = frame.split('\n').find((line) => line.startsWith('event:'))?.slice(6).trim() ?? 'message'
+  const event =
+    frame
+      .split('\n')
+      .find((line) => line.startsWith('event:'))
+      ?.slice(6)
+      .trim() ?? 'message'
   if (BENCHMARK_CONTROL_EVENTS.has(event)) return false
-  const data = frame.split('\n').filter((line) => line.startsWith('data:')).map((line) => line.slice(5).trim()).join('\n')
+  const data = frame
+    .split('\n')
+    .filter((line) => line.startsWith('data:'))
+    .map((line) => line.slice(5).trim())
+    .join('\n')
   return !isBenchmarkStartupPayload(data)
 }
 
@@ -138,21 +151,35 @@ for (const target of targets) {
 for (const target of targets) {
   const providerSamples = samples.filter((sample) => sample.provider === target.provider)
   const successful = providerSamples.filter((sample) => sample.ok)
-  const firstEvents = successful.flatMap((sample) => sample.firstEventMs == null ? [] : [sample.firstEventMs])
-  console.log(JSON.stringify({
-    type: 'summary',
-    surface: 'brumby',
-    provider: target.provider,
-    runs: providerSamples.length,
-    successes: successful.length,
-    failures: providerSamples.length - successful.length,
-    ackP50Ms: percentile(successful.map((sample) => sample.ackMs), 0.5),
-    ackP95Ms: percentile(successful.map((sample) => sample.ackMs), 0.95),
-    firstEventP50Ms: percentile(firstEvents, 0.5),
-    firstEventP95Ms: percentile(firstEvents, 0.95),
-    completionP50Ms: percentile(successful.map((sample) => sample.completeMs), 0.5),
-    completionP95Ms: percentile(successful.map((sample) => sample.completeMs), 0.95),
-  }))
+  const firstEvents = successful.flatMap((sample) => (sample.firstEventMs == null ? [] : [sample.firstEventMs]))
+  console.log(
+    JSON.stringify({
+      type: 'summary',
+      surface: 'brumby',
+      provider: target.provider,
+      runs: providerSamples.length,
+      successes: successful.length,
+      failures: providerSamples.length - successful.length,
+      ackP50Ms: percentile(
+        successful.map((sample) => sample.ackMs),
+        0.5,
+      ),
+      ackP95Ms: percentile(
+        successful.map((sample) => sample.ackMs),
+        0.95,
+      ),
+      firstEventP50Ms: percentile(firstEvents, 0.5),
+      firstEventP95Ms: percentile(firstEvents, 0.95),
+      completionP50Ms: percentile(
+        successful.map((sample) => sample.completeMs),
+        0.5,
+      ),
+      completionP95Ms: percentile(
+        successful.map((sample) => sample.completeMs),
+        0.95,
+      ),
+    }),
+  )
 }
 
 if (samples.some((sample) => !sample.ok)) process.exitCode = 1

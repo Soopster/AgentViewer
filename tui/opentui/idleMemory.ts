@@ -35,12 +35,22 @@ export function installIdleMemory(renderer: CliRenderer): void {
   renderer.on('frame', onFrame)
   let destroyed = false
   let uninstall = () => {}
-  void installMemoryCeiling(memoryLevers({
-    worker: TRANSCRIPT_WORKER_IS_PROCESS ? undefined : { collect: collectTranscriptWorker, release: releaseTranscriptWorkerCode },
-    hiddenWindows: { any: hasUnusedHiddenWindows, rest: restHiddenWindows },
-    dropCaches: dropUnshownTranscripts, release: releaseCompiledCode,
-    drawn: () => drawn, collect: () => { drawn = false; collectAfterLoading() },
-  })).then(stop => { if (destroyed) stop(); else uninstall = stop })
+  void installMemoryCeiling(
+    memoryLevers({
+      worker: TRANSCRIPT_WORKER_IS_PROCESS ? undefined : { collect: collectTranscriptWorker, release: releaseTranscriptWorkerCode },
+      hiddenWindows: { any: hasUnusedHiddenWindows, rest: restHiddenWindows },
+      dropCaches: dropUnshownTranscripts,
+      release: releaseCompiledCode,
+      drawn: () => drawn,
+      collect: () => {
+        drawn = false
+        collectAfterLoading()
+      },
+    }),
+  ).then((stop) => {
+    if (destroyed) stop()
+    else uninstall = stop
+  })
   renderer.once('destroy', () => {
     renderer.off('frame', onFrame)
     clearTimeout(unused)

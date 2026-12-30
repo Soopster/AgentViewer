@@ -9,31 +9,91 @@ import { getThemePalette } from '../theme'
 
 process.chdir(mkdtempSync(path.join(tmpdir(), 'coord-workflow-render-')))
 const coord = await import('../../lib/agentCoordination')
-await coord.writeRunPlaybook(process.cwd(), { name: 'feature-team', argsHint: 'Feature name', requirePlanApproval: true, phases: [
-  { title: 'Build', tasks: [{ title: 'Build {{args}}', detail: 'Implement {{args}}', paths: ['src/search.ts'], provider: 'codex' }] },
-  { title: 'Review', tasks: [{ title: 'Review', detail: 'Review results', paths: [], provider: 'claude', seat: 'validator' }] },
-] })
+await coord.writeRunPlaybook(process.cwd(), {
+  name: 'feature-team',
+  argsHint: 'Feature name',
+  requirePlanApproval: true,
+  phases: [
+    { title: 'Build', tasks: [{ title: 'Build {{args}}', detail: 'Implement {{args}}', paths: ['src/search.ts'], provider: 'codex' }] },
+    { title: 'Review', tasks: [{ title: 'Review', detail: 'Review results', paths: [], provider: 'claude', seat: 'validator' }] },
+  ],
+})
 const { mock } = await (0, eval)('import("bun:test")')
 const service = await import('../../lib/tui/service')
-mock.module('../../lib/tui/service', () => ({ ...service,
-  readTuiCoordinatorCapabilities: async () => ({ provider: 'codex', providerInstanceId: 'codex-work', instances: [{ id: 'codex-work', provider: 'codex', displayName: 'Work' }], status: 'available', checkedAt: new Date().toISOString(), models: [{ value: 'advertised-model', displayName: 'Fixture model', description: '', supportsEffort: true, supportedEffortLevels: ['low', 'high'] }] }),
+mock.module('../../lib/tui/service', () => ({
+  ...service,
+  readTuiCoordinatorCapabilities: async () => ({
+    provider: 'codex',
+    providerInstanceId: 'codex-work',
+    instances: [{ id: 'codex-work', provider: 'codex', displayName: 'Work' }],
+    status: 'available',
+    checkedAt: new Date().toISOString(),
+    models: [{ value: 'advertised-model', displayName: 'Fixture model', description: '', supportsEffort: true, supportedEffortLevels: ['low', 'high'] }],
+  }),
   listTuiRunPlaybooks: coord.listRunPlaybooks,
-  previewTuiInteractiveWorkflow: (cwd: string, name: string, provider: 'codex', args: unknown) => coord.previewInteractiveWorkflow({ cwd, name, provider, args }),
+  previewTuiInteractiveWorkflow: (cwd: string, name: string, provider: 'codex', args: unknown) =>
+    coord.previewInteractiveWorkflow({ cwd, name, provider, args }),
 }))
 const store = await import('./interactiveCoordinatorStore')
-const state = { ...store.getInteractiveCoordinatorState(), session: { sessionId: 'local-chat', provider: 'codex', cwd: process.cwd(), title: 'Conversation' }, open: true, data: { snapshot: null, interactive: { enabled: true, autoContinue: false, remainingTurns: 4, delivery: null, resources: { maxAgents: 3, occupiedAgents: 1, usage: {}, pausedReason: null } }, recoveries: [], permissions: [], runningAgentIds: [] } }
+const state = {
+  ...store.getInteractiveCoordinatorState(),
+  session: { sessionId: 'local-chat', provider: 'codex', cwd: process.cwd(), title: 'Conversation' },
+  open: true,
+  data: {
+    snapshot: null,
+    interactive: {
+      enabled: true,
+      autoContinue: false,
+      remainingTurns: 4,
+      delivery: null,
+      resources: { maxAgents: 3, occupiedAgents: 1, usage: {}, pausedReason: null },
+    },
+    recoveries: [],
+    permissions: [],
+    runningAgentIds: [],
+  },
+}
 const submitted: any[] = []
-mock.module('./interactiveCoordinatorStore', () => ({ ...store, getInteractiveCoordinatorState: () => state,
+mock.module('./interactiveCoordinatorStore', () => ({
+  ...store,
+  getInteractiveCoordinatorState: () => state,
   subscribeInteractiveCoordinator: () => () => {},
-  runInteractiveCoordinatorAction: async (request: unknown) => { submitted.push(request); return true },
+  runInteractiveCoordinatorAction: async (request: unknown) => {
+    submitted.push(request)
+    return true
+  },
 }))
 const { TeammatesPopover } = await import('../../plugins/coordination/tui/TeammatesPopover')
 try {
-  for (const [width, height] of [[110, 36], [44, 28]]) {
+  for (const [width, height] of [
+    [110, 36],
+    [44, 28],
+  ]) {
     let handler: (key: { name: string; sequence: string; ctrl: boolean; shift: boolean }) => void = () => {}
-    const setup = await testRender(<TeammatesPopover width={width!} height={height!} theme={getThemePalette('dark')} onOpenSession={() => {}} onWatchSessions={() => {}} onNotice={() => {}} onKeyHandlerReady={value => { handler = value }} />, { width, height })
-    const settle = async () => { await act(async () => { await setup.flush(); await new Promise(resolve => setTimeout(resolve, 20)) }) }
-    const press = async (name: string, sequence = name) => { act(() => handler({ name, sequence, ctrl: false, shift: false })); await settle() }
+    const setup = await testRender(
+      <TeammatesPopover
+        width={width!}
+        height={height!}
+        theme={getThemePalette('dark')}
+        onOpenSession={() => {}}
+        onWatchSessions={() => {}}
+        onNotice={() => {}}
+        onKeyHandlerReady={(value) => {
+          handler = value
+        }}
+      />,
+      { width, height },
+    )
+    const settle = async () => {
+      await act(async () => {
+        await setup.flush()
+        await new Promise((resolve) => setTimeout(resolve, 20))
+      })
+    }
+    const press = async (name: string, sequence = name) => {
+      act(() => handler({ name, sequence, ctrl: false, shift: false }))
+      await settle()
+    }
     await settle()
     await press('f')
     assert.ok(setup.captureCharFrame().includes('Team workflow'))
@@ -89,14 +149,16 @@ try {
     await press('e')
     assert.ok(setup.captureCharFrame().includes('advertised-model'), setup.captureCharFrame())
     await press('return', '\r')
-    act(() => handler({ name: 'u', sequence: 'u', ctrl: true, shift: false })); await settle()
+    act(() => handler({ name: 'u', sequence: 'u', ctrl: true, shift: false }))
+    await settle()
     await press('return', '\r')
     await press('return')
     for (const char of 'custom-model') await press(char)
     await press('return')
     await press('tab')
     await press('return')
-    act(() => handler({ name: 'u', sequence: 'u', ctrl: true, shift: false })); await settle()
+    act(() => handler({ name: 'u', sequence: 'u', ctrl: true, shift: false }))
+    await settle()
     for (const char of 'high') await press(char)
     await press('return')
     await press('s')
@@ -114,6 +176,11 @@ try {
     assert.equal(submitted.length, beforeOptions + 1, 'cancel options does not create work')
     act(() => setup.renderer.destroy())
   }
-  console.log('Workflow rendered smoke passed: teammate f entry, typed args, preview scrolling, explicit frozen start, cancel, resource limits with explicit confirmation, missing usage labels, wide and narrow geometry.')
-} catch (error) { console.error(error); process.exit(1) }
+  console.log(
+    'Workflow rendered smoke passed: teammate f entry, typed args, preview scrolling, explicit frozen start, cancel, resource limits with explicit confirmation, missing usage labels, wide and narrow geometry.',
+  )
+} catch (error) {
+  console.error(error)
+  process.exit(1)
+}
 process.exit(0)

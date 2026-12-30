@@ -5,14 +5,15 @@ import { readdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { TranscriptPageStore } from './transcriptPageStore'
 
-const folders = () => readdirSync(tmpdir()).filter(name => name.startsWith('brumby-pages-')).length
+const folders = () => readdirSync(tmpdir()).filter((name) => name.startsWith('brumby-pages-')).length
 const before = folders()
 const store = TranscriptPageStore.open()
 if (process.platform !== 'win32') assert.equal(folders(), before, 'the file kept a name')
 let seed = 1
-const random = (limit: number) => (seed = seed * 48271 % 2147483647) % limit
+const random = (limit: number) => (seed = (seed * 48271) % 2147483647) % limit
 const held = new Map<number, Uint8Array[]>()
-let live = 0, peak = 0
+let live = 0,
+  peak = 0
 for (let step = 1; step <= 3000; step++) {
   if (held.size && random(100) < 48) {
     const doc = [...held.keys()][random(held.size)]!
@@ -30,7 +31,10 @@ for (let step = 1; step <= 3000; step++) {
 }
 const { end, free } = store as unknown as { end: number; free: { at: number; size: number }[] }
 assert(end < peak * 1.5, `released space is not reused: ${end} bytes for at most ${peak}`)
-assert(free.every((gap, i) => !i || free[i - 1]!.at + free[i - 1]!.size < gap.at), 'free space is out of order, or in touching pieces')
+assert(
+  free.every((gap, i) => !i || free[i - 1]!.at + free[i - 1]!.size < gap.at),
+  'free space is out of order, or in touching pieces',
+)
 assert.throws(() => store.write([...held.keys()][0]!, 0, new Uint8Array(1)), /already/)
 assert.throws(() => store.read(999_999, 0), /missing/)
 for (const doc of [...held.keys()]) store.release(doc)

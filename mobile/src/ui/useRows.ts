@@ -4,7 +4,7 @@ import { same } from '../api/same'
 import { useDisplay } from '../state/display'
 
 /** A row's key in the list: text of another size makes a row of another height. */
-export const rowKey = (key: string, scale: number) => scale === 1 ? key : `${key}@${scale}`
+export const rowKey = (key: string, scale: number) => (scale === 1 ? key : `${key}@${scale}`)
 
 /**
  * About how tall a list's rows are, as a height none of them has. iOS does not note a row that is exactly as tall as the
@@ -19,11 +19,21 @@ export const estimated = (height: number) => height + 0.1
  * carry what changes it in its key.
  */
 export function useRows<Types>(items: readonly ListItem<Types>[], types: readonly (keyof Types & string)[], byContent = false): ListDataSource<Types> {
-  const [source] = useState(() => new ListDataSource<Types>({
-    isContentEqualByType: Object.fromEntries(types.map(type => [type, (before: { data: unknown }, after: { data: unknown }) => byContent ? same(before.data, after.data) : before.data === after.data])) as never,
-  }))
+  const [source] = useState(
+    () =>
+      new ListDataSource<Types>({
+        isContentEqualByType: Object.fromEntries(
+          types.map((type) => [
+            type,
+            (before: { data: unknown }, after: { data: unknown }) => (byContent ? same(before.data, after.data) : before.data === after.data),
+          ]),
+        ) as never,
+      }),
+  )
   const { scale } = useDisplay()
-  const sized = useMemo(() => scale === 1 ? items : items.map(item => ({ ...item, key: rowKey(item.key, scale) })), [items, scale])
-  useLayoutEffect(() => { source.replaceData(sized) }, [source, sized])
+  const sized = useMemo(() => (scale === 1 ? items : items.map((item) => ({ ...item, key: rowKey(item.key, scale) }))), [items, scale])
+  useLayoutEffect(() => {
+    source.replaceData(sized)
+  }, [source, sized])
   return source
 }

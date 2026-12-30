@@ -1,10 +1,7 @@
 import { NextResponse } from 'next/server'
 import { stopProtocolRun } from '@/lib/agentCoordination'
 
-export async function POST(
-  _request: Request,
-  { params }: { params: Promise<{ runId: string }> },
-) {
+export async function POST(_request: Request, { params }: { params: Promise<{ runId: string }> }) {
   const { runId } = await params
   try {
     const snapshot = await stopProtocolRun(runId)

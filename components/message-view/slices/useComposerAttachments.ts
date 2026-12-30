@@ -8,7 +8,13 @@ export function useComposerAttachments(composerSessions: ComposerSessions, compo
   const [attachmentPath, setAttachmentPath] = useState('')
   const [attachmentPanelOpen, setAttachmentPanelOpen] = useState(false)
   return {
-    attachments, setAttachments, attachmentType, setAttachmentType, attachmentPath, setAttachmentPath,
-    attachmentPanelOpen, setAttachmentPanelOpen,
+    attachments,
+    setAttachments,
+    attachmentType,
+    setAttachmentType,
+    attachmentPath,
+    setAttachmentPath,
+    attachmentPanelOpen,
+    setAttachmentPanelOpen,
   }
 }

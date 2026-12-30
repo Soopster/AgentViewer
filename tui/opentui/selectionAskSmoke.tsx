@@ -39,7 +39,11 @@ function assert(condition: unknown, message: string): asserts condition {
   const why = buildSelectionAskPrompt({ intent: 'why', filePath: 'a.ts', startLine: 1, endLine: 2, code: 'x', history: [] })
   assert(why.includes('No recorded agent turn or commit wrote these lines.'), `an empty history must say so:\n${why}`)
   const withHistory = buildSelectionAskPrompt({
-    intent: 'why', filePath: 'a.ts', startLine: 1, endLine: 2, code: 'x',
+    intent: 'why',
+    filePath: 'a.ts',
+    startLine: 1,
+    endLine: 2,
+    code: 'x',
     history: [{ startLine: 1, endLine: 2, source: 'claude session 1234abcd', text: 'make it\n  faster', timestampMs: Date.UTC(2026, 9, 1, 12, 30) }],
   })
   assert(withHistory.includes('- L1-L2: claude session 1234abcd (2026-10-01 12:30) — "make it faster"'), `history entry malformed:\n${withHistory}`)
@@ -56,30 +60,46 @@ let syntaxStyle!: SyntaxStyle
 
 try {
   await writeFile(sourcePath, 'alpha\nbravo\ncharlie\ndelta\necho\n', 'utf8')
-  const setup = await testRenderWithSyntaxStyle({ default: { fg: RGBA.fromHex(DARK_THEME.text) } }, (style) => {
-    syntaxStyle = style
-    return (
-      <EditorPopover
-        cwd={workspace}
-        initialPath={sourcePath}
-        theme={DARK_THEME}
-        width={110}
-        height={30}
-        syntaxStyle={style}
-        onClose={() => { closes += 1 }}
-        onKeyHandlerReady={(handler) => { handleKey = handler }}
-        onAskAgent={(request) => { requests.push(request); return true }}
-      />
-    )
-  }, { width: 110, height: 30 })
+  const setup = await testRenderWithSyntaxStyle(
+    { default: { fg: RGBA.fromHex(DARK_THEME.text) } },
+    (style) => {
+      syntaxStyle = style
+      return (
+        <EditorPopover
+          cwd={workspace}
+          initialPath={sourcePath}
+          theme={DARK_THEME}
+          width={110}
+          height={30}
+          syntaxStyle={style}
+          onClose={() => {
+            closes += 1
+          }}
+          onKeyHandlerReady={(handler) => {
+            handleKey = handler
+          }}
+          onAskAgent={(request) => {
+            requests.push(request)
+            return true
+          }}
+        />
+      )
+    },
+    { width: 110, height: 30 },
+  )
   const settle = async (durationMs: number) => {
     const deadline = performance.now() + durationMs
     while (performance.now() < deadline) {
-      await act(async () => { await setup.flush(); await new Promise((resolve) => setTimeout(resolve, 8)) })
+      await act(async () => {
+        await setup.flush()
+        await new Promise((resolve) => setTimeout(resolve, 8))
+      })
     }
   }
   const press = async (key: Partial<EditorKeyEvent> & { name: string }) => {
-    act(() => { handleKey?.({ ctrl: false, shift: false, sequence: '', ...key }) })
+    act(() => {
+      handleKey?.({ ctrl: false, shift: false, sequence: '', ...key })
+    })
     await settle(150)
   }
 
@@ -89,7 +109,10 @@ try {
     assert(editor && handleKey, 'the editor did not mount')
 
     // "bravo\ncharlie\n": the selection ends at the start of line 4, which it does not claim.
-    act(() => { editor.focus(); editor.setSelection(6, 20) })
+    act(() => {
+      editor.focus()
+      editor.setSelection(6, 20)
+    })
     await settle(200)
     await press({ name: 'a', ctrl: true, sequence: '\x01' })
     assert(setup.captureCharFrame().includes('h history'), `^A did not show the ask keys:\n${setup.captureCharFrame()}`)
@@ -109,7 +132,11 @@ try {
     console.log('A selection ending at a line start does not claim that line, and the editor makes way.')
 
     // No selection: the caret's whole line, and unsaved buffers keep the editor open.
-    act(() => { editor.clearSelection(); editor.replaceText('alpha\nbravo\ncharlie\nDELTA\necho\n'); editor.setCursor(3, 2) })
+    act(() => {
+      editor.clearSelection()
+      editor.replaceText('alpha\nbravo\ncharlie\nDELTA\necho\n')
+      editor.setCursor(3, 2)
+    })
     await settle(300)
     await press({ name: 'a', ctrl: true, sequence: '\x01' })
     await press({ name: 'e', sequence: 'e' })

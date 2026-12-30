@@ -64,7 +64,9 @@ try {
       width={120}
       height={40}
       onClose={() => {}}
-      onKeyHandlerReady={(handler) => { handleKey = handler }}
+      onKeyHandlerReady={(handler) => {
+        handleKey = handler
+      }}
     />,
     { width: 120, height: 40 },
   )
@@ -76,7 +78,9 @@ try {
       throw new Error(`Working tree should list both new files:\n${frame}`)
     }
 
-    await act(async () => { handleKey?.(press('t')) })
+    await act(async () => {
+      handleKey?.(press('t'))
+    })
     await flushEffects(setup)
     frame = setup.captureCharFrame()
     for (const expected of ['Diff source', 'Working tree', 'Branch changes', 'Latest turn', 'Turn 1', 'Turn 2', 'Add alpha']) {
@@ -112,7 +116,9 @@ try {
 
     console.log('Git diff-source picker smoke passed')
   } finally {
-    act(() => { setup.renderer.destroy() })
+    act(() => {
+      setup.renderer.destroy()
+    })
   }
 
   // A session with no checkpoints of its own falls back to the repo's turns and
@@ -125,20 +131,26 @@ try {
       width={120}
       height={40}
       onClose={() => {}}
-      onKeyHandlerReady={(handler) => { handleKey = handler }}
+      onKeyHandlerReady={(handler) => {
+        handleKey = handler
+      }}
     />,
     { width: 120, height: 40 },
   )
   try {
     await flushEffects(other)
-    await act(async () => { handleKey?.(press('t')) })
+    await act(async () => {
+      handleKey?.(press('t'))
+    })
     await flushEffects(other)
     const frame = other.captureCharFrame()
     if (!frame.includes('showing all')) throw new Error(`Expected the unscoped-fallback notice:\n${frame}`)
     if (!frame.includes('Turn 1')) throw new Error(`Fallback should still offer the repo's turns:\n${frame}`)
     console.log('Git diff-source session-scope fallback smoke passed')
   } finally {
-    act(() => { other.renderer.destroy() })
+    act(() => {
+      other.renderer.destroy()
+    })
   }
 } finally {
   await rm(cwd, { recursive: true, force: true })

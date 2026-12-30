@@ -15,24 +15,43 @@ export type SessionInboxAction = 'pin' | 'unpin' | 'settle' | 'reopen' | 'snooze
 const overrides = new Map<string, { base: SessionInboxState | undefined; value: SessionInboxState | undefined }>()
 const listeners = new Set<() => void>()
 let version = 0
-const notify = () => { version += 1; for (const listener of listeners) listener() }
-const subscribe = (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener) } }
+const notify = () => {
+  version += 1
+  for (const listener of listeners) listener()
+}
+const subscribe = (listener: () => void) => {
+  listeners.add(listener)
+  return () => {
+    listeners.delete(listener)
+  }
+}
 
 function optimistic(inbox: SessionInboxState | undefined, action: SessionInboxAction): SessionInboxState | undefined {
   switch (action) {
-    case 'pin': return { ...inbox, pinnedAt: Date.now(), pinOrder: inbox?.pinOrder ?? Date.now() }
-    case 'unpin': return { ...inbox, pinnedAt: undefined, pinOrder: undefined }
-    case 'settle': return { ...inbox, settledAt: Date.now(), snoozedUntil: undefined }
-    case 'reopen': return { ...inbox, settledAt: undefined, snoozedUntil: undefined }
-    case 'unsnooze': return { ...inbox, snoozedUntil: undefined }
-    case 'unlink-pr': return { ...inbox, linkedPr: undefined }
-    case 'snooze': return { ...inbox, snoozedUntil: Date.now() + 60 * 60 * 1000, settledAt: undefined }
+    case 'pin':
+      return { ...inbox, pinnedAt: Date.now(), pinOrder: inbox?.pinOrder ?? Date.now() }
+    case 'unpin':
+      return { ...inbox, pinnedAt: undefined, pinOrder: undefined }
+    case 'settle':
+      return { ...inbox, settledAt: Date.now(), snoozedUntil: undefined }
+    case 'reopen':
+      return { ...inbox, settledAt: undefined, snoozedUntil: undefined }
+    case 'unsnooze':
+      return { ...inbox, snoozedUntil: undefined }
+    case 'unlink-pr':
+      return { ...inbox, linkedPr: undefined }
+    case 'snooze':
+      return { ...inbox, snoozedUntil: Date.now() + 60 * 60 * 1000, settledAt: undefined }
   }
 }
 
 /** Changes whenever an optimistic inbox does: lets list-level memos (the PINNED group) re-run at once. */
 export function useSessionInboxVersion(): number {
-  return useSyncExternalStore(subscribe, () => version, () => 0)
+  return useSyncExternalStore(
+    subscribe,
+    () => version,
+    () => 0,
+  )
 }
 
 /** Pinned, counting a pin made here that the list has not delivered yet. */
@@ -76,6 +95,10 @@ export function useSessionInbox(session: Session) {
     overrides.delete(key)
     notify()
   }, [key, session.inbox])
-  const inbox = useSyncExternalStore(subscribe, () => currentSessionInbox(session), () => session.inbox)
+  const inbox = useSyncExternalStore(
+    subscribe,
+    () => currentSessionInbox(session),
+    () => session.inbox,
+  )
   return { inbox, updateInbox: (action: SessionInboxAction) => updateSessionInbox(session, action) }
 }

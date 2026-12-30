@@ -10,7 +10,14 @@ import { diffRowAt, type DiffGeometry } from './geometry'
  * resolve against the top of the checkout holding `repoCwd`. Inert while the
  * Comprehension plugin is off.
  */
-export function useDiffSeen(rows: readonly SeenDiffRow[], geometry: DiffGeometry, top: number, viewportHeight: number, repoCwd: string | null | undefined, shown: boolean): void {
+export function useDiffSeen(
+  rows: readonly SeenDiffRow[],
+  geometry: DiffGeometry,
+  top: number,
+  viewportHeight: number,
+  repoCwd: string | null | undefined,
+  shown: boolean,
+): void {
   const visible = useWindowVisible()
   const groups = useMemo(() => {
     if (!shown || !visible || !repoCwd || geometry.length === 0 || rows.length === 0) return []
@@ -28,7 +35,9 @@ export function useScrollTop(scrollRef: RefObject<ScrollBoxRenderable | null>, a
     setTop(scrollRef.current?.scrollTop ?? 0)
     const changed = ({ position }: { position: number }) => setTop(position)
     bar.on('change', changed)
-    return () => { bar.off('change', changed) }
+    return () => {
+      bar.off('change', changed)
+    }
   }, [active, scrollRef])
   return top
 }

@@ -3,14 +3,14 @@
 // the CLI, both renderers and the smokes read the same rules from here.
 
 export const BEAD_TYPES = ['task', 'bug', 'feature', 'epic', 'chore', 'gate'] as const
-export type BeadType = typeof BEAD_TYPES[number]
+export type BeadType = (typeof BEAD_TYPES)[number]
 export const BEAD_STATUSES = ['open', 'in_progress', 'closed', 'deferred'] as const
-export type BeadStatus = typeof BEAD_STATUSES[number]
+export type BeadStatus = (typeof BEAD_STATUSES)[number]
 /** Priority 0 (critical) to 4 (backlog), as beads numbers them. */
 export const PRIORITY_LABELS = ['critical', 'high', 'medium', 'low', 'backlog'] as const
 export const BLOCKING_DEP_TYPES = ['blocks', 'waits-for', 'conditional-blocks'] as const
 export const DEP_TYPES = [...BLOCKING_DEP_TYPES, 'related', 'discovered-from', 'duplicates', 'supersedes'] as const
-export type DepType = typeof DEP_TYPES[number]
+export type DepType = (typeof DEP_TYPES)[number]
 
 /** This issue depends on `on`: for `blocks`, `on` has to close first. */
 export type BeadDep = { on: string; type: DepType }
@@ -57,13 +57,26 @@ export type Bead = {
   run?: BeadEpicRun
 }
 
-export type BeadEvent = { at: number; id: string; kind: 'created' | 'claimed' | 'closed' | 'reopened' | 'updated' | 'commented' | 'deferred' | 'removed'; by: string; note?: string }
+export type BeadEvent = {
+  at: number
+  id: string
+  kind: 'created' | 'claimed' | 'closed' | 'reopened' | 'updated' | 'commented' | 'deferred' | 'removed'
+  by: string
+  note?: string
+}
 export type BeadBoard = { version: 1; prefix: string; issues: Bead[]; events: BeadEvent[] }
 
 /** Where an issue stands once dependencies, parents and deferrals are applied. */
 export type BeadState = 'ready' | 'blocked' | 'active' | 'closed' | 'deferred' | 'waiting'
 export const STATE_GLYPH: Record<BeadState, string> = { ready: '○', blocked: '■', active: '●', closed: '✓', deferred: '‖', waiting: '◆' }
-export const STATE_LABEL: Record<BeadState, string> = { ready: 'Ready', blocked: 'Blocked', active: 'In progress', closed: 'Done', deferred: 'Deferred', waiting: 'Gate' }
+export const STATE_LABEL: Record<BeadState, string> = {
+  ready: 'Ready',
+  blocked: 'Blocked',
+  active: 'In progress',
+  closed: 'Done',
+  deferred: 'Deferred',
+  waiting: 'Gate',
+}
 
 export type BeadIndex = {
   byId: Map<string, Bead>
@@ -86,21 +99,23 @@ export function gateSatisfied(bead: Bead, now: number): boolean {
 const isDone = (bead: Bead, now: number) => bead.status === 'closed' || gateSatisfied(bead, now)
 
 export function indexBeads(issues: readonly Bead[], now = Date.now()): BeadIndex {
-  const byId = new Map(issues.map(bead => [bead.id, bead]))
+  const byId = new Map(issues.map((bead) => [bead.id, bead]))
   const children = new Map<string, Bead[]>()
   for (const bead of [...issues].sort(compareBeads)) {
     if (bead.parent && byId.has(bead.parent)) children.set(bead.parent, [...(children.get(bead.parent) ?? []), bead])
   }
-  const own = (bead: Bead): string[] => bead.deps.flatMap(dep => {
-    const target = byId.get(dep.on)
-    if (!target) return []
-    if (dep.type === 'blocks') return isDone(target, now) ? [] : [target.id]
-    // waits-for: a fan-in that opens only once every child of the target has closed.
-    if (dep.type === 'waits-for') return (children.get(target.id) ?? []).filter(child => child.id !== bead.id && !isDone(child, now)).map(child => child.id)
-    // conditional-blocks: runs only if the blocker failed.
-    if (dep.type === 'conditional-blocks') return isDone(target, now) && target.failed ? [] : [target.id]
-    return []
-  })
+  const own = (bead: Bead): string[] =>
+    bead.deps.flatMap((dep) => {
+      const target = byId.get(dep.on)
+      if (!target) return []
+      if (dep.type === 'blocks') return isDone(target, now) ? [] : [target.id]
+      // waits-for: a fan-in that opens only once every child of the target has closed.
+      if (dep.type === 'waits-for')
+        return (children.get(target.id) ?? []).filter((child) => child.id !== bead.id && !isDone(child, now)).map((child) => child.id)
+      // conditional-blocks: runs only if the blocker failed.
+      if (dep.type === 'conditional-blocks') return isDone(target, now) && target.failed ? [] : [target.id]
+      return []
+    })
   const blockers = new Map<string, string[]>()
   const visiting = new Set<string>()
   // A blocked or deferred parent holds its whole subtree.
@@ -126,20 +141,30 @@ export function indexBeads(issues: readonly Bead[], now = Date.now()): BeadIndex
   const dependents = new Map<string, string[]>()
   for (const bead of issues) {
     const held = collect(bead)
-    state.set(bead.id, isDone(bead, now) ? 'closed'
-      : deferred(bead) ? 'deferred'
-      : bead.type === 'gate' ? 'waiting'
-      : bead.status === 'in_progress' ? 'active'
-      : held.length ? 'blocked' : 'ready')
+    state.set(
+      bead.id,
+      isDone(bead, now)
+        ? 'closed'
+        : deferred(bead)
+          ? 'deferred'
+          : bead.type === 'gate'
+            ? 'waiting'
+            : bead.status === 'in_progress'
+              ? 'active'
+              : held.length
+                ? 'blocked'
+                : 'ready',
+    )
     if (isDone(bead, now)) continue
-    for (const dep of bead.deps) if ((BLOCKING_DEP_TYPES as readonly string[]).includes(dep.type)) dependents.set(dep.on, [...(dependents.get(dep.on) ?? []), bead.id])
+    for (const dep of bead.deps)
+      if ((BLOCKING_DEP_TYPES as readonly string[]).includes(dep.type)) dependents.set(dep.on, [...(dependents.get(dep.on) ?? []), bead.id])
   }
   return { byId, children, blockers, state, dependents }
 }
 
 /** Issues an agent may start now: ready leaves and tasks (never an epic that has children), most urgent first. */
 export function readyBeads(issues: readonly Bead[], index = indexBeads(issues)): Bead[] {
-  return issues.filter(bead => index.state.get(bead.id) === 'ready' && !(bead.type === 'epic' && index.children.get(bead.id)?.length)).sort(compareBeads)
+  return issues.filter((bead) => index.state.get(bead.id) === 'ready' && !(bead.type === 'epic' && index.children.get(bead.id)?.length)).sort(compareBeads)
 }
 
 /**
@@ -147,18 +172,24 @@ export function readyBeads(issues: readonly Bead[], index = indexBeads(issues)):
  * Blocking edges and parent-child both order work, so both are followed.
  */
 export function findCycle(issues: readonly Bead[], from: string, on: string): string[] | null {
-  const byId = new Map(issues.map(bead => [bead.id, bead]))
+  const byId = new Map(issues.map((bead) => [bead.id, bead]))
   const waitsOn = (id: string): string[] => {
     const bead = byId.get(id)
     if (!bead) return []
-    return [...bead.deps.filter(dep => (BLOCKING_DEP_TYPES as readonly string[]).includes(dep.type)).map(dep => dep.on), ...(bead.parent ? [bead.parent] : [])]
+    return [
+      ...bead.deps.filter((dep) => (BLOCKING_DEP_TYPES as readonly string[]).includes(dep.type)).map((dep) => dep.on),
+      ...(bead.parent ? [bead.parent] : []),
+    ]
   }
   const seen = new Set<string>()
   const walk = (id: string, path: string[]): string[] | null => {
     if (id === from) return [...path, id]
     if (seen.has(id)) return null
     seen.add(id)
-    for (const next of waitsOn(id)) { const found = walk(next, [...path, id]); if (found) return found }
+    for (const next of waitsOn(id)) {
+      const found = walk(next, [...path, id])
+      if (found) return found
+    }
     return null
   }
   return walk(on, [from])
@@ -172,7 +203,10 @@ export function rollup(id: string, index: BeadIndex): Rollup {
     for (const child of index.children.get(parent) ?? []) {
       if (seen.has(child.id)) continue
       seen.add(child.id)
-      if (index.children.get(child.id)?.length) { walk(child.id); continue }
+      if (index.children.get(child.id)?.length) {
+        walk(child.id)
+        continue
+      }
       result.total++
       const state = index.state.get(child.id)
       if (state === 'closed') result.closed++
@@ -186,7 +220,7 @@ export function rollup(id: string, index: BeadIndex): Rollup {
 }
 
 export const progressBar = (done: number, total: number, width: number) => {
-  const filled = total ? Math.round(done / total * width) : 0
+  const filled = total ? Math.round((done / total) * width) : 0
   return '█'.repeat(filled) + '░'.repeat(Math.max(0, width - filled))
 }
 
@@ -202,14 +236,15 @@ export function beadTree(issues: readonly Bead[], index: BeadIndex, folded: Read
     rows.push({ bead, depth, hasChildren: kids.length > 0, last })
     if (!folded.has(bead.id)) kids.forEach((kid, at) => walk(kid, depth + 1, at === kids.length - 1))
   }
-  const roots = issues.filter(bead => !bead.parent || !index.byId.has(bead.parent))
+  const roots = issues
+    .filter((bead) => !bead.parent || !index.byId.has(bead.parent))
     .sort((a, b) => Number(!index.children.get(a.id)) - Number(!index.children.get(b.id)) || compareBeads(a, b))
   roots.forEach((root, at) => walk(root, 0, at === roots.length - 1))
   return rows
 }
 
 export const BOARD_COLUMNS = ['ready', 'blocked', 'active', 'closed'] as const
-export type BoardColumn = typeof BOARD_COLUMNS[number]
+export type BoardColumn = (typeof BOARD_COLUMNS)[number]
 /** Kanban lanes. Gates and deferred work sit with the blocked; the newest closed come first. */
 export function boardColumns(issues: readonly Bead[], index: BeadIndex): Record<BoardColumn, Bead[]> {
   const columns: Record<BoardColumn, Bead[]> = { ready: [], blocked: [], active: [], closed: [] }
@@ -232,19 +267,28 @@ export type GraphLayout = { layers: string[][]; edges: GraphEdge[]; critical: st
  * unless asked for. The critical path is the longest chain of unfinished work.
  */
 export function graphLayout(issues: readonly Bead[], index: BeadIndex, options: { includeClosed?: boolean; root?: string } = {}): GraphLayout {
-  let pool = issues.filter(bead => options.includeClosed || index.state.get(bead.id) !== 'closed')
+  let pool = issues.filter((bead) => options.includeClosed || index.state.get(bead.id) !== 'closed')
   if (options.root) {
     const inside = new Set([options.root])
-    for (let grew = true; grew;) { grew = false; for (const bead of pool) if (bead.parent && inside.has(bead.parent) && !inside.has(bead.id)) { inside.add(bead.id); grew = true } }
-    pool = pool.filter(bead => inside.has(bead.id) && bead.id !== options.root)
+    for (let grew = true; grew;) {
+      grew = false
+      for (const bead of pool)
+        if (bead.parent && inside.has(bead.parent) && !inside.has(bead.id)) {
+          inside.add(bead.id)
+          grew = true
+        }
+    }
+    pool = pool.filter((bead) => inside.has(bead.id) && bead.id !== options.root)
   }
-  const ids = new Set(pool.map(bead => bead.id))
-  const edges: GraphEdge[] = pool.flatMap(bead => bead.deps
-    .filter(dep => (BLOCKING_DEP_TYPES as readonly string[]).includes(dep.type) && ids.has(dep.on))
-    .map(dep => ({ from: dep.on, to: bead.id, type: dep.type, critical: false })))
+  const ids = new Set(pool.map((bead) => bead.id))
+  const edges: GraphEdge[] = pool.flatMap((bead) =>
+    bead.deps
+      .filter((dep) => (BLOCKING_DEP_TYPES as readonly string[]).includes(dep.type) && ids.has(dep.on))
+      .map((dep) => ({ from: dep.on, to: bead.id, type: dep.type, critical: false })),
+  )
   const incoming = new Map<string, string[]>()
   for (const edge of edges) incoming.set(edge.to, [...(incoming.get(edge.to) ?? []), edge.from])
-  const connected = new Set(edges.flatMap(edge => [edge.from, edge.to]))
+  const connected = new Set(edges.flatMap((edge) => [edge.from, edge.to]))
   const depth = new Map<string, number>()
   const via = new Map<string, string>()
   const rank = (id: string, stack: Set<string>): number => {
@@ -253,7 +297,13 @@ export function graphLayout(issues: readonly Bead[], index: BeadIndex, options: 
     if (stack.has(id)) return 0
     stack.add(id)
     let best = 0
-    for (const from of incoming.get(id) ?? []) { const next = rank(from, stack) + 1; if (next > best) { best = next; via.set(id, from) } }
+    for (const from of incoming.get(id) ?? []) {
+      const next = rank(from, stack) + 1
+      if (next > best) {
+        best = next
+        via.set(id, from)
+      }
+    }
     stack.delete(id)
     depth.set(id, best)
     return best
@@ -266,8 +316,11 @@ export function graphLayout(issues: readonly Bead[], index: BeadIndex, options: 
   }
   // Order each layer by where its blockers sit, which keeps edges from crossing.
   const row = new Map<string, number>()
-  layers.forEach(layer => {
-    const weight = (id: string) => { const from = incoming.get(id) ?? []; return from.length ? from.reduce((sum, item) => sum + (row.get(item) ?? 0), 0) / from.length : Number.MAX_SAFE_INTEGER }
+  layers.forEach((layer) => {
+    const weight = (id: string) => {
+      const from = incoming.get(id) ?? []
+      return from.length ? from.reduce((sum, item) => sum + (row.get(item) ?? 0), 0) / from.length : Number.MAX_SAFE_INTEGER
+    }
     layer.sort((a, b) => weight(a) - weight(b))
     layer.forEach((id, at) => row.set(id, at))
   })
@@ -276,18 +329,36 @@ export function graphLayout(issues: readonly Bead[], index: BeadIndex, options: 
   const end = [...connected].filter(open).sort((a, b) => (depth.get(b) ?? 0) - (depth.get(a) ?? 0))[0]
   for (let at: string | undefined = end; at && open(at) && !critical.includes(at); at = via.get(at)) critical.unshift(at)
   if (critical.length < 2) critical.length = 0
-  for (const edge of edges) { const at = critical.indexOf(edge.from); edge.critical = at >= 0 && critical[at + 1] === edge.to }
-  return { layers, edges, critical, loose: pool.filter(bead => !connected.has(bead.id) && !(bead.type === 'epic' && index.children.get(bead.id)?.length)).sort(compareBeads).map(bead => bead.id) }
+  for (const edge of edges) {
+    const at = critical.indexOf(edge.from)
+    edge.critical = at >= 0 && critical[at + 1] === edge.to
+  }
+  return {
+    layers,
+    edges,
+    critical,
+    loose: pool
+      .filter((bead) => !connected.has(bead.id) && !(bead.type === 'epic' && index.children.get(bead.id)?.length))
+      .sort(compareBeads)
+      .map((bead) => bead.id),
+  }
 }
 
 /** Everything an issue waits on and everything waiting on it, transitively: what a graph highlights. */
 export function lineage(id: string, edges: readonly GraphEdge[]): Set<string> {
   const result = new Set([id])
-  for (const [near, far] of [['from', 'to'], ['to', 'from']] as const) {
+  for (const [near, far] of [
+    ['from', 'to'],
+    ['to', 'from'],
+  ] as const) {
     const queue = [id]
     while (queue.length) {
       const at = queue.pop()!
-      for (const edge of edges) if (edge[near] === at && !result.has(edge[far])) { result.add(edge[far]); queue.push(edge[far]) }
+      for (const edge of edges)
+        if (edge[near] === at && !result.has(edge[far])) {
+          result.add(edge[far])
+          queue.push(edge[far])
+        }
     }
   }
   return result
@@ -295,19 +366,23 @@ export function lineage(id: string, edges: readonly GraphEdge[]): Set<string> {
 
 export type TimelineDay = { day: string; created: number; closed: number; open: number; done: number }
 const DAY = 86_400_000
-export const dayKey = (at: number) => { const date = new Date(at); return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}` }
+export const dayKey = (at: number) => {
+  const date = new Date(at)
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+}
 /** Per local day: issues created and closed, and the running open/done totals (burn-up). */
 export function timeline(issues: readonly Bead[], days = 14, now = Date.now()): TimelineDay[] {
   const result: TimelineDay[] = []
-  const noon = new Date(now); noon.setHours(12, 0, 0, 0)
+  const noon = new Date(now)
+  noon.setHours(12, 0, 0, 0)
   for (let back = days - 1; back >= 0; back--) {
     const day = dayKey(noon.getTime() - back * DAY)
     result.push({
       day,
-      created: issues.filter(bead => dayKey(bead.createdAt) === day).length,
-      closed: issues.filter(bead => bead.closedAt !== undefined && dayKey(bead.closedAt) === day).length,
-      open: issues.filter(bead => dayKey(bead.createdAt) <= day && !(bead.closedAt !== undefined && dayKey(bead.closedAt) <= day)).length,
-      done: issues.filter(bead => bead.closedAt !== undefined && dayKey(bead.closedAt) <= day).length,
+      created: issues.filter((bead) => dayKey(bead.createdAt) === day).length,
+      closed: issues.filter((bead) => bead.closedAt !== undefined && dayKey(bead.closedAt) === day).length,
+      open: issues.filter((bead) => dayKey(bead.createdAt) <= day && !(bead.closedAt !== undefined && dayKey(bead.closedAt) <= day)).length,
+      done: issues.filter((bead) => bead.closedAt !== undefined && dayKey(bead.closedAt) <= day).length,
     })
   }
   return result
@@ -323,7 +398,10 @@ export function closers(issues: readonly Bead[]): { by: string; count: number }[
 export function searchBeads(issues: readonly Bead[], query: string): Bead[] {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean)
   if (!words.length) return [...issues]
-  return issues.filter(bead => { const text = `${bead.id} ${bead.title} ${bead.labels.join(' ')} ${bead.assignee ?? ''} ${bead.type} ${bead.description}`.toLowerCase(); return words.every(word => text.includes(word)) })
+  return issues.filter((bead) => {
+    const text = `${bead.id} ${bead.title} ${bead.labels.join(' ')} ${bead.assignee ?? ''} ${bead.type} ${bead.description}`.toLowerCase()
+    return words.every((word) => text.includes(word))
+  })
 }
 
 export type QuickAdd = { title: string; type?: BeadType; priority?: number; labels: string[]; parent?: string }
@@ -350,26 +428,37 @@ export const beadLine = (bead: Bead, index: BeadIndex) => {
 
 export function beadDetail(bead: Bead, index: BeadIndex): string {
   const state = index.state.get(bead.id)!
-  const lines = [`${bead.id}  ${bead.title}`, `${bead.type} · P${bead.priority} ${PRIORITY_LABELS[bead.priority]} · ${STATE_LABEL[state]}${bead.assignee ? ` · @${bead.assignee}` : ''}${bead.labels.length ? ` · ${bead.labels.map(label => `#${label}`).join(' ')}` : ''}`]
+  const lines = [
+    `${bead.id}  ${bead.title}`,
+    `${bead.type} · P${bead.priority} ${PRIORITY_LABELS[bead.priority]} · ${STATE_LABEL[state]}${bead.assignee ? ` · @${bead.assignee}` : ''}${bead.labels.length ? ` · ${bead.labels.map((label) => `#${label}`).join(' ')}` : ''}`,
+  ]
   if (bead.parent) lines.push(`parent: ${bead.parent}`)
-  if (bead.gate) lines.push(`gate: ${bead.gate.kind}${bead.gate.ref ? ` ${bead.gate.ref}` : ''}${bead.gate.until ? ` until ${new Date(bead.gate.until).toISOString()}` : ''}`)
+  if (bead.gate)
+    lines.push(
+      `gate: ${bead.gate.kind}${bead.gate.ref ? ` ${bead.gate.ref}` : ''}${bead.gate.until ? ` until ${new Date(bead.gate.until).toISOString()}` : ''}`,
+    )
   if (bead.description) lines.push('', bead.description)
-  if (bead.deps.length) lines.push('', 'Depends on:', ...bead.deps.map(dep => `  ${dep.type} ${dep.on} ${index.byId.get(dep.on)?.title ?? ''}`))
+  if (bead.deps.length) lines.push('', 'Depends on:', ...bead.deps.map((dep) => `  ${dep.type} ${dep.on} ${index.byId.get(dep.on)?.title ?? ''}`))
   const waiting = index.dependents.get(bead.id)
   if (waiting?.length) lines.push('', `Blocks: ${waiting.join(', ')}`)
   const kids = index.children.get(bead.id)
-  if (kids?.length) lines.push('', 'Children:', ...kids.map(kid => `  ${beadLine(kid, index)}`))
+  if (kids?.length) lines.push('', 'Children:', ...kids.map((kid) => `  ${beadLine(kid, index)}`))
   if (bead.closeReason) lines.push('', `Closed: ${bead.closeReason}`)
-  if (bead.comments.length) lines.push('', 'Comments:', ...bead.comments.slice(-20).map(comment => `  ${comment.by}: ${comment.text}`))
+  if (bead.comments.length) lines.push('', 'Comments:', ...bead.comments.slice(-20).map((comment) => `  ${comment.by}: ${comment.text}`))
   return lines.join('\n')
 }
 
 export const BEADS_CONTEXT_TAG = 'brumby_beads'
 /** The bounded briefing a session gets: its own claims, the top of the ready queue, and how to drive the tracker. */
-export function primeText(issues: readonly Bead[], options: { command: string; cwd: string; session?: { provider: string; sessionId: string }; now?: number }): string {
+export function primeText(
+  issues: readonly Bead[],
+  options: { command: string; cwd: string; session?: { provider: string; sessionId: string }; now?: number },
+): string {
   const index = indexBeads(issues, options.now)
   const session = options.session
-  const mine = session ? issues.filter(bead => index.state.get(bead.id) !== 'closed' && bead.sessions.some(item => item.sessionId === session.sessionId)) : []
+  const mine = session
+    ? issues.filter((bead) => index.state.get(bead.id) !== 'closed' && bead.sessions.some((item) => item.sessionId === session.sessionId))
+    : []
   const ready = readyBeads(issues, index)
   const who = session ? ` --session ${session.provider}:${session.sessionId} --as ${session.provider}` : ''
   const short = (bead: Bead) => beadLine(bead, index).slice(0, 200)

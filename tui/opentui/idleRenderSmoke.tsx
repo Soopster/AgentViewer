@@ -20,7 +20,7 @@ import path from 'path'
 process.chdir(mkdtempSync(path.join(tmpdir(), 'brumby-idle-render-smoke-')))
 
 const bunTestSpecifier = 'bun:test'
-const { mock } = await import(bunTestSpecifier) as {
+const { mock } = (await import(bunTestSpecifier)) as {
   mock: { module(specifier: string, factory: () => unknown): void }
 }
 const detailClient = await import('./sessionDetailWorkerClient')

@@ -33,24 +33,28 @@ const gopls = { command: 'gopls', args: [], name: 'gopls' }
 
 const workspace = await mkdtemp(join(tmpdir(), 'brumby-lsp-project-'))
 try {
-  assert(editorLspStartupNotifications(roslyn, workspace).length === 0,
-    'A directory with no project must produce no startup notifications')
-  assert(editorLspStartupNotifications(gopls, workspace).length === 0,
-    'Only Roslyn takes these notifications; another server must never be sent them')
+  assert(editorLspStartupNotifications(roslyn, workspace).length === 0, 'A directory with no project must produce no startup notifications')
+  assert(editorLspStartupNotifications(gopls, workspace).length === 0, 'Only Roslyn takes these notifications; another server must never be sent them')
 
   await writeFile(join(workspace, 'App.csproj'), '<Project/>\n', 'utf8')
   const projectOnly = editorLspStartupNotifications(roslyn, workspace)
-  assert(projectOnly.length === 1 && projectOnly[0]!.method === 'project/open',
-    `A bare project must be opened with project/open: ${JSON.stringify(projectOnly)}`)
+  assert(
+    projectOnly.length === 1 && projectOnly[0]!.method === 'project/open',
+    `A bare project must be opened with project/open: ${JSON.stringify(projectOnly)}`,
+  )
   const projects = (projectOnly[0]!.params as { projects: string[] }).projects
-  assert(projects.length === 1 && projects[0]!.startsWith('file://') && projects[0]!.endsWith('App.csproj'),
-    `project/open must name the project by file uri: ${JSON.stringify(projects)}`)
+  assert(
+    projects.length === 1 && projects[0]!.startsWith('file://') && projects[0]!.endsWith('App.csproj'),
+    `project/open must name the project by file uri: ${JSON.stringify(projects)}`,
+  )
 
   // A solution describes every project in it, so it wins over the projects.
   await writeFile(join(workspace, 'App.sln'), '\n', 'utf8')
   const withSolution = editorLspStartupNotifications(roslyn, workspace)
-  assert(withSolution.length === 1 && withSolution[0]!.method === 'solution/open',
-    `A solution must be preferred over its projects: ${JSON.stringify(withSolution)}`)
+  assert(
+    withSolution.length === 1 && withSolution[0]!.method === 'solution/open',
+    `A solution must be preferred over its projects: ${JSON.stringify(withSolution)}`,
+  )
 
   console.log('Editor LSP project-open selection smoke passed')
 } finally {
@@ -118,11 +122,13 @@ try {
 
   let diagnostics: EditorDiagnostic[] = []
   const statuses: EditorLspStatus[] = []
-  const client = new EditorLspClient(cwd, 'csharp', sourcePath, [
-    { command: process.execPath, args: [serverPath], name: 'Roslyn' },
-  ])
-  client.onDiagnostics((next) => { diagnostics = next })
-  client.onStatus((status) => { statuses.push(status) })
+  const client = new EditorLspClient(cwd, 'csharp', sourcePath, [{ command: process.execPath, args: [serverPath], name: 'Roslyn' }])
+  client.onDiagnostics((next) => {
+    diagnostics = next
+  })
+  client.onStatus((status) => {
+    statuses.push(status)
+  })
   try {
     assert(await client.start('class C { string s = 42; }\n'), 'The Roslyn-like server did not start')
 
@@ -130,19 +136,21 @@ try {
     // server answers every completion and hover with an empty result, and
     // reporting "ready" there is what makes a two-minute load look like a
     // broken editor rather than a slow one.
-    assert(statuses.at(-1)?.state === 'loading',
-      `A server still loading its workspace must not be reported ready: ${JSON.stringify(statuses)}`)
+    assert(statuses.at(-1)?.state === 'loading', `A server still loading its workspace must not be reported ready: ${JSON.stringify(statuses)}`)
 
     const deadline = Date.now() + 5_000
     while (Date.now() < deadline && !diagnostics.some((entry) => entry.severity === 1)) {
       await new Promise((resolve) => setTimeout(resolve, 25))
     }
-    assert(diagnostics.some((entry) => entry.severity === 1 && entry.message.includes('Cannot implicitly convert')),
-      `The compiler error never arrived — the project was not opened, or the readiness notification was ignored: ${JSON.stringify(diagnostics)}`)
-    assert(statuses.at(-1)?.state === 'ready',
-      `The server never became ready after loading its workspace: ${JSON.stringify(statuses)}`)
-    assert(!diagnostics.some((entry) => entry.message === 'Use primary constructor'),
-      `The pre-load answer was left on screen after the project loaded: ${JSON.stringify(diagnostics)}`)
+    assert(
+      diagnostics.some((entry) => entry.severity === 1 && entry.message.includes('Cannot implicitly convert')),
+      `The compiler error never arrived — the project was not opened, or the readiness notification was ignored: ${JSON.stringify(diagnostics)}`,
+    )
+    assert(statuses.at(-1)?.state === 'ready', `The server never became ready after loading its workspace: ${JSON.stringify(statuses)}`)
+    assert(
+      !diagnostics.some((entry) => entry.message === 'Use primary constructor'),
+      `The pre-load answer was left on screen after the project loaded: ${JSON.stringify(diagnostics)}`,
+    )
 
     console.log('Editor LSP project-open handshake smoke passed (errors appear once the project loads)')
   } finally {

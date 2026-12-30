@@ -1,4 +1,15 @@
-import { CliRenderEvents, EditBufferRenderable, Renderable, RGBA, ScrollBoxRenderable, SelectRenderable, TabSelectRenderable, TargetChannel, parseColor, type MouseEvent } from '@opentui/core'
+import {
+  CliRenderEvents,
+  EditBufferRenderable,
+  Renderable,
+  RGBA,
+  ScrollBoxRenderable,
+  SelectRenderable,
+  TabSelectRenderable,
+  TargetChannel,
+  parseColor,
+  type MouseEvent,
+} from '@opentui/core'
 import { useRenderer } from '@opentui/react'
 import { useEffect } from 'react'
 
@@ -54,12 +65,7 @@ export function useMouseHover(textColor: string) {
     let shown = false
     let settle: ReturnType<typeof setTimeout> | undefined
     const { r, g, b } = parseColor(textColor)
-    const matrix = new Float32Array([
-      0, 0, 0, r,
-      0, 0, 0, g,
-      0, 0, 0, b,
-      0, 0, 0, 1,
-    ])
+    const matrix = new Float32Array([0, 0, 0, r, 0, 0, 0, g, 0, 0, 0, b, 0, 0, 0, 1])
     const clear = () => {
       restore?.()
       restore = undefined
@@ -67,7 +73,7 @@ export function useMouseHover(textColor: string) {
       pointer = undefined
       shown = false
     }
-    renderer.root.onMouse = event => {
+    renderer.root.onMouse = (event) => {
       if (event.type === 'scroll') {
         // Rows pass under a still pointer: a highlight for each would be a frame between every two of the
         // scroll's own. The row it was on takes it away as it leaves; the one it stops on gets it after.
@@ -87,9 +93,7 @@ export function useMouseHover(textColor: string) {
       const point = { x: event.x, y: event.y }
       // OpenTUI emits out/over between child nodes. Keep the same hover hook
       // installed when both children belong to the same control.
-      const target = event.type === 'out'
-        ? Renderable.renderablesByNumber.get(renderer.hitTest(point.x, point.y))
-        : event.target ?? undefined
+      const target = event.type === 'out' ? Renderable.renderablesByNumber.get(renderer.hitTest(point.x, point.y)) : (event.target ?? undefined)
       if (settle && event.type !== 'move') return
       if (settle) clearTimeout(settle)
       settle = undefined
@@ -139,8 +143,7 @@ export function useMouseHover(textColor: string) {
         let lastRow = Math.min(buffer.height, region.bottom)
         // The color-matrix operation takes absolute cells and ignores scissor.
         for (let parent = node.parent; parent; parent = parent.parent) {
-          const clip = parent instanceof ScrollBoxRenderable ? parent.viewport
-            : parent.overflow === 'visible' ? null : parent
+          const clip = parent instanceof ScrollBoxRenderable ? parent.viewport : parent.overflow === 'visible' ? null : parent
           if (!clip) continue
           left = Math.max(left, clip.x)
           right = Math.min(right, clip.x + clip.width)

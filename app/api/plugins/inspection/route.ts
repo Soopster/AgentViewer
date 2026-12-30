@@ -8,7 +8,14 @@ import { readPluginSettingsFile } from '@/lib/plugins/settingsFile'
 import { writeAppInspection, readAppInspections } from '@/lib/plugins/appInspection.mjs'
 
 export async function GET(request: NextRequest) {
-  return NextResponse.json({ instances: readAppInspections(request.nextUrl.searchParams.get('instance') ?? undefined), diagnostics: readModDiagnostics(), permissionHistory: readPluginPermissionHistory() }, { headers: { 'Cache-Control': 'no-store' } })
+  return NextResponse.json(
+    {
+      instances: readAppInspections(request.nextUrl.searchParams.get('instance') ?? undefined),
+      diagnostics: readModDiagnostics(),
+      permissionHistory: readPluginPermissionHistory(),
+    },
+    { headers: { 'Cache-Control': 'no-store' } },
+  )
 }
 // A receipt refers only to the validated, immutable rows of one browser tab.
 // A restart, another worker or eviction simply requires a fresh full POST.
@@ -20,7 +27,11 @@ function forgetCatalog(id: string) {
 export async function POST(request: NextRequest) {
   const raw = await request.text().catch(() => '')
   let body
-  try { body = JSON.parse(raw) } catch { return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 }) }
+  try {
+    body = JSON.parse(raw)
+  } catch {
+    return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 })
+  }
   const compact = typeof body?.sessionsToken === 'string'
   let app = decodeModAppSnapshot(compact ? { ...body.fields, sessions: undefined } : body?.app)
   if (!app || app.renderer !== 'web') return NextResponse.json({ error: 'A Web app snapshot is required' }, { status: 400 })
@@ -35,10 +46,31 @@ export async function POST(request: NextRequest) {
   }
   const discovery = localPluginDiscovery()
   const disabled = new Set(readPluginSettingsFile().disabled)
-  const browserErrors: ModDiagnostic[] = (Array.isArray(body?.diagnostics) ? body.diagnostics.slice(-50) : []).flatMap((entry: ModDiagnostic | null) => entry && typeof entry.pluginId === 'string' && typeof entry.contribution === 'string' && typeof entry.message === 'string' ? [{ pluginId: entry.pluginId.slice(0, 48), contribution: entry.contribution.slice(0, 128), message: entry.message.slice(0, 1000), at: Number.isFinite(entry.at) ? entry.at : Date.now(), count: Number.isFinite(entry.count) ? entry.count : 1 }] : [])
+  const browserErrors: ModDiagnostic[] = (Array.isArray(body?.diagnostics) ? body.diagnostics.slice(-50) : []).flatMap((entry: ModDiagnostic | null) =>
+    entry && typeof entry.pluginId === 'string' && typeof entry.contribution === 'string' && typeof entry.message === 'string'
+      ? [
+          {
+            pluginId: entry.pluginId.slice(0, 48),
+            contribution: entry.contribution.slice(0, 128),
+            message: entry.message.slice(0, 1000),
+            at: Number.isFinite(entry.at) ? entry.at : Date.now(),
+            count: Number.isFinite(entry.count) ? entry.count : 1,
+          },
+        ]
+      : [],
+  )
   const diagnostics = readModDiagnostics()
-  const providers = new Set(app.sessions.map(session => session.target.provider))
-  writeAppInspection({ ...(Number.isSafeInteger(body?.revision) && body.revision >= 0 ? { revision: body.revision } : {}), app, modRevision: discovery.revision, permissionHistory: readPluginPermissionHistory(), runtimeCapabilities: Object.fromEntries(Array.from(providers, provider => [provider, pluginRuntimeCapabilities(provider)])), mods: discovery.plugins.map(({ manifest }) => ({ id: manifest.id, title: manifest.title, enabled: !disabled.has(manifest.id) })), diagnostics: [...diagnostics, ...browserErrors].slice(-50), refused: discovery.refused })
+  const providers = new Set(app.sessions.map((session) => session.target.provider))
+  writeAppInspection({
+    ...(Number.isSafeInteger(body?.revision) && body.revision >= 0 ? { revision: body.revision } : {}),
+    app,
+    modRevision: discovery.revision,
+    permissionHistory: readPluginPermissionHistory(),
+    runtimeCapabilities: Object.fromEntries(Array.from(providers, (provider) => [provider, pluginRuntimeCapabilities(provider)])),
+    mods: discovery.plugins.map(({ manifest }) => ({ id: manifest.id, title: manifest.title, enabled: !disabled.has(manifest.id) })),
+    diagnostics: [...diagnostics, ...browserErrors].slice(-50),
+    refused: discovery.refused,
+  })
   const { instanceId } = app
   forgetCatalog(instanceId)
   if (sessionsToken) {
@@ -47,5 +79,11 @@ export async function POST(request: NextRequest) {
     catalogs.set(instanceId, { token: sessionsToken, sessions: app.sessions, timer })
     if (catalogs.size > 4) forgetCatalog(catalogs.keys().next().value!)
   }
-  return NextResponse.json({ sessionsToken, diagnostics, ...(body?.modRevision !== discovery.revision ? { local: { dir: discovery.dir, revision: discovery.revision, plugins: discovery.plugins.map(plugin => plugin.manifest), refused: discovery.refused } } : {}) })
+  return NextResponse.json({
+    sessionsToken,
+    diagnostics,
+    ...(body?.modRevision !== discovery.revision
+      ? { local: { dir: discovery.dir, revision: discovery.revision, plugins: discovery.plugins.map((plugin) => plugin.manifest), refused: discovery.refused } }
+      : {}),
+  })
 }

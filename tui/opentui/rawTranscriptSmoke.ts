@@ -6,18 +6,36 @@ import { RawDocument, rawDocument, rawDocumentMetrics, rawHeaders, withRawDocume
 import { rewindCandidate } from './rewindTargets'
 
 const make = (i: number): SessionMessage => ({
-  uuid: String(i), session_id: 'target', parent_tool_use_id: null, ephemeral: i % 5 === 0,
+  uuid: String(i),
+  session_id: 'target',
+  parent_tool_use_id: null,
+  ephemeral: i % 5 === 0,
   type: i % 3 ? 'assistant' : 'user',
-  message: i % 3 ? {
-    role: 'assistant', id: String(i >> 2), model: i % 2 ? 'sonnet' : undefined,
-    usage: { input_tokens: i * 1000, output_tokens: i * 20 }, content: 'answer',
-  } : { role: 'user', content: 'question ' + i },
+  message:
+    i % 3
+      ? {
+          role: 'assistant',
+          id: String(i >> 2),
+          model: i % 2 ? 'sonnet' : undefined,
+          usage: { input_tokens: i * 1000, output_tokens: i * 20 },
+          content: 'answer',
+        }
+      : { role: 'user', content: 'question ' + i },
 })
 let reads = 0
 function page(rows: SessionMessage[], start: number): RawPart {
-  return { start, count: rows.length, offset: 0, page: {
-    headers: rawHeaders(rows), read: () => { reads++; return structuredClone(rows) },
-  } }
+  return {
+    start,
+    count: rows.length,
+    offset: 0,
+    page: {
+      headers: rawHeaders(rows),
+      read: () => {
+        reads++
+        return structuredClone(rows)
+      },
+    },
+  }
 }
 const rows = Array.from({ length: 140 }, (_, i) => make(i))
 const wire = new Array<SessionMessage>(128).concat(rows.slice(128))
@@ -76,7 +94,7 @@ assert(edited.sameMessages(RawDocument.build(changed, [])))
 const noCheckpoint = RawDocument.build(incoming, [page(changed, 0)], base, 33, false)
 assert.deepEqual(noCheckpoint.progress(20), persistedTurnProgress(changed, 20))
 assert(noCheckpoint.sameMessages(edited))
-const persisted = rows.filter(row => !row.ephemeral)
+const persisted = rows.filter((row) => !row.ephemeral)
 const fromDisk = RawDocument.build(new Array(persisted.length), [page(persisted, 0)], undefined, 0, false, durableCheckpoint(persisted))
 const beforeCompare = reads
 assert(fromDisk.sameMessages(RawDocument.build(persisted, [])))

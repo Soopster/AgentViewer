@@ -37,11 +37,11 @@ export const DESK_FUNCTIONS: DeskFunction[] = [
   { id: 'MON', title: 'Session Monitor', description: 'Every session as a ticker: status, provider, last trade', aliases: ['W', 'WATCH', 'MONITOR'] },
   { id: 'TOP', title: 'Top Activity', description: 'The newswire: sessions as they print, alerts first', aliases: ['NEWS', 'N', 'NI'] },
   { id: 'DES', title: 'Description', description: 'The loaded session: provider, model, project, context', aliases: ['INFO'] },
-  { id: 'GP', title: 'Graph', description: 'Intraday chart of the loaded session\'s message flow', aliases: ['G', 'CHART', 'GIP'] },
+  { id: 'GP', title: 'Graph', description: "Intraday chart of the loaded session's message flow", aliases: ['G', 'CHART', 'GIP'] },
   { id: 'WEI', title: 'Agent Indices', description: 'Each provider as an index: 24h prints against the prior 24h', aliases: ['INDEX', 'PROV'] },
   { id: 'MOST', title: 'Most Active', description: 'Projects ranked by sessions printed in the last 24h', aliases: ['MA', 'PROJ'] },
   { id: 'ALRT', title: 'Alerts', description: 'Everything blocked on you: approvals, questions, plans', aliases: ['ALERT', 'ALERTS', '!'] },
-  { id: 'CN', title: 'Session News', description: 'The loaded session\'s transcript as headlines', aliases: ['TRAN', 'STORY'] },
+  { id: 'CN', title: 'Session News', description: "The loaded session's transcript as headlines", aliases: ['TRAN', 'STORY'] },
   { id: 'HELP', title: 'Function Directory', description: 'Every function on this desk', aliases: ['?', 'FUNC', 'MENU'] },
 ]
 
@@ -58,7 +58,11 @@ export function deskFunction(id: DeskFunctionId): DeskFunction {
 export type DeskLayoutId = '1' | '2' | '3' | '4' | '6'
 export const DESK_LAYOUTS: DeskLayoutId[] = ['1', '2', '3', '4', '6']
 export const DESK_LAYOUT_LABEL: Record<DeskLayoutId, string> = {
-  '1': 'SINGLE', '2': 'SPLIT', '3': 'FOCUS+2', '4': 'GRID 2×2', '6': 'GRID 3×2',
+  '1': 'SINGLE',
+  '2': 'SPLIT',
+  '3': 'FOCUS+2',
+  '4': 'GRID 2×2',
+  '6': 'GRID 3×2',
 }
 
 /** What each panel slot runs when the desk opens; a layout shows its first N. */
@@ -93,8 +97,10 @@ export function deskPanelRects(layout: DeskLayoutId, width: number, height: numb
     return ys.flatMap(([top, h]) => xs.map(([left, w]) => ({ left, top, width: w, height: h })))
   }
   switch (layout) {
-    case '1': return [{ left: 0, top: 0, width, height }]
-    case '2': return grid(2, 1)
+    case '1':
+      return [{ left: 0, top: 0, width, height }]
+    case '2':
+      return grid(2, 1)
     case '3': {
       const leftWidth = Math.max(Math.floor(width * 0.55), 1)
       const [[, topH], [, bottomH]] = split(height, 2)
@@ -104,8 +110,10 @@ export function deskPanelRects(layout: DeskLayoutId, width: number, height: numb
         { left: leftWidth, top: topH, width: width - leftWidth, height: bottomH },
       ]
     }
-    case '4': return grid(2, 2)
-    case '6': return grid(3, 2)
+    case '4':
+      return grid(2, 2)
+    case '6':
+      return grid(3, 2)
   }
 }
 
@@ -126,7 +134,10 @@ export type DeskCommand =
  * since that is how the command is written on the terminal (`TOP <GO>`).
  */
 export function parseDeskCommand(raw: string): DeskCommand {
-  const text = raw.trim().replace(/\s*<?GO>?$/i, '').trim()
+  const text = raw
+    .trim()
+    .replace(/\s*<?GO>?$/i, '')
+    .trim()
   if (!text) return { kind: 'none' }
   const upper = text.toUpperCase()
   if (/^\d+$/.test(upper)) return { kind: 'row', row: Number(upper) }
@@ -141,8 +152,7 @@ export function parseDeskCommand(raw: string): DeskCommand {
 }
 
 export type DeskSuggestion =
-  | { kind: 'function'; id: DeskFunctionId; label: string; detail: string }
-  | { kind: 'session'; key: string; label: string; detail: string }
+  { kind: 'function'; id: DeskFunctionId; label: string; detail: string } | { kind: 'session'; key: string; label: string; detail: string }
 
 /**
  * The autocomplete under the command line: functions whose mnemonic or alias
@@ -177,8 +187,7 @@ export function deskSuggestions(raw: string, sessions: Session[], limit = 8): De
 }
 
 function deskSessionHaystack(session: Session): string {
-  return [session.customTitle, session.summary, session.firstPrompt, session.sessionId, session.cwd, session.tag]
-    .filter(Boolean).join(' ').toLowerCase()
+  return [session.customTitle, session.summary, session.firstPrompt, session.sessionId, session.cwd, session.tag].filter(Boolean).join(' ').toLowerCase()
 }
 
 // ── Securities ───────────────────────────────────────────────────────────────
@@ -188,8 +197,15 @@ export function deskSessionKey(session: Pick<Session, 'sessionId' | 'provider' |
 }
 
 const PROVIDER_CODE: Partial<Record<AgentProvider, string>> = {
-  claude: 'CLD', codex: 'CDX', opencode: 'OPC', copilot: 'CPL', pi: 'PI',
-  lmstudio: 'LMS', 'claude-acp': 'CLA', 'codex-acp': 'CXA', acp: 'ACP',
+  claude: 'CLD',
+  codex: 'CDX',
+  opencode: 'OPC',
+  copilot: 'CPL',
+  pi: 'PI',
+  lmstudio: 'LMS',
+  'claude-acp': 'CLA',
+  'codex-acp': 'CXA',
+  acp: 'ACP',
 }
 
 export function deskProviderCode(provider: AgentProvider | undefined): string {
@@ -198,7 +214,10 @@ export function deskProviderCode(provider: AgentProvider | undefined): string {
 
 /** `CLD 3F9A2C` — a session's ticker: provider code and the tail of its id. */
 export function deskTicker(session: Pick<Session, 'sessionId' | 'provider' | 'providerInstanceId'>): string {
-  const tail = session.sessionId.replace(/[^a-z0-9]/gi, '').slice(-6).toUpperCase()
+  const tail = session.sessionId
+    .replace(/[^a-z0-9]/gi, '')
+    .slice(-6)
+    .toUpperCase()
   return `${deskProviderCode(session.provider)} ${tail}`
 }
 
@@ -240,10 +259,14 @@ export function deskStamp(ms: number, now: number): string {
 
 export function deskStatusCode(activity: DeskActivity | undefined): string {
   switch (activity) {
-    case 'needs-input': return 'ASK'
-    case 'running': return 'RUN'
-    case 'waiting': return 'BKG'
-    default: return '—'
+    case 'needs-input':
+      return 'ASK'
+    case 'running':
+      return 'RUN'
+    case 'waiting':
+      return 'BKG'
+    default:
+      return '—'
   }
 }
 
@@ -304,17 +327,39 @@ export function deskCardsFromMessages(messages: readonly SessionMessage[]): Desk
   for (const message of messages) {
     if (message.type !== 'user' && message.type !== 'assistant') continue
     const content = (message.message as { content?: unknown } | undefined)?.content
-    const blocks = (Array.isArray(content) ? content : typeof content === 'string' ? [{ type: 'text', text: content }] : []) as Array<{ type?: string; text?: string; name?: string; input?: Record<string, unknown> }>
+    const blocks = (Array.isArray(content) ? content : typeof content === 'string' ? [{ type: 'text', text: content }] : []) as Array<{
+      type?: string
+      text?: string
+      name?: string
+      input?: Record<string, unknown>
+    }>
     const timestampMs = message.timestamp ? Date.parse(message.timestamp) || undefined : undefined
     blocks.forEach((block, index) => {
       const key = `${message.uuid}:${index}`
       if (block.type === 'text' && block.text?.trim()) {
-        cards.push({ key, role: message.type as 'user' | 'assistant', category: 'conversation', label: message.type === 'user' ? 'you' : 'agent', compactSummary: block.text.replace(/\s+/g, ' ').trim().slice(0, 200), timestampMs })
+        cards.push({
+          key,
+          role: message.type as 'user' | 'assistant',
+          category: 'conversation',
+          label: message.type === 'user' ? 'you' : 'agent',
+          compactSummary: block.text.replace(/\s+/g, ' ').trim().slice(0, 200),
+          timestampMs,
+        })
       } else if (block.type === 'tool_use') {
         const input = block.input ?? {}
-        const subject = ['command', 'file_path', 'path', 'pattern', 'url', 'description'].map(name => input[name]).find((value): value is string => typeof value === 'string' && value.trim().length > 0) ?? ''
+        const subject =
+          ['command', 'file_path', 'path', 'pattern', 'url', 'description']
+            .map((name) => input[name])
+            .find((value): value is string => typeof value === 'string' && value.trim().length > 0) ?? ''
         const edit = /^(Edit|MultiEdit|Write|apply_patch|edit|write)$/.test(block.name ?? '')
-        cards.push({ key, role: 'assistant', category: edit ? 'diff' : 'technical', label: block.name ?? 'tool', compactSummary: `${block.name ?? 'tool'} ${subject}`.trim().slice(0, 200), timestampMs })
+        cards.push({
+          key,
+          role: 'assistant',
+          category: edit ? 'diff' : 'technical',
+          label: block.name ?? 'tool',
+          compactSummary: `${block.name ?? 'tool'} ${subject}`.trim().slice(0, 200),
+          timestampMs,
+        })
       }
     })
   }
@@ -389,16 +434,18 @@ export function buildMonitorTable(input: DeskTableInput): DeskTable {
 
 export function buildTopTable(input: DeskTableInput): DeskTable {
   const { sessions, now, alerts } = input
-  const rows: DeskRow[] = alerts.filter((alert) => alert.needsInput).map((alert) => ({
-    key: `alert:${alert.key}`,
-    sessionKey: alert.sessionKey,
-    attentionKey: alert.key,
-    cells: [
-      { text: alert.createdAt ? deskStamp(alert.createdAt, now) : 'NOW', tone: 'alert', bold: true },
-      { text: '*BN', tone: 'alert', bold: true },
-      { text: `${alert.sessionTitle.toUpperCase()}: ${alert.title}`, tone: 'alert', bold: true },
-    ],
-  }))
+  const rows: DeskRow[] = alerts
+    .filter((alert) => alert.needsInput)
+    .map((alert) => ({
+      key: `alert:${alert.key}`,
+      sessionKey: alert.sessionKey,
+      attentionKey: alert.key,
+      cells: [
+        { text: alert.createdAt ? deskStamp(alert.createdAt, now) : 'NOW', tone: 'alert', bold: true },
+        { text: '*BN', tone: 'alert', bold: true },
+        { text: `${alert.sessionTitle.toUpperCase()}: ${alert.title}`, tone: 'alert', bold: true },
+      ],
+    }))
   const recent = [...sessions].sort((a, b) => deskSessionTime(b) - deskSessionTime(a)).slice(0, 60)
   for (const session of recent) {
     const last = deskSessionTime(session)
@@ -437,23 +484,43 @@ function formatTokens(value: number): string {
 export function buildDescriptionTable(input: DeskTableInput): DeskTable {
   const { loaded, activity, now, loadedCards, loadedContext, loadedModel, loadedMessageCount } = input
   if (!loaded) {
-    return { columns: [{ title: 'FIELD', width: 16 }, { title: 'VALUE', width: 'flex' }], rows: [], empty: 'NO SECURITY LOADED — pick a row in MON, or type a name and <GO>' }
+    return {
+      columns: [
+        { title: 'FIELD', width: 16 },
+        { title: 'VALUE', width: 'flex' },
+      ],
+      rows: [],
+      empty: 'NO SECURITY LOADED — pick a row in MON, or type a name and <GO>',
+    }
   }
   const key = deskSessionKey(loaded)
   const state = activity.get(key)
   const userTurns = loadedCards?.filter((card) => card.role === 'user' && card.category === 'conversation').length ?? null
   const toolCards = loadedCards?.filter((card) => card.category === 'technical' || card.category === 'diff').length ?? null
-  const field = (label: string, value: string | null | undefined, tone: DeskTone = 'text', bold = false): DeskRow | null => (
-    value ? { key: `des:${label}`, cells: [{ text: label, tone: 'label' }, { text: value, tone, bold }] } : null
-  )
-  const contextValue = loadedContext && loadedContext.maxTokens > 0
-    ? `${formatTokens(loadedContext.totalTokens)} / ${formatTokens(loadedContext.maxTokens)}  (${Math.round(loadedContext.percentage)}%)`
-    : null
+  const field = (label: string, value: string | null | undefined, tone: DeskTone = 'text', bold = false): DeskRow | null =>
+    value
+      ? {
+          key: `des:${label}`,
+          cells: [
+            { text: label, tone: 'label' },
+            { text: value, tone, bold },
+          ],
+        }
+      : null
+  const contextValue =
+    loadedContext && loadedContext.maxTokens > 0
+      ? `${formatTokens(loadedContext.totalTokens)} / ${formatTokens(loadedContext.maxTokens)}  (${Math.round(loadedContext.percentage)}%)`
+      : null
   const contextTone: DeskTone = loadedContext ? (loadedContext.percentage >= 80 ? 'down' : loadedContext.percentage >= 50 ? 'alert' : 'up') : 'text'
   const rows = [
     field('TICKER', deskTicker(loaded), 'label', true),
     field('NAME', formatSessionTitle(loaded), 'text', true),
-    field('STATUS', state === 'needs-input' ? 'NEEDS YOU' : state === 'running' ? 'TRADING' : state === 'waiting' ? 'BACKGROUND WORK' : 'IDLE', statusTone(state), true),
+    field(
+      'STATUS',
+      state === 'needs-input' ? 'NEEDS YOU' : state === 'running' ? 'TRADING' : state === 'waiting' ? 'BACKGROUND WORK' : 'IDLE',
+      statusTone(state),
+      true,
+    ),
     field('PROVIDER', (loaded.providerDisplayName ?? loaded.provider ?? 'claude').toUpperCase()),
     field('MODEL', loadedModel),
     field('PROJECT', loaded.cwd),
@@ -469,7 +536,10 @@ export function buildDescriptionTable(input: DeskTableInput): DeskTable {
     field('FIRST PROMPT', loaded.firstPrompt ? loaded.firstPrompt.replace(/\s+/g, ' ').trim() : null, 'flat'),
   ].filter((row): row is DeskRow => row !== null)
   return {
-    columns: [{ title: 'FIELD', width: 13 }, { title: 'VALUE', width: 'flex' }],
+    columns: [
+      { title: 'FIELD', width: 13 },
+      { title: 'VALUE', width: 'flex' },
+    ],
     summary: [
       { text: deskTicker(loaded), tone: 'label', bold: true },
       { text: '  ', tone: 'text' },
@@ -629,7 +699,10 @@ export function buildMostActiveTable(input: DeskTableInput): DeskTable {
     entry.total += 1
     if (now - time < day) entry.today += 1
     if (activity.has(deskSessionKey(session))) entry.live += 1
-    if (time >= entry.last) { entry.last = time; entry.newest = session }
+    if (time >= entry.last) {
+      entry.last = time
+      entry.newest = session
+    }
     entry.providers.add(deskProviderCode(session.provider))
     projects.set(id, entry)
   }
@@ -695,7 +768,15 @@ export function buildAlertsTable(input: DeskTableInput): DeskTable {
 
 export function buildSessionNewsTable(input: DeskTableInput): DeskTable {
   const { loaded, loadedCards, now } = input
-  if (!loaded) return { columns: [{ title: 'TIME', width: 5 }, { title: 'STORY', width: 'flex' }], rows: [], empty: 'NO SECURITY LOADED' }
+  if (!loaded)
+    return {
+      columns: [
+        { title: 'TIME', width: 5 },
+        { title: 'STORY', width: 'flex' },
+      ],
+      rows: [],
+      empty: 'NO SECURITY LOADED',
+    }
   const cards = (loadedCards ?? []).filter((card) => card.compactSummary.trim())
   return {
     columns: [
@@ -713,7 +794,10 @@ export function buildSessionNewsTable(input: DeskTableInput): DeskTable {
       key: `cn:${card.key}`,
       cells: [
         { text: card.timestampMs ? deskStamp(card.timestampMs, now) : '', tone: 'text' },
-        { text: card.label.toUpperCase().slice(0, 9), tone: card.role === 'user' ? 'link' : card.category === 'technical' || card.category === 'diff' ? 'label' : 'up' },
+        {
+          text: card.label.toUpperCase().slice(0, 9),
+          tone: card.role === 'user' ? 'link' : card.category === 'technical' || card.category === 'diff' ? 'label' : 'up',
+        },
         { text: card.compactSummary.replace(/\s+/g, ' ').trim(), tone: card.role === 'user' ? 'text' : 'flat', bold: card.role === 'user' },
       ],
     })),
@@ -742,15 +826,24 @@ export function buildHelpTable(): DeskTable {
 
 export function buildDeskTable(fn: DeskFunctionId, input: DeskTableInput): DeskTable | null {
   switch (fn) {
-    case 'MON': return buildMonitorTable(input)
-    case 'TOP': return buildTopTable(input)
-    case 'DES': return buildDescriptionTable(input)
-    case 'WEI': return buildIndicesTable(input)
-    case 'MOST': return buildMostActiveTable(input)
-    case 'ALRT': return buildAlertsTable(input)
-    case 'CN': return buildSessionNewsTable(input)
-    case 'HELP': return buildHelpTable()
-    case 'GP': return null
+    case 'MON':
+      return buildMonitorTable(input)
+    case 'TOP':
+      return buildTopTable(input)
+    case 'DES':
+      return buildDescriptionTable(input)
+    case 'WEI':
+      return buildIndicesTable(input)
+    case 'MOST':
+      return buildMostActiveTable(input)
+    case 'ALRT':
+      return buildAlertsTable(input)
+    case 'CN':
+      return buildSessionNewsTable(input)
+    case 'HELP':
+      return buildHelpTable()
+    case 'GP':
+      return null
   }
 }
 
@@ -760,12 +853,17 @@ export function buildDeskTable(fn: DeskFunctionId, input: DeskTableInput): DeskT
 export function deskCharWidth(code: number): number {
   if (code < 0x1100) return code < 0x20 ? 0 : 1
   if (
-    (code >= 0x1100 && code <= 0x115f) || (code >= 0x2e80 && code <= 0xa4cf)
-    || (code >= 0xac00 && code <= 0xd7a3) || (code >= 0xf900 && code <= 0xfaff)
-    || (code >= 0xfe30 && code <= 0xfe4f) || (code >= 0xff00 && code <= 0xff60)
-    || (code >= 0xffe0 && code <= 0xffe6) || (code >= 0x1f300 && code <= 0x1faff)
-    || (code >= 0x20000 && code <= 0x3fffd)
-  ) return 2
+    (code >= 0x1100 && code <= 0x115f) ||
+    (code >= 0x2e80 && code <= 0xa4cf) ||
+    (code >= 0xac00 && code <= 0xd7a3) ||
+    (code >= 0xf900 && code <= 0xfaff) ||
+    (code >= 0xfe30 && code <= 0xfe4f) ||
+    (code >= 0xff00 && code <= 0xff60) ||
+    (code >= 0xffe0 && code <= 0xffe6) ||
+    (code >= 0x1f300 && code <= 0x1faff) ||
+    (code >= 0x20000 && code <= 0x3fffd)
+  )
+    return 2
   if (code >= 0xfe00 && code <= 0xfe0f) return 0
   return 1
 }
@@ -811,12 +909,20 @@ export function deskColumnWidths(columns: DeskColumn[], width: number): number[]
 }
 
 /** The ticker tape's text: live sessions first, then the newest prints. */
-export function deskTapeEntries(sessions: Session[], activity: ReadonlyMap<string, DeskActivity>, upticks: ReadonlySet<string>, now: number, limit = 24): Array<{ ticker: string; name: string; status: string; tone: DeskTone; mark: string }> {
-  const ordered = [...sessions].sort((a, b) => {
-    const liveA = activity.has(deskSessionKey(a)) ? 1 : 0
-    const liveB = activity.has(deskSessionKey(b)) ? 1 : 0
-    return liveB - liveA || deskSessionTime(b) - deskSessionTime(a)
-  }).slice(0, limit)
+export function deskTapeEntries(
+  sessions: Session[],
+  activity: ReadonlyMap<string, DeskActivity>,
+  upticks: ReadonlySet<string>,
+  now: number,
+  limit = 24,
+): Array<{ ticker: string; name: string; status: string; tone: DeskTone; mark: string }> {
+  const ordered = [...sessions]
+    .sort((a, b) => {
+      const liveA = activity.has(deskSessionKey(a)) ? 1 : 0
+      const liveB = activity.has(deskSessionKey(b)) ? 1 : 0
+      return liveB - liveA || deskSessionTime(b) - deskSessionTime(a)
+    })
+    .slice(0, limit)
   return ordered.map((session) => {
     const key = deskSessionKey(session)
     const state = activity.get(key)

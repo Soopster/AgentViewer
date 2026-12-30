@@ -31,4 +31,3 @@ export function applySelectionColorsToTree(root: BaseRenderable | null, colors: 
     }
   }
 }
-

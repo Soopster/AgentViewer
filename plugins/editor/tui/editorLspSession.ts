@@ -38,10 +38,7 @@ export type LspSessionExit = { message: string }
 // is the standard spelling; `workspace/projectInitializationComplete` is Roslyn's,
 // sent once the project is loaded — before it, C# is analysed as a loose file and
 // reports style hints but no compiler errors at all.
-const DIAGNOSTIC_REFRESH_METHODS = new Set([
-  'workspace/diagnostic/refresh',
-  'workspace/projectInitializationComplete',
-])
+const DIAGNOSTIC_REFRESH_METHODS = new Set(['workspace/diagnostic/refresh', 'workspace/projectInitializationComplete'])
 
 type PendingRequest = {
   resolve: (value: unknown) => void
@@ -198,15 +195,17 @@ export class EditorLspSession {
         this.pending.delete(id)
         reject(new Error(`${method} timed out`))
       }, timeoutMs)
-      const onAbort = signal ? () => {
-        const entry = this.pending.get(id)
-        if (!entry) return
-        clearTimeout(entry.timer)
-        entry.abortCleanup?.()
-        this.pending.delete(id)
-        this.notify('$/cancelRequest', { id })
-        reject(abortError(method))
-      } : null
+      const onAbort = signal
+        ? () => {
+            const entry = this.pending.get(id)
+            if (!entry) return
+            clearTimeout(entry.timer)
+            entry.abortCleanup?.()
+            this.pending.delete(id)
+            this.notify('$/cancelRequest', { id })
+            reject(abortError(method))
+          }
+        : null
       const abortCleanup = onAbort && signal ? () => signal.removeEventListener('abort', onAbort) : undefined
       if (onAbort && signal) signal.addEventListener('abort', onAbort, { once: true })
       this.pending.set(id, { resolve, reject, timer, abortCleanup })
@@ -244,7 +243,7 @@ export class EditorLspSession {
         // The pipes hold the event loop open on their own, so unref'ing only
         // the child is not enough — verified: the LSP smokes hang without this.
         for (const stream of [child.stdout, child.stderr, child.stdin]) {
-          (stream as unknown as { unref?: () => void }).unref?.()
+          ;(stream as unknown as { unref?: () => void }).unref?.()
         }
         child.stdout.on('data', (chunk: Buffer) => this.handleData(chunk))
         child.stderr.setEncoding('utf8')
@@ -263,15 +262,15 @@ export class EditorLspSession {
   }
 
   applyHandshake(result: unknown): void {
-    const serverCapabilities = result && typeof result === 'object'
-      ? (result as { capabilities?: Record<string, unknown> }).capabilities
-      : undefined
-    const completionProvider = serverCapabilities?.completionProvider && typeof serverCapabilities.completionProvider === 'object'
-      ? serverCapabilities.completionProvider as Record<string, unknown>
-      : undefined
-    const signatureProvider = serverCapabilities?.signatureHelpProvider && typeof serverCapabilities.signatureHelpProvider === 'object'
-      ? serverCapabilities.signatureHelpProvider as Record<string, unknown>
-      : undefined
+    const serverCapabilities = result && typeof result === 'object' ? (result as { capabilities?: Record<string, unknown> }).capabilities : undefined
+    const completionProvider =
+      serverCapabilities?.completionProvider && typeof serverCapabilities.completionProvider === 'object'
+        ? (serverCapabilities.completionProvider as Record<string, unknown>)
+        : undefined
+    const signatureProvider =
+      serverCapabilities?.signatureHelpProvider && typeof serverCapabilities.signatureHelpProvider === 'object'
+        ? (serverCapabilities.signatureHelpProvider as Record<string, unknown>)
+        : undefined
     const renameProvider = serverCapabilities?.renameProvider
     this.capabilities = {
       syncKind: lspSyncKind(serverCapabilities?.textDocumentSync),
@@ -281,8 +280,7 @@ export class EditorLspSession {
       pullDiagnostics: Boolean(serverCapabilities?.diagnosticProvider),
       documentFormatting: Boolean(serverCapabilities?.documentFormattingProvider),
       renameProvider: Boolean(renameProvider),
-      prepareRename: Boolean(renameProvider && typeof renameProvider === 'object'
-        && (renameProvider as Record<string, unknown>).prepareProvider === true),
+      prepareRename: Boolean(renameProvider && typeof renameProvider === 'object' && (renameProvider as Record<string, unknown>).prepareProvider === true),
     }
   }
 
@@ -308,7 +306,9 @@ export class EditorLspSession {
     // timer is the backstop for a server that ignores it.
     try {
       child.stdin.write(shutdownFrame(this.nextId++))
-    } catch { /* the pipe is already gone */ }
+    } catch {
+      /* the pipe is already gone */
+    }
     const timer = setTimeout(() => {
       if (child.exitCode === null && child.signalCode === null) killProcessTree(child, 'SIGKILL')
     }, SHUTDOWN_GRACE_MS)
@@ -333,7 +333,11 @@ export class EditorLspSession {
       if (this.buffer.length < bodyStart + length) return
       const body = this.buffer.subarray(bodyStart, bodyStart + length).toString('utf8')
       this.buffer = this.buffer.subarray(bodyStart + length)
-      try { this.handleMessage(JSON.parse(body) as Record<string, unknown>) } catch { /* ignore malformed server output */ }
+      try {
+        this.handleMessage(JSON.parse(body) as Record<string, unknown>)
+      } catch {
+        /* ignore malformed server output */
+      }
     }
   }
 
@@ -351,15 +355,17 @@ export class EditorLspSession {
         .flatMap((document) => [...document.handlers])
         .map((entry) => entry.onApplyEdit)
         .find(Boolean)
-      void (handler ? handler(params?.edit) : Promise.resolve(false)).then((applied) => {
-        this.send({ jsonrpc: '2.0', id, result: { applied } })
-      }).catch((error: unknown) => {
-        this.send({
-          jsonrpc: '2.0',
-          id,
-          result: { applied: false, failureReason: error instanceof Error ? error.message : 'Unable to apply edit' },
+      void (handler ? handler(params?.edit) : Promise.resolve(false))
+        .then((applied) => {
+          this.send({ jsonrpc: '2.0', id, result: { applied } })
         })
-      })
+        .catch((error: unknown) => {
+          this.send({
+            jsonrpc: '2.0',
+            id,
+            result: { applied: false, failureReason: error instanceof Error ? error.message : 'Unable to apply edit' },
+          })
+        })
       return
     }
     if (id != null && method === 'workspace/configuration') {
@@ -382,9 +388,7 @@ export class EditorLspSession {
       for (const handler of [...this.refreshHandlers]) handler()
       return
     }
-    if (id != null && (method === 'client/registerCapability'
-      || method === 'client/unregisterCapability'
-      || method === 'window/workDoneProgress/create')) {
+    if (id != null && (method === 'client/registerCapability' || method === 'client/unregisterCapability' || method === 'window/workDoneProgress/create')) {
       this.send({ jsonrpc: '2.0', id, result: null })
       return
     }
@@ -417,7 +421,9 @@ export class EditorLspSession {
     const body = JSON.stringify(message)
     try {
       this.child.stdin.write(`Content-Length: ${Buffer.byteLength(body)}\r\n\r\n${body}`)
-    } catch { /* the exit handler reports this */ }
+    } catch {
+      /* the exit handler reports this */
+    }
   }
 
   private handleExit(): void {
@@ -432,8 +438,7 @@ export class EditorLspSession {
 function shutdownFrame(id: number): string {
   const shutdown = JSON.stringify({ jsonrpc: '2.0', id, method: 'shutdown' })
   const exit = JSON.stringify({ jsonrpc: '2.0', method: 'exit' })
-  return `Content-Length: ${Buffer.byteLength(shutdown)}\r\n\r\n${shutdown}`
-    + `Content-Length: ${Buffer.byteLength(exit)}\r\n\r\n${exit}`
+  return `Content-Length: ${Buffer.byteLength(shutdown)}\r\n\r\n${shutdown}` + `Content-Length: ${Buffer.byteLength(exit)}\r\n\r\n${exit}`
 }
 
 type PooledEntry = { session: EditorLspSession; ready: Promise<EditorLspSession> }

@@ -12,7 +12,20 @@ import type { ModelPickerOption, TuiCopilotContextTier } from '../types'
 const nameOnly = (options: readonly { name: string; value?: unknown }[]) => options.map(({ name, value }) => ({ name, value, description: '' }))
 
 /** Model, effort and approvals for the composer's next turn. Mounted while open; what is typed and highlighted is its own. */
-export function ModelPickerOverlay({ picker, themeMode, theme, width, height, accent, contextTier, effort, permissionModes, applyModel, applyEffort, applyPermission }: {
+export function ModelPickerOverlay({
+  picker,
+  themeMode,
+  theme,
+  width,
+  height,
+  accent,
+  contextTier,
+  effort,
+  permissionModes,
+  applyModel,
+  applyEffort,
+  applyPermission,
+}: {
   picker: ModelPickerCell
   themeMode: TuiThemeMode
   theme: TuiThemePalette
@@ -34,14 +47,36 @@ export function ModelPickerOverlay({ picker, themeMode, theme, width, height, ac
   const permissionNames = useMemo(() => nameOnly(permissions), [permissions])
   const permissionLabel = target?.provider === 'codex' ? 'APPROVALS' : 'PERMISSIONS'
   const key = target ? sessionKey(target) : ''
-  const permission = target?.provider === 'claude' ? permissionModes.claude[key] ?? 'default'
-    : target?.provider === 'codex' ? permissionModes.codex[key] ?? 'auto'
-    : target?.provider === 'copilot' ? permissionModes.copilot[key] ?? 'off'
-    : 'native'
+  const permission =
+    target?.provider === 'claude'
+      ? (permissionModes.claude[key] ?? 'default')
+      : target?.provider === 'codex'
+        ? (permissionModes.codex[key] ?? 'auto')
+        : target?.provider === 'copilot'
+          ? (permissionModes.copilot[key] ?? 'off')
+          : 'native'
   const point = (field: 'modelIndex' | 'effortIndex' | 'permissionIndex', to: (current: ModelPickerState) => number) =>
-    picker.set((current) => current[field] === to(current) ? current : { ...current, [field]: to(current) })
-  useEffect(() => point('effortIndex', () => Math.max(0, efforts.findIndex((option) => option.value === effort))), [efforts, effort])
-  useEffect(() => point('permissionIndex', () => Math.max(0, permissions.findIndex((option) => option.value === permission))), [permissions, permission])
+    picker.set((current) => (current[field] === to(current) ? current : { ...current, [field]: to(current) }))
+  useEffect(
+    () =>
+      point('effortIndex', () =>
+        Math.max(
+          0,
+          efforts.findIndex((option) => option.value === effort),
+        ),
+      ),
+    [efforts, effort],
+  )
+  useEffect(
+    () =>
+      point('permissionIndex', () =>
+        Math.max(
+          0,
+          permissions.findIndex((option) => option.value === permission),
+        ),
+      ),
+    [permissions, permission],
+  )
   useEffect(() => point('modelIndex', (current) => Math.min(current.modelIndex, Math.max(filtered.length - 1, 0))), [filtered.length])
   const focusedOption = focus === 'model' ? model : focus === 'effort' ? efforts[effortIndex] : permissions[permissionIndex]
   const focusedLabel = focus === 'model' ? 'MODEL' : focus === 'effort' ? 'EFFORT' : permissionLabel
@@ -76,10 +111,7 @@ export function ModelPickerOverlay({ picker, themeMode, theme, width, height, ac
     >
       <box height={2} paddingX={1} flexDirection="column">
         <text fg={ot.text} wrapMode="none">
-          {fitText(
-            `${String(target?.provider ?? 'session').toUpperCase()} · MODEL · EFFORT · ${permissionLabel}`,
-            headerWidth,
-          )}
+          {fitText(`${String(target?.provider ?? 'session').toUpperCase()} · MODEL · EFFORT · ${permissionLabel}`, headerWidth)}
         </text>
         <text fg={ot.dim} wrapMode="none">
           {fitText(
@@ -96,11 +128,17 @@ export function ModelPickerOverlay({ picker, themeMode, theme, width, height, ac
             {`${focus === 'model' ? '▸' : ' '} MODEL · ${filtered.length}/${models.length}`}
           </text>
           {loading ? (
-            <text fg={ot.dim} wrapMode="none">Loading provider models…</text>
+            <text fg={ot.dim} wrapMode="none">
+              Loading provider models…
+            </text>
           ) : error ? (
-            <text fg={ot.red} wrapMode="word">{error}</text>
+            <text fg={ot.red} wrapMode="word">
+              {error}
+            </text>
           ) : models.length === 0 ? (
-            <text fg={ot.dim} wrapMode="none">No models available</text>
+            <text fg={ot.dim} wrapMode="none">
+              No models available
+            </text>
           ) : (
             <>
               <box height={1} flexDirection="row">
@@ -112,13 +150,15 @@ export function ModelPickerOverlay({ picker, themeMode, theme, width, height, ac
                   placeholder="Search name or model ID..."
                   maxLength={80}
                   onInput={(value) => {
-                    picker.set((current) => current.query === value ? current : { ...current, query: value, modelIndex: 0 })
+                    picker.set((current) => (current.query === value ? current : { ...current, query: value, modelIndex: 0 }))
                   }}
                   onSubmit={() => applyModel()}
                 />
               </box>
               {filtered.length === 0 ? (
-                <text fg={ot.dim} wrapMode="none">No matching models</text>
+                <text fg={ot.dim} wrapMode="none">
+                  No matching models
+                </text>
               ) : (
                 <select
                   {...selectMouse()}

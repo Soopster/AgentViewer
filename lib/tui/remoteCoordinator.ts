@@ -36,17 +36,21 @@ export function remoteCoordinatorRequestScope(target: RemoteCoordinatorTarget): 
 }
 
 function pairedMachine(target: RemoteCoordinatorTarget): WatchedMachine {
-  const machine = listWatchedMachines().find(entry => entry.name === target.machine.name && entry.baseUrl === target.machine.baseUrl)
+  const machine = listWatchedMachines().find((entry) => entry.name === target.machine.name && entry.baseUrl === target.machine.baseUrl)
   if (!machine) throw new Error('This machine pairing changed or was removed; reselect it from the agent list')
   return machine
 }
 
 async function jsonAt<T>(machine: WatchedMachine, route: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`${machine.baseUrl}${route}`, {
-    ...init, redirect: 'error', headers: { 'Content-Type': 'application/json', ...machineHeaders(machine) },
-    signal: AbortSignal.timeout(MACHINE_READ_TIMEOUT_MS), cache: 'no-store',
+    ...init,
+    redirect: 'error',
+    headers: { 'Content-Type': 'application/json', ...machineHeaders(machine) },
+    signal: AbortSignal.timeout(MACHINE_READ_TIMEOUT_MS),
+    cache: 'no-store',
   })
-  if (response.status === 401 || response.status === 403) throw new Error('Remote access denied or credential revoked · re-add the machine with the required scope')
+  if (response.status === 401 || response.status === 403)
+    throw new Error('Remote access denied or credential revoked · re-add the machine with the required scope')
   if (!response.ok) {
     const failure = await response.json().catch(() => null)
     throw new Error(failure?.error || `Remote request failed (HTTP ${response.status})`)
@@ -63,15 +67,22 @@ export async function readRemoteCoordinator(target: RemoteCoordinatorTarget): Pr
     jsonAt<{ features?: string[] }>(machine, '/api/version').catch(() => null),
   ])
   if (snapshot.run?.id !== target.runId) throw new Error('Remote team identity changed; reselect the agent')
-  const agent = snapshot.agents.find(entry => entry.id === target.agentId && entry.sessionId === target.sessionId && entry.provider === target.provider)
+  const agent = snapshot.agents.find((entry) => entry.id === target.agentId && entry.sessionId === target.sessionId && entry.provider === target.provider)
   if (!agent) throw new Error('Remote teammate identity changed; reselect the agent')
-  const lead = snapshot.agents.find(entry => entry.id === snapshot.run.leadAgentId && entry.role === 'lead') ?? null
+  const lead = snapshot.agents.find((entry) => entry.id === snapshot.run.leadAgentId && entry.role === 'lead') ?? null
   const ended = ['completed', 'failed', 'stopped'].includes(snapshot.run.status)
-  const writeReason = machine.scope !== 'full' ? 'Read-only pairing · pair with full scope to send input'
-    : !version?.features?.includes('coordination.identityGuard') ? 'Daemon lacks guarded remote controls · inspection remains available'
-    : !lead || /^(external:|pending:)/.test(lead.sessionId) ? 'External lead · answer through its Coordinator client'
-    : agent.role !== 'teammate' ? 'Lead conversation · select a teammate to send remote actions'
-    : ended ? 'This team has ended · results remain available' : null
+  const writeReason =
+    machine.scope !== 'full'
+      ? 'Read-only pairing · pair with full scope to send input'
+      : !version?.features?.includes('coordination.identityGuard')
+        ? 'Daemon lacks guarded remote controls · inspection remains available'
+        : !lead || /^(external:|pending:)/.test(lead.sessionId)
+          ? 'External lead · answer through its Coordinator client'
+          : agent.role !== 'teammate'
+            ? 'Lead conversation · select a teammate to send remote actions'
+            : ended
+              ? 'This team has ended · results remain available'
+              : null
   let messages: SessionMessage[] = []
   let permissions: PendingPermission[] = []
   let permissionNotice: string | null = !version?.features?.includes('coordination.nativeAnswers') ? 'Daemon lacks native request controls' : null
@@ -79,17 +90,29 @@ export async function readRemoteCoordinator(target: RemoteCoordinatorTarget): Pr
   async function readRequests() {
     if (!permissionNotice && lead && !/^(external:|pending:)/.test(lead.sessionId)) {
       try {
-        const state = await jsonAt<CoordinatorInteractiveState>(machine, `${encodeSessionPath(lead.sessionId, '/coordination')}?provider=${encodeURIComponent(lead.provider)}`)
-        if (state.snapshot?.run.id !== target.runId || !state.snapshot.agents.some(entry => entry.id === target.agentId && entry.sessionId === target.sessionId && entry.provider === target.provider)) throw new Error('Native request team identity changed')
-        permissions = state.permissions.filter(entry => entry.agentId === target.agentId).map(entry => entry.permission)
-      } catch (error) { permissionNotice = error instanceof Error ? error.message : 'Native requests unavailable' }
+        const state = await jsonAt<CoordinatorInteractiveState>(
+          machine,
+          `${encodeSessionPath(lead.sessionId, '/coordination')}?provider=${encodeURIComponent(lead.provider)}`,
+        )
+        if (
+          state.snapshot?.run.id !== target.runId ||
+          !state.snapshot.agents.some((entry) => entry.id === target.agentId && entry.sessionId === target.sessionId && entry.provider === target.provider)
+        )
+          throw new Error('Native request team identity changed')
+        permissions = state.permissions.filter((entry) => entry.agentId === target.agentId).map((entry) => entry.permission)
+      } catch (error) {
+        permissionNotice = error instanceof Error ? error.message : 'Native requests unavailable'
+      }
     } else if (!permissionNotice) permissionNotice = 'Native requests need a connected lead conversation'
   }
   async function readTranscript(nativeAgent: ProtocolAgent) {
-    if (/^(external:|pending:)/.test(nativeAgent.sessionId)) transcriptNotice = 'This participant has no native transcript; its messages and results are shown below'
+    if (/^(external:|pending:)/.test(nativeAgent.sessionId))
+      transcriptNotice = 'This participant has no native transcript; its messages and results are shown below'
     else {
-      const transcript = await jsonAt<{ sessionId: string; provider: AgentProvider; messages: SessionMessage[] }>(machine,
-        `${encodeSessionPath(nativeAgent.sessionId, '/messages')}?provider=${encodeURIComponent(nativeAgent.provider)}&tail=1&limit=100`)
+      const transcript = await jsonAt<{ sessionId: string; provider: AgentProvider; messages: SessionMessage[] }>(
+        machine,
+        `${encodeSessionPath(nativeAgent.sessionId, '/messages')}?provider=${encodeURIComponent(nativeAgent.provider)}&tail=1&limit=100`,
+      )
       if (transcript.sessionId !== nativeAgent.sessionId || transcript.provider !== nativeAgent.provider || !Array.isArray(transcript.messages)) {
         throw new Error('Remote transcript identity did not match the selected teammate')
       }
@@ -117,19 +140,31 @@ export async function sendRemoteCoordinatorRequest(target: RemoteCoordinatorTarg
     if (view.permissionNotice) throw new Error(view.permissionNotice)
     // A lost successful response removes the prompt. Its exact saved request
     // must still reach the daemon's cached result instead of being resent anew.
-    if (!nativeRetry && !view.permissions.some(permission => permission.id === request.permissionId && coordinatorPermissionToken(permission) === request.permissionToken)) throw new Error('Provider request changed or was answered; refresh before sending')
+    if (
+      !nativeRetry &&
+      !view.permissions.some((permission) => permission.id === request.permissionId && coordinatorPermissionToken(permission) === request.permissionToken)
+    )
+      throw new Error('Provider request changed or was answered; refresh before sending')
   }
   if (request.to && request.to !== target.agentId) throw new Error('Remote request must address the selected teammate')
-  if (request.taskId && !view.snapshot.tasks.some(task => task.id === request.taskId && task.ownerAgentId === target.agentId)) throw new Error('Task no longer belongs to the selected teammate')
-  if (request.inReplyTo && !view.snapshot.messages.some(message => message.id === request.inReplyTo && message.fromAgentId === target.agentId && message.toAgentId === view.lead!.id)) throw new Error('Reply target is not a question from this teammate to its lead')
+  if (request.taskId && !view.snapshot.tasks.some((task) => task.id === request.taskId && task.ownerAgentId === target.agentId))
+    throw new Error('Task no longer belongs to the selected teammate')
+  if (
+    request.inReplyTo &&
+    !view.snapshot.messages.some((message) => message.id === request.inReplyTo && message.fromAgentId === target.agentId && message.toAgentId === view.lead!.id)
+  )
+    throw new Error('Reply target is not a question from this teammate to its lead')
   const bound: TuiSessionCoordinationRequest = {
-    ...request, to: target.agentId, expectedRunId: target.runId,
+    ...request,
+    to: target.agentId,
+    expectedRunId: target.runId,
     expectedAgent: { id: target.agentId, sessionId: target.sessionId, provider: target.provider },
   }
   const scope = remoteCoordinatorRequestScope(target)
   reserveCoordinatorRequest(scope, bound)
   const result = await jsonAt<{ snapshot: ProtocolRunSnapshot }>(pairedMachine(target), encodeSessionPath(view.lead!.sessionId, '/coordination'), {
-    method: 'POST', body: JSON.stringify({ provider: view.lead!.provider, ...bound }),
+    method: 'POST',
+    body: JSON.stringify({ provider: view.lead!.provider, ...bound }),
   })
   if (result.snapshot?.run.id !== target.runId) throw new Error('Remote response changed team identity; inspect before retrying this request')
   clearCoordinatorRequest(scope, bound.requestId)

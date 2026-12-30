@@ -54,7 +54,7 @@ const smokeFiles = [
 const checks = [
   ['web-types', ['node_modules/typescript/bin/tsc', '--noEmit']],
   ['opentui-types', ['node_modules/typescript/bin/tsc', '--noEmit', '-p', 'tsconfig.opentui.json']],
-  ...smokeFiles.map(file => [file, [`tui/opentui/${file}`]]),
+  ...smokeFiles.map((file) => [file, [`tui/opentui/${file}`]]),
 ]
 const revision = spawnSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' })
 const dirty = spawnSync('git', ['status', '--porcelain'], { cwd: root, encoding: 'utf8' })
@@ -62,10 +62,19 @@ const results = []
 for (const [name, argv] of checks) {
   const start = performance.now()
   const run = spawnSync('bun', argv, {
-    cwd: root, encoding: 'utf8', timeout: 180_000, maxBuffer: 16 * 1024 * 1024,
+    cwd: root,
+    encoding: 'utf8',
+    timeout: 180_000,
+    maxBuffer: 16 * 1024 * 1024,
     // Always enforce native-node budgets, even in a caller's perf shell.
-    env: { ...process.env, LARGE_DIFF_PERF: '0', STRUCTURED_MARKDOWN_PERF: '0',
-      STRUCTURED_MARKDOWN_KIND: 'paragraph', STRUCTURED_MARKDOWN_ROWS: '', ENGINEERING_SHELL_CHILD_SIZE: '' },
+    env: {
+      ...process.env,
+      LARGE_DIFF_PERF: '0',
+      STRUCTURED_MARKDOWN_PERF: '0',
+      STRUCTURED_MARKDOWN_KIND: 'paragraph',
+      STRUCTURED_MARKDOWN_ROWS: '',
+      ENGINEERING_SHELL_CHILD_SIZE: '',
+    },
   })
   const output = (run.stdout ?? '') + (run.stderr ?? '')
   const metrics = []
@@ -73,10 +82,14 @@ for (const [name, argv] of checks) {
     try {
       const metric = JSON.parse(line)
       if (metric.benchmark?.startsWith('large-transcript-')) metrics.push(metric)
-    } catch { /* Human-readable smoke output is not a metric. */ }
+    } catch {
+      /* Human-readable smoke output is not a metric. */
+    }
   }
-  const timingFailures = frameP95LimitMs === null ? [] : metrics.filter(metric =>
-    !metric.frames?.count || !Number.isFinite(metric.frames.p95) || metric.frames.p95 > frameP95LimitMs)
+  const timingFailures =
+    frameP95LimitMs === null
+      ? []
+      : metrics.filter((metric) => !metric.frames?.count || !Number.isFinite(metric.frames.p95) || metric.frames.p95 > frameP95LimitMs)
   const passed = run.status === 0 && !timingFailures.length
   const result = { name, passed, exitCode: run.status, durationMs: Math.round(performance.now() - start), metrics }
   if (run.error) result.error = run.error.message
@@ -90,16 +103,21 @@ for (const [name, argv] of checks) {
   }
 }
 const expectedMetrics = ['large-transcript-diff', 'large-transcript-markdown']
-const sampled = results.flatMap(result => result.metrics).map(metric => metric.benchmark)
-const missingMetrics = expectedMetrics.filter(name => !sampled.includes(name))
-const passed = results.every(result => result.passed) && !missingMetrics.length
+const sampled = results.flatMap((result) => result.metrics).map((metric) => metric.benchmark)
+const missingMetrics = expectedMetrics.filter((name) => !sampled.includes(name))
+const passed = results.every((result) => result.passed) && !missingMetrics.length
 const report = {
-  schemaVersion: 1, revision: revision.stdout?.trim(), dirty: Boolean(dirty.stdout?.trim()),
-  bunVersion: bun.stdout.trim(), frameP95LimitMs,
+  schemaVersion: 1,
+  revision: revision.stdout?.trim(),
+  dirty: Boolean(dirty.stdout?.trim()),
+  bunVersion: bun.stdout.trim(),
+  frameP95LimitMs,
   timingScope: 'renderer loop, including initial mount and viewport changes; physical terminal paint is not measured',
-  passed, missingMetrics, results,
+  passed,
+  missingMetrics,
+  results,
 }
 if (args.length) writeFileSync(path.resolve(args[1]), JSON.stringify(report, null, 2) + '\n')
-console.log(`${passed ? 'PASS' : 'FAIL'} OpenTUI architecture: ${results.filter(result => result.passed).length}/${results.length} checks`)
+console.log(`${passed ? 'PASS' : 'FAIL'} OpenTUI architecture: ${results.filter((result) => result.passed).length}/${results.length} checks`)
 if (missingMetrics.length) console.error(`Missing renderer metrics: ${missingMetrics.join(', ')}`)
 process.exitCode = passed ? 0 : 1

@@ -13,21 +13,37 @@ export class LiveHighlight {
   ) {}
 
   /** Null for a language Highlights has no lexer for, and where WebAssembly is unavailable. */
-  static async open(options: { content: string; starts: readonly number[]; language: string; theme: Theme; range: readonly [number, number]; onLater: (first: number, last: number) => void }): Promise<LiveHighlight | null> {
+  static async open(options: {
+    content: string
+    starts: readonly number[]
+    language: string
+    theme: Theme
+    range: readonly [number, number]
+    onLater: (first: number, last: number) => void
+  }): Promise<LiveHighlight | null> {
     try {
       const { LiveTokenizer, isSupportedLanguage } = await import('@pierre/highlights')
       const lang = highlightsLexer(options.language, isSupportedLanguage)
       if (!lang) return null
       const tokenizer = new LiveTokenizer({
-        lang, theme: options.theme, code: options.content, renderRange: options.range,
-        onDeferTokenize: lines => {
-          let first = Infinity, last = -1
-          for (const line of lines.keys()) { first = Math.min(first, line); last = Math.max(last, line) }
+        lang,
+        theme: options.theme,
+        code: options.content,
+        renderRange: options.range,
+        onDeferTokenize: (lines) => {
+          let first = Infinity,
+            last = -1
+          for (const line of lines.keys()) {
+            first = Math.min(first, line)
+            last = Math.max(last, line)
+          }
           if (last >= 0) options.onLater(first, last)
         },
       })
       return new LiveHighlight(tokenizer, options.content, options.starts)
-    } catch { return null }
+    } catch {
+      return null
+    }
   }
 
   /**
@@ -38,13 +54,18 @@ export class LiveHighlight {
     try {
       const edit = editorSyntaxEdit(this.content, content, this.starts)
       if (edit) {
-        this.tokenizer.applyEdits([{
-          range: {
-            start: { line: edit.startPosition.row, character: edit.startPosition.column },
-            end: { line: edit.oldEndPosition.row, character: edit.oldEndPosition.column },
-          },
-          newText: content.slice(edit.startIndex, edit.newEndIndex),
-        }], { renderRange: [Math.min(first, starts.length), Math.min(end, starts.length)] })
+        this.tokenizer.applyEdits(
+          [
+            {
+              range: {
+                start: { line: edit.startPosition.row, character: edit.startPosition.column },
+                end: { line: edit.oldEndPosition.row, character: edit.oldEndPosition.column },
+              },
+              newText: content.slice(edit.startIndex, edit.newEndIndex),
+            },
+          ],
+          { renderRange: [Math.min(first, starts.length), Math.min(end, starts.length)] },
+        )
         this.content = content
         this.starts = starts
       }
@@ -52,11 +73,16 @@ export class LiveHighlight {
       const lines: EditorToken[][] = []
       for (let line = first; line < end; line++) lines.push(this.tokenizer.getLineTokens(line).tokens)
       return lines
-    } catch { return null }
+    } catch {
+      return null
+    }
   }
 
-  dispose() { this.tokenizer.dispose() }
+  dispose() {
+    this.tokenizer.dispose()
+  }
 }
 
-export const sameTokens = (before: readonly EditorToken[], after: readonly EditorToken[]) => before.length === after.length
-  && before.every((token, at) => token.content === after[at]!.content && token.color === after[at]!.color && token.fontStyle === after[at]!.fontStyle)
+export const sameTokens = (before: readonly EditorToken[], after: readonly EditorToken[]) =>
+  before.length === after.length &&
+  before.every((token, at) => token.content === after[at]!.content && token.color === after[at]!.color && token.fontStyle === after[at]!.fontStyle)

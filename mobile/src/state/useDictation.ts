@@ -28,12 +28,19 @@ export function useDictation(client: Client, onText: (text: string) => void, onD
     onComputer.current = transcribeOn === 'computer'
     setState('listening')
     if (!onComputer.current) {
-      phone.startDictation(dictationLanguage, text => { if (mine === run.current) latest.current.onText(text) }, problem => finish(mine, problem || null))
+      phone.startDictation(
+        dictationLanguage,
+        (text) => {
+          if (mine === run.current) latest.current.onText(text)
+        },
+        (problem) => finish(mine, problem || null),
+      )
       return
     }
     const services = phone
-    services.requestMicrophonePermission()
-      .then(async permission => {
+    services
+      .requestMicrophonePermission()
+      .then(async (permission) => {
         if (permission !== 'granted') throw new Error('Brumby is not allowed to use the microphone. Turn it on for Brumby in Settings.')
         if (mine !== run.current) return
         await services.startRecording()
@@ -44,19 +51,31 @@ export function useDictation(client: Client, onText: (text: string) => void, onD
 
   const stop = useCallback(() => {
     if (!phone) return
-    if (!onComputer.current) { phone.stopDictation(); return }
+    if (!onComputer.current) {
+      phone.stopDictation()
+      return
+    }
     const mine = run.current
     setState('transcribing')
-    phone.finishRecording()
-      .then(audio => client.json<{ text: string }>('/api/voice/transcribe', { method: 'POST', body: audio, timeoutMs: 200_000 }))
-      .then(({ text }) => { if (mine === run.current) { latest.current.onText(text); finish(mine) } })
+    phone
+      .finishRecording()
+      .then((audio) => client.json<{ text: string }>('/api/voice/transcribe', { method: 'POST', body: audio, timeoutMs: 200_000 }))
+      .then(({ text }) => {
+        if (mine === run.current) {
+          latest.current.onText(text)
+          finish(mine)
+        }
+      })
       .catch((reason: unknown) => finish(mine, reason))
   }, [client, finish])
 
-  useEffect(() => () => {
-    run.current += 1
-    phone?.stopDictation()
-    phone?.cancelRecording()
-  }, [])
+  useEffect(
+    () => () => {
+      run.current += 1
+      phone?.stopDictation()
+      phone?.cancelRecording()
+    },
+    [],
+  )
   return { state, start, stop }
 }

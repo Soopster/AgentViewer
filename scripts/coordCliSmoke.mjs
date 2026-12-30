@@ -11,25 +11,48 @@ import path from 'node:path'
 
 const home = await mkdtemp(path.join(os.tmpdir(), 'coord-cli-'))
 process.env.BRUMBY_COORD_HOME = path.join(home, 'state')
-for (const key of ['BRUMBY_ATTACH', 'BRUMBY_COORD_IDENTITY_FILE', 'BRUMBY_COORD_RUN_ID', 'BRUMBY_COORD_AGENT_ID', 'BRUMBY_COORD_TOKEN', 'BRUMBY_CALLER_PROVIDER', 'CLAUDECODE', 'CODEX_THREAD_ID']) delete process.env[key]
+for (const key of [
+  'BRUMBY_ATTACH',
+  'BRUMBY_COORD_IDENTITY_FILE',
+  'BRUMBY_COORD_RUN_ID',
+  'BRUMBY_COORD_AGENT_ID',
+  'BRUMBY_COORD_TOKEN',
+  'BRUMBY_CALLER_PROVIDER',
+  'CLAUDECODE',
+  'CODEX_THREAD_ID',
+])
+  delete process.env[key]
 const { runCoordCli, COORD_CLI_VERBS, parseCoordCliArgs } = await import('../bin/brumby-coord-cli.mjs')
 
 const seen = []
 let waitsUntilChange = 0
 const server = createServer((req, res) => {
   let raw = ''
-  req.on('data', (chunk) => { raw += chunk })
+  req.on('data', (chunk) => {
+    raw += chunk
+  })
   req.on('end', () => {
     const body = JSON.parse(raw)
     seen.push(body)
-    const reply = (status, value) => { res.writeHead(status, { 'content-type': 'application/json' }); res.end(JSON.stringify(value)) }
-    if (body.action === 'create_run' || body.action === 'join_run') return reply(200, { participant: { runId: 'run-1', agentId: body.action === 'join_run' ? 'agent-2' : 'agent-1', token: 'SECRET-TOKEN', name: body.name } })
+    const reply = (status, value) => {
+      res.writeHead(status, { 'content-type': 'application/json' })
+      res.end(JSON.stringify(value))
+    }
+    if (body.action === 'create_run' || body.action === 'join_run')
+      return reply(200, {
+        participant: { runId: 'run-1', agentId: body.action === 'join_run' ? 'agent-2' : 'agent-1', token: 'SECRET-TOKEN', name: body.name },
+      })
     if (body.action === 'list_runs') return reply(200, { runs: [] })
     if (body.token !== 'SECRET-TOKEN') return reply(401, { error: 'bad identity' })
     if (body.action === 'status') return reply(200, { cursor: 'c0', actionable: {} })
     if (body.action === 'wait') {
       waitsUntilChange -= 1
-      return reply(200, waitsUntilChange <= 0 && body.timeoutMs > 0 ? { changed: true, timedOut: false, cursor: 'c9' } : { changed: false, timedOut: true, cursor: `c${seen.length}` })
+      return reply(
+        200,
+        waitsUntilChange <= 0 && body.timeoutMs > 0
+          ? { changed: true, timedOut: false, cursor: 'c9' }
+          : { changed: false, timedOut: true, cursor: `c${seen.length}` },
+      )
     }
     if (body.action === 'finding') return reply(400, { error: 'detail too long' })
     reply(200, { ok: true, action: body.action })
@@ -40,12 +63,24 @@ const attach = String(server.address().port)
 const cwd = path.join(home, 'repo')
 const cli = (...argv) => runCoordCli([...argv, '--attach', attach], { cwd })
 const last = () => seen.at(-1)
-const usage = async (argv, pattern) => assert.rejects(() => cli(...argv), (error) => error.constructor.name === 'UsageError' && pattern.test(error.message), `expected a usage error for: ${argv.join(' ')}`)
+const usage = async (argv, pattern) =>
+  assert.rejects(
+    () => cli(...argv),
+    (error) => error.constructor.name === 'UsageError' && pattern.test(error.message),
+    `expected a usage error for: ${argv.join(' ')}`,
+  )
 
 try {
   const launcher = readFileSync(new URL('../bin/brumby.mjs', import.meta.url), 'utf8')
-  assert.deepEqual(JSON.parse(launcher.match(/const COORD_CLI_VERBS = (\[[^\]]+\])/)[1].replace(/'/g, '"')), COORD_CLI_VERBS, 'the launcher routes a different verb list than the CLI implements')
-  assert.deepEqual(parseCoordCliArgs(['a', '--wait-ms', '5', '--peek', 'b', '--x=1'], new Set(['peek'])), { positionals: ['a', 'b'], flags: { wait_ms: '5', peek: true, x: '1' } })
+  assert.deepEqual(
+    JSON.parse(launcher.match(/const COORD_CLI_VERBS = (\[[^\]]+\])/)[1].replace(/'/g, '"')),
+    COORD_CLI_VERBS,
+    'the launcher routes a different verb list than the CLI implements',
+  )
+  assert.deepEqual(parseCoordCliArgs(['a', '--wait-ms', '5', '--peek', 'b', '--x=1'], new Set(['peek'])), {
+    positionals: ['a', 'b'],
+    flags: { wait_ms: '5', peek: true, x: '1' },
+  })
 
   await assert.rejects(() => cli('status'), /not bound to a Coordinator run/)
 
@@ -67,14 +102,14 @@ try {
   const helperDir = path.join(home, 'helper')
   await runCoordCli(['join', 'run-1', '--name', 'helper', '--cwd', cwd, '--attach', attach], { cwd: helperDir })
   delete process.env.BRUMBY_CALLER_PROVIDER
-  assert.deepEqual([last().action, last().provider, last().cwd], ['join_run', 'claude', cwd], 'the calling agent\'s provider was not inferred')
-  assert.equal((await runCoordCli(['whoami'], { cwd })).json.agentId, 'agent-1', 'a join naming the lead\'s checkout took the lead\'s directory binding')
+  assert.deepEqual([last().action, last().provider, last().cwd], ['join_run', 'claude', cwd], "the calling agent's provider was not inferred")
+  assert.equal((await runCoordCli(['whoami'], { cwd })).json.agentId, 'agent-1', "a join naming the lead's checkout took the lead's directory binding")
   assert.equal((await runCoordCli(['whoami'], { cwd: helperDir })).json.agentId, 'agent-2', 'the joiner is not bound where it ran')
   // Joined from the lead's own directory: the lead keeps it, the joiner is told how to address itself.
   const shared = await runCoordCli(['join', 'run-1', '--name', 'sharer', '--attach', attach], { cwd })
   assert.equal(shared.json.directoryBinding, 'kept')
   assert.match(shared.json.hint, /--identity/)
-  assert.equal((await runCoordCli(['whoami'], { cwd })).json.agentId, 'agent-1', 'a teammate joining in the lead\'s directory took its binding')
+  assert.equal((await runCoordCli(['whoami'], { cwd })).json.agentId, 'agent-1', "a teammate joining in the lead's directory took its binding")
 
   await cli('status')
   assert.deepEqual([last().action, last().runId, last().agentId, last().token], ['status', 'run-1', 'agent-1', 'SECRET-TOKEN'])
@@ -103,7 +138,7 @@ try {
   const waits = seen.slice(before).filter((body) => body.action === 'wait')
   assert.equal(waited.json.changed, true)
   assert.equal(waited.exitCode, undefined)
-  assert.equal(waits.length, 3, 'the wait did not loop past the server\'s slice')
+  assert.equal(waits.length, 3, "the wait did not loop past the server's slice")
   assert.deepEqual([waits[0].agent, waits[0].until, waits[0].cursor], ['nova', ['idle', 'blocked'], 'c0'])
   assert.notEqual(waits[1].cursor, waits[0].cursor, 'a later slice did not advance its cursor')
   waitsUntilChange = Infinity

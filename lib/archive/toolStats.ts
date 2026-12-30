@@ -19,8 +19,12 @@ export function toolCategory(name: string): ToolCategory {
   return 'Other'
 }
 
-const textOf = (content: unknown): string => typeof content === 'string' ? content
-  : Array.isArray(content) ? content.map((part) => typeof (part as { text?: unknown })?.text === 'string' ? (part as { text: string }).text : '').join('\n') : ''
+const textOf = (content: unknown): string =>
+  typeof content === 'string'
+    ? content
+    : Array.isArray(content)
+      ? content.map((part) => (typeof (part as { text?: unknown })?.text === 'string' ? (part as { text: string }).text : '')).join('\n')
+      : ''
 
 type Call = { name: string; input: string; uuid: string; at: number; message: number; result: string | null; isError: boolean; endAt: number }
 
@@ -33,7 +37,16 @@ export function toolFacts(messages: SessionMessage[]): { tools: Record<string, A
     const at = message.timestamp ? Date.parse(message.timestamp) || 0 : 0
     for (const block of content as unknown as Record<string, unknown>[]) {
       if (block?.type === 'tool_use' && typeof block.name === 'string') {
-        const call: Call = { name: block.name, input: JSON.stringify(block.input ?? {}), uuid: message.uuid, at, message: index, result: null, isError: false, endAt: at }
+        const call: Call = {
+          name: block.name,
+          input: JSON.stringify(block.input ?? {}),
+          uuid: message.uuid,
+          at,
+          message: index,
+          result: null,
+          isError: false,
+          endAt: at,
+        }
         calls.push(call)
         if (typeof block.id === 'string') byId.set(block.id, call)
       } else if (block?.type === 'tool_result') {

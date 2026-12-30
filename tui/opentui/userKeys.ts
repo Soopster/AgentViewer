@@ -36,11 +36,13 @@ export function userKeysPath(env: Record<string, string | undefined> = process.e
 
 function parseLenient(raw: string): unknown {
   // Comments and trailing commas are what people write in a config file.
-  return JSON.parse(raw
-    .replace(/^﻿/, '')
-    .replace(/(^|[^:])\/\/[^\n\r]*/g, '$1')
-    .replace(/\/\*[\s\S]*?\*\//g, '')
-    .replace(/,\s*([}\]])/g, '$1')) as unknown
+  return JSON.parse(
+    raw
+      .replace(/^﻿/, '')
+      .replace(/(^|[^:])\/\/[^\n\r]*/g, '$1')
+      .replace(/\/\*[\s\S]*?\*\//g, '')
+      .replace(/,\s*([}\]])/g, '$1'),
+  ) as unknown
 }
 
 const isChordKey = (key: unknown): key is string => typeof key === 'string' && [...key].length === 1 && !RESERVED_KEYS.has(key)
@@ -49,7 +51,9 @@ export function parseUserKeyConfig(raw: string | null): UserKeyConfig {
   const config: UserKeyConfig = { chords: {}, commands: [], problems: [] }
   if (raw === null) return config
   let parsed: unknown
-  try { parsed = parseLenient(raw) } catch (error) {
+  try {
+    parsed = parseLenient(raw)
+  } catch (error) {
     config.problems.push(`keys.json is not valid JSON (${error instanceof Error ? error.message : 'parse error'}); using the defaults`)
     return config
   }
@@ -70,7 +74,8 @@ export function parseUserKeyConfig(raw: string | null): UserKeyConfig {
       const { key, name, run } = (entry ?? {}) as Record<string, unknown>
       if (!isChordKey(key)) config.problems.push(`commands: "${String(key)}" is not a bindable single key`)
       else if (typeof name !== 'string' || !name.trim()) config.problems.push(`commands: "${key}" needs a name`)
-      else if (!Array.isArray(run) || run.length === 0 || !run.every((part) => typeof part === 'string' && part)) config.problems.push(`commands: "${name}" needs run as a non-empty array of strings`)
+      else if (!Array.isArray(run) || run.length === 0 || !run.every((part) => typeof part === 'string' && part))
+        config.problems.push(`commands: "${name}" needs run as a non-empty array of strings`)
       else config.commands.push({ key: key.toLowerCase(), name: name.trim(), run: run as string[] })
     }
   }
@@ -78,7 +83,9 @@ export function parseUserKeyConfig(raw: string | null): UserKeyConfig {
 }
 
 export function readUserKeyConfig(file = userKeysPath()): UserKeyConfig {
-  try { return parseUserKeyConfig(readFileSync(file, 'utf8')) } catch (error) {
+  try {
+    return parseUserKeyConfig(readFileSync(file, 'utf8'))
+  } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return parseUserKeyConfig(null)
     return { chords: {}, commands: [], problems: [`keys.json could not be read (${error instanceof Error ? error.message : 'error'})`] }
   }
@@ -101,15 +108,25 @@ export function resolveChords(config: UserKeyConfig, knownCommands: ReadonlyMap<
     claimed.add(key)
   }
   for (const [key, command] of Object.entries(config.chords)) {
-    if (command === null) { bindings.delete(key); claimed.add(key); continue }
+    if (command === null) {
+      bindings.delete(key)
+      claimed.add(key)
+      continue
+    }
     const label = knownCommands.get(command)
-    if (label === undefined) { problems.push(`chords: "${key}" names an unknown command "${command}"`); continue }
+    if (label === undefined) {
+      problems.push(`chords: "${key}" names an unknown command "${command}"`)
+      continue
+    }
     displace(key, `"${label}"`)
     bindings.set(key, { command, label, short: label.toLowerCase().slice(0, 8) })
   }
   for (const entry of config.commands) {
     if (claimed.has(entry.key) && !bindings.has(entry.key) && commands.has(entry.key)) continue
-    if (commands.has(entry.key)) { problems.push(`commands: "${entry.key}" is bound twice; the first stays`); continue }
+    if (commands.has(entry.key)) {
+      problems.push(`commands: "${entry.key}" is bound twice; the first stays`)
+      continue
+    }
     displace(entry.key, `"${entry.name}"`)
     commands.set(entry.key, entry)
     bindings.set(entry.key, { command: `${USER_COMMAND_PREFIX}${entry.key}`, label: `Run ${entry.name}`, short: entry.name.slice(0, 8) })
@@ -120,11 +137,13 @@ export function resolveChords(config: UserKeyConfig, knownCommands: ReadonlyMap<
 let active: ResolvedChords | null = null
 
 /** Installed once at boot, before the first render. Tests install their own. */
-export function installUserKeys(resolved: ResolvedChords | null): void { active = resolved }
+export function installUserKeys(resolved: ResolvedChords | null): void {
+  active = resolved
+}
 export const activeChordBindings = (): ReadonlyMap<string, ChordBinding> | null => active?.bindings ?? null
 export const userKeyProblems = (): readonly string[] => active?.problems ?? []
 export const userCommandForChordId = (id: string): UserCommand | null =>
-  id.startsWith(USER_COMMAND_PREFIX) ? active?.commands.get(id.slice(USER_COMMAND_PREFIX.length)) ?? null : null
+  id.startsWith(USER_COMMAND_PREFIX) ? (active?.commands.get(id.slice(USER_COMMAND_PREFIX.length)) ?? null) : null
 
 /** One command line from argv for the shell that will read it (POSIX unless told otherwise). */
 export function shellQuoteArgv(argv: readonly string[], dialect: ShellDialect = 'posix'): string {

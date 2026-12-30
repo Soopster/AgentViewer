@@ -13,31 +13,52 @@ import type { TuiTranscriptCard } from '../format'
 import type { ViewIconSet, ViewScrollbarStyle } from '../viewSpec'
 import { NERD_FONT_ICONS } from './icons'
 
-const card = (key: string, extra: Partial<TuiTranscriptCard> & { tone?: string } = {}) => ({
-  key, role: 'assistant', category: 'technical',
-  lines: [{ text: 'x', tone: extra.tone ?? 'muted' }],
-  ...extra,
-}) as unknown as TuiTranscriptCard
+const card = (key: string, extra: Partial<TuiTranscriptCard> & { tone?: string } = {}) =>
+  ({
+    key,
+    role: 'assistant',
+    category: 'technical',
+    lines: [{ text: 'x', tone: extra.tone ?? 'muted' }],
+    ...extra,
+  }) as unknown as TuiTranscriptCard
 
 // Pure mapping: markers by height on the transcript's scale.
 const small = [
   card('p', { role: 'user' as never }),
-  card('a'), card('b', { tone: 'result_error' }), card('c'),
+  card('a'),
+  card('b', { tone: 'result_error' }),
+  card('c'),
   card('d', { fileEdits: [{ path: 'f.ts', added: 1, removed: 0 }] as never }),
   card('e', { role: 'user' as never, tone: 'result_error' }),
 ]
 const trackOf = (heights: number[], top = 0, viewport = 5): TranscriptTrack => ({ lead: 0, cards: new RowHeightIndex(heights), trail: 0, top, viewport })
 const uneven = trackOf([1, 1, 12, 1, 1, 4])
-assert.deepEqual([...scrollMarkerRows(small, uneven, 20)], [[0, 'prompt'], [8, 'error'], [15, 'edit'], [18, 'error']])
-assert.deepEqual([...scrollMarkerRows(small, uneven, 2)], [[0, 'error'], [1, 'error']], 'the most urgent kind wins a shared row')
+assert.deepEqual(
+  [...scrollMarkerRows(small, uneven, 20)],
+  [
+    [0, 'prompt'],
+    [8, 'error'],
+    [15, 'edit'],
+    [18, 'error'],
+  ],
+)
+assert.deepEqual(
+  [...scrollMarkerRows(small, uneven, 2)],
+  [
+    [0, 'error'],
+    [1, 'error'],
+  ],
+  'the most urgent kind wins a shared row',
+)
 assert.equal(scrollMarkerTargets(small, uneven, 2).get(0)?.key, 'b', 'a collision clicks through to the displayed card')
 assert.equal(scrollMarkerRows(small, null, 10).size, 0)
 // Compare dense projection against a full scan, including priority ties,
 // changing heights, partial tracks and space above/below the card list.
 const dense = Array.from({ length: 5000 }, (_, i) => ({
-  ...small[i % small.length]!, key: String(i),
+  ...small[i % small.length]!,
+  key: String(i),
 }))
-const denseHeights = new RowHeightIndex(4821, i => i % 79 === 0 ? 500 : i % 9 + 1)
+const denseHeights = new RowHeightIndex(4821, (i) => (i % 79 === 0 ? 500 : (i % 9) + 1))
 for (const rows of [2, 13, 40, 90, 200]) {
   denseHeights.update(rows, 1000)
   const track = { cards: denseHeights, lead: 23, trail: 19, top: 0, viewport: rows }
@@ -46,7 +67,7 @@ for (const rows of [2, 13, 40, 90, 200]) {
     const item = dense[i]!
     const kind = item.lines[0]?.tone === 'result_error' ? 'error' : item.fileEdits?.length ? 'edit' : item.role === 'user' ? 'prompt' : null
     if (!kind) continue
-    const row = Math.floor((23 + denseHeights.offset(i) + denseHeights.height(i) / 2) / (denseHeights.total + 42) * rows)
+    const row = Math.floor(((23 + denseHeights.offset(i) + denseHeights.height(i) / 2) / (denseHeights.total + 42)) * rows)
     const previous = expected.get(row)?.kind
     if (!previous || (previous !== 'error' && (kind === 'error' || (kind === 'edit' && previous === 'prompt')))) {
       expected.set(row, { kind, key: item.key })
@@ -93,15 +114,45 @@ const Harness = () => {
   setAppearance = setScrollbarAppearance
   return (
     <box width={14} height={20} paddingX={1}>
-      <scrollbox ref={scrollRef} style={{ height: 20 }} scrollY scrollbarOptions={{ trackOptions: { foregroundColor: DARK_THEME.surface2, backgroundColor: DARK_THEME.surface2 } }}>
-        {cards.slice(start, start + 20).map((c) => <box key={c.key} id={`card:${c.key}`} height={2}><text>{c.key}</text></box>)}
+      <scrollbox
+        ref={scrollRef}
+        style={{ height: 20 }}
+        scrollY
+        scrollbarOptions={{ trackOptions: { foregroundColor: DARK_THEME.surface2, backgroundColor: DARK_THEME.surface2 } }}
+      >
+        {cards.slice(start, start + 20).map((c) => (
+          <box key={c.key} id={`card:${c.key}`} height={2}>
+            <text>{c.key}</text>
+          </box>
+        ))}
       </scrollbox>
-      <TranscriptScrollbar scrollRef={scrollRef} heightsRef={heightsRef} cards={cards} rows={20} theme={DARK_THEME} focused markers {...appearance} onJump={(key) => { jumps.push(key) }} onSeek={(index, offset) => { seeks.push([index, offset]) }} />
+      <TranscriptScrollbar
+        scrollRef={scrollRef}
+        heightsRef={heightsRef}
+        cards={cards}
+        rows={20}
+        theme={DARK_THEME}
+        focused
+        markers
+        {...appearance}
+        onJump={(key) => {
+          jumps.push(key)
+        }}
+        onSeek={(index, offset) => {
+          seeks.push([index, offset])
+        }}
+      />
     </box>
   )
 }
 const setup = await testRender(<Harness />, { width: 14, height: 20 })
-const settle = async () => { for (let i = 0; i < 6; i++) await act(async () => { await setup.flush(); await new Promise((resolve) => setTimeout(resolve, 20)) }) }
+const settle = async () => {
+  for (let i = 0; i < 6; i++)
+    await act(async () => {
+      await setup.flush()
+      await new Promise((resolve) => setTimeout(resolve, 20))
+    })
+}
 const thumb = () => {
   const node = setup.renderer.root.findDescendantById('transcript-scrollbar-thumb')
   assert.ok(node, 'the thumb is drawn')
@@ -109,13 +160,19 @@ const thumb = () => {
 }
 await settle()
 // Card 30 at the top of a window starting at card 20: 60 of 180 scrollable rows.
-await act(async () => { scrollRef.current!.scrollTo(20) })
+await act(async () => {
+  scrollRef.current!.scrollTo(20)
+})
 await settle()
 const before = thumb()
 assert.deepEqual(before, { top: 6, size: 2 }, 'the thumb is the viewport on all 100 cards, not on the 20 mounted')
 // The window slides to start at card 25 and the view is held on card 30, as the reader's fixup does.
-await act(async () => { setWindow(25) })
-await act(async () => { scrollRef.current!.scrollTo(10) })
+await act(async () => {
+  setWindow(25)
+})
+await act(async () => {
+  scrollRef.current!.scrollTo(10)
+})
 await settle()
 assert.deepEqual(thumb(), before, 'a window slide under an unchanged view does not move the thumb')
 
@@ -139,33 +196,64 @@ await redistribute(true)
 assert.equal(setup.captureCharFrame().split('\n')[17]?.[markerColumn], '▪')
 await redistribute(false)
 
-for (const [style, glyphs] of [['thin', '││'], ['pill', '╻╹'], ['dotted', '••']] as const) {
+for (const [style, glyphs] of [
+  ['thin', '││'],
+  ['pill', '╻╹'],
+  ['dotted', '••'],
+] as const) {
   for (const widthMethod of ['unicode', 'wcwidth'] as const) {
     assert.equal(measureEditText(glyphs, { widthMethod }), 2, `${style} glyphs fit the one-column track`)
   }
-  await act(async () => { setAppearance({ style, iconSet: 'nerd-font' }) })
+  await act(async () => {
+    setAppearance({ style, iconSet: 'nerd-font' })
+  })
   await settle()
   const lines = setup.captureCharFrame().split('\n')
   assert.deepEqual(thumb(), before, `${style} preserves thumb geometry`)
-  assert.equal(lines.slice(before.top, before.top + before.size).map(line => line[12]).join(''), glyphs)
+  assert.equal(
+    lines
+      .slice(before.top, before.top + before.size)
+      .map((line) => line[12])
+      .join(''),
+    glyphs,
+  )
   assert.equal(lines[18]?.[markerColumn], NERD_FONT_ICONS.error, 'the icon set applies in the marker column')
 }
 
 // The marker column is one text; a press on a marked row jumps to that row's card, and on a blank one does nothing.
 {
   const column = setup.renderer.root.findDescendantById('scroll-markers')!
-  await act(async () => { await setup.mockMouse.click(column.x, column.y + setup.captureCharFrame().split('\n').findIndex(line => (line[markerColumn] ?? ' ') !== ' ')) })
+  await act(async () => {
+    await setup.mockMouse.click(
+      column.x,
+      column.y +
+        setup
+          .captureCharFrame()
+          .split('\n')
+          .findIndex((line) => (line[markerColumn] ?? ' ') !== ' '),
+    )
+  })
   assert.equal(jumps.length, 1, 'a press on a marker did not jump')
-  const blank = setup.captureCharFrame().split('\n').slice(0, 20).findIndex(line => line[markerColumn] === ' ')
+  const blank = setup
+    .captureCharFrame()
+    .split('\n')
+    .slice(0, 20)
+    .findIndex((line) => line[markerColumn] === ' ')
   assert.ok(blank >= 0, 'the fixture marks every row')
-  await act(async () => { await setup.mockMouse.click(column.x, column.y + blank) })
+  await act(async () => {
+    await setup.mockMouse.click(column.x, column.y + blank)
+  })
   assert.equal(jumps.length, 1, 'a press beside the markers jumped')
 }
 
 // Pressing the track's last row seeks to the end; a press on the thumb keeps its grab point.
 const bar = setup.renderer.root.findDescendantById('transcript-scrollbar')!
-await act(async () => { await setup.mockMouse.click(bar.x, bar.y + 19) })
+await act(async () => {
+  await setup.mockMouse.click(bar.x, bar.y + 19)
+})
 assert.deepEqual(seeks.at(-1), [TOTAL - 10, 0], 'the bottom of the track is the last viewport')
-await act(async () => { setup.renderer.destroy() })
+await act(async () => {
+  setup.renderer.destroy()
+})
 console.log('Transcript scrollbar smoke passed (whole-transcript thumb, stable across slides, markers beside the track)')
 process.exit(0)

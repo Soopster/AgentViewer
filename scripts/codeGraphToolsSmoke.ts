@@ -11,8 +11,12 @@ const indexDir = path.join(scratch, 'index')
 process.env.BRUMBY_CODE_GRAPH_DIR = indexDir
 const makeRepo = (name: string, files: Record<string, string>) => {
   const dir = path.join(scratch, name)
-  for (const [file, text] of Object.entries(files)) { mkdirSync(path.dirname(path.join(dir, file)), { recursive: true }); writeFileSync(path.join(dir, file), text) }
-  execFileSync('git', ['init', '-q'], { cwd: dir }); execFileSync('git', ['add', '-A'], { cwd: dir })
+  for (const [file, text] of Object.entries(files)) {
+    mkdirSync(path.dirname(path.join(dir, file)), { recursive: true })
+    writeFileSync(path.join(dir, file), text)
+  }
+  execFileSync('git', ['init', '-q'], { cwd: dir })
+  execFileSync('git', ['add', '-A'], { cwd: dir })
   return dir
 }
 const repo = makeRepo('repo', {
@@ -29,10 +33,11 @@ const { manifest } = await import('../plugins/code-graph/manifest')
 const { behavior } = await import('../plugins/code-graph/server')
 
 // The manifest and the handlers are two lists of one tool set; a tool in one and not the other is a dead tool.
-assert.deepEqual(Object.keys(behavior.tools!).sort(), manifest.tools.map(tool => tool.name).sort())
+assert.deepEqual(Object.keys(behavior.tools!).sort(), manifest.tools.map((tool) => tool.name).sort())
 
 await syncCodeGraph(repo)
-const call = async (name: string, args: Record<string, string | number | boolean>) => String(await behavior.tools![name](args, { signal: new AbortController().signal, cwd: repo }))
+const call = async (name: string, args: Record<string, string | number | boolean>) =>
+  String(await behavior.tools![name](args, { signal: new AbortController().signal, cwd: repo }))
 
 // Ambiguity is returned as a question, never resolved by picking one.
 const ambiguous = await call('callers', { symbol: 'validate' })
@@ -79,7 +84,11 @@ assert.equal(await codeGraphNote(ask, 's6', bare), null, 'a repository with no i
 assert.equal(readdirSync(indexDir).length, before, 'asking about an unindexed repository must not create its database')
 
 // beforeTurn goes through the same note, with the turn's own cwd.
-const patch = await behavior.beforeTurn!({ body: { message: 'Who calls Cart.place?', cwd: repo }, target: { provider: 'claude', sessionId: 'hook-1' }, signal: new AbortController().signal } as never)
+const patch = await behavior.beforeTurn!({
+  body: { message: 'Who calls Cart.place?', cwd: repo },
+  target: { provider: 'claude', sessionId: 'hook-1' },
+  signal: new AbortController().signal,
+} as never)
 assert.ok(patch && patch.action === 'patch' && String((patch.body as { message: string }).message).includes(CODE_GRAPH_TAG))
 
 await closeCodeGraphs()

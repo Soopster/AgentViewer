@@ -31,18 +31,8 @@ import {
   mapPiSessionToSession,
   piAgentMessageFingerprint,
 } from '../piMapper'
-import {
-  getPiStoredMetadata,
-  getPiStoredMetadataForSessions,
-  setPiStoredTag,
-  setPiStoredTitle,
-} from '../piMetadata'
-import {
-  getPiLiveTranscriptMessages,
-  markLiveSessionMessages,
-  piLiveTranscriptSignature,
-  sessionMessageIdentity,
-} from '../liveTranscripts'
+import { getPiStoredMetadata, getPiStoredMetadataForSessions, setPiStoredTag, setPiStoredTitle } from '../piMetadata'
+import { getPiLiveTranscriptMessages, markLiveSessionMessages, piLiveTranscriptSignature, sessionMessageIdentity } from '../liveTranscripts'
 import { readMappedMessagesCache, writeMappedMessagesCache } from '../mappedMessagesCache'
 import { piSubagentRows, readPiSubagentProgress } from '../piSubagents'
 import { readSessionCompaction } from '../sessionCompaction'
@@ -53,7 +43,7 @@ import type { SessionAdapter } from './types'
 
 async function piChildren(sessionId: string) {
   const entries = await getPiSessionEntries(sessionId)
-  const rows = new Map(readPiSubagentProgress(sessionId).map(row => [row.agentId, row]))
+  const rows = new Map(readPiSubagentProgress(sessionId).map((row) => [row.agentId, row]))
   for (const entry of entries.slice(-500)) {
     if (entry.type !== 'message') continue
     const message = entry.message as { role: string; toolName?: string; toolCallId?: string; customType?: string; details?: unknown; isError?: boolean }
@@ -65,30 +55,32 @@ async function piChildren(sessionId: string) {
     }
   }
   const recent = [...rows.values()].slice(-50)
-  const catalog = recent.some(row => row.childSessionId || row.sessionFile) ? await listPiSessions().catch(() => []) : []
-  const knownIds = new Set(catalog.map(row => row.id))
-  const knownPaths = new Map(catalog.map(row => [row.path, row.id]))
-  const projected = await Promise.all(recent.map(async ({ childSessionId, sessionFile, ...row }) => {
-    const listed = sessionFile ? knownPaths.get(sessionFile) : childSessionId && knownIds.has(childSessionId) ? childSessionId : undefined
-    const manager = !listed && sessionFile ? await openPiSubagentSessionManager(sessionId, sessionFile) : undefined
-    const linked = listed ?? manager?.getSessionId()
-    const transcriptAvailable = !!linked && linked !== sessionId && (!childSessionId || childSessionId === linked)
-    const agentId = transcriptAvailable ? linked : row.agentId
-    const summary = { ...row, agentId, transcriptAvailable }
-    return { summary, manager: transcriptAvailable ? manager : undefined }
-  }))
-  return [...new Map(projected.map(child => [child.summary.agentId, child])).values()]
+  const catalog = recent.some((row) => row.childSessionId || row.sessionFile) ? await listPiSessions().catch(() => []) : []
+  const knownIds = new Set(catalog.map((row) => row.id))
+  const knownPaths = new Map(catalog.map((row) => [row.path, row.id]))
+  const projected = await Promise.all(
+    recent.map(async ({ childSessionId, sessionFile, ...row }) => {
+      const listed = sessionFile ? knownPaths.get(sessionFile) : childSessionId && knownIds.has(childSessionId) ? childSessionId : undefined
+      const manager = !listed && sessionFile ? await openPiSubagentSessionManager(sessionId, sessionFile) : undefined
+      const linked = listed ?? manager?.getSessionId()
+      const transcriptAvailable = !!linked && linked !== sessionId && (!childSessionId || childSessionId === linked)
+      const agentId = transcriptAvailable ? linked : row.agentId
+      const summary = { ...row, agentId, transcriptAvailable }
+      return { summary, manager: transcriptAvailable ? manager : undefined }
+    }),
+  )
+  return [...new Map(projected.map((child) => [child.summary.agentId, child])).values()]
 }
 
 export const piAdapter: SessionAdapter = {
   provider: 'pi',
 
   async readSubagentSummaries(sessionId) {
-    return (await piChildren(sessionId)).map(child => child.summary)
+    return (await piChildren(sessionId)).map((child) => child.summary)
   },
 
   async readSubagentMessages(sessionId, agentId) {
-    const child = (await piChildren(sessionId)).find(row => row.summary.agentId === agentId && row.summary.transcriptAvailable)
+    const child = (await piChildren(sessionId)).find((row) => row.summary.agentId === agentId && row.summary.transcriptAvailable)
     if (!child) return []
     const entries = child.manager ? child.manager.getBranch() : await getPiSessionEntries(agentId)
     return mapPiEntriesToSessionMessages(agentId, entries)
@@ -103,10 +95,7 @@ export const piAdapter: SessionAdapter = {
   },
 
   async readSessionInfo(sessionId) {
-    const [sessions, stored] = await Promise.all([
-      listPiSessions(),
-      getPiStoredMetadata(sessionId),
-    ])
+    const [sessions, stored] = await Promise.all([listPiSessions(), getPiStoredMetadata(sessionId)])
     const info = sessions.find((s) => s.id === sessionId)
     if (!info) return null
     const messages = await getPiSessionMessages(sessionId)
@@ -173,9 +162,7 @@ export const piAdapter: SessionAdapter = {
             maxTokens: piContextUsage.contextWindow,
             percentage: piContextUsage.percent ?? 0,
             model: agentSession.model?.id ?? currentModel ?? 'unknown',
-            categories: [
-              { name: 'Context', tokens: piContextUsage.tokens ?? 0, color: 'var(--cyan)' },
-            ],
+            categories: [{ name: 'Context', tokens: piContextUsage.tokens ?? 0, color: 'var(--cyan)' }],
           }
         : null,
     }
@@ -219,11 +206,12 @@ export const piAdapter: SessionAdapter = {
     const compaction = readSessionCompaction('pi', sessionId)
     const tools = agentSession?.getAllTools() ?? []
     const mcp = agentSession ? readPiMcpStatus(agentSession) : undefined
-    const mcpTools = tools.filter(tool => tool.name === 'mcp' || tool.name.startsWith('mcp__')).map(tool => tool.name)
-    const contextItems = context?.tokens != null
-      ? [`${context.tokens.toLocaleString()}${context.contextWindow ? ` / ${context.contextWindow.toLocaleString()}` : ''} tokens`]
-      : ['Context usage unavailable']
-    if (!compaction.status && entries.some(entry => entry.type === 'compaction')) contextItems.push('Earlier compaction recorded')
+    const mcpTools = tools.filter((tool) => tool.name === 'mcp' || tool.name.startsWith('mcp__')).map((tool) => tool.name)
+    const contextItems =
+      context?.tokens != null
+        ? [`${context.tokens.toLocaleString()}${context.contextWindow ? ` / ${context.contextWindow.toLocaleString()}` : ''} tokens`]
+        : ['Context usage unavailable']
+    if (!compaction.status && entries.some((entry) => entry.type === 'compaction')) contextItems.push('Earlier compaction recorded')
 
     return {
       currentModel: currentModel ?? null,

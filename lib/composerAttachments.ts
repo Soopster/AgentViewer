@@ -27,42 +27,24 @@ export function createComposerQueueItemId(targetKey: string): string {
   return `${targetKey}:${Date.now()}:${Math.random().toString(36).slice(2)}:${composerQueueIdCounter}`
 }
 
-export function selectComposerQueueTarget<T extends SessionOwnedComposerQueueEntry>(
-  queue: T[],
-  targetKey: string | null,
-): T[] {
+export function selectComposerQueueTarget<T extends SessionOwnedComposerQueueEntry>(queue: T[], targetKey: string | null): T[] {
   return targetKey ? queue.filter((entry) => entry.targetKey === targetKey) : []
 }
 
-export function removeComposerQueueItem<T extends SessionOwnedComposerQueueEntry>(
-  queue: T[],
-  id: string,
-): T[] {
+export function removeComposerQueueItem<T extends SessionOwnedComposerQueueEntry>(queue: T[], id: string): T[] {
   return queue.filter((entry) => entry.id !== id)
 }
 
-export function clearComposerQueueTarget<T extends SessionOwnedComposerQueueEntry>(
-  queue: T[],
-  targetKey: string | null,
-): T[] {
+export function clearComposerQueueTarget<T extends SessionOwnedComposerQueueEntry>(queue: T[], targetKey: string | null): T[] {
   return targetKey ? queue.filter((entry) => entry.targetKey !== targetKey) : queue
 }
 
-export function rekeyComposerQueueTarget<T extends SessionOwnedComposerQueueEntry>(
-  queue: T[],
-  oldTargetKey: string,
-  newTargetKey: string,
-): T[] {
+export function rekeyComposerQueueTarget<T extends SessionOwnedComposerQueueEntry>(queue: T[], oldTargetKey: string, newTargetKey: string): T[] {
   if (oldTargetKey === newTargetKey) return queue
-  return queue.map((entry) => entry.targetKey === oldTargetKey
-    ? { ...entry, targetKey: newTargetKey }
-    : entry)
+  return queue.map((entry) => (entry.targetKey === oldTargetKey ? { ...entry, targetKey: newTargetKey } : entry))
 }
 
-export function mergeComposerAttachments(
-  existing: SendAttachment[],
-  incoming: SendAttachment[],
-): SendAttachment[] {
+export function mergeComposerAttachments(existing: SendAttachment[], incoming: SendAttachment[]): SendAttachment[] {
   if (incoming.length === 0) return existing
   const ids = new Set(existing.map((attachment) => attachment.id).filter(Boolean))
   const next = incoming.filter((attachment) => !attachment.id || !ids.has(attachment.id))
@@ -147,8 +129,7 @@ function canEncodeNatively(provider: AgentProvider, attachment: SendAttachment):
   const policy = getProviderManifest(provider).attachments
   if (!policy?.types.includes(attachment.type)) return false
   if (attachment.type === 'blob') {
-    return Boolean(attachment.data && attachment.mimeType
-      && (!policy.imageBlobsOnly || attachment.mimeType.startsWith('image/')))
+    return Boolean(attachment.data && attachment.mimeType && (!policy.imageBlobsOnly || attachment.mimeType.startsWith('image/')))
   }
   if (attachment.type === 'agent') return Boolean(attachment.text?.trim() || attachment.displayName)
   if (attachment.type === 'extension_context') {
@@ -172,21 +153,15 @@ function selectionLocation(attachment: SendAttachment): string {
 export function formatPortableComposerAttachment(attachment: SendAttachment): string | null {
   const name = attachmentName(attachment)
   const label = `[${attachment.type}: ${name}]`
-  const path = attachment.type === 'selection'
-    ? selectionLocation(attachment)
-    : attachmentPath(attachment)
-  const detail = attachment.text?.trim()
-    || (attachment.payload ? JSON.stringify(attachment.payload) : '')
+  const path = attachment.type === 'selection' ? selectionLocation(attachment) : attachmentPath(attachment)
+  const detail = attachment.text?.trim() || (attachment.payload ? JSON.stringify(attachment.payload) : '')
   if (path && detail) return `${label} ${path}\n${detail}`
   if (path) return `${label} ${path}`
   if (detail) return `${label}\n${detail}`
   return null
 }
 
-export function planComposerAttachments(
-  provider: AgentProvider,
-  attachments: SendAttachment[],
-): ComposerAttachmentPlan {
+export function planComposerAttachments(provider: AgentProvider, attachments: SendAttachment[]): ComposerAttachmentPlan {
   const native: SendAttachment[] = []
   const portable: SendAttachment[] = []
   const portableLines: string[] = []
@@ -212,13 +187,9 @@ export function planComposerAttachments(
   }
 }
 
-export function assertComposerAttachmentsSupported(
-  provider: AgentProvider,
-  plan: ComposerAttachmentPlan,
-): void {
+export function assertComposerAttachmentsSupported(provider: AgentProvider, plan: ComposerAttachmentPlan): void {
   if (plan.unsupported.length === 0) return
-  const labels = plan.unsupported.map((attachment) =>
-    `${attachment.type} attachment "${attachmentName(attachment)}"`).join(', ')
+  const labels = plan.unsupported.map((attachment) => `${attachment.type} attachment "${attachmentName(attachment)}"`).join(', ')
   throw new Error(`${provider} cannot represent ${labels} without a supported path or text payload.`)
 }
 

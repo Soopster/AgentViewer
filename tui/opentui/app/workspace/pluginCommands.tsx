@@ -51,7 +51,25 @@ const HOST_PALETTE_COMMAND_IDS: ReadonlySet<string> = new Set(COMMANDS.map((comm
 
 export type PluginHost = ReturnType<typeof usePluginHost>
 
-export function usePluginHost({ props, shell, selection, interaction, lifecycle, attention, rail, composer, geometry, reader, sessionActions, creation, sending, position, presentation, layouts, later }: {
+export function usePluginHost({
+  props,
+  shell,
+  selection,
+  interaction,
+  lifecycle,
+  attention,
+  rail,
+  composer,
+  geometry,
+  reader,
+  sessionActions,
+  creation,
+  sending,
+  position,
+  presentation,
+  layouts,
+  later,
+}: {
   props: WorkspaceProps
   shell: WorkspaceShell
   selection: SessionSelection
@@ -70,62 +88,73 @@ export function usePluginHost({ props, shell, selection, interaction, lifecycle,
   layouts: WindowLayouts
   later: Later
 }) {
+  const { pendingStartupCommand, selectedSessionKey } = props
+  const { setScopedRepositoryOverlay, provider, providerInstanceId, themeMode, density, windowSurfaces, popoverTabs } = shell
   const {
-    pendingStartupCommand, selectedSessionKey,
-  } = props
-  const {
-    setScopedRepositoryOverlay, provider, providerInstanceId, themeMode, density, windowSurfaces, popoverTabs,
-  } = shell
-  const {
-    setVelocityScrollEnabled, surfacePanelOpen, setSurfacePanelOpen, surfacePanelFocused, setSurfacePanelFocused,
-    surfacePanel, setSurfacePanel, sessions, setSessions, showToolCalls, sessionDetail,
+    setVelocityScrollEnabled,
+    surfacePanelOpen,
+    setSurfacePanelOpen,
+    surfacePanelFocused,
+    setSurfacePanelFocused,
+    surfacePanel,
+    setSurfacePanel,
+    sessions,
+    setSessions,
+    showToolCalls,
+    sessionDetail,
   } = selection
   const {
-    setError, setEditorInitialPath, setEditorInitialLine, pluginOverlay, setPluginOverlay, setPluginOpenRequests,
-    setCoordWatchIds, coordWatchStateRef, setCoordBoardRunId, setCheckpointFocusPrompt, composerOwnerKey,
-    setComposerActive, setComposerWindowOpen, composerDraft, setComposerDraft, setComposerMentionAttachments,
-    setComposerPromptParts, composerSendStartedAt, pendingPermissions, reattachedRunning, tuiEffortCell,
-    tuiModelOverrideCell, openTabSessions, setOpenTabSessions, composerAccessories, composerInterruptPendingRef,
-    composerTextareaRef, selectedSessionKeyRef, composerDraftRef,
+    setError,
+    setEditorInitialPath,
+    setEditorInitialLine,
+    pluginOverlay,
+    setPluginOverlay,
+    setPluginOpenRequests,
+    setCoordWatchIds,
+    coordWatchStateRef,
+    setCoordBoardRunId,
+    setCheckpointFocusPrompt,
+    composerOwnerKey,
+    setComposerActive,
+    setComposerWindowOpen,
+    composerDraft,
+    setComposerDraft,
+    setComposerMentionAttachments,
+    setComposerPromptParts,
+    composerSendStartedAt,
+    pendingPermissions,
+    reattachedRunning,
+    tuiEffortCell,
+    tuiModelOverrideCell,
+    openTabSessions,
+    setOpenTabSessions,
+    composerAccessories,
+    composerInterruptPendingRef,
+    composerTextareaRef,
+    selectedSessionKeyRef,
+    composerDraftRef,
   } = interaction
+  const { selectedSession } = lifecycle
+  const { composerTargetSession, composerTargetSessionIdentity, canUseChannelBridge, canUseIdeBridge, attentionItemsCell, sidebarSessionActivityCell } =
+    attention
+  const { gitRepoCwd } = rail
+  const { applyComposerSnapshot, visibleComposerSending, visibleAwaitingPersistedTurn, visibleComposerErrorCell } = composer
+  const { focusedWindowSurface } = geometry
+  const { chooseTheme } = reader
+  const { selectTabSession, openTeammatesPanel } = sessionActions
+  const { openCoordinationAgentSession, terminalFocusedRef } = creation
+  const { sendComposerMessage } = sending
+  const { showNotice } = position
   const {
-    selectedSession,
-  } = lifecycle
-  const {
-    composerTargetSession, composerTargetSessionIdentity, canUseChannelBridge, canUseIdeBridge, attentionItemsCell,
-    sidebarSessionActivityCell,
-  } = attention
-  const {
-    gitRepoCwd,
-  } = rail
-  const {
-    applyComposerSnapshot, visibleComposerSending, visibleAwaitingPersistedTurn, visibleComposerErrorCell,
-  } = composer
-  const {
-    focusedWindowSurface,
-  } = geometry
-  const {
-    chooseTheme,
-  } = reader
-  const {
-    selectTabSession, openTeammatesPanel,
-  } = sessionActions
-  const {
-    openCoordinationAgentSession, terminalFocusedRef,
-  } = creation
-  const {
-    sendComposerMessage,
-  } = sending
-  const {
-    showNotice,
-  } = position
-  const {
-    showToggleOutcome, rememberComposerCursor, insertComposerTextAtCursor, toggleComposerBridgeRoute,
-    toggleComposerIdeRoute, openSessionAtMessage, goToSession,
+    showToggleOutcome,
+    rememberComposerCursor,
+    insertComposerTextAtCursor,
+    toggleComposerBridgeRoute,
+    toggleComposerIdeRoute,
+    openSessionAtMessage,
+    goToSession,
   } = presentation
-  const {
-    openSessionMenuDialog, runDeferredSessionCommand,
-  } = layouts
+  const { openSessionMenuDialog, runDeferredSessionCommand } = layouts
 
   // Where the ⧉ button puts a popover: one menu for every popover — Git, Files
   // and pull requests included, which are side-panel surface kinds as well.
@@ -136,7 +165,9 @@ export function usePluginHost({ props, shell, selection, interaction, lifecycle,
   const sendAccessoryDraft = useStableEvent((text: string) => {
     composerTextareaRef.current?.setText('')
     composerTextareaRef.current?.extmarks.clear()
-    setComposerDraft(''); setComposerMentionAttachments([]); setComposerPromptParts([])
+    setComposerDraft('')
+    setComposerMentionAttachments([])
+    setComposerPromptParts([])
     return sendComposerMessage(text)
   })
   const stageAccessoryDraft = useStableEvent((text: string, original: string) => {
@@ -147,51 +178,116 @@ export function usePluginHost({ props, shell, selection, interaction, lifecycle,
     setComposerActive(true)
   })
   const hasComposerError = useDerived([visibleComposerErrorCell], () => Boolean(visibleComposerErrorCell.get()))
-  const accessoryTurn = useComposerTurnContext(composerTargetSession ?? selectedSession,
+  const accessoryTurn = useComposerTurnContext(
+    composerTargetSession ?? selectedSession,
     (visibleComposerSending || reattachedRunning) && !visibleAwaitingPersistedTurn,
     pendingPermissions.length > 0 || hasComposerError || composerInterruptPendingRef.current,
-    composerSendStartedAt)
-  const composerAccessoryServices = useMemo(() => ({ composer: { sendDraft: sendAccessoryDraft, stageDraft: stageAccessoryDraft }, commands: { run: runDeferredSessionCommand } }), [sendAccessoryDraft, stageAccessoryDraft, runDeferredSessionCommand])
+    composerSendStartedAt,
+  )
+  const composerAccessoryServices = useMemo(
+    () => ({ composer: { sendDraft: sendAccessoryDraft, stageDraft: stageAccessoryDraft }, commands: { run: runDeferredSessionCommand } }),
+    [sendAccessoryDraft, stageAccessoryDraft, runDeferredSessionCommand],
+  )
   const executeSessionPluginAction = usePluginCommands('tui', tuiPluginCommands, composerOwnerKey)
   const executeApplicationPluginAction = usePluginCommands('tui', tuiPluginCommands, 'application')
   const executeRepositoryPluginAction = usePluginCommands('tui', tuiPluginCommands, gitRepoCwd)
-  const runPluginCommand = useStableEvent((command: ResolvedPluginCommand, session: Session | null = selectedSession, input?: import('../../../../lib/plugins/commands').PluginCommandInput) => {
-    if (command.handler) {
-      if ((command.services.includes('composer-accessories') || command.services.includes('bridge-routing')) && session && sessionKey(session) !== (composerTargetSession ? sessionKey(composerTargetSession) : null)) {
-        openSessionMenuDialog(session, command.id)
+  const runPluginCommand = useStableEvent(
+    (command: ResolvedPluginCommand, session: Session | null = selectedSession, input?: import('../../../../lib/plugins/commands').PluginCommandInput) => {
+      if (command.handler) {
+        if (
+          (command.services.includes('composer-accessories') || command.services.includes('bridge-routing')) &&
+          session &&
+          sessionKey(session) !== (composerTargetSession ? sessionKey(composerTargetSession) : null)
+        ) {
+          openSessionMenuDialog(session, command.id)
+          return
+        }
+        if (!isPluginEnabled(command.pluginId)) {
+          showNotice('info', `${command.label} is off · turn its plugin on in Plugins`)
+          return
+        }
+        const notices = { show: (kind: NoticeTone, text: string) => showNotice(kind, text) }
+        const target = {
+          session: command.scope === 'application' ? null : session,
+          cwd: command.scope === 'application' ? null : session?.cwd || gitRepoCwd || null,
+        }
+        const run =
+          command.scope === 'application'
+            ? executeApplicationPluginAction
+            : command.scope === 'repository'
+              ? executeRepositoryPluginAction
+              : executeSessionPluginAction
+        const source = session && later.pluginSelectedDetail.key === sessionKey(session) ? later.pluginSelectedDetail.read() : undefined
+        void run(
+          command.id,
+          target,
+          command.scope === 'session' && session
+            ? {
+                ...(canUseChannelBridge || canUseIdeBridge
+                  ? {
+                      'bridge-routing': {
+                        ...(canUseChannelBridge ? { channel: { toggle: toggleComposerBridgeRoute } } : {}),
+                        ...(canUseIdeBridge ? { ide: { toggle: toggleComposerIdeRoute } } : {}),
+                      },
+                    }
+                  : {}),
+                'composer-accessories': {
+                  open: (id, request) => {
+                    if (!composerAccessories.controller.open(id, request)) throw new Error(`Composer accessory unavailable: ${id}`)
+                  },
+                },
+                transcript: {
+                  read: async () => source?.threadedMessages ?? (await readTuiSessionDetailAsync(session, density, showToolCalls)).threadedMessages,
+                },
+                composer: {
+                  insertText: (text) => {
+                    insertComposerTextAtCursor(text)
+                    setComposerActive(true)
+                  },
+                  replaceText: (text) => {
+                    applyComposerSnapshot({ text, attachments: [], promptParts: [], cursorOffset: text.length })
+                    setComposerActive(true)
+                  },
+                },
+                schedules: tuiSchedules,
+                commands: {
+                  run: (id) => {
+                    runCommandForPlugin(id)
+                  },
+                },
+                notices,
+              }
+            : { notices },
+          input,
+        ).catch((error) => {
+          if (!(error instanceof Error && error.name === 'AbortError')) showNotice('error', error instanceof Error ? error.message : 'Plugin command failed')
+        })
         return
       }
-      if (!isPluginEnabled(command.pluginId)) { showNotice('info', `${command.label} is off · turn its plugin on in Plugins`); return }
-      const notices = { show: (kind: NoticeTone, text: string) => showNotice(kind, text) }
-      const target = { session: command.scope === 'application' ? null : session, cwd: command.scope === 'application' ? null : session?.cwd || gitRepoCwd || null }
-      const run = command.scope === 'application' ? executeApplicationPluginAction : command.scope === 'repository' ? executeRepositoryPluginAction : executeSessionPluginAction
-      const source = session && later.pluginSelectedDetail.key === sessionKey(session) ? later.pluginSelectedDetail.read() : undefined
-      void run(command.id, target, command.scope === 'session' && session ? {
-        ...(canUseChannelBridge || canUseIdeBridge ? { 'bridge-routing': {
-          ...(canUseChannelBridge ? { channel: { toggle: toggleComposerBridgeRoute } } : {}),
-          ...(canUseIdeBridge ? { ide: { toggle: toggleComposerIdeRoute } } : {}),
-        } } : {}),
-        'composer-accessories': { open: (id, request) => { if (!composerAccessories.controller.open(id, request)) throw new Error(`Composer accessory unavailable: ${id}`) } },
-        transcript: { read: async () => source?.threadedMessages ?? (await readTuiSessionDetailAsync(session, density, showToolCalls)).threadedMessages },
-        composer: {
-          insertText: text => { insertComposerTextAtCursor(text); setComposerActive(true) },
-          replaceText: text => { applyComposerSnapshot({ text, attachments: [], promptParts: [], cursorOffset: text.length }); setComposerActive(true) },
+      if (isPluginSurfaceId(command.opens)) setScopedRepositoryOverlay(null)
+      if (isPluginSurfaceId(command.opens) && pluginSurfaceWants(command.opens, 'composer')) rememberComposerCursor()
+      runRunPluginCommand(
+        {
+          selectedSession,
+          showNotice,
+          pluginServiceGaps: later.pluginServiceGaps,
+          gitRepoCwd,
+          setEditorInitialPath,
+          setEditorInitialLine,
+          setCheckpointFocusPrompt,
+          setCoordBoardRunId,
+          openTeammatesPanel,
+          setSurfacePanelOpen,
+          setSurfacePanelFocused,
+          setSurfacePanel,
+          setPluginOpenRequests,
+          setPluginOverlay,
         },
-        schedules: tuiSchedules,
-        commands: { run: id => { runCommandForPlugin(id) } },
-        notices,
-      } : { notices }, input).catch(error => { if (!(error instanceof Error && error.name === 'AbortError')) showNotice('error', error instanceof Error ? error.message : 'Plugin command failed') })
-      return
-    }
-    if (isPluginSurfaceId(command.opens)) setScopedRepositoryOverlay(null)
-    if (isPluginSurfaceId(command.opens) && pluginSurfaceWants(command.opens, 'composer')) rememberComposerCursor()
-    runRunPluginCommand({
-    selectedSession, showNotice, pluginServiceGaps: later.pluginServiceGaps, gitRepoCwd, setEditorInitialPath,
-    setEditorInitialLine, setCheckpointFocusPrompt, setCoordBoardRunId, openTeammatesPanel,
-    setSurfacePanelOpen, setSurfacePanelFocused, setSurfacePanel, setPluginOpenRequests,
-    setPluginOverlay,
-  }, command, session)
-  })
+        command,
+        session,
+      )
+    },
+  )
   later.runPluginCommand = runPluginCommand
   const runPluginCommandId = useStableEvent((id: string, session?: Session | null) => {
     const command = getPluginCommand(id)
@@ -212,48 +308,112 @@ export function usePluginHost({ props, shell, selection, interaction, lifecycle,
   // opened, and acted on from the window's bottom border, the menu or the palette.
   useSessionPrAutoLink(selectedSession, sessionDetail, setSessions)
   const sessionPr = useSessionPrActions({
-    openReview: session => runPluginCommandId('pull-requests', session),
-    selectSession: session => selectTabSession(session),
+    openReview: (session) => runPluginCommandId('pull-requests', session),
+    selectSession: (session) => selectTabSession(session),
     composerTargetSession,
-    insertPrompt: text => { insertComposerTextAtCursor(text); setComposerActive(true); showNotice('info', 'Added to composer — review it, then send') },
-    notify: message => showNotice('info', message),
+    insertPrompt: (text) => {
+      insertComposerTextAtCursor(text)
+      setComposerActive(true)
+      showNotice('info', 'Added to composer — review it, then send')
+    },
+    notify: (message) => showNotice('info', message),
   })
   later.sessionPr = sessionPr
   // What a plugin view's runCommand reaches: another plugin's command, or a host
   // command a plugin may ask for by id. Plugins never import each other.
   const runCommandForPlugin = useStableEvent((id: string): boolean => {
     const command = getPluginCommand(id)
-    if (command) { runPluginCommand(command); return true }
+    if (command) {
+      runPluginCommand(command)
+      return true
+    }
     // A host command runs as the palette would run it (`runCommand` promises both kinds).
-    if (HOST_PALETTE_COMMAND_IDS.has(id)) { later.executeCommandPalette(id); return true }
+    if (HOST_PALETTE_COMMAND_IDS.has(id)) {
+      later.executeCommandPalette(id)
+      return true
+    }
     return false
   })
   const { control: activityControl, resume: resumeActivity } = useActivityControl({
-    sessions, openTabSessions, selectedSessionKeyRef, goToSession, runCommand: runPluginCommandId,
-    composerTargetSession, composerTargetSessionIdentity, composerTextareaRef, composerDraftRef, applyComposerSnapshot,
-    setComposerActive, showNotice,
+    sessions,
+    openTabSessions,
+    selectedSessionKeyRef,
+    goToSession,
+    runCommand: runPluginCommandId,
+    composerTargetSession,
+    composerTargetSessionIdentity,
+    composerTextareaRef,
+    composerDraftRef,
+    applyComposerSnapshot,
+    setComposerActive,
+    showNotice,
   })
   const modOpenFile = useStableEvent((path: string, line?: number) => later.openEditorAt(path, line ?? null))
-  const modAppActions = useMemo(() => ({ runCommand: runCommandForPlugin, openSession: openSessionAtMessage, openFile: modOpenFile, readFocus: () => terminalFocusedRef.current }), [runCommandForPlugin, openSessionAtMessage, modOpenFile])
+  const modAppActions = useMemo(
+    () => ({ runCommand: runCommandForPlugin, openSession: openSessionAtMessage, openFile: modOpenFile, readFocus: () => terminalFocusedRef.current }),
+    [runCommandForPlugin, openSessionAtMessage, modOpenFile],
+  )
   // Selection changes independently of the session catalogue.
-  const modSessionsCell = useDerivedCell<import('../../../../lib/plugins/modApp').ModAppSnapshot['sessions']>([sidebarSessionActivityCell], () => {
-    const sidebarSessionActivity = sidebarSessionActivityCell.get()
-    const byKey = new Map(sessions.map(session => [sessionKey(session), session]))
-    for (const session of openTabSessions) byKey.set(sessionKey(session), session)
-    return Array.from(byKey, ([key, session]) => {
-      const activity = sidebarSessionActivity.get(key)
-      return {
-        key, title: formatSessionTitle(session), cwd: session.cwd || null,
-        activity: activity === 'needs-input' || activity === 'running' || activity === 'waiting' ? activity : 'idle',
-        target: { provider: session.provider ?? 'claude', providerInstanceId: session.providerInstanceId, sessionId: session.sessionId },
-      }
-    })
-  }, [sessions, openTabSessions])
-  const modAppSnapshot = useMemo<React.ComponentProps<typeof ModAppPublisher>['snapshot']>(() => ({ renderer: 'tui', cwd: gitRepoCwd || null, theme: themeMode, focused: terminalFocusedRef.current,
-    focusedSurface: pluginOverlay ?? (surfacePanelOpen && surfacePanelFocused ? activeSurface(surfacePanel)?.kind : null) ?? focusedWindowSurface ?? null,
-    surfaces: [...new Set([...windowSurfaces, ...popoverTabs, ...(pluginOverlay ? [pluginOverlay] : []), ...(surfacePanelOpen ? surfacePanel.surfaces.map(surface => surface.kind) : [])])].map(id => ({ id, placement: id === pluginOverlay ? 'overlay' : surfacePanelOpen && surfacePanel.surfaces.some(surface => surface.kind === id) ? 'panel' : popoverTabs.includes(id) ? 'tab' : 'window' })),
-    selectedKey: selectedSessionKey,
-  } as const), [gitRepoCwd, themeMode, pluginOverlay, surfacePanelOpen, surfacePanel, surfacePanelFocused, focusedWindowSurface, windowSurfaces, popoverTabs, selectedSessionKey])
+  const modSessionsCell = useDerivedCell<import('../../../../lib/plugins/modApp').ModAppSnapshot['sessions']>(
+    [sidebarSessionActivityCell],
+    () => {
+      const sidebarSessionActivity = sidebarSessionActivityCell.get()
+      const byKey = new Map(sessions.map((session) => [sessionKey(session), session]))
+      for (const session of openTabSessions) byKey.set(sessionKey(session), session)
+      return Array.from(byKey, ([key, session]) => {
+        const activity = sidebarSessionActivity.get(key)
+        return {
+          key,
+          title: formatSessionTitle(session),
+          cwd: session.cwd || null,
+          activity: activity === 'needs-input' || activity === 'running' || activity === 'waiting' ? activity : 'idle',
+          target: { provider: session.provider ?? 'claude', providerInstanceId: session.providerInstanceId, sessionId: session.sessionId },
+        }
+      })
+    },
+    [sessions, openTabSessions],
+  )
+  const modAppSnapshot = useMemo<React.ComponentProps<typeof ModAppPublisher>['snapshot']>(
+    () =>
+      ({
+        renderer: 'tui',
+        cwd: gitRepoCwd || null,
+        theme: themeMode,
+        focused: terminalFocusedRef.current,
+        focusedSurface: pluginOverlay ?? (surfacePanelOpen && surfacePanelFocused ? activeSurface(surfacePanel)?.kind : null) ?? focusedWindowSurface ?? null,
+        surfaces: [
+          ...new Set([
+            ...windowSurfaces,
+            ...popoverTabs,
+            ...(pluginOverlay ? [pluginOverlay] : []),
+            ...(surfacePanelOpen ? surfacePanel.surfaces.map((surface) => surface.kind) : []),
+          ]),
+        ].map((id) => ({
+          id,
+          placement:
+            id === pluginOverlay
+              ? 'overlay'
+              : surfacePanelOpen && surfacePanel.surfaces.some((surface) => surface.kind === id)
+                ? 'panel'
+                : popoverTabs.includes(id)
+                  ? 'tab'
+                  : 'window',
+        })),
+        selectedKey: selectedSessionKey,
+      }) as const,
+    [
+      gitRepoCwd,
+      themeMode,
+      pluginOverlay,
+      surfacePanelOpen,
+      surfacePanel,
+      surfacePanelFocused,
+      focusedWindowSurface,
+      windowSurfaces,
+      popoverTabs,
+      selectedSessionKey,
+    ],
+  )
   const toggleVelocityScroll = useStableEvent(() => {
     setVelocityScrollEnabled((v) => {
       const next = !v
@@ -264,39 +424,47 @@ export function usePluginHost({ props, shell, selection, interaction, lifecycle,
   })
   const registerAcceptedRun = useStableEvent((result: StartProtocolRunResult) => {
     const now = Date.now()
-    const drafts: Session[] = result.sessions.map(session => ({ ...session, createdAt: now, lastModified: now }))
-    setOpenTabSessions(previous => {
+    const drafts: Session[] = result.sessions.map((session) => ({ ...session, createdAt: now, lastModified: now }))
+    setOpenTabSessions((previous) => {
       const seen = new Set(previous.map(sessionKey))
-      return [...previous, ...drafts.filter(session => !seen.has(sessionKey(session)))]
+      return [...previous, ...drafts.filter((session) => !seen.has(sessionKey(session)))]
     })
     coordWatchStateRef.current.set(result.snapshot.run.id, { status: result.snapshot.run.status, blockedAgents: new Set() })
-    setCoordWatchIds(previous => previous.includes(result.snapshot.run.id) ? previous : [...previous, result.snapshot.run.id])
+    setCoordWatchIds((previous) => (previous.includes(result.snapshot.run.id) ? previous : [...previous, result.snapshot.run.id]))
   })
   const revealAcceptedRun = useStableEvent((snapshot: ProtocolRunSnapshot) => {
     if (!isPluginEnabled('coordination')) return
     setCoordBoardRunId(snapshot.run.id)
-    const lead = snapshot.agents.find(agent => agent.role === 'lead')
+    const lead = snapshot.agents.find((agent) => agent.role === 'lead')
     if (lead) openCoordinationAgentSession(lead)
     setPluginOverlay('coordination')
   })
-  const runLaunchCell = useDerivedCell([tuiModelOverrideCell, tuiEffortCell], () => {
-    const tuiModelOverride = tuiModelOverrideCell.get(), tuiEffort = tuiEffortCell.get()
-    const suggestedProvider = provider === 'all' ? selectedSession?.provider ?? 'claude' : provider
-    return createTuiRunLaunchService(startTuiProtocolRun, registerAcceptedRun, {
-      provider: suggestedProvider,
-      providerInstanceId: selectedSession?.provider === suggestedProvider ? selectedSession.providerInstanceId : providerInstanceId ?? undefined,
-      model: tuiModelOverride[selectedSessionKey ?? ''] || undefined,
-      effort: tuiEffort === 'auto' ? undefined : tuiEffort,
-      prompt: composerDraft.trim() || selectedSession?.firstPrompt || '',
-    })
-  }, [provider, providerInstanceId, selectedSession, selectedSessionKey, composerDraft, registerAcceptedRun])
+  const runLaunchCell = useDerivedCell(
+    [tuiModelOverrideCell, tuiEffortCell],
+    () => {
+      const tuiModelOverride = tuiModelOverrideCell.get(),
+        tuiEffort = tuiEffortCell.get()
+      const suggestedProvider = provider === 'all' ? (selectedSession?.provider ?? 'claude') : provider
+      return createTuiRunLaunchService(startTuiProtocolRun, registerAcceptedRun, {
+        provider: suggestedProvider,
+        providerInstanceId: selectedSession?.provider === suggestedProvider ? selectedSession.providerInstanceId : (providerInstanceId ?? undefined),
+        model: tuiModelOverride[selectedSessionKey ?? ''] || undefined,
+        effort: tuiEffort === 'auto' ? undefined : tuiEffort,
+        prompt: composerDraft.trim() || selectedSession?.firstPrompt || '',
+      })
+    },
+    [provider, providerInstanceId, selectedSession, selectedSessionKey, composerDraft, registerAcceptedRun],
+  )
   const runLaunchService = useMemo(() => liveService(runLaunchCell), [runLaunchCell])
   const choosePluginTheme = useStableEvent((mode: TuiThemeMode) => chooseTheme(mode))
   // The inbox changes while a summary is open; each read files what it holds at the ask.
   const readPluginDailySummary = useStableEvent((range: DailySummaryRange, signal?: AbortSignal) => {
     const attentionItems = attentionItemsCell.get()
     signal?.throwIfAborted()
-    return readTuiDailySummary({ range, waiting: attentionItems.map((item) => ({ provider: item.provider, sessionId: item.sessionId, kind: item.kind, text: item.title })) })
+    return readTuiDailySummary({
+      range,
+      waiting: attentionItems.map((item) => ({ provider: item.provider, sessionId: item.sessionId, kind: item.kind, text: item.title })),
+    })
   })
   const readPluginWhatsNew = useStableEvent((options?: { cwd?: string; limit?: number }, signal?: AbortSignal) => {
     signal?.throwIfAborted()
@@ -304,9 +472,24 @@ export function usePluginHost({ props, shell, selection, interaction, lifecycle,
   })
 
   return {
-    accessoryTurn, composerAccessoryServices, runPluginCommand, runPluginCommandId, runComposerWindowWidgetCommand,
-    sessionPr, runCommandForPlugin, activityControl, resumeActivity, modAppActions, modSessionsCell, modAppSnapshot,
-    toggleVelocityScroll, registerAcceptedRun, revealAcceptedRun, runLaunchService, choosePluginTheme,
-    readPluginDailySummary, readPluginWhatsNew,
+    accessoryTurn,
+    composerAccessoryServices,
+    runPluginCommand,
+    runPluginCommandId,
+    runComposerWindowWidgetCommand,
+    sessionPr,
+    runCommandForPlugin,
+    activityControl,
+    resumeActivity,
+    modAppActions,
+    modSessionsCell,
+    modAppSnapshot,
+    toggleVelocityScroll,
+    registerAcceptedRun,
+    revealAcceptedRun,
+    runLaunchService,
+    choosePluginTheme,
+    readPluginDailySummary,
+    readPluginWhatsNew,
   } as const
 }

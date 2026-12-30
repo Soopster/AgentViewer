@@ -17,7 +17,9 @@ const Rail = createContext<Store<ReactNode> | null>(null)
 /** Shows a header's buttons at the side, below the system's own. The caller draws them itself where there are no side bars. */
 export function useRail(buttons: ReactNode, shown: boolean) {
   const rail = useContext(Rail)
-  useLayoutEffect(() => { rail?.set(shown ? buttons : null) })
+  useLayoutEffect(() => {
+    rail?.set(shown ? buttons : null)
+  })
   useLayoutEffect(() => () => rail?.set(null), [rail])
 }
 
@@ -25,7 +27,13 @@ function RailView({ rail, side }: { rail: Store<ReactNode>; side: 'left' | 'righ
   const insets = useSafeAreaInsets()
   const buttons = useStore(rail)
   if (!buttons) return null
-  return <View layout={{ position: 'absolute', top: RAIL_TOP, ...(side === 'right' ? { right: 0 } : { left: 0 }), width: insets[side], alignItems: 'center', gap: 10 }}>{buttons}</View>
+  return (
+    <View
+      layout={{ position: 'absolute', top: RAIL_TOP, ...(side === 'right' ? { right: 0 } : { left: 0 }), width: insets[side], alignItems: 'center', gap: 10 }}
+    >
+      {buttons}
+    </View>
+  )
 }
 
 /** A screen's ground. It keeps clear of the sides, where iPhone Duo and a phone lying down have bars and cameras. */

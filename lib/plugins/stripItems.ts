@@ -18,7 +18,16 @@ export type StripItemEntry = {
   readonly popover?: ReadingPopover
 }
 
-export type StripItemSpecRef = { readonly scope?: 'app' | 'session'; readonly pluginId: string; readonly id: string; readonly label: string; readonly glyph?: string; readonly group: StripItemEntry['group']; readonly order: number; readonly command?: string }
+export type StripItemSpecRef = {
+  readonly scope?: 'app' | 'session'
+  readonly pluginId: string
+  readonly id: string
+  readonly label: string
+  readonly glyph?: string
+  readonly group: StripItemEntry['group']
+  readonly order: number
+  readonly command?: string
+}
 
 export function stripItemKey(pluginId: string, itemId: string): `plugin:${string}` {
   return `plugin:${pluginId}.${itemId}`
@@ -26,24 +35,42 @@ export function stripItemKey(pluginId: string, itemId: string): `plugin:${string
 
 /** The items the enabled plugins offer this renderer, in a stable order. */
 export function listStripItemSpecs(manifests: readonly PluginManifest[], renderer: PluginRenderer, disabled: ReadonlySet<string>): StripItemSpecRef[] {
-  return manifests.filter(manifest => manifest.renderers.includes(renderer) && !disabled.has(manifest.id))
-    .flatMap(manifest => (manifest.stripItems ?? []).map(spec => ({
-      pluginId: manifest.id, id: spec.id, label: spec.label, group: spec.group ?? 'settings', order: spec.order ?? 100,
-      ...(spec.scope ? { scope: spec.scope } : {}), ...(spec.glyph ? { glyph: spec.glyph } : {}), ...(spec.command ? { command: spec.command } : {}),
-    })))
+  return manifests
+    .filter((manifest) => manifest.renderers.includes(renderer) && !disabled.has(manifest.id))
+    .flatMap((manifest) =>
+      (manifest.stripItems ?? []).map((spec) => ({
+        pluginId: manifest.id,
+        id: spec.id,
+        label: spec.label,
+        group: spec.group ?? 'settings',
+        order: spec.order ?? 100,
+        ...(spec.scope ? { scope: spec.scope } : {}),
+        ...(spec.glyph ? { glyph: spec.glyph } : {}),
+        ...(spec.command ? { command: spec.command } : {}),
+      })),
+    )
 }
 
 /** Readings keyed by `stripItemKey`; an item with none shows nothing. */
 export function buildStripItemEntries(specs: readonly StripItemSpecRef[], readings: Readonly<Record<string, BarItemReading | undefined>>): StripItemEntry[] {
-  return specs.flatMap(spec => {
-    const part = stripItemKey(spec.pluginId, spec.id)
-    const reading = readings[part]
-    if (!reading) return []
-    return [{
-      part, text: spec.glyph ? `${spec.glyph} ${reading.text}` : reading.text, tone: reading.tone ?? 'dim',
-      group: spec.group, order: spec.order, ...(spec.command ? { command: spec.command } : {}), ...(reading.popover ? { popover: reading.popover } : {}),
-    }]
-  }).sort((a, b) => a.order - b.order)
+  return specs
+    .flatMap((spec) => {
+      const part = stripItemKey(spec.pluginId, spec.id)
+      const reading = readings[part]
+      if (!reading) return []
+      return [
+        {
+          part,
+          text: spec.glyph ? `${spec.glyph} ${reading.text}` : reading.text,
+          tone: reading.tone ?? 'dim',
+          group: spec.group,
+          order: spec.order,
+          ...(spec.command ? { command: spec.command } : {}),
+          ...(reading.popover ? { popover: reading.popover } : {}),
+        },
+      ]
+    })
+    .sort((a, b) => a.order - b.order)
 }
 
 export function sameReading(a: BarItemReading | undefined, b: BarItemReading | undefined): boolean {

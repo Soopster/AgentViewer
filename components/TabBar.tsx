@@ -10,15 +10,14 @@ import { useWebViewStyle } from './message-view/webViewStyle'
 
 function sessionTabTitle(session: Session): string {
   return (
-    session.customTitle ??
-    (session.n as string | undefined) ??
-    session.summary ??
-    (typeof session.firstPrompt === 'string' ? session.firstPrompt.slice(0, 40) : undefined) ??
-    session.sessionId.slice(-8)
-  ) || 'Untitled'
+    (session.customTitle ??
+      (session.n as string | undefined) ??
+      session.summary ??
+      (typeof session.firstPrompt === 'string' ? session.firstPrompt.slice(0, 40) : undefined) ??
+      session.sessionId.slice(-8)) ||
+    'Untitled'
+  )
 }
-
-
 
 type Props = {
   tabs: Session[]
@@ -92,9 +91,7 @@ export default function TabBar({ tabs, activeId, onSelect, onClose, pinned = [] 
               backgroundColor: isActive ? 'var(--surface-3)' : 'transparent',
               border: 'none',
               borderRight: '1px solid var(--border)',
-              borderBottom: isActive
-                ? '2px solid var(--cyan)'
-                : '2px solid transparent',
+              borderBottom: isActive ? '2px solid var(--cyan)' : '2px solid transparent',
               cursor: 'pointer',
               minWidth: 80,
               maxWidth: 200,
@@ -116,41 +113,47 @@ export default function TabBar({ tabs, activeId, onSelect, onClose, pinned = [] 
                 textAlign: 'left',
               }}
             >
-              {isPinned ? <span data-tab-pinned aria-label="Pinned" style={{ color: 'var(--cyan)', marginRight: 4 }}>◆</span> : null}
+              {isPinned ? (
+                <span data-tab-pinned aria-label="Pinned" style={{ color: 'var(--cyan)', marginRight: 4 }}>
+                  ◆
+                </span>
+              ) : null}
               {view.tabNumbers ? `${index + 1} ` : null}
               {view.tabIcons === 'provider' ? <ProviderIcon provider={session.provider ?? 'claude'} size={13} /> : null}
               {view.tabTruncate === 'middle' && title.length > 28 ? `${title.slice(0, 13)}…${title.slice(-13)}` : title}
             </span>
-            {isPinned || view.tabClose === 'never' ? null : <span
-              className="brumby-session-tab-close"
-              data-active={isActive || undefined}
-              role="button"
-              aria-label="Close tab"
-              onClick={(e) => {
-                e.stopPropagation()
-                onClose(sessionTabKey(session))
-              }}
-              onMouseEnter={(e) => {
-                e.currentTarget.style.background = 'rgba(255,255,255,0.1)'
-                e.currentTarget.style.color = 'var(--text)'
-              }}
-              onMouseLeave={(e) => {
-                e.currentTarget.style.background = 'transparent'
-                e.currentTarget.style.color = 'var(--text-3)'
-              }}
-              style={{
-                color: 'var(--text-3)',
-                fontSize: 15,
-                lineHeight: 1,
-                padding: '2px 5px',
-                borderRadius: 3,
-                cursor: 'pointer',
-                flexShrink: 0,
-                transition: 'background 0.1s, color 0.1s',
-              }}
-            >
-              ×
-            </span>}
+            {isPinned || view.tabClose === 'never' ? null : (
+              <span
+                className="brumby-session-tab-close"
+                data-active={isActive || undefined}
+                role="button"
+                aria-label="Close tab"
+                onClick={(e) => {
+                  e.stopPropagation()
+                  onClose(sessionTabKey(session))
+                }}
+                onMouseEnter={(e) => {
+                  e.currentTarget.style.background = 'rgba(255,255,255,0.1)'
+                  e.currentTarget.style.color = 'var(--text)'
+                }}
+                onMouseLeave={(e) => {
+                  e.currentTarget.style.background = 'transparent'
+                  e.currentTarget.style.color = 'var(--text-3)'
+                }}
+                style={{
+                  color: 'var(--text-3)',
+                  fontSize: 15,
+                  lineHeight: 1,
+                  padding: '2px 5px',
+                  borderRadius: 3,
+                  cursor: 'pointer',
+                  flexShrink: 0,
+                  transition: 'background 0.1s, color 0.1s',
+                }}
+              >
+                ×
+              </span>
+            )}
           </button>
         )
       })}

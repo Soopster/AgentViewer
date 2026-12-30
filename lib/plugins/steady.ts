@@ -17,7 +17,7 @@ export function sameData(a: unknown, b: unknown, depth = 12): boolean {
   if (Array.isArray(a)) return Array.isArray(b) && a.length === b.length && a.every((entry, index) => sameData(entry, b[index], depth - 1))
   if (!isRecord(a) || !isRecord(b)) return false
   const keys = Object.keys(a)
-  return keys.length === Object.keys(b).length && keys.every(key => Object.hasOwn(b, key) && sameData(a[key], b[key], depth - 1))
+  return keys.length === Object.keys(b).length && keys.every((key) => Object.hasOwn(b, key) && sameData(a[key], b[key], depth - 1))
 }
 
 /** Deep enough for a `services` object holding a small record of its own, and no deeper: this runs on every render of the parent. */
@@ -66,7 +66,7 @@ function createHeld() {
         if (typeof value === 'function' && events.has(name)) {
           latest.set(name, value as AnyFunction)
           let call = stable.get(name)
-          if (!call) stable.set(name, call = (...args) => latest.get(name)!(...args))
+          if (!call) stable.set(name, (call = (...args) => latest.get(name)!(...args)))
           next[name] = call
         } else next[name] = name in previous && sameData(previous[name], value, PROP_DEPTH) ? previous[name] : value
       }
@@ -101,9 +101,20 @@ export function useSteadyState<T>(initial: T | (() => T)): [T, Dispatch<SetState
  * It stops while `enabled` is false (pass whether the view is on screen), and a slow read is never
  * overlapped. `refresh` reads again at once. A new `key` drops the old answer; a failed read keeps it.
  */
-export function usePolledRead<T>(read: (signal: AbortSignal) => Promise<T>, { every, enabled = true, key = '', onError }: {
-  every: number; enabled?: boolean; key?: string; onError?: (error: unknown) => void
-}): { value: T | null; error: string | null; refresh: () => Promise<void> } {
+export function usePolledRead<T>(
+  read: (signal: AbortSignal) => Promise<T>,
+  {
+    every,
+    enabled = true,
+    key = '',
+    onError,
+  }: {
+    every: number
+    enabled?: boolean
+    key?: string
+    onError?: (error: unknown) => void
+  },
+): { value: T | null; error: string | null; refresh: () => Promise<void> } {
   const [state, setState] = useSteadyState<{ key: string; value: T | null; error: string | null }>({ key, value: null, error: null })
   const now = useRef({ read, onError })
   now.current = { read, onError }
@@ -123,17 +134,29 @@ export function usePolledRead<T>(read: (signal: AbortSignal) => Promise<T>, { ev
           if (!controller.signal.aborted) setState({ key, value, error: null })
         } catch (error) {
           if (controller.signal.aborted) return
-          setState(previous => ({ key, value: previous.key === key ? previous.value : null, error: error instanceof Error ? error.message : String(error) }))
+          setState((previous) => ({ key, value: previous.key === key ? previous.value : null, error: error instanceof Error ? error.message : String(error) }))
           now.current.onError?.(error)
         }
       } while (again && !controller.signal.aborted)
-      if (!controller.signal.aborted) timer = setTimeout(() => { void start() }, every)
+      if (!controller.signal.aborted)
+        timer = setTimeout(() => {
+          void start()
+        }, every)
     }
     // Asked for during a read, another follows it: the one under way may have started before the change.
-    const start = () => reading ? (again = true, reading) : (reading = once().finally(() => { reading = null }))
+    const start = () =>
+      reading
+        ? ((again = true), reading)
+        : (reading = once().finally(() => {
+            reading = null
+          }))
     running.current = start
     void start()
-    return () => { controller.abort(); clearTimeout(timer); if (running.current === start) running.current = null }
+    return () => {
+      controller.abort()
+      clearTimeout(timer)
+      if (running.current === start) running.current = null
+    }
   }, [enabled, every, key, setState])
   const refresh = useCallback(() => running.current?.() ?? Promise.resolve(), [])
   return state.key === key ? { value: state.value, error: state.error, refresh } : { value: null, error: null, refresh }

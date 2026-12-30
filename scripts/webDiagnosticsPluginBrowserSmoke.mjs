@@ -11,44 +11,85 @@ const directory = await mkdtemp(path.join(tmpdir(), 'web-diagnostics-plugin-'))
 let browser, server
 try {
   const bundle = path.join(directory, 'fixture.js')
-  await build({ entryPoints: ['scripts/webPluginCommandsBrowserFixture.tsx'], bundle: true, format: 'esm', platform: 'browser', jsx: 'automatic', outfile: bundle, logLevel: 'silent', loader: { '.wasm': 'file' },
+  await build({
+    entryPoints: ['scripts/webPluginCommandsBrowserFixture.tsx'],
+    bundle: true,
+    format: 'esm',
+    platform: 'browser',
+    jsx: 'automatic',
+    outfile: bundle,
+    logLevel: 'silent',
+    loader: { '.wasm': 'file' },
     define: { 'process.env': JSON.stringify({ NODE_ENV: 'development' }), 'process.browser': 'true' },
   })
   const script = await readFile(bundle)
   const css = (await readFile('app/globals.css', 'utf8')).replace(/^@import[^;]+;/gm, '').replace(/@font-face\s*\{[^}]*\}/g, '')
   server = createServer((request, response) => {
     response.setHeader('Content-Type', request.url === '/fixture.js' ? 'text/javascript' : 'text/html')
-    response.end(request.url === '/fixture.js' ? script : `<!doctype html><html data-theme="dark"><style>${css}</style><div id="root"></div><script type="module" src="/fixture.js"></script></html>`)
+    response.end(
+      request.url === '/fixture.js'
+        ? script
+        : `<!doctype html><html data-theme="dark"><style>${css}</style><div id="root"></div><script type="module" src="/fixture.js"></script></html>`,
+    )
   })
-  await new Promise((resolve, reject) => { server.once('error', reject); server.listen(0, '127.0.0.1', resolve) })
+  await new Promise((resolve, reject) => {
+    server.once('error', reject)
+    server.listen(0, '127.0.0.1', resolve)
+  })
   const chrome = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
   browser = await chromium.launch({ headless: true, executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE ?? (existsSync(chrome) ? chrome : undefined) })
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } })
   page.setDefaultTimeout(15000)
-  const errors = [], reads = [], actions = []
-  let holdReads = false, releaseRead, actionFailure = false
-  let runtimeProvider = 'claude', compactionStatus, compactionReadCount = 0
+  const errors = [],
+    reads = [],
+    actions = []
+  let holdReads = false,
+    releaseRead,
+    actionFailure = false
+  let runtimeProvider = 'claude',
+    compactionStatus,
+    compactionReadCount = 0
   const pendingReads = []
-  page.on('pageerror', error => { errors.push(error.message); console.error(error.stack) })
-  await page.route('**/api/**', async route => {
-    const request = route.request(), url = new URL(request.url())
+  page.on('pageerror', (error) => {
+    errors.push(error.message)
+    console.error(error.stack)
+  })
+  await page.route('**/api/**', async (route) => {
+    const request = route.request(),
+      url = new URL(request.url())
     if (url.pathname.endsWith('/diagnostics')) {
       const instance = url.searchParams.get('providerInstanceId')
       assert.equal(url.searchParams.get('provider'), runtimeProvider)
       reads.push(instance)
       if (runtimeProvider !== 'claude') {
         if (compactionStatus === 'pending' && ++compactionReadCount > 1) compactionStatus = 'completed'
-        return route.fulfill({ json: { sections: [
-          { id: 'context', title: 'CONTEXT', items: ['12 / 120 tokens'], compaction: { status: compactionStatus, busy: compactionStatus === 'pending' } },
-          { id: 'mcp', title: 'MCP', items: ['documents · cached · 4 tools', 'issues · connected'] },
-        ] } })
+        return route.fulfill({
+          json: {
+            sections: [
+              { id: 'context', title: 'CONTEXT', items: ['12 / 120 tokens'], compaction: { status: compactionStatus, busy: compactionStatus === 'pending' } },
+              { id: 'mcp', title: 'MCP', items: ['documents · cached · 4 tools', 'issues · connected'] },
+            ],
+          },
+        })
       }
-      if (holdReads) await new Promise(resolve => { pendingReads.push(resolve); releaseRead = () => { for (const release of pendingReads.splice(0)) release() } })
-      return route.fulfill({ json: { sections: [
-        { id: 'status', title: 'STATUS', items: [`DIAGNOSTICS-${instance}`] },
-        { id: 'mcp', title: 'MCP', items: ['fixture-mcp · connected · dynamic'] },
-        { id: 'hooks', title: 'HOOKS', items: ['Initial hook'] },
-      ] } }).catch(() => {})
+      if (holdReads)
+        await new Promise((resolve) => {
+          pendingReads.push(resolve)
+          releaseRead = () => {
+            for (const release of pendingReads.splice(0)) release()
+          }
+        })
+      return route
+        .fulfill({
+          json: {
+            sections: [
+              { id: 'status', title: 'STATUS', items: [`DIAGNOSTICS-${instance}`] },
+              { id: 'mcp', title: 'MCP', items: ['fixture-mcp · connected · dynamic'] },
+              { id: 'hooks', title: 'HOOKS', items: ['Initial hook'] },
+            ],
+          },
+        })
+        .catch(() => {})
     }
     if (url.pathname.endsWith('/actions') && request.method() === 'POST') {
       const body = request.postDataJSON()
@@ -59,7 +100,12 @@ try {
         return route.fulfill({ json: { result: { ok: true, status: compactionStatus } } })
       }
       if (actionFailure) return route.fulfill({ status: 500, json: { error: 'Fixture action failed' } })
-      return route.fulfill({ json: { result: body.action === 'listHookEvents' ? { events: [{ timestamp: 'now', summary: `HOOK-${body.query}` }] } : { sourceCount: 2, effectiveKeyCount: 4 } } })
+      return route.fulfill({
+        json: {
+          result:
+            body.action === 'listHookEvents' ? { events: [{ timestamp: 'now', summary: `HOOK-${body.query}` }] } : { sourceCount: 2, effectiveKeyCount: 4 },
+        },
+      })
     }
     return route.fulfill({ json: { models: [], commands: [], permissions: [], subagents: [], sessions: [], tools: [], messages: [] } })
   })
@@ -129,16 +175,18 @@ try {
     assert.ok(await compact.isEnabled())
   }
   assert.deepEqual(errors, [])
-  console.log('Web diagnostics plugin: PASS (real MessageView, StrictMode, lazy reads, captured account, controls, errors, late reads, disable/re-enable and Escape)')
+  console.log(
+    'Web diagnostics plugin: PASS (real MessageView, StrictMode, lazy reads, captured account, controls, errors, late reads, disable/re-enable and Escape)',
+  )
 } finally {
   await browser?.close()
-  if (server) await new Promise(resolve => server.close(resolve))
+  if (server) await new Promise((resolve) => server.close(resolve))
   await rm(directory, { recursive: true, force: true })
 }
 async function eventually(predicate) {
   for (let attempt = 0; attempt < 100; attempt++) {
     if (predicate()) return
-    await new Promise(resolve => setTimeout(resolve, 50))
+    await new Promise((resolve) => setTimeout(resolve, 50))
   }
   assert.ok(predicate(), 'condition did not settle')
 }

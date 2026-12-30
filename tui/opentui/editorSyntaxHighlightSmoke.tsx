@@ -44,24 +44,27 @@ async function settle(setup: Awaited<ReturnType<typeof testRender>>, durationMs:
 }
 
 try {
-  await writeFile(sourcePath, [
-    'const alpha = 1',
-    'const bravo = 2',
-    'const charlie = "marker-charlie"',
-    'const delta = 4',
-    '',
-  ].join('\n'), 'utf8')
+  await writeFile(sourcePath, ['const alpha = 1', 'const bravo = 2', 'const charlie = "marker-charlie"', 'const delta = 4', ''].join('\n'), 'utf8')
 
-  const setup = await testRenderWithSyntaxStyle(syntaxStyleDefinitions, (style) => { syntaxStyle = style; return (<EditorPopover
-      cwd={workspace}
-      initialPath={sourcePath}
-      theme={DARK_THEME}
-      width={100}
-      height={26}
-      syntaxStyle={syntaxStyle}
-      onClose={() => {}}
-      onKeyHandlerReady={(handler) => { handleKey = handler }}
-    />) },
+  const setup = await testRenderWithSyntaxStyle(
+    syntaxStyleDefinitions,
+    (style) => {
+      syntaxStyle = style
+      return (
+        <EditorPopover
+          cwd={workspace}
+          initialPath={sourcePath}
+          theme={DARK_THEME}
+          width={100}
+          height={26}
+          syntaxStyle={syntaxStyle}
+          onClose={() => {}}
+          onKeyHandlerReady={(handler) => {
+            handleKey = handler
+          }}
+        />
+      )
+    },
     { width: 100, height: 26 },
   )
 
@@ -117,8 +120,8 @@ try {
     }
     if (!shifted?.colored) {
       throw new Error(
-        `Inserting a line above lost the highlight on the lines below it`
-        + ` (row ${openedString.row} -> ${shifted?.row ?? 'missing'}):\n${setup.captureCharFrame()}`,
+        `Inserting a line above lost the highlight on the lines below it` +
+          ` (row ${openedString.row} -> ${shifted?.row ?? 'missing'}):\n${setup.captureCharFrame()}`,
       )
     }
     console.log('Inserting a line keeps the colours on the lines it pushed down.')
@@ -130,7 +133,9 @@ try {
       editor.cursorOffset = beforeTyping.indexOf('const delta')
     })
     await settle(setup, 80)
-    await act(async () => { await setup.mockInput.typeText('export ') })
+    await act(async () => {
+      await setup.mockInput.typeText('export ')
+    })
     const typedDeadline = performance.now() + 12_000
     let typed = findColored(setup, 'export', keyword)
     while (performance.now() < typedDeadline) {

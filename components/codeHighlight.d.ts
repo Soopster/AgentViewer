@@ -1,10 +1,7 @@
 declare module 'react-syntax-highlighter/dist/esm/highlight' {
   import type { ComponentType } from 'react'
   import type { SyntaxHighlighterProps } from 'react-syntax-highlighter'
-  const highlight: (
-    astGenerator: unknown,
-    defaultStyle?: object,
-  ) => ComponentType<SyntaxHighlighterProps>
+  const highlight: (astGenerator: unknown, defaultStyle?: object) => ComponentType<SyntaxHighlighterProps>
   export default highlight
 }
 

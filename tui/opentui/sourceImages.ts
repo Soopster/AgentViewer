@@ -15,7 +15,13 @@ export type SourceImages = {
   /** Rows holding a marker, by the array they are in. */
   rows: { rawMessages: number[]; threadedMessages: number[]; transcriptCards: number[] }
 }
-type Rows = { rawMessages: unknown[]; threadedMessages: unknown[]; transcriptCards: TuiTranscriptCard[]; images?: SourceImages; partsFile?: string | DeliveryFile }
+type Rows = {
+  rawMessages: unknown[]
+  threadedMessages: unknown[]
+  transcriptCards: TuiTranscriptCard[]
+  images?: SourceImages
+  partsFile?: string | DeliveryFile
+}
 
 const MIN_CHARS = 4096
 const MARK = '\0image:'
@@ -46,7 +52,7 @@ function replaceImages<T>(value: T, mark: (data: string) => string): T {
     const field = value[key]
     if (!field || typeof field !== 'object') continue
     const next = replaceImages(field, mark)
-    if (next !== field) (copy ??= { ...value as Record<string, unknown> })[key] = next
+    if (next !== field) (copy ??= { ...(value as Record<string, unknown>) })[key] = next
   }
   return (copy ?? value) as T
 }
@@ -83,8 +89,8 @@ export function setImagesAside<T extends Rows>(delivery: T): T {
   const cards = delivery.transcriptCards
   let copy: TuiTranscriptCard[] | undefined
   for (let i = 0; i < cards.length; i++) {
-    if (!cards[i]!.images?.some(url => url.length >= MIN_CHARS)) continue
-    const urls = cards[i]!.images!.map(url => {
+    if (!cards[i]!.images?.some((url) => url.length >= MIN_CHARS)) continue
+    const urls = cards[i]!.images!.map((url) => {
       const prefix = url.length < MIN_CHARS ? null : DATA_URL.exec(url)
       return prefix ? prefix[0] + mark(url.slice(prefix[0].length)) : url
     })
@@ -99,7 +105,7 @@ export function setImagesAside<T extends Rows>(delivery: T): T {
 /** Outside installImages, whose scope would keep the bytes it has just filed. */
 function pageText(page: { data: number | PartBytes; pool?: { read(data: number | PartBytes): Uint8Array } }, encoding: 'utf8' | 'base64') {
   return () => {
-    const bytes = page.pool ? page.pool.read(page.data) : page.data as Uint8Array
+    const bytes = page.pool ? page.pool.read(page.data) : (page.data as Uint8Array)
     return Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength).toString(encoding)
   }
 }
@@ -113,16 +119,27 @@ export const imagePlace = (sources: string[], index: number): Place | undefined 
 export function installImages(delivery: Rows, pool?: SourcePagePool): void {
   const { images } = delivery
   if (!images) return
-  const read = images.data.map((bytes, id) => pageText(
-    isFilePart(bytes) ? { data: bytes, pool: delivery.partsFile as DeliveryFile } : pool?.install('image', bytes, false) ?? { data: bytes }, images.verbatim.includes(id) ? 'utf8' : 'base64'))
-  const lazy = (target: object, key: string | number, prefix: string, id: number) => Object.defineProperty(target, key, {
-    enumerable: true, configurable: true,
-    get: () => prefix + read[id]!(),
-    set(value) { Object.defineProperty(target, key, { enumerable: true, configurable: true, writable: true, value }) },
-  })
+  const read = images.data.map((bytes, id) =>
+    pageText(
+      isFilePart(bytes) ? { data: bytes, pool: delivery.partsFile as DeliveryFile } : (pool?.install('image', bytes, false) ?? { data: bytes }),
+      images.verbatim.includes(id) ? 'utf8' : 'base64',
+    ),
+  )
+  const lazy = (target: object, key: string | number, prefix: string, id: number) =>
+    Object.defineProperty(target, key, {
+      enumerable: true,
+      configurable: true,
+      get: () => prefix + read[id]!(),
+      set(value) {
+        Object.defineProperty(target, key, { enumerable: true, configurable: true, writable: true, value })
+      },
+    })
   const visit = (value: unknown): void => {
     if (!value || typeof value !== 'object') return
-    if (Array.isArray(value)) { value.forEach(visit); return }
+    if (Array.isArray(value)) {
+      value.forEach(visit)
+      return
+    }
     if (isImage(value)) {
       if (value.source.data.startsWith(MARK)) lazy(value.source, 'data', '', Number(value.source.data.slice(MARK.length)))
       return
@@ -137,7 +154,8 @@ export function installImages(delivery: Rows, pool?: SourcePagePool): void {
       if (at < 0) return
       const id = Number(url.slice(at + MARK.length))
       const part = images.data[id]!
-      if (isFilePart(part) && !images.verbatim.includes(id)) places.set(urls, (places.get(urls) ?? new Map<number, Place>()).set(i, { part, file: delivery.partsFile as DeliveryFile }))
+      if (isFilePart(part) && !images.verbatim.includes(id))
+        places.set(urls, (places.get(urls) ?? new Map<number, Place>()).set(i, { part, file: delivery.partsFile as DeliveryFile }))
       lazy(urls, i, url.slice(0, at), id)
     })
   }

@@ -6,7 +6,10 @@ import { archiveDirectory } from './store'
 export type DatabaseFile = { path: string; bytes: number }
 
 async function size(file: string): Promise<number> {
-  return stat(file).then((info) => info.size, () => 0)
+  return stat(file).then(
+    (info) => info.size,
+    () => 0,
+  )
 }
 
 export async function databaseFiles(dataDirectory = path.join(/* turbopackIgnore: true */ process.cwd(), '.brumby-data')): Promise<DatabaseFile[]> {
@@ -14,8 +17,9 @@ export async function databaseFiles(dataDirectory = path.join(/* turbopackIgnore
   const walk = async (directory: string, depth: number) => {
     for (const entry of await readdir(directory, { withFileTypes: true }).catch(() => [])) {
       const full = path.join(directory, entry.name)
-      if (entry.isDirectory()) { if (depth < 3) await walk(full, depth + 1) }
-      else if (/\.(sqlite|db)$/.test(entry.name)) found.push({ path: full, bytes: await size(full) + await size(`${full}-wal`) })
+      if (entry.isDirectory()) {
+        if (depth < 3) await walk(full, depth + 1)
+      } else if (/\.(sqlite|db)$/.test(entry.name)) found.push({ path: full, bytes: (await size(full)) + (await size(`${full}-wal`)) })
     }
   }
   await walk(dataDirectory, 0)
@@ -27,7 +31,7 @@ type Database = { exec: (sql: string) => void; prepare: (sql: string) => { all: 
 
 async function open(file: string): Promise<Database> {
   // Hidden from Turbopack, which rewrites node:sqlite (see lib/sessionPersistence.ts).
-  const sqlite = await (0, eval)('import("node:sqlite")') as { DatabaseSync: new (file: string) => Database }
+  const sqlite = (await (0, eval)('import("node:sqlite")')) as { DatabaseSync: new (file: string) => Database }
   const database = new sqlite.DatabaseSync(file)
   database.exec('PRAGMA busy_timeout = 5000')
   return database
@@ -36,7 +40,11 @@ async function open(file: string): Promise<Database> {
 export async function checkDatabase(file: string): Promise<string> {
   const database = await open(file)
   try {
-    return database.prepare('PRAGMA quick_check').all().map((row) => String(Object.values(row)[0])).join('; ')
+    return database
+      .prepare('PRAGMA quick_check')
+      .all()
+      .map((row) => String(Object.values(row)[0]))
+      .join('; ')
   } finally {
     database.close()
   }
@@ -44,7 +52,7 @@ export async function checkDatabase(file: string): Promise<string> {
 
 /** VACUUM keeps every row; it only gives back free pages. */
 export async function compactDatabase(file: string): Promise<{ before: number; after: number }> {
-  const before = await size(file) + await size(`${file}-wal`)
+  const before = (await size(file)) + (await size(`${file}-wal`))
   const database = await open(file)
   try {
     database.exec('PRAGMA wal_checkpoint(TRUNCATE)')
@@ -53,5 +61,5 @@ export async function compactDatabase(file: string): Promise<{ before: number; a
   } finally {
     database.close()
   }
-  return { before, after: await size(file) + await size(`${file}-wal`) }
+  return { before, after: (await size(file)) + (await size(`${file}-wal`)) }
 }

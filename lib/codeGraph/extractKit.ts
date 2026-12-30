@@ -13,9 +13,13 @@ export const named = (node: TsNode | null | undefined): TsNode[] => (node ? node
 export function simpleName(node: TsNode | null | undefined): string {
   if (!node) return ''
   switch (node.type) {
-    case 'generic_name': case 'generic_type':
+    case 'generic_name':
+    case 'generic_type':
       return simpleName(named(node)[0] ?? null)
-    case 'qualified_name': case 'member_expression': case 'nested_type_identifier': case 'scoped_identifier':
+    case 'qualified_name':
+    case 'member_expression':
+    case 'nested_type_identifier':
+    case 'scoped_identifier':
       return simpleName(named(node)[named(node).length - 1] ?? null)
     case 'alias_qualified_name':
       return simpleName(field(node, 'name'))
@@ -34,17 +38,32 @@ export class Builder {
   readonly refs: GraphRef[] = []
   readonly imports: FileImport[] = []
   readonly fileId: string
-  constructor(readonly path: string, readonly source: string) { this.fileId = `${path}#file` }
+  constructor(
+    readonly path: string,
+    readonly source: string,
+  ) {
+    this.fileId = `${path}#file`
+  }
 
-  node(syntax: TsNode, init: { kind: NodeKind; name: string; qname: string; container: string; ns: string; arity?: number; exported?: boolean; body?: TsNode | null }): GraphNode {
+  node(
+    syntax: TsNode,
+    init: { kind: NodeKind; name: string; qname: string; container: string; ns: string; arity?: number; exported?: boolean; body?: TsNode | null },
+  ): GraphNode {
     const line = syntax.startPosition.row + 1
     const signatureEnd = init.body && init.body.startIndex > syntax.startIndex ? init.body.startIndex : syntax.endIndex
     const created: GraphNode = {
       id: `${this.path}#${init.qname}#${init.kind}@${line}`,
-      path: this.path, kind: init.kind, name: init.name, qname: init.qname, container: init.container, ns: init.ns,
-      line, endLine: syntax.endPosition.row + 1,
+      path: this.path,
+      kind: init.kind,
+      name: init.name,
+      qname: init.qname,
+      container: init.container,
+      ns: init.ns,
+      line,
+      endLine: syntax.endPosition.row + 1,
       signature: clip(this.source.slice(syntax.startIndex, Math.min(signatureEnd, syntax.startIndex + SIGNATURE_MAX * 4))),
-      arity: init.arity ?? -1, exported: init.exported ?? false,
+      arity: init.arity ?? -1,
+      exported: init.exported ?? false,
     }
     this.nodes.push(created)
     return created

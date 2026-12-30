@@ -6,4 +6,8 @@ import { PanelView } from '@/components/shell/sdkPanel'
 
 const SessionRecall = (props: WebPluginViewProps) => <PanelView {...props} panel="session-recall" />
 
-export const module: PluginViewModule<WebPluginView> = { apiVersion: PLUGIN_API_VERSION, pluginId: 'session-recall', views: { 'session-recall': SessionRecall } }
+export const module: PluginViewModule<WebPluginView> = {
+  apiVersion: PLUGIN_API_VERSION,
+  pluginId: 'session-recall',
+  views: { 'session-recall': SessionRecall },
+}

@@ -1,22 +1,11 @@
-export type ClaudeCommandLifecycleState =
-  | 'queued'
-  | 'started'
-  | 'completed'
-  | 'cancelled'
-  | 'discarded'
+export type ClaudeCommandLifecycleState = 'queued' | 'started' | 'completed' | 'cancelled' | 'discarded'
 
 export type ClaudeCommandLifecycle = {
   commandUuid: string
   state: ClaudeCommandLifecycleState
 }
 
-const COMMAND_LIFECYCLE_STATES = new Set<ClaudeCommandLifecycleState>([
-  'queued',
-  'started',
-  'completed',
-  'cancelled',
-  'discarded',
-])
+const COMMAND_LIFECYCLE_STATES = new Set<ClaudeCommandLifecycleState>(['queued', 'started', 'completed', 'cancelled', 'discarded'])
 
 /**
  * Parse Claude Code's command_lifecycle push. The CLI emits this frame in
@@ -27,10 +16,10 @@ export function parseClaudeCommandLifecycle(value: unknown): ClaudeCommandLifecy
   if (!value || typeof value !== 'object') return null
   const record = value as { type?: unknown; command_uuid?: unknown; state?: unknown }
   if (
-    record.type !== 'command_lifecycle'
-    || typeof record.command_uuid !== 'string'
-    || typeof record.state !== 'string'
-    || !COMMAND_LIFECYCLE_STATES.has(record.state as ClaudeCommandLifecycleState)
+    record.type !== 'command_lifecycle' ||
+    typeof record.command_uuid !== 'string' ||
+    typeof record.state !== 'string' ||
+    !COMMAND_LIFECYCLE_STATES.has(record.state as ClaudeCommandLifecycleState)
   ) {
     return null
   }

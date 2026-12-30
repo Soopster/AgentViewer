@@ -13,8 +13,7 @@ try {
   assert.ok(isScratchDir(a))
   assert.ok(!isScratchDir(process.cwd()))
   assert.ok(!isScratchDir(undefined))
-  const mk = (sessionId: string, cwd: string): Session =>
-    ({ sessionId, provider: 'claude', cwd, createdAt: 1, lastModified: 1, summary: 's' }) as Session
+  const mk = (sessionId: string, cwd: string): Session => ({ sessionId, provider: 'claude', cwd, createdAt: 1, lastModified: 1, summary: 's' }) as Session
   const { groups } = groupByProject([mk('1', a), mk('2', b), mk('3', process.cwd())].map(indexSession))
   assert.equal(groups.length, 2, 'both scratch chats share one group')
   assert.equal(groups.find((g) => g.sessions.length === 2)?.projectName, 'Scratch')

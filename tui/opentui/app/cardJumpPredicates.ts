@@ -7,8 +7,6 @@ function cardsWithin(card: TuiTranscriptCard): readonly TuiTranscriptCard[] {
   return (card as AgentToolGroupCard).agentToolCards ?? [card]
 }
 
-export const cardHasError = (card: TuiTranscriptCard): boolean =>
-  cardsWithin(card).some((inner) => inner.lines.some((line) => line.tone === 'result_error'))
+export const cardHasError = (card: TuiTranscriptCard): boolean => cardsWithin(card).some((inner) => inner.lines.some((line) => line.tone === 'result_error'))
 
-export const cardHasEdit = (card: TuiTranscriptCard): boolean =>
-  cardsWithin(card).some((inner) => (inner.fileEdits?.length ?? 0) > 0)
+export const cardHasEdit = (card: TuiTranscriptCard): boolean => cardsWithin(card).some((inner) => (inner.fileEdits?.length ?? 0) > 0)

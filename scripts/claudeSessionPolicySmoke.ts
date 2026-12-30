@@ -75,7 +75,10 @@ const unclassified = claudeContextBreakdown({
   categories: [{ name: 'Messages', tokens: 400 }],
 })
 assert.equal(unclassified.usedTokens, 0, 'a row with no kind was counted as used')
-assert.ok(unclassified.items.some((item) => item.includes('unclassified')), 'a row with no kind was silently folded in')
+assert.ok(
+  unclassified.items.some((item) => item.includes('unclassified')),
+  'a row with no kind was silently folded in',
+)
 
 // No categories at all means no section, not an empty section with a heading.
 assert.deepEqual(claudeContextBreakdown({ categories: [] }).items, [])
@@ -131,10 +134,7 @@ assert.ok(ruleText.includes('dir · /repo/extra · cliArg'))
 assert.equal(ruleItems.filter((item) => item.startsWith('allow ·') || item.startsWith('deny ·')).length, 3, 'a half-row was rendered as a rule')
 
 // A session with no rules answers explicitly — distinct from "no section".
-assert.deepEqual(
-  await claudePermissionRuleItems({ listPermissionRules: async () => ({ state: { rules: [], workspaceDirectories: [] } }) }),
-  ['None'],
-)
+assert.deepEqual(await claudePermissionRuleItems({ listPermissionRules: async () => ({ state: { rules: [], workspaceDirectories: [] } }) }), ['None'])
 
 // --- 4. an undeclared method may simply not be there ----------------------
 // This is why the module feature-detects rather than calling straight through.
@@ -143,12 +143,20 @@ assert.deepEqual(
 assert.deepEqual(await claudePermissionRuleItems({}), [], 'a CLI without the method should yield no section')
 assert.deepEqual(await claudeHooksListingItems({}), [], 'a CLI without the method should yield no section')
 assert.deepEqual(
-  await claudePermissionRuleItems({ listPermissionRules: async () => { throw new Error('unsupported method') } }),
+  await claudePermissionRuleItems({
+    listPermissionRules: async () => {
+      throw new Error('unsupported method')
+    },
+  }),
   [],
   'a throwing read must not escape into diagnostics',
 )
 assert.deepEqual(
-  await claudeHooksListingItems({ getHooksListing: async () => { throw new Error('unsupported method') } }),
+  await claudeHooksListingItems({
+    getHooksListing: async () => {
+      throw new Error('unsupported method')
+    },
+  }),
   [],
   'a throwing read must not escape into diagnostics',
 )
@@ -165,8 +173,14 @@ const hookItems = await claudeHooksListingItems({
     ],
   }),
 })
-assert.ok(hookItems.some((item) => item.startsWith('PreToolUse · 2 hooks')), hookItems.join('\n'))
-assert.ok(hookItems.some((item) => item.startsWith('SessionStart · 1 hook ·')), 'singular hook count was not pluralized correctly')
+assert.ok(
+  hookItems.some((item) => item.startsWith('PreToolUse · 2 hooks')),
+  hookItems.join('\n'),
+)
+assert.ok(
+  hookItems.some((item) => item.startsWith('SessionStart · 1 hook ·')),
+  'singular hook count was not pluralized correctly',
+)
 
 // --- 6. the cap says what it withheld, and never withholds a deny ----------
 // A real project accumulates dozens of rules, and the reason to open this
@@ -179,7 +193,10 @@ const manyRules = {
     state: {
       rules: [
         ...Array.from({ length: 60 }, (_, i) => ({
-          behavior: 'allow', source: 'localSettings', rule: `Bash(cmd${i})`, editability: 'persistent',
+          behavior: 'allow',
+          source: 'localSettings',
+          rule: `Bash(cmd${i})`,
+          editability: 'persistent',
         })),
         { behavior: 'deny', source: 'policySettings', rule: 'Read(./.env)', editability: 'readonly' },
       ],
@@ -215,7 +232,10 @@ const lockedHooks = await claudeHooksListingItems({
 })
 assert.ok(lockedHooks[0]!.startsWith('managed policy unreadable'), lockedHooks.join('\n'))
 assert.ok(lockedHooks.includes('2 managed hooks (run regardless)'), lockedHooks.join('\n'))
-assert.ok(lockedHooks.some((item) => item.startsWith('PreToolUse')), 'policy lines displaced the events')
+assert.ok(
+  lockedHooks.some((item) => item.startsWith('PreToolUse')),
+  'policy lines displaced the events',
+)
 // A listing with no locks is unchanged — no "0 managed hooks" noise.
 assert.deepEqual(
   await claudeHooksListingItems({
@@ -236,4 +256,6 @@ assert.equal(formatClaudeMcpServerStatus({ name: 'live', status: 'connected', so
 // The name of a configured server is untrusted text.
 assert.equal(formatClaudeMcpServerStatus({ name: 'git‮hub', status: 'connected', source: 'user' }, false), 'git\\u202ehub · connected · user')
 
-console.log('Claude session policy smoke passed (kind classification, invisible-char reveal, rule provenance, undeclared-method fallback, hooks listing, hook policy locks, MCP source)')
+console.log(
+  'Claude session policy smoke passed (kind classification, invisible-char reveal, rule provenance, undeclared-method fallback, hooks listing, hook policy locks, MCP source)',
+)

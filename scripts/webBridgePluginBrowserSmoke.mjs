@@ -11,36 +11,64 @@ const directory = await mkdtemp(path.join(tmpdir(), 'web-bridge-plugin-'))
 let browser, server
 try {
   const bundle = path.join(directory, 'fixture.js')
-  await build({ entryPoints: ['scripts/webBridgePluginBrowserFixture.tsx'], bundle: true, format: 'esm', platform: 'browser', jsx: 'automatic', outfile: bundle, logLevel: 'silent', loader: { '.wasm': 'file' },
+  await build({
+    entryPoints: ['scripts/webBridgePluginBrowserFixture.tsx'],
+    bundle: true,
+    format: 'esm',
+    platform: 'browser',
+    jsx: 'automatic',
+    outfile: bundle,
+    logLevel: 'silent',
+    loader: { '.wasm': 'file' },
     define: { 'process.env': JSON.stringify({ NODE_ENV: 'development' }), 'process.browser': 'true' },
-    plugins: [{ name: 'controlled-diff-selection', setup(build) {
-      build.onLoad({ filter: /components\/shell\/sdkBridges\.ts$/ }, () => ({ loader: 'jsx', contents: `
+    plugins: [
+      {
+        name: 'controlled-diff-selection',
+        setup(build) {
+          build.onLoad({ filter: /components\/shell\/sdkBridges\.ts$/ }, () => ({
+            loader: 'jsx',
+            contents: `
         import React from 'react'
         export function DiffView(props) { return <div>
           <button onClick={() => props.onSelectedLinesChange?.({ start: 1, end: 1, side: 'additions' })}>Select diff line</button>
           {(props.lineAnnotations ?? []).map((annotation, index) => <div key={index}>{props.renderAnnotation?.(annotation)}</div>)}
         </div> }
-      `, resolveDir: process.cwd() }))
-    } }],
+      `,
+            resolveDir: process.cwd(),
+          }))
+        },
+      },
+    ],
   })
   const script = await readFile(bundle)
   const css = (await readFile('app/globals.css', 'utf8')).replace(/^@import[^;]+;/gm, '').replace(/@font-face\s*\{[^}]*\}/g, '')
   server = createServer((request, response) => {
     response.setHeader('Content-Type', request.url === '/fixture.js' ? 'text/javascript' : 'text/html')
-    response.end(request.url === '/fixture.js' ? script : `<!doctype html><html data-theme="dark"><style>${css}</style><div id="root"></div><script type="module" src="/fixture.js"></script></html>`)
+    response.end(
+      request.url === '/fixture.js'
+        ? script
+        : `<!doctype html><html data-theme="dark"><style>${css}</style><div id="root"></div><script type="module" src="/fixture.js"></script></html>`,
+    )
   })
-  await new Promise((resolve, reject) => { server.once('error', reject); server.listen(0, '127.0.0.1', resolve) })
+  await new Promise((resolve, reject) => {
+    server.once('error', reject)
+    server.listen(0, '127.0.0.1', resolve)
+  })
   const chrome = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
   browser = await chromium.launch({ headless: true, executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE ?? (existsSync(chrome) ? chrome : undefined) })
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } })
   page.setDefaultTimeout(15000)
   const errors = []
-  page.on('pageerror', error => { errors.push(error.message); console.error(error.stack) })
+  page.on('pageerror', (error) => {
+    errors.push(error.message)
+    console.error(error.stack)
+  })
   await page.goto(`http://127.0.0.1:${server.address().port}`, { waitUntil: 'domcontentloaded' })
-  const value = id => page.getByTestId(id).textContent()
-  const interest = async (kind, count) => page.waitForFunction(({ kind, count }) => document.querySelector(`[data-testid="${kind}-interest"]`)?.textContent === String(count), { kind, count })
-  const release = index => page.evaluate(index => window.__bridgePending[index].resolve(), index)
-  const sentCount = count => page.waitForFunction(count => window.__bridgeSent.length === count, count)
+  const value = (id) => page.getByTestId(id).textContent()
+  const interest = async (kind, count) =>
+    page.waitForFunction(({ kind, count }) => document.querySelector(`[data-testid="${kind}-interest"]`)?.textContent === String(count), { kind, count })
+  const release = (index) => page.evaluate((index) => window.__bridgePending[index].resolve(), index)
+  const sentCount = (count) => page.waitForFunction((count) => window.__bridgeSent.length === count, count)
   assert.equal(await value('channel-interest'), '0')
   await page.getByRole('button', { name: 'Open CLI', exact: true }).click()
   const cli = page.getByRole('region', { name: 'Live CLI bridge', exact: true })
@@ -136,9 +164,11 @@ try {
   await interest('ide', 0)
   assert.equal(await value('ide-connected'), 'true')
   assert.deepEqual(errors, [])
-  console.log('Web bridge plugin: PASS (real plugin host, scoped placement drafts, presentation leases, routing survival, permissions, account switches, late send isolation and structured diff comments; diff renderer stubbed)')
+  console.log(
+    'Web bridge plugin: PASS (real plugin host, scoped placement drafts, presentation leases, routing survival, permissions, account switches, late send isolation and structured diff comments; diff renderer stubbed)',
+  )
 } finally {
   await browser?.close()
-  if (server) await new Promise(resolve => server.close(resolve))
+  if (server) await new Promise((resolve) => server.close(resolve))
   await rm(directory, { recursive: true, force: true })
 }

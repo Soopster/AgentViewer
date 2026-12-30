@@ -18,7 +18,9 @@ export async function tokenizeCode(source: string, language: string, theme: Them
     const lang = highlightsLexer(language, api.isSupportedLanguage)
     if (!lang) return null
     return api.codeToTokens(source, { lang, theme })
-  } catch { return null }
+  } catch {
+    return null
+  }
 }
 
 /** Lazy, renderer-independent tokens. Null asks the caller to use its existing
@@ -28,9 +30,12 @@ export async function highlightCode(source: string, language: string, theme: The
     const result = await tokenizeCode(source, language, theme)
     if (!result) return null
     let start = 0
-    const lines = result.tokens.map(line => {
-      const tokens: CodeToken[] = line.map(token => ({
-        content: token.content, offset: token.offset, color: token.color, fontStyle: token.fontStyle,
+    const lines = result.tokens.map((line) => {
+      const tokens: CodeToken[] = line.map((token) => ({
+        content: token.content,
+        offset: token.offset,
+        color: token.color,
+        fontStyle: token.fontStyle,
         scope: highlightScope(token.color),
       }))
       const end = source.indexOf('\n', start)
@@ -40,7 +45,11 @@ export async function highlightCode(source: string, language: string, theme: The
       return tokens
     })
     return {
-      foreground: result.fg, background: result.bg, lines,
+      foreground: result.fg,
+      background: result.bg,
+      lines,
     }
-  } catch { return null }
+  } catch {
+    return null
+  }
 }

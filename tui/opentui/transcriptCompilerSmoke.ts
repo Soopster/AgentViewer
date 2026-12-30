@@ -18,7 +18,11 @@ const server = createServer((req, res) => {
   if (url.pathname.endsWith('/messages')) {
     // Keep the performance fixture's pre-serialized response. Exercise
     // bounded windows and cursor validation in the correctness run.
-    if (process.env.TUI_MEMORY_SESSIONS) { reads++; res.end(body); return }
+    if (process.env.TUI_MEMORY_SESSIONS) {
+      reads++
+      res.end(body)
+      return
+    }
     const limit = Math.min(2000, Number(url.searchParams.get('limit')))
     const offset = url.searchParams.has('tail') ? Math.max(0, raw.length - limit) : Number(url.searchParams.get('offset'))
     if (offset) {
@@ -35,8 +39,12 @@ assert.ok(address && typeof address === 'object')
 process.env.BRUMBY_ATTACH = 'http://127.0.0.1:' + address.port
 if (!process.env.TUI_MEMORY_SESSIONS) process.env.BRUMBY_TUI_INGEST = '1'
 const query: PageQuery = {
-  session: { provider: 'claude', sessionId: 'daemon' }, revision: 1, generation: 0,
-  density: 'balanced', showToolCalls: true, count: 80,
+  session: { provider: 'claude', sessionId: 'daemon' },
+  revision: 1,
+  generation: 0,
+  density: 'balanced',
+  showToolCalls: true,
+  count: 80,
   scrollback: { showThinking: true, showSubagents: true },
 }
 try {
@@ -45,7 +53,7 @@ try {
     for (let i = 0; i < Number(process.env.TUI_MEMORY_SESSIONS); i++) {
       held.push(await readTranscriptRange({ ...query, session: { ...query.session, sessionId: 'daemon-' + i } }))
     }
-    await new Promise(resolve => setTimeout(resolve, 2000))
+    await new Promise((resolve) => setTimeout(resolve, 2000))
     console.log(JSON.stringify({ stage: 'idle', ...process.memoryUsage() }))
     assert.equal(reads, held.length)
   } else {
@@ -67,17 +75,24 @@ try {
     const { TranscriptPageStore } = await import('./transcriptPageStore')
     const open = TranscriptPageStore.open
     try {
-      TranscriptPageStore.open = () => { throw new Error('storage unavailable') }
+      TranscriptPageStore.open = () => {
+        throw new Error('storage unavailable')
+      }
       const transient = new TranscriptPages()
       const result = await transient.read('session', query, async () => compiled)
       assert.deepEqual(result.rows, (await cache.read('session', query, async () => compiled)).rows)
-    } finally { TranscriptPageStore.open = open }
+    } finally {
+      TranscriptPageStore.open = open
+    }
     const detail = await readAndBuildTranscriptAsync(query.session, 'balanced', true)
-    assert.deepEqual(detail.rawMessages.map(message => message.uuid), raw.map(message => message.uuid))
+    assert.deepEqual(
+      detail.rawMessages.map((message) => message.uuid),
+      raw.map((message) => message.uuid),
+    )
     if (raw.length > 2000) assert.ok(continuations > 0)
     const before = reads
     const first = await readTranscriptRange(query)
-    await new Promise(resolve => setTimeout(resolve, 800))
+    await new Promise((resolve) => setTimeout(resolve, 800))
     const older = await readTranscriptRange({ ...query, offset: 0, knownDirectory: first.directoryId })
     assert.equal(first.directoryId, older.directoryId)
     assert.equal(older.start, 0)

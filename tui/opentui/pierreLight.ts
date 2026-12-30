@@ -42,16 +42,27 @@ function loadPierreLight(): PierreLight {
     const patches = loadInternal<{ parsePatchFiles: PierreLight['parsePatchFiles'] }>('@pierre/diffs', './utils/parsePatchFiles.js')
     const newline = loadInternal<{ cleanLastNewline: PierreLight['cleanLastNewline'] }>('@pierre/diffs', './utils/cleanLastNewline.js')
     const treePath = loadInternal<{ parseInputPath: (path: string) => TreesPathEntry }>('@pierre/trees', './path-store/src/path.js')
-    const treeSort = loadInternal<{ comparePreparedPaths: (left: TreesPathEntry, right: TreesPathEntry) => number }>('@pierre/trees', './path-store/src/sort.js')
-    if (typeof patches.parsePatchFiles !== 'function' || typeof newline.cleanLastNewline !== 'function'
-      || typeof treePath.parseInputPath !== 'function' || typeof treeSort.comparePreparedPaths !== 'function') {
+    const treeSort = loadInternal<{ comparePreparedPaths: (left: TreesPathEntry, right: TreesPathEntry) => number }>(
+      '@pierre/trees',
+      './path-store/src/sort.js',
+    )
+    if (
+      typeof patches.parsePatchFiles !== 'function' ||
+      typeof newline.cleanLastNewline !== 'function' ||
+      typeof treePath.parseInputPath !== 'function' ||
+      typeof treeSort.comparePreparedPaths !== 'function'
+    ) {
       throw new Error('unexpected @pierre internals')
     }
     return {
       source: 'internal',
       parsePatchFiles: patches.parsePatchFiles,
       cleanLastNewline: newline.cleanLastNewline,
-      sortTreePaths: (paths) => paths.map(treePath.parseInputPath).sort(treeSort.comparePreparedPaths).map((entry) => entry.path),
+      sortTreePaths: (paths) =>
+        paths
+          .map(treePath.parseInputPath)
+          .sort(treeSort.comparePreparedPaths)
+          .map((entry) => entry.path),
     }
   } catch {
     const diffs = requireModule('@pierre/diffs') as typeof import('@pierre/diffs')

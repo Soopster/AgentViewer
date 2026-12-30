@@ -5,7 +5,10 @@ import { transcriptPayloadBytes } from './transcriptPayloadSize'
 /** Legacy view-cache API, backed by the same session ownership budget as the
  * delivery layer. Eviction releases every view/loader representation together. */
 export class TranscriptDetailCache extends Map<string, TuiSessionDetail> {
-  constructor(private budget: SessionCacheBudget = mainTranscriptBudget, private capacity = 8) {
+  constructor(
+    private budget: SessionCacheBudget = mainTranscriptBudget,
+    private capacity = 8,
+  ) {
     super()
     budget.register(this)
   }
@@ -20,5 +23,7 @@ export class TranscriptDetailCache extends Map<string, TuiSessionDetail> {
     }
     return this
   }
-  evictSession(key: string) { super.delete(key) }
+  evictSession(key: string) {
+    super.delete(key)
+  }
 }

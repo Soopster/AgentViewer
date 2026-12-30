@@ -29,18 +29,31 @@ export const runtime: ProviderRuntime = {
     const stream = new ReadableStream({
       async start(controller) {
         let closed = false
-        const send = (chunk: string) => { if (closed) return; try { controller.enqueue(encoder.encode(chunk)) } catch { closed = true } }
+        const send = (chunk: string) => {
+          if (closed) return
+          try {
+            controller.enqueue(encoder.encode(chunk))
+          } catch {
+            closed = true
+          }
+        }
         const turn = new AbortController()
         const onAbort = () => turn.abort()
         signal.addEventListener('abort', onAbort, { once: true })
-        setRunningSession(sessionId, { provider: 'mod', ...(params.providerInstanceId ? { providerInstanceId: params.providerInstanceId } : {}), interrupt: async () => { turn.abort() } })
+        setRunningSession(sessionId, {
+          provider: 'mod',
+          ...(params.providerInstanceId ? { providerInstanceId: params.providerInstanceId } : {}),
+          interrupt: async () => {
+            turn.abort()
+          },
+        })
         broadcastLiveSessionTurnStart('mod', sessionId)
         send(`event: turn-accepted\ndata: ${JSON.stringify({ sessionId, provider: 'mod' })}\n\n`)
         try {
           const mod = await currentModProvider(executable)
           if (!mod) throw new Error('No provider mod is installed for this instance')
           // A copy: the conversation before this turn, whatever the mod does to its own store while it streams.
-          const history = (await mod.provider.readMessages(sessionId)).map(entry => ({ ...entry }))
+          const history = (await mod.provider.readMessages(sessionId)).map((entry) => ({ ...entry }))
           const reply = await mod.provider.sendTurn({ sessionId, message, history, signal: turn.signal })
           const emit = (delta: string) => {
             if (!delta) return
@@ -49,14 +62,25 @@ export const runtime: ProviderRuntime = {
           }
           if (typeof reply === 'string') emit(reply)
           else if (reply && typeof (reply as unknown as Promise<string>).then === 'function') emit(String(await (reply as unknown as Promise<string>)))
-          else for await (const delta of reply as AsyncIterable<string>) { if (turn.signal.aborted) break; emit(String(delta)) }
+          else
+            for await (const delta of reply as AsyncIterable<string>) {
+              if (turn.signal.aborted) break
+              emit(String(delta))
+            }
         } catch (error) {
           if (!turn.signal.aborted) send(`event: error\ndata: ${JSON.stringify({ error: error instanceof Error ? error.message : 'Mod provider failed' })}\n\n`)
         } finally {
           signal.removeEventListener('abort', onAbort)
           clearRunningSession(sessionId)
           broadcastLiveSessionTurnEnd('mod', sessionId)
-          if (!closed) { closed = true; try { controller.close() } catch { /* closed downstream */ } }
+          if (!closed) {
+            closed = true
+            try {
+              controller.close()
+            } catch {
+              /* closed downstream */
+            }
+          }
         }
       },
     })

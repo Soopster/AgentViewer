@@ -6,6 +6,7 @@ const keyOf = (session: { provider: AgentProvider; sessionId: string }) => `${se
 
 /** Replaces what `owner` shows; an empty list is a surface that closed. */
 export function setViewedSessions(owner: object, sessions: readonly { provider: AgentProvider; sessionId: string }[]): void {
-  if (sessions.length) viewed.set(owner, new Set(sessions.map(keyOf))); else viewed.delete(owner)
+  if (sessions.length) viewed.set(owner, new Set(sessions.map(keyOf)))
+  else viewed.delete(owner)
 }
-export const isSessionViewed = (session: { provider: AgentProvider; sessionId: string }): boolean => [...viewed.values()].some(set => set.has(keyOf(session)))
+export const isSessionViewed = (session: { provider: AgentProvider; sessionId: string }): boolean => [...viewed.values()].some((set) => set.has(keyOf(session)))

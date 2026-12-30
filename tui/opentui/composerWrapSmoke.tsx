@@ -26,7 +26,9 @@ await act(async () => {
   await setup.flush()
 })
 for (let index = 0; index < 5; index += 1) {
-  act(() => { setup.mockInput.pressArrow('down') })
+  act(() => {
+    setup.mockInput.pressArrow('down')
+  })
 }
 act(() => {
   setup.mockInput.pressEnter()
@@ -42,11 +44,14 @@ type ComposerTextarea = {
   wrapMode: string
   editorView: { getTotalVirtualLineCount: () => number }
 }
-const textarea = () =>
-  setup.renderer.root.findDescendantById('composer-textarea') as unknown as ComposerTextarea | null
+const textarea = () => setup.renderer.root.findDescendantById('composer-textarea') as unknown as ComposerTextarea | null
 const settle = async (ms = 300) => {
-  await act(async () => { await new Promise((resolve) => setTimeout(resolve, ms)) })
-  await act(async () => { await setup.flush() })
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, ms))
+  })
+  await act(async () => {
+    await setup.flush()
+  })
 }
 
 // Capitals are app shortcuts outside the composer (⇧O opened the surface
@@ -75,7 +80,9 @@ if (!setup.renderer.root.findDescendantById('chat-composer-focus-state')) {
 }
 // One press, then poll: `c` only activates while the composer is inactive, so a
 // second press after it lands is typed into the draft instead.
-act(() => { setup.mockInput.pressKey('c') })
+act(() => {
+  setup.mockInput.pressKey('c')
+})
 for (let attempt = 0; attempt < 40 && !textarea()?.focused; attempt += 1) {
   await settle()
 }
@@ -91,26 +98,18 @@ for (let attempt = 0; attempt < 12 && (textarea()?.plainText.length ?? 0) < draf
   await settle()
 }
 if ((textarea()?.plainText.length ?? 0) !== draft.length) {
-  throw new Error(
-    `Composer holds ${textarea()?.plainText.length ?? 0} of ${draft.length} typed characters:\n`
-    + setup.captureCharFrame(),
-  )
+  throw new Error(`Composer holds ${textarea()?.plainText.length ?? 0} of ${draft.length} typed characters:\n` + setup.captureCharFrame())
 }
 
 // A single logical line should produce multiple virtual rows and grow the
 // compact composer, rather than scrolling within one clipped viewport row.
 const wrappedTextarea = textarea()
 const totalLines = wrappedTextarea?.editorView.getTotalVirtualLineCount() ?? 0
-if (
-  !wrappedTextarea
-  || wrappedTextarea.wrapMode !== 'word'
-  || totalLines <= 1
-  || wrappedTextarea.height <= initialHeight
-) {
+if (!wrappedTextarea || wrappedTextarea.wrapMode !== 'word' || totalLines <= 1 || wrappedTextarea.height <= initialHeight) {
   throw new Error(
-    `Long text did not expand the chat composer `
-    + `(wrap=${wrappedTextarea?.wrapMode ?? 'missing'}, total=${totalLines}, `
-    + `height=${wrappedTextarea?.height ?? 0}, initial=${initialHeight}):\n${setup.captureCharFrame()}`,
+    `Long text did not expand the chat composer ` +
+      `(wrap=${wrappedTextarea?.wrapMode ?? 'missing'}, total=${totalLines}, ` +
+      `height=${wrappedTextarea?.height ?? 0}, initial=${initialHeight}):\n${setup.captureCharFrame()}`,
   )
 }
 

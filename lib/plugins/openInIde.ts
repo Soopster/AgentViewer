@@ -42,22 +42,35 @@ export type FileOpenRoute = (request: FileOpenRequest, fallback: () => void) => 
 
 let route: FileOpenRoute | null = null
 const listeners = new Set<() => void>()
-const notify = () => { for (const listener of listeners) listener() }
+const notify = () => {
+  for (const listener of listeners) listener()
+}
 
 export function setFileOpenRoute(next: FileOpenRoute): () => void {
   route = next
   notify()
-  return () => { if (route === next) { route = null; notify() } }
+  return () => {
+    if (route === next) {
+      route = null
+      notify()
+    }
+  }
 }
 
 /** Ask before opening a file the host's way. True when the route took it. */
 export function routeFileOpen(request: FileOpenRequest, fallback: () => void = () => {}): boolean {
   if (!route || !request.path) return false
-  try { return route(request, fallback) } catch { return false }
+  try {
+    return route(request, fallback)
+  } catch {
+    return false
+  }
 }
 
 export const hasFileOpenRoute = () => route !== null
 export function subscribeFileOpenRoute(listener: () => void): () => void {
   listeners.add(listener)
-  return () => { listeners.delete(listener) }
+  return () => {
+    listeners.delete(listener)
+  }
 }

@@ -1,8 +1,4 @@
-import {
-  sendChannelMessage,
-  type ChannelBridgeConfig,
-  type ChannelMessageResponse,
-} from './channelBridge'
+import { sendChannelMessage, type ChannelBridgeConfig, type ChannelMessageResponse } from './channelBridge'
 
 export const CHANNEL_BRIDGE_OUTBOX_VERSION = 1 as const
 export const CHANNEL_BRIDGE_BROWSER_OUTBOX_KEY = 'brumby:channel-bridge-outbox:v1'
@@ -37,10 +33,7 @@ export type ChannelBridgeFlushResult = {
   error?: Error
 }
 
-type DeliverChannelMessage = (
-  config: ChannelBridgeConfig,
-  entry: ChannelBridgeOutboxEntry,
-) => Promise<ChannelMessageResponse>
+type DeliverChannelMessage = (config: ChannelBridgeConfig, entry: ChannelBridgeOutboxEntry) => Promise<ChannelMessageResponse>
 
 const storageLocks = new WeakMap<ChannelBridgeOutboxStorage, Promise<void>>()
 
@@ -52,22 +45,22 @@ function isOutboxEntry(value: unknown): value is ChannelBridgeOutboxEntry {
   if (!value || typeof value !== 'object') return false
   const record = value as Record<string, unknown>
   return (
-    record.version === CHANNEL_BRIDGE_OUTBOX_VERSION
-    && typeof record.messageId === 'string'
-    && Boolean(record.messageId)
-    && typeof record.baseUrl === 'string'
-    && Boolean(record.baseUrl)
-    && typeof record.targetSessionId === 'string'
-    && Boolean(record.targetSessionId)
-    && typeof record.text === 'string'
-    && Boolean(record.text.trim())
-    && typeof record.createdAt === 'string'
-    && typeof record.attempts === 'number'
-    && Number.isSafeInteger(record.attempts)
-    && record.attempts >= 0
-    && (record.chatId === undefined || typeof record.chatId === 'string')
-    && (record.ownerKey === undefined || typeof record.ownerKey === 'string')
-    && (record.lastAttemptAt === undefined || typeof record.lastAttemptAt === 'string')
+    record.version === CHANNEL_BRIDGE_OUTBOX_VERSION &&
+    typeof record.messageId === 'string' &&
+    Boolean(record.messageId) &&
+    typeof record.baseUrl === 'string' &&
+    Boolean(record.baseUrl) &&
+    typeof record.targetSessionId === 'string' &&
+    Boolean(record.targetSessionId) &&
+    typeof record.text === 'string' &&
+    Boolean(record.text.trim()) &&
+    typeof record.createdAt === 'string' &&
+    typeof record.attempts === 'number' &&
+    Number.isSafeInteger(record.attempts) &&
+    record.attempts >= 0 &&
+    (record.chatId === undefined || typeof record.chatId === 'string') &&
+    (record.ownerKey === undefined || typeof record.ownerKey === 'string') &&
+    (record.lastAttemptAt === undefined || typeof record.lastAttemptAt === 'string')
   )
 }
 
@@ -88,8 +81,7 @@ export function sanitizeChannelBridgeOutbox(value: unknown): ChannelBridgeOutbox
 }
 
 export function createChannelBridgeMessageId(): string {
-  return globalThis.crypto?.randomUUID?.()
-    ?? `channel-${Date.now()}-${Math.random().toString(36).slice(2)}`
+  return globalThis.crypto?.randomUUID?.() ?? `channel-${Date.now()}-${Math.random().toString(36).slice(2)}`
 }
 
 export function createChannelBridgeOutboxEntry(params: {
@@ -121,7 +113,9 @@ export function createChannelBridgeOutboxEntry(params: {
 async function withStorageLock<T>(storage: ChannelBridgeOutboxStorage, work: () => Promise<T>): Promise<T> {
   const previous = storageLocks.get(storage) ?? Promise.resolve()
   let release!: () => void
-  const current = new Promise<void>((resolve) => { release = resolve })
+  const current = new Promise<void>((resolve) => {
+    release = resolve
+  })
   const tail = previous.then(() => current)
   storageLocks.set(storage, tail)
   await previous
@@ -133,10 +127,7 @@ async function withStorageLock<T>(storage: ChannelBridgeOutboxStorage, work: () 
   }
 }
 
-export async function enqueueChannelBridgeMessage(
-  storage: ChannelBridgeOutboxStorage,
-  entry: ChannelBridgeOutboxEntry,
-): Promise<void> {
+export async function enqueueChannelBridgeMessage(storage: ChannelBridgeOutboxStorage, entry: ChannelBridgeOutboxEntry): Promise<void> {
   await withStorageLock(storage, async () => {
     const entries = sanitizeChannelBridgeOutbox(await storage.load())
     if (entries.some((candidate) => candidate.messageId === entry.messageId)) return
@@ -144,11 +135,12 @@ export async function enqueueChannelBridgeMessage(
   })
 }
 
-const defaultDeliver: DeliverChannelMessage = (config, entry) => sendChannelMessage(config, entry.text, {
-  chatId: entry.chatId,
-  messageId: entry.messageId,
-  targetSessionId: entry.targetSessionId,
-})
+const defaultDeliver: DeliverChannelMessage = (config, entry) =>
+  sendChannelMessage(config, entry.text, {
+    chatId: entry.chatId,
+    messageId: entry.messageId,
+    targetSessionId: entry.targetSessionId,
+  })
 
 export async function flushChannelBridgeOutbox(
   storage: ChannelBridgeOutboxStorage,
@@ -175,7 +167,7 @@ export async function flushChannelBridgeOutbox(
         attempts: candidate.attempts + 1,
         lastAttemptAt: new Date().toISOString(),
       }
-      entries = entries.map((entry) => entry.messageId === attempted.messageId ? attempted : entry)
+      entries = entries.map((entry) => (entry.messageId === attempted.messageId ? attempted : entry))
       await storage.save(entries)
       try {
         const response = await deliver(config, attempted)

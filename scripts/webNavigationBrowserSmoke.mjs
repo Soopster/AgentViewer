@@ -12,25 +12,37 @@ let browser
 let server
 try {
   const bundle = path.join(directory, 'fixture.js')
-  await build({ entryPoints: ['scripts/webNavigationBrowserFixture.tsx'], bundle: true,
-    platform: 'browser', jsx: 'automatic', outfile: bundle, logLevel: 'silent' })
+  await build({
+    entryPoints: ['scripts/webNavigationBrowserFixture.tsx'],
+    bundle: true,
+    platform: 'browser',
+    jsx: 'automatic',
+    outfile: bundle,
+    logLevel: 'silent',
+  })
   const script = await readFile(bundle)
   server = createServer((request, response) => {
     response.setHeader('Content-Type', request.url === '/fixture.js' ? 'text/javascript' : 'text/html')
-    response.end(request.url === '/fixture.js' ? script : '<!doctype html><style>[data-slot=sidebar-rail]{position:absolute;right:0;top:0;bottom:0;width:12px;z-index:10}</style><div id="root"></div><script src="/fixture.js"></script>')
+    response.end(
+      request.url === '/fixture.js'
+        ? script
+        : '<!doctype html><style>[data-slot=sidebar-rail]{position:absolute;right:0;top:0;bottom:0;width:12px;z-index:10}</style><div id="root"></div><script src="/fixture.js"></script>',
+    )
   })
-  await new Promise((resolve, reject) => { server.once('error', reject); server.listen(0, '127.0.0.1', resolve) })
+  await new Promise((resolve, reject) => {
+    server.once('error', reject)
+    server.listen(0, '127.0.0.1', resolve)
+  })
   const chrome = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
-  browser = await chromium.launch({ headless: true,
-    executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE ?? (existsSync(chrome) ? chrome : undefined) })
+  browser = await chromium.launch({ headless: true, executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE ?? (existsSync(chrome) ? chrome : undefined) })
   const page = await browser.newPage({ viewport: { width: 1400, height: 1100 } })
   page.setDefaultTimeout(10000)
   const errors = []
   const searches = []
   const edits = []
   let failedUnpin = false
-  page.on('pageerror', error => errors.push(String(error)))
-  await page.route('**/api/**', async route => {
+  page.on('pageerror', (error) => errors.push(String(error)))
+  await page.route('**/api/**', async (route) => {
     const url = new URL(route.request().url())
     if (url.pathname === '/api/sessions/alpha' && route.request().method() === 'PATCH') {
       edits.push(route.request().postDataJSON())
@@ -49,13 +61,27 @@ try {
     if (url.pathname === '/api/session-index/search') {
       const query = url.searchParams.get('q')
       searches.push(Object.fromEntries(url.searchParams))
-      if (query === 'older') await new Promise(resolve => setTimeout(resolve, 350))
-      const results = query === 'needle' || query === 'older' ? [{
-        session: { key: 'claude:indexed', sessionId: 'indexed', provider: 'claude', title: 'Indexed fixture', cwd: '/fixture/alpha' },
-        score: 100,
-        matches: [{ messageKey: 'match', uuid: 'target-message', type: 'assistant', timestampMs: null,
-          snippet: query === 'older' ? 'Stale response' : 'needle match', score: 100, toolNames: [] }],
-      }] : []
+      if (query === 'older') await new Promise((resolve) => setTimeout(resolve, 350))
+      const results =
+        query === 'needle' || query === 'older'
+          ? [
+              {
+                session: { key: 'claude:indexed', sessionId: 'indexed', provider: 'claude', title: 'Indexed fixture', cwd: '/fixture/alpha' },
+                score: 100,
+                matches: [
+                  {
+                    messageKey: 'match',
+                    uuid: 'target-message',
+                    type: 'assistant',
+                    timestampMs: null,
+                    snippet: query === 'older' ? 'Stale response' : 'needle match',
+                    score: 100,
+                    toolNames: [],
+                  },
+                ],
+              },
+            ]
+          : []
       // The old query may have been aborted while its response was delayed.
       return route.fulfill({ json: { query, total: results.length, results } }).catch(() => {})
     }
@@ -92,13 +118,15 @@ try {
   await other.getByPlaceholder('tag1, tag2').press('Enter')
   await other.getByText('#isolated', { exact: true }).waitFor()
   assert.equal(await alpha.getByText('#isolated', { exact: true }).count(), 0)
-  await page.waitForFunction(() => JSON.parse(document.querySelector('[data-testid="events"]').textContent).some(event => event.startsWith('tag:alpha:') && event.includes('isolated')))
-  assert.ok(edits.some(edit => edit.title === 'Other renamed' && edit.providerInstanceId === 'claude-other'))
-  assert.ok(edits.some(edit => edit.tag === 'mv-tags:["personal","isolated"]' && edit.providerInstanceId === 'claude-other'))
+  await page.waitForFunction(() =>
+    JSON.parse(document.querySelector('[data-testid="events"]').textContent).some((event) => event.startsWith('tag:alpha:') && event.includes('isolated')),
+  )
+  assert.ok(edits.some((edit) => edit.title === 'Other renamed' && edit.providerInstanceId === 'claude-other'))
+  assert.ok(edits.some((edit) => edit.tag === 'mv-tags:["personal","isolated"]' && edit.providerInstanceId === 'claude-other'))
   await alpha.hover()
   await alpha.getByTitle('Pin', { exact: true }).click()
   await alpha.getByTitle('Unpin', { exact: true }).waitFor()
-  const unpinResponse = page.waitForResponse(response => response.url().endsWith('/inbox') && response.status() === 500)
+  const unpinResponse = page.waitForResponse((response) => response.url().endsWith('/inbox') && response.status() === 500)
   await alpha.getByTitle('Unpin', { exact: true }).click()
   await unpinResponse
   await alpha.getByTitle('Unpin', { exact: true }).waitFor()
@@ -113,14 +141,17 @@ try {
   await page.getByTestId('palette').click()
   const query = page.getByPlaceholder('Search messages, sessions, projects, commands, or providers...')
   await query.fill('older')
-  await page.waitForRequest(request => new URL(request.url()).searchParams.get('q') === 'older')
+  await page.waitForRequest((request) => new URL(request.url()).searchParams.get('q') === 'older')
   await query.fill('needle')
   const match = page.getByText('needle match', { exact: true })
   await match.waitFor()
   await page.waitForTimeout(400)
   assert.equal(await page.getByText('Stale response', { exact: true }).count(), 0)
-  assert.ok(searches.some(request => request.q === 'needle' && request.dir === '/fixture/alpha'
-    && request.messagesOnly === '1' && request.includeWorktrees === 'true'))
+  assert.ok(
+    searches.some(
+      (request) => request.q === 'needle' && request.dir === '/fixture/alpha' && request.messagesOnly === '1' && request.includeWorktrees === 'true',
+    ),
+  )
   await match.click()
   await page.waitForFunction(() => document.querySelector('[data-testid="events"]').textContent.includes('message:indexed:target-message'))
   await page.getByTestId('palette').click()
@@ -132,6 +163,6 @@ try {
   console.log('Web navigation browser smoke passed: filtering, rename/tags, inbox rollback, resize, scoped search, cancellation, target selection, and rebuild')
 } finally {
   await browser?.close()
-  if (server) await new Promise(resolve => server.close(resolve))
+  if (server) await new Promise((resolve) => server.close(resolve))
   await rm(directory, { recursive: true, force: true })
 }

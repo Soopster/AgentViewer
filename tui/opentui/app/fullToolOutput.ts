@@ -15,7 +15,12 @@ export function toggleFullToolOutput(cardKey: string): void {
 
 export function useFullToolOutput(cardKey: string): boolean {
   return useSyncExternalStore(
-    listener => { listeners.add(listener); return () => { listeners.delete(listener) } },
+    (listener) => {
+      listeners.add(listener)
+      return () => {
+        listeners.delete(listener)
+      }
+    },
     () => shown.has(cardKey),
   )
 }

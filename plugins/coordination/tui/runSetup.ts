@@ -9,9 +9,24 @@ export function coordRunProviders(): AgentProvider[] {
   return on.length > 0 ? on : COORD_RUN_PROVIDER_CHOICES
 }
 const COORD_MODAL_FOCUS_ORDER = [
-  'prompt', 'acceptance', 'nonGoals', 'manualQa', 'escalation',
-  'playbook', 'playbookArgs', 'provider', 'pool', 'agents', 'tokenBudget',
-  'durationBudget', 'worktrees', 'gate', 'autonomy', 'plans', 'review', 'launch',
+  'prompt',
+  'acceptance',
+  'nonGoals',
+  'manualQa',
+  'escalation',
+  'playbook',
+  'playbookArgs',
+  'provider',
+  'pool',
+  'agents',
+  'tokenBudget',
+  'durationBudget',
+  'worktrees',
+  'gate',
+  'autonomy',
+  'plans',
+  'review',
+  'launch',
 ] as const
 export type CoordModalFocus = (typeof COORD_MODAL_FOCUS_ORDER)[number]
 export function moveCoordModalFocus(current: CoordModalFocus, direction: 1 | -1): CoordModalFocus {
@@ -29,5 +44,8 @@ export function cycleCoordAutonomy(current: ProtocolAutonomy, direction: 1 | -1)
   return COORD_AUTONOMY_LEVELS[(Math.max(index, 0) + direction + COORD_AUTONOMY_LEVELS.length) % COORD_AUTONOMY_LEVELS.length]
 }
 export function parseCoordContractLines(value: string): string[] {
-  return value.split(/\r?\n|;/).map((line) => line.trim()).filter(Boolean)
+  return value
+    .split(/\r?\n|;/)
+    .map((line) => line.trim())
+    .filter(Boolean)
 }

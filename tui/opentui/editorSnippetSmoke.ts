@@ -1,9 +1,6 @@
 import { parseEditorSnippet } from '../../plugins/editor/tui/editorSnippet'
 
-const parsed = parseEditorSnippet(
-  'function ${1:name}(${2:first}, $2, ${3|fast,safe|}) {\n  ${4:${TM_FILENAME_BASE}}\n  $0\n}',
-  { TM_FILENAME_BASE: 'worker' },
-)
+const parsed = parseEditorSnippet('function ${1:name}(${2:first}, $2, ${3|fast,safe|}) {\n  ${4:${TM_FILENAME_BASE}}\n  $0\n}', { TM_FILENAME_BASE: 'worker' })
 
 if (parsed.text !== 'function name(first, first, fast) {\n  worker\n  \n}') {
   throw new Error(`Snippet text was not expanded safely: ${JSON.stringify(parsed)}`)
@@ -12,9 +9,11 @@ if (parsed.tabstops.map((tabstop) => tabstop.index).join(',') !== '1,2,3,4,0') {
   throw new Error(`Snippet tabstops were not ordered with the final cursor last: ${JSON.stringify(parsed.tabstops)}`)
 }
 const mirrored = parsed.tabstops.find((tabstop) => tabstop.index === 2)
-if (mirrored?.ranges.length !== 2
-  || parsed.text.slice(mirrored.ranges[0]!.start, mirrored.ranges[0]!.end) !== 'first'
-  || parsed.text.slice(mirrored.ranges[1]!.start, mirrored.ranges[1]!.end) !== 'first') {
+if (
+  mirrored?.ranges.length !== 2 ||
+  parsed.text.slice(mirrored.ranges[0]!.start, mirrored.ranges[0]!.end) !== 'first' ||
+  parsed.text.slice(mirrored.ranges[1]!.start, mirrored.ranges[1]!.end) !== 'first'
+) {
   throw new Error(`Mirrored snippet placeholder ranges were not retained: ${JSON.stringify(mirrored)}`)
 }
 const escaped = parseEditorSnippet('cost \\$5, choice ${1|a\\,b,c|}, end \\}')
@@ -22,10 +21,9 @@ if (escaped.text !== 'cost $5, choice a,b, end }') {
   throw new Error(`Escaped snippet syntax was corrupted: ${JSON.stringify(escaped)}`)
 }
 
-const transformed = parseEditorSnippet(
-  '${1:helloWorld} -> ${1/([a-z])([A-Z])/$1_${2:/downcase}/g} · ${TM_FILENAME/(.*)\\..+$/${1:/upcase}/}',
-  { TM_FILENAME: 'worker.ts' },
-)
+const transformed = parseEditorSnippet('${1:helloWorld} -> ${1/([a-z])([A-Z])/$1_${2:/downcase}/g} · ${TM_FILENAME/(.*)\\..+$/${1:/upcase}/}', {
+  TM_FILENAME: 'worker.ts',
+})
 if (transformed.text !== 'helloWorld -> hello_world · WORKER') {
   throw new Error(`Snippet transforms were not applied: ${JSON.stringify(transformed)}`)
 }
@@ -35,16 +33,11 @@ if (!transformedMirror?.ranges[1]?.transform || transformedMirror.ranges[0]?.tra
 }
 
 const forwardTransform = parseEditorSnippet('${1/(.*)/${1:/upcase}/} ${1:name}')
-if (forwardTransform.text !== 'NAME name'
-  || forwardTransform.tabstops[0]?.ranges[0]?.start !== 5
-  || !forwardTransform.tabstops[0]?.ranges[1]?.transform) {
+if (forwardTransform.text !== 'NAME name' || forwardTransform.tabstops[0]?.ranges[0]?.start !== 5 || !forwardTransform.tabstops[0]?.ranges[1]?.transform) {
   throw new Error(`Forward transformed mirrors did not retain an editable primary: ${JSON.stringify(forwardTransform)}`)
 }
 
-const conditional = parseEditorSnippet(
-  '${TM_FILENAME/(.*)(\\.ts)$/${1:/capitalize}${2:+-typescript}/}',
-  { TM_FILENAME: 'worker.ts' },
-)
+const conditional = parseEditorSnippet('${TM_FILENAME/(.*)(\\.ts)$/${1:/capitalize}${2:+-typescript}/}', { TM_FILENAME: 'worker.ts' })
 if (conditional.text !== 'Worker-typescript') {
   throw new Error(`Conditional snippet formats were not applied: ${JSON.stringify(conditional)}`)
 }
@@ -68,9 +61,11 @@ console.log('Editor snippet expansion and tabstop smoke passed.')
 const nested = parseEditorSnippet('${1:outer ${2:inner}} $1')
 const nestedOuter = nested.tabstops.find((tabstop) => tabstop.index === 1)
 const nestedInner = nested.tabstops.find((tabstop) => tabstop.index === 2)
-if (nested.text !== 'outer inner outer inner'
-  || nested.text.slice(nestedOuter!.ranges[0]!.start, nestedOuter!.ranges[0]!.end) !== 'outer inner'
-  || nested.text.slice(nestedInner!.ranges[0]!.start, nestedInner!.ranges[0]!.end) !== 'inner') {
+if (
+  nested.text !== 'outer inner outer inner' ||
+  nested.text.slice(nestedOuter!.ranges[0]!.start, nestedOuter!.ranges[0]!.end) !== 'outer inner' ||
+  nested.text.slice(nestedInner!.ranges[0]!.start, nestedInner!.ranges[0]!.end) !== 'inner'
+) {
   throw new Error(`Nested placeholder ranges drifted: ${JSON.stringify(nested)}`)
 }
 // Three levels deep still resolves to the innermost default, once.
@@ -80,9 +75,7 @@ if (parseEditorSnippet('${1:${2:${3:x}}}').text !== 'x') throw new Error('Deeply
 // first default even when the default is declared after a bare reference.
 const repeated = parseEditorSnippet('${1:x} $1 $1')
 const backwards = parseEditorSnippet('$1 and ${1:seed}')
-if (repeated.tabstops.find((tabstop) => tabstop.index === 1)?.ranges.length !== 3
-  || repeated.text !== 'x x x'
-  || backwards.text !== 'seed and seed') {
+if (repeated.tabstops.find((tabstop) => tabstop.index === 1)?.ranges.length !== 3 || repeated.text !== 'x x x' || backwards.text !== 'seed and seed') {
   throw new Error(`Repeated tabstop mirroring drifted: ${JSON.stringify([repeated, backwards])}`)
 }
 // A second default for an index already seeded does not re-write the first.

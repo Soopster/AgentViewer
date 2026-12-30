@@ -20,13 +20,18 @@ export function formatActivityCounts(counts: Map<CompactActivityKind, number>) {
     edit: ['Edited', 'file', 'files'],
     tool: ['Used', 'other tool', 'other tools'],
   }
-  return [...counts].map(([kind, count], index) => {
-    const [verb, singular, plural] = labels[kind]
-    return `${index ? verb.toLowerCase() : verb} ${count} ${count === 1 ? singular : plural}`
-  }).join(', ')
+  return [...counts]
+    .map(([kind, count], index) => {
+      const [verb, singular, plural] = labels[kind]
+      return `${index ? verb.toLowerCase() : verb} ${count} ${count === 1 ? singular : plural}`
+    })
+    .join(', ')
 }
 
 export function foldedCommandSummary(count: number, command: string): string {
-  const firstLine = command.trim().split(/\r?\n/, 1)[0].replace(/^\$\s*/, '')
+  const firstLine = command
+    .trim()
+    .split(/\r?\n/, 1)[0]
+    .replace(/^\$\s*/, '')
   return (count > 1 ? count + ' tool calls · ' : '') + 'Ran ' + firstLine
 }

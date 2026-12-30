@@ -18,7 +18,9 @@ export const DELEGATED_WINDOW_MAX = 2_000
 
 let delegate: SessionReadDelegate | null = null
 
-export function installSessionReadDelegate(next: SessionReadDelegate | null): void { delegate = next }
+export function installSessionReadDelegate(next: SessionReadDelegate | null): void {
+  delegate = next
+}
 
 /**
  * Claude's transcript is a file both isolates see alike. The other providers keep live turns in

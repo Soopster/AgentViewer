@@ -29,11 +29,16 @@ export async function POST(request: Request) {
         previews.set(id, tab)
         if (request.signal.aborted) tab.close()
         return Response.json({ id })
-      } finally { starting-- }
+      } finally {
+        starting--
+      }
     }
     if (!preview) throw new Error('Preview expired. Reopen interactive mode.')
     if (action.op === 'share') return Response.json({ prompt: preview.share() })
-    if (action.op === 'take') { preview.take(); return Response.json({}) }
+    if (action.op === 'take') {
+      preview.take()
+      return Response.json({})
+    }
     return Response.json(await preview.run(action))
   } catch (e) {
     return Response.json({ error: String(e).slice(0, 500) }, { status: 400 })

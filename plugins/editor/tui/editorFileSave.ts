@@ -1,12 +1,7 @@
 import { open, readFile, rename, stat, unlink } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
 import { resolveSafeEditorFile } from './editorFileOperations'
-import {
-  decodeEditorFileText,
-  editorTextFromDisk,
-  editorTextToDisk,
-  type EditorLineEnding,
-} from './editorLineEndings'
+import { decodeEditorFileText, editorTextFromDisk, editorTextToDisk, type EditorLineEnding } from './editorLineEndings'
 
 let saveCounter = 0
 
@@ -53,7 +48,8 @@ export async function saveEditorFileSafely(
     handle = undefined
     // Recheck immediately before replacement so an edit that landed while the
     // temporary file was being flushed is never silently overwritten.
-    if (editorTextFromDisk(decodeEditorFileText(await readFile(target.absolute), target.path)).content !== savedContent) throw new EditorDiskConflictError(target.path)
+    if (editorTextFromDisk(decodeEditorFileText(await readFile(target.absolute), target.path)).content !== savedContent)
+      throw new EditorDiskConflictError(target.path)
     const latestTarget = await resolveSafeEditorFile(root, path)
     if (latestTarget.absolute !== target.absolute) throw new EditorDiskConflictError(target.path)
     await rename(temporary, target.absolute)
@@ -61,7 +57,11 @@ export async function saveEditorFileSafely(
     // is already durable there without this POSIX directory-fsync step.
     if (process.platform !== 'win32') {
       const directoryHandle = await open(dirname(target.absolute), 'r')
-      try { await directoryHandle.sync() } finally { await directoryHandle.close() }
+      try {
+        await directoryHandle.sync()
+      } finally {
+        await directoryHandle.close()
+      }
     }
   } catch (error) {
     await handle?.close().catch(() => {})

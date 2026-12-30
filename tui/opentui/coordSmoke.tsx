@@ -21,7 +21,9 @@ execFileSync('git', ['-c', 'user.name=Brumby', '-c', 'user.email=brumby@example.
 execFileSync('git', ['worktree', 'add', '-q', '-b', 'agent/x', agentWorktreePath], { cwd: smokeRepo })
 writeFileSync(path.join(agentWorktreePath, 'agent-change.txt'), 'changed by nova\n')
 execFileSync('git', ['add', '.'], { cwd: agentWorktreePath })
-execFileSync('git', ['-c', 'user.name=Brumby', '-c', 'user.email=brumby@example.invalid', 'commit', '-qm', 'agent committed change'], { cwd: agentWorktreePath })
+execFileSync('git', ['-c', 'user.name=Brumby', '-c', 'user.email=brumby@example.invalid', 'commit', '-qm', 'agent committed change'], {
+  cwd: agentWorktreePath,
+})
 writeFileSync(path.join(agentWorktreePath, 'agent-change.txt'), 'changed again by nova\n')
 process.chdir(smokeRepo)
 
@@ -33,7 +35,7 @@ const { LIGHT_THEME } = await import('../theme')
 await listTuiProtocolRuns()
 // eval-indirected like agentCoordination's own opener: `bun:sqlite` has no
 // type declarations under tsconfig.opentui, and the bundler must not see it.
-const { Database } = await (0, eval)('import("bun:sqlite")') as { Database: new (file: string) => any }
+const { Database } = (await (0, eval)('import("bun:sqlite")')) as { Database: new (file: string) => any }
 const db = new Database(path.join(process.cwd(), '.brumby-data', 'agent-coordination', 'coordination.sqlite'))
 const ts = new Date().toISOString()
 const oldTs = new Date(Date.now() - 60_000).toISOString()
@@ -67,11 +69,12 @@ for (let index = 2; index <= 12; index += 1) {
   const eventAgent = index === 11 ? 'lead' : 'agent-1'
   // ev-12 carries a long summary so the DETAIL body must wrap: at the old
   // height the second line overlapped the header and its glyphs bled through.
-  const summary = index === 11
-    ? 'review approved'
-    : index === 12
-      ? 'Supervision checkpoint: cc-transcript blocked, last update 2026-07-25T04:20:02Z. Review current status; leave healthy work running.'
-      : `activity event ${index}`
+  const summary =
+    index === 11
+      ? 'review approved'
+      : index === 12
+        ? 'Supervision checkpoint: cc-transcript blocked, last update 2026-07-25T04:20:02Z. Review current status; leave healthy work running.'
+        : `activity event ${index}`
   db.exec(`INSERT INTO protocol_events (id, run_id, agent_id, type, summary, paths_json, timestamp, created_at)
     VALUES ('ev-${index}', 'run-smoke', '${eventAgent}', '${eventType}', '${summary}', '[]', '${eventTs}', '${eventTs}')`)
 }
@@ -100,12 +103,20 @@ const { captureCharFrame, captureSpans, mockMouse } = await testRender(
     width={smokeWidth}
     height={smokeHeight}
     initialRunId={null}
-    onOpenSession={(agent) => { openedSessionAgent = agent.name }}
-    onNewRun={() => { newRunRequests += 1 }}
-    onWatchRun={(snapshot) => { watchedRunId = snapshot.run.id }}
+    onOpenSession={(agent) => {
+      openedSessionAgent = agent.name
+    }}
+    onNewRun={() => {
+      newRunRequests += 1
+    }}
+    onWatchRun={(snapshot) => {
+      watchedRunId = snapshot.run.id
+    }}
     onClose={noop}
     onNotice={noop}
-    onKeyHandlerReady={(handler) => { handleKey = handler }}
+    onKeyHandlerReady={(handler) => {
+      handleKey = handler
+    }}
   />,
   { width: smokeWidth, height: smokeHeight },
 )
@@ -113,7 +124,9 @@ const { captureCharFrame, captureSpans, mockMouse } = await testRender(
 if (overflow) {
   const waitForText = async (needle: string) => {
     for (let i = 0; i < 50; i++) {
-      await act(async () => { await new Promise(resolve => setTimeout(resolve, 60)) })
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 60))
+      })
       if (captureCharFrame().includes(needle)) return
     }
     throw new Error(`Missing ${needle}\n${captureCharFrame()}`)
@@ -121,7 +134,7 @@ if (overflow) {
   const step = async (name: string) => {
     await act(async () => {
       handleKey?.({ name, ctrl: false, shift: false, sequence: name })
-      await new Promise(resolve => setTimeout(resolve, 35))
+      await new Promise((resolve) => setTimeout(resolve, 35))
     })
   }
   await waitForText('20 workflows')
@@ -216,11 +229,11 @@ if (!frame.includes('nova') || !frame.includes('finding') || !frame.includes('1 
 const inspectorRowMarkers = ['Agent:', 'State:', 'Tasks:', 'MAIL  ', 'TOPOLOGY']
 const inspectorRowIndexes = inspectorRowMarkers.map((marker) => frame.split('\n').findIndex((line) => line.includes(marker)))
 if (
-  inspectorRowIndexes.some((index) => index < 0)
-  || new Set(inspectorRowIndexes).size !== inspectorRowIndexes.length
-  || !frame.includes('Agent:    nova')
-  || !frame.includes('State:    working')
-  || !(frame.includes('MAIL  → lead') || (frame.includes('latest exchanges') && frame.includes('→ lead')))
+  inspectorRowIndexes.some((index) => index < 0) ||
+  new Set(inspectorRowIndexes).size !== inspectorRowIndexes.length ||
+  !frame.includes('Agent:    nova') ||
+  !frame.includes('State:    working') ||
+  !(frame.includes('MAIL  → lead') || (frame.includes('latest exchanges') && frame.includes('→ lead')))
 ) {
   console.error(`Compact Agent Inspector rows overlapped or lost their fixed columns:\n${frame}`)
   process.exit(1)
@@ -244,7 +257,9 @@ if (!overviewFocusBackground || !inactiveTaskBackground || overviewFocusBackgrou
 const waitForFrameMarker = async (marker: string, timeoutMs = 2_000): Promise<boolean> => {
   const markerDeadline = Date.now() + timeoutMs
   while (Date.now() < markerDeadline) {
-    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 50)) })
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50))
+    })
     if (captureCharFrame().includes(marker)) return true
   }
   return false
@@ -272,7 +287,7 @@ if (!committedPushSnapshot?.events.some((event) => event.summary === 'push refre
   console.error('Push refresh smoke mutation was not committed to the Coordinator snapshot')
   process.exit(1)
 }
-if (committedPushSnapshot.events.length <= eventCountBeforePush || !await waitForFrameMarker(`${committedPushSnapshot.events.length} events`, 1_000)) {
+if (committedPushSnapshot.events.length <= eventCountBeforePush || !(await waitForFrameMarker(`${committedPushSnapshot.events.length} events`, 1_000))) {
   console.error(`Agent Operations did not react to the pushed run change:\n${captureCharFrame()}`)
   process.exit(1)
 }
@@ -380,7 +395,7 @@ if (!captureCharFrame().includes('WORK BOARD')) {
 await act(async () => {
   handleKey?.({ name: 'down', ctrl: false, shift: false, sequence: '' })
 })
-if (!await waitForFrameMarker('WORK BOARD  finished')) {
+if (!(await waitForFrameMarker('WORK BOARD  finished'))) {
   console.error('Workflow down navigation did not follow the visible grouped order')
   process.exit(1)
 }
@@ -388,7 +403,7 @@ if (!await waitForFrameMarker('WORK BOARD  finished')) {
 await act(async () => {
   handleKey?.({ name: 'up', ctrl: false, shift: false, sequence: '' })
 })
-if (!await waitForFrameMarker('WORK BOARD  smoke')) {
+if (!(await waitForFrameMarker('WORK BOARD  smoke'))) {
   console.error('Workflow up navigation did not return to the previous visible workflow')
   process.exit(1)
 }
@@ -411,11 +426,13 @@ if (spanBackground('[3] AGENT INSPECTOR') !== overviewFocusBackground || !captur
 await act(async () => {
   handleKey?.({ name: 'g', ctrl: false, shift: true, sequence: 'G' })
 })
-if (!await waitForFrameMarker('Git · lead · shared checkout')) {
+if (!(await waitForFrameMarker('Git · lead · shared checkout'))) {
   console.error('Lead Git review did not open against the shared checkout')
   process.exit(1)
 }
-await act(async () => { await new Promise((resolve) => setTimeout(resolve, 350)) })
+await act(async () => {
+  await new Promise((resolve) => setTimeout(resolve, 350))
+})
 if (captureCharFrame().includes('M agent-change.txt')) {
   console.error('Lead Git review leaked changes from nova’s isolated worktree')
   process.exit(1)
@@ -448,7 +465,7 @@ if (!captureCharFrame().includes('[2/2]')) {
 await act(async () => {
   handleKey?.({ name: 'g', ctrl: false, shift: true, sequence: 'G' })
 })
-if (!await waitForFrameMarker('Git · nova · agent/x') || !await waitForFrameMarker('M agent-change.txt')) {
+if (!(await waitForFrameMarker('Git · nova · agent/x')) || !(await waitForFrameMarker('M agent-change.txt'))) {
   console.error(`Nova Git review did not use the agent worktree:\n${captureCharFrame()}`)
   process.exit(1)
 }
@@ -456,7 +473,7 @@ await act(async () => {
   // The browser's commit history (the review popover's pane 4) is its History strip.
   handleKey?.({ name: 'h', ctrl: true, shift: false, sequence: '\b' })
 })
-if (!await waitForFrameMarker('agent committed change')) {
+if (!(await waitForFrameMarker('agent committed change'))) {
   console.error('Nova Git review did not expose commits from the agent branch')
   process.exit(1)
 }
@@ -584,7 +601,7 @@ if (smokeWidth >= 200 && smokeHeight >= 50) {
   if (!header || !captureCharFrame().includes('RUNS TO CHECK  1')) throw new Error('Fleet must count affected runs once')
   await act(async () => {
     await mockMouse.click(header.x + 1, header.y + 1)
-    await new Promise(resolve => setTimeout(resolve, 60))
+    await new Promise((resolve) => setTimeout(resolve, 60))
   })
   if (!captureCharFrame().includes('[3 TEAM]') || !captureCharFrame().includes('Agent:    lead')) throw new Error('Agent alert did not select the lead')
 }
@@ -593,7 +610,7 @@ if (smokeWidth >= 200 && smokeHeight >= 50) {
 const pressPaneKey = async (name: string) => {
   await act(async () => {
     handleKey?.({ name, ctrl: false, shift: false, sequence: name })
-    await new Promise(resolve => setTimeout(resolve, 60))
+    await new Promise((resolve) => setTimeout(resolve, 60))
   })
 }
 await pressPaneKey('z')
@@ -601,12 +618,18 @@ if (!captureCharFrame().includes('Session:') || captureCharFrame().includes('[2]
 await pressPaneKey('2')
 const activeFilter = findCell('ACTIVE 1')
 if (!activeFilter) throw new Error('Zoomed board does not offer task filtering')
-await act(async () => { await mockMouse.click(activeFilter.x + 1, activeFilter.y); await new Promise(resolve => setTimeout(resolve, 60)) })
-if (captureCharFrame().includes('Retry failed task') || !captureCharFrame().includes('Build the widget')) throw new Error('Active filter did not isolate current work')
+await act(async () => {
+  await mockMouse.click(activeFilter.x + 1, activeFilter.y)
+  await new Promise((resolve) => setTimeout(resolve, 60))
+})
+if (captureCharFrame().includes('Retry failed task') || !captureCharFrame().includes('Build the widget'))
+  throw new Error('Active filter did not isolate current work')
 await pressPaneKey('escape')
 if (!captureCharFrame().includes('[1] WORKFLOWS')) throw new Error('Esc did not restore multi-pane view')
 
-await act(async () => { handleKey?.({ name: 'o', ctrl: false, shift: true, sequence: 'O' }) })
+await act(async () => {
+  handleKey?.({ name: 'o', ctrl: false, shift: true, sequence: 'O' })
+})
 if (watchedRunId !== 'run-smoke') {
   console.error(`Watch this run opened the wrong workflow: ${watchedRunId}`)
   process.exit(1)

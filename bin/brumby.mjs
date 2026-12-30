@@ -15,7 +15,24 @@ const COORD_CLI_VERBS = ['run', 'join', 'runs', 'whoami', 'status', 'delegate', 
 // Mirrors SESSION_CLI_VERBS in brumby-session-cli.mjs (sessionCliSmoke pins it).
 // Mirrors TERMINAL_CLI_VERBS in brumby-terminal-cli.mjs (terminalControlSmoke pins it).
 const TERMINAL_CLI_VERBS = ['list', 'read', 'send', 'keys', 'run', 'wait', 'windows', 'window']
-const SESSION_CLI_VERBS = ['list', 'get', 'read', 'prompt', 'wait', 'interrupt', 'report', 'explain', 'search', 'tool-calls', 'usage', 'compactions', 'commits', 'watch', 'label', 'parent']
+const SESSION_CLI_VERBS = [
+  'list',
+  'get',
+  'read',
+  'prompt',
+  'wait',
+  'interrupt',
+  'report',
+  'explain',
+  'search',
+  'tool-calls',
+  'usage',
+  'compactions',
+  'commits',
+  'watch',
+  'label',
+  'parent',
+]
 // Mirrors SCHEDULE_CLI_VERBS in brumby-schedule-cli.mjs (scheduleCliSmoke pins it).
 const SCHEDULE_CLI_VERBS = ['list', 'add', 'rm', 'run', 'pause', 'resume']
 
@@ -341,9 +358,7 @@ function getPathEntries() {
 function candidateExecutables(name) {
   if (process.platform !== 'win32') return [name]
 
-  const pathext = (getCaseInsensitiveEnvValue('PATHEXT') ?? '.EXE;.CMD;.BAT;.COM')
-    .split(';')
-    .filter(Boolean)
+  const pathext = (getCaseInsensitiveEnvValue('PATHEXT') ?? '.EXE;.CMD;.BAT;.COM').split(';').filter(Boolean)
 
   const candidates = [name]
   for (const ext of pathext) {
@@ -419,17 +434,22 @@ function become(command, commandArgs, env) {
   if (process.platform === 'win32' || typeof process.execve !== 'function' || !path.isAbsolute(command)) return
   // Node says execve is experimental, on the terminal the TUI is about to draw on.
   process.removeAllListeners('warning')
-  try { process.execve(command, [command, ...commandArgs], Object.fromEntries(Object.entries(env).filter(([, value]) => value !== undefined))) } catch { /* Spawned instead. */ }
+  try {
+    process.execve(command, [command, ...commandArgs], Object.fromEntries(Object.entries(env).filter(([, value]) => value !== undefined)))
+  } catch {
+    /* Spawned instead. */
+  }
 }
 
 function failMissingBun() {
   console.error('OpenTUI requires Bun on PATH. Install Bun, then rerun `npx @soopster/brumby`.')
   if (process.platform === 'win32') {
-    console.error('If Bun is already installed, make sure the terminal session inherited the updated PATH and that either `bun.exe` or a PowerShell shim like `bun.ps1` is reachable.')
+    console.error(
+      'If Bun is already installed, make sure the terminal session inherited the updated PATH and that either `bun.exe` or a PowerShell shim like `bun.ps1` is reachable.',
+    )
   }
   process.exitCode = 1
 }
-
 
 // `brumby pair` — the headless path to adding a device. A daemon started
 // with `brumby web` has no window to open the settings popover in, so
@@ -443,7 +463,8 @@ async function runMachinesCommand(rawArgs) {
   try {
     if (action === 'list') {
       const machines = readMachines()
-      if (machines.length === 0) console.log('No machines added. On the other machine run `brumby pair --scope read-only`, then `brumby machines add <name> <url>`.')
+      if (machines.length === 0)
+        console.log('No machines added. On the other machine run `brumby pair --scope read-only`, then `brumby machines add <name> <url>`.')
       for (const machine of machines) console.log(`${machine.name}  ${machine.baseUrl}  ${machine.scope}  added ${machine.addedAt}`)
     } else if (action === 'add') {
       if (!name || !pairingUrl) throw new Error('Usage: brumby machines add <name> <pairing url>')
@@ -501,7 +522,7 @@ async function runPairCommand(rawArgs) {
     return
   }
 
-  const endpoints = Array.isArray(state.endpoints) ? state.endpoints.filter(entry => entry.https) : []
+  const endpoints = Array.isArray(state.endpoints) ? state.endpoints.filter((entry) => entry.https) : []
   const chosen = endpoints.find((entry) => entry.id === state.defaultId) ?? endpoints[0]
   if (!chosen) {
     console.error('Remote pairing requires HTTPS. Enable Tailscale Serve or configure BRUMBY_REMOTE_ORIGIN.')
@@ -554,16 +575,25 @@ if (command === '-h' || command === '--help' || command === 'help') {
       console.log(`${result.started ? 'Started' : 'Already running'}: ${result.url}${result.version ? ` (v${result.version})` : ''}`)
     } else if (action === 'stop') {
       const result = await daemon.stopDaemon(daemonPort)
-      console.log(result.stopped ? `Stopped the daemon on port ${daemonPort} (pid ${result.pid}).`
-        : result.reason === 'not-managed' ? `A daemon is answering on port ${daemonPort}, but \`brumby daemon start\` did not start it; stop it where it was started.`
-        : `No daemon is running on port ${daemonPort}.`)
+      console.log(
+        result.stopped
+          ? `Stopped the daemon on port ${daemonPort} (pid ${result.pid}).`
+          : result.reason === 'not-managed'
+            ? `A daemon is answering on port ${daemonPort}, but \`brumby daemon start\` did not start it; stop it where it was started.`
+            : `No daemon is running on port ${daemonPort}.`,
+      )
       if (!result.stopped && result.reason === 'not-managed') process.exitCode = 1
     } else if (action === 'status') {
       const status = await daemon.daemonStatus(daemonPort)
       if (args.includes('--json')) console.log(JSON.stringify(status))
-      else console.log(status.state === 'running' ? `Running on port ${daemonPort}${status.version ? ` (v${status.version})` : ''}${status.managed ? `, pid ${status.pid}, log ${status.log}` : ', started by hand'}`
-        : status.state === 'absent' ? `No daemon on port ${daemonPort}. Start one with \`brumby daemon start\`.`
-        : `Port ${daemonPort} is in use by something that is not a brumby daemon.`)
+      else
+        console.log(
+          status.state === 'running'
+            ? `Running on port ${daemonPort}${status.version ? ` (v${status.version})` : ''}${status.managed ? `, pid ${status.pid}, log ${status.log}` : ', started by hand'}`
+            : status.state === 'absent'
+              ? `No daemon on port ${daemonPort}. Start one with \`brumby daemon start\`.`
+              : `Port ${daemonPort} is in use by something that is not a brumby daemon.`,
+        )
       if (status.state !== 'running') process.exitCode = 1
     } else {
       throw new Error('Usage: brumby daemon [status | start | stop] [--port <n>] [--json]')
@@ -577,7 +607,9 @@ if (command === '-h' || command === '--help' || command === 'help') {
 } else if (command === 'review') {
   const entrypoint = fileURLToPath(new URL('./brumby-review.ts', import.meta.url))
   const child = spawn(process.execPath, ['--import', 'tsx', entrypoint, ...args.slice(1)], { stdio: 'inherit', env: process.env })
-  child.on('error', error => { throw error })
+  child.on('error', (error) => {
+    throw error
+  })
   forwardSignals(child)
   trackExit(child)
 } else if (command === 'mcp') {
@@ -641,13 +673,17 @@ if (command === '-h' || command === '--help' || command === 'help') {
 } else if (command === 'coord' && args[1] === 'worker') {
   const entrypoint = fileURLToPath(new URL('./brumby-coord-worker.mjs', import.meta.url))
   const child = spawn(process.execPath, [entrypoint, ...args.slice(2)], { stdio: 'inherit' })
-  child.on('error', (error) => { throw error })
+  child.on('error', (error) => {
+    throw error
+  })
   forwardSignals(child)
   trackExit(child)
 } else if (command === 'coord' && ['doctor', 'workers', 'restart', 'logs'].includes(args[1])) {
   const entrypoint = fileURLToPath(new URL('./brumby-coord-admin.mjs', import.meta.url))
   const child = spawn(process.execPath, [entrypoint, ...args.slice(1)], { stdio: 'inherit' })
-  child.on('error', (error) => { throw error })
+  child.on('error', (error) => {
+    throw error
+  })
   forwardSignals(child)
   trackExit(child)
 } else if (command === 'coord' && COORD_CLI_VERBS.includes(args[1])) {
@@ -656,15 +692,23 @@ if (command === '-h' || command === '--help' || command === 'help') {
     stdio: 'inherit',
     env: callerProvider ? { ...process.env, [CALLER_PROVIDER_ENV]: callerProvider } : process.env,
   })
-  child.on('error', (error) => { throw error })
+  child.on('error', (error) => {
+    throw error
+  })
   forwardSignals(child)
   trackExit(child)
 } else if (command === 'mods' && ['inspect', 'install', 'update', 'remove', 'rollback', 'list'].includes(args[1])) {
   const bunLauncher = resolveBunLauncher()
   if (!bunLauncher.command) failMissingBun()
   else {
-    const child = spawn(bunLauncher.command, [...bunLauncher.args, 'run', fileURLToPath(new URL('./brumby-mod-packages.ts', import.meta.url)), ...args.slice(1)], { stdio: 'inherit' })
-    child.on('error', error => { throw error })
+    const child = spawn(
+      bunLauncher.command,
+      [...bunLauncher.args, 'run', fileURLToPath(new URL('./brumby-mod-packages.ts', import.meta.url)), ...args.slice(1)],
+      { stdio: 'inherit' },
+    )
+    child.on('error', (error) => {
+      throw error
+    })
     forwardSignals(child)
     trackExit(child)
   }
@@ -672,8 +716,12 @@ if (command === '-h' || command === '--help' || command === 'help') {
   const bunLauncher = resolveBunLauncher()
   if (!bunLauncher.command) failMissingBun()
   else {
-    const child = spawn(bunLauncher.command, [...bunLauncher.args, 'run', fileURLToPath(new URL('./brumby-ce.ts', import.meta.url)), ...args.slice(1)], { stdio: 'inherit' })
-    child.on('error', error => { throw error })
+    const child = spawn(bunLauncher.command, [...bunLauncher.args, 'run', fileURLToPath(new URL('./brumby-ce.ts', import.meta.url)), ...args.slice(1)], {
+      stdio: 'inherit',
+    })
+    child.on('error', (error) => {
+      throw error
+    })
     forwardSignals(child)
     trackExit(child)
   }
@@ -681,8 +729,12 @@ if (command === '-h' || command === '--help' || command === 'help') {
   const bunLauncher = resolveBunLauncher()
   if (!bunLauncher.command) failMissingBun()
   else {
-    const child = spawn(bunLauncher.command, [...bunLauncher.args, 'run', fileURLToPath(new URL('./brumby-advisor.ts', import.meta.url)), ...args.slice(1)], { stdio: 'inherit' })
-    child.on('error', error => { throw error })
+    const child = spawn(bunLauncher.command, [...bunLauncher.args, 'run', fileURLToPath(new URL('./brumby-advisor.ts', import.meta.url)), ...args.slice(1)], {
+      stdio: 'inherit',
+    })
+    child.on('error', (error) => {
+      throw error
+    })
     forwardSignals(child)
     trackExit(child)
   }
@@ -690,8 +742,12 @@ if (command === '-h' || command === '--help' || command === 'help') {
   const bunLauncher = resolveBunLauncher()
   if (!bunLauncher.command) failMissingBun()
   else {
-    const child = spawn(bunLauncher.command, [...bunLauncher.args, 'run', fileURLToPath(new URL('./brumby-beads.ts', import.meta.url)), ...args.slice(1)], { stdio: 'inherit' })
-    child.on('error', error => { throw error })
+    const child = spawn(bunLauncher.command, [...bunLauncher.args, 'run', fileURLToPath(new URL('./brumby-beads.ts', import.meta.url)), ...args.slice(1)], {
+      stdio: 'inherit',
+    })
+    child.on('error', (error) => {
+      throw error
+    })
     forwardSignals(child)
     trackExit(child)
   }
@@ -699,8 +755,12 @@ if (command === '-h' || command === '--help' || command === 'help') {
   const bunLauncher = resolveBunLauncher()
   if (!bunLauncher.command) failMissingBun()
   else {
-    const child = spawn(bunLauncher.command, [...bunLauncher.args, 'run', fileURLToPath(new URL('./brumby-project.ts', import.meta.url)), ...args.slice(1)], { stdio: 'inherit' })
-    child.on('error', error => { throw error })
+    const child = spawn(bunLauncher.command, [...bunLauncher.args, 'run', fileURLToPath(new URL('./brumby-project.ts', import.meta.url)), ...args.slice(1)], {
+      stdio: 'inherit',
+    })
+    child.on('error', (error) => {
+      throw error
+    })
     forwardSignals(child)
     trackExit(child)
   }
@@ -708,8 +768,12 @@ if (command === '-h' || command === '--help' || command === 'help') {
   const bunLauncher = resolveBunLauncher()
   if (!bunLauncher.command) failMissingBun()
   else {
-    const child = spawn(bunLauncher.command, [...bunLauncher.args, 'run', fileURLToPath(new URL('./brumby-chrome.ts', import.meta.url)), ...args.slice(1)], { stdio: 'inherit' })
-    child.on('error', error => { throw error })
+    const child = spawn(bunLauncher.command, [...bunLauncher.args, 'run', fileURLToPath(new URL('./brumby-chrome.ts', import.meta.url)), ...args.slice(1)], {
+      stdio: 'inherit',
+    })
+    child.on('error', (error) => {
+      throw error
+    })
     forwardSignals(child)
     trackExit(child)
   }
@@ -720,16 +784,43 @@ if (command === '-h' || command === '--help' || command === 'help') {
     const reportArgs = [...bunLauncher.args, 'run', fileURLToPath(new URL('./brumby-report.ts', import.meta.url)), ...args.slice(1)]
     become(bunLauncher.command, reportArgs, process.env)
     const child = spawn(bunLauncher.command, reportArgs, { stdio: 'inherit' })
-    child.on('error', error => { throw error })
+    child.on('error', (error) => {
+      throw error
+    })
     forwardSignals(child)
     trackExit(child)
   }
-} else if (['import', 'friction', 'semantic', 'trash', 'prune', 'projects', 'usage-import', 'raw', 'find', 'recall', 'images', 'sync', 'replica', 'db', 'capture', 'automated', 'agent', 'pricing'].includes(command)) {
+} else if (
+  [
+    'import',
+    'friction',
+    'semantic',
+    'trash',
+    'prune',
+    'projects',
+    'usage-import',
+    'raw',
+    'find',
+    'recall',
+    'images',
+    'sync',
+    'replica',
+    'db',
+    'capture',
+    'automated',
+    'agent',
+    'pricing',
+  ].includes(command)
+) {
   const bunLauncher = resolveBunLauncher()
   if (!bunLauncher.command) failMissingBun()
   else {
-    const child = spawn(bunLauncher.command, [...bunLauncher.args, 'run', fileURLToPath(new URL('./brumby-tools.ts', import.meta.url)), ...args], { stdio: 'inherit' })
-    child.on('error', error => { throw error })
+    const child = spawn(bunLauncher.command, [...bunLauncher.args, 'run', fileURLToPath(new URL('./brumby-tools.ts', import.meta.url)), ...args], {
+      stdio: 'inherit',
+    })
+    child.on('error', (error) => {
+      throw error
+    })
     forwardSignals(child)
     trackExit(child)
   }
@@ -737,8 +828,13 @@ if (command === '-h' || command === '--help' || command === 'help') {
   const bunLauncher = resolveBunLauncher()
   if (!bunLauncher.command) failMissingBun()
   else {
-    const child = spawn(bunLauncher.command, [...bunLauncher.args, 'run', fileURLToPath(new URL('./brumby-why.ts', import.meta.url)), ...args.slice(1)], { stdio: 'inherit', env: { ...process.env, BRUMBY_CALLER_CWD: process.env.BRUMBY_CALLER_CWD || process.cwd() } })
-    child.on('error', error => { throw error })
+    const child = spawn(bunLauncher.command, [...bunLauncher.args, 'run', fileURLToPath(new URL('./brumby-why.ts', import.meta.url)), ...args.slice(1)], {
+      stdio: 'inherit',
+      env: { ...process.env, BRUMBY_CALLER_CWD: process.env.BRUMBY_CALLER_CWD || process.cwd() },
+    })
+    child.on('error', (error) => {
+      throw error
+    })
     forwardSignals(child)
     trackExit(child)
   }
@@ -749,8 +845,12 @@ if (command === '-h' || command === '--help' || command === 'help') {
   const bunLauncher = resolveBunLauncher()
   if (!bunLauncher.command) failMissingBun()
   else {
-    const child = spawn(bunLauncher.command, [...bunLauncher.args, 'run', fileURLToPath(new URL('./brumby-graph-cli.ts', import.meta.url)), ...args.slice(1)], { stdio: 'inherit' })
-    child.on('error', error => { throw error })
+    const child = spawn(bunLauncher.command, [...bunLauncher.args, 'run', fileURLToPath(new URL('./brumby-graph-cli.ts', import.meta.url)), ...args.slice(1)], {
+      stdio: 'inherit',
+    })
+    child.on('error', (error) => {
+      throw error
+    })
     forwardSignals(child)
     trackExit(child)
   }
@@ -758,8 +858,12 @@ if (command === '-h' || command === '--help' || command === 'help') {
   const bunLauncher = resolveBunLauncher()
   if (!bunLauncher.command) failMissingBun()
   else {
-    const child = spawn(bunLauncher.command, [...bunLauncher.args, 'run', fileURLToPath(new URL('./brumby-cards.ts', import.meta.url)), ...args.slice(1)], { stdio: 'inherit' })
-    child.on('error', error => { throw error })
+    const child = spawn(bunLauncher.command, [...bunLauncher.args, 'run', fileURLToPath(new URL('./brumby-cards.ts', import.meta.url)), ...args.slice(1)], {
+      stdio: 'inherit',
+    })
+    child.on('error', (error) => {
+      throw error
+    })
     forwardSignals(child)
     trackExit(child)
   }
@@ -767,15 +871,28 @@ if (command === '-h' || command === '--help' || command === 'help') {
   const bunLauncher = resolveBunLauncher()
   if (!bunLauncher.command) failMissingBun()
   else {
-    const child = spawn(bunLauncher.command, [...bunLauncher.args, 'run', fileURLToPath(new URL(args[1] === 'check' ? './brumby-mod-check.ts' : './brumby-mod-tools.ts', import.meta.url)), ...args.slice(args[1] === 'check' ? 2 : 1)], { stdio: 'inherit' })
-    child.on('error', error => { throw error })
+    const child = spawn(
+      bunLauncher.command,
+      [
+        ...bunLauncher.args,
+        'run',
+        fileURLToPath(new URL(args[1] === 'check' ? './brumby-mod-check.ts' : './brumby-mod-tools.ts', import.meta.url)),
+        ...args.slice(args[1] === 'check' ? 2 : 1),
+      ],
+      { stdio: 'inherit' },
+    )
+    child.on('error', (error) => {
+      throw error
+    })
     forwardSignals(child)
     trackExit(child)
   }
 } else if (command === 'mods' || command === 'app') {
   const entrypoint = fileURLToPath(new URL('./brumby-inspect.mjs', import.meta.url))
   const child = spawn(process.execPath, [entrypoint, ...args], { stdio: 'inherit' })
-  child.on('error', error => { throw error })
+  child.on('error', (error) => {
+    throw error
+  })
   forwardSignals(child)
   trackExit(child)
 } else if (command === 'lsp') {
@@ -783,25 +900,33 @@ if (command === '-h' || command === '--help' || command === 'help') {
   // `lsp install <editor>` puts the VS Code-family extension that runs it in place.
   const entrypoint = fileURLToPath(new URL(args[1] === 'install' ? './brumby-lsp-install.mjs' : './brumby-lsp.mjs', import.meta.url))
   const child = spawn(process.execPath, [entrypoint, ...args.slice(args[1] === 'install' ? 2 : 1)], { stdio: 'inherit' })
-  child.on('error', (error) => { throw error })
+  child.on('error', (error) => {
+    throw error
+  })
   forwardSignals(child)
   trackExit(child)
 } else if (command === 'session' && (args[1] === undefined || args[1] === '--help' || SESSION_CLI_VERBS.includes(args[1]))) {
   const entrypoint = fileURLToPath(new URL('./brumby-session-cli.mjs', import.meta.url))
   const child = spawn(process.execPath, [entrypoint, ...args.slice(1)], { stdio: 'inherit' })
-  child.on('error', (error) => { throw error })
+  child.on('error', (error) => {
+    throw error
+  })
   forwardSignals(child)
   trackExit(child)
 } else if (command === 'schedule' && (args[1] === undefined || args[1] === '--help' || SCHEDULE_CLI_VERBS.includes(args[1]))) {
   const entrypoint = fileURLToPath(new URL('./brumby-schedule-cli.mjs', import.meta.url))
   const child = spawn(process.execPath, [entrypoint, ...args.slice(1)], { stdio: 'inherit' })
-  child.on('error', (error) => { throw error })
+  child.on('error', (error) => {
+    throw error
+  })
   forwardSignals(child)
   trackExit(child)
 } else if (command === 'terminal' && (args[1] === undefined || args[1] === '--help' || TERMINAL_CLI_VERBS.includes(args[1]))) {
   const entrypoint = fileURLToPath(new URL('./brumby-terminal-cli.mjs', import.meta.url))
   const child = spawn(process.execPath, [entrypoint, ...args.slice(1)], { stdio: 'inherit' })
-  child.on('error', (error) => { throw error })
+  child.on('error', (error) => {
+    throw error
+  })
   forwardSignals(child)
   trackExit(child)
 } else if (command === 'coord') {
@@ -880,7 +1005,9 @@ Run \`brumby coord <subcommand> --help\` for subcommand-specific options.`)
 
     become(process.execPath, nodeArgs, env)
     const child = spawn(process.execPath, nodeArgs, { stdio: 'inherit', env })
-    child.on('error', (error) => { throw error })
+    child.on('error', (error) => {
+      throw error
+    })
     forwardSignals(child)
     trackExit(child)
   }

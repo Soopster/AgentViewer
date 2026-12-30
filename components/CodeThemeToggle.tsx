@@ -7,7 +7,7 @@ import { useCodeTheme } from './CodeThemeContext'
 
 export default function CodeThemeToggle() {
   const { themeId, setTheme } = useCodeTheme()
-  const [open, setOpen]       = useState(false)
+  const [open, setOpen] = useState(false)
   const [hovered, setHovered] = useState<string | null>(null)
   const ref = useRef<HTMLDivElement>(null)
 
@@ -20,12 +20,12 @@ export default function CodeThemeToggle() {
     return () => document.removeEventListener('mousedown', handleOutside)
   }, [open])
 
-  const current = CODE_THEMES.find(t => t.id === themeId)!
+  const current = CODE_THEMES.find((t) => t.id === themeId)!
 
   return (
     <div ref={ref} style={{ position: 'relative', flexShrink: 0 }}>
       <Button
-        onClick={() => setOpen(v => !v)}
+        onClick={() => setOpen((v) => !v)}
         title={`Code syntax theme: ${current.label}`}
         aria-label={`Code syntax theme: ${current.label}`}
         aria-expanded={open}
@@ -48,11 +48,19 @@ export default function CodeThemeToggle() {
           transition: 'background 0.14s ease',
           whiteSpace: 'nowrap',
         }}
-        onMouseEnter={e => { e.currentTarget.style.background = 'var(--surface-3)' }}
-        onMouseLeave={e => { if (!open) e.currentTarget.style.background = 'transparent' }}
+        onMouseEnter={(e) => {
+          e.currentTarget.style.background = 'var(--surface-3)'
+        }}
+        onMouseLeave={(e) => {
+          if (!open) e.currentTarget.style.background = 'transparent'
+        }}
       >
-        <span aria-hidden="true" style={{ fontSize: 11, lineHeight: 1 }}>{'</>'}</span>
-        <span aria-hidden="true" style={{ fontSize: 11, color: 'var(--text-3)', marginLeft: 1 }}>{open ? '▲' : '▼'}</span>
+        <span aria-hidden="true" style={{ fontSize: 11, lineHeight: 1 }}>
+          {'</>'}
+        </span>
+        <span aria-hidden="true" style={{ fontSize: 11, color: 'var(--text-3)', marginLeft: 1 }}>
+          {open ? '▲' : '▼'}
+        </span>
       </Button>
 
       {open && (
@@ -77,7 +85,10 @@ export default function CodeThemeToggle() {
             return (
               <div
                 key={t.id}
-                onClick={() => { setTheme(t.id); setOpen(false) }}
+                onClick={() => {
+                  setTheme(t.id)
+                  setOpen(false)
+                }}
                 onMouseEnter={() => setHovered(t.id)}
                 onMouseLeave={() => setHovered(null)}
                 style={{
@@ -91,12 +102,17 @@ export default function CodeThemeToggle() {
                 }}
               >
                 {/* Dark/light indicator dot */}
-                <span style={{
-                  width: 7, height: 7, borderRadius: '50%', flexShrink: 0,
-                  background: t.dark ? '#1e1e2e' : '#f8f8f8',
-                  border: '1px solid var(--border-2)',
-                  boxShadow: t.dark ? 'inset 0 0 0 1.5px rgba(255,255,255,0.08)' : 'inset 0 0 0 1.5px rgba(0,0,0,0.08)',
-                }} />
+                <span
+                  style={{
+                    width: 7,
+                    height: 7,
+                    borderRadius: '50%',
+                    flexShrink: 0,
+                    background: t.dark ? '#1e1e2e' : '#f8f8f8',
+                    border: '1px solid var(--border-2)',
+                    boxShadow: t.dark ? 'inset 0 0 0 1.5px rgba(255,255,255,0.08)' : 'inset 0 0 0 1.5px rgba(0,0,0,0.08)',
+                  }}
+                />
                 <span
                   style={{
                     fontFamily: "'IBM Plex Mono', monospace",
@@ -108,9 +124,7 @@ export default function CodeThemeToggle() {
                 >
                   {t.label}
                 </span>
-                {isActive && (
-                  <span style={{ color: 'var(--violet)', fontSize: 10 }}>✓</span>
-                )}
+                {isActive && <span style={{ color: 'var(--violet)', fontSize: 10 }}>✓</span>}
               </div>
             )
           })}

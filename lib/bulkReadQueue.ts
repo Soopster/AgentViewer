@@ -26,7 +26,11 @@ export function createBulkReadQueue<T extends Job>(start: (events: Events) => Bu
     clearTimeout(idle)
     const previous = child
     child = undefined
-    try { previous?.stop() } catch { /* Already gone. */ }
+    try {
+      previous?.stop()
+    } catch {
+      /* Already gone. */
+    }
     for (const { resolve } of waiting.values()) resolve(undefined)
     waiting.clear()
   }
@@ -37,11 +41,17 @@ export function createBulkReadQueue<T extends Job>(start: (events: Events) => Bu
         if (current !== child) return
         const request = waiting.get(id)
         waiting.delete(id)
-        if (heavy) { stop(); request?.resolve('heavy'); return }
+        if (heavy) {
+          stop()
+          request?.resolve('heavy')
+          return
+        }
         if (error !== undefined) request?.reject(new Error(error))
         else request?.resolve({ value })
       },
-      exit() { if (current === child) stop() },
+      exit() {
+        if (current === child) stop()
+      },
     })
     return current
   }
@@ -57,7 +67,11 @@ export function createBulkReadQueue<T extends Job>(start: (events: Events) => Bu
         child!.send({ job, id, streamed, env: { CLAUDE_CONFIG_DIR: process.env.CLAUDE_CONFIG_DIR } })
       })
     } finally {
-      if (child) { clearTimeout(idle); idle = setTimeout(stop, IDLE_MS); idle.unref?.() }
+      if (child) {
+        clearTimeout(idle)
+        idle = setTimeout(stop, IDLE_MS)
+        idle.unref?.()
+      }
     }
   }
 
@@ -78,7 +92,10 @@ export function createBulkReadQueue<T extends Job>(start: (events: Events) => Bu
   return (job: T): Promise<{ value: unknown } | undefined> => {
     const answer = last.then(() => ask(job))
     // Not the answer itself, which would keep the last transcript read for as long as the app runs.
-    last = answer.then(() => {}, () => {})
+    last = answer.then(
+      () => {},
+      () => {},
+    )
     return answer
   }
 }

@@ -28,14 +28,26 @@ export function commandPaletteRows(filtered: readonly PaletteCommand[], query: s
 const PAGE = 10
 
 /** One key while the palette is open. It takes every key. */
-export function handleCommandPaletteKey(key: Pick<KeyEvent, 'name' | 'ctrl' | 'meta'>, sequence: string, { palette, commands, run, close }: {
-  palette: CommandPaletteCell
-  commands: readonly PaletteCommand[]
-  run: (commandId: string) => void
-  close: () => void
-}): void {
+export function handleCommandPaletteKey(
+  key: Pick<KeyEvent, 'name' | 'ctrl' | 'meta'>,
+  sequence: string,
+  {
+    palette,
+    commands,
+    run,
+    close,
+  }: {
+    palette: CommandPaletteCell
+    commands: readonly PaletteCommand[]
+    run: (commandId: string) => void
+    close: () => void
+  },
+): void {
   const { query, index } = palette.get()
-  if (key.name === 'escape' || sequence === '?') { close(); return }
+  if (key.name === 'escape' || sequence === '?') {
+    close()
+    return
+  }
   const type = (next: string) => palette.set({ query: next, index: 0 })
   const move = (to: number) => {
     const last = Math.max(0, filterPaletteCommands(commands, query).length - 1)

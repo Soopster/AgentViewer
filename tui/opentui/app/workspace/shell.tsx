@@ -23,15 +23,15 @@ import type { Later } from './later'
 
 export type WorkspaceShell = ReturnType<typeof useWorkspaceShell>
 
-export function useWorkspaceShell({ later }: {
-  later: Later
-}) {
-
-  const scopedRepositoryOverlayCell = useCell<{ surface: PluginSurfaceId; cwd: string; launch?: import('../../../../lib/plugins/runLaunch').PluginRunLaunchService } | null>(null), setScopedRepositoryOverlay = scopedRepositoryOverlayCell.set
+export function useWorkspaceShell({ later }: { later: Later }) {
+  const scopedRepositoryOverlayCell = useCell<{
+      surface: PluginSurfaceId
+      cwd: string
+      launch?: import('../../../../lib/plugins/runLaunch').PluginRunLaunchService
+    } | null>(null),
+    setScopedRepositoryOverlay = scopedRepositoryOverlayCell.set
   const workspaceContextGroup = useWorkspaceContextGroup()
-  const {
-    workspacesEnabled,
-  } = workspaceContextGroup
+  const { workspacesEnabled } = workspaceContextGroup
 
   noteRootRender()
   markRootRender(true)
@@ -56,10 +56,7 @@ export function useWorkspaceShell({ later }: {
     }
   }, [renderer])
   const providerGroup = useProviderGroup()
-  const {
-    setHoveredTranscriptDiffAnchor, viewSpec, setWindowPresentation, fullscreenMode, presentationResolverRef,
-    setWindowPickerOpen,
-  } = providerGroup
+  const { setHoveredTranscriptDiffAnchor, viewSpec, setWindowPresentation, fullscreenMode, presentationResolverRef, setWindowPickerOpen } = providerGroup
   // Measured sizes are kept by the workspace, so a switch back lays out once at the size it had.
   const [topBarHeight, setTopBarHeight] = useWorkspaceState('topBarHeight', 1, false)
   const topBarLimit = Math.max(1, terminalHeight - 9)
@@ -82,13 +79,15 @@ export function useWorkspaceShell({ later }: {
   const [composerHeightPreference, setComposerHeightPreference] = useWorkspaceState<number | undefined>('composerHeightPreference', undefined)
   const manualComposerHeight = engineeringLayout.active ? engineeringLayout.preferences.composerRows : composerHeightPreference
   const setManualComposerHeight = (rows: number | undefined) => {
-    if (engineeringLayout.active) engineeringLayout.setPreferences(previous => ({ ...previous, composerRows: rows }))
+    if (engineeringLayout.active) engineeringLayout.setPreferences((previous) => ({ ...previous, composerRows: rows }))
     else setComposerHeightPreference(rows)
   }
   const engineeringKeyRef = useRef<EngineeringKeyHandler | null>(null)
 
   const popoverTabHostKeyGroup = usePopoverTabHostKeyGroup({
-    presentationResolverRef, setWindowPresentation, setWindowPickerOpen,
+    presentationResolverRef,
+    setWindowPresentation,
+    setWindowPickerOpen,
   })
   // Retain the explicit creation target while its session is being prepared.
   const [composerPreferredTargetKey, setComposerPreferredTargetKey] = useWorkspaceState<string | null>('composerPreferredTargetKey', null)
@@ -96,10 +95,7 @@ export function useWorkspaceShell({ later }: {
   const composerPreparingTargetKeyRef = useRef<string | null>(null)
   // Stable predicate the panes poll through, so none of them re-subscribes
   // when the reader's load state flips.
-  const splitPaneShouldYield = useCallback(
-    () => later.foregroundLoadInFlightRef.current || later.pendingForegroundLoadRef.current !== null,
-    [],
-  )
+  const splitPaneShouldYield = useCallback(() => later.foregroundLoadInFlightRef.current || later.pendingForegroundLoadRef.current !== null, [])
   const splitPaneHandlesRef = useRef(new Map<number, SplitPaneHandle>())
   const registerSplitPaneHandle = useStableEvent((paneIndex: number, handle: SplitPaneHandle | null, expected?: SplitPaneHandle) => {
     if (handle) splitPaneHandlesRef.current.set(paneIndex, handle)
@@ -107,13 +103,42 @@ export function useWorkspaceShell({ later }: {
   })
 
   return {
-    ...workspaceContextGroup, ...providerGroup, ...popoverTabHostKeyGroup,
-    scopedRepositoryOverlayCell, setScopedRepositoryOverlay, renderer, terminalWidth, terminalHeight, topBarWidgets,
-    setTopBarHeight, topBarLimit, topBarRows, workspaceSwitcherVisible, setTopCenterRows, reserveTopCenter,
-    headerRows, shellHeight, workspaceBodyRef, bodyOrigin, engineeringLayout, sidebarActivity, setSidebarActivity,
-    legacySidebarPinnedKeys, dropLegacyPin, width, height, manualComposerHeight, setManualComposerHeight,
-    engineeringKeyRef, composerPreferredTargetKey, setComposerPreferredTargetKey, composerPreparingTargetKey,
-    setComposerPreparingTargetKey, composerPreparingTargetKeyRef, splitPaneShouldYield, splitPaneHandlesRef,
+    ...workspaceContextGroup,
+    ...providerGroup,
+    ...popoverTabHostKeyGroup,
+    scopedRepositoryOverlayCell,
+    setScopedRepositoryOverlay,
+    renderer,
+    terminalWidth,
+    terminalHeight,
+    topBarWidgets,
+    setTopBarHeight,
+    topBarLimit,
+    topBarRows,
+    workspaceSwitcherVisible,
+    setTopCenterRows,
+    reserveTopCenter,
+    headerRows,
+    shellHeight,
+    workspaceBodyRef,
+    bodyOrigin,
+    engineeringLayout,
+    sidebarActivity,
+    setSidebarActivity,
+    legacySidebarPinnedKeys,
+    dropLegacyPin,
+    width,
+    height,
+    manualComposerHeight,
+    setManualComposerHeight,
+    engineeringKeyRef,
+    composerPreferredTargetKey,
+    setComposerPreferredTargetKey,
+    composerPreparingTargetKey,
+    setComposerPreparingTargetKey,
+    composerPreparingTargetKeyRef,
+    splitPaneShouldYield,
+    splitPaneHandlesRef,
     registerSplitPaneHandle,
   } as const
 }

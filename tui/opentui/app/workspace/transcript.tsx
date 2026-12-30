@@ -25,32 +25,44 @@ const EMPTY_COMPOSER_INDEX = indexComposerMessages([])
 
 export type TranscriptModel = ReturnType<typeof useTranscriptModel>
 
-export function useTranscriptModel({ shell, selection, interaction, lifecycle, attention }: {
+export function useTranscriptModel({
+  shell,
+  selection,
+  interaction,
+  lifecycle,
+  attention,
+}: {
   shell: WorkspaceShell
   selection: SessionSelection
   interaction: InteractionState
   lifecycle: WorkspaceLifecycle
   attention: AttentionState
 }) {
+  const { density, transcriptView, isChatLikeView, viewSpec } = shell
+  const { showToolCalls, sessionDetail, sessionDetailRef } = selection
   const {
-    density, transcriptView, isChatLikeView, viewSpec,
-  } = shell
-  const {
-    showToolCalls, sessionDetail, sessionDetailRef,
-  } = selection
-  const {
-    setError, bridgeTranscriptEntries, ownsComposerStream, awaitingPersistedTurn, setAwaitingPersistedTurn,
-    setTranscriptCursorKey, setFollowTail, setPendingNewCount, setUnreadBoundaryKey, composerActivitySessionKey,
-    composerSendStartedAt, hasLiveText, setComposerLiveText, liveTranscriptMessages, setLiveTranscriptMessages,
-    localCommandOutputs, scrollbackSyncedCursorKeyRef, liveToolIndexesRef,
+    setError,
+    bridgeTranscriptEntries,
+    ownsComposerStream,
+    awaitingPersistedTurn,
+    setAwaitingPersistedTurn,
+    setTranscriptCursorKey,
+    setFollowTail,
+    setPendingNewCount,
+    setUnreadBoundaryKey,
+    composerActivitySessionKey,
+    composerSendStartedAt,
+    hasLiveText,
+    setComposerLiveText,
+    liveTranscriptMessages,
+    setLiveTranscriptMessages,
+    localCommandOutputs,
+    scrollbackSyncedCursorKeyRef,
+    liveToolIndexesRef,
     liveTranscriptBaselineRef,
   } = interaction
-  const {
-    selectedSessionIdentity,
-  } = lifecycle
-  const {
-    selectedSessionTarget, transcriptSession,
-  } = attention
+  const { selectedSessionIdentity } = lifecycle
+  const { selectedSessionTarget, transcriptSession } = attention
 
   const liveTranscriptMessagesCacheRef = useRef<ThreadedMessage[] | null>(null)
   const codexThinking = useMemo(() => {
@@ -67,8 +79,8 @@ export function useTranscriptModel({ shell, selection, interaction, lifecycle, a
     if (!selectedSessionTarget) return []
     const key = sessionKey(selectedSessionTarget)
     return [
-      ...liveTranscriptMessages.filter(message => liveMessageSessionKey(message) === key),
-      ...localCommandOutputs.filter(message => liveMessageSessionKey(message) === key),
+      ...liveTranscriptMessages.filter((message) => liveMessageSessionKey(message) === key),
+      ...localCommandOutputs.filter((message) => liveMessageSessionKey(message) === key),
     ]
   }, [liveTranscriptMessages, localCommandOutputs, selectedSessionIdentity])
   // Only live rows need reconciliation. Keep the index stable across token deltas.
@@ -90,38 +102,82 @@ export function useTranscriptModel({ shell, selection, interaction, lifecycle, a
     liveTranscriptMessagesCacheRef.current = liveTranscriptMessagesForSession
   }, [liveTranscriptMessagesForSession])
   const taskPanelMessagesGroup = useTaskPanelMessagesGroup({
-    sessionDetail, liveTranscriptMessagesForSession, liveOverlay: sessionOverlay, transcriptSession, density, showToolCalls,
-    bridgeTranscriptEntries, selectedSessionTarget, liveTranscriptBaselineRef, transcriptView,
-    viewSpec, isChatLikeView,
+    sessionDetail,
+    liveTranscriptMessagesForSession,
+    liveOverlay: sessionOverlay,
+    transcriptSession,
+    density,
+    showToolCalls,
+    bridgeTranscriptEntries,
+    selectedSessionTarget,
+    liveTranscriptBaselineRef,
+    transcriptView,
+    viewSpec,
+    isChatLikeView,
   })
-  const {
-    readPanelMessages, taskSnapshot, setWorkerCardCacheVersion, baseAndBridgeTranscriptCards, transcriptCards,
-    visibleTranscriptCards,
-  } = taskPanelMessagesGroup
+  const { readPanelMessages, taskSnapshot, setWorkerCardCacheVersion, baseAndBridgeTranscriptCards, transcriptCards, visibleTranscriptCards } =
+    taskPanelMessagesGroup
 
   const observesSelected = selectedSessionTarget && sessionDetail?.info && sessionKey(sessionDetail.info) === sessionKey(selectedSessionTarget)
-  usePublishObservedTranscript('tui', selectedSessionTarget ? {
-    provider: selectedSessionTarget.provider ?? 'claude', providerInstanceId: selectedSessionTarget.providerInstanceId,
-    sessionId: selectedSessionTarget.sessionId,
-  } : null, observesSelected ? readPanelMessages : liveTranscriptMessagesForSession,
-  { messages: liveTranscriptMessagesForSession }, observesSelected ? taskSnapshot : undefined)
+  usePublishObservedTranscript(
+    'tui',
+    selectedSessionTarget
+      ? {
+          provider: selectedSessionTarget.provider ?? 'claude',
+          providerInstanceId: selectedSessionTarget.providerInstanceId,
+          sessionId: selectedSessionTarget.sessionId,
+        }
+      : null,
+    observesSelected ? readPanelMessages : liveTranscriptMessagesForSession,
+    { messages: liveTranscriptMessagesForSession },
+    observesSelected ? taskSnapshot : undefined,
+  )
 
-  useLayoutEffect(() => runLiveTranscriptOverlayEffect({
-    selectedSessionTarget, sessionDetail, liveTranscriptBaselineRef, hasLiveText,
-    liveTranscriptMessages, liveTranscriptMessagesForSession, awaitingPersistedTurn, ownsComposerStream,
-    setLiveTranscriptMessages, persistedComposerMessages, liveToolIndexesRef,
-    setComposerLiveText, setAwaitingPersistedTurn,
-  }), [awaitingPersistedTurn, hasLiveText, liveTranscriptMessages, liveTranscriptMessagesForSession, selectedSessionIdentity, selectedSessionTarget, sessionDetail])
+  useLayoutEffect(
+    () =>
+      runLiveTranscriptOverlayEffect({
+        selectedSessionTarget,
+        sessionDetail,
+        liveTranscriptBaselineRef,
+        hasLiveText,
+        liveTranscriptMessages,
+        liveTranscriptMessagesForSession,
+        awaitingPersistedTurn,
+        ownsComposerStream,
+        setLiveTranscriptMessages,
+        persistedComposerMessages,
+        liveToolIndexesRef,
+        setComposerLiveText,
+        setAwaitingPersistedTurn,
+      }),
+    [
+      awaitingPersistedTurn,
+      hasLiveText,
+      liveTranscriptMessages,
+      liveTranscriptMessagesForSession,
+      selectedSessionIdentity,
+      selectedSessionTarget,
+      sessionDetail,
+    ],
+  )
 
   // Escape hatch mirroring the web composer: if the persisted rows for a
   // completed turn never arrive, force-reveal the polled transcript after a
   // bounded wait so the live overlay / "Syncing…" state can't stick forever.
-  useEffect(() => runLiveOverlayTimeoutEffect({
-    sessionDetailRef,
-    awaitingPersistedTurn, composerActivitySessionKey, liveTranscriptBaselineRef,
-    setLiveTranscriptMessages, liveToolIndexesRef, setComposerLiveText,
-    setAwaitingPersistedTurn,
-  }), [awaitingPersistedTurn, composerActivitySessionKey])
+  useEffect(
+    () =>
+      runLiveOverlayTimeoutEffect({
+        sessionDetailRef,
+        awaitingPersistedTurn,
+        composerActivitySessionKey,
+        liveTranscriptBaselineRef,
+        setLiveTranscriptMessages,
+        liveToolIndexesRef,
+        setComposerLiveText,
+        setAwaitingPersistedTurn,
+      }),
+    [awaitingPersistedTurn, composerActivitySessionKey],
+  )
 
   // (Auto-open of the composer on a pending session was removed: with
   // composerActive=true, the global key handler's `N` / `c` / `q` shortcuts
@@ -132,32 +188,33 @@ export function useTranscriptModel({ shell, selection, interaction, lifecycle, a
   // to a variant that isn't yet cached. The synchronous fallback above keeps the
   // UI responsive in the meantime; this effect just ensures subsequent toggles
   // hit the cache instead of running a main-thread format every time.
-  useEffect(() => runTranscriptCardsSyncEffect({
-    sessionDetail, transcriptSession, density, showToolCalls, setError, setWorkerCardCacheVersion,
-  }), [density, sessionDetail, transcriptSession, showToolCalls])
-  const baseTranscriptIndexByKey = useMemo(
-    () => createLazyTranscriptIndexLookup(baseAndBridgeTranscriptCards),
-    [baseAndBridgeTranscriptCards],
+  useEffect(
+    () =>
+      runTranscriptCardsSyncEffect({
+        sessionDetail,
+        transcriptSession,
+        density,
+        showToolCalls,
+        setError,
+        setWorkerCardCacheVersion,
+      }),
+    [density, sessionDetail, transcriptSession, showToolCalls],
   )
-  const stableVisiblePrefixLength = (
-    visibleTranscriptCards === transcriptCards
-    && baseAndBridgeTranscriptCards.length <= visibleTranscriptCards.length
-    && (
-      baseAndBridgeTranscriptCards.length === 0
-      || (
-        visibleTranscriptCards[0] === baseAndBridgeTranscriptCards[0]
-        && visibleTranscriptCards[baseAndBridgeTranscriptCards.length - 1]
-          === baseAndBridgeTranscriptCards[baseAndBridgeTranscriptCards.length - 1]
-      )
-    )
-  ) ? baseAndBridgeTranscriptCards.length : null
+  const baseTranscriptIndexByKey = useMemo(() => createLazyTranscriptIndexLookup(baseAndBridgeTranscriptCards), [baseAndBridgeTranscriptCards])
+  const stableVisiblePrefixLength =
+    visibleTranscriptCards === transcriptCards &&
+    baseAndBridgeTranscriptCards.length <= visibleTranscriptCards.length &&
+    (baseAndBridgeTranscriptCards.length === 0 ||
+      (visibleTranscriptCards[0] === baseAndBridgeTranscriptCards[0] &&
+        visibleTranscriptCards[baseAndBridgeTranscriptCards.length - 1] === baseAndBridgeTranscriptCards[baseAndBridgeTranscriptCards.length - 1]))
+      ? baseAndBridgeTranscriptCards.length
+      : null
   const transcriptIndexByKey = useMemo(
-    () => createLazyTranscriptIndexLookup(
-      visibleTranscriptCards,
-      stableVisiblePrefixLength == null
-        ? undefined
-        : { length: stableVisiblePrefixLength, lookup: baseTranscriptIndexByKey },
-    ),
+    () =>
+      createLazyTranscriptIndexLookup(
+        visibleTranscriptCards,
+        stableVisiblePrefixLength == null ? undefined : { length: stableVisiblePrefixLength, lookup: baseTranscriptIndexByKey },
+      ),
     [baseTranscriptIndexByKey, stableVisiblePrefixLength, visibleTranscriptCards],
   )
 
@@ -188,7 +245,11 @@ export function useTranscriptModel({ shell, selection, interaction, lifecycle, a
 
   return {
     ...taskPanelMessagesGroup,
-    codexThinking, liveTranscriptMessagesForSession, transcriptIndexByKey, selectedWindowHandleRef,
-    reportSelectedWindowCursor, jumpToTranscriptIndex,
+    codexThinking,
+    liveTranscriptMessagesForSession,
+    transcriptIndexByKey,
+    selectedWindowHandleRef,
+    reportSelectedWindowCursor,
+    jumpToTranscriptIndex,
   } as const
 }

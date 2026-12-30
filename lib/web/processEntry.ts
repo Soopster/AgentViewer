@@ -18,12 +18,21 @@ export function createProcessEntry(thread: () => Worker, execArgv?: string[]): (
     if (entry && process.env.NODE_ENV === 'production' && existsSync(/* turbopackIgnore: true */ entry)) return Promise.resolve(entry)
     return new Promise((resolve, reject) => {
       const worker = thread()
-      worker.once('message', (file: string) => { entry = file; resolve(file); void worker.terminate() })
+      worker.once('message', (file: string) => {
+        entry = file
+        resolve(file)
+        void worker.terminate()
+      })
       worker.once('error', reject)
     })
   }
   return async () => {
-    const child = fork(/* turbopackIgnore: true */ await find(), [], { serialization: 'advanced', stdio: ['ignore', 'ignore', 'inherit', 'ipc'], windowsHide: true, ...(execArgv ? { execArgv } : {}) })
+    const child = fork(/* turbopackIgnore: true */ await find(), [], {
+      serialization: 'advanced',
+      stdio: ['ignore', 'ignore', 'inherit', 'ipc'],
+      windowsHide: true,
+      ...(execArgv ? { execArgv } : {}),
+    })
     child.unref()
     // Bun's has none.
     child.channel?.unref?.()

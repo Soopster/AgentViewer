@@ -9,11 +9,16 @@ const queue = new MarkdownCodeQueue(async (content, language) => {
       // By its own name first: Highlights tells Less from SCSS, and knows words no grammar here answers to.
       const result = await highlightMarkdownChunksAsync(content, language)
       if (result) return result
-    } catch { /* Fall back to the structural parser. */ }
+    } catch {
+      /* Fall back to the structural parser. */
+    }
   }
   if (!filetype) return []
-  try { return (await getTreeSitterClient().highlightOnce(content, filetype)).highlights ?? [] }
-  catch { return [] }
+  try {
+    return (await getTreeSitterClient().highlightOnce(content, filetype)).highlights ?? []
+  } catch {
+    return []
+  }
 }, partitionMarkdownCodeAsync)
 
 /** Styles stay native-scene-local. Only serializable source captures cross the

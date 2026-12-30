@@ -1,7 +1,18 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react'
 import type { PluginSessionNavigation } from '../../lib/plugins/bookmarks'
 import type { PluginWorkspaceNavigation } from '../../lib/plugins/workspaceNavigation'
-import { filterHerdrAgents, targetKey, type HerdrAgent, type HerdrConversation, type HerdrDetail, type HerdrIntent, type HerdrService, type HerdrSession, type HerdrState, type HerdrTarget } from '../../lib/herdr/types'
+import {
+  filterHerdrAgents,
+  targetKey,
+  type HerdrAgent,
+  type HerdrConversation,
+  type HerdrDetail,
+  type HerdrIntent,
+  type HerdrService,
+  type HerdrSession,
+  type HerdrState,
+  type HerdrTarget,
+} from '../../lib/herdr/types'
 
 type Inventory = { endpoint: string; agents: HerdrAgent[]; error?: string }
 type DetailSection = 'terminal' | 'conversation' | 'team'
@@ -12,7 +23,14 @@ function message(error: unknown) {
 
 type ScopedState = <T>(name: string, initial: T) => [T, Dispatch<SetStateAction<T>>]
 
-export function useHerdr(service: HerdrService, sessionNavigation: PluginSessionNavigation, workspaceNavigation: PluginWorkspaceNavigation, useScopedState: ScopedState, intent?: HerdrIntent, onFocus?: () => void) {
+export function useHerdr(
+  service: HerdrService,
+  sessionNavigation: PluginSessionNavigation,
+  workspaceNavigation: PluginWorkspaceNavigation,
+  useScopedState: ScopedState,
+  intent?: HerdrIntent,
+  onFocus?: () => void,
+) {
   const [endpoint, setEndpoint] = useScopedState('endpoint', intent?.endpoint ?? '')
   const [query, setQuery] = useScopedState('query', '')
   const [state, setState] = useScopedState<HerdrState | ''>('state', '')
@@ -31,24 +49,26 @@ export function useHerdr(service: HerdrService, sessionNavigation: PluginSession
     if (group) group.push(agent)
     else groups.set(agent.workspace, [agent])
   }
-  const selected = filtered.find(agent => targetKey(agent) === selection) ?? (!selection ? filtered[0] : undefined)
+  const selected = filtered.find((agent) => targetKey(agent) === selection) ?? (!selection ? filtered[0] : undefined)
   const key = selected ? JSON.stringify([selected.endpoint, selected.pane, selected.terminal, selected.session, selected.cwd]) : ''
   const pane = selected?.pane
   const terminal = selected?.terminal
-  const selectedTarget = useMemo(() => pane && terminal ? { endpoint, pane, terminal } : null, [endpoint, pane, terminal])
+  const selectedTarget = useMemo(() => (pane && terminal ? { endpoint, pane, terminal } : null), [endpoint, pane, terminal])
   const stale = inventory?.endpoint === endpoint && Boolean(inventory.error)
   const { details, setDetails, preview } = usePaneData(service, selectedTarget, key, section, stale, revision)
   const detail = details?.key === key ? details.value : undefined
   const previewText = preview?.key === key ? preview.value : undefined
-  const conversation = detail?.conversations.find(match => match.providerInstanceId === instance)
-    ?? (detail?.conversations.length === 1 ? detail.conversations[0] : undefined)
+  const conversation =
+    detail?.conversations.find((match) => match.providerInstanceId === instance) ?? (detail?.conversations.length === 1 ? detail.conversations[0] : undefined)
   const current = useRef<AbortController | null>(null)
   const requestIds = useRef(new Map<string, string>())
 
   useLayoutEffect(() => {
     const controller = new AbortController()
     current.current = controller
-    return () => { controller.abort() }
+    return () => {
+      controller.abort()
+    }
   }, [key, stale, section])
 
   function chooseEndpoint(next: string) {
@@ -75,7 +95,10 @@ export function useHerdr(service: HerdrService, sessionNavigation: PluginSession
     try {
       if (action === 'focus') {
         await service.focus(target)
-        if (!signal.aborted) { setNotice('Focused in Herdr.'); onFocus?.() }
+        if (!signal.aborted) {
+          setNotice('Focused in Herdr.')
+          onFocus?.()
+        }
         return
       }
       if (action === 'git') {
@@ -88,8 +111,9 @@ export function useHerdr(service: HerdrService, sessionNavigation: PluginSession
       const fresh = await service.detail(target, signal)
       if (signal.aborted) return
       setDetails({ key, value: fresh })
-      const match = fresh.conversations.find(candidate => sameConversation(candidate, conversation))
-        ?? (section === 'terminal' && fresh.conversations.length === 1 ? fresh.conversations[0] : undefined)
+      const match =
+        fresh.conversations.find((candidate) => sameConversation(candidate, conversation)) ??
+        (section === 'terminal' && fresh.conversations.length === 1 ? fresh.conversations[0] : undefined)
       if (!match) throw new Error('Choose a verified provider conversation first.')
       if (action === 'transcript') {
         sessionNavigation.open(match)
@@ -120,11 +144,33 @@ export function useHerdr(service: HerdrService, sessionNavigation: PluginSession
   }
 
   return {
-    sessions, endpoint, chooseEndpoint, filtered, groups, selected, select, query, setQuery, state, setState, section, setSection,
-    detail, conversation, instance, setInstance, stale, busy, notice, act,
+    sessions,
+    endpoint,
+    chooseEndpoint,
+    filtered,
+    groups,
+    selected,
+    select,
+    query,
+    setQuery,
+    state,
+    setState,
+    section,
+    setSection,
+    detail,
+    conversation,
+    instance,
+    setInstance,
+    stale,
+    busy,
+    notice,
+    act,
     error: (inventory?.endpoint === endpoint ? inventory.error : undefined) ?? error,
-    detailError: details?.key === key ? details.error : undefined, previewError: preview?.key === key ? preview.error : undefined,
-    previewText, loading: !error && (!inventory || inventory.endpoint !== endpoint), refresh: () => setRevision(value => value + 1),
+    detailError: details?.key === key ? details.error : undefined,
+    previewError: preview?.key === key ? preview.error : undefined,
+    previewText,
+    loading: !error && (!inventory || inventory.endpoint !== endpoint),
+    refresh: () => setRevision((value) => value + 1),
   }
 }
 
@@ -144,24 +190,35 @@ function useHerdrInventory(service: HerdrService, endpoint: string, setEndpoint:
     const refresh = () => {
       if (pending) return
       pending = true
-      void service.sessions(signal).then(next => {
-        if (!subscribed) return undefined
-        setSessions(next)
-        setError('')
-        if (endpoint) return service.agents(endpoint, signal)
-        setEndpoint(next.find(session => session.name === 'default')?.endpoint ?? next[0]?.endpoint ?? '')
-        return undefined
-      }).then(agents => {
-        if (subscribed && agents) setInventory({ endpoint, agents })
-      }).catch(error => {
-        if (!subscribed) return
-        if (!endpoint) setError(message(error))
-        else setInventory(previous => ({ endpoint, agents: previous?.endpoint === endpoint ? previous.agents : [], error: message(error) }))
-      }).finally(() => { pending = false })
+      void service
+        .sessions(signal)
+        .then((next) => {
+          if (!subscribed) return undefined
+          setSessions(next)
+          setError('')
+          if (endpoint) return service.agents(endpoint, signal)
+          setEndpoint(next.find((session) => session.name === 'default')?.endpoint ?? next[0]?.endpoint ?? '')
+          return undefined
+        })
+        .then((agents) => {
+          if (subscribed && agents) setInventory({ endpoint, agents })
+        })
+        .catch((error) => {
+          if (!subscribed) return
+          if (!endpoint) setError(message(error))
+          else setInventory((previous) => ({ endpoint, agents: previous?.endpoint === endpoint ? previous.agents : [], error: message(error) }))
+        })
+        .finally(() => {
+          pending = false
+        })
     }
     refresh()
     const timer = setInterval(refresh, 3000)
-    return () => { subscribed = false; controller.abort(); clearInterval(timer) }
+    return () => {
+      subscribed = false
+      controller.abort()
+      clearInterval(timer)
+    }
   }, [endpoint, revision, service, setEndpoint])
   return { sessions, inventory, error }
 }
@@ -180,15 +237,27 @@ function usePaneData(service: HerdrService, target: HerdrTarget | null, key: str
       if (pending) return
       pending = true
       const read = terminal
-        ? service.preview(target, signal).then(value => { if (subscribed) setPreview({ key, value }) })
-        : service.detail(target, signal).then(value => { if (subscribed) setDetails({ key, value }) })
-      void read.catch(error => {
-        if (subscribed) (terminal ? setPreview : setDetails)({ key, error: message(error) })
-      }).finally(() => { pending = false })
+        ? service.preview(target, signal).then((value) => {
+            if (subscribed) setPreview({ key, value })
+          })
+        : service.detail(target, signal).then((value) => {
+            if (subscribed) setDetails({ key, value })
+          })
+      void read
+        .catch((error) => {
+          if (subscribed) (terminal ? setPreview : setDetails)({ key, error: message(error) })
+        })
+        .finally(() => {
+          pending = false
+        })
     }
     refresh()
     const timer = setInterval(refresh, terminal ? 3000 : 6000)
-    return () => { subscribed = false; controller.abort(); clearInterval(timer) }
+    return () => {
+      subscribed = false
+      controller.abort()
+      clearInterval(timer)
+    }
   }, [key, target, stale, section, revision, service])
   return { details, setDetails, preview }
 }

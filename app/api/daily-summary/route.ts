@@ -7,14 +7,24 @@ import { readViewRuntimeActivity } from '@/lib/sessionActivity'
 // running turns, and Brumby attention notes.
 export async function GET(request: Request) {
   const requested = new URL(request.url).searchParams.get('range')
-  const range = (DAILY_SUMMARY_RANGES as readonly string[]).includes(requested ?? '') ? requested as DailySummaryRange : 'today'
+  const range = (DAILY_SUMMARY_RANGES as readonly string[]).includes(requested ?? '') ? (requested as DailySummaryRange) : 'today'
   const activity = readViewRuntimeActivity()
   const waiting: DailySummaryWaitingInput[] = [
-    ...activity.running.flatMap(turn => [
-      ...turn.pendingPermissions.map(permission => ({ provider: turn.provider, sessionId: turn.sessionId, kind: 'permission' as const, text: pendingText(permission, 'approval') })),
-      ...turn.pendingPrompts.map(prompt => ({ provider: turn.provider, sessionId: turn.sessionId, kind: 'question' as const, text: pendingText(prompt, 'question') })),
+    ...activity.running.flatMap((turn) => [
+      ...turn.pendingPermissions.map((permission) => ({
+        provider: turn.provider,
+        sessionId: turn.sessionId,
+        kind: 'permission' as const,
+        text: pendingText(permission, 'approval'),
+      })),
+      ...turn.pendingPrompts.map((prompt) => ({
+        provider: turn.provider,
+        sessionId: turn.sessionId,
+        kind: 'question' as const,
+        text: pendingText(prompt, 'question'),
+      })),
     ]),
-    ...activity.attention.map(note => ({ provider: note.provider, sessionId: note.sessionId, kind: 'brumby-note' as const, text: note.title })),
+    ...activity.attention.map((note) => ({ provider: note.provider, sessionId: note.sessionId, kind: 'brumby-note' as const, text: note.title })),
   ]
   try {
     const { readDailySummary } = await import('@/lib/dailySummaryReader')

@@ -3,20 +3,30 @@ import type * as Sdk from '@anthropic-ai/claude-agent-sdk'
 import { ClaudeNativeSpare } from '../lib/claudeNativeSpare'
 
 const bunTestSpecifier = 'bun:test'
-const { mock } = await import(bunTestSpecifier) as {
+const { mock } = (await import(bunTestSpecifier)) as {
   mock: { module(specifier: string, factory: () => unknown): void }
 }
 
-const tick = () => new Promise<void>(resolve => setTimeout(resolve, 0))
+const tick = () => new Promise<void>((resolve) => setTimeout(resolve, 0))
 function deferred<T>() {
   let resolve!: (value: T) => void
   let reject!: (error: Error) => void
-  const promise = new Promise<T>((yes, no) => { resolve = yes; reject = no })
+  const promise = new Promise<T>((yes, no) => {
+    resolve = yes
+    reject = no
+  })
   return { promise, resolve, reject }
 }
 function handle() {
   const exit = deferred<void>()
-  return { exited: exit.promise, closed: 0, close() { this.closed++; exit.resolve() } }
+  return {
+    exited: exit.promise,
+    closed: 0,
+    close() {
+      this.closed++
+      exit.resolve()
+    },
+  }
 }
 
 // Capacity, deduplication, late initialization, idle expiry and process death.
@@ -24,10 +34,14 @@ const slot = new ClaudeNativeSpare<ReturnType<typeof handle>>(20)
 const first = deferred<ReturnType<typeof handle>>()
 let starts = 0
 let initializationSignal: AbortSignal | undefined
-const preparing = slot.prepare('one', controller => {
-  starts++; initializationSignal = controller.signal; return first.promise
+const preparing = slot.prepare('one', (controller) => {
+  starts++
+  initializationSignal = controller.signal
+  return first.promise
 })
-const duplicate = slot.prepare('one', () => { throw new Error('duplicate initialization') })
+const duplicate = slot.prepare('one', () => {
+  throw new Error('duplicate initialization')
+})
 await tick()
 assert.equal(starts, 1)
 assert.equal(slot.take('one'), null, 'send never waits for an initializer')
@@ -47,14 +61,16 @@ assert.equal(slot.take('three'), null, 'a spare can only be taken once')
 owned.close()
 const expired = handle()
 await slot.prepare('expiry', async () => expired)
-await new Promise(resolve => setTimeout(resolve, 35))
+await new Promise((resolve) => setTimeout(resolve, 35))
 assert.equal(expired.closed, 1)
 const dead = handle()
 await slot.prepare('death', async () => dead)
 dead.close()
 await tick()
 assert.equal(slot.diagnostics().state, 'empty')
-await slot.prepare('failure', async () => { throw new Error('CLI too old') })
+await slot.prepare('failure', async () => {
+  throw new Error('CLI too old')
+})
 assert.equal(slot.diagnostics().state, 'empty')
 
 const serial = new ClaudeNativeSpare<ReturnType<typeof handle>>(1000)
@@ -62,8 +78,13 @@ const slow = deferred<ReturnType<typeof handle>>()
 let newerStarts = 0
 const slowPreparation = serial.prepare('slow', () => slow.promise)
 await tick()
-const superseded = serial.prepare('superseded', async () => { throw new Error('superseded start ran') })
-const newest = serial.prepare('newest', async () => { newerStarts++; return handle() })
+const superseded = serial.prepare('superseded', async () => {
+  throw new Error('superseded start ran')
+})
+const newest = serial.prepare('newest', async () => {
+  newerStarts++
+  return handle()
+})
 await tick()
 assert.equal(newerStarts, 0, 'do not initialize a second process until the first settles')
 const slowHandle = handle()
@@ -88,21 +109,31 @@ let confirmedPermissionMode: Sdk.PermissionMode | undefined
 let pendingClaim: ReturnType<typeof deferred<{ sessionId: string; cwd: string; sdkMcpSettled: boolean }>> | undefined
 function fakeQuery() {
   const exit = deferred<void>()
-  const iterator = (async function* () { await exit.promise })()
+  const iterator = (async function* () {
+    await exit.promise
+  })()
   return Object.assign(iterator, {
     initializationResult: async () => ({}),
-    setPermissionMode: async () => confirmedPermissionMode ? { mode: confirmedPermissionMode } : undefined,
+    setPermissionMode: async () => (confirmedPermissionMode ? { mode: confirmedPermissionMode } : undefined),
     setModel: async () => {},
-    applyFlagSettings: async (settings: Record<string, unknown>) => { flagSettings.push(settings) },
-    close: () => { exit.resolve(); closed++ },
+    applyFlagSettings: async (settings: Record<string, unknown>) => {
+      flagSettings.push(settings)
+    },
+    close: () => {
+      exit.resolve()
+      closed++
+    },
   }) as unknown as Sdk.Query
 }
 mock.module('@anthropic-ai/claude-agent-sdk', () => ({
   ...sdk,
-  query: () => { queriedCold++; return fakeQuery() },
+  query: () => {
+    queriedCold++
+    return fakeQuery()
+  },
   prewarm: async ({ options }: { options: Sdk.Options }) => {
     preparedOptions = options
-    process.env.CLAUDE_AGENT_SDK_VERSION = "smoke-sdk-version"
+    process.env.CLAUDE_AGENT_SDK_VERSION = 'smoke-sdk-version'
     const claim = deferred<{ sessionId: string; cwd: string; sdkMcpSettled: boolean }>()
     void claim.promise.catch(() => {})
     const exit = deferred<void>()
@@ -110,13 +141,20 @@ mock.module('@anthropic-ai/claude-agent-sdk', () => ({
     return {
       exited: exit.promise,
       claimed: claim.promise,
-      close() { exit.resolve(); q?.close(); claim.reject(new Error('spare_closed')); closed++ },
+      close() {
+        exit.resolve()
+        q?.close()
+        claim.reject(new Error('spare_closed'))
+        closed++
+      },
       claim({ prompt, options: claimOptions }: { prompt: AsyncIterable<Sdk.SDKUserMessage>; options: Sdk.ClaimOptions }) {
         claimedId = options.sessionId
         q = fakeQuery()
         // Read exactly what a real CLI would see. Nothing may be enqueued by
         // the host until it has checked the claim's identity and outcome.
-        void (async () => { for await (const _ of prompt) sent++ })()
+        void (async () => {
+          for await (const _ of prompt) sent++
+        })()
         if (refusal) claim.reject(new Error(refusal))
         else if (pendingClaim) {
           void pendingClaim.promise.then(claim.resolve, claim.reject)

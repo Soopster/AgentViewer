@@ -123,24 +123,26 @@ type PluginCommandCommon = {
   readonly keywords?: readonly string[]
 }
 
-export type PluginCommandServiceId = 'notifications' | 'transcript' | 'composer' | 'notices' | 'composer-accessories' | 'bridge-routing' | 'schedules' | 'commands'
+export type PluginCommandServiceId =
+  'notifications' | 'transcript' | 'composer' | 'notices' | 'composer-accessories' | 'bridge-routing' | 'schedules' | 'commands'
 
-export type PluginCommandSpec = PluginCommandCommon & (
-  | {
-    readonly opens: string
-    readonly handler?: never
-    /** An overlay (default) or side-panel tab, reusing an open one. */
-    readonly placement?: 'overlay' | 'panel'
-  }
-  | {
-    /** A handler in the renderer's lazy command module; no surface is opened. */
-    readonly handler: string
-    readonly opens?: never
-    readonly placement?: never
-    readonly scope: 'application' | 'session' | 'repository'
-    readonly services: readonly PluginCommandServiceId[]
-  }
-)
+export type PluginCommandSpec = PluginCommandCommon &
+  (
+    | {
+        readonly opens: string
+        readonly handler?: never
+        /** An overlay (default) or side-panel tab, reusing an open one. */
+        readonly placement?: 'overlay' | 'panel'
+      }
+    | {
+        /** A handler in the renderer's lazy command module; no surface is opened. */
+        readonly handler: string
+        readonly opens?: never
+        readonly placement?: never
+        readonly scope: 'application' | 'session' | 'repository'
+        readonly services: readonly PluginCommandServiceId[]
+      }
+  )
 
 export type PluginScheduleSpec = {
   /** Stable within the plugin; the schedule's id is `<plugin>:<id>`. */
@@ -236,7 +238,11 @@ export type PluginManifest = {
    * other message, for this plugin's `beforeTurn` hook to expand. Names omit `/`.
    */
   readonly promptSlash?: readonly { readonly name: string; readonly description: string; readonly argumentHint?: string }[]
-  readonly behavior?: { readonly hooks: readonly ('beforeTurn' | 'afterTurn' | 'beforeSteer' | 'permission' | 'toolCard' | 'transcriptCard' | 'runtimeEvent')[]; readonly order?: number; readonly permissionMode?: 'policy' | 'automation' }
+  readonly behavior?: {
+    readonly hooks: readonly ('beforeTurn' | 'afterTurn' | 'beforeSteer' | 'permission' | 'toolCard' | 'transcriptCard' | 'runtimeEvent')[]
+    readonly order?: number
+    readonly permissionMode?: 'policy' | 'automation'
+  }
   /**
    * Standing schedules this plugin offers. They are listed in Schedules but never run
    * until the user turns them on: a plugin must not start recurring model spend by itself.
@@ -270,10 +276,24 @@ export type PluginThemeSpec = {
 
 /** The 19 colours of a terminal palette (tui/theme.ts TuiThemePalette). */
 export type PluginTuiPalette = {
-  readonly bg: string; readonly surface: string; readonly surface2: string; readonly surface3: string
-  readonly diffAddBg: string; readonly diffRemoveBg: string; readonly diffMetaBg: string
-  readonly border: string; readonly border2: string; readonly text: string; readonly muted: string; readonly dim: string
-  readonly violet: string; readonly cyan: string; readonly green: string; readonly red: string; readonly amber: string; readonly pink: string
+  readonly bg: string
+  readonly surface: string
+  readonly surface2: string
+  readonly surface3: string
+  readonly diffAddBg: string
+  readonly diffRemoveBg: string
+  readonly diffMetaBg: string
+  readonly border: string
+  readonly border2: string
+  readonly text: string
+  readonly muted: string
+  readonly dim: string
+  readonly violet: string
+  readonly cyan: string
+  readonly green: string
+  readonly red: string
+  readonly amber: string
+  readonly pink: string
   readonly userBg: string
 }
 
@@ -292,7 +312,11 @@ export type PluginMentionSpec = {
   /** Names the list; the provider id is `<plugin>.<id>`. */
   readonly id: string
   /** At most 200 items. */
-  readonly items: readonly { readonly name: string; readonly detail?: string; /** What follows the `@`; defaults to `name`. Spaces become dashes. */ readonly insert?: string }[]
+  readonly items: readonly {
+    readonly name: string
+    readonly detail?: string
+    /** What follows the `@`; defaults to `name`. Spaces become dashes. */ readonly insert?: string
+  }[]
 }
 
 export type PluginHintSpec = {

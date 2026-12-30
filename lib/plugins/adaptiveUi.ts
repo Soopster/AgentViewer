@@ -12,7 +12,12 @@ export type AdaptiveUiSnapshot = {
   readonly usage: readonly { readonly tool: string; readonly completed: number; readonly failed: number }[]
   /** What happened to rules and who did it, newest first. */
   /** What past transcripts say: sessions read, a one-line summary per tool, and what each rule reads that history never had. */
-  readonly knowledge: { readonly scanned: number; readonly updatedAt: number; readonly tools: Readonly<Record<string, string>>; readonly ruleWarnings: Readonly<Record<string, readonly string[]>> }
+  readonly knowledge: {
+    readonly scanned: number
+    readonly updatedAt: number
+    readonly tools: Readonly<Record<string, string>>
+    readonly ruleWarnings: Readonly<Record<string, readonly string[]>>
+  }
   readonly history: readonly import('../adaptiveUi/history').CardHistoryEntry[]
   readonly suggestions: readonly import('../adaptiveUi/suggest').Suggestion[]
   readonly settings: { readonly autoDraft: boolean; readonly autoDraftAfter: number; readonly autoDraftDaily: number }

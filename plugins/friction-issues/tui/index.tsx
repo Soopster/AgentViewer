@@ -5,4 +5,8 @@ import { PanelView } from '../../../tui/opentui/shell/sdkPanel'
 
 const FrictionIssues = (props: TuiPluginViewProps) => <PanelView {...props} panel="friction-issues" />
 
-export const module: PluginViewModule<TuiPluginView> = { apiVersion: PLUGIN_API_VERSION, pluginId: 'friction-issues', views: { 'friction-issues': FrictionIssues } }
+export const module: PluginViewModule<TuiPluginView> = {
+  apiVersion: PLUGIN_API_VERSION,
+  pluginId: 'friction-issues',
+  views: { 'friction-issues': FrictionIssues },
+}

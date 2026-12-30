@@ -31,10 +31,14 @@ function parseLenient(raw: string): unknown {
   return JSON.parse(stripped) as unknown
 }
 
-const exists = (path: string) => stat(path).then(() => true, () => false)
+const exists = (path: string) =>
+  stat(path).then(
+    () => true,
+    () => false,
+  )
 
 async function packageRunner(root: string): Promise<string> {
-  if (await exists(join(root, 'bun.lock')) || await exists(join(root, 'bun.lockb'))) return 'bun run'
+  if ((await exists(join(root, 'bun.lock'))) || (await exists(join(root, 'bun.lockb')))) return 'bun run'
   if (await exists(join(root, 'pnpm-lock.yaml'))) return 'pnpm'
   if (await exists(join(root, 'yarn.lock'))) return 'yarn'
   return 'npm run'
@@ -51,7 +55,9 @@ export async function suggestProcesses(root: string): Promise<ProcessDefinition[
     for (const script of SCRIPT_SUGGESTIONS) {
       if (typeof pkg.scripts?.[script] === 'string') suggestions.push({ name: script, command: `${runner} ${script}`, cwd: root, declared: false })
     }
-  } catch { /* no package.json */ }
+  } catch {
+    /* no package.json */
+  }
   for (const file of COMPOSE_FILES) {
     if (await exists(join(root, file))) {
       suggestions.push({ name: 'compose logs', command: 'docker compose logs -f --tail=200', cwd: root, declared: false })
@@ -64,7 +70,9 @@ export async function suggestProcesses(root: string): Promise<ProcessDefinition[
       const match = /^([\w-]+):\s*(.+)$/.exec(line.trim())
       if (match) suggestions.push({ name: match[1]!, command: match[2]!, cwd: root, declared: false })
     }
-  } catch { /* no Procfile */ }
+  } catch {
+    /* no Procfile */
+  }
   return suggestions
 }
 
@@ -78,7 +86,7 @@ export async function readProcessConfig(root: string): Promise<ProcessConfig> {
   }
   try {
     const parsed = parseLenient(raw) as { processes?: unknown } | null
-    const entries = Array.isArray(parsed?.processes) ? parsed.processes as RawEntry[] : []
+    const entries = Array.isArray(parsed?.processes) ? (parsed.processes as RawEntry[]) : []
     const definitions = entries.flatMap((entry): ProcessDefinition[] => {
       if (!entry || typeof entry.command !== 'string' || !entry.command.trim()) return []
       const cwd = typeof entry.cwd === 'string' && entry.cwd ? (isAbsolute(entry.cwd) ? entry.cwd : resolve(root, entry.cwd)) : root

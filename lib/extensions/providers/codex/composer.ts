@@ -29,9 +29,5 @@ export const composer: ProviderComposerConfig = {
   // Codex's onboarding banner: "Welcome to Codex, OpenAI's command-line coding agent".
   welcomeTitle: 'Welcome to Codex',
   welcomeSubtitle: "OpenAI's command-line coding agent · /status · /diff · /review",
-  welcomeBullets: [
-    'Explain this codebase',
-    'Summarize recent commits',
-    'Run /review on my current changes',
-  ],
+  welcomeBullets: ['Explain this codebase', 'Summarize recent commits', 'Run /review on my current changes'],
 }

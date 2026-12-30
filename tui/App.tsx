@@ -1,9 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Box, Text, useApp, useInput, useStdout } from 'ink'
-import {
-  Spinner,
-  StatusMessage,
-} from '@inkjs/ui'
+import { Spinner, StatusMessage } from '@inkjs/ui'
 import {
   formatProviderLabel,
   formatSessionProject,
@@ -14,15 +11,7 @@ import {
   type TuiTranscriptCard,
   type TuiTranscriptCardLine,
 } from './format'
-import {
-  THEME,
-  getThemePalette,
-  setActiveTheme,
-  getProviderAccent,
-  type TuiDensity,
-  type TuiThemeMode,
-  type TuiThemePalette,
-} from './theme'
+import { THEME, getThemePalette, setActiveTheme, getProviderAccent, type TuiDensity, type TuiThemeMode, type TuiThemePalette } from './theme'
 import {
   readTuiDensity,
   readTuiFocusMode,
@@ -101,21 +90,15 @@ function repeatChar(char: string, count: number): string {
   return char.repeat(Math.max(count, 0))
 }
 
-function VerticalDivider({
-  height,
-  color,
-  backgroundColor,
-}: {
-  height: number
-  color: string
-  backgroundColor: string
-}): React.JSX.Element {
+function VerticalDivider({ height, color, backgroundColor }: { height: number; color: string; backgroundColor: string }): React.JSX.Element {
   const ruleHeight = Math.max(Math.floor(height), 1)
 
   return (
     <Box width={1} height={ruleHeight} flexDirection="column" backgroundColor={backgroundColor} overflow="hidden">
       {Array.from({ length: ruleHeight }, (_, index) => (
-        <Text key={`divider:${index}`} color={color}>|</Text>
+        <Text key={`divider:${index}`} color={color}>
+          |
+        </Text>
       ))}
     </Box>
   )
@@ -295,9 +278,7 @@ function transcriptAccent(cardRole: 'user' | 'assistant' | 'system', provider: P
   return getProviderAccent(provider ?? 'claude')
 }
 
-type LineGroup =
-  | { type: 'text'; lines: TuiTranscriptCardLine[] }
-  | { type: 'tool'; toolLine: TuiTranscriptCardLine; bodyLines: TuiTranscriptCardLine[] }
+type LineGroup = { type: 'text'; lines: TuiTranscriptCardLine[] } | { type: 'tool'; toolLine: TuiTranscriptCardLine; bodyLines: TuiTranscriptCardLine[] }
 
 function groupBodyLines(lines: TuiTranscriptCardLine[]): LineGroup[] {
   const groups: LineGroup[] = []
@@ -408,9 +389,7 @@ function cardHeight(
   expandedBorderRows: number,
 ): number {
   const card = cards[index]
-  const bodyRows = expandedKeys.has(card.key)
-    ? expandedBodyRows(card)
-    : collapsedBodyRows(card)
+  const bodyRows = expandedKeys.has(card.key) ? expandedBodyRows(card) : collapsedBodyRows(card)
   const landmarkRows = transcriptLandmarks(cards, index, resumeMarkerIndex, unreadBoundaryIndex, pendingNewCount).length
   return landmarkRows + 1 + bodyRows + expandedBorderRows + cardGap
 }
@@ -434,16 +413,7 @@ function selectTranscriptWindow(
 
   for (let index = clamp(startIndex, 0, cards.length - 1); index < cards.length; index++) {
     const next = cards[index]
-    const nextHeight = cardHeight(
-      cards,
-      index,
-      expandedKeys,
-      cardGap,
-      resumeMarkerIndex,
-      unreadBoundaryIndex,
-      pendingNewCount,
-      expandedBorderRows,
-    )
+    const nextHeight = cardHeight(cards, index, expandedKeys, cardGap, resumeMarkerIndex, unreadBoundaryIndex, pendingNewCount, expandedBorderRows)
     if (visible.length > 0 && usedRows + nextHeight > rowBudget) break
     visible.push(next)
     usedRows += nextHeight
@@ -466,28 +436,10 @@ function windowStartForCursor(
 ): number {
   if (cards.length === 0) return 0
   let start = clamp(cursorIndex, 0, cards.length - 1)
-  let usedRows = cardHeight(
-    cards,
-    start,
-    expandedKeys,
-    cardGap,
-    resumeMarkerIndex,
-    unreadBoundaryIndex,
-    pendingNewCount,
-    expandedBorderRows,
-  )
+  let usedRows = cardHeight(cards, start, expandedKeys, cardGap, resumeMarkerIndex, unreadBoundaryIndex, pendingNewCount, expandedBorderRows)
 
   while (start > 0) {
-    const nextHeight = cardHeight(
-      cards,
-      start - 1,
-      expandedKeys,
-      cardGap,
-      resumeMarkerIndex,
-      unreadBoundaryIndex,
-      pendingNewCount,
-      expandedBorderRows,
-    )
+    const nextHeight = cardHeight(cards, start - 1, expandedKeys, cardGap, resumeMarkerIndex, unreadBoundaryIndex, pendingNewCount, expandedBorderRows)
     if (usedRows + nextHeight > rowBudget) break
     start -= 1
     usedRows += nextHeight
@@ -515,9 +467,7 @@ function Scrollbar({
   const showThumb = total > visible && height >= 2
   const thumbHeight = showThumb ? Math.max(1, Math.round((visible / total) * height)) : 0
   const maxScroll = Math.max(total - visible, 1)
-  const thumbStart = showThumb
-    ? Math.min(Math.round((offset / maxScroll) * (height - thumbHeight)), height - thumbHeight)
-    : 0
+  const thumbStart = showThumb ? Math.min(Math.round((offset / maxScroll) * (height - thumbHeight)), height - thumbHeight) : 0
 
   return (
     <Box flexDirection="column" width={1}>
@@ -594,16 +544,18 @@ export default function App() {
     return sessions.findIndex((session) => sessionKey(session) === selectedSessionKey)
   }, [selectedSessionKey, sessions])
 
-  const selectedSession = selectedIndex >= 0 ? sessions[selectedIndex] ?? null : sessions[0] ?? null
+  const selectedSession = selectedIndex >= 0 ? (sessions[selectedIndex] ?? null) : (sessions[0] ?? null)
   const selectedSessionIdentity = selectedSession ? sessionKey(selectedSession) : null
-  const selectedSessionTarget = useMemo<Session | null>(() => (
-    selectedSession
-      ? {
-          sessionId: selectedSession.sessionId,
-          provider: selectedSession.provider,
-        }
-      : null
-  ), [selectedSessionIdentity])
+  const selectedSessionTarget = useMemo<Session | null>(
+    () =>
+      selectedSession
+        ? {
+            sessionId: selectedSession.sessionId,
+            provider: selectedSession.provider,
+          }
+        : null,
+    [selectedSessionIdentity],
+  )
   const theme = getThemePalette(themeMode)
   const densityState = densityConfig(density)
   const providerAccent = getProviderAccent(provider)
@@ -627,10 +579,7 @@ export default function App() {
   const globalHeaderHeight = focusMode ? 1 : densityState.headerHeight
   const transcriptHeaderHeight = focusMode ? 0 : densityState.messageHeaderHeight
 
-  const contentHeight = Math.max(
-    terminalRows - globalHeaderHeight - densityState.mainMarginTop - FOOTER_MARGIN_TOP - FOOTER_HEIGHT,
-    12,
-  )
+  const contentHeight = Math.max(terminalRows - globalHeaderHeight - densityState.mainMarginTop - FOOTER_MARGIN_TOP - FOOTER_HEIGHT, 12)
   const sidebarWidth = showRail ? clamp(Math.floor((terminalColumns - 2) * 0.24), RAIL_MIN_WIDTH, RAIL_MAX_WIDTH) : 0
   const gutterWidth = showRail ? (themeMode === 'light' ? 1 : SIDEBAR_GUTTER_WIDTH) : 0
   const messagePaneWidth = Math.max(terminalColumns - 2 - sidebarWidth - gutterWidth, 48)
@@ -642,14 +591,14 @@ export default function App() {
   const sessionMetaWidth = Math.max(sidebarInnerWidth - 2, 18)
   const transcriptLineWidth = Math.max(messageInnerWidth - 2, 24)
   const transcriptViewportRows = Math.max(
-    contentHeight
-      - transcriptHeaderHeight
-      - densityState.transcriptMarginTop
-      - (error ? 1 : 0)
-      - (!followTail && pendingNewCount > 0 ? 1 : 0)
-      - paneBorderRows
-      - TRANSCRIPT_BODY_PADDING_TOP
-      - TRANSCRIPT_BODY_PADDING_BOTTOM,
+    contentHeight -
+      transcriptHeaderHeight -
+      densityState.transcriptMarginTop -
+      (error ? 1 : 0) -
+      (!followTail && pendingNewCount > 0 ? 1 : 0) -
+      paneBorderRows -
+      TRANSCRIPT_BODY_PADDING_TOP -
+      TRANSCRIPT_BODY_PADDING_BOTTOM,
     4,
   )
 
@@ -661,20 +610,20 @@ export default function App() {
   const [mermaidEpoch, setMermaidEpoch] = useState(0)
   useEffect(() => {
     if (!sessionDetail) return
-    const needed = sessionDetail.threadedMessages.some((msg) =>
-      msg.blocks.some((block) => block.type === 'text' && textNeedsTuiMermaid(block.text)),
-    )
+    const needed = sessionDetail.threadedMessages.some((msg) => msg.blocks.some((block) => block.type === 'text' && textNeedsTuiMermaid(block.text)))
     if (!needed) return
     let cancelled = false
-    void ensureTuiMermaidRenderer().then(() => { if (!cancelled) setMermaidEpoch((n) => n + 1) })
-    return () => { cancelled = true }
+    void ensureTuiMermaidRenderer().then(() => {
+      if (!cancelled) setMermaidEpoch((n) => n + 1)
+    })
+    return () => {
+      cancelled = true
+    }
   }, [sessionDetail])
 
   const transcriptCards = useMemo(() => {
     if (!sessionDetail) return []
-    const messages = showToolCalls
-      ? sessionDetail.threadedMessages
-      : stripToolCallBlocks(sessionDetail.threadedMessages)
+    const messages = showToolCalls ? sessionDetail.threadedMessages : stripToolCallBlocks(sessionDetail.threadedMessages)
     return formatTranscriptCards(messages, density)
     // mermaidEpoch is a re-format trigger, not an input.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -683,9 +632,7 @@ export default function App() {
     const next = new Set<string>()
     for (const card of transcriptCards) {
       const shouldAutoFold = transcriptView === 'conversation' && card.autoFold
-      const isExpanded = shouldAutoFold
-        ? expandedCardKeys.has(card.key)
-        : !collapsedCardKeys.has(card.key)
+      const isExpanded = shouldAutoFold ? expandedCardKeys.has(card.key) : !collapsedCardKeys.has(card.key)
       if (isExpanded) next.add(card.key)
     }
     return next
@@ -704,14 +651,8 @@ export default function App() {
     if (index >= 0) return index
     return followTail ? transcriptCards.length - 1 : 0
   }, [followTail, transcriptCards, transcriptCursorKey])
-  const unreadBoundaryIndex = useMemo(
-    () => findCardIndex(transcriptCards, unreadBoundaryKey),
-    [transcriptCards, unreadBoundaryKey],
-  )
-  const resumeMarkerIndex = useMemo(
-    () => findCardIndex(transcriptCards, resumeMarkerKey),
-    [resumeMarkerKey, transcriptCards],
-  )
+  const unreadBoundaryIndex = useMemo(() => findCardIndex(transcriptCards, unreadBoundaryKey), [transcriptCards, unreadBoundaryKey])
+  const resumeMarkerIndex = useMemo(() => findCardIndex(transcriptCards, resumeMarkerKey), [resumeMarkerKey, transcriptCards])
   const topIndex = useMemo(() => {
     if (transcriptCards.length === 0) return 0
     const index = findCardIndex(transcriptCards, transcriptTopKey)
@@ -727,20 +668,43 @@ export default function App() {
       pendingNewCount,
       expandedCardBorderRows,
     )
-  }, [cursorIndex, densityState.cardGap, expandedCardBorderRows, pendingNewCount, resolvedExpandedKeys, resumeMarkerIndex, transcriptCards, transcriptTopKey, transcriptViewportRows, unreadBoundaryIndex])
-  const visibleTranscriptWindow = useMemo(() => (
-    selectTranscriptWindow(
-      transcriptCards,
-      topIndex,
-      transcriptViewportRows,
-      resolvedExpandedKeys,
+  }, [
+    cursorIndex,
+    densityState.cardGap,
+    expandedCardBorderRows,
+    pendingNewCount,
+    resolvedExpandedKeys,
+    resumeMarkerIndex,
+    transcriptCards,
+    transcriptTopKey,
+    transcriptViewportRows,
+    unreadBoundaryIndex,
+  ])
+  const visibleTranscriptWindow = useMemo(
+    () =>
+      selectTranscriptWindow(
+        transcriptCards,
+        topIndex,
+        transcriptViewportRows,
+        resolvedExpandedKeys,
+        densityState.cardGap,
+        resumeMarkerIndex,
+        unreadBoundaryIndex,
+        pendingNewCount,
+        expandedCardBorderRows,
+      ),
+    [
       densityState.cardGap,
-      resumeMarkerIndex,
-      unreadBoundaryIndex,
-      pendingNewCount,
       expandedCardBorderRows,
-    )
-  ), [densityState.cardGap, expandedCardBorderRows, pendingNewCount, resolvedExpandedKeys, resumeMarkerIndex, topIndex, transcriptCards, transcriptViewportRows, unreadBoundaryIndex])
+      pendingNewCount,
+      resolvedExpandedKeys,
+      resumeMarkerIndex,
+      topIndex,
+      transcriptCards,
+      transcriptViewportRows,
+      unreadBoundaryIndex,
+    ],
+  )
   const visibleTranscriptCards = visibleTranscriptWindow.cards
   const visibleTranscriptEndIndex = visibleTranscriptWindow.endIndex
   const transcriptWindowEnd = visibleTranscriptEndIndex >= 0 ? visibleTranscriptEndIndex + 1 : 0
@@ -754,45 +718,58 @@ export default function App() {
   )
 
   const sidebarEntries = useMemo(() => buildSidebarEntries(sessions), [sessions])
-  const selectedSidebarEntryIndex = useMemo(
-    () => findSidebarEntryIndex(sidebarEntries, selectedIndex),
-    [selectedIndex, sidebarEntries],
-  )
+  const selectedSidebarEntryIndex = useMemo(() => findSidebarEntryIndex(sidebarEntries, selectedIndex), [selectedIndex, sidebarEntries])
   const sidebarTopIndex = useMemo(() => {
     if (sidebarEntries.length === 0) return 0
     const index = sidebarEntries.findIndex((entry) => entry.key === sidebarTopKey)
     if (index >= 0) return index
     return Math.max(selectedSidebarEntryIndex, 0)
   }, [selectedSidebarEntryIndex, sidebarEntries, sidebarTopKey])
-  const visibleSidebarEntries = useMemo(() => (
-    selectSidebarWindow(sidebarEntries, sidebarTopIndex, sidebarRowBudget)
-  ), [sidebarEntries, sidebarRowBudget, sidebarTopIndex])
-  const jumpToTranscriptIndex = useCallback((index: number) => {
-    if (transcriptCards.length === 0) return
-    const nextIndex = clamp(index, 0, transcriptCards.length - 1)
-    const nextStart = windowStartForCursor(
-      transcriptCards,
-      nextIndex,
-      transcriptViewportRows,
-      resolvedExpandedKeys,
+  const visibleSidebarEntries = useMemo(
+    () => selectSidebarWindow(sidebarEntries, sidebarTopIndex, sidebarRowBudget),
+    [sidebarEntries, sidebarRowBudget, sidebarTopIndex],
+  )
+  const jumpToTranscriptIndex = useCallback(
+    (index: number) => {
+      if (transcriptCards.length === 0) return
+      const nextIndex = clamp(index, 0, transcriptCards.length - 1)
+      const nextStart = windowStartForCursor(
+        transcriptCards,
+        nextIndex,
+        transcriptViewportRows,
+        resolvedExpandedKeys,
+        densityState.cardGap,
+        resumeMarkerIndex,
+        unreadBoundaryIndex,
+        pendingNewCount,
+        expandedCardBorderRows,
+      )
+      setTranscriptCursorKey(transcriptCards[nextIndex].key)
+      setTranscriptTopKey(transcriptCards[nextStart].key)
+      const atTail = nextIndex === transcriptCards.length - 1
+      setFollowTail(atTail)
+      if (atTail) setPendingNewCount(0)
+    },
+    [
       densityState.cardGap,
-      resumeMarkerIndex,
-      unreadBoundaryIndex,
-      pendingNewCount,
       expandedCardBorderRows,
-    )
-    setTranscriptCursorKey(transcriptCards[nextIndex].key)
-    setTranscriptTopKey(transcriptCards[nextStart].key)
-    const atTail = nextIndex === transcriptCards.length - 1
-    setFollowTail(atTail)
-    if (atTail) setPendingNewCount(0)
-  }, [densityState.cardGap, expandedCardBorderRows, pendingNewCount, resolvedExpandedKeys, resumeMarkerIndex, transcriptCards, transcriptViewportRows, unreadBoundaryIndex])
+      pendingNewCount,
+      resolvedExpandedKeys,
+      resumeMarkerIndex,
+      transcriptCards,
+      transcriptViewportRows,
+      unreadBoundaryIndex,
+    ],
+  )
 
-  const jumpToTranscriptKey = useCallback((key: string | null) => {
-    if (!key) return
-    const index = findCardIndex(transcriptCards, key)
-    if (index >= 0) jumpToTranscriptIndex(index)
-  }, [jumpToTranscriptIndex, transcriptCards])
+  const jumpToTranscriptKey = useCallback(
+    (key: string | null) => {
+      if (!key) return
+      const index = findCardIndex(transcriptCards, key)
+      if (index >= 0) jumpToTranscriptIndex(index)
+    },
+    [jumpToTranscriptIndex, transcriptCards],
+  )
 
   const jumpToTranscriptTail = useCallback(() => {
     if (transcriptCards.length === 0) return
@@ -814,53 +791,62 @@ export default function App() {
     jumpToTranscriptKey(resumeMarkerKey)
   }, [jumpToTranscriptKey, resumeMarkerKey])
 
-  const moveSelection = useCallback((delta: number) => {
-    if (sessions.length === 0) return
-    const currentIndex = selectedIndex >= 0 ? selectedIndex : 0
-    const nextIndex = clamp(currentIndex + delta, 0, sessions.length - 1)
-    setSelectedSessionKey(sessionKey(sessions[nextIndex]))
-    setError(null)
-  }, [selectedIndex, sessions])
+  const moveSelection = useCallback(
+    (delta: number) => {
+      if (sessions.length === 0) return
+      const currentIndex = selectedIndex >= 0 ? selectedIndex : 0
+      const nextIndex = clamp(currentIndex + delta, 0, sessions.length - 1)
+      setSelectedSessionKey(sessionKey(sessions[nextIndex]))
+      setError(null)
+    },
+    [selectedIndex, sessions],
+  )
 
-  const moveCursor = useCallback((delta: number) => {
-    if (transcriptCards.length === 0) return
-    const nextIndex = clamp((cursorIndex >= 0 ? cursorIndex : 0) + delta, 0, transcriptCards.length - 1)
-    setTranscriptCursorKey(transcriptCards[nextIndex].key)
-    if (nextIndex < topIndex || nextIndex > visibleTranscriptEndIndex) {
-      const nextStart = windowStartForCursor(
-        transcriptCards,
-        nextIndex,
-        transcriptViewportRows,
-        resolvedExpandedKeys,
-        densityState.cardGap,
-        resumeMarkerIndex,
-        unreadBoundaryIndex,
-        pendingNewCount,
-        expandedCardBorderRows,
-      )
-      setTranscriptTopKey(transcriptCards[nextStart].key)
-    }
-    const atTail = nextIndex === transcriptCards.length - 1
-    setFollowTail(atTail)
-    if (atTail) setPendingNewCount(0)
-  }, [
-    cursorIndex,
-    densityState.cardGap,
-    expandedCardBorderRows,
-    pendingNewCount,
-    resolvedExpandedKeys,
-    resumeMarkerIndex,
-    topIndex,
-    transcriptCards,
-    transcriptViewportRows,
-    unreadBoundaryIndex,
-    visibleTranscriptEndIndex,
-  ])
+  const moveCursor = useCallback(
+    (delta: number) => {
+      if (transcriptCards.length === 0) return
+      const nextIndex = clamp((cursorIndex >= 0 ? cursorIndex : 0) + delta, 0, transcriptCards.length - 1)
+      setTranscriptCursorKey(transcriptCards[nextIndex].key)
+      if (nextIndex < topIndex || nextIndex > visibleTranscriptEndIndex) {
+        const nextStart = windowStartForCursor(
+          transcriptCards,
+          nextIndex,
+          transcriptViewportRows,
+          resolvedExpandedKeys,
+          densityState.cardGap,
+          resumeMarkerIndex,
+          unreadBoundaryIndex,
+          pendingNewCount,
+          expandedCardBorderRows,
+        )
+        setTranscriptTopKey(transcriptCards[nextStart].key)
+      }
+      const atTail = nextIndex === transcriptCards.length - 1
+      setFollowTail(atTail)
+      if (atTail) setPendingNewCount(0)
+    },
+    [
+      cursorIndex,
+      densityState.cardGap,
+      expandedCardBorderRows,
+      pendingNewCount,
+      resolvedExpandedKeys,
+      resumeMarkerIndex,
+      topIndex,
+      transcriptCards,
+      transcriptViewportRows,
+      unreadBoundaryIndex,
+      visibleTranscriptEndIndex,
+    ],
+  )
 
-  const moveViewport = useCallback((direction: -1 | 1) => {
-    const step = Math.max(Math.floor(visibleTranscriptCards.length / 2), 1)
-    moveCursor(direction * step)
-  }, [moveCursor, visibleTranscriptCards.length])
+  const moveViewport = useCallback(
+    (direction: -1 | 1) => {
+      const step = Math.max(Math.floor(visibleTranscriptCards.length / 2), 1)
+      moveCursor(direction * step)
+    },
+    [moveCursor, visibleTranscriptCards.length],
+  )
 
   const toggleExpansion = useCallback(() => {
     const card = cursorIndex >= 0 ? transcriptCards[cursorIndex] : null
@@ -898,17 +884,20 @@ export default function App() {
     })
   }, [cursorIndex, resolvedExpandedKeys, transcriptCards, transcriptView])
 
-  const jumpToMatchingCard = useCallback((direction: -1 | 1, predicate: (card: TuiTranscriptCard) => boolean) => {
-    if (transcriptCards.length === 0) return
-    let index = cursorIndex >= 0 ? cursorIndex + direction : direction > 0 ? 0 : transcriptCards.length - 1
-    while (index >= 0 && index < transcriptCards.length) {
-      if (predicate(transcriptCards[index])) {
-        jumpToTranscriptIndex(index)
-        return
+  const jumpToMatchingCard = useCallback(
+    (direction: -1 | 1, predicate: (card: TuiTranscriptCard) => boolean) => {
+      if (transcriptCards.length === 0) return
+      let index = cursorIndex >= 0 ? cursorIndex + direction : direction > 0 ? 0 : transcriptCards.length - 1
+      while (index >= 0 && index < transcriptCards.length) {
+        if (predicate(transcriptCards[index])) {
+          jumpToTranscriptIndex(index)
+          return
+        }
+        index += direction
       }
-      index += direction
-    }
-  }, [cursorIndex, jumpToTranscriptIndex, transcriptCards])
+    },
+    [cursorIndex, jumpToTranscriptIndex, transcriptCards],
+  )
 
   const toggleRail = useCallback(async () => {
     const nextVisible = !railVisible
@@ -924,11 +913,7 @@ export default function App() {
     }
   }, [focusedPane, railVisible])
 
-  const refreshSessions = useCallback(async (
-    nextProvider: ProviderSelection,
-    preserveSelection = true,
-    foreground = true,
-  ) => {
+  const refreshSessions = useCallback(async (nextProvider: ProviderSelection, preserveSelection = true, foreground = true) => {
     const requestId = ++sessionRequestRef.current
 
     if (foreground) {
@@ -972,7 +957,7 @@ export default function App() {
     if (foreground) {
       setLoadingDetail(true)
     }
-    setError((current) => current?.startsWith('Failed to load session detail') ? null : current)
+    setError((current) => (current?.startsWith('Failed to load session detail') ? null : current))
 
     try {
       const detail = await readTuiSessionDetail(session)
@@ -1007,7 +992,15 @@ export default function App() {
 
     void (async () => {
       try {
-        const [configuredTheme, configuredProvider, configuredRailVisible, configuredFocusMode, configuredDensity, configuredTranscriptView, configuredShowToolCalls] = await Promise.all([
+        const [
+          configuredTheme,
+          configuredProvider,
+          configuredRailVisible,
+          configuredFocusMode,
+          configuredDensity,
+          configuredTranscriptView,
+          configuredShowToolCalls,
+        ] = await Promise.all([
           readTuiTheme(),
           readTuiProvider(),
           readTuiRailVisible(),
@@ -1041,11 +1034,7 @@ export default function App() {
   }, [refreshSessions])
 
   const toggleTheme = useCallback(async () => {
-    const nextTheme: TuiThemeMode = themeMode === 'light'
-      ? 'dark'
-      : themeMode === 'dark'
-      ? 'cyber'
-      : 'light'
+    const nextTheme: TuiThemeMode = themeMode === 'light' ? 'dark' : themeMode === 'dark' ? 'cyber' : 'light'
     setThemeMode(nextTheme)
     setActiveTheme(nextTheme)
 
@@ -1069,11 +1058,7 @@ export default function App() {
   }, [focusMode])
 
   const cycleDensity = useCallback(async () => {
-    const next: TuiDensity = density === 'comfortable'
-      ? 'balanced'
-      : density === 'balanced'
-      ? 'dense'
-      : 'comfortable'
+    const next: TuiDensity = density === 'comfortable' ? 'balanced' : density === 'balanced' ? 'dense' : 'comfortable'
     setDensity(next)
 
     try {
@@ -1207,37 +1192,40 @@ export default function App() {
     setProviderMenuIndex(Math.max(PROVIDERS.indexOf(provider), 0))
   }, [provider])
 
-  const chooseProvider = useCallback(async (nextProvider: ProviderSelection) => {
-    if (nextProvider === provider) {
+  const chooseProvider = useCallback(
+    async (nextProvider: ProviderSelection) => {
+      if (nextProvider === provider) {
+        closeProviderMenu()
+        return
+      }
+
       closeProviderMenu()
-      return
-    }
+      providerSwitchRef.current = true
+      setProvider(nextProvider)
+      setSessionDetail(null)
+      setSelectedSessionKey(null)
+      setSidebarTopKey(null)
+      setTranscriptTopKey(null)
+      setTranscriptCursorKey(null)
+      setExpandedCardKeys(new Set())
+      setCollapsedCardKeys(new Set())
+      setFollowTail(true)
+      setPendingNewCount(0)
+      setResumeMarkerKey(null)
+      setRestoredReaderState({ sessionKey: null, loaded: false, state: null })
+      setError(null)
 
-    closeProviderMenu()
-    providerSwitchRef.current = true
-    setProvider(nextProvider)
-    setSessionDetail(null)
-    setSelectedSessionKey(null)
-    setSidebarTopKey(null)
-    setTranscriptTopKey(null)
-    setTranscriptCursorKey(null)
-    setExpandedCardKeys(new Set())
-    setCollapsedCardKeys(new Set())
-    setFollowTail(true)
-    setPendingNewCount(0)
-    setResumeMarkerKey(null)
-    setRestoredReaderState({ sessionKey: null, loaded: false, state: null })
-    setError(null)
-
-    try {
-      await writeTuiProvider(nextProvider)
-      await refreshSessions(nextProvider, false, true)
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to switch provider')
-    } finally {
-      providerSwitchRef.current = false
-    }
-  }, [closeProviderMenu, provider, refreshSessions])
+      try {
+        await writeTuiProvider(nextProvider)
+        await refreshSessions(nextProvider, false, true)
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Failed to switch provider')
+      } finally {
+        providerSwitchRef.current = false
+      }
+    },
+    [closeProviderMenu, provider, refreshSessions],
+  )
 
   const quit = useCallback(() => {
     if (quittingRef.current) return
@@ -1329,8 +1317,8 @@ export default function App() {
         )
         setTranscriptCursorKey(transcriptCards[targetIndex]?.key ?? transcriptCards[0].key)
         setTranscriptTopKey(
-          transcriptCards[findCardIndex(transcriptCards, restoredState.topKey) >= 0 ? findCardIndex(transcriptCards, restoredState.topKey) : nextStart]?.key
-            ?? transcriptCards[nextStart].key,
+          transcriptCards[findCardIndex(transcriptCards, restoredState.topKey) >= 0 ? findCardIndex(transcriptCards, restoredState.topKey) : nextStart]?.key ??
+            transcriptCards[nextStart].key,
         )
         setFollowTail(false)
         setPendingNewCount(0)
@@ -1385,9 +1373,7 @@ export default function App() {
 
     const previousLastKey = previous.keys.at(-1) ?? null
     const previousLastIndex = previousLastKey ? currentKeys.indexOf(previousLastKey) : -1
-    const appendedCount = previousLastIndex >= 0
-      ? currentKeys.length - previousLastIndex - 1
-      : 0
+    const appendedCount = previousLastIndex >= 0 ? currentKeys.length - previousLastIndex - 1 : 0
 
     if (appendedCount > 0) {
       setPendingNewCount(appendedCount)
@@ -1490,8 +1476,8 @@ export default function App() {
     const validKeys = new Set(transcriptCards.map((card) => card.key))
     const persistState: TuiSessionReaderState = {
       followTail,
-      cursorKey: followTail ? null : (transcriptCursorKey && validKeys.has(transcriptCursorKey) ? transcriptCursorKey : null),
-      topKey: followTail ? null : (transcriptTopKey && validKeys.has(transcriptTopKey) ? transcriptTopKey : null),
+      cursorKey: followTail ? null : transcriptCursorKey && validKeys.has(transcriptCursorKey) ? transcriptCursorKey : null,
+      topKey: followTail ? null : transcriptTopKey && validKeys.has(transcriptTopKey) ? transcriptTopKey : null,
       expandedKeys: [...expandedCardKeys].filter((key) => validKeys.has(key)),
       collapsedKeys: [...collapsedCardKeys].filter((key) => validKeys.has(key)),
     }
@@ -1512,16 +1498,7 @@ export default function App() {
         readerStateWriteTimeoutRef.current = null
       }
     }
-  }, [
-    collapsedCardKeys,
-    expandedCardKeys,
-    followTail,
-    restoredReaderState,
-    selectedSessionKey,
-    transcriptCards,
-    transcriptCursorKey,
-    transcriptTopKey,
-  ])
+  }, [collapsedCardKeys, expandedCardKeys, followTail, restoredReaderState, selectedSessionKey, transcriptCards, transcriptCursorKey, transcriptTopKey])
 
   useEffect(() => {
     if (searchMatches.length === 0) {
@@ -1531,272 +1508,271 @@ export default function App() {
     setSearchMatchIndex((current) => clamp(current, 0, searchMatches.length - 1))
   }, [searchMatches.length])
 
-  const jumpToSearchMatch = useCallback((matchOffset: number) => {
-    if (searchMatches.length === 0) return
-    const nextMatchIndex = (searchMatchIndex + matchOffset + searchMatches.length) % searchMatches.length
-    setSearchMatchIndex(nextMatchIndex)
-    jumpToTranscriptIndex(searchMatches[nextMatchIndex])
-  }, [jumpToTranscriptIndex, searchMatchIndex, searchMatches])
+  const jumpToSearchMatch = useCallback(
+    (matchOffset: number) => {
+      if (searchMatches.length === 0) return
+      const nextMatchIndex = (searchMatchIndex + matchOffset + searchMatches.length) % searchMatches.length
+      setSearchMatchIndex(nextMatchIndex)
+      jumpToTranscriptIndex(searchMatches[nextMatchIndex])
+    },
+    [jumpToTranscriptIndex, searchMatchIndex, searchMatches],
+  )
 
-  useInput((input, key) => {
-    if (searchMode) {
-      if (key.escape) {
-        setSearchMode(false)
+  useInput(
+    (input, key) => {
+      if (searchMode) {
+        if (key.escape) {
+          setSearchMode(false)
+          return
+        }
+
+        if (key.return) {
+          if (searchMatches.length > 0) jumpToTranscriptIndex(searchMatches[searchMatchIndex] ?? 0)
+          setSearchMode(false)
+          return
+        }
+
+        if (key.backspace || key.delete) {
+          setSearchQuery((current) => current.slice(0, -1))
+          return
+        }
+
+        if (input && !key.ctrl && !key.meta && !key.tab && input >= ' ') {
+          setSearchQuery((current) => (current.length >= SEARCH_MAX_CHARS ? current : `${current}${input}`))
+        }
         return
       }
 
-      if (key.return) {
-        if (searchMatches.length > 0) jumpToTranscriptIndex(searchMatches[searchMatchIndex] ?? 0)
-        setSearchMode(false)
+      if (providerMenuOpen) {
+        if (input === 'q' || (key.ctrl && input === 'c')) {
+          quit()
+          return
+        }
+
+        if (key.escape || input === 'p') {
+          closeProviderMenu()
+          return
+        }
+
+        if (input === 'j' || key.downArrow) {
+          setProviderMenuIndex((current) => clamp(current + 1, 0, PROVIDERS.length - 1))
+          return
+        }
+
+        if (input === 'k' || key.upArrow) {
+          setProviderMenuIndex((current) => clamp(current - 1, 0, PROVIDERS.length - 1))
+          return
+        }
+
+        if (input === 'g') {
+          setProviderMenuIndex(0)
+          return
+        }
+
+        if (input === 'G') {
+          setProviderMenuIndex(PROVIDERS.length - 1)
+          return
+        }
+
+        if (key.return || input === ' ') {
+          void chooseProvider(PROVIDERS[providerMenuIndex])
+        }
         return
       }
 
-      if (key.backspace || key.delete) {
-        setSearchQuery((current) => current.slice(0, -1))
-        return
-      }
-
-      if (input && !key.ctrl && !key.meta && !key.tab && input >= ' ') {
-        setSearchQuery((current) => current.length >= SEARCH_MAX_CHARS ? current : `${current}${input}`)
-      }
-      return
-    }
-
-    if (providerMenuOpen) {
-      if (input === 'q' || (key.ctrl && input === 'c')) {
+      if (input === 'q' || key.escape || (key.ctrl && input === 'c')) {
         quit()
         return
       }
 
-      if (key.escape || input === 'p') {
-        closeProviderMenu()
+      if ((key.tab || input === '\t') && showRail) {
+        setFocusedPane((current) => (current === 'sessions' ? 'messages' : 'sessions'))
         return
       }
 
-      if (input === 'j' || key.downArrow) {
-        setProviderMenuIndex((current) => clamp(current + 1, 0, PROVIDERS.length - 1))
+      if (effectiveFocus === 'sessions' && (input === 'j' || key.downArrow)) {
+        moveSelection(1)
         return
       }
 
-      if (input === 'k' || key.upArrow) {
-        setProviderMenuIndex((current) => clamp(current - 1, 0, PROVIDERS.length - 1))
+      if (effectiveFocus === 'sessions' && (input === 'k' || key.upArrow)) {
+        moveSelection(-1)
         return
       }
 
-      if (input === 'g') {
-        setProviderMenuIndex(0)
+      if (effectiveFocus === 'messages' && (input === 'j' || key.downArrow)) {
+        moveCursor(1)
         return
       }
 
-      if (input === 'G') {
-        setProviderMenuIndex(PROVIDERS.length - 1)
+      if (effectiveFocus === 'messages' && (input === 'k' || key.upArrow)) {
+        moveCursor(-1)
         return
       }
 
-      if (key.return || input === ' ') {
-        void chooseProvider(PROVIDERS[providerMenuIndex])
+      if (effectiveFocus === 'sessions' && input === 'g') {
+        if (sessions[0]) setSelectedSessionKey(sessionKey(sessions[0]))
+        return
       }
-      return
-    }
 
-    if (input === 'q' || key.escape || (key.ctrl && input === 'c')) {
-      quit()
-      return
-    }
+      if (effectiveFocus === 'sessions' && input === 'G') {
+        const last = sessions.at(-1)
+        if (last) setSelectedSessionKey(sessionKey(last))
+        return
+      }
 
-    if ((key.tab || input === '\t') && showRail) {
-      setFocusedPane((current) => current === 'sessions' ? 'messages' : 'sessions')
-      return
-    }
+      if (effectiveFocus === 'messages' && input === 'g') {
+        jumpToTranscriptIndex(0)
+        return
+      }
 
-    if (effectiveFocus === 'sessions' && (input === 'j' || key.downArrow)) {
-      moveSelection(1)
-      return
-    }
+      if (effectiveFocus === 'messages' && input === 'G') {
+        jumpToTranscriptTail()
+        return
+      }
 
-    if (effectiveFocus === 'sessions' && (input === 'k' || key.upArrow)) {
-      moveSelection(-1)
-      return
-    }
+      if (effectiveFocus === 'messages' && key.pageDown) {
+        moveCursor(Math.max(visibleTranscriptCards.length - 1, 1))
+        return
+      }
 
-    if (effectiveFocus === 'messages' && (input === 'j' || key.downArrow)) {
-      moveCursor(1)
-      return
-    }
+      if (effectiveFocus === 'messages' && key.pageUp) {
+        moveCursor(-Math.max(visibleTranscriptCards.length - 1, 1))
+        return
+      }
 
-    if (effectiveFocus === 'messages' && (input === 'k' || key.upArrow)) {
-      moveCursor(-1)
-      return
-    }
+      if (effectiveFocus === 'messages' && key.ctrl && input === 'd') {
+        moveViewport(1)
+        return
+      }
 
-    if (effectiveFocus === 'sessions' && input === 'g') {
-      if (sessions[0]) setSelectedSessionKey(sessionKey(sessions[0]))
-      return
-    }
+      if (effectiveFocus === 'messages' && key.ctrl && input === 'u') {
+        moveViewport(-1)
+        return
+      }
 
-    if (effectiveFocus === 'sessions' && input === 'G') {
-      const last = sessions.at(-1)
-      if (last) setSelectedSessionKey(sessionKey(last))
-      return
-    }
+      if (effectiveFocus === 'messages' && (input === 'e' || key.return)) {
+        toggleExpansion()
+        return
+      }
 
-    if (effectiveFocus === 'messages' && input === 'g') {
-      jumpToTranscriptIndex(0)
-      return
-    }
+      if (effectiveFocus === 'messages' && input === 'f') {
+        jumpToTranscriptTail()
+        return
+      }
 
-    if (effectiveFocus === 'messages' && input === 'G') {
-      jumpToTranscriptTail()
-      return
-    }
+      if (effectiveFocus === 'messages' && input === 'u') {
+        jumpToUnreadBoundary()
+        return
+      }
 
-    if (effectiveFocus === 'messages' && key.pageDown) {
-      moveCursor(Math.max(visibleTranscriptCards.length - 1, 1))
-      return
-    }
+      if (effectiveFocus === 'messages' && input === 'm') {
+        jumpToResumeMarker()
+        return
+      }
 
-    if (effectiveFocus === 'messages' && key.pageUp) {
-      moveCursor(-Math.max(visibleTranscriptCards.length - 1, 1))
-      return
-    }
+      if (effectiveFocus === 'messages' && input === '/') {
+        setSearchMode(true)
+        return
+      }
 
-    if (effectiveFocus === 'messages' && key.ctrl && input === 'd') {
-      moveViewport(1)
-      return
-    }
+      if (effectiveFocus === 'messages' && input === '[' && searchMatches.length > 0) {
+        setSearchMatchIndex(0)
+        jumpToTranscriptIndex(searchMatches[0])
+        return
+      }
 
-    if (effectiveFocus === 'messages' && key.ctrl && input === 'u') {
-      moveViewport(-1)
-      return
-    }
+      if (effectiveFocus === 'messages' && input === ']' && searchMatches.length > 0) {
+        const lastMatchIndex = searchMatches.length - 1
+        setSearchMatchIndex(lastMatchIndex)
+        jumpToTranscriptIndex(searchMatches[lastMatchIndex])
+        return
+      }
 
-    if (effectiveFocus === 'messages' && (input === 'e' || key.return)) {
-      toggleExpansion()
-      return
-    }
+      if (effectiveFocus === 'messages' && input === 'n' && searchMatches.length > 0) {
+        jumpToSearchMatch(1)
+        return
+      }
 
-    if (effectiveFocus === 'messages' && input === 'f') {
-      jumpToTranscriptTail()
-      return
-    }
+      if (effectiveFocus === 'messages' && input === 'N' && searchMatches.length > 0) {
+        jumpToSearchMatch(-1)
+        return
+      }
 
-    if (effectiveFocus === 'messages' && input === 'u') {
-      jumpToUnreadBoundary()
-      return
-    }
+      if (effectiveFocus === 'messages' && input === '(') {
+        jumpToMatchingCard(-1, (card) => card.category === 'conversation')
+        return
+      }
 
-    if (effectiveFocus === 'messages' && input === 'm') {
-      jumpToResumeMarker()
-      return
-    }
+      if (effectiveFocus === 'messages' && input === ')') {
+        jumpToMatchingCard(1, (card) => card.category === 'conversation')
+        return
+      }
 
-    if (effectiveFocus === 'messages' && input === '/') {
-      setSearchMode(true)
-      return
-    }
+      if (effectiveFocus === 'messages' && input === '{') {
+        jumpToMatchingCard(-1, (card) => card.category !== 'conversation')
+        return
+      }
 
-    if (effectiveFocus === 'messages' && input === '[' && searchMatches.length > 0) {
-      setSearchMatchIndex(0)
-      jumpToTranscriptIndex(searchMatches[0])
-      return
-    }
+      if (effectiveFocus === 'messages' && input === '}') {
+        jumpToMatchingCard(1, (card) => card.category !== 'conversation')
+        return
+      }
 
-    if (effectiveFocus === 'messages' && input === ']' && searchMatches.length > 0) {
-      const lastMatchIndex = searchMatches.length - 1
-      setSearchMatchIndex(lastMatchIndex)
-      jumpToTranscriptIndex(searchMatches[lastMatchIndex])
-      return
-    }
+      if (input === 'p') {
+        openProviderMenu()
+        return
+      }
 
-    if (effectiveFocus === 'messages' && input === 'n' && searchMatches.length > 0) {
-      jumpToSearchMatch(1)
-      return
-    }
+      if (input === 't') {
+        void toggleTheme()
+        return
+      }
 
-    if (effectiveFocus === 'messages' && input === 'N' && searchMatches.length > 0) {
-      jumpToSearchMatch(-1)
-      return
-    }
+      if (input === 'h') {
+        void toggleRail()
+        return
+      }
 
-    if (effectiveFocus === 'messages' && input === '(') {
-      jumpToMatchingCard(-1, (card) => card.category === 'conversation')
-      return
-    }
+      if (input === 'z') {
+        void toggleFocusMode()
+        return
+      }
 
-    if (effectiveFocus === 'messages' && input === ')') {
-      jumpToMatchingCard(1, (card) => card.category === 'conversation')
-      return
-    }
+      if (input === 'd') {
+        void cycleDensity()
+        return
+      }
 
-    if (effectiveFocus === 'messages' && input === '{') {
-      jumpToMatchingCard(-1, (card) => card.category !== 'conversation')
-      return
-    }
+      if (input === 'v') {
+        void cycleTranscriptView()
+        return
+      }
 
-    if (effectiveFocus === 'messages' && input === '}') {
-      jumpToMatchingCard(1, (card) => card.category !== 'conversation')
-      return
-    }
+      if (input === 'X') {
+        setShowToolCalls((v) => {
+          const next = !v
+          void writeTuiShowToolCalls(next).catch((err) => setError(err instanceof Error ? err.message : 'Failed to store tool visibility'))
+          return next
+        })
+        return
+      }
 
-    if (input === 'p') {
-      openProviderMenu()
-      return
-    }
+      if (input === 'r') {
+        void refreshSessions(provider)
+        if (selectedSessionTarget) void refreshSelectedSessionDetail(selectedSessionTarget, false)
+      }
+    },
+    { isActive: true },
+  )
 
-    if (input === 't') {
-      void toggleTheme()
-      return
-    }
-
-    if (input === 'h') {
-      void toggleRail()
-      return
-    }
-
-    if (input === 'z') {
-      void toggleFocusMode()
-      return
-    }
-
-    if (input === 'd') {
-      void cycleDensity()
-      return
-    }
-
-    if (input === 'v') {
-      void cycleTranscriptView()
-      return
-    }
-
-    if (input === 'X') {
-      setShowToolCalls((v) => {
-        const next = !v
-        void writeTuiShowToolCalls(next).catch((err) => setError(err instanceof Error ? err.message : 'Failed to store tool visibility'))
-        return next
-      })
-      return
-    }
-
-    if (input === 'r') {
-      void refreshSessions(provider)
-      if (selectedSessionTarget) void refreshSelectedSessionDetail(selectedSessionTarget, false)
-    }
-  }, { isActive: true })
-
-  const readerTitle = useMemo(() => (
-    sessionDetail?.info?.customTitle
-    ?? sessionDetail?.info?.summary
-    ?? selectedSession?.customTitle
-    ?? selectedSession?.summary
-    ?? '(untitled session)'
-  ), [selectedSession, sessionDetail?.info])
+  const readerTitle = useMemo(
+    () => sessionDetail?.info?.customTitle ?? sessionDetail?.info?.summary ?? selectedSession?.customTitle ?? selectedSession?.summary ?? '(untitled session)',
+    [selectedSession, sessionDetail?.info],
+  )
   const readerModel = sessionDetail?.info?.currentModel ?? 'unknown'
   const readerTag = sessionDetail?.info?.tag ?? selectedSession?.tag ?? 'none'
-  const readerMeta = joinMeta([
-    `project ${currentProjectName}`,
-    `model ${readerModel}`,
-    readerTag !== 'none' ? `tag ${readerTag}` : null,
-  ])
+  const readerMeta = joinMeta([`project ${currentProjectName}`, `model ${readerModel}`, readerTag !== 'none' ? `tag ${readerTag}` : null])
   const readerMode = followTail ? 'live mode' : pendingNewCount > 0 ? 'new content waiting' : 'reading mode'
   const readerState = joinMeta([
     `position ${transcriptCards.length === 0 ? '0' : `${Math.max(cursorIndex, 0) + 1}`}/${transcriptCards.length}`,
@@ -1809,10 +1785,7 @@ export default function App() {
     normalizedSearchQuery ? `/${searchQuery} ${searchMatches.length === 0 ? '0' : `${searchMatchIndex + 1}/${searchMatches.length}`}` : null,
   ])
   const readerDensity = density.toUpperCase()
-  const slimBarTitle = fitText(
-    focusMode ? readerTitle : 'BRUMBY',
-    Math.max(terminalColumns - 54, 20),
-  )
+  const slimBarTitle = fitText(focusMode ? readerTitle : 'BRUMBY', Math.max(terminalColumns - 54, 20))
   const topBarStatus = joinMeta([
     themeMode.toUpperCase(),
     focusMode ? 'FOCUS' : effectiveFocus.toUpperCase(),
@@ -1836,9 +1809,11 @@ export default function App() {
   )
 
   return (
-      <Box flexDirection="column" paddingX={1} height={terminalRows} overflow="hidden" backgroundColor={theme.bg}>
+    <Box flexDirection="column" paddingX={1} height={terminalRows} overflow="hidden" backgroundColor={theme.bg}>
       <Box justifyContent="space-between" backgroundColor={theme.surface} paddingX={1}>
-        <Text bold color={theme.text}>{slimBarTitle}</Text>
+        <Text bold color={theme.text}>
+          {slimBarTitle}
+        </Text>
         <Text color={theme.muted}>{topBarStatusText}</Text>
       </Box>
 
@@ -1853,34 +1828,36 @@ export default function App() {
         {showRail ? (
           <>
             {themeMode === 'light' ? (
-              <Box
-                width={sidebarWidth}
-                height={contentHeight}
-                flexDirection="column"
-                overflow="hidden"
-                backgroundColor={theme.surface}
-              >
+              <Box width={sidebarWidth} height={contentHeight} flexDirection="column" overflow="hidden" backgroundColor={theme.surface}>
                 <Box flexDirection="column" backgroundColor={theme.surface} paddingX={1} paddingY={1} height={providerPanelHeight} overflow="hidden">
-                  <Text bold color={theme.violet}>READER RAIL</Text>
+                  <Text bold color={theme.violet}>
+                    READER RAIL
+                  </Text>
                   {providerMenuOpen ? (
                     PROVIDERS.map((item, index) => (
                       <Text key={item} color={index === providerMenuIndex ? getProviderAccent(item) : theme.muted}>
-                        {index === providerMenuIndex ? '>' : ' '}
-                        {' '}
-                        {item.toUpperCase()}
+                        {index === providerMenuIndex ? '>' : ' '} {item.toUpperCase()}
                       </Text>
                     ))
                   ) : (
                     <>
-                      <Text color={theme.muted}>provider <Text color={providerAccent}>{provider.toUpperCase()}</Text></Text>
-                      <Text color={theme.dim}>{projectCount} projects  {sessions.length} sessions</Text>
-                      <Text color={effectiveFocus === 'sessions' ? theme.violet : theme.cyan}>tab focus  h hide rail</Text>
+                      <Text color={theme.muted}>
+                        provider <Text color={providerAccent}>{provider.toUpperCase()}</Text>
+                      </Text>
+                      <Text color={theme.dim}>
+                        {projectCount}
+                        {' projects  '}
+                        {sessions.length} sessions
+                      </Text>
+                      <Text color={effectiveFocus === 'sessions' ? theme.violet : theme.cyan}>{'tab focus  h hide rail'}</Text>
                     </>
                   )}
                 </Box>
 
                 <Box marginTop={1} backgroundColor={theme.surface} paddingX={1}>
-                  <Text bold color={theme.text}>SESSIONS <Text color={theme.dim}>{sessions.length}</Text></Text>
+                  <Text bold color={theme.text}>
+                    SESSIONS <Text color={theme.dim}>{sessions.length}</Text>
+                  </Text>
                 </Box>
 
                 <Box flexGrow={1} flexDirection="row" marginTop={1} backgroundColor={theme.surface2} overflow="hidden">
@@ -1945,26 +1922,34 @@ export default function App() {
                 backgroundColor={railPaneBg}
               >
                 <Box flexDirection="column" backgroundColor={theme.surface} paddingX={1} paddingY={1} height={providerPanelHeight} overflow="hidden">
-                  <Text bold color={theme.violet}>READER RAIL</Text>
+                  <Text bold color={theme.violet}>
+                    READER RAIL
+                  </Text>
                   {providerMenuOpen ? (
                     PROVIDERS.map((item, index) => (
                       <Text key={item} color={index === providerMenuIndex ? getProviderAccent(item) : theme.muted}>
-                        {index === providerMenuIndex ? '>' : ' '}
-                        {' '}
-                        {item.toUpperCase()}
+                        {index === providerMenuIndex ? '>' : ' '} {item.toUpperCase()}
                       </Text>
                     ))
                   ) : (
                     <>
-                      <Text color={theme.muted}>provider <Text color={providerAccent}>{provider.toUpperCase()}</Text></Text>
-                      <Text color={theme.dim}>{projectCount} projects  {sessions.length} sessions</Text>
-                      <Text color={effectiveFocus === 'sessions' ? theme.violet : theme.cyan}>tab focus  h hide rail</Text>
+                      <Text color={theme.muted}>
+                        provider <Text color={providerAccent}>{provider.toUpperCase()}</Text>
+                      </Text>
+                      <Text color={theme.dim}>
+                        {projectCount}
+                        {' projects  '}
+                        {sessions.length} sessions
+                      </Text>
+                      <Text color={effectiveFocus === 'sessions' ? theme.violet : theme.cyan}>{'tab focus  h hide rail'}</Text>
                     </>
                   )}
                 </Box>
 
                 <Box marginTop={1} backgroundColor={theme.surface} paddingX={1}>
-                  <Text bold color={theme.text}>SESSIONS <Text color={theme.dim}>{sessions.length}</Text></Text>
+                  <Text bold color={theme.text}>
+                    SESSIONS <Text color={theme.dim}>{sessions.length}</Text>
+                  </Text>
                 </Box>
 
                 <Box flexGrow={1} flexDirection="row" marginTop={1} backgroundColor={theme.surface2} overflow="hidden">
@@ -2021,11 +2006,7 @@ export default function App() {
               </Box>
             )}
             {themeMode === 'light' ? (
-              <VerticalDivider
-                height={contentHeight}
-                color={inactivePaneBorderColor}
-                backgroundColor={theme.bg}
-              />
+              <VerticalDivider height={contentHeight} color={inactivePaneBorderColor} backgroundColor={theme.bg} />
             ) : (
               <Box width={gutterWidth} />
             )}
@@ -2033,13 +2014,7 @@ export default function App() {
         ) : null}
 
         {themeMode === 'light' ? (
-          <Box
-            width={messagePaneWidth}
-            height={contentHeight}
-            flexDirection="column"
-            overflow="hidden"
-            backgroundColor={theme.surface}
-          >
+          <Box width={messagePaneWidth} height={contentHeight} flexDirection="column" overflow="hidden" backgroundColor={theme.surface}>
             {!focusMode ? (
               <Box justifyContent="space-between" backgroundColor={theme.surface} paddingX={1} height={densityState.messageHeaderHeight} overflow="hidden">
                 {selectedSession ? (
@@ -2049,7 +2024,7 @@ export default function App() {
                 )}
                 <Text>
                   <Text color={providerAccent}>{provider.toUpperCase()}</Text>
-                  <Text color={theme.dim}>  </Text>
+                  <Text color={theme.dim}>{'  '}</Text>
                   <Text color={theme.muted}>{transcriptCards.length} messages</Text>
                 </Text>
               </Box>
@@ -2070,11 +2045,7 @@ export default function App() {
                 paddingBottom={TRANSCRIPT_BODY_PADDING_BOTTOM}
                 overflow="hidden"
               >
-                {error ? (
-                  <StatusMessage variant="error">
-                    {fitText(error, Math.max(messageInnerWidth - 8, 16))}
-                  </StatusMessage>
-                ) : null}
+                {error ? <StatusMessage variant="error">{fitText(error, Math.max(messageInnerWidth - 8, 16))}</StatusMessage> : null}
 
                 {showReaderNotice ? (
                   <StatusMessage variant="info">
@@ -2095,48 +2066,18 @@ export default function App() {
                     const expandedLines = isExpanded ? card.expandedLines : null
                     const accent = transcriptAccent(card.role, card.provider ?? provider)
                     const timestamp = card.timestamp ?? ''
-                    const bodyLineWidth = Math.max(
-                      transcriptLineWidth - densityState.bodyIndent - 1,
-                      20,
-                    )
+                    const bodyLineWidth = Math.max(transcriptLineWidth - densityState.bodyIndent - 1, 20)
                     const collapsedLines = card.lines
-                    const isSearchHit = normalizedSearchQuery.length > 0
-                      && `${card.label}\n${card.searchText}`.toLowerCase().includes(normalizedSearchQuery)
+                    const isSearchHit = normalizedSearchQuery.length > 0 && `${card.label}\n${card.searchText}`.toLowerCase().includes(normalizedSearchQuery)
                     const isLatest = absoluteIndex === transcriptCards.length - 1
-                    const landmarks = transcriptLandmarks(
-                      transcriptCards,
-                      absoluteIndex,
-                      resumeMarkerIndex,
-                      unreadBoundaryIndex,
-                      pendingNewCount,
-                    )
-                    const cardShellBg = hasCursor
-                      ? theme.surface2
-                      : isSelected
-                      ? theme.surface2
-                      : undefined
-                    const headerBg = hasCursor
-                      ? theme.surface3
-                      : isSelected
-                      ? theme.surface3
-                      : undefined
-                    const bodyBg = isSelected
-                      ? hasCursor
-                        ? theme.surface2
-                        : theme.surface2
-                      : undefined
-                    const railColor = hasCursor
-                      ? accent
-                      : isSelected
-                      ? theme.border2
-                      : theme.surface2
+                    const landmarks = transcriptLandmarks(transcriptCards, absoluteIndex, resumeMarkerIndex, unreadBoundaryIndex, pendingNewCount)
+                    const cardShellBg = hasCursor ? theme.surface2 : isSelected ? theme.surface2 : undefined
+                    const headerBg = hasCursor ? theme.surface3 : isSelected ? theme.surface3 : undefined
+                    const bodyBg = isSelected ? (hasCursor ? theme.surface2 : theme.surface2) : undefined
+                    const railColor = hasCursor ? accent : isSelected ? theme.border2 : theme.surface2
                     const borderLineColor = hasCursor ? accent : isSelected ? theme.border2 : theme.dim
                     const marker = hasCursor ? '>' : isSelected ? ':' : '⏺'
-                    const timestampColor = hasCursor
-                      ? theme.muted
-                      : isSelected
-                      ? theme.text
-                      : theme.dim
+                    const timestampColor = hasCursor ? theme.muted : isSelected ? theme.text : theme.dim
                     const isAutoFoldedTechnical = transcriptView === 'conversation' && card.autoFold && !isExpanded
                     const headerMeta = joinMeta([
                       timestamp || null,
@@ -2153,75 +2094,75 @@ export default function App() {
                     return (
                       <React.Fragment key={card.key}>
                         {landmarks.map((landmark, landmarkIndex) => {
-                          const color = landmark.kind === 'resume'
-                            ? theme.cyan
-                            : landmark.kind === 'unread'
-                            ? theme.amber
-                            : landmark.kind === 'day'
-                            ? theme.violet
-                            : theme.dim
+                          const color =
+                            landmark.kind === 'resume'
+                              ? theme.cyan
+                              : landmark.kind === 'unread'
+                                ? theme.amber
+                                : landmark.kind === 'day'
+                                  ? theme.violet
+                                  : theme.dim
                           return (
                             <Box key={`${card.key}:landmark:${landmarkIndex}`} paddingX={densityState.innerPadX}>
                               <Text color={color}>{landmark.text}</Text>
                             </Box>
                           )
                         })}
-                        <Box
-                          flexDirection="row"
-                          marginBottom={densityState.cardGap}
-                          overflow="hidden"
-                          backgroundColor={cardShellBg}
-                        >
+                        <Box flexDirection="row" marginBottom={densityState.cardGap} overflow="hidden" backgroundColor={cardShellBg}>
                           <Box flexGrow={1} flexDirection="column">
                             <Box overflow="hidden">
                               <Text color={borderLineColor}>─</Text>
                               <Text color={markerColor}>{marker} </Text>
-                              <Text bold color={accent}>{titleLabel}</Text>
-                              <Text color={timestampColor}>{'  '}{headerMeta}</Text>
+                              <Text bold color={accent}>
+                                {titleLabel}
+                              </Text>
+                              <Text color={timestampColor}>
+                                {'  '}
+                                {headerMeta}
+                              </Text>
                               <Text color={borderLineColor}>{titleFill}</Text>
                             </Box>
                             <Box flexDirection="column" marginLeft={densityState.bodyIndent} backgroundColor={bodyBg}>
-                            {isExpanded && expandedLines && expandedLines.length > 0 ? (
-                              expandedLines.map((ln, lnIndex) => {
-                                if (ln.tone === 'tool') {
-                                  const tm = ln.text.match(/^tool (\S+)(?:: (.*))?$/)
-                                  const tn = formatToolLabel(tm?.[1] ?? 'TOOL')
-                                  const tt = tm?.[2] ?? ''
+                              {isExpanded && expandedLines && expandedLines.length > 0 ? (
+                                expandedLines.map((ln, lnIndex) => {
+                                  if (ln.tone === 'tool') {
+                                    const tm = ln.text.match(/^tool (\S+)(?:: (.*))?$/)
+                                    const tn = formatToolLabel(tm?.[1] ?? 'TOOL')
+                                    const tt = tm?.[2] ?? ''
+                                    return (
+                                      <Box
+                                        key={`${card.key}:exp:${lnIndex}`}
+                                        flexDirection="column"
+                                        backgroundColor={theme.surface3}
+                                        paddingX={densityState.innerPadX}
+                                      >
+                                        <Text bold color={theme.cyan}>
+                                          {fitText(tn, bodyLineWidth - 2)}
+                                        </Text>
+                                        {tt ? <Text color={theme.muted}>{fitText(tt, bodyLineWidth - 2)}</Text> : null}
+                                      </Box>
+                                    )
+                                  }
                                   return (
-                                    <Box key={`${card.key}:exp:${lnIndex}`} flexDirection="column" backgroundColor={theme.surface3} paddingX={densityState.innerPadX}>
-                                      <Text bold color={theme.cyan}>{fitText(tn, bodyLineWidth - 2)}</Text>
-                                      {tt ? <Text color={theme.muted}>{fitText(tt, bodyLineWidth - 2)}</Text> : null}
+                                    <Box key={`${card.key}:exp:${lnIndex}`} backgroundColor={transcriptBackground(ln, theme)} paddingX={densityState.innerPadX}>
+                                      <Text color={transcriptColor(ln)}>{fitText(ln.text, bodyLineWidth - 2)}</Text>
                                     </Box>
                                   )
-                                }
-                                return (
-                                  <Box key={`${card.key}:exp:${lnIndex}`} backgroundColor={transcriptBackground(ln, theme)} paddingX={densityState.innerPadX}>
-                                    <Text color={transcriptColor(ln)}>
-                                      {fitText(ln.text, bodyLineWidth - 2)}
-                                    </Text>
-                                  </Box>
-                                )
-                              })
-                            ) : (
-                              <>
-                                {collapsedLines.map((ln, lnIndex) => (
-                                  <Box
-                                    key={`${card.key}:c${lnIndex}`}
-                                    backgroundColor={transcriptBackground(ln, theme)}
-                                    paddingX={densityState.innerPadX}
-                                  >
-                                    <Text color={transcriptColor(ln)}>
-                                      {fitText(ln.text, Math.max(bodyLineWidth - 2, 16))}
-                                    </Text>
-                                  </Box>
-                                ))}
-                              </>
-                            )}
-                          </Box>
+                                })
+                              ) : (
+                                <>
+                                  {collapsedLines.map((ln, lnIndex) => (
+                                    <Box key={`${card.key}:c${lnIndex}`} backgroundColor={transcriptBackground(ln, theme)} paddingX={densityState.innerPadX}>
+                                      <Text color={transcriptColor(ln)}>{fitText(ln.text, Math.max(bodyLineWidth - 2, 16))}</Text>
+                                    </Box>
+                                  ))}
+                                </>
+                              )}
+                            </Box>
                             <Box overflow="hidden">
                               <Text color={borderLineColor}>{'─'.repeat(transcriptLineWidth)}</Text>
                             </Box>
-                        </Box>
+                          </Box>
                         </Box>
                       </React.Fragment>
                     )
@@ -2256,7 +2197,7 @@ export default function App() {
                 )}
                 <Text>
                   <Text color={providerAccent}>{provider.toUpperCase()}</Text>
-                  <Text color={theme.dim}>  </Text>
+                  <Text color={theme.dim}>{'  '}</Text>
                   <Text color={theme.muted}>{transcriptCards.length} messages</Text>
                 </Text>
               </Box>
@@ -2277,11 +2218,7 @@ export default function App() {
                 paddingBottom={TRANSCRIPT_BODY_PADDING_BOTTOM}
                 overflow="hidden"
               >
-                {error ? (
-                  <StatusMessage variant="error">
-                    {fitText(error, Math.max(messageInnerWidth - 8, 16))}
-                  </StatusMessage>
-                ) : null}
+                {error ? <StatusMessage variant="error">{fitText(error, Math.max(messageInnerWidth - 8, 16))}</StatusMessage> : null}
 
                 {showReaderNotice ? (
                   <StatusMessage variant="info">
@@ -2295,159 +2232,126 @@ export default function App() {
                   <Text color={theme.dim}>No messages.</Text>
                 ) : (
                   visibleTranscriptCards.map((card, windowIndex) => {
-                  const absoluteIndex = topIndex + windowIndex
-                  const isSelected = card.key === transcriptCursorKey
-                  const hasCursor = isSelected && effectiveFocus === 'messages'
-                  const isExpanded = resolvedExpandedKeys.has(card.key)
-                  const expandedLines = isExpanded ? card.expandedLines : null
-                  const accent = transcriptAccent(card.role, card.provider ?? provider)
-                  const timestamp = card.timestamp ?? ''
-                  const bodyLineWidth = Math.max(
-                    transcriptLineWidth - densityState.bodyIndent - 1,
-                    20,
-                  )
-                  const collapsedLines = card.lines
-                  const isSearchHit = normalizedSearchQuery.length > 0
-                    && `${card.label}\n${card.searchText}`.toLowerCase().includes(normalizedSearchQuery)
-                  const isLatest = absoluteIndex === transcriptCards.length - 1
-                  const landmarks = transcriptLandmarks(
-                    transcriptCards,
-                    absoluteIndex,
-                    resumeMarkerIndex,
-                    unreadBoundaryIndex,
-                    pendingNewCount,
-                  )
-                  const cardShellBg = hasCursor
-                    ? theme.surface2
-                    : isSelected
-                    ? theme.surface2
-                    : undefined
-                  const headerBg = hasCursor
-                    ? theme.surface3
-                    : isSelected
-                    ? theme.surface3
-                    : undefined
-                  const bodyBg = isSelected
-                    ? hasCursor
-                      ? theme.surface2
-                      : theme.surface2
-                    : undefined
-                  const railColor = hasCursor
-                    ? accent
-                    : isSelected
-                    ? theme.border2
-                    : theme.surface2
-                  const borderLineColor = hasCursor ? accent : isSelected ? theme.border2 : theme.dim
-                  const marker = hasCursor ? '>' : isSelected ? ':' : '⏺'
-                  const timestampColor = hasCursor
-                    ? theme.muted
-                    : isSelected
-                    ? theme.text
-                    : theme.dim
-                  const isAutoFoldedTechnical = transcriptView === 'conversation' && card.autoFold && !isExpanded
-                  const headerMeta = joinMeta([
-                    timestamp || null,
-                    isLatest ? 'latest' : null,
-                    isSearchHit ? 'match' : null,
-                    isAutoFoldedTechnical ? 'folded' : null,
-                    `e ${isExpanded ? 'collapse' : 'expand'}`,
-                  ])
-                  const markerColor = isSelected ? accent : theme.muted
-                  const maxLabelWidth = Math.max(transcriptLineWidth - 2 - 1 - 2 - headerMeta.length, 4)
-                  const titleLabel = card.label.length > maxLabelWidth ? card.label.slice(0, maxLabelWidth - 1) + '…' : card.label
-                  const titleFill = '─'.repeat(Math.max(transcriptLineWidth - 2 - titleLabel.length - 2 - headerMeta.length, 0))
+                    const absoluteIndex = topIndex + windowIndex
+                    const isSelected = card.key === transcriptCursorKey
+                    const hasCursor = isSelected && effectiveFocus === 'messages'
+                    const isExpanded = resolvedExpandedKeys.has(card.key)
+                    const expandedLines = isExpanded ? card.expandedLines : null
+                    const accent = transcriptAccent(card.role, card.provider ?? provider)
+                    const timestamp = card.timestamp ?? ''
+                    const bodyLineWidth = Math.max(transcriptLineWidth - densityState.bodyIndent - 1, 20)
+                    const collapsedLines = card.lines
+                    const isSearchHit = normalizedSearchQuery.length > 0 && `${card.label}\n${card.searchText}`.toLowerCase().includes(normalizedSearchQuery)
+                    const isLatest = absoluteIndex === transcriptCards.length - 1
+                    const landmarks = transcriptLandmarks(transcriptCards, absoluteIndex, resumeMarkerIndex, unreadBoundaryIndex, pendingNewCount)
+                    const cardShellBg = hasCursor ? theme.surface2 : isSelected ? theme.surface2 : undefined
+                    const headerBg = hasCursor ? theme.surface3 : isSelected ? theme.surface3 : undefined
+                    const bodyBg = isSelected ? (hasCursor ? theme.surface2 : theme.surface2) : undefined
+                    const railColor = hasCursor ? accent : isSelected ? theme.border2 : theme.surface2
+                    const borderLineColor = hasCursor ? accent : isSelected ? theme.border2 : theme.dim
+                    const marker = hasCursor ? '>' : isSelected ? ':' : '⏺'
+                    const timestampColor = hasCursor ? theme.muted : isSelected ? theme.text : theme.dim
+                    const isAutoFoldedTechnical = transcriptView === 'conversation' && card.autoFold && !isExpanded
+                    const headerMeta = joinMeta([
+                      timestamp || null,
+                      isLatest ? 'latest' : null,
+                      isSearchHit ? 'match' : null,
+                      isAutoFoldedTechnical ? 'folded' : null,
+                      `e ${isExpanded ? 'collapse' : 'expand'}`,
+                    ])
+                    const markerColor = isSelected ? accent : theme.muted
+                    const maxLabelWidth = Math.max(transcriptLineWidth - 2 - 1 - 2 - headerMeta.length, 4)
+                    const titleLabel = card.label.length > maxLabelWidth ? card.label.slice(0, maxLabelWidth - 1) + '…' : card.label
+                    const titleFill = '─'.repeat(Math.max(transcriptLineWidth - 2 - titleLabel.length - 2 - headerMeta.length, 0))
 
-                  return (
-                    <React.Fragment key={card.key}>
-                      {landmarks.map((landmark, landmarkIndex) => {
-                        const color = landmark.kind === 'resume'
-                          ? theme.cyan
-                          : landmark.kind === 'unread'
-                          ? theme.amber
-                          : landmark.kind === 'day'
-                          ? theme.violet
-                          : theme.dim
-                        return (
-                          <Box key={`${card.key}:landmark:${landmarkIndex}`} paddingX={densityState.innerPadX}>
-                            <Text color={color}>{landmark.text}</Text>
-                          </Box>
-                        )
-                      })}
-                      <Box
-                        flexDirection="row"
-                        marginBottom={densityState.cardGap}
-                        overflow="hidden"
-                        backgroundColor={cardShellBg}
-                        >
-                          <Box
-                            flexGrow={1}
-                            flexDirection="column"
-                          >
+                    return (
+                      <React.Fragment key={card.key}>
+                        {landmarks.map((landmark, landmarkIndex) => {
+                          const color =
+                            landmark.kind === 'resume'
+                              ? theme.cyan
+                              : landmark.kind === 'unread'
+                                ? theme.amber
+                                : landmark.kind === 'day'
+                                  ? theme.violet
+                                  : theme.dim
+                          return (
+                            <Box key={`${card.key}:landmark:${landmarkIndex}`} paddingX={densityState.innerPadX}>
+                              <Text color={color}>{landmark.text}</Text>
+                            </Box>
+                          )
+                        })}
+                        <Box flexDirection="row" marginBottom={densityState.cardGap} overflow="hidden" backgroundColor={cardShellBg}>
+                          <Box flexGrow={1} flexDirection="column">
                             <Box overflow="hidden">
                               <Text color={borderLineColor}>─</Text>
                               <Text color={markerColor}>{marker} </Text>
-                              <Text bold color={accent}>{titleLabel}</Text>
-                              <Text color={timestampColor}>{'  '}{headerMeta}</Text>
+                              <Text bold color={accent}>
+                                {titleLabel}
+                              </Text>
+                              <Text color={timestampColor}>
+                                {'  '}
+                                {headerMeta}
+                              </Text>
                               <Text color={borderLineColor}>{titleFill}</Text>
                             </Box>
-                          <Box flexDirection="column" marginLeft={densityState.bodyIndent} backgroundColor={bodyBg}>
-                          {isExpanded && expandedLines && expandedLines.length > 0 ? (
-                            expandedLines.map((ln, lnIndex) => {
-                                if (ln.tone === 'tool') {
-                                  const tm = ln.text.match(/^tool (\S+)(?:: (.*))?$/)
-                                  const tn = formatToolLabel(tm?.[1] ?? 'TOOL')
-                                  const tt = tm?.[2] ?? ''
+                            <Box flexDirection="column" marginLeft={densityState.bodyIndent} backgroundColor={bodyBg}>
+                              {isExpanded && expandedLines && expandedLines.length > 0 ? (
+                                expandedLines.map((ln, lnIndex) => {
+                                  if (ln.tone === 'tool') {
+                                    const tm = ln.text.match(/^tool (\S+)(?:: (.*))?$/)
+                                    const tn = formatToolLabel(tm?.[1] ?? 'TOOL')
+                                    const tt = tm?.[2] ?? ''
+                                    return (
+                                      <Box
+                                        key={`${card.key}:exp:${lnIndex}`}
+                                        flexDirection="column"
+                                        backgroundColor={theme.surface3}
+                                        paddingX={densityState.innerPadX}
+                                      >
+                                        <Text bold color={theme.cyan}>
+                                          {fitText(tn, bodyLineWidth - 2)}
+                                        </Text>
+                                        {tt ? <Text color={theme.muted}>{fitText(tt, bodyLineWidth - 2)}</Text> : null}
+                                      </Box>
+                                    )
+                                  }
                                   return (
-                                    <Box key={`${card.key}:exp:${lnIndex}`} flexDirection="column" backgroundColor={theme.surface3} paddingX={densityState.innerPadX}>
-                                      <Text bold color={theme.cyan}>{fitText(tn, bodyLineWidth - 2)}</Text>
-                                      {tt ? <Text color={theme.muted}>{fitText(tt, bodyLineWidth - 2)}</Text> : null}
+                                    <Box key={`${card.key}:exp:${lnIndex}`} backgroundColor={transcriptBackground(ln, theme)} paddingX={densityState.innerPadX}>
+                                      <Text color={transcriptColor(ln)}>{fitText(ln.text, bodyLineWidth - 2)}</Text>
                                     </Box>
                                   )
-                                }
-                                return (
-                                  <Box key={`${card.key}:exp:${lnIndex}`} backgroundColor={transcriptBackground(ln, theme)} paddingX={densityState.innerPadX}>
-                                    <Text color={transcriptColor(ln)}>
-                                      {fitText(ln.text, bodyLineWidth - 2)}
-                                    </Text>
-                                  </Box>
-                                )
-                              })
-                          ) : (
-                            <>
-                              {collapsedLines.map((ln, lnIndex) => (
-                                <Box
-                                  key={`${card.key}:c${lnIndex}`}
-                                  backgroundColor={transcriptBackground(ln, theme)}
-                                  paddingX={densityState.innerPadX}
-                                >
-                                  <Text color={transcriptColor(ln)}>
-                                    {fitText(ln.text, Math.max(bodyLineWidth - 2, 16))}
-                                  </Text>
-                                </Box>
-                              ))}
-                            </>
-                          )}
-                        </Box>
+                                })
+                              ) : (
+                                <>
+                                  {collapsedLines.map((ln, lnIndex) => (
+                                    <Box key={`${card.key}:c${lnIndex}`} backgroundColor={transcriptBackground(ln, theme)} paddingX={densityState.innerPadX}>
+                                      <Text color={transcriptColor(ln)}>{fitText(ln.text, Math.max(bodyLineWidth - 2, 16))}</Text>
+                                    </Box>
+                                  ))}
+                                </>
+                              )}
+                            </Box>
                             <Box overflow="hidden">
                               <Text color={borderLineColor}>{'─'.repeat(transcriptLineWidth)}</Text>
                             </Box>
-                      </Box>
-                      </Box>
-                    </React.Fragment>
-                  )
-                })
-              )}
+                          </Box>
+                        </Box>
+                      </React.Fragment>
+                    )
+                  })
+                )}
+              </Box>
+              <Scrollbar
+                total={transcriptCards.length}
+                visible={visibleTranscriptCards.length}
+                offset={topIndex}
+                height={Math.max(transcriptViewportRows, 1)}
+                trackColor={theme.surface3}
+                thumbColor={effectiveFocus === 'messages' ? theme.cyan : theme.dim}
+              />
             </Box>
-            <Scrollbar
-              total={transcriptCards.length}
-              visible={visibleTranscriptCards.length}
-              offset={topIndex}
-              height={Math.max(transcriptViewportRows, 1)}
-              trackColor={theme.surface3}
-              thumbColor={effectiveFocus === 'messages' ? theme.cyan : theme.dim}
-            />
           </Box>
-        </Box>
         )}
       </Box>
 
@@ -2463,6 +2367,6 @@ export default function App() {
           <Text color={theme.dim}>{footerText}</Text>
         )}
       </Box>
-      </Box>
+    </Box>
   )
 }

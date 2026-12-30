@@ -16,8 +16,16 @@ export const behavior: PluginBehaviorModule = {
     if (!command) return
     if ('error' in command) return { action: 'block', reason: command.error }
     const cwd = typeof body.cwd === 'string' && body.cwd ? body.cwd : process.cwd()
-    return { action: 'patch', body: { message: mattMessage({
-      ...command, root: mattLibrary.libraryDir(), adapter: `${mattLibrary.dir()}/adapter.md`, configured: mattSetup(cwd).configured,
-    }) } }
+    return {
+      action: 'patch',
+      body: {
+        message: mattMessage({
+          ...command,
+          root: mattLibrary.libraryDir(),
+          adapter: `${mattLibrary.dir()}/adapter.md`,
+          configured: mattSetup(cwd).configured,
+        }),
+      },
+    }
   },
 }

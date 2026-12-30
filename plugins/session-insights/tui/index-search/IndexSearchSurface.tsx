@@ -15,9 +15,15 @@ export function IndexSearchSurface({ services, theme, width, height, placement, 
       insights={services['session-insights']!}
       onOpenSession={(session, uuid) => {
         if (placement === 'overlay') close()
-        if (navigation && session.provider) navigation.open({
-          provider: session.provider, providerInstanceId: session.providerInstanceId ?? session.provider, sessionId: session.sessionId,
-        }, uuid)
+        if (navigation && session.provider)
+          navigation.open(
+            {
+              provider: session.provider,
+              providerInstanceId: session.providerInstanceId ?? session.provider,
+              sessionId: session.sessionId,
+            },
+            uuid,
+          )
         else fleet.open(session)
       }}
       onClose={close}
@@ -26,4 +32,3 @@ export function IndexSearchSurface({ services, theme, width, height, placement, 
     />
   )
 }
-

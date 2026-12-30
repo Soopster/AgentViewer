@@ -25,38 +25,56 @@ process.chdir(mkdtempSync(path.join(tmpdir(), 'brumby-reader-window-')))
 const view = process.env.READER_WINDOW_SMOKE_VIEW ?? 'stream'
 const count = 1600
 const session: Session = {
-  sessionId: 'reader-window', provider: 'codex', cwd: process.cwd(), summary: 'Reader window', lastModified: 1700000000000,
+  sessionId: 'reader-window',
+  provider: 'codex',
+  cwd: process.cwd(),
+  summary: 'Reader window',
+  lastModified: 1700000000000,
 }
 const rawMessages: SessionMessage[] = Array.from({ length: count }, (_, i) => ({
-  type: i % 2 ? 'assistant' : 'user', uuid: `reader-window-${i}`,
-  session_id: session.sessionId, parent_tool_use_id: null,
+  type: i % 2 ? 'assistant' : 'user',
+  uuid: `reader-window-${i}`,
+  session_id: session.sessionId,
+  parent_tool_use_id: null,
   message: { role: i % 2 ? 'assistant' : 'user', content: `Message ${i}\n${'A line of transcript text.\n'.repeat(3)}` },
 }))
 const threadedMessages = buildThreadedMessages(rawMessages)
 const transcriptCards = formatTranscriptCards(threadedMessages)
-const detail = { info: session, rawMessages, threadedMessages, transcriptCards,
-  transcriptCardsDensity: 'balanced' as const, transcriptCardsShowToolCalls: true, contextUsage: null }
+const detail = {
+  info: session,
+  rawMessages,
+  threadedMessages,
+  transcriptCards,
+  transcriptCardsDensity: 'balanced' as const,
+  transcriptCardsShowToolCalls: true,
+  contextUsage: null,
+}
 const specifier = 'bun:test'
-const { mock } = await import(specifier) as { mock: { module: (name: string, factory: () => unknown) => void } }
+const { mock } = (await import(specifier)) as { mock: { module: (name: string, factory: () => unknown) => void } }
 const client = await import('./sessionDetailWorkerClient')
-mock.module('./sessionDetailWorkerClient', () => ({ ...client,
+mock.module('./sessionDetailWorkerClient', () => ({
+  ...client,
   readTuiSessionsAsync: async () => [session],
   readTuiSessionDetailAsync: async () => detail,
   warmTranscriptAsync: async () => {},
 }))
 const metadata = await import('./metadataWorkerClient')
-mock.module('./metadataWorkerClient', () => ({ ...metadata,
-  readTuiSessionMetadataAsync: async () => ({ currentModel: null, contextUsage: null }),
-}))
+mock.module('./metadataWorkerClient', () => ({ ...metadata, readTuiSessionMetadataAsync: async () => ({ currentModel: null, contextUsage: null }) }))
 const service = await import('../../lib/tui/service')
-mock.module('../../lib/tui/service', () => ({ ...service,
-  readTuiProvider: async () => 'codex', readTuiTranscriptView: async () => view,
-  readTuiSessions: async () => [session], readTuiSessionDetail: async () => detail,
+mock.module('../../lib/tui/service', () => ({
+  ...service,
+  readTuiProvider: async () => 'codex',
+  readTuiTranscriptView: async () => view,
+  readTuiSessions: async () => [session],
+  readTuiSessionDetail: async () => detail,
   readTuiSessionMetadata: async () => ({ models: [], currentModel: null, contextUsage: null }),
   readTuiRuntimeActivity: async () => ({ running: [], waiting: [], attention: [] }),
-  listTuiRunningSessions: async () => [], prewarmTuiSession: async () => {},
-  readTuiSlashCommands: async () => [], readTuiComposerOptions: async () => ({ agents: [], models: [] }),
-  readTuiSessionReaderState: async () => null, writeTuiSessionReaderState: async () => {},
+  listTuiRunningSessions: async () => [],
+  prewarmTuiSession: async () => {},
+  readTuiSlashCommands: async () => [],
+  readTuiComposerOptions: async () => ({ agents: [], models: [] }),
+  readTuiSessionReaderState: async () => null,
+  writeTuiSessionReaderState: async () => {},
 }))
 const { default: App, readRootRenderCount } = await import('./App')
 const setup = await testRender(<App />, { width: 140, height: 44, kittyKeyboard: true })
@@ -106,7 +124,8 @@ const viewportRow = (): { row: number; first: number } | null => {
     const seen = absoluteTops.get(card.index)
     if (seen === undefined) absoluteTops.set(card.index, base + card.top)
     else if (base + card.top !== seen) {
-      const changed = cards.filter((other) => heights.has(other.index) && heights.get(other.index) !== other.height)
+      const changed = cards
+        .filter((other) => heights.has(other.index) && heights.get(other.index) !== other.height)
         .map((other) => `${other.index}: ${heights.get(other.index)} → ${other.height}`)
       assert.fail(`card ${card.index} moved ${base + card.top - seen} rows relative to card ${known?.index}; heights changed: ${changed.join(', ') || 'none'}`)
     }
@@ -127,17 +146,21 @@ let frameNo = 0
 setup.renderer.on('frame', () => {
   if (!tracking) return
   const sample = viewportRow()
-  if (sample && samples) samples.push({ ...sample, scrollTop: scrollbox().scrollTop, mounted: mountedCards(scrollbox()).length, frame: frameNo++, thumb: thumbRow() })
+  if (sample && samples)
+    samples.push({ ...sample, scrollTop: scrollbox().scrollTop, mounted: mountedCards(scrollbox()).length, frame: frameNo++, thumb: thumbRow() })
 })
 
 const settle = async (ms = 160) => {
   const until = performance.now() + ms
   while (performance.now() < until) {
-    await act(async () => { await setup.flush(); await new Promise((resolve) => setTimeout(resolve, 8)) })
+    await act(async () => {
+      await setup.flush()
+      await new Promise((resolve) => setTimeout(resolve, 8))
+    })
   }
 }
 const key = async (name: string, ms = 160) => {
-  act(() => name === 'tab' ? setup.mockInput.pressTab() : setup.mockInput.pressKey(name))
+  act(() => (name === 'tab' ? setup.mockInput.pressTab() : setup.mockInput.pressKey(name)))
   await settle(ms)
 }
 
@@ -157,8 +180,13 @@ async function wheel(direction: 'up' | 'down', notches: number) {
   samples = frames
   for (let notch = 0; notch < notches; notch += 1) {
     const before = frames.length
-    await act(async () => { await setup.mockMouse.scroll(viewport.x + 5, viewport.y + 3, direction) })
-    await act(async () => { await setup.flush(); await new Promise((resolve) => setTimeout(resolve, 4)) })
+    await act(async () => {
+      await setup.mockMouse.scroll(viewport.x + 5, viewport.y + 3, direction)
+    })
+    await act(async () => {
+      await setup.flush()
+      await new Promise((resolve) => setTimeout(resolve, 4))
+    })
     const previous: Sample | undefined = frames[before - 1]
     let last: Sample | undefined = previous
     for (const sample of frames.slice(before)) {
@@ -167,7 +195,10 @@ async function wheel(direction: 'up' | 'down', notches: number) {
         assert.ok(moved >= 0, `the viewport moved ${-moved} rows against the wheel (window start ${last.first} → ${sample.first})`)
         if (last.thumb !== undefined && sample.thumb !== undefined) {
           const thumbMoved: number = (sample.thumb - last.thumb) * sign
-          assert.ok(thumbMoved >= 0 && thumbMoved <= MAX_THUMB_STEP, `the scrollbar thumb moved ${thumbMoved} rows ${thumbMoved < 0 ? 'against' : 'in one frame of'} the wheel (window start ${last.first} → ${sample.first})`)
+          assert.ok(
+            thumbMoved >= 0 && thumbMoved <= MAX_THUMB_STEP,
+            `the scrollbar thumb moved ${thumbMoved} rows ${thumbMoved < 0 ? 'against' : 'in one frame of'} the wheel (window start ${last.first} → ${sample.first})`,
+          )
           thumbSamples += 1
         }
       }
@@ -175,7 +206,13 @@ async function wheel(direction: 'up' | 'down', notches: number) {
     }
     if (previous && last) {
       const moved = (last.row - previous.row) * sign
-      assert.ok(moved <= MAX_NOTCH_ROWS, `one notch moved the viewport ${moved} rows (window start ${previous.first} → ${last.first})\n${frames.slice(Math.max(before - 6, 0)).map((entry) => JSON.stringify(entry)).join('\n')}`)
+      assert.ok(
+        moved <= MAX_NOTCH_ROWS,
+        `one notch moved the viewport ${moved} rows (window start ${previous.first} → ${last.first})\n${frames
+          .slice(Math.max(before - 6, 0))
+          .map((entry) => JSON.stringify(entry))
+          .join('\n')}`,
+      )
     }
   }
   // Slides still on their way land with nothing scrolling: nothing may move.
@@ -211,8 +248,10 @@ try {
   if (view !== 'scrollback') {
     assert.ok(rootRenders * 4 < slides, `${slides} window slides re-rendered the root ${rootRenders} times`)
   }
-  console.log(`Reader window smoke passed (${view}): ${slides} slides across ${down.rows + up.rows} rows and `
-    + `${down.frames + up.frames} frames, no row out of place, thumb steady over ${thumbSamples} frames, ${rootRenders} root renders`)
+  console.log(
+    `Reader window smoke passed (${view}): ${slides} slides across ${down.rows + up.rows} rows and ` +
+      `${down.frames + up.frames} frames, no row out of place, thumb steady over ${thumbSamples} frames, ${rootRenders} root renders`,
+  )
 } finally {
   act(() => setup.renderer.destroy())
 }

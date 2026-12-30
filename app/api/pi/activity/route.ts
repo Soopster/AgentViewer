@@ -30,14 +30,22 @@ function createActivityStream(request: Request): ReadableStream<Uint8Array> {
         closed = true
         unsubscribe()
         if (heartbeat) clearInterval(heartbeat)
-        try { controller.close() } catch { /* already closed */ }
+        try {
+          controller.close()
+        } catch {
+          /* already closed */
+        }
       }
 
       send()
       unsubscribe = subscribeToPiActivity(send)
       heartbeat = setInterval(() => {
         if (closed) return
-        try { controller.enqueue(encoder.encode(': heartbeat\n\n')) } catch { close() }
+        try {
+          controller.enqueue(encoder.encode(': heartbeat\n\n'))
+        } catch {
+          close()
+        }
       }, HEARTBEAT_MS)
       if (typeof heartbeat === 'object' && 'unref' in heartbeat) heartbeat.unref()
       request.signal.addEventListener('abort', close, { once: true })

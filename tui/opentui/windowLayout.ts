@@ -92,8 +92,7 @@ export function distributeExtent(total: number, count: number, weights: readonly
   const sizes = ideal.map((size) => Math.floor(size))
   let remainder = total - sizes.reduce((acc, size) => acc + size, 0)
   // Rounding leftovers go to the frames that lost the most to it, last first on ties.
-  const order = ideal.map((size, index) => ({ index, loss: size - Math.floor(size) }))
-    .sort((a, b) => b.loss - a.loss || b.index - a.index)
+  const order = ideal.map((size, index) => ({ index, loss: size - Math.floor(size) })).sort((a, b) => b.loss - a.loss || b.index - a.index)
   for (let at = 0; remainder > 0; at = (at + 1) % count, remainder -= 1) sizes[order[at]!.index]! += 1
   return sizes
 }
@@ -105,8 +104,7 @@ export function computeWindowLayout(input: WindowLayoutInput): WindowLayout {
   const { arrangement, width, height } = input
   const wanted = Math.max(0, Math.min(input.requestedCount, input.availableCount, input.maxPanes))
   // The axis calculation alone cannot protect the other dimension.
-  if (height < Math.max(input.minReaderRows, input.minPaneRows)
-    || width < Math.max(input.minReaderWidth, input.minPaneWidth)) {
+  if (height < Math.max(input.minReaderRows, input.minPaneRows) || width < Math.max(input.minReaderWidth, input.minPaneWidth)) {
     return { arrangement, visibleCount: 0, reader: { width, height }, panes: [], secondary: null, topPanes: 0, groups: [] }
   }
   if (arrangement === 'split' || wanted === 0) {
@@ -121,7 +119,12 @@ export function computeWindowLayout(input: WindowLayoutInput): WindowLayout {
       readerShare: input.readerShare,
     })
     // The panes' share of the axis, divided between them by their weights.
-    const extents = distributeExtent(layout.paneExtent * layout.visibleCount, layout.visibleCount, input.weights?.split, stacked ? input.minPaneRows : input.minPaneWidth)
+    const extents = distributeExtent(
+      layout.paneExtent * layout.visibleCount,
+      layout.visibleCount,
+      input.weights?.split,
+      stacked ? input.minPaneRows : input.minPaneWidth,
+    )
     return {
       arrangement: 'split',
       visibleCount: layout.visibleCount,
@@ -134,9 +137,7 @@ export function computeWindowLayout(input: WindowLayoutInput): WindowLayout {
   }
 
   // Both remaining arrangements first split the width between the reader and one other column.
-  const share = input.readerShare === SPLIT_SHARE_EVEN
-    ? (arrangement === 'main-stack' ? MAIN_STACK_DEFAULT_SHARE : 0.5)
-    : input.readerShare
+  const share = input.readerShare === SPLIT_SHARE_EVEN ? (arrangement === 'main-stack' ? MAIN_STACK_DEFAULT_SHARE : 0.5) : input.readerShare
   const columns = calculateSplitPaneLayout({
     availableExtent: width,
     requestedCount: 1,
@@ -157,13 +158,18 @@ export function computeWindowLayout(input: WindowLayoutInput): WindowLayout {
     const fit = Math.max(1, Math.min(wanted, Math.floor(height / input.minPaneRows)))
     const secondary = input.secondaryShare ?? SPLIT_SHARE_EVEN
     // The stack's own weights, else the older first-pane share, else even.
-    const weights = input.weights?.stack ?? (fit > 1 && secondary !== SPLIT_SHARE_EVEN
-      ? [secondary * (fit - 1), ...Array.from({ length: fit - 1 }, () => 1 - secondary)]
-      : undefined)
+    const weights =
+      input.weights?.stack ??
+      (fit > 1 && secondary !== SPLIT_SHARE_EVEN ? [secondary * (fit - 1), ...Array.from({ length: fit - 1 }, () => 1 - secondary)] : undefined)
     const heights = distributeExtent(height, fit, weights, input.minPaneRows)
     const panes = heights.map((paneHeight) => ({ width: otherWidth, height: paneHeight }))
     return {
-      arrangement, visibleCount: fit, reader: { width: readerWidth, height }, panes, secondary: { width: otherWidth, height }, topPanes: 0,
+      arrangement,
+      visibleCount: fit,
+      reader: { width: readerWidth, height },
+      panes,
+      secondary: { width: otherWidth, height },
+      topPanes: 0,
       groups: fit > 1 ? [{ key: 'stack', axis: 'y', members: panes.map((_, index) => index) }] : [],
     }
   }
@@ -172,9 +178,8 @@ export function computeWindowLayout(input: WindowLayoutInput): WindowLayout {
   // larger half of the windows, so two panes sit beside and below the reader,
   // four sit two beside and two below, and so on.
   const secondary = input.secondaryShare ?? SPLIT_SHARE_EVEN
-  const topHeight = secondary === SPLIT_SHARE_EVEN
-    ? Math.floor(height / 2)
-    : clampExtent(Math.round(height * secondary), input.minReaderRows, height - input.minPaneRows)
+  const topHeight =
+    secondary === SPLIT_SHARE_EVEN ? Math.floor(height / 2) : clampExtent(Math.round(height * secondary), input.minReaderRows, height - input.minPaneRows)
   const bottomHeight = height - topHeight
   const roomBelow = topHeight >= input.minReaderRows && bottomHeight >= input.minPaneRows
   const oneRow = (): WindowLayout => ({
@@ -195,15 +200,14 @@ export function computeWindowLayout(input: WindowLayoutInput): WindowLayout {
     const bottom = total - top
     const roomForPanes = width - topPanes * input.minPaneWidth
     if (roomForPanes < input.minReaderWidth || Math.floor(width / bottom) < input.minPaneWidth) continue
-    const gridReader = input.readerShare === SPLIT_SHARE_EVEN
-      ? Math.floor(width / top)
-      : clampExtent(Math.round(width * input.readerShare), input.minReaderWidth, roomForPanes)
+    const gridReader =
+      input.readerShare === SPLIT_SHARE_EVEN ? Math.floor(width / top) : clampExtent(Math.round(width * input.readerShare), input.minReaderWidth, roomForPanes)
     // Each row divided by its own weights; the bottom row falls back to the older first-pane share.
     const topWidths = distributeExtent(width - gridReader, topPanes, input.weights?.gridTop, input.minPaneWidth)
     const bottomShare = input.bottomShare ?? SPLIT_SHARE_EVEN
-    const bottomWeights = input.weights?.gridBottom ?? (bottom > 1 && bottomShare !== SPLIT_SHARE_EVEN
-      ? [bottomShare * (bottom - 1), ...Array.from({ length: bottom - 1 }, () => 1 - bottomShare)]
-      : undefined)
+    const bottomWeights =
+      input.weights?.gridBottom ??
+      (bottom > 1 && bottomShare !== SPLIT_SHARE_EVEN ? [bottomShare * (bottom - 1), ...Array.from({ length: bottom - 1 }, () => 1 - bottomShare)] : undefined)
     const bottomWidths = distributeExtent(width, bottom, bottomWeights, input.minPaneWidth)
     const panes: WindowSize[] = [
       ...topWidths.map((paneWidth) => ({ width: paneWidth, height: topHeight })),
@@ -236,7 +240,10 @@ export function computeResponsiveWindowLayout(input: WindowLayoutInput): { layou
 export type WindowRect = { x: number; y: number; width: number; height: number }
 
 /** The same frames used by the renderer, positioned for operation previews. */
-export function windowLayoutRects(layout: WindowLayout, input: { width: number; height: number; orientation: SplitPaneOrientation; readerLast: boolean }): WindowRect[] {
+export function windowLayoutRects(
+  layout: WindowLayout,
+  input: { width: number; height: number; orientation: SplitPaneOrientation; readerLast: boolean },
+): WindowRect[] {
   const reader = { x: 0, y: 0, ...layout.reader }
   const panes: WindowRect[] = []
   if (layout.arrangement === 'split') {
@@ -280,29 +287,32 @@ export function windowPreviewLines(rects: WindowRect[], area: WindowSize, column
   return Array.from({ length: rows }, (_, row) => {
     let line = ''
     for (let column = 0; column < columns; column += 1) {
-      const x = (column + 0.5) * area.width / columns
-      const y = (row + 0.5) * area.height / rows
+      const x = ((column + 0.5) * area.width) / columns
+      const y = ((row + 0.5) * area.height) / rows
       // Later rectangles paint over earlier ones, including floating windows.
       const index = rects.findLastIndex((rect) => x >= rect.x && x < rect.x + rect.width && y >= rect.y && y < rect.y + rect.height)
       const rect = rects[index]
       if (!rect) {
         // A slot the layout has room for but no window yet: dashed, marked +.
         const slot = empty.find((entry) => x >= entry.x && x < entry.x + entry.width && y >= entry.y && y < entry.y + entry.height)
-        if (!slot) { line += ' '; continue }
-        const sLeft = Math.floor(slot.x * columns / area.width)
-        const sRight = Math.ceil((slot.x + slot.width) * columns / area.width) - 1
-        const sTop = Math.floor(slot.y * rows / area.height)
-        const sBottom = Math.ceil((slot.y + slot.height) * rows / area.height) - 1
+        if (!slot) {
+          line += ' '
+          continue
+        }
+        const sLeft = Math.floor((slot.x * columns) / area.width)
+        const sRight = Math.ceil(((slot.x + slot.width) * columns) / area.width) - 1
+        const sTop = Math.floor((slot.y * rows) / area.height)
+        const sBottom = Math.ceil(((slot.y + slot.height) * rows) / area.height) - 1
         if ((row === sTop || row === sBottom) && (column === sLeft || column === sRight)) line += '+'
         else if (row === sTop || row === sBottom) line += '┄'
         else if (column === sLeft || column === sRight) line += '┆'
         else line += column === Math.floor((sLeft + sRight) / 2) && row === Math.floor((sTop + sBottom) / 2) ? '+' : ' '
         continue
       }
-      const left = Math.floor(rect.x * columns / area.width)
-      const right = Math.ceil((rect.x + rect.width) * columns / area.width) - 1
-      const top = Math.floor(rect.y * rows / area.height)
-      const bottom = Math.ceil((rect.y + rect.height) * rows / area.height) - 1
+      const left = Math.floor((rect.x * columns) / area.width)
+      const right = Math.ceil(((rect.x + rect.width) * columns) / area.width) - 1
+      const top = Math.floor((rect.y * rows) / area.height)
+      const bottom = Math.ceil(((rect.y + rect.height) * rows) / area.height) - 1
       if (row === top || row === bottom) line += column === left || column === right ? '+' : '─'
       else if (column === left || column === right) line += '│'
       else line += column === Math.floor((left + right) / 2) && row === Math.floor((top + bottom) / 2) ? String(index + 1) : ' '
@@ -324,7 +334,12 @@ export function windowDropZone(area: { x: number; y: number; width: number; heig
   const fy = (point.y - area.y) / Math.max(1, area.height)
   if (fx < 0 || fx >= 1 || fy < 0 || fy >= 1) return null
   // The nearest edge wins, so a corner goes to whichever side it is closer to.
-  const distances: Array<[WindowDropZone, number]> = [['left', fx], ['right', 1 - fx], ['top', fy], ['bottom', 1 - fy]]
+  const distances: Array<[WindowDropZone, number]> = [
+    ['left', fx],
+    ['right', 1 - fx],
+    ['top', fy],
+    ['bottom', 1 - fy],
+  ]
   const [zone, distance] = distances.reduce((best, entry) => (entry[1] < best[1] ? entry : best))
   return distance < 0.25 ? zone : 'center'
 }
@@ -334,11 +349,16 @@ export function windowDropZoneRect(area: { x: number; y: number; width: number; 
   const halfWidth = Math.floor(area.width / 2)
   const halfHeight = Math.floor(area.height / 2)
   switch (zone) {
-    case 'left': return { x: area.x, y: area.y, width: halfWidth, height: area.height }
-    case 'right': return { x: area.x + area.width - halfWidth, y: area.y, width: halfWidth, height: area.height }
-    case 'top': return { x: area.x, y: area.y, width: area.width, height: halfHeight }
-    case 'bottom': return { x: area.x, y: area.y + area.height - halfHeight, width: area.width, height: halfHeight }
-    default: return { ...area }
+    case 'left':
+      return { x: area.x, y: area.y, width: halfWidth, height: area.height }
+    case 'right':
+      return { x: area.x + area.width - halfWidth, y: area.y, width: halfWidth, height: area.height }
+    case 'top':
+      return { x: area.x, y: area.y, width: area.width, height: halfHeight }
+    case 'bottom':
+      return { x: area.x, y: area.y + area.height - halfHeight, width: area.width, height: halfHeight }
+    default:
+      return { ...area }
   }
 }
 
@@ -373,10 +393,14 @@ export function windowInDirection<Id>(windows: ReadonlyArray<{ id: Id; rect: Rec
     // Beyond this window's edge on that side (frames share a border cell), not
     // merely a centre a few cells further along: from the bottom-right pane of
     // a grid whose rows split differently, "right" is nothing, not the top row.
-    const beyond = direction === 'right' ? window.rect.x >= from.rect.x + from.rect.width - 1
-      : direction === 'left' ? window.rect.x + window.rect.width <= from.rect.x + 1
-      : direction === 'down' ? window.rect.y >= from.rect.y + from.rect.height - 1
-      : window.rect.y + window.rect.height <= from.rect.y + 1
+    const beyond =
+      direction === 'right'
+        ? window.rect.x >= from.rect.x + from.rect.width - 1
+        : direction === 'left'
+          ? window.rect.x + window.rect.width <= from.rect.x + 1
+          : direction === 'down'
+            ? window.rect.y >= from.rect.y + from.rect.height - 1
+            : window.rect.y + window.rect.height <= from.rect.y + 1
     if (along <= 0 || !beyond) continue
     const overlaps = horizontal
       ? window.rect.y < from.rect.y + from.rect.height && window.rect.y + window.rect.height > from.rect.y
@@ -398,24 +422,38 @@ export function illustrateSingleWindowLayout(action: string, area: WindowSize): 
   const halfW = Math.floor(width / 2)
   const halfH = Math.floor(height / 2)
   switch (action) {
-    case 'reader-left': case 'two': return { pane: { x: 0, y: 0, width: halfW, height }, empty: [{ x: halfW, y: 0, width: width - halfW, height }] }
-    case 'reader-right': return { pane: { x: halfW, y: 0, width: width - halfW, height }, empty: [{ x: 0, y: 0, width: halfW, height }] }
-    case 'reader-top': return { pane: { x: 0, y: 0, width, height: halfH }, empty: [{ x: 0, y: halfH, width, height: height - halfH }] }
-    case 'reader-bottom': return { pane: { x: 0, y: halfH, width, height: height - halfH }, empty: [{ x: 0, y: 0, width, height: halfH }] }
+    case 'reader-left':
+    case 'two':
+      return { pane: { x: 0, y: 0, width: halfW, height }, empty: [{ x: halfW, y: 0, width: width - halfW, height }] }
+    case 'reader-right':
+      return { pane: { x: halfW, y: 0, width: width - halfW, height }, empty: [{ x: 0, y: 0, width: halfW, height }] }
+    case 'reader-top':
+      return { pane: { x: 0, y: 0, width, height: halfH }, empty: [{ x: 0, y: halfH, width, height: height - halfH }] }
+    case 'reader-bottom':
+      return { pane: { x: 0, y: halfH, width, height: height - halfH }, empty: [{ x: 0, y: 0, width, height: halfH }] }
     case 'main-stack': {
       const main = Math.floor(width * 0.6)
-      return { pane: { x: 0, y: 0, width: main, height }, empty: [{ x: main, y: 0, width: width - main, height: halfH }, { x: main, y: halfH, width: width - main, height: height - halfH }] }
+      return {
+        pane: { x: 0, y: 0, width: main, height },
+        empty: [
+          { x: main, y: 0, width: width - main, height: halfH },
+          { x: main, y: halfH, width: width - main, height: height - halfH },
+        ],
+      }
     }
-    case 'grid': case 'grid-six': {
+    case 'grid':
+    case 'grid-six': {
       const columns = action === 'grid' ? 2 : 3
       const cells: WindowRect[] = []
-      for (let row = 0; row < 2; row += 1) for (let column = 0; column < columns; column += 1) {
-        const x = Math.floor(column * width / columns)
-        const y = Math.floor(row * height / 2)
-        cells.push({ x, y, width: Math.floor((column + 1) * width / columns) - x, height: Math.floor((row + 1) * height / 2) - y })
-      }
+      for (let row = 0; row < 2; row += 1)
+        for (let column = 0; column < columns; column += 1) {
+          const x = Math.floor((column * width) / columns)
+          const y = Math.floor((row * height) / 2)
+          cells.push({ x, y, width: Math.floor(((column + 1) * width) / columns) - x, height: Math.floor(((row + 1) * height) / 2) - y })
+        }
       return { pane: cells[0]!, empty: cells.slice(1) }
     }
-    default: return null
+    default:
+      return null
   }
 }

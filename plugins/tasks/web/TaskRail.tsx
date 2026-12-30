@@ -50,17 +50,14 @@ function sameText(a: string, b: string): boolean {
 }
 
 function taskTitle(task: TaskState): string {
-  return compactText(
-    task.status === 'in_progress' && task.activeForm
-      ? task.activeForm
-      : task.subject || task.summary || task.description || task.activeForm,
-  ) || `#${task.id}`
+  return (
+    compactText(task.status === 'in_progress' && task.activeForm ? task.activeForm : task.subject || task.summary || task.description || task.activeForm) ||
+    `#${task.id}`
+  )
 }
 
 function taskDetail(task: TaskState, title: string): string {
-  const candidates = [task.summary, task.description, task.activeForm, task.error]
-    .map(compactText)
-    .filter(Boolean)
+  const candidates = [task.summary, task.description, task.activeForm, task.error].map(compactText).filter(Boolean)
   return candidates.find((value) => !sameText(value, title)) ?? ''
 }
 
@@ -130,7 +127,9 @@ function taskTooltip(task: TaskState, title: string, detail: string, meta: strin
     task.outputFile ? `Output: ${task.outputFile}` : '',
     meta.join(' · '),
     lineage.length > 0 ? `Lineage:\n${lineage.join('\n')}` : '',
-  ].filter(Boolean).join('\n')
+  ]
+    .filter(Boolean)
+    .join('\n')
 }
 
 type ReadTaskOutput = (taskId: string, signal: AbortSignal) => Promise<{ available: boolean; output: string; totalBytes: number; truncated: boolean }>
@@ -153,18 +152,46 @@ function TaskOutput({ taskId, running, read }: { taskId: string; running: boolea
       try {
         const result = await readRef.current(taskId, controller.signal)
         if (controller.signal.aborted) return
-        setText(!result.available ? 'Output is available only while the session is live.'
-          : `${result.truncated ? '… (last 8 KiB)\n' : ''}${result.output.replace(ESCAPE_SEQUENCES, '')}` || 'No output yet.')
+        setText(
+          !result.available
+            ? 'Output is available only while the session is live.'
+            : `${result.truncated ? '… (last 8 KiB)\n' : ''}${result.output.replace(ESCAPE_SEQUENCES, '')}` || 'No output yet.',
+        )
       } catch (cause) {
         if (controller.signal.aborted) return
         setText(cause instanceof Error ? cause.message : 'Could not read the output')
       }
-      if (running) timer = setTimeout(() => { void refresh() }, 2000)
+      if (running)
+        timer = setTimeout(() => {
+          void refresh()
+        }, 2000)
     }
     void refresh()
-    return () => { controller.abort(); if (timer) clearTimeout(timer) }
+    return () => {
+      controller.abort()
+      if (timer) clearTimeout(timer)
+    }
   }, [taskId, running])
-  return <pre style={{ margin: '0 12px 8px', padding: 8, maxHeight: 220, overflow: 'auto', background: 'var(--surface-2)', border: '1px solid var(--border)', borderRadius: 4, fontFamily: "'IBM Plex Mono', monospace", fontSize: 10.5, lineHeight: 1.4, whiteSpace: 'pre-wrap', wordBreak: 'break-all' }}>{text}</pre>
+  return (
+    <pre
+      style={{
+        margin: '0 12px 8px',
+        padding: 8,
+        maxHeight: 220,
+        overflow: 'auto',
+        background: 'var(--surface-2)',
+        border: '1px solid var(--border)',
+        borderRadius: 4,
+        fontFamily: "'IBM Plex Mono', monospace",
+        fontSize: 10.5,
+        lineHeight: 1.4,
+        whiteSpace: 'pre-wrap',
+        wordBreak: 'break-all',
+      }}
+    >
+      {text}
+    </pre>
+  )
 }
 
 export function TaskRail({
@@ -218,9 +245,7 @@ export function TaskRail({
         <span style={{ fontFamily: "'IBM Plex Mono', monospace", fontSize: 11, color: 'var(--text-2)', fontWeight: 500, letterSpacing: '0.08em', flex: 1 }}>
           TASKS
         </span>
-        <span style={{ fontFamily: "'IBM Plex Mono', monospace", fontSize: 11, color: 'var(--text-3)' }}>
-          {registry.size}
-        </span>
+        <span style={{ fontFamily: "'IBM Plex Mono', monospace", fontSize: 11, color: 'var(--text-3)' }}>{registry.size}</span>
         <button
           type="button"
           className="brumby-hover-control"
@@ -265,9 +290,7 @@ export function TaskRail({
           </section>
         )}
         {groups.length === 0 && workflows.length === 0 ? (
-          <div style={{ padding: '24px 14px', fontSize: 12, color: 'var(--text-3)', textAlign: 'center', fontStyle: 'italic' }}>
-            no tasks in this session
-          </div>
+          <div style={{ padding: '24px 14px', fontSize: 12, color: 'var(--text-3)', textAlign: 'center', fontStyle: 'italic' }}>no tasks in this session</div>
         ) : (
           groups.map(({ group, tasks }) => (
             <section key={group} style={{ marginBottom: 4 }}>
@@ -304,9 +327,7 @@ export function TaskRail({
 function workflowMetaParts(run: WorkflowRunSummary): string[] {
   const parts = [`#${run.id}`, STATUS_LABEL[run.status]]
   if (run.agentTotal > 0) {
-    parts.push(run.agentRunning > 0
-      ? `${run.agentCompleted}/${run.agentTotal} agents`
-      : `${run.agentTotal} agent${run.agentTotal === 1 ? '' : 's'}`)
+    parts.push(run.agentRunning > 0 ? `${run.agentCompleted}/${run.agentTotal} agents` : `${run.agentTotal} agent${run.agentTotal === 1 ? '' : 's'}`)
     if (run.agentFailed > 0) parts.push(`${run.agentFailed} failed`)
   }
   if (run.toolUses != null) parts.push(`${run.toolUses} tool${run.toolUses === 1 ? '' : 's'}`)
@@ -327,23 +348,26 @@ function WorkflowRunRow({
 }) {
   const meta = workflowMetaParts(run)
   const detail = run.error ?? run.activity ?? ''
-  const nameColor = run.status === 'completed'
-    ? 'var(--text-3)'
-    : run.status === 'failed'
-    ? 'var(--red)'
-    : 'var(--text)'
+  const nameColor = run.status === 'completed' ? 'var(--text-3)' : run.status === 'failed' ? 'var(--red)' : 'var(--text)'
 
   return (
     <div
       style={{ position: 'relative' }}
-      onMouseEnter={(e) => { e.currentTarget.style.background = 'var(--surface-3)' }}
-      onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent' }}
+      onMouseEnter={(e) => {
+        e.currentTarget.style.background = 'var(--surface-3)'
+      }}
+      onMouseLeave={(e) => {
+        e.currentTarget.style.background = 'transparent'
+      }}
     >
       {onStop && (
         <button
           type="button"
           className="brumby-hover-control"
-          onClick={(e) => { e.stopPropagation(); onStop() }}
+          onClick={(e) => {
+            e.stopPropagation()
+            onStop()
+          }}
           title={`Stop workflow ${run.name}`}
           aria-label={`Stop workflow ${run.name}`}
           style={{
@@ -474,31 +498,30 @@ function TaskRailRow({
   onReadOutput?: ReadTaskOutput
 }) {
   const [showOutput, setShowOutput] = useState(false)
-  const openBlockers = isBlocked
-    ? task.blockedBy.filter((id) => !completedIds.has(id))
-    : []
+  const openBlockers = isBlocked ? task.blockedBy.filter((id) => !completedIds.has(id)) : []
   const title = taskTitle(task)
   const detail = taskDetail(task, title)
   const meta = taskMetaParts(task, openBlockers)
-  const subjectColor = task.status === 'completed'
-    ? 'var(--text-3)'
-    : task.status === 'failed'
-    ? 'var(--red)'
-    : isBlocked
-    ? 'var(--text-2)'
-    : 'var(--text)'
+  const subjectColor = task.status === 'completed' ? 'var(--text-3)' : task.status === 'failed' ? 'var(--red)' : isBlocked ? 'var(--text-2)' : 'var(--text)'
 
   return (
     <div
       style={{ position: 'relative' }}
-      onMouseEnter={(e) => { e.currentTarget.style.background = 'var(--surface-3)' }}
-      onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent' }}
+      onMouseEnter={(e) => {
+        e.currentTarget.style.background = 'var(--surface-3)'
+      }}
+      onMouseLeave={(e) => {
+        e.currentTarget.style.background = 'transparent'
+      }}
     >
       {onStop && (
         <button
           type="button"
           className="brumby-hover-control"
-          onClick={(e) => { e.stopPropagation(); onStop() }}
+          onClick={(e) => {
+            e.stopPropagation()
+            onStop()
+          }}
           title={`Stop task #${task.id}`}
           aria-label={`Stop task #${task.id}`}
           style={{
@@ -530,53 +553,35 @@ function TaskRailRow({
         onClick={onJump}
         title={taskTooltip(task, title, detail, meta)}
         style={{
-        display: 'block',
-        width: '100%',
-        textAlign: 'left',
-        background: 'transparent',
-        border: 'none',
-        padding: '7px 12px',
-        paddingRight: onStop ? 64 : 12,
-        cursor: 'pointer',
-      }}
-    >
-      <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8 }}>
-        <span
-          style={{
-            fontFamily: "'IBM Plex Mono', monospace",
-            fontSize: 13,
-            color: STATUS_COLOR[task.status],
-            flexShrink: 0,
-            marginTop: 1,
-            width: 12,
-            textAlign: 'center',
-          }}
-        >
-          {STATUS_ICON[task.status]}
-        </span>
-        <div style={{ minWidth: 0, flex: 1, display: 'flex', flexDirection: 'column', gap: 2 }}>
+          display: 'block',
+          width: '100%',
+          textAlign: 'left',
+          background: 'transparent',
+          border: 'none',
+          padding: '7px 12px',
+          paddingRight: onStop ? 64 : 12,
+          cursor: 'pointer',
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8 }}>
           <span
             style={{
-              fontSize: 12.5,
-              color: subjectColor,
-              lineHeight: 1.35,
-              overflow: 'hidden',
-              textOverflow: 'ellipsis',
-              display: '-webkit-box',
-              WebkitLineClamp: 2,
-              WebkitBoxOrient: 'vertical',
-              wordBreak: 'break-word',
-              textDecoration: task.status === 'completed' ? 'line-through' : 'none',
-              fontStyle: task.status === 'in_progress' && task.activeForm ? 'italic' : 'normal',
+              fontFamily: "'IBM Plex Mono', monospace",
+              fontSize: 13,
+              color: STATUS_COLOR[task.status],
+              flexShrink: 0,
+              marginTop: 1,
+              width: 12,
+              textAlign: 'center',
             }}
           >
-            {title}
+            {STATUS_ICON[task.status]}
           </span>
-          {detail && (
+          <div style={{ minWidth: 0, flex: 1, display: 'flex', flexDirection: 'column', gap: 2 }}>
             <span
               style={{
-                fontSize: 11.5,
-                color: task.error ? 'var(--red)' : 'var(--text-2)',
+                fontSize: 12.5,
+                color: subjectColor,
                 lineHeight: 1.35,
                 overflow: 'hidden',
                 textOverflow: 'ellipsis',
@@ -584,37 +589,68 @@ function TaskRailRow({
                 WebkitLineClamp: 2,
                 WebkitBoxOrient: 'vertical',
                 wordBreak: 'break-word',
+                textDecoration: task.status === 'completed' ? 'line-through' : 'none',
+                fontStyle: task.status === 'in_progress' && task.activeForm ? 'italic' : 'normal',
               }}
             >
-              {detail}
+              {title}
             </span>
-          )}
-          {meta.length > 0 && (
-            <span style={{ display: 'flex', flexWrap: 'wrap', gap: '3px 6px', minWidth: 0 }}>
-              {meta.map((part) => (
-                <span
-                  key={part}
-                  style={{
-                    fontFamily: "'IBM Plex Mono', monospace",
-                    fontSize: 10,
-                    color: 'var(--text-3)',
-                    whiteSpace: 'nowrap',
-                    maxWidth: '100%',
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis',
-                  }}
-                >
-                  {part}
-                </span>
-              ))}
-            </span>
-          )}
+            {detail && (
+              <span
+                style={{
+                  fontSize: 11.5,
+                  color: task.error ? 'var(--red)' : 'var(--text-2)',
+                  lineHeight: 1.35,
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  display: '-webkit-box',
+                  WebkitLineClamp: 2,
+                  WebkitBoxOrient: 'vertical',
+                  wordBreak: 'break-word',
+                }}
+              >
+                {detail}
+              </span>
+            )}
+            {meta.length > 0 && (
+              <span style={{ display: 'flex', flexWrap: 'wrap', gap: '3px 6px', minWidth: 0 }}>
+                {meta.map((part) => (
+                  <span
+                    key={part}
+                    style={{
+                      fontFamily: "'IBM Plex Mono', monospace",
+                      fontSize: 10,
+                      color: 'var(--text-3)',
+                      whiteSpace: 'nowrap',
+                      maxWidth: '100%',
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                    }}
+                  >
+                    {part}
+                  </span>
+                ))}
+              </span>
+            )}
+          </div>
         </div>
-      </div>
       </button>
       {onReadOutput && (
-        <button type="button" className="brumby-hover-control" aria-expanded={showOutput} onClick={() => setShowOutput((open) => !open)}
-          style={{ border: 'none', background: 'transparent', color: 'var(--text-3)', cursor: 'pointer', padding: '0 12px 6px 32px', fontFamily: "'IBM Plex Mono', monospace", fontSize: 10 }}>
+        <button
+          type="button"
+          className="brumby-hover-control"
+          aria-expanded={showOutput}
+          onClick={() => setShowOutput((open) => !open)}
+          style={{
+            border: 'none',
+            background: 'transparent',
+            color: 'var(--text-3)',
+            cursor: 'pointer',
+            padding: '0 12px 6px 32px',
+            fontFamily: "'IBM Plex Mono', monospace",
+            fontSize: 10,
+          }}
+        >
           {showOutput ? '▾ output' : '▸ output'}
         </button>
       )}

@@ -8,8 +8,15 @@ import { useCallback, useEffect, useState } from 'react'
 import { useWebStartup } from '@/components/shell/WebStartupProvider'
 import { invalidateSharedJson, sharedJson } from '@/lib/web/poll'
 import {
-  BUILTIN_VIEW_SPECS, VIEW_SPEC_BASES, builtinViewSpec, customViewSpec, webSettingsFromSpec,
-  type BuiltinViewOverrides, type CustomView, type ViewSpec, type WebViewSettings,
+  BUILTIN_VIEW_SPECS,
+  VIEW_SPEC_BASES,
+  builtinViewSpec,
+  customViewSpec,
+  webSettingsFromSpec,
+  type BuiltinViewOverrides,
+  type CustomView,
+  type ViewSpec,
+  type WebViewSettings,
 } from '@/tui/viewSpec'
 import type { TuiTranscriptView } from '@/tui/theme'
 import { readLocalStorageValue, writeLocalStorageValue } from './constants'
@@ -54,49 +61,69 @@ export function useWebViews(): WebViewLibrary {
   const [active, setActive] = useState<WebViewRef | null>(null)
   const [epoch, setEpoch] = useState(0)
 
-  useEffect(() => { setActive(parseRef(readLocalStorageValue(WEB_ACTIVE_VIEW_KEY))) }, [])
+  useEffect(() => {
+    setActive(parseRef(readLocalStorageValue(WEB_ACTIVE_VIEW_KEY)))
+  }, [])
   useEffect(() => {
     let cancelled = false
     const read = epoch === 0 ? startup.read : sharedJson
-    void read('/api/views', 1000).then(response => {
-      const body = (response.body ?? {}) as { views?: CustomView[]; builtins?: BuiltinViewOverrides; error?: string }
-      if (cancelled) return
-      if (!response.ok) { setError(body.error ?? `HTTP ${response.status}`); return }
-      setViews(body.views ?? [])
-      setBuiltins(body.builtins ?? {})
-      setError(null)
-      setLoaded(true)
-    }).catch((err) => { if (!cancelled) setError(err instanceof Error ? err.message : String(err)) })
-    return () => { cancelled = true }
+    void read('/api/views', 1000)
+      .then((response) => {
+        const body = (response.body ?? {}) as { views?: CustomView[]; builtins?: BuiltinViewOverrides; error?: string }
+        if (cancelled) return
+        if (!response.ok) {
+          setError(body.error ?? `HTTP ${response.status}`)
+          return
+        }
+        setViews(body.views ?? [])
+        setBuiltins(body.builtins ?? {})
+        setError(null)
+        setLoaded(true)
+      })
+      .catch((err) => {
+        if (!cancelled) setError(err instanceof Error ? err.message : String(err))
+      })
+    return () => {
+      cancelled = true
+    }
   }, [epoch, startup])
 
-  const specFor = useCallback((ref: WebViewRef): ViewSpec | null => {
-    if (ref.kind === 'builtin') return builtinViewSpec(ref.view, builtins)
-    const view = views.find((candidate) => candidate.id === ref.id)
-    return view ? customViewSpec(view) : null
-  }, [builtins, views])
+  const specFor = useCallback(
+    (ref: WebViewRef): ViewSpec | null => {
+      if (ref.kind === 'builtin') return builtinViewSpec(ref.view, builtins)
+      const view = views.find((candidate) => candidate.id === ref.id)
+      return view ? customViewSpec(view) : null
+    },
+    [builtins, views],
+  )
 
   const choose = useCallback((ref: WebViewRef | null) => {
     setActive(ref)
     writeLocalStorageValue(WEB_ACTIVE_VIEW_KEY, ref ? webViewRefKey(ref) : '')
   }, [])
 
-  const save = useCallback(async (next: { views?: CustomView[]; builtins?: BuiltinViewOverrides }) => {
-    try {
-      const response = await fetch('/api/views', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(next) })
-      const body = await response.json() as { views?: CustomView[]; builtins?: BuiltinViewOverrides; error?: string }
-      if (!response.ok) { setError(body.error ?? `HTTP ${response.status}`); return false }
-      startup.invalidate('/api/views')
-      invalidateSharedJson('/api/views')
-      setViews(body.views ?? [])
-      setBuiltins(body.builtins ?? {})
-      setError(null)
-      return true
-    } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
-      return false
-    }
-  }, [startup])
+  const save = useCallback(
+    async (next: { views?: CustomView[]; builtins?: BuiltinViewOverrides }) => {
+      try {
+        const response = await fetch('/api/views', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(next) })
+        const body = (await response.json()) as { views?: CustomView[]; builtins?: BuiltinViewOverrides; error?: string }
+        if (!response.ok) {
+          setError(body.error ?? `HTTP ${response.status}`)
+          return false
+        }
+        startup.invalidate('/api/views')
+        invalidateSharedJson('/api/views')
+        setViews(body.views ?? [])
+        setBuiltins(body.builtins ?? {})
+        setError(null)
+        return true
+      } catch (err) {
+        setError(err instanceof Error ? err.message : String(err))
+        return false
+      }
+    },
+    [startup],
+  )
 
   // The shown view's styling follows edits made here or in the terminal.
   useEffect(() => {
@@ -106,7 +133,20 @@ export function useWebViews(): WebViewLibrary {
     if (spec && base) publishWebViewStyle(webViewStyleOf(spec, BUILTIN_VIEW_SPECS[base]))
   }, [active, loaded, specFor, views])
 
-  return { views, builtins, loaded, error, active, specFor, choose, save, reload: () => { invalidateSharedJson('/api/views'); setEpoch(n => n + 1) } }
+  return {
+    views,
+    builtins,
+    loaded,
+    error,
+    active,
+    specFor,
+    choose,
+    save,
+    reload: () => {
+      invalidateSharedJson('/api/views')
+      setEpoch((n) => n + 1)
+    },
+  }
 }
 
 /** The web settings a spec asks for, for the caller to apply to its own state. */

@@ -4,9 +4,7 @@
 import { cachedGithubRead, githubCacheKey, invalidateGithubCache } from './cache'
 import { classifyGhFailure, ghFailure, ghUnavailableMessage, parseJson, runGh, type GhResult } from './ghRunner'
 import { scrubGithubText } from './text'
-import type {
-  GithubAvailability, GithubInbox, GithubInboxItem, GithubInboxSection, GithubInboxSectionId, GithubNotification,
-} from './types'
+import type { GithubAvailability, GithubInbox, GithubInboxItem, GithubInboxSection, GithubInboxSectionId, GithubNotification } from './types'
 
 export const INBOX_TTL_MS = 30_000
 const SEARCH_LIMIT = 30
@@ -21,7 +19,7 @@ const SECTIONS: Array<{ id: GithubInboxSectionId; title: string; kind: 'prs' | '
 
 export function toInboxItem(raw: Record<string, unknown>, kind: 'pr' | 'issue'): GithubInboxItem {
   const repository = raw.repository as { nameWithOwner?: unknown } | null
-  const labels = Array.isArray(raw.labels) ? raw.labels as Array<{ name?: unknown }> : []
+  const labels = Array.isArray(raw.labels) ? (raw.labels as Array<{ name?: unknown }>) : []
   return {
     kind,
     repo: scrubGithubText(repository?.nameWithOwner),
@@ -32,7 +30,7 @@ export function toInboxItem(raw: Record<string, unknown>, kind: 'pr' | 'issue'):
     isDraft: Boolean(raw.isDraft),
     author: scrubGithubText((raw.author as { login?: unknown } | null)?.login ?? 'unknown'),
     updatedAt: String(raw.updatedAt ?? ''),
-    labels: labels.map(label => scrubGithubText(label.name)).filter(Boolean),
+    labels: labels.map((label) => scrubGithubText(label.name)).filter(Boolean),
   }
 }
 
@@ -46,7 +44,9 @@ export function toNotification(raw: Record<string, unknown>): GithubNotification
     title: scrubGithubText(subject?.title),
     type: String(subject?.type ?? ''),
     // The API URL is not browsable; the view maps it to the web URL.
-    url: String(subject?.url ?? '').replace('https://api.github.com/repos/', 'https://github.com/').replace('/pulls/', '/pull/'),
+    url: String(subject?.url ?? '')
+      .replace('https://api.github.com/repos/', 'https://github.com/')
+      .replace('/pulls/', '/pull/'),
     updatedAt: String(raw.updated_at ?? ''),
   }
 }
@@ -75,13 +75,13 @@ async function readInbox(cwd: string): Promise<GithubInbox> {
   const availability = await readGithubAvailability(cwd)
   if (!availability.ok) return { availability, sections: [], notifications: [] }
   const [results, notifications] = await Promise.all([
-    Promise.all(SECTIONS.map(spec => searchSection(cwd, spec, availability.repo))),
+    Promise.all(SECTIONS.map((spec) => searchSection(cwd, spec, availability.repo))),
     runGh(cwd, ['api', 'notifications?participating=true&per_page=30']),
   ])
   const sections: GithubInboxSection[] = SECTIONS.map((spec, index) => ({
     id: spec.id,
     title: spec.title,
-    items: parseJson<Array<Record<string, unknown>>>(results[index].stdout, []).map(raw => toInboxItem(raw, spec.kind === 'prs' ? 'pr' : 'issue')),
+    items: parseJson<Array<Record<string, unknown>>>(results[index].stdout, []).map((raw) => toInboxItem(raw, spec.kind === 'prs' ? 'pr' : 'issue')),
   }))
   // "Mentions" and "Assigned" overlap with the sections above; a PR shows once, in the first section that has it.
   const seen = new Set<string>()

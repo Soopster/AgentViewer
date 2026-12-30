@@ -20,15 +20,26 @@ import { statSync } from 'node:fs'
 
 export function installTuiLocalPlugins(): void {
   let discovery = localPluginDiscovery()
-  setModInspectionPublisher(value => {
+  setModInspectionPublisher((value) => {
     const next = localPluginDiscovery()
     if (next !== discovery) {
       discovery = next
-      registerLocalPluginManifests(discovery.plugins.map(plugin => plugin.manifest))
+      registerLocalPluginManifests(discovery.plugins.map((plugin) => plugin.manifest))
     }
-    writeAppInspection({ ...value, modRevision: discovery.revision, permissionHistory: readPluginPermissionHistory(), runtimeCapabilities: Object.fromEntries(value.app.sessions.map(session => session.target.provider).filter((provider): provider is NonNullable<typeof provider> => !!provider).map(provider => [provider, pluginRuntimeCapabilities(provider)])), refused: discovery.refused })
+    writeAppInspection({
+      ...value,
+      modRevision: discovery.revision,
+      permissionHistory: readPluginPermissionHistory(),
+      runtimeCapabilities: Object.fromEntries(
+        value.app.sessions
+          .map((session) => session.target.provider)
+          .filter((provider): provider is NonNullable<typeof provider> => !!provider)
+          .map((provider) => [provider, pluginRuntimeCapabilities(provider)]),
+      ),
+      refused: discovery.refused,
+    })
   })
-  registerLocalPluginManifests(discovery.plugins.map(plugin => plugin.manifest))
+  registerLocalPluginManifests(discovery.plugins.map((plugin) => plugin.manifest))
   installTuiPluginThemes()
   installPluginBlocks()
   installPluginMentions()
@@ -38,8 +49,17 @@ export function installTuiLocalPlugins(): void {
     return runLocalPluginCommand(request, signal)
   })
   setModViewService({
-    list: () => localPluginDiscovery().plugins.filter(plugin => isPluginEnabled(plugin.manifest.id))
-      .flatMap(plugin => (plugin.manifest.localViews ?? []).map(view => ({ pluginId: plugin.manifest.id, viewId: view.id, title: view.title, ...(view.component ? { component: true } : {}) }))),
+    list: () =>
+      localPluginDiscovery()
+        .plugins.filter((plugin) => isPluginEnabled(plugin.manifest.id))
+        .flatMap((plugin) =>
+          (plugin.manifest.localViews ?? []).map((view) => ({
+            pluginId: plugin.manifest.id,
+            viewId: view.id,
+            title: view.title,
+            ...(view.component ? { component: true } : {}),
+          })),
+        ),
     render: async (view, signal) => {
       const { renderLocalPluginView } = await import('../../../lib/plugins/localPluginRuntime')
       return decodeModView(await renderLocalPluginView(view.pluginId, view.viewId, signal, modAppStore.getSnapshot()), view.title)

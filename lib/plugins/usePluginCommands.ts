@@ -16,11 +16,17 @@ export function usePluginCommands(renderer: PluginRenderer, loaders: PluginComma
   // Local plugins registered after mount (the Web learns them from its daemon) rebuild the host.
   const localVersion = useSyncExternalStore(subscribeLocalPlugins, localPluginsVersion, localPluginsVersion)
   useEffect(() => {
-    const local = Object.fromEntries(listLocalPluginManifests().filter(manifest => manifest.commands.length > 0)
-      .map(manifest => [manifest.id, async () => localCommandModule(manifest)]))
+    const local = Object.fromEntries(
+      listLocalPluginManifests()
+        .filter((manifest) => manifest.commands.length > 0)
+        .map((manifest) => [manifest.id, async () => localCommandModule(manifest)]),
+    )
     const current = createPluginCommandHost(renderer, allPluginManifests(), { ...loaders, ...local })
     host.current = current
-    return () => { current.dispose(); if (host.current === current) host.current = null }
+    return () => {
+      current.dispose()
+      if (host.current === current) host.current = null
+    }
   }, [renderer, loaders, localVersion])
   useEffect(() => {
     // StrictMode restarts effects on the same owner; each activation gets a live signal.
@@ -28,10 +34,19 @@ export function usePluginCommands(renderer: PluginRenderer, loaders: PluginComma
     const controller = binding.abort
     return () => controller.abort()
   }, [binding])
-  return useCallback((id: string, target: PluginCommandTarget, services: PluginCommandServices, input?: PluginCommandInput): Promise<void> => {
-    const current = host.current
-    if (!current) return Promise.reject(new Error('Plugin command host is not mounted'))
-    const captured = generation.current!
-    return current.run(id, { target, input, services: { notifications: (renderer === 'web' ? webNotifications : tuiNotifications).service, ...services }, signal: captured.abort.signal, isCurrent: () => generation.current?.value === captured.value })
-  }, [renderer])
+  return useCallback(
+    (id: string, target: PluginCommandTarget, services: PluginCommandServices, input?: PluginCommandInput): Promise<void> => {
+      const current = host.current
+      if (!current) return Promise.reject(new Error('Plugin command host is not mounted'))
+      const captured = generation.current!
+      return current.run(id, {
+        target,
+        input,
+        services: { notifications: (renderer === 'web' ? webNotifications : tuiNotifications).service, ...services },
+        signal: captured.abort.signal,
+        isCurrent: () => generation.current?.value === captured.value,
+      })
+    },
+    [renderer],
+  )
 }

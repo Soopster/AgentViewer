@@ -71,11 +71,7 @@ function cellText(cell: CellLike): string {
  * rest from the live screen. The cursor is drawn reversed when asked for and
  * only while the view is at the live screen.
  */
-export function readScreenRuns(
-  source: ScreenSource,
-  theme: TuiThemePalette,
-  options: { scrollBack?: number; showCursor?: boolean } = {},
-): ScreenRun[][] {
+export function readScreenRuns(source: ScreenSource, theme: TuiThemePalette, options: { scrollBack?: number; showCursor?: boolean } = {}): ScreenRun[][] {
   const palette = ansiPalette(theme)
   const rows = source.getRows()
   const cols = source.getCols()
@@ -95,17 +91,18 @@ export function readScreenRuns(
       let fg = cellColor(cell.fg, cell.fgRgb, palette, theme.text) ?? theme.text
       let bg = cellColor(cell.bg, cell.bgRgb, palette, undefined)
       const atCursor = options.showCursor && back === 0 && cursor.visible && cursor.row === row && cursor.col === col
-      if ((cell.flags & REVERSE) !== 0 !== Boolean(atCursor)) {
+      if (((cell.flags & REVERSE) !== 0) !== Boolean(atCursor)) {
         const swapped = bg ?? theme.bg
         bg = fg
         fg = swapped
       }
-      const attributes = ((cell.flags & BOLD) ? TextAttributes.BOLD : 0)
-        | ((cell.flags & DIM) ? TextAttributes.DIM : 0)
-        | ((cell.flags & ITALIC) ? TextAttributes.ITALIC : 0)
-        | ((cell.flags & UNDERLINE) ? TextAttributes.UNDERLINE : 0)
-        | ((cell.flags & STRIKE) ? TextAttributes.STRIKETHROUGH : 0)
-      const shown = (cell.flags & INVISIBLE) ? ' '.repeat([...text].length) : text
+      const attributes =
+        (cell.flags & BOLD ? TextAttributes.BOLD : 0) |
+        (cell.flags & DIM ? TextAttributes.DIM : 0) |
+        (cell.flags & ITALIC ? TextAttributes.ITALIC : 0) |
+        (cell.flags & UNDERLINE ? TextAttributes.UNDERLINE : 0) |
+        (cell.flags & STRIKE ? TextAttributes.STRIKETHROUGH : 0)
+      const shown = cell.flags & INVISIBLE ? ' '.repeat([...text].length) : text
       if (current && current.fg === fg && current.bg === bg && (current.attributes ?? 0) === attributes) {
         current.text += shown
       } else {
@@ -126,7 +123,12 @@ export function readScreenRuns(
 
 /** Plain text of the screen, for tests and for copying. */
 export function screenText(runs: ScreenRun[][]): string[] {
-  return runs.map((row) => row.map((run) => run.text).join('').replace(/ +$/, ''))
+  return runs.map((row) =>
+    row
+      .map((run) => run.text)
+      .join('')
+      .replace(/ +$/, ''),
+  )
 }
 
 function sourceRowText(get: (col: number) => CellLike, cols: number): { text: string; full: boolean } {

@@ -78,20 +78,22 @@ function pickAutoApproveOption(options) {
 }
 
 function buildCoordClientApp() {
-  return client({ name: 'brumby-coord-worker' })
-    // Coordinator ticks consume activity through the raw-output tap, but ACP
-    // still requires the Client side to accept the Agent's session updates.
-    .onNotification('session/update', async () => {})
-    .onRequest('session/request_permission', async (ctx) => pickAutoApproveOption(ctx.params.options))
-    // Coord ticks never need the agent to touch the client's own filesystem
-    // (the agent already has full shell/file tools of its own via coord_*
-    // and its native toolset) — decline politely rather than silently no-op.
-    .onRequest('fs/read_text_file', async () => {
-      throw new Error('brumby-coord-worker does not expose client-side filesystem access')
-    })
-    .onRequest('fs/write_text_file', async () => {
-      throw new Error('brumby-coord-worker does not expose client-side filesystem access')
-    })
+  return (
+    client({ name: 'brumby-coord-worker' })
+      // Coordinator ticks consume activity through the raw-output tap, but ACP
+      // still requires the Client side to accept the Agent's session updates.
+      .onNotification('session/update', async () => {})
+      .onRequest('session/request_permission', async (ctx) => pickAutoApproveOption(ctx.params.options))
+      // Coord ticks never need the agent to touch the client's own filesystem
+      // (the agent already has full shell/file tools of its own via coord_*
+      // and its native toolset) — decline politely rather than silently no-op.
+      .onRequest('fs/read_text_file', async () => {
+        throw new Error('brumby-coord-worker does not expose client-side filesystem access')
+      })
+      .onRequest('fs/write_text_file', async () => {
+        throw new Error('brumby-coord-worker does not expose client-side filesystem access')
+      })
+  )
 }
 
 /**
@@ -145,7 +147,7 @@ export async function runAcpProviderTick(options) {
     env: { ...process.env, ...options.env },
     stdio: ['pipe', 'pipe', 'pipe'],
   })
-  const closed = new Promise(resolve => child.once('close', (code, signal) => resolve({ code, signal })))
+  const closed = new Promise((resolve) => child.once('close', (code, signal) => resolve({ code, signal })))
 
   child.stderr.on('data', (chunk) => options.onOutput?.(chunk, 'stderr'))
 
@@ -190,7 +192,12 @@ export async function runAcpProviderTick(options) {
       killProcessTree(child, 'SIGKILL')
     }
     let timer
-    const outcome = await Promise.race([closed, new Promise(resolve => { timer = setTimeout(() => resolve(null), 5000) })]).finally(() => clearTimeout(timer))
+    const outcome = await Promise.race([
+      closed,
+      new Promise((resolve) => {
+        timer = setTimeout(() => resolve(null), 5000)
+      }),
+    ]).finally(() => clearTimeout(timer))
     if (outcome) await options.onClose?.(outcome)
     else throw new Error('ACP child closure is unconfirmed; retain its execution attempt before recovery')
   }

@@ -8,9 +8,7 @@ export type UseTurnProducedOutputRefGroupContext = {
 }
 
 export function useTurnProducedOutputRefGroup(ctx: UseTurnProducedOutputRefGroupContext) {
-  const {
-    composerSessions, composerOwnerKey,
-  } = ctx
+  const { composerSessions, composerOwnerKey } = ctx
 
   // Transient auto-retry bookkeeping. turnProducedOutputRef gates retries to
   // turns that streamed nothing yet (so a retry can't duplicate work);
@@ -31,8 +29,13 @@ export function useTurnProducedOutputRefGroup(ctx: UseTurnProducedOutputRefGroup
   const liveAssistantFlushFrameRef = composerSessions.ref<number | null>(composerOwnerKey, 'liveAssistantFlushFrameRef', null)
 
   return {
-    turnProducedOutputRef, transientRetryCountRef, transientRetryTimerRef,
-    pendingSendOnModelsReadyRef, pendingMessageBaselineRef, liveTurnSessionHandoffRef,
-    pendingLiveReplyRef, liveAssistantFlushFrameRef,
+    turnProducedOutputRef,
+    transientRetryCountRef,
+    transientRetryTimerRef,
+    pendingSendOnModelsReadyRef,
+    pendingMessageBaselineRef,
+    liveTurnSessionHandoffRef,
+    pendingLiveReplyRef,
+    liveAssistantFlushFrameRef,
   }
 }

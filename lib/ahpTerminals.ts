@@ -39,7 +39,11 @@ type Emit = (channel: URI, action: Action) => void
 type EmitCatalog = (terminals: TerminalInfo[]) => void
 
 export class AhpTerminalError extends Error {
-  constructor(readonly code: number, message: string, readonly data?: unknown) {
+  constructor(
+    readonly code: number,
+    message: string,
+    readonly data?: unknown,
+  ) {
     super(message)
   }
 }
@@ -117,9 +121,7 @@ export class AhpTerminalManager {
 
   snapshot(channel: string, fromSeq: number): Snapshot | null {
     const terminal = this.terminals.get(channel)
-    return terminal
-      ? { resource: channel, state: structuredClone(terminal.state), fromSeq } as Snapshot
-      : null
+    return terminal ? ({ resource: channel, state: structuredClone(terminal.state), fromSeq } as Snapshot) : null
   }
 
   create(params: Params, clientId: string, resolvedCwd?: string): null {

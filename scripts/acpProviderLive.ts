@@ -48,15 +48,22 @@ function replyText(stream: string): string {
       const frame = JSON.parse(line.slice(5)) as { message?: { type?: string; message?: { content?: unknown } } }
       const content = frame.message?.type === 'assistant' ? frame.message.message?.content : undefined
       if (Array.isArray(content)) for (const block of content) if (block?.type === 'text') texts.push(String(block.text))
-    } catch { /* not a JSON frame */ }
+    } catch {
+      /* not a JSON frame */
+    }
   }
   return texts.join('').trim()
 }
 
 async function turn(sessionId: string, message: string): Promise<string> {
-  const response = await instances.withProviderInstance('acp', 'acp', () => backend.streamViewSessionTurn({
-    sessionId, provider: 'acp', signal: new AbortController().signal, body: { message, cwd: dir, ...(model ? { model } : {}) },
-  }))
+  const response = await instances.withProviderInstance('acp', 'acp', () =>
+    backend.streamViewSessionTurn({
+      sessionId,
+      provider: 'acp',
+      signal: new AbortController().signal,
+      body: { message, cwd: dir, ...(model ? { model } : {}) },
+    }),
+  )
   return await new Response(response.body).text()
 }
 
@@ -82,8 +89,12 @@ const coord = await import('../lib/agentCoordination')
 await coord.configureInteractiveCoordinator({ sessionId: created.sessionId, provider: 'acp', cwd: dir })
 const lead = await coord.sessionCoordinatorIdentity(created.sessionId, 'acp')
 const delegated = await coord.createExternalProtocolTask(lead, {
-  assignTo: 'auto', requestedProvider: 'acp', requestedModel: model, title: 'Report the board',
-  detail: 'Call coord_status once, then complete this task with coord_complete_task, giving a one-line summary of how many tasks the board holds. Change no files.',
+  assignTo: 'auto',
+  requestedProvider: 'acp',
+  requestedModel: model,
+  title: 'Report the board',
+  detail:
+    'Call coord_status once, then complete this task with coord_complete_task, giving a one-line summary of how many tasks the board holds. Change no files.',
 })
 const agentId = delegated.delegation!.agentId
 console.log(`teammate    ${delegated.delegation!.name} (${agentId}) staffed from ${delegated.delegation!.provider}`)
@@ -104,7 +115,10 @@ while (Date.now() < deadline) {
     }
   }
   const task = snapshot.tasks.find((candidate) => candidate.id === delegated.task!.id)
-  if (task && ['completed', 'failed', 'cancelled'].includes(task.status)) { outcome = `${task.status}: ${task.resultSummary ?? ''}`; break }
+  if (task && ['completed', 'failed', 'cancelled'].includes(task.status)) {
+    outcome = `${task.status}: ${task.resultSummary ?? ''}`
+    break
+  }
   await new Promise((resolve) => setTimeout(resolve, 500))
 }
 console.log(`task        ${outcome}`)
@@ -114,10 +128,16 @@ if (!outcome.startsWith('completed')) {
   const { messages } = pool.readAcpMessagesSince(teammate?.sessionId ?? '', -1)
   // Message chunks are joined; everything else (tool calls, their results) is one line each.
   let said = ''
-  const flush = () => { if (said.trim()) console.log(`transcript  said: ${said.trim().slice(-1200)}`); said = '' }
+  const flush = () => {
+    if (said.trim()) console.log(`transcript  said: ${said.trim().slice(-1200)}`)
+    said = ''
+  }
   for (const entry of messages) {
     const update = entry.message.kind === 'session_update' ? entry.message.update : null
-    if (update?.sessionUpdate === 'agent_message_chunk' && update.content.type === 'text') { said += update.content.text; continue }
+    if (update?.sessionUpdate === 'agent_message_chunk' && update.content.type === 'text') {
+      said += update.content.text
+      continue
+    }
     if (update?.sessionUpdate === 'agent_thought_chunk' || update?.sessionUpdate === 'available_commands_update') continue
     flush()
     console.log(`transcript  ${JSON.stringify(update ?? entry.message).slice(0, 400)}`)

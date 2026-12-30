@@ -24,7 +24,8 @@ export function sessionImages(messages: SessionMessage[]): SessionImage[] {
   const walk = (uuid: string, blocks: unknown) => {
     if (!Array.isArray(blocks)) return
     for (const block of blocks as Record<string, any>[]) {
-      if (block?.type === 'image' && block.source?.type === 'base64' && typeof block.source.data === 'string') found.push({ uuid, data: block.source.data, mediaType: String(block.source.media_type) })
+      if (block?.type === 'image' && block.source?.type === 'base64' && typeof block.source.data === 'string')
+        found.push({ uuid, data: block.source.data, mediaType: String(block.source.media_type) })
       else if (block?.type === 'tool_result') walk(uuid, block.content)
     }
   }
@@ -32,9 +33,10 @@ export function sessionImages(messages: SessionMessage[]): SessionImage[] {
   return found
 }
 
-const run = (command: string, args: string[]) => new Promise<string>((resolve, reject) => {
-  execFile(command, args, { maxBuffer: 16 * 1024 * 1024, timeout: 60_000 }, (error, stdout) => error ? reject(error) : resolve(stdout))
-})
+const run = (command: string, args: string[]) =>
+  new Promise<string>((resolve, reject) => {
+    execFile(command, args, { maxBuffer: 16 * 1024 * 1024, timeout: 60_000 }, (error, stdout) => (error ? reject(error) : resolve(stdout)))
+  })
 
 export async function ocrImage(image: SessionImage): Promise<string> {
   const directory = await mkdtemp(path.join(tmpdir(), 'ocr-'))
@@ -51,12 +53,16 @@ export async function ocrImage(image: SessionImage): Promise<string> {
 let scanning: Promise<{ sessions: number; images: number }> | null = null
 
 export function scanImages(onProgress?: (done: number, total: number) => void): Promise<{ sessions: number; images: number }> {
-  scanning ??= scan(onProgress).finally(() => { scanning = null })
+  scanning ??= scan(onProgress).finally(() => {
+    scanning = null
+  })
   return scanning
 }
 
 async function scan(onProgress?: (done: number, total: number) => void) {
-  await run('tesseract', ['--version']).catch(() => { throw new Error('Reading images needs tesseract (brew install tesseract).') })
+  await run('tesseract', ['--version']).catch(() => {
+    throw new Error('Reading images needs tesseract (brew install tesseract).')
+  })
   const { listViewSessionMessages } = await import('../sessionReads')
   const index = await readJson<Index>(file(), {})
   const due = Object.values((await readArchive()).records).filter((record) => index[record.key]?.modified !== record.modified)
@@ -69,13 +75,15 @@ async function scan(onProgress?: (done: number, total: number) => void) {
       const found: Found[] = []
       for (const image of sessionImages(messages).slice(0, 100)) {
         const hash = createHash('sha1').update(image.data).digest('hex')
-        const text = read.get(hash) ?? await ocrImage(image).catch(() => '')
+        const text = read.get(hash) ?? (await ocrImage(image).catch(() => ''))
         read.set(hash, text)
         images += 1
         if (text) found.push({ uuid: image.uuid, text: redactText(text).text.slice(0, 4000) })
       }
       index[record.key] = { modified: record.modified, images: found }
-    } catch { /* unreadable now; tried again next time */ }
+    } catch {
+      /* unreadable now; tried again next time */
+    }
     onProgress?.(++done, due.length)
     if (done % 20 === 0) await writeJson(file(), index)
   }
@@ -95,12 +103,22 @@ export const imageSearch: PanelModule = {
       if (!record || trash[key]) continue
       entry.images.forEach((image, at) => {
         if (needle && !image.text.toLowerCase().includes(needle)) return
-        rows.push({ id: `${key}:${at}`, label: record.title, detail: image.text.replace(/\s+/g, ' ').slice(0, 200), body: image.text, ref: { provider: record.provider, sessionId: record.sessionId, providerInstanceId: record.providerInstanceId, messageUuid: image.uuid } })
+        rows.push({
+          id: `${key}:${at}`,
+          label: record.title,
+          detail: image.text.replace(/\s+/g, ' ').slice(0, 200),
+          body: image.text,
+          ref: { provider: record.provider, sessionId: record.sessionId, providerInstanceId: record.providerInstanceId, messageUuid: image.uuid },
+        })
       })
     }
     return {
       title: 'Text in images',
-      note: scanning ? 'Indexing images…' : Object.keys(index).length ? `${rows.length} images with text${needle ? ' match' : ''}` : 'Press scan to read the images in your sessions.',
+      note: scanning
+        ? 'Indexing images…'
+        : Object.keys(index).length
+          ? `${rows.length} images with text${needle ? ' match' : ''}`
+          : 'Press scan to read the images in your sessions.',
       rows: rows.slice(0, 300),
       actions: [{ id: 'scan', key: 's', label: 'Scan images' }],
     }

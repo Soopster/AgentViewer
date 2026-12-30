@@ -17,7 +17,13 @@ const SOURCE = path.join(packageRoot, 'tui', 'opentui', 'main.tsx')
 
 /** Complete bundles, newest first. Their names are the times they were built. */
 function bundles(root) {
-  try { return readdirSync(root).filter(name => /^\d+$/.test(name)).sort((a, b) => Number(b) - Number(a)) } catch { return [] }
+  try {
+    return readdirSync(root)
+      .filter((name) => /^\d+$/.test(name))
+      .sort((a, b) => Number(b) - Number(a))
+  } catch {
+    return []
+  }
 }
 
 /** Whether every file the bundle was made from is still the one it read. */
@@ -27,14 +33,21 @@ export function isCurrentBundle(bundle) {
       const now = statSync(file)
       return now.size === size && now.mtimeMs === mtimeMs
     })
-  } catch { return false }
+  } catch {
+    return false
+  }
 }
 
 function isRunning(pid) {
-  try { process.kill(pid, 0); return true } catch (error) { return error.code === 'EPERM' }
+  try {
+    process.kill(pid, 0)
+    return true
+  } catch (error) {
+    return error.code === 'EPERM'
+  }
 }
 
-const engineOf = bundle => JSON.parse(readFileSync(path.join(bundle, 'engine.json'), 'utf8'))
+const engineOf = (bundle) => JSON.parse(readFileSync(path.join(bundle, 'engine.json'), 'utf8'))
 
 /** The bundle a launched file belongs to: the program in its folder, or the script two folders down. */
 function bundleOf(entrypoint) {
@@ -63,8 +76,10 @@ export function tuiEngineEnv(entrypoint, bunLauncher) {
     const { bun, settings, executable } = engineOf(bundleOf(entrypoint))
     // A program holds the Bun they were tried on.
     if (!executable && bun !== bunIdentity(bunLauncher.command)) return {}
-    return Object.fromEntries(settings.filter(name => Object.hasOwn(TUI_ENGINE_ENV, name)).map(name => [name, TUI_ENGINE_ENV[name]]))
-  } catch { return {} }
+    return Object.fromEntries(settings.filter((name) => Object.hasOwn(TUI_ENGINE_ENV, name)).map((name) => [name, TUI_ENGINE_ENV[name]]))
+  } catch {
+    return {}
+  }
 }
 
 /** Removes replaced bundles. One a window is still running keeps its files: it loads parts of itself on demand. */
@@ -75,20 +90,28 @@ export function pruneBundles(root = TUI_BUNDLES, keep = 1) {
       const builder = /^\d+\.(\d+)\.tmp$/.exec(name)?.[1]
       if (builder && !isRunning(Number(builder))) rmSync(path.join(root, name), { recursive: true, force: true })
     }
-  } catch { /* Nothing was built here, or another launch is removing it. */ }
+  } catch {
+    /* Nothing was built here, or another launch is removing it. */
+  }
   for (const name of bundles(root).slice(keep)) {
     const bundle = path.join(root, name)
     try {
-      const inUse = readdirSync(bundle).some(file => file.startsWith('run-') && isRunning(Number(file.slice(4))))
+      const inUse = readdirSync(bundle).some((file) => file.startsWith('run-') && isRunning(Number(file.slice(4))))
       if (!inUse) rmSync(bundle, { recursive: true, force: true })
-    } catch { /* Another launch is removing it. */ }
+    } catch {
+      /* Another launch is removing it. */
+    }
   }
 }
 
 /** Marks the bundle `entrypoint` belongs to as in use by `pid`. */
 export function noteBundleUse(entrypoint, pid) {
   if (entrypoint === SOURCE) return
-  try { writeFileSync(path.join(bundleOf(entrypoint), `run-${pid}`), '') } catch { /* Only pruning reads it. */ }
+  try {
+    writeFileSync(path.join(bundleOf(entrypoint), `run-${pid}`), '')
+  } catch {
+    /* Only pruning reads it. */
+  }
 }
 
 const BUILD_MS = 180_000
@@ -101,7 +124,10 @@ const FIRST_BUN = [1, 4, 2]
 
 /** What to tell somebody whose Bun leaks, or null. */
 export function oldBunWarning(version) {
-  const parts = /^(\d+)\.(\d+)\.(\d+)/.exec(version ?? '')?.slice(1).map(Number)
+  const parts = /^(\d+)\.(\d+)\.(\d+)/
+    .exec(version ?? '')
+    ?.slice(1)
+    .map(Number)
   const difference = parts && parts.map((part, i) => part - FIRST_BUN[i]).find(Boolean)
   return difference < 0 ? `Bun ${version.trim()} leaks memory while Brumby runs. Bun ${FIRST_BUN.join('.')} and later do not: bun upgrade` : null
 }
@@ -115,18 +141,28 @@ function lastBundle(root) {
     const { root: builtIn, executable } = engineOf(bundle)
     // Its paths are absolute: in a copied checkout they are still the original's, whose app it would run.
     return builtIn === packageRoot ? { bundle, entrypoint: path.join(bundle, executable ?? path.join('tui', 'opentui', 'main.js')) } : null
-  } catch { return null }
+  } catch {
+    return null
+  }
 }
 
 function build(bunLauncher, env, root) {
   const failed = path.join(root, 'failed')
-  try { if (Date.now() - statSync(failed).mtimeMs < RETRY_MS) return false } catch { /* It has not. */ }
+  try {
+    if (Date.now() - statSync(failed).mtimeMs < RETRY_MS) return false
+  } catch {
+    /* It has not. */
+  }
   const warning = oldBunWarning(spawnSync(bunLauncher.command, [...bunLauncher.args, '--version'], { encoding: 'utf8', windowsHide: true }).stdout)
   if (warning) console.error(warning)
   console.error('Preparing Brumby (about 15 seconds, once after each update)…')
-  const run = () => spawnSync(bunLauncher.command, [...bunLauncher.args, 'run', path.join(packageRoot, 'scripts', 'buildTuiBundle.ts'), root], {
-    stdio: 'ignore', windowsHide: true, timeout: BUILD_MS, env: { ...env, NODE_ENV: undefined },
-  })
+  const run = () =>
+    spawnSync(bunLauncher.command, [...bunLauncher.args, 'run', path.join(packageRoot, 'scripts', 'buildTuiBundle.ts'), root], {
+      stdio: 'ignore',
+      windowsHide: true,
+      timeout: BUILD_MS,
+      env: { ...env, NODE_ENV: undefined },
+    })
   let { status, signal } = run()
   // Somebody is at work on the source, and would outrun the next build too.
   if (status === EDITED_STATUS && lastBundle(root)) {
@@ -137,8 +173,13 @@ function build(bunLauncher, env, root) {
   if (signal === 'SIGINT') process.exit(130)
   try {
     if (status === 0) rmSync(failed, { force: true })
-    else if (status !== EDITED_STATUS) { mkdirSync(root, { recursive: true }); writeFileSync(failed, '') }
-  } catch { /* The next launch tries again. */ }
+    else if (status !== EDITED_STATUS) {
+      mkdirSync(root, { recursive: true })
+      writeFileSync(failed, '')
+    }
+  } catch {
+    /* The next launch tries again. */
+  }
   return status === 0
 }
 
@@ -150,5 +191,5 @@ export function tuiEntrypoint(bunLauncher, env = process.env, root = TUI_BUNDLES
   if (env.BRUMBY_TUI_BUNDLE === '0' || env.BRUMBY_TUI_REACT_DEV === '1') return SOURCE
   const newest = lastBundle(root)
   if (newest && isCurrentBundle(newest.bundle)) return newest.entrypoint
-  return build(bunLauncher, env, root) ? lastBundle(root)?.entrypoint ?? SOURCE : SOURCE
+  return build(bunLauncher, env, root) ? (lastBundle(root)?.entrypoint ?? SOURCE) : SOURCE
 }

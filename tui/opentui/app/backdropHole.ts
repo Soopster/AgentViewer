@@ -20,7 +20,7 @@ export function rectsAround(width: number, height: number, hole: Rect | null): R
     { x: 0, y: bottom, width, height: height - bottom },
     { x: 0, y: top, width: left, height: bottom - top },
     { x: right, y: top, width: width - right, height: bottom - top },
-  ].filter(rect => rect.width > 0 && rect.height > 0)
+  ].filter((rect) => rect.width > 0 && rect.height > 0)
 }
 
 export function sameRect(a: Rect | null, b: Rect | null): boolean {

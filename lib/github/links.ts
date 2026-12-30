@@ -26,7 +26,11 @@ function isGithubHost(host: string): boolean {
 
 export function parseGithubUrl(value: string): GithubLink | null {
   let url: URL
-  try { url = new URL(value) } catch { return null }
+  try {
+    url = new URL(value)
+  } catch {
+    return null
+  }
   if (url.protocol !== 'https:' && url.protocol !== 'http:') return null
   const host = url.hostname.toLowerCase()
   if (!isGithubHost(host) || host === 'api.github.com') return null
@@ -51,7 +55,11 @@ export function parseGithubUrl(value: string): GithubLink | null {
 }
 
 function decodeSafe(value: string): string {
-  try { return decodeURIComponent(value) } catch { return value }
+  try {
+    return decodeURIComponent(value)
+  } catch {
+    return value
+  }
 }
 
 const URL_PATTERN = /https?:\/\/[^\s<>"'`)\]}]+/g
@@ -73,12 +81,18 @@ export function githubLinkLabel(link: GithubLink, currentRepo?: string | null): 
   const prefix = here ? '' : link.repo
   switch (link.kind) {
     case 'pr':
-    case 'issue': return `${prefix}#${link.number}`
-    case 'commit': return `${prefix}${prefix ? '@' : ''}${link.sha!.slice(0, 7)}`
-    case 'run': return `${prefix}${prefix ? ' ' : ''}run ${link.runId}`
-    case 'release': return `${prefix}${prefix ? ' ' : ''}${link.ref}`
-    case 'compare': return `${prefix}${prefix ? ' ' : ''}${link.ref}`
-    case 'new-pr': return `${prefix}${prefix ? ' ' : ''}open PR for ${link.ref}`
+    case 'issue':
+      return `${prefix}#${link.number}`
+    case 'commit':
+      return `${prefix}${prefix ? '@' : ''}${link.sha!.slice(0, 7)}`
+    case 'run':
+      return `${prefix}${prefix ? ' ' : ''}run ${link.runId}`
+    case 'release':
+      return `${prefix}${prefix ? ' ' : ''}${link.ref}`
+    case 'compare':
+      return `${prefix}${prefix ? ' ' : ''}${link.ref}`
+    case 'new-pr':
+      return `${prefix}${prefix ? ' ' : ''}open PR for ${link.ref}`
   }
 }
 
@@ -96,12 +110,17 @@ export function repoFromRemoteUrl(remote: string): { host: string; repo: string 
       const url = new URL(trimmed)
       host = url.hostname
       pathname = url.pathname
-    } catch { return null }
+    } catch {
+      return null
+    }
   }
   host = host.toLowerCase().replace(/^ssh\./, '')
   if (!isGithubHost(host)) return null
-  const parts = pathname.replace(/\.git\/?$/, '').split('/').filter(Boolean)
-  return parts.length === 2 && parts.every(part => SEGMENT.test(part)) ? { host, repo: `${parts[0]}/${parts[1]}` } : null
+  const parts = pathname
+    .replace(/\.git\/?$/, '')
+    .split('/')
+    .filter(Boolean)
+  return parts.length === 2 && parts.every((part) => SEGMENT.test(part)) ? { host, repo: `${parts[0]}/${parts[1]}` } : null
 }
 
 const REPO_ARGUMENT = /^(?:[A-Za-z0-9.-]+\/)?[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/

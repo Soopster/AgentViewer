@@ -24,8 +24,12 @@ export function textNeedsTuiMermaid(text: string): boolean {
 export async function ensureTuiMermaidRenderer(): Promise<void> {
   if (mermaidRenderer) return
   mermaidLoad ??= import('beautiful-mermaid')
-    .then((mod) => { mermaidRenderer = mod.renderMermaidASCII })
-    .catch(() => { /* fall through to the source-only rendering below */ })
+    .then((mod) => {
+      mermaidRenderer = mod.renderMermaidASCII
+    })
+    .catch(() => {
+      /* fall through to the source-only rendering below */
+    })
   await mermaidLoad
 }
 
@@ -46,21 +50,9 @@ export function renderMermaidForTui(content: string): string {
       paddingY: 2,
       boxBorderPadding: 1,
     })
-    return [
-      '[diagram: mermaid]',
-      rendered,
-      '[source: mermaid]',
-      '```mermaid',
-      content,
-      '```',
-    ].join('\n')
+    return ['[diagram: mermaid]', rendered, '[source: mermaid]', '```mermaid', content, '```'].join('\n')
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Unable to render Mermaid diagram.'
-    return [
-      `[diagram: mermaid render failed: ${message}]`,
-      '```mermaid',
-      content,
-      '```',
-    ].join('\n')
+    return [`[diagram: mermaid render failed: ${message}]`, '```mermaid', content, '```'].join('\n')
   }
 }

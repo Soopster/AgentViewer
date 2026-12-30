@@ -7,15 +7,16 @@ import assert from 'node:assert/strict'
 import { createClaudeTurnUsageTracker } from '../lib/extensions/providers/claude/helpers'
 import type { SDKMessage } from '@anthropic-ai/claude-agent-sdk'
 
-const totals = (frames: string[]): number[] => frames.map((frame) => {
-  const line = frame.split('\n').find((candidate) => candidate.startsWith('data: '))
-  assert.ok(line, `turn-usage frame carried no data line: ${JSON.stringify(frame)}`)
-  assert.match(frame, /^event: turn-usage\n/, `unexpected frame: ${JSON.stringify(frame)}`)
-  return (JSON.parse(line.slice('data: '.length)) as { outputTokens: number }).outputTokens
-})
+const totals = (frames: string[]): number[] =>
+  frames.map((frame) => {
+    const line = frame.split('\n').find((candidate) => candidate.startsWith('data: '))
+    assert.ok(line, `turn-usage frame carried no data line: ${JSON.stringify(frame)}`)
+    assert.match(frame, /^event: turn-usage\n/, `unexpected frame: ${JSON.stringify(frame)}`)
+    return (JSON.parse(line.slice('data: '.length)) as { outputTokens: number }).outputTokens
+  })
 
 const streamEvent = (event: unknown, parentToolUseId: string | null = null): SDKMessage =>
-  ({ type: 'stream_event', parent_tool_use_id: parentToolUseId, event } as unknown as SDKMessage)
+  ({ type: 'stream_event', parent_tool_use_id: parentToolUseId, event }) as unknown as SDKMessage
 
 const messageStart = (id: string) => streamEvent({ type: 'message_start', message: { id } })
 const messageDelta = (outputTokens: number, parentToolUseId: string | null = null) =>

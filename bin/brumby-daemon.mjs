@@ -47,21 +47,38 @@ export async function probeDaemon(port) {
 }
 
 function processAlive(pid) {
-  try { process.kill(pid, 0); return true } catch (error) { return error?.code === 'EPERM' }
+  try {
+    process.kill(pid, 0)
+    return true
+  } catch (error) {
+    return error?.code === 'EPERM'
+  }
 }
 
 async function readRecord(port) {
-  try { return JSON.parse(await readFile(daemonRecordPath(port), 'utf8')) } catch { return null }
+  try {
+    return JSON.parse(await readFile(daemonRecordPath(port), 'utf8'))
+  } catch {
+    return null
+  }
 }
 
 /** The build exists and no source file was changed after it was made. */
 function buildIsCurrent() {
   const root = fileURLToPath(new URL('..', import.meta.url))
   let builtAt
-  try { builtAt = statSync(path.join(root, '.next', 'BUILD_ID')).mtimeMs } catch { return false }
+  try {
+    builtAt = statSync(path.join(root, '.next', 'BUILD_ID')).mtimeMs
+  } catch {
+    return false
+  }
   const newerThanBuild = (dir) => {
     let entries
-    try { entries = readdirSync(dir, { withFileTypes: true }) } catch { return false }
+    try {
+      entries = readdirSync(dir, { withFileTypes: true })
+    } catch {
+      return false
+    }
     for (const entry of entries) {
       if (entry.name === 'node_modules' || entry.name.startsWith('.')) continue
       const full = path.join(dir, entry.name)
@@ -69,7 +86,7 @@ function buildIsCurrent() {
     }
     return false
   }
-  return !['app', 'lib', 'components', 'bin'].some(dir => newerThanBuild(path.join(root, dir)))
+  return !['app', 'lib', 'components', 'bin'].some((dir) => newerThanBuild(path.join(root, dir)))
 }
 
 function spawnWebDaemon(port) {
@@ -124,7 +141,8 @@ export async function ensureDaemon({ port = 3000, timeoutMs = DAEMON_START_TIMEO
     const probe = await probeDaemon(port)
     if (probe.state === 'running') return { url, started: !booting, version: probe.version }
     if (pid && !processAlive(pid)) throw new Error(`The daemon exited while starting. See ${daemonLogPath(port)}.`)
-    if (Date.now() >= deadline) throw new Error(`The daemon did not answer on port ${port} within ${Math.round(timeoutMs / 1000)}s. See ${daemonLogPath(port)}.`)
+    if (Date.now() >= deadline)
+      throw new Error(`The daemon did not answer on port ${port} within ${Math.round(timeoutMs / 1000)}s. See ${daemonLogPath(port)}.`)
     await new Promise((resolve) => setTimeout(resolve, 400))
   }
 }

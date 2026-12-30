@@ -17,7 +17,12 @@ const CMD_SAFE = /^[A-Za-z0-9_\/\\.:=@+,#-]+$/
 
 /** Which family a shell program belongs to, by its executable name. */
 export function shellDialectFor(program: string): ShellDialect {
-  const base = program.split(/[\\/]/).pop()?.toLowerCase().replace(/\.exe$/, '') ?? ''
+  const base =
+    program
+      .split(/[\\/]/)
+      .pop()
+      ?.toLowerCase()
+      .replace(/\.exe$/, '') ?? ''
   if (base === 'pwsh' || base === 'powershell') return 'powershell'
   if (base === 'cmd') return 'cmd'
   return 'posix'
@@ -27,8 +32,10 @@ export function quoteArgv(argv: readonly string[], dialect: ShellDialect = 'posi
   if (argv.some((word) => /[\r\n\0]/.test(word))) throw new Error('A command word cannot contain a line break')
   if (dialect === 'posix') return argv.map((word) => (POSIX_SAFE.test(word) ? word : `'${word.replace(/'/g, `'\\''`)}'`)).join(' ')
   if (dialect === 'powershell') return `& ${argv.map((word) => `'${word.replace(/'/g, "''")}'`).join(' ')}`
-  return argv.map((word) => {
-    if (/["%]/.test(word)) throw new Error(`"${word}" cannot be quoted safely for cmd.exe (it holds a " or %); use PowerShell`)
-    return word !== '' && CMD_SAFE.test(word) ? word : `"${word}"`
-  }).join(' ')
+  return argv
+    .map((word) => {
+      if (/["%]/.test(word)) throw new Error(`"${word}" cannot be quoted safely for cmd.exe (it holds a " or %); use PowerShell`)
+      return word !== '' && CMD_SAFE.test(word) ? word : `"${word}"`
+    })
+    .join(' ')
 }

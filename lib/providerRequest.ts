@@ -2,10 +2,7 @@ import type { AgentProvider } from './types'
 import { getConfiguredProviderTarget } from './providerState'
 import { withProviderInstance } from './providerInstances'
 
-export function providerInstanceIdFromRequest(
-  request: Request,
-  body?: Record<string, unknown>,
-): string | undefined {
+export function providerInstanceIdFromRequest(request: Request, body?: Record<string, unknown>): string | undefined {
   if (typeof body?.providerInstanceId === 'string' && body.providerInstanceId.trim()) {
     return body.providerInstanceId.trim()
   }

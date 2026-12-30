@@ -16,9 +16,8 @@ function check(name: string, ok: boolean, detail?: unknown) {
 const dir = mkdtempSync(path.join(tmpdir(), 'recap-smoke-'))
 process.chdir(dir)
 
-const {
-  buildRecapPrompt, isSessionRecapFresh, parseSessionRecapOutput, recapTurns, sanitizeSessionRecap, sessionRecapKey,
-} = await import('../lib/sessionRecap')
+const { buildRecapPrompt, isSessionRecapFresh, parseSessionRecapOutput, recapTurns, sanitizeSessionRecap, sessionRecapKey } =
+  await import('../lib/sessionRecap')
 const store = await import('../lib/sessionRecapStore')
 
 function msg(type: 'user' | 'assistant', content: unknown, n: number): SessionMessage {
@@ -28,14 +27,17 @@ const text = (t: string) => [{ type: 'text', text: t }]
 
 // ── prompt ───────────────────────────────────────────────────────────────────
 const transcript: SessionMessage[] = [
-  msg('user', text('first ask'), 1), msg('assistant', text('first answer'), 2),
+  msg('user', text('first ask'), 1),
+  msg('assistant', text('first answer'), 2),
   msg('user', text('second ask'), 3),
   msg('assistant', [{ type: 'tool_use', id: 't', name: 'Bash', input: { command: 'SECRET_TOOL_PAYLOAD' } }], 4),
   msg('user', [{ type: 'tool_result', tool_use_id: 't', content: 'SECRET_TOOL_RESULT' }], 5),
   msg('assistant', text('second answer'), 6),
   msg('user', text('[goal] automated continuation'), 7),
-  msg('user', text('third ask'), 8), msg('assistant', text('third answer'), 9),
-  msg('user', text('fourth ask'), 10), msg('assistant', text('fourth answer'), 11),
+  msg('user', text('third ask'), 8),
+  msg('assistant', text('third answer'), 9),
+  msg('user', text('fourth ask'), 10),
+  msg('assistant', text('fourth answer'), 11),
 ]
 const turns = recapTurns(transcript)
 check('keeps the last three user turns', turns.length === 3 && turns[0].user === 'second ask', turns)
@@ -47,10 +49,13 @@ check('prompt omits the turn before the window', !prompt.includes('first ask'))
 check('no prompt for an empty transcript', buildRecapPrompt([]) === null)
 
 const huge = 'x'.repeat(40_000)
-const bigPrompt = buildRecapPrompt([
-  msg('user', text(`old ${huge}`), 1), msg('assistant', text(huge), 2),
-  msg('user', text('newest ask'), 3), msg('assistant', text('newest answer'), 4),
-]) ?? ''
+const bigPrompt =
+  buildRecapPrompt([
+    msg('user', text(`old ${huge}`), 1),
+    msg('assistant', text(huge), 2),
+    msg('user', text('newest ask'), 3),
+    msg('assistant', text('newest answer'), 4),
+  ]) ?? ''
 check('budget drops the oldest turn first', bigPrompt.includes('newest ask') && !bigPrompt.includes('old x'), bigPrompt.length)
 
 // ── output normalization ─────────────────────────────────────────────────────
@@ -76,15 +81,18 @@ await store.writeSessionRecap(target, { text: 'first', at: '2026-11-01T00:00:00Z
 check('round trip', (await store.readSessionRecap(target))?.text === 'first')
 
 const childScript = path.join(dir, 'child.ts')
-writeFileSync(childScript, `
+writeFileSync(
+  childScript,
+  `
   import * as store from ${JSON.stringify(new URL('../lib/sessionRecapStore.ts', import.meta.url).pathname)}
   await store.writeSessionRecap({ provider: 'claude', sessionId: 'abc' }, { text: 'from child', at: '2026-11-01T00:02:00Z' })
   await store.setSessionRecapsEnabled(true)
-`)
+`,
+)
 const child = spawnSync(process.execPath, [childScript], { cwd: dir, encoding: 'utf8' })
 check('child process ran', child.status === 0, child.stderr)
-check('sees another process\'s write', (await store.readSessionRecap(target))?.text === 'from child')
-check('sees another process\'s switch', (await store.readSessionRecapsEnabled()) === true)
+check("sees another process's write", (await store.readSessionRecap(target))?.text === 'from child')
+check("sees another process's switch", (await store.readSessionRecapsEnabled()) === true)
 
 // Keys are scoped by account.
 check('instance scopes the key', sessionRecapKey('claude', 'work', 'abc') !== sessionRecapKey('claude', undefined, 'abc'))

@@ -30,7 +30,7 @@ declare global {
   // eslint-disable-next-line no-var
   var __brumbyProviderPayloadReaders: Map<AgentProvider, PendingTurnPayloadReader> | undefined
 }
-const pendingReaders = globalThis.__brumbyProviderPayloadReaders ??= new Map()
+const pendingReaders = (globalThis.__brumbyProviderPayloadReaders ??= new Map())
 
 /** Activation registers only that provider's control-plane reader. */
 export function registerProviderPendingTurnPayloadReader(provider: AgentProvider, reader: PendingTurnPayloadReader): void {
@@ -39,12 +39,12 @@ export function registerProviderPendingTurnPayloadReader(provider: AgentProvider
 
 export function readPendingTurnPrompts(sessionId: string, provider?: AgentProvider): Record<string, unknown>[] {
   if (provider) return pendingReaders.get(provider)?.listPendingPrompts(sessionId) ?? []
-  return [...pendingReaders.values()].flatMap(reader => reader.listPendingPrompts(sessionId))
+  return [...pendingReaders.values()].flatMap((reader) => reader.listPendingPrompts(sessionId))
 }
 
 export function readPendingTurnPermissions(sessionId: string, provider?: AgentProvider): Record<string, unknown>[] {
   if (provider) return pendingReaders.get(provider)?.listPendingPermissions(sessionId, provider) ?? []
-  return [...pendingReaders.values()].flatMap(reader => reader.listPendingPermissions(sessionId))
+  return [...pendingReaders.values()].flatMap((reader) => reader.listPendingPermissions(sessionId))
 }
 
 export function listViewRunningSessions(): Array<{

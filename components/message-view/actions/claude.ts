@@ -15,10 +15,7 @@ export type BackgroundClaudeTasksContext = {
 }
 
 export async function runBackgroundClaudeTasks(ctx: BackgroundClaudeTasksContext) {
-  const {
-    session, backgroundingTasks, setBackgroundingTasks, setSessionActionError,
-    setSessionActionNotice, textareaRef,
-  } = ctx
+  const { session, backgroundingTasks, setBackgroundingTasks, setSessionActionError, setSessionActionNotice, textareaRef } = ctx
   if (!session || session.provider !== 'claude' || session.isPending || backgroundingTasks) return
   setBackgroundingTasks(true)
   setSessionActionError(null)

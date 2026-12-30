@@ -11,18 +11,31 @@ function check(cwd: unknown): asserts cwd is string {
 }
 export async function GET(request: Request) {
   try {
-    const params = new URL(request.url).searchParams, cwd = params.get('cwd'); check(cwd)
+    const params = new URL(request.url).searchParams,
+      cwd = params.get('cwd')
+    check(cwd)
     const action = params.get('action') ?? 'scan'
     if (action !== 'scan' && action !== 'file') throw new Error('Unknown read operation')
-    const result = action === 'scan' ? await pluginService('skillsManager').scan(cwd, request.signal) : await pluginService('skillsManager').file(cwd, params.get('skillId') ?? '', params.get('file') ?? '', request.signal)
+    const result =
+      action === 'scan'
+        ? await pluginService('skillsManager').scan(cwd, request.signal)
+        : await pluginService('skillsManager').file(cwd, params.get('skillId') ?? '', params.get('file') ?? '', request.signal)
     return NextResponse.json({ result }, { headers: { 'Cache-Control': 'no-store' } })
-  } catch (error) { return failure(error) }
+  } catch (error) {
+    return failure(error)
+  }
 }
 export async function POST(request: Request) {
   try {
-    const body = await request.json(); check(body.cwd)
+    const body = await request.json()
+    check(body.cwd)
     if (body.action !== 'preview' && body.action !== 'apply') throw new Error('Unknown Skills Manager operation')
-    const result = body.action === 'preview' ? await pluginService('skillsManager').preview(body.cwd, body.input, request.signal) : await pluginService('skillsManager').apply(body.cwd, body.input, request.signal)
+    const result =
+      body.action === 'preview'
+        ? await pluginService('skillsManager').preview(body.cwd, body.input, request.signal)
+        : await pluginService('skillsManager').apply(body.cwd, body.input, request.signal)
     return NextResponse.json({ result }, { headers: { 'Cache-Control': 'no-store' } })
-  } catch (error) { return failure(error) }
+  } catch (error) {
+    return failure(error)
+  }
 }

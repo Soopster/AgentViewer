@@ -133,9 +133,7 @@ export class DurableMcpTaskStore {
       let changed = false
       const now = Date.now()
       for (const [taskId, task] of this.tasks) {
-        if (task.ttlMs !== null
-          && Number.isFinite(task.ttlMs)
-          && Date.parse(task.createdAt) + task.ttlMs < now) {
+        if (task.ttlMs !== null && Number.isFinite(task.ttlMs) && Date.parse(task.createdAt) + task.ttlMs < now) {
           this.tasks.delete(taskId)
           changed = true
         }
@@ -145,23 +143,32 @@ export class DurableMcpTaskStore {
   }
 
   async mutate(callback) {
-    const run = this.mutation.catch(() => {}).then(async () => {
-      await this.load()
-      const outcome = callback()
-      if (outcome?.record) await this.persist()
-      return outcome?.value ?? null
-    })
-    this.mutation = run.then(() => undefined, () => undefined)
+    const run = this.mutation
+      .catch(() => {})
+      .then(async () => {
+        await this.load()
+        const outcome = callback()
+        if (outcome?.record) await this.persist()
+        return outcome?.value ?? null
+      })
+    this.mutation = run.then(
+      () => undefined,
+      () => undefined,
+    )
     return run
   }
 
   async persist() {
     await mkdir(path.dirname(this.filePath), { recursive: true, mode: 0o700 })
     const temporary = `${this.filePath}.${process.pid}.${randomUUID()}.tmp`
-    const ledger = `${JSON.stringify({
-      version: LEDGER_VERSION,
-      tasks: [...this.tasks.values()],
-    }, null, 2)}\n`
+    const ledger = `${JSON.stringify(
+      {
+        version: LEDGER_VERSION,
+        tasks: [...this.tasks.values()],
+      },
+      null,
+      2,
+    )}\n`
     await writeFile(temporary, ledger, { mode: 0o600 })
     await rename(temporary, this.filePath)
     await chmod(this.filePath, 0o600)

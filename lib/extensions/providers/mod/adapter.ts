@@ -29,18 +29,18 @@ export const adapter: SessionAdapter = {
     const mod = await currentModProvider(currentProviderExecutable(''))
     if (!mod) return []
     const sessions = await mod.provider.listSessions()
-    const filtered = (Array.isArray(sessions) ? sessions : []).filter(session => typeof session?.id === 'string' && (!dir || session.cwd === dir))
+    const filtered = (Array.isArray(sessions) ? sessions : []).filter((session) => typeof session?.id === 'string' && (!dir || session.cwd === dir))
     filtered.sort((a, b) => (modTimestamp(b.updatedAt) ?? 0) - (modTimestamp(a.updatedAt) ?? 0))
-    return filtered.slice(offset, offset + limit).map(session => toSession(session))
+    return filtered.slice(offset, offset + limit).map((session) => toSession(session))
   },
 
   async readSessionInfo(sessionId) {
     const mod = await currentModProvider(currentProviderExecutable(''))
     if (!mod) return null
-    const session = (await mod.provider.listSessions()).find(entry => entry.id === sessionId)
+    const session = (await mod.provider.listSessions()).find((entry) => entry.id === sessionId)
     if (!session) return null
     const messages = await mod.provider.readMessages(sessionId)
-    const firstPrompt = messages.find(message => message.role === 'user')?.text
+    const firstPrompt = messages.find((message) => message.role === 'user')?.text
     const base = toSession(session, firstPrompt)
     return { ...base, lastModified: base.lastModified ?? Date.now(), summary: base.summary ?? 'Mod session', currentModel: mod.pluginId } as SessionInfo
   },

@@ -8,7 +8,9 @@ import path from 'node:path'
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gh-smoke-'))
 const log = path.join(dir, 'calls.log')
-fs.writeFileSync(path.join(dir, 'gh'), `#!/bin/sh
+fs.writeFileSync(
+  path.join(dir, 'gh'),
+  `#!/bin/sh
 echo "$*" >> "${log}"
 if [ -n "$GH_FAKE_STDIN" ]; then cat > "${dir}/stdin.txt"; fi
 case "$GH_FAKE_MODE" in
@@ -45,10 +47,14 @@ case "$1 $2" in
   "pr view") echo "$GH_FAKE_PR" ;;
   "issue comment"|"issue create") echo "https://github.com/octo/repo/issues/4" ;;
 esac
-`, { mode: 0o755 })
+`,
+  { mode: 0o755 },
+)
 process.env.PATH = `${dir}:${process.env.PATH}`
 const calls = () => (fs.existsSync(log) ? fs.readFileSync(log, 'utf8').trim().split('\n') : [])
-const reset = () => { fs.rmSync(log, { force: true }) }
+const reset = () => {
+  fs.rmSync(log, { force: true })
+}
 
 const { runGh, classifyGhFailure } = await import('../lib/github/ghRunner')
 const { cachedGithubRead, clearGithubCache, invalidateGithubCache, githubCacheKey } = await import('../lib/github/cache')
@@ -65,14 +71,26 @@ assert.equal(tailText('x'.repeat(10) + '\nlast', 6).text, 'last')
 // --- cache: single flight, TTL, failure not cached, invalidation
 clearGithubCache()
 let reads = 0
-const slow = async () => { reads += 1; await new Promise(r => setTimeout(r, 20)); return reads }
+const slow = async () => {
+  reads += 1
+  await new Promise((r) => setTimeout(r, 20))
+  return reads
+}
 const key = githubCacheKey('/r', 'k')
 const [a, b] = await Promise.all([cachedGithubRead(key, 1000, slow), cachedGithubRead(key, 1000, slow)])
-assert.equal(reads, 1); assert.equal(a, b)
-await cachedGithubRead(key, 1000, slow); assert.equal(reads, 1, 'repeat inside TTL is free')
-invalidateGithubCache('/r', 'k'); await cachedGithubRead(key, 1000, slow); assert.equal(reads, 2, 'invalidated')
+assert.equal(reads, 1)
+assert.equal(a, b)
+await cachedGithubRead(key, 1000, slow)
+assert.equal(reads, 1, 'repeat inside TTL is free')
+invalidateGithubCache('/r', 'k')
+await cachedGithubRead(key, 1000, slow)
+assert.equal(reads, 2, 'invalidated')
 let attempts = 0
-const flaky = async () => { attempts += 1; if (attempts === 1) throw new Error('boom'); return 'ok' }
+const flaky = async () => {
+  attempts += 1
+  if (attempts === 1) throw new Error('boom')
+  return 'ok'
+}
 await assert.rejects(cachedGithubRead(githubCacheKey('/r', 'f'), 1000, flaky))
 assert.equal(await cachedGithubRead(githubCacheKey('/r', 'f'), 1000, flaky), 'ok', 'a failure is retried, not cached')
 
@@ -86,18 +104,34 @@ assert.equal(classifyGhFailure({ stdout: '', stderr: 'spawn gh ENOENT', code: 1 
 assert.equal(classifyGhFailure({ stdout: '', stderr: 'boom', code: 1 }), null)
 
 // --- inbox
-clearGithubCache(); reset()
+clearGithubCache()
+reset()
 const inbox = await fetchGithubInbox(dir)
 assert.equal(inbox.availability.ok, true)
-assert.deepEqual(inbox.sections.map(s => [s.id, s.items.map(i => i.number)]), [['review-requested', [7]], ['my-prs', [8]], ['assigned', []], ['mentioned', []]], 'a PR appears once, in the first section')
+assert.deepEqual(
+  inbox.sections.map((s) => [s.id, s.items.map((i) => i.number)]),
+  [
+    ['review-requested', [7]],
+    ['my-prs', [8]],
+    ['assigned', []],
+    ['mentioned', []],
+  ],
+  'a PR appears once, in the first section',
+)
 assert.equal(inbox.notifications[0].title, 'Fix red', 'notification text is scrubbed')
 assert.equal(inbox.notifications[0].url, 'https://github.com/octo/repo/pull/7')
-assert.ok(calls().every(c => !c.includes('octo/repo') || c.includes('--repo octo/repo') || c.startsWith('repo view')), 'searches are repo-scoped')
+assert.ok(
+  calls().every((c) => !c.includes('octo/repo') || c.includes('--repo octo/repo') || c.startsWith('repo view')),
+  'searches are repo-scoped',
+)
 const before = calls().length
-await fetchGithubInbox(dir); assert.equal(calls().length, before, 'second inbox read is cached')
-clearGithubCache(); process.env.GH_FAKE_MODE = 'loggedout'
+await fetchGithubInbox(dir)
+assert.equal(calls().length, before, 'second inbox read is cached')
+clearGithubCache()
+process.env.GH_FAKE_MODE = 'loggedout'
 const out = await fetchGithubInbox(dir)
-assert.equal(out.availability.ok, false); assert.deepEqual(out.sections, [])
+assert.equal(out.availability.ok, false)
+assert.deepEqual(out.sections, [])
 delete process.env.GH_FAKE_MODE
 
 // --- issues
@@ -105,11 +139,14 @@ assert.throws(() => buildIssueListArgs({ label: '--web' }), /Invalid label/)
 assert.ok(buildIssueListArgs({ limit: 9999 }).includes('100'), 'limit is capped')
 clearGithubCache()
 const issues = await fetchGithubIssues(dir, { state: 'open', label: 'bug' })
-assert.equal(issues[0].title, 'Badtitle', 'OSC sequence stripped'); assert.equal(issues[0].comments, 2)
+assert.equal(issues[0].title, 'Badtitle', 'OSC sequence stripped')
+assert.equal(issues[0].comments, 2)
 const detail = await fetchGithubIssue(dir, 3)
-assert.equal(detail.thread[0].body, 'hi'); assert.equal(detail.comments, 1)
+assert.equal(detail.thread[0].body, 'hi')
+assert.equal(detail.comments, 1)
 await assert.rejects(fetchGithubIssue(dir, 0), /Invalid issue number/)
-process.env.GH_FAKE_STDIN = '1'; reset()
+process.env.GH_FAKE_STDIN = '1'
+reset()
 const url = await mutateGithubIssue(dir, { action: 'comment', number: 3, body: '`$(rm -rf /)` --web' })
 assert.equal(url, 'https://github.com/octo/repo/issues/4')
 assert.equal(fs.readFileSync(path.join(dir, 'stdin.txt'), 'utf8'), '`$(rm -rf /)` --web', 'body goes over stdin, never argv')
@@ -118,76 +155,126 @@ delete process.env.GH_FAKE_STDIN
 await assert.rejects(mutateGithubIssue(dir, { action: 'comment', number: 3, body: '  ' }), /empty/)
 await assert.rejects(mutateGithubIssue(dir, { action: 'create', title: 't', body: '', labels: ['-x'] }), /Invalid label/)
 await assert.rejects(mutateGithubIssue(dir, { action: 'edit', number: 3 }), /Nothing to edit/)
-clearGithubCache(); await fetchGithubIssues(dir); reset()
+clearGithubCache()
+await fetchGithubIssues(dir)
+reset()
 await mutateGithubIssue(dir, { action: 'close', number: 3 })
-reset(); await fetchGithubIssues(dir); assert.equal(calls().length, 1, 'a mutation invalidates the issue list')
+reset()
+await fetchGithubIssues(dir)
+assert.equal(calls().length, 1, 'a mutation invalidates the issue list')
 
 // --- actions
 const { fetchGithubRuns, fetchGithubRun, fetchGithubRunFailedLog, actOnGithubRun } = await import('../lib/github/actions')
 const { assessMerge, runGithubPrAction } = await import('../lib/github/prActions')
-clearGithubCache(); reset()
+clearGithubCache()
+reset()
 const runs = await fetchGithubRuns(dir, { branch: 'feat' })
-assert.equal(runs.runs[0].conclusion, 'failure'); assert.ok(calls()[0].includes('--branch feat'))
+assert.equal(runs.runs[0].conclusion, 'failure')
+assert.ok(calls()[0].includes('--branch feat'))
 await assert.rejects(fetchGithubRuns(dir, { branch: '--web' }), /Invalid branch/)
 assert.equal((await fetchGithubRun(dir, 11)).jobs[0].steps[0].name, 'run')
 const failedLog = await fetchGithubRunFailedLog(dir, 11)
 assert.ok(!failedLog.text.includes('\u001b') && failedLog.text.includes('boom'), 'CI log is scrubbed')
-reset(); await actOnGithubRun(dir, 11, 'rerun-failed'); assert.equal(calls()[0], 'run rerun 11 --failed')
+reset()
+await actOnGithubRun(dir, 11, 'rerun-failed')
+assert.equal(calls()[0], 'run rerun 11 --failed')
 await assert.rejects(actOnGithubRun(dir, 0, 'cancel'), /Invalid run id/)
 
 // --- PR actions
-const ok = { state: 'OPEN', isDraft: false, mergeable: 'MERGEABLE', reviewDecision: 'APPROVED', statusCheckRollup: [{ status: 'COMPLETED', conclusion: 'SUCCESS' }] }
+const ok = {
+  state: 'OPEN',
+  isDraft: false,
+  mergeable: 'MERGEABLE',
+  reviewDecision: 'APPROVED',
+  statusCheckRollup: [{ status: 'COMPLETED', conclusion: 'SUCCESS' }],
+}
 assert.deepEqual(assessMerge(ok, false), { ok: true, reasons: [] })
 assert.ok(assessMerge({ ...ok, mergeable: 'CONFLICTING' }, false).reasons.includes('has merge conflicts'))
-assert.ok(assessMerge({ ...ok, mergeable: 'UNKNOWN' }, false).reasons.some(r => r.includes('not known')), 'unknown mergeability blocks')
+assert.ok(
+  assessMerge({ ...ok, mergeable: 'UNKNOWN' }, false).reasons.some((r) => r.includes('not known')),
+  'unknown mergeability blocks',
+)
 assert.ok(assessMerge({ ...ok, isDraft: true }, false).reasons.includes('pull request is a draft'))
-assert.ok(assessMerge({ ...ok, statusCheckRollup: [{ status: 'COMPLETED', conclusion: 'FAILURE' }] }, true).reasons[0].includes('failing'), 'failing checks block even with auto')
+assert.ok(
+  assessMerge({ ...ok, statusCheckRollup: [{ status: 'COMPLETED', conclusion: 'FAILURE' }] }, true).reasons[0].includes('failing'),
+  'failing checks block even with auto',
+)
 const running = { ...ok, statusCheckRollup: [{ status: 'IN_PROGRESS' }] }
-assert.equal(assessMerge(running, false).ok, false); assert.equal(assessMerge(running, true).ok, true, 'auto waits for pending checks')
-process.env.GH_FAKE_PR = JSON.stringify({ ...ok, mergeable: 'CONFLICTING' }); reset()
+assert.equal(assessMerge(running, false).ok, false)
+assert.equal(assessMerge(running, true).ok, true, 'auto waits for pending checks')
+process.env.GH_FAKE_PR = JSON.stringify({ ...ok, mergeable: 'CONFLICTING' })
+reset()
 await assert.rejects(runGithubPrAction(dir, { action: 'merge', number: 7, method: 'squash' }), /Not merging #7: has merge conflicts/)
-assert.ok(!calls().some(c => c.startsWith('pr merge')), 'a refused merge never reaches gh pr merge')
-process.env.GH_FAKE_PR = JSON.stringify(ok); reset()
+assert.ok(!calls().some((c) => c.startsWith('pr merge')), 'a refused merge never reaches gh pr merge')
+process.env.GH_FAKE_PR = JSON.stringify(ok)
+reset()
 await runGithubPrAction(dir, { action: 'merge', number: 7, method: 'squash', deleteBranch: true })
 assert.equal(calls()[1], 'pr merge 7 --squash --delete-branch')
 await assert.rejects(runGithubPrAction(dir, { action: 'edit', number: 7, addReviewers: ['-x'] }), /Invalid reviewer/)
 await assert.rejects(runGithubPrAction(dir, { action: 'edit', number: 7 }), /Nothing to edit/)
 const { execFileSync } = await import('node:child_process')
 const repo = fs.mkdtempSync(path.join(os.tmpdir(), 'gh-smoke-repo-'))
-execFileSync('git', ['init', '-q'], { cwd: repo }); fs.writeFileSync(path.join(repo, 'f'), 'x')
+execFileSync('git', ['init', '-q'], { cwd: repo })
+fs.writeFileSync(path.join(repo, 'f'), 'x')
 reset()
 await assert.rejects(runGithubPrAction(repo, { action: 'checkout', number: 7 }), /uncommitted changes/)
-assert.ok(!calls().some(c => c.startsWith('pr checkout')), 'checkout is refused over a dirty tree')
+assert.ok(!calls().some((c) => c.startsWith('pr checkout')), 'checkout is refused over a dirty tree')
 fs.rmSync(repo, { recursive: true, force: true })
 
 // --- repo overview
 const { fetchGithubRepoOverview } = await import('../lib/github/repo')
 clearGithubCache()
 const overview = await fetchGithubRepoOverview(dir)
-assert.equal(overview.repo, 'octo/repo'); assert.equal(overview.description, 'A repo', 'description scrubbed')
-assert.equal(overview.openIssues, 3); assert.equal(overview.openPullRequests, 2)
-assert.equal(overview.branches[0].sha, 'abcdef1'); assert.equal(overview.commits[0].message, 'Fix it'); assert.equal(overview.commits[0].author, 'ann')
-assert.deepEqual(overview.collaborators, ['ann', 'me']); assert.equal(overview.labels[0].name, 'bug')
+assert.equal(overview.repo, 'octo/repo')
+assert.equal(overview.description, 'A repo', 'description scrubbed')
+assert.equal(overview.openIssues, 3)
+assert.equal(overview.openPullRequests, 2)
+assert.equal(overview.branches[0].sha, 'abcdef1')
+assert.equal(overview.commits[0].message, 'Fix it')
+assert.equal(overview.commits[0].author, 'ann')
+assert.deepEqual(overview.collaborators, ['ann', 'me'])
+assert.equal(overview.labels[0].name, 'bug')
 
 // --- pull requests
 const { fetchGithubPrs, fetchGithubPr, buildPrListArgs, rollupState } = await import('../lib/github/prs')
 assert.ok(buildPrListArgs({ scope: 'mine' }).join(' ').includes('--author @me'))
 assert.ok(buildPrListArgs({ scope: 'review-requested', search: 'parser' }).join(' ').includes('--search review-requested:@me parser'))
-assert.equal(rollupState([]), 'none'); assert.equal(rollupState([{ status: 'COMPLETED', conclusion: 'FAILURE' }, { status: 'IN_PROGRESS' }]), 'failure', 'a failure outranks pending')
+assert.equal(rollupState([]), 'none')
+assert.equal(rollupState([{ status: 'COMPLETED', conclusion: 'FAILURE' }, { status: 'IN_PROGRESS' }]), 'failure', 'a failure outranks pending')
 assert.equal(rollupState([{ status: 'COMPLETED', conclusion: 'SUCCESS' }]), 'success')
 clearGithubCache()
 const prs = await fetchGithubPrs(dir)
-assert.equal(prs[0].checks, 'pending'); assert.equal(prs[0].reviewDecision, 'APPROVED'); assert.deepEqual(prs[0].labels, ['bug'])
-process.env.GH_FAKE_PR = JSON.stringify({ number: 7, title: 'Fix', state: 'OPEN', statusCheckRollup: [{ name: 'unit', status: 'COMPLETED', conclusion: 'FAILURE', detailsUrl: 'x' }], reviews: [{ author: { login: 'rev' }, state: 'APPROVED', body: 'ok', submittedAt: 't' }], reviewRequests: [{ login: 'bob' }], assignees: [], commits: [{ oid: 'abcdef123456', messageHeadline: 'c', authors: [{ login: 'ann' }] }], files: [{ path: 'a.ts', additions: 2, deletions: 1 }], comments: [], body: 'b' })
+assert.equal(prs[0].checks, 'pending')
+assert.equal(prs[0].reviewDecision, 'APPROVED')
+assert.deepEqual(prs[0].labels, ['bug'])
+process.env.GH_FAKE_PR = JSON.stringify({
+  number: 7,
+  title: 'Fix',
+  state: 'OPEN',
+  statusCheckRollup: [{ name: 'unit', status: 'COMPLETED', conclusion: 'FAILURE', detailsUrl: 'x' }],
+  reviews: [{ author: { login: 'rev' }, state: 'APPROVED', body: 'ok', submittedAt: 't' }],
+  reviewRequests: [{ login: 'bob' }],
+  assignees: [],
+  commits: [{ oid: 'abcdef123456', messageHeadline: 'c', authors: [{ login: 'ann' }] }],
+  files: [{ path: 'a.ts', additions: 2, deletions: 1 }],
+  comments: [],
+  body: 'b',
+})
 const pr = await fetchGithubPr(dir, 7)
 assert.equal(pr.inMergeQueue, true)
 {
-  process.env.FAKE_GH_OLD = '1'; clearGithubCache()
+  process.env.FAKE_GH_OLD = '1'
+  clearGithubCache()
   assert.equal((await fetchGithubPr(dir, 7)).threads.length, 1, 'a server without merge queues still gives its review threads')
-  delete process.env.FAKE_GH_OLD; clearGithubCache()
+  delete process.env.FAKE_GH_OLD
+  clearGithubCache()
 }
-assert.equal(pr.checkRuns[0].state, 'failure'); assert.deepEqual(pr.reviewRequests, ['bob']); assert.equal(pr.files[0].path, 'a.ts')
-assert.equal(pr.threads[0].body, 'nit', 'thread text scrubbed'); assert.equal(pr.threads[0].replies, 2); assert.equal(pr.threads[0].resolved, false)
+assert.equal(pr.checkRuns[0].state, 'failure')
+assert.deepEqual(pr.reviewRequests, ['bob'])
+assert.equal(pr.files[0].path, 'a.ts')
+assert.equal(pr.threads[0].body, 'nit', 'thread text scrubbed')
+assert.equal(pr.threads[0].replies, 2)
+assert.equal(pr.threads[0].resolved, false)
 
 // --- PR review, comment, update-branch, threads
 reset()
@@ -195,17 +282,23 @@ await runGithubPrAction(dir, { action: 'review', number: 7, verdict: 'approve' }
 assert.equal(calls()[0], 'pr review 7 --approve')
 await assert.rejects(runGithubPrAction(dir, { action: 'review', number: 7, verdict: 'request-changes' }), /needs a message/)
 await assert.rejects(runGithubPrAction(dir, { action: 'review', number: 7, verdict: 'comment', body: '  ' }), /needs a message/)
-process.env.GH_FAKE_STDIN = '1'; reset()
+process.env.GH_FAKE_STDIN = '1'
+reset()
 await runGithubPrAction(dir, { action: 'review', number: 7, verdict: 'request-changes', body: 'please fix --web' })
-assert.equal(calls()[0], 'pr review 7 --request-changes --body-file -'); assert.equal(fs.readFileSync(path.join(dir, 'stdin.txt'), 'utf8'), 'please fix --web')
+assert.equal(calls()[0], 'pr review 7 --request-changes --body-file -')
+assert.equal(fs.readFileSync(path.join(dir, 'stdin.txt'), 'utf8'), 'please fix --web')
 await runGithubPrAction(dir, { action: 'comment', number: 7, body: 'hello' })
 delete process.env.GH_FAKE_STDIN
 await assert.rejects(runGithubPrAction(dir, { action: 'comment', number: 7, body: ' ' }), /empty/)
-reset(); await runGithubPrAction(dir, { action: 'update-branch', number: 7 }); assert.equal(calls()[0], 'pr update-branch 7')
+reset()
+await runGithubPrAction(dir, { action: 'update-branch', number: 7 })
+assert.equal(calls()[0], 'pr update-branch 7')
 await assert.rejects(runGithubPrAction(dir, { action: 'thread', threadId: 'x; drop', resolved: true }), /Invalid review thread/)
-reset(); await runGithubPrAction(dir, { action: 'thread', threadId: 'PRRT_abc12345', resolved: true })
+reset()
+await runGithubPrAction(dir, { action: 'thread', threadId: 'PRRT_abc12345', resolved: true })
 assert.ok(calls()[0].includes('resolveReviewThread') && calls()[0].includes('id=PRRT_abc12345'))
-reset(); await runGithubPrAction(dir, { action: 'thread', threadId: 'PRRT_abc12345', resolved: false })
+reset()
+await runGithubPrAction(dir, { action: 'thread', threadId: 'PRRT_abc12345', resolved: false })
 assert.ok(calls()[0].includes('unresolveReviewThread'))
 
 // --- releases
@@ -214,9 +307,11 @@ clearGithubCache()
 assert.equal((await fetchGithubReleases(dir))[0].isLatest, true)
 assert.equal((await fetchGithubRelease(dir, 'v1.0.0')).assets[0].downloads, 2)
 await assert.rejects(fetchGithubRelease(dir, '--web'), /Invalid tag/)
-reset(); assert.equal(await createGithubRelease(dir, { tag: 'v2' }), 'https://github.com/octo/repo/releases/tag/v2')
+reset()
+assert.equal(await createGithubRelease(dir, { tag: 'v2' }), 'https://github.com/octo/repo/releases/tag/v2')
 assert.equal(calls()[0], 'release create v2 --generate-notes', 'no notes asks GitHub to generate them')
-process.env.GH_FAKE_STDIN = '1'; reset()
+process.env.GH_FAKE_STDIN = '1'
+reset()
 await createGithubRelease(dir, { tag: 'v3', notes: 'hand written', draft: true, prerelease: true })
 assert.equal(calls()[0], 'release create v3 --draft --prerelease --notes-file -')
 delete process.env.GH_FAKE_STDIN
@@ -227,20 +322,29 @@ const { fetchGithubSecurity } = await import('../lib/github/security')
 clearGithubCache()
 const security = await fetchGithubSecurity(dir)
 assert.deepEqual(security.unavailable, ['code-scanning'], 'a 404 means the feature is off')
-assert.deepEqual(security.alerts.map(a => a.kind), ['secret-scanning', 'dependabot'], 'sorted by severity')
+assert.deepEqual(
+  security.alerts.map((a) => a.kind),
+  ['secret-scanning', 'dependabot'],
+  'sorted by severity',
+)
 assert.ok(!JSON.stringify(security).includes('AKIASUPERSECRET'), 'a secret value never leaves lib/github')
 
 // --- workflows and notifications
 const { fetchGithubWorkflows, dispatchGithubWorkflow } = await import('../lib/github/workflows')
 const { markGithubNotificationRead, markAllGithubNotificationsRead } = await import('../lib/github/inbox')
 assert.equal((await fetchGithubWorkflows(dir))[0].name, 'CI')
-reset(); await dispatchGithubWorkflow(dir, { workflow: 'CI', ref: 'main', inputs: { env: 'prod' } })
+reset()
+await dispatchGithubWorkflow(dir, { workflow: 'CI', ref: 'main', inputs: { env: 'prod' } })
 assert.equal(calls()[0], 'workflow run CI --ref main -f env=prod')
 await assert.rejects(dispatchGithubWorkflow(dir, { workflow: 'CI', inputs: { 'bad name': 'x' } }), /Invalid input name/)
 await assert.rejects(dispatchGithubWorkflow(dir, { workflow: '--x' }), /Invalid workflow/)
-reset(); await markGithubNotificationRead(dir, '123'); assert.equal(calls()[0], 'api -X PATCH notifications/threads/123')
+reset()
+await markGithubNotificationRead(dir, '123')
+assert.equal(calls()[0], 'api -X PATCH notifications/threads/123')
 await assert.rejects(markGithubNotificationRead(dir, '1; rm'), /Invalid notification id/)
-reset(); await markAllGithubNotificationsRead(dir); assert.equal(calls()[0], 'api -X PUT notifications -F read=true')
+reset()
+await markAllGithubNotificationsRead(dir)
+assert.equal(calls()[0], 'api -X PUT notifications -F read=true')
 
 // --- TUI text entry (pure)
 const { applyComposeKey, composeView } = await import('../plugins/github/tui/githubCompose')

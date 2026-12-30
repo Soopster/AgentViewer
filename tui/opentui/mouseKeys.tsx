@@ -17,8 +17,12 @@ export type KeyDispatch = (key: SyntheticKey) => void
 
 let rootDispatch: KeyDispatch | null = null
 /** The root registers its key handler here; anything without a provider dispatches through it. */
-export function registerRootKeyDispatch(dispatch: KeyDispatch | null): void { rootDispatch = dispatch }
-export function dispatchRootKey(key: SyntheticKey): void { rootDispatch?.(key) }
+export function registerRootKeyDispatch(dispatch: KeyDispatch | null): void {
+  rootDispatch = dispatch
+}
+export function dispatchRootKey(key: SyntheticKey): void {
+  rootDispatch?.(key)
+}
 
 const KeyDispatchContext = createContext<KeyDispatch | null>(null)
 export function KeyDispatchProvider({ dispatch, children }: { dispatch: KeyDispatch; children: ReactNode }) {
@@ -32,14 +36,46 @@ export function useKeyDispatch(): KeyDispatch {
 
 const ARROWS: Record<string, string> = { '←': 'left', '→': 'right', '↑': 'up', '↓': 'down' }
 const NAMED: Record<string, [string, string]> = {
-  enter: ['return', '\r'], return: ['return', '\r'], '⏎': ['return', '\r'], '↵': ['return', '\r'], '⌤': ['return', '\r'],
-  esc: ['escape', '\x1b'], escape: ['escape', '\x1b'], '⎋': ['escape', '\x1b'],
-  tab: ['tab', '\t'], '⇥': ['tab', '\t'], space: ['space', ' '], '␣': ['space', ' '],
-  bksp: ['backspace', '\x7f'], backspace: ['backspace', '\x7f'], '⌫': ['backspace', '\x7f'], del: ['delete', ''], delete: ['delete', ''],
-  pgup: ['pageup', ''], pgdn: ['pagedown', ''], dn: ['pagedown', ''], 'page up': ['pageup', ''], 'page down': ['pagedown', ''], pageup: ['pageup', ''], pagedown: ['pagedown', ''], home: ['home', ''], end: ['end', ''],
-  up: ['up', ''], down: ['down', ''], left: ['left', ''], right: ['right', ''],
+  enter: ['return', '\r'],
+  return: ['return', '\r'],
+  '⏎': ['return', '\r'],
+  '↵': ['return', '\r'],
+  '⌤': ['return', '\r'],
+  esc: ['escape', '\x1b'],
+  escape: ['escape', '\x1b'],
+  '⎋': ['escape', '\x1b'],
+  tab: ['tab', '\t'],
+  '⇥': ['tab', '\t'],
+  space: ['space', ' '],
+  '␣': ['space', ' '],
+  bksp: ['backspace', '\x7f'],
+  backspace: ['backspace', '\x7f'],
+  '⌫': ['backspace', '\x7f'],
+  del: ['delete', ''],
+  delete: ['delete', ''],
+  pgup: ['pageup', ''],
+  pgdn: ['pagedown', ''],
+  dn: ['pagedown', ''],
+  'page up': ['pageup', ''],
+  'page down': ['pagedown', ''],
+  pageup: ['pageup', ''],
+  pagedown: ['pagedown', ''],
+  home: ['home', ''],
+  end: ['end', ''],
+  up: ['up', ''],
+  down: ['down', ''],
+  left: ['left', ''],
+  right: ['right', ''],
 }
-const key = (name: string, sequence: string, extra: Partial<SyntheticKey> = {}): SyntheticKey => ({ name, sequence, ctrl: false, shift: false, meta: false, option: false, ...extra })
+const key = (name: string, sequence: string, extra: Partial<SyntheticKey> = {}): SyntheticKey => ({
+  name,
+  sequence,
+  ctrl: false,
+  shift: false,
+  meta: false,
+  option: false,
+  ...extra,
+})
 
 /** The keystroke a hint's key label names, or null when it names none (a range like `1-7`, a word). */
 export function keyFromLabel(label: string): SyntheticKey | null {
@@ -59,7 +95,8 @@ export function keyFromLabel(label: string): SyntheticKey | null {
     if (/^[a-z]$/i.test(shifted)) return key(shifted.toLowerCase(), shifted.toUpperCase(), { shift: true })
     return null
   }
-  const ctrl = raw.startsWith('⌃') || (raw.startsWith('^') && raw.length === 2) ? raw.slice(1) : /^(ctrl|c)[+-]/i.test(raw) ? raw.replace(/^(ctrl|c)[+-]/i, '') : null
+  const ctrl =
+    raw.startsWith('⌃') || (raw.startsWith('^') && raw.length === 2) ? raw.slice(1) : /^(ctrl|c)[+-]/i.test(raw) ? raw.replace(/^(ctrl|c)[+-]/i, '') : null
   if (ctrl !== null && /^[a-z]$/i.test(ctrl)) {
     const letter = ctrl.toLowerCase()
     return key(letter, String.fromCharCode(letter.charCodeAt(0) - 96), { ctrl: true })
@@ -84,7 +121,10 @@ export type HintPiece = { text: string; key: SyntheticKey | null }
  * text's leading space.
  */
 export function parseKeyHints(hint: string): HintPiece[][] {
-  const segments = hint.split(/ · |\s{2,}/).map(segment => segment.trim()).filter(Boolean)
+  const segments = hint
+    .split(/ · |\s{2,}/)
+    .map((segment) => segment.trim())
+    .filter(Boolean)
   return segments.flatMap((segment): HintPiece[][] => {
     // "Delete it? y yes": the question is text, what follows it is a hint.
     const question = /^(.*[?:]) (\S+(?: .*)?)$/.exec(segment)
@@ -100,10 +140,9 @@ function parseSegment(segment: string): HintPiece[] {
     const space = segment.indexOf(' ')
     const head = space < 0 ? segment : segment.slice(0, space)
     const rest = space < 0 ? '' : segment.slice(space + 1)
-    const alternatives = /^[↑↓←→]{2}$/.test(head) ? [...head]
-      : head.length > 1 && head.includes('/') && !head.startsWith('/') ? head.split('/') : [head]
+    const alternatives = /^[↑↓←→]{2}$/.test(head) ? [...head] : head.length > 1 && head.includes('/') && !head.startsWith('/') ? head.split('/') : [head]
     const keys = alternatives.map(keyFromLabel)
-    if (alternatives.length > 1 && keys.some(entry => entry === null)) {
+    if (alternatives.length > 1 && keys.some((entry) => entry === null)) {
       // `1-7/tab`, `t/e/s`: send what can be sent, draw the rest as text.
       const pieces: HintPiece[] = []
       alternatives.forEach((alt, index) => pieces.push({ text: alt + (index < alternatives.length - 1 ? '/' : rest ? ' ' : ''), key: keys[index] }))
@@ -112,13 +151,21 @@ function parseSegment(segment: string): HintPiece[] {
     }
     if (alternatives.length > 1) {
       const joiner = head.includes('/') ? '/' : ''
-      const pieces: HintPiece[] = alternatives.map((alt, index) => ({ text: alt + (index < alternatives.length - 1 ? joiner : rest ? ' ' : ''), key: keys[index] }))
+      const pieces: HintPiece[] = alternatives.map((alt, index) => ({
+        text: alt + (index < alternatives.length - 1 ? joiner : rest ? ' ' : ''),
+        key: keys[index],
+      }))
       if (rest) pieces.push({ text: rest, key: keys[0] })
       return pieces
     }
     const only = keys[0]
     if (!only) return [{ text: segment, key: null }]
-    return rest ? [{ text: `${head} `, key: only }, { text: rest, key: only }] : [{ text: head, key: only }]
+    return rest
+      ? [
+          { text: `${head} `, key: only },
+          { text: rest, key: only },
+        ]
+      : [{ text: head, key: only }]
   }
 }
 
@@ -126,15 +173,37 @@ const cells = (text: string) => [...text].length
 
 /** Drop whole segments from the middle until the line fits; the last is how to leave. */
 export function fitHintSegments(segments: HintPiece[][], width: number, separator = ' · '): HintPiece[][] {
-  const widthOf = (list: HintPiece[][]) => list.reduce((sum, segment, index) => sum + segment.reduce((s, piece) => s + cells(piece.text), 0) + (index ? cells(separator) : 0), 0)
+  const widthOf = (list: HintPiece[][]) =>
+    list.reduce((sum, segment, index) => sum + segment.reduce((s, piece) => s + cells(piece.text), 0) + (index ? cells(separator) : 0), 0)
   const kept = [...segments]
   while (kept.length > 2 && widthOf(kept) > width) kept.splice(kept.length - 2, 1)
   return kept
 }
 
-function HintPieceText({ piece, isKey = /\S $/.test(piece.text) || !piece.text.includes(' '), fg, keyFg, hoverFg, hoverBg, dispatch }: { piece: HintPiece; isKey?: boolean; fg: string; keyFg: string; hoverFg: string; hoverBg: string; dispatch: KeyDispatch }) {
+function HintPieceText({
+  piece,
+  isKey = /\S $/.test(piece.text) || !piece.text.includes(' '),
+  fg,
+  keyFg,
+  hoverFg,
+  hoverBg,
+  dispatch,
+}: {
+  piece: HintPiece
+  isKey?: boolean
+  fg: string
+  keyFg: string
+  hoverFg: string
+  hoverBg: string
+  dispatch: KeyDispatch
+}) {
   const [hovered, setHovered] = useState(false)
-  if (!piece.key) return <text fg={fg} wrapMode="none" selectable={false} flexShrink={0}>{piece.text}</text>
+  if (!piece.key)
+    return (
+      <text fg={fg} wrapMode="none" selectable={false} flexShrink={0}>
+        {piece.text}
+      </text>
+    )
   return (
     <text
       fg={hovered ? hoverFg : isKey ? keyFg : fg}
@@ -159,7 +228,16 @@ function HintPieceText({ piece, isKey = /\S $/.test(piece.text) || !piece.text.i
  * A hint line whose keys are buttons. Drop-in for `<text fg={dim}>{hint}</text>`.
  * `width` truncates by dropping middle segments rather than cutting the escape hatch.
  */
-export const KeyHints = memo(function KeyHints({ hint, theme, width, fg, keyFg, onKey, separator = ' · ', wrap = false }: {
+export const KeyHints = memo(function KeyHints({
+  hint,
+  theme,
+  width,
+  fg,
+  keyFg,
+  onKey,
+  separator = ' · ',
+  wrap = false,
+}: {
   hint: string
   theme: TuiThemePalette
   width?: number
@@ -184,20 +262,47 @@ export const KeyHints = memo(function KeyHints({ hint, theme, width, fg, keyFg, 
         const text = last ? `${piece.text}${separator}` : piece.text
         // What follows the key is its label, which only the text before the separator can say.
         const isKey = pieceIndex === 0 || !segment[pieceIndex - 1]!.text.endsWith(' ') || segment[pieceIndex - 1]!.key === null
-        return <HintPieceText key={pieceIndex} isKey={isKey} piece={{ ...piece, text }} fg={base} keyFg={accent} hoverFg={theme.text} hoverBg={theme.surface3} dispatch={dispatch} />
+        return (
+          <HintPieceText
+            key={pieceIndex}
+            isKey={isKey}
+            piece={{ ...piece, text }}
+            fg={base}
+            keyFg={accent}
+            hoverFg={theme.text}
+            hoverBg={theme.surface3}
+            dispatch={dispatch}
+          />
+        )
       })}
     </box>
   ))
-  return wrap
-    ? <box flexDirection="row" flexWrap="wrap" flexShrink={0} {...(width ? { width } : {})}>{children}</box>
-    : <box flexDirection="row" height={1} flexShrink={0} overflow="hidden" {...(width ? { width } : {})}>{children}</box>
+  return wrap ? (
+    <box flexDirection="row" flexWrap="wrap" flexShrink={0} {...(width ? { width } : {})}>
+      {children}
+    </box>
+  ) : (
+    <box flexDirection="row" height={1} flexShrink={0} overflow="hidden" {...(width ? { width } : {})}>
+      {children}
+    </box>
+  )
 })
 
 /**
  * A numbered tab strip ("1 Overview  2 Inbox"), each tab a button. `onSelect`
  * gets the tab's index; without one a click sends the tab's digit.
  */
-export const ClickableTabs = memo(function ClickableTabs({ tabs, active, theme, onSelect, numbered = true, activeFg, inactiveFg, gap = 2, width }: {
+export const ClickableTabs = memo(function ClickableTabs({
+  tabs,
+  active,
+  theme,
+  onSelect,
+  numbered = true,
+  activeFg,
+  inactiveFg,
+  gap = 2,
+  width,
+}: {
   tabs: ReadonlyArray<string | { id?: string; label: string }>
   active: number
   theme: TuiThemePalette
@@ -213,13 +318,19 @@ export const ClickableTabs = memo(function ClickableTabs({ tabs, active, theme, 
     <box flexDirection="row" height={1} flexShrink={0} overflow="hidden" {...(width ? { width } : {})}>
       {tabs.map((tab, index) => {
         const label = typeof tab === 'string' ? tab : tab.label
-        return <TabText key={typeof tab === 'string' ? `${index}` : tab.id ?? `${index}`}
-          text={`${numbered && index < 9 ? `${index + 1} ` : ''}${label}${' '.repeat(gap)}`}
-          selected={index === active}
-          fg={index === active ? activeFg ?? theme.cyan : inactiveFg ?? theme.muted}
-          theme={theme}
-          onPress={() => { if (onSelect) onSelect(index); else if (index < 9) dispatch(keyFromLabel(String(index + 1))!) }}
-        />
+        return (
+          <TabText
+            key={typeof tab === 'string' ? `${index}` : (tab.id ?? `${index}`)}
+            text={`${numbered && index < 9 ? `${index + 1} ` : ''}${label}${' '.repeat(gap)}`}
+            selected={index === active}
+            fg={index === active ? (activeFg ?? theme.cyan) : (inactiveFg ?? theme.muted)}
+            theme={theme}
+            onPress={() => {
+              if (onSelect) onSelect(index)
+              else if (index < 9) dispatch(keyFromLabel(String(index + 1))!)
+            }}
+          />
+        )
       })}
     </box>
   )
@@ -228,10 +339,21 @@ export const ClickableTabs = memo(function ClickableTabs({ tabs, active, theme, 
 function TabText({ text, selected, fg, theme, onPress }: { text: string; selected: boolean; fg: string; theme: TuiThemePalette; onPress: () => void }) {
   const [hovered, setHovered] = useState(false)
   return (
-    <text fg={hovered && !selected ? theme.text : fg} bg={hovered ? theme.surface3 : undefined} wrapMode="none" selectable={false} flexShrink={0}
+    <text
+      fg={hovered && !selected ? theme.text : fg}
+      bg={hovered ? theme.surface3 : undefined}
+      wrapMode="none"
+      selectable={false}
+      flexShrink={0}
       attributes={selected ? 1 : 0}
-      onMouseOver={() => setHovered(true)} onMouseOut={() => setHovered(false)}
-      onMouseDown={(event: { button: number; stopPropagation?: () => void }) => { if (event.button !== 0) return; event.stopPropagation?.(); onPress() }}>
+      onMouseOver={() => setHovered(true)}
+      onMouseOut={() => setHovered(false)}
+      onMouseDown={(event: { button: number; stopPropagation?: () => void }) => {
+        if (event.button !== 0) return
+        event.stopPropagation?.()
+        onPress()
+      }}
+    >
       {text}
     </text>
   )
@@ -271,7 +393,13 @@ export function wheelKeys(dispatch: KeyDispatch, step?: (direction: -1 | 1) => v
  * and makes `y` and `n` clickable. A prompt whose last word is not a set of
  * keys is drawn as plain text, with Esc to cancel.
  */
-export const KeyPrompt = memo(function KeyPrompt({ prompt, theme, width, fg, onKey }: {
+export const KeyPrompt = memo(function KeyPrompt({
+  prompt,
+  theme,
+  width,
+  fg,
+  onKey,
+}: {
   prompt: string
   theme: TuiThemePalette
   width?: number
@@ -292,8 +420,12 @@ export const KeyPrompt = memo(function KeyPrompt({ prompt, theme, width, fg, onK
   pieces.push({ text: 'esc', key: keyFromLabel('esc') })
   return (
     <box flexDirection="row" height={1} flexShrink={0} overflow="hidden" {...(width ? { width } : {})}>
-      <text fg={color} wrapMode="none" selectable={false} flexShrink={1}>{question}</text>
-      {pieces.map((piece, index) => <HintPieceText key={index} piece={piece} fg={color} keyFg={theme.cyan} hoverFg={theme.text} hoverBg={theme.surface3} dispatch={dispatch} />)}
+      <text fg={color} wrapMode="none" selectable={false} flexShrink={1}>
+        {question}
+      </text>
+      {pieces.map((piece, index) => (
+        <HintPieceText key={index} piece={piece} fg={color} keyFg={theme.cyan} hoverFg={theme.text} hoverBg={theme.surface3} dispatch={dispatch} />
+      ))}
     </box>
   )
 })
@@ -304,9 +436,16 @@ export const KeyPrompt = memo(function KeyPrompt({ prompt, theme, width, fg, onK
  * against the state the last one produced — the menus read their index from
  * the render, not from a ref.
  */
-export function pickByArrows(current: number, target: number, commit: string | null, dispatch: KeyDispatch = dispatchRootKey, frameMs = 16, axis: 'vertical' | 'horizontal' = 'vertical'): void {
+export function pickByArrows(
+  current: number,
+  target: number,
+  commit: string | null,
+  dispatch: KeyDispatch = dispatchRootKey,
+  frameMs = 16,
+  axis: 'vertical' | 'horizontal' = 'vertical',
+): void {
   const steps: SyntheticKey[] = []
-  const arrow = keyFromLabel(axis === 'horizontal' ? (target > current ? 'right' : 'left') : (target > current ? 'down' : 'up'))!
+  const arrow = keyFromLabel(axis === 'horizontal' ? (target > current ? 'right' : 'left') : target > current ? 'down' : 'up')!
   for (let i = 0; i < Math.abs(target - current); i += 1) steps.push(arrow)
   if (commit) steps.push(keyFromLabel(commit)!)
   const run = (index: number) => {
@@ -328,7 +467,14 @@ export function menuRowMouse(current: number, target: number, commit: string | n
   }
 }
 
-type SelectLike = { y: number; getSelectedIndex(): number; setSelectedIndex(index: number): void; selectCurrent(): void; moveUp(steps?: number): void; moveDown(steps?: number): void }
+type SelectLike = {
+  y: number
+  getSelectedIndex(): number
+  setSelectedIndex(index: number): void
+  selectCurrent(): void
+  moveUp(steps?: number): void
+  moveDown(steps?: number): void
+}
 /**
  * Mouse for OpenTUI's <select>, which has none: a click highlights the row
  * under the pointer (firing onChange), a click on the highlighted row selects
@@ -348,7 +494,8 @@ export function selectMouse(options: { activateOnFirstClick?: boolean } = {}) {
     },
     onMouseScroll(this: SelectLike, event: { scroll?: { direction?: string }; stopPropagation?: () => void }) {
       event.stopPropagation?.()
-      if (event.scroll?.direction === 'up') this.moveUp(); else this.moveDown()
+      if (event.scroll?.direction === 'up') this.moveUp()
+      else this.moveDown()
     },
   }
 }
@@ -381,7 +528,13 @@ export function fieldMouse(focus: () => void, keys: ReadonlyArray<string> = [], 
 }
 
 /** One labelled button that presses a key ("Save (^S)" → ⌃S), routed like a hint's key. */
-export const KeyButton = memo(function KeyButton({ text, keyLabel, fg, theme, onKey }: {
+export const KeyButton = memo(function KeyButton({
+  text,
+  keyLabel,
+  fg,
+  theme,
+  onKey,
+}: {
   text: string
   keyLabel: string
   fg: string

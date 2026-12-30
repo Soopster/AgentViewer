@@ -10,18 +10,31 @@ function PromptLibrarySurface({ services, theme, accent, width, height, placemen
   const showNotice = services.notices?.show
   const onInsert = useCallback((text: string) => insertPrompt?.(text), [insertPrompt])
   const onNotice = useCallback((tone: 'info' | 'error', text: string) => showNotice?.(tone, text), [showNotice])
-  return <PromptLibraryPopover
-    theme={theme} accentColor={accent} width={width} height={height}
-    activeProvider={services.session?.session?.provider}
-    loadPrompts={readTuiPrompts} loadPrompt={readTuiPrompt} savePrompt={saveTuiPrompt} deletePrompt={deleteTuiPrompt}
-    onInsert={onInsert}
-    onNotice={onNotice}
-    onClose={close} onDetach={detach} docked={placement !== 'overlay'} focused={focused}
-    onKeyHandlerReady={handler => registerKeys(key => handler({ ...key, meta: Boolean(key.meta) }))} useState={useState}
-  />
+  return (
+    <PromptLibraryPopover
+      theme={theme}
+      accentColor={accent}
+      width={width}
+      height={height}
+      activeProvider={services.session?.session?.provider}
+      loadPrompts={readTuiPrompts}
+      loadPrompt={readTuiPrompt}
+      savePrompt={saveTuiPrompt}
+      deletePrompt={deleteTuiPrompt}
+      onInsert={onInsert}
+      onNotice={onNotice}
+      onClose={close}
+      onDetach={detach}
+      docked={placement !== 'overlay'}
+      focused={focused}
+      onKeyHandlerReady={(handler) => registerKeys((key) => handler({ ...key, meta: Boolean(key.meta) }))}
+      useState={useState}
+    />
+  )
 }
 
 export const module: PluginViewModule<TuiPluginView> = {
-  apiVersion: PLUGIN_API_VERSION, pluginId: 'prompt-library',
+  apiVersion: PLUGIN_API_VERSION,
+  pluginId: 'prompt-library',
   views: { 'prompt-library': PromptLibrarySurface },
 }

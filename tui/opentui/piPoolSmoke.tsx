@@ -33,12 +33,16 @@ assert.deepEqual(
 )
 
 assert.deepEqual(
-  selectPiPoolEvictions([
-    { sessionId: 'streaming-a', lastUsed: 1, isStreaming: true },
-    { sessionId: 'streaming-b', lastUsed: 2, isStreaming: true },
-    { sessionId: 'streaming-c', lastUsed: 3, isStreaming: true },
-    { sessionId: 'just-created', lastUsed: 4, isStreaming: false },
-  ], 3, 'just-created'),
+  selectPiPoolEvictions(
+    [
+      { sessionId: 'streaming-a', lastUsed: 1, isStreaming: true },
+      { sessionId: 'streaming-b', lastUsed: 2, isStreaming: true },
+      { sessionId: 'streaming-c', lastUsed: 3, isStreaming: true },
+      { sessionId: 'just-created', lastUsed: 4, isStreaming: false },
+    ],
+    3,
+    'just-created',
+  ),
   [],
 )
 

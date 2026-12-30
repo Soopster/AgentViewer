@@ -25,22 +25,30 @@ export class ClaudeNativeSpare<T extends NativeSpareHandle> {
       this.discard()
     }, this.ttlMs)
     slot.timer.unref?.()
-    slot.ready = this.startTail.then(async () => {
-      if (this.slot !== slot) return
-      const value = await start(slot.controller)
-      if (this.slot !== slot) { value.close(); return }
-      slot.value = value
-      this.counters.prepared++
-      this.counters.initializationMs = performance.now() - started
-      void value.exited.then(() => {
-        if (this.slot === slot) this.discard()
-      }, () => {
+    slot.ready = this.startTail
+      .then(async () => {
+        if (this.slot !== slot) return
+        const value = await start(slot.controller)
+        if (this.slot !== slot) {
+          value.close()
+          return
+        }
+        slot.value = value
+        this.counters.prepared++
+        this.counters.initializationMs = performance.now() - started
+        void value.exited.then(
+          () => {
+            if (this.slot === slot) this.discard()
+          },
+          () => {
+            if (this.slot === slot) this.discard()
+          },
+        )
+      })
+      .catch(() => {
+        this.counters.failures++
         if (this.slot === slot) this.discard()
       })
-    }).catch(() => {
-      this.counters.failures++
-      if (this.slot === slot) this.discard()
-    })
     this.startTail = slot.ready
     return slot.ready
   }
@@ -62,7 +70,11 @@ export class ClaudeNativeSpare<T extends NativeSpareHandle> {
   discard(): void {
     const slot = this.slot
     this.slot = null
-    if (slot) { clearTimeout(slot.timer); slot.controller.abort(); slot.value?.close() }
+    if (slot) {
+      clearTimeout(slot.timer)
+      slot.controller.abort()
+      slot.value?.close()
+    }
   }
 
   noteClaim(ms: number, failed: boolean): void {
@@ -71,6 +83,6 @@ export class ClaudeNativeSpare<T extends NativeSpareHandle> {
   }
 
   diagnostics() {
-    return { ...this.counters, state: this.slot ? this.slot.value ? 'ready' : 'initializing' : 'empty' }
+    return { ...this.counters, state: this.slot ? (this.slot.value ? 'ready' : 'initializing') : 'empty' }
   }
 }

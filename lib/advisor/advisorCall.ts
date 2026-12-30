@@ -39,7 +39,10 @@ export const CLI_ADVISOR_PROVIDERS = ['pi', 'copilot'] as const
 async function callThroughCli(ref: AdvisorModelRef, prompt: string, signal: AbortSignal): Promise<AdvisorAnswer> {
   const { runPiOneShot, runCopilotOneShot, CliUnavailableError } = await import('./cliOneShot')
   try {
-    const text = ref.provider === 'pi' ? await runPiOneShot({ prompt, model: ref.model, effort: ref.effort, signal }) : await runCopilotOneShot({ prompt, model: ref.model, signal })
+    const text =
+      ref.provider === 'pi'
+        ? await runPiOneShot({ prompt, model: ref.model, effort: ref.effort, signal })
+        : await runCopilotOneShot({ prompt, model: ref.model, signal })
     return { text, provider: ref.provider, model: ref.model || `${ref.provider} default` }
   } catch (error) {
     if (error instanceof CliUnavailableError) throw new AdvisorUnavailableError(error.message)
@@ -60,7 +63,11 @@ export const callAdvisorModel: AdvisorCaller = async (ref, prompt, signal) => {
     return { text: parsed ? adviceFrom(parsed) : result.text.trim() || adviceFrom(null), provider: ref.provider, model }
   }
   try {
-    return { text: adviceFrom(await runCodexOneShot({ prompt, model, signal, schema: ADVISOR_SCHEMA, scratchPrefix: 'brumby-advisor-' })), provider: ref.provider, model: model || 'codex default' }
+    return {
+      text: adviceFrom(await runCodexOneShot({ prompt, model, signal, schema: ADVISOR_SCHEMA, scratchPrefix: 'brumby-advisor-' })),
+      provider: ref.provider,
+      model: model || 'codex default',
+    }
   } catch (error) {
     if (error instanceof ReviewerUnavailableError) throw new AdvisorUnavailableError(error.message)
     throw error

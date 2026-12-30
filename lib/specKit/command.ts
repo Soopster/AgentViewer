@@ -19,7 +19,7 @@ export function parseSpecCommand(message: string): SpecCommand | null {
   const rest = (match[1] ?? '').trim()
   if (!rest) return { error: SPEC_USAGE }
   // `/speckit plan` alone means the stage; with more words and no slash it describes a feature.
-  const bare = SPEC_STAGES.find(stage => stage === rest)
+  const bare = SPEC_STAGES.find((stage) => stage === rest)
   if (bare) return { kind: 'stage', stage: bare, args: '' }
   const named = rest.match(/^\/([a-z-]+)(?:\s+([\s\S]*))?$/)
   if (!named) return { kind: 'stage', stage: 'specify', args: rest }
@@ -34,12 +34,22 @@ export function parseSpecCommand(message: string): SpecCommand | null {
     return { kind: 'run', args, gates: flags.has('no-gates') ? [] : ['specify', 'plan', 'tasks'], clarify: flags.has('clarify'), analyze: flags.has('analyze') }
   }
   if (verb === 'next' || verb === 'continue' || verb === 'revise') return { kind: verb, args }
-  const stage = SPEC_STAGES.find(item => item === verb)
+  const stage = SPEC_STAGES.find((item) => item === verb)
   return stage ? { kind: 'stage', stage, args } : { error: `Spec Kit has no stage "${verb.slice(0, 60)}". ${SPEC_USAGE}` }
 }
 
 /** The user's words stay first, so a session is titled after what they asked. */
-export function specKitMessage(params: { head: string; stage: SpecStage; args: string; library: string; adapter: string; script: Record<string, unknown>; feature: string | null; pipeline: string | null; note?: string }): string {
+export function specKitMessage(params: {
+  head: string
+  stage: SpecStage
+  args: string
+  library: string
+  adapter: string
+  script: Record<string, unknown>
+  feature: string | null
+  pipeline: string | null
+  note?: string
+}): string {
   return `${params.head}
 
 <${SPEC_CONTEXT_TAG} stage="${params.stage}" feature="${(params.feature ?? '').replace(/["<>]/g, '')}"${params.pipeline ? ` pipeline="${params.pipeline}"` : ''}>

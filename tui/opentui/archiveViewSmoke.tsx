@@ -14,44 +14,126 @@ import { module as analytics } from '../../plugins/analytics/tui'
 const now = Date.now()
 const day = new Date(now).toLocaleDateString('sv-SE')
 const record: ArchiveRecord = {
-  key: 'claude:s1', provider: 'claude', sessionId: 's1', title: 'Fix the build', cwd: '/repo', modified: now,
-  startedAt: now - 60_000, endedAt: now, prompts: 1, replies: 1, subagentRuns: [], intervals: [[now - 60_000, now]],
+  key: 'claude:s1',
+  provider: 'claude',
+  sessionId: 's1',
+  title: 'Fix the build',
+  cwd: '/repo',
+  modified: now,
+  startedAt: now - 60_000,
+  endedAt: now,
+  prompts: 1,
+  replies: 1,
+  subagentRuns: [],
+  intervals: [[now - 60_000, now]],
   usage: [{ day, model: 'claude-sonnet', input: 100, output: 50, cacheRead: 0, cacheWrite: 0, cost: null }],
-  tools: {}, skills: {}, turns: [], days: [{ day, user: 1, assistant: 1, other: 0, output: 50, chars: 0, hours: Array(24).fill(0), tools: {}, skills: {} }],
-  sequences: [], vitals: { toolMs: 0, slowest: null, subagents: 0 },
-  health: { score: 55, grade: 'D', basis: ['outcome', 'tool_health'], outcome: 'completed', archetype: 'quick', penalties: { tool_retries: 10 }, compactions: 0, midTaskCompactions: 0 },
-  friction: [], secrets: [], edits: [{ path: 'src/a.ts', at: now - 1000, tool: 'Edit', uuid: 'm1' }],
+  tools: {},
+  skills: {},
+  turns: [],
+  days: [{ day, user: 1, assistant: 1, other: 0, output: 50, chars: 0, hours: Array(24).fill(0), tools: {}, skills: {} }],
+  sequences: [],
+  vitals: { toolMs: 0, slowest: null, subagents: 0 },
+  health: {
+    score: 55,
+    grade: 'D',
+    basis: ['outcome', 'tool_health'],
+    outcome: 'completed',
+    archetype: 'quick',
+    penalties: { tool_retries: 10 },
+    compactions: 0,
+    midTaskCompactions: 0,
+  },
+  friction: [],
+  secrets: [],
+  edits: [{ path: 'src/a.ts', at: now - 1000, tool: 'Edit', uuid: 'm1' }],
 }
 const dashboardRecords = Array.from({ length: 20 }, (_, index) => ({
-  ...record, key: `claude:s${index}`, sessionId: `s${index}`, cwd: `/project-${String(index).padStart(2, '0')}`,
+  ...record,
+  key: `claude:s${index}`,
+  sessionId: `s${index}`,
+  cwd: `/project-${String(index).padStart(2, '0')}`,
 }))
 const requests: ArchiveRequest[] = []
 const opened: unknown[] = []
 let handle: ((key: never) => boolean) | null = null
 let closed = 0
 
-function Harness({ report = 'edits', placement = 'overlay', width = 110, height = 30 }: {
-  report?: ArchiveReportId; placement?: 'overlay' | 'window'; width?: number; height?: number
+function Harness({
+  report = 'edits',
+  placement = 'overlay',
+  width = 110,
+  height = 30,
+}: {
+  report?: ArchiveReportId
+  placement?: 'overlay' | 'window'
+  width?: number
+  height?: number
 }) {
   const [state, setState] = useState<Record<string, unknown>>({})
   const props = {
-    pluginId: 'analytics', surfaceId: 'analytics-reports', placement, theme: getThemePalette('dark'), accent: '#ffffff',
-    width, height, focused: true, close: () => { closed++ }, registerKeys: (next: typeof handle) => { handle = next },
-    useState: (name: string, initial: unknown) => [name in state ? state[name] : initial, (next: unknown) => setState((previous) => ({ ...previous, [name]: typeof next === 'function' ? (next as (value: unknown) => unknown)(name in previous ? previous[name] : initial) : next }))],
+    pluginId: 'analytics',
+    surfaceId: 'analytics-reports',
+    placement,
+    theme: getThemePalette('dark'),
+    accent: '#ffffff',
+    width,
+    height,
+    focused: true,
+    close: () => {
+      closed++
+    },
+    registerKeys: (next: typeof handle) => {
+      handle = next
+    },
+    useState: (name: string, initial: unknown) => [
+      name in state ? state[name] : initial,
+      (next: unknown) =>
+        setState((previous) => ({
+          ...previous,
+          [name]: typeof next === 'function' ? (next as (value: unknown) => unknown)(name in previous ? previous[name] : initial) : next,
+        })),
+    ],
     services: {
-      archive: { read: async (request: ArchiveRequest) => { requests.push(request); return buildReport(report === 'dashboard' ? dashboardRecords : [record], request, { running: false, done: 0, total: 0, finishedAt: now, errors: 0 }, now) }, rescan: async () => {} },
+      archive: {
+        read: async (request: ArchiveRequest) => {
+          requests.push(request)
+          return buildReport(
+            report === 'dashboard' ? dashboardRecords : [record],
+            request,
+            { running: false, done: 0, total: 0, finishedAt: now, errors: 0 },
+            now,
+          )
+        },
+        rescan: async () => {},
+      },
       'session-navigation': { open: (...args: unknown[]) => opened.push(args) },
     },
   } as unknown as TuiPluginViewProps
   const Reports = analytics.views['analytics-reports']!
-  return <KeyDispatchProvider dispatch={key => { handle?.(key as never) }}>
-    {report === 'dashboard' ? <Reports {...props} /> : <ArchiveReportView {...props} report={report} />}
-  </KeyDispatchProvider>
+  return (
+    <KeyDispatchProvider
+      dispatch={(key) => {
+        handle?.(key as never)
+      }}
+    >
+      {report === 'dashboard' ? <Reports {...props} /> : <ArchiveReportView {...props} report={report} />}
+    </KeyDispatchProvider>
+  )
 }
 
 const setup = await testRender(<Harness />, { width: 110, height: 30 })
-const settle = async () => { await act(async () => { await new Promise((resolve) => setTimeout(resolve, 40)) }); await setup.renderOnce() }
-const press = async (name: string, sequence = name) => { await act(async () => { handle?.({ name, sequence, shift: false } as never) }); await settle() }
+const settle = async () => {
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 40))
+  })
+  await setup.renderOnce()
+}
+const press = async (name: string, sequence = name) => {
+  await act(async () => {
+    handle?.({ name, sequence, shift: false } as never)
+  })
+  await settle()
+}
 
 await settle()
 let frame = setup.captureCharFrame()
@@ -79,19 +161,28 @@ assert.equal(requests.at(-1)?.options?.path, 'src', 'typed text filters recent e
 await press('/')
 await press('escape', '\x1b')
 assert.equal(requests.at(-1)?.options?.path, '')
-await act(async () => { setup.renderer.destroy() })
+await act(async () => {
+  setup.renderer.destroy()
+})
 
-for (const [placement, width, height] of [['overlay', 156, 40], ['window', 72, 20]] as const) {
+for (const [placement, width, height] of [
+  ['overlay', 156, 40],
+  ['window', 72, 20],
+] as const) {
   const previouslyClosed = closed
   const dashboard = await testRender(<Harness report="dashboard" placement={placement} width={width} height={height} />, { width, height })
   const find = (id: string) => dashboard.renderer.root.findDescendantById(id)
   const click = async (id: string, offset = 0) => {
     const target = find(id)
     assert.ok(target, id)
-    await act(async () => { await dashboard.mockMouse.click(target.x + offset, target.y) })
+    await act(async () => {
+      await dashboard.mockMouse.click(target.x + offset, target.y)
+    })
   }
   const key = async (name: string, sequence = '', shift = false) => {
-    await act(async () => { handle?.({ name, sequence, shift } as never) })
+    await act(async () => {
+      handle?.({ name, sequence, shift } as never)
+    })
   }
   const rendered = () => dashboard.captureCharFrame()
   await dashboard.flush()
@@ -109,12 +200,18 @@ for (const [placement, width, height] of [['overlay', 156, 40], ['window', 72, 2
   assert.match(atEnd, /Dashboard/, 'the header stays visible while scrolling')
   await key('home')
   bar = find('archive-scrollbar')!
-  await act(async () => { await dashboard.mockMouse.drag(bar.x, bar.y, bar.x, bar.y + bar.height - 1) })
+  await act(async () => {
+    await dashboard.mockMouse.drag(bar.x, bar.y, bar.x, bar.y + bar.height - 1)
+  })
   assert.equal(rendered(), atEnd, 'dragging the thumb reaches the same bottom as End')
-  await act(async () => { await dashboard.mockMouse.click(bar.x, bar.y) })
+  await act(async () => {
+    await dashboard.mockMouse.click(bar.x, bar.y)
+  })
   assert.ok(find('archive-line:0'), 'clicking the track jumps to the top')
   const first = find('archive-line:0')!
-  await act(async () => { await dashboard.mockMouse.scroll(first.x + 1, first.y, 'down') })
+  await act(async () => {
+    await dashboard.mockMouse.scroll(first.x + 1, first.y, 'down')
+  })
   assert.ok(find('archive-line:3') && !find('archive-line:0'), 'the wheel scrolls from the pointer without selecting a row')
   await key('home')
   await key('tab')
@@ -133,7 +230,9 @@ for (const [placement, width, height] of [['overlay', 156, 40], ['window', 72, 2
   await click('archive-control:project')
   const pickerBar = find('archive-picker-scrollbar')
   assert.ok(pickerBar, 'long filter menus also get a scrollbar')
-  await act(async () => { await dashboard.mockMouse.click(pickerBar.x, pickerBar.y + pickerBar.height - 1) })
+  await act(async () => {
+    await dashboard.mockMouse.click(pickerBar.x, pickerBar.y + pickerBar.height - 1)
+  })
   assert.ok(find('archive-option:/project-19'))
   await key('escape')
   await key('home')
@@ -162,7 +261,9 @@ for (const [placement, width, height] of [['overlay', 156, 40], ['window', 72, 2
   assert.equal(requests.at(-1)?.report, 'usage')
   await key('s', 'S', true)
   assert.equal(requests.at(-1)?.report, 'dashboard', 'keyboard can return to the original report')
-  await act(async () => { dashboard.renderer.destroy() })
+  await act(async () => {
+    dashboard.renderer.destroy()
+  })
 }
 
 console.log('Archive view smoke: PASS')

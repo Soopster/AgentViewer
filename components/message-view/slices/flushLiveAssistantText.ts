@@ -8,8 +8,11 @@ import { LIVE_TEXT_FLUSH_MS } from '../liveContent'
 /** The next frame at least LIVE_TEXT_FLUSH_MS after the last flush. The ref always holds the frame to cancel. */
 let lastFlush = 0
 function requestLiveFlush(flush: () => void, frame: MutableRefObject<number | null>): number {
-  return window.requestAnimationFrame(now => {
-    if (now - lastFlush < LIVE_TEXT_FLUSH_MS) { frame.current = requestLiveFlush(flush, frame); return }
+  return window.requestAnimationFrame((now) => {
+    if (now - lastFlush < LIVE_TEXT_FLUSH_MS) {
+      frame.current = requestLiveFlush(flush, frame)
+      return
+    }
     lastFlush = now
     flush()
   })
@@ -29,9 +32,15 @@ export type UseFlushLiveAssistantTextGroupContext = {
 
 export function useFlushLiveAssistantTextGroup(ctx: UseFlushLiveAssistantTextGroupContext) {
   const {
-    liveAssistantFlushFrameRef, pendingLiveReplyRef, setLiveReply,
-    pendingLiveReasoningTextRef, setLiveReasoningText,
-    setLiveThinkingTokens, liveSubagentFlushFrameRef, setLiveSubagentText, liveSubagentTextRef,
+    liveAssistantFlushFrameRef,
+    pendingLiveReplyRef,
+    setLiveReply,
+    pendingLiveReasoningTextRef,
+    setLiveReasoningText,
+    setLiveThinkingTokens,
+    liveSubagentFlushFrameRef,
+    setLiveSubagentText,
+    liveSubagentTextRef,
   } = ctx
 
   const flushLiveAssistantText = useCallback(() => {
@@ -75,16 +84,22 @@ export function useFlushLiveAssistantTextGroup(ctx: UseFlushLiveAssistantTextGro
   }, [flushLiveAssistantText, liveAssistantFlushFrameRef])
 
   /** The row being written, whole. */
-  const queueLiveReply = useCallback((reply: ThreadedMessage) => {
-    pendingLiveReplyRef.current = reply
-    requestReplyFlush()
-  }, [requestReplyFlush, pendingLiveReplyRef])
+  const queueLiveReply = useCallback(
+    (reply: ThreadedMessage) => {
+      pendingLiveReplyRef.current = reply
+      requestReplyFlush()
+    },
+    [requestReplyFlush, pendingLiveReplyRef],
+  )
 
   /** The current thought so far; empty once something has followed it. Shares the reply's flush frame. */
-  const queueLiveReasoningText = useCallback((thought: string) => {
-    pendingLiveReasoningTextRef.current = thought
-    requestReplyFlush()
-  }, [requestReplyFlush, pendingLiveReasoningTextRef])
+  const queueLiveReasoningText = useCallback(
+    (thought: string) => {
+      pendingLiveReasoningTextRef.current = thought
+      requestReplyFlush()
+    },
+    [requestReplyFlush, pendingLiveReasoningTextRef],
+  )
 
   const flushLiveSubagentText = useCallback(() => {
     liveSubagentFlushFrameRef.current = null
@@ -99,18 +114,24 @@ export function useFlushLiveAssistantTextGroup(ctx: UseFlushLiveAssistantTextGro
     }
   }, [flushLiveSubagentText, liveSubagentFlushFrameRef])
 
-  const queueLiveSubagentDelta = useCallback((parentId: string, delta: string) => {
-    const map = liveSubagentTextRef.current
-    map[parentId] = (map[parentId] ?? '') + delta
-    scheduleLiveSubagentFlush()
-  }, [scheduleLiveSubagentFlush, liveSubagentTextRef])
+  const queueLiveSubagentDelta = useCallback(
+    (parentId: string, delta: string) => {
+      const map = liveSubagentTextRef.current
+      map[parentId] = (map[parentId] ?? '') + delta
+      scheduleLiveSubagentFlush()
+    },
+    [scheduleLiveSubagentFlush, liveSubagentTextRef],
+  )
 
-  const removeLiveSubagentEntry = useCallback((parentId: string) => {
-    const map = liveSubagentTextRef.current
-    if (!(parentId in map)) return
-    delete map[parentId]
-    scheduleLiveSubagentFlush()
-  }, [scheduleLiveSubagentFlush, liveSubagentTextRef])
+  const removeLiveSubagentEntry = useCallback(
+    (parentId: string) => {
+      const map = liveSubagentTextRef.current
+      if (!(parentId in map)) return
+      delete map[parentId]
+      scheduleLiveSubagentFlush()
+    },
+    [scheduleLiveSubagentFlush, liveSubagentTextRef],
+  )
 
   const clearLiveSubagentText = useCallback(() => {
     if (liveSubagentFlushFrameRef.current != null) {
@@ -122,7 +143,12 @@ export function useFlushLiveAssistantTextGroup(ctx: UseFlushLiveAssistantTextGro
   }, [liveSubagentTextRef, liveSubagentFlushFrameRef, setLiveSubagentText])
 
   return {
-    flushLiveAssistantTextNow, clearLiveAssistantText, queueLiveReply,
-    queueLiveReasoningText, queueLiveSubagentDelta, removeLiveSubagentEntry, clearLiveSubagentText,
+    flushLiveAssistantTextNow,
+    clearLiveAssistantText,
+    queueLiveReply,
+    queueLiveReasoningText,
+    queueLiveSubagentDelta,
+    removeLiveSubagentEntry,
+    clearLiveSubagentText,
   }
 }

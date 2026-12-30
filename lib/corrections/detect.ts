@@ -5,7 +5,8 @@
 export const CANDIDATE_THRESHOLD = 2
 
 const INTERRUPT_MARKER = /^\[Request interrupted by user/i
-const ROUTINE = /^(continue|go on|go ahead|proceed|yes|yep|ok(ay)?|sure|thanks?( you)?|great|perfect|nice|looks good|lgtm|approved|do it|do \d+|commit( and push)?( all| those| it)?|push|implement the plan\.?)[.!\s]*$/i
+const ROUTINE =
+  /^(continue|go on|go ahead|proceed|yes|yep|ok(ay)?|sure|thanks?( you)?|great|perfect|nice|looks good|lgtm|approved|do it|do \d+|commit( and push)?( all| those| it)?|push|implement the plan\.?)[.!\s]*$/i
 const POLITE_NO = /^(no (worries|problem|rush|need|way to|longer)|no,? thanks?)\b/i
 
 type Signal = { name: string; weight: number; pattern: RegExp }
@@ -19,9 +20,18 @@ const SIGNALS: readonly Signal[] = [
   { name: 'not what was wanted', weight: 2, pattern: /\b(that'?s not|that is not|this is not|this isn'?t|not what i)\b/i },
   { name: 'instead', weight: 1.5, pattern: /\b(instead( of)?|rather than)\b/i },
   { name: 'reuse', weight: 2, pattern: /\b(use the existing|reuse the|there'?s already a|we already have)\b/i },
-  { name: 'stop doing', weight: 2, pattern: /\b(don'?t|do not|stop|never) (add|create|mock|use|change|touch|edit|delete|remove|run|commit|push|write|rewrite|guess|hard-?code)\b/i },
+  {
+    name: 'stop doing',
+    weight: 2,
+    pattern: /\b(don'?t|do not|stop|never) (add|create|mock|use|change|touch|edit|delete|remove|run|commit|push|write|rewrite|guess|hard-?code)\b/i,
+  },
   { name: 'should not', weight: 1.5, pattern: /\b(should(n'?t| not)|must(n'?t| not)|shouldn'?t have)\b/i },
-  { name: 'still broken', weight: 1.5, pattern: /\b(still (not|doesn'?t|does not|isn'?t|broken|fails?|failing|shows?|has)|no longer|doesn'?t work|does not work|isn'?t working|not working|is broken|broke|regress(ed|ion)?|is wrong|looks (wrong|bad|off|broken)|doesn'?t look)\b/i },
+  {
+    name: 'still broken',
+    weight: 1.5,
+    pattern:
+      /\b(still (not|doesn'?t|does not|isn'?t|broken|fails?|failing|shows?|has)|no longer|doesn'?t work|does not work|isn'?t working|not working|is broken|broke|regress(ed|ion)?|is wrong|looks (wrong|bad|off|broken)|doesn'?t look)\b/i,
+  },
   { name: 'did it again', weight: 1.5, pattern: /\byou( \w+)? \w+ed\b.{0,80}\bagain\b/i },
   { name: 'again', weight: 0.5, pattern: /\bagain\b/i },
 ]
@@ -57,11 +67,23 @@ export function scoreCorrection(prompt: string, context: { followsReply: boolean
   const polite = POLITE_NO.test(text)
   for (const signal of SIGNALS) {
     if (polite && signal.name === 'opens with a no') continue
-    if (signal.pattern.test(text)) { score += signal.weight; signals.push(signal.name) }
+    if (signal.pattern.test(text)) {
+      score += signal.weight
+      signals.push(signal.name)
+    }
   }
-  if (REQUEST_NOT_CORRECTION.test(text)) { score -= 2.5; signals.push('a request, not a correction') }
-  if (context.interrupted) { score += 3; signals.push('interrupted the turn') }
-  if (context.steer) { score += 1; signals.push('redirected a running turn') }
+  if (REQUEST_NOT_CORRECTION.test(text)) {
+    score -= 2.5
+    signals.push('a request, not a correction')
+  }
+  if (context.interrupted) {
+    score += 3
+    signals.push('interrupted the turn')
+  }
+  if (context.steer) {
+    score += 1
+    signals.push('redirected a running turn')
+  }
   // A long specification that happens to contain "instead" is a new task, not pushback.
   if (text.length > 600 && !context.interrupted) score -= 1
   if (score > 0 && signals.length) score += 0.5

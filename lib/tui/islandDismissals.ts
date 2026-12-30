@@ -11,7 +11,11 @@ const FILE = path.join(DATA_DIR, 'island-dismissals.json')
 export const tuiIslandDismissals: ActivityDismissalStore = {
   load(): readonly ActivityDismissal[] {
     let parsed: unknown
-    try { parsed = JSON.parse(readFileSync(FILE, 'utf8')) } catch { return [] }
+    try {
+      parsed = JSON.parse(readFileSync(FILE, 'utf8'))
+    } catch {
+      return []
+    }
     if (!Array.isArray(parsed)) return []
     return parsed.filter((row): row is ActivityDismissal => !!row && typeof row.id === 'string' && typeof row.key === 'string' && typeof row.at === 'number')
   },

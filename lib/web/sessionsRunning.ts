@@ -42,29 +42,46 @@ function connectActivity(): () => void {
   function fallback() {
     if (!stopPoll) {
       let live = true
-      const cancel = startPoll(async () => {
-        if (!runtimeListeners.size) return false
-        const response = await sharedJson('/api/sessions/running')
-        if (live && response.ok) return publishRuntime(response.body)
-      }, 2500, { maxMs: 5000, hiddenMs: 10_000 })
-      stopPoll = () => { live = false; cancel() }
+      const cancel = startPoll(
+        async () => {
+          if (!runtimeListeners.size) return false
+          const response = await sharedJson('/api/sessions/running')
+          if (live && response.ok) return publishRuntime(response.body)
+        },
+        2500,
+        { maxMs: 5000, hiddenMs: 10_000 },
+      )
+      stopPoll = () => {
+        live = false
+        cancel()
+      }
     }
     if (piListeners.size && !legacyPi && typeof EventSource !== 'undefined') {
       const current = new EventSource('/api/pi/activity')
       legacyPi = current
-      current.addEventListener('activity', receivePi(current, () => legacyPi))
+      current.addEventListener(
+        'activity',
+        receivePi(current, () => legacyPi),
+      )
     }
   }
 
   function receivePi(current: EventSource, owner: () => EventSource | undefined) {
     return (event: Event) => {
       if (current !== owner()) return
-      try { publishPi(JSON.parse((event as MessageEvent<string>).data)) } catch { /* malformed frame */ }
+      try {
+        publishPi(JSON.parse((event as MessageEvent<string>).data))
+      } catch {
+        /* malformed frame */
+      }
     }
   }
 
   function connect() {
-    if (typeof EventSource === 'undefined') { fallback(); return }
+    if (typeof EventSource === 'undefined') {
+      fallback()
+      return
+    }
     const current = new EventSource('/api/sessions/running?stream=1')
     source = current
     const fail = () => {
@@ -79,7 +96,7 @@ function connectActivity(): () => void {
     // A server/proxy may open the socket before delivering a usable frame.
     opening = setTimeout(fail, 5000)
     current.onerror = fail
-    current.addEventListener('runtime', event => {
+    current.addEventListener('runtime', (event) => {
       if (source !== current) return
       try {
         publishRuntime(JSON.parse((event as MessageEvent<string>).data))
@@ -88,9 +105,14 @@ function connectActivity(): () => void {
         stopFallback()
         // An open socket with no frames also needs to recover.
         opening = setTimeout(fail, 20_000)
-      } catch { /* keep the fallback until a valid frame arrives */ }
+      } catch {
+        /* keep the fallback until a valid frame arrives */
+      }
     })
-    current.addEventListener('activity', receivePi(current, () => source))
+    current.addEventListener(
+      'activity',
+      receivePi(current, () => source),
+    )
   }
 
   connect()
@@ -123,12 +145,18 @@ export function subscribeSessionsRunning(listener: (value: RuntimeActivity) => v
   runtimeListeners.add(listener)
   if (replay && runtime) listener(runtime)
   stop ??= connectActivity()
-  return () => { runtimeListeners.delete(listener); releaseIfUnused() }
+  return () => {
+    runtimeListeners.delete(listener)
+    releaseIfUnused()
+  }
 }
 
 export function subscribeWebPiActivity(listener: (value: PiActivitySnapshot) => void): () => void {
   piListeners.add(listener)
   if (pi) listener(pi)
   stop ??= connectActivity()
-  return () => { piListeners.delete(listener); releaseIfUnused() }
+  return () => {
+    piListeners.delete(listener)
+    releaseIfUnused()
+  }
 }

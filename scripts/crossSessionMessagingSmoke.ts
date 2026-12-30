@@ -1,10 +1,5 @@
 import assert from 'node:assert/strict'
-import {
-  addressableSessionName,
-  beginDetachedTurnDrain,
-  resolveAddressableSession,
-  type AddressableSession,
-} from '../lib/crossSessionMessaging'
+import { addressableSessionName, beginDetachedTurnDrain, resolveAddressableSession, type AddressableSession } from '../lib/crossSessionMessaging'
 import { parseCrossSessionComposerCommand } from '../lib/crossSessionCommands'
 
 const windowsName = addressableSessionName({
@@ -26,10 +21,17 @@ assert.equal(resolveAddressableSession(sessions, 'worker-two-222222')?.sessionId
 assert.equal(resolveAddressableSession(sessions, 'worker-three')?.sessionId, 'three-333333')
 assert.equal(resolveAddressableSession(sessions, 'worker'), undefined, 'ambiguous prefixes must not pick an arbitrary recipient')
 assert.equal(resolveAddressableSession(sessions, 'missing'), undefined)
-assert.equal(resolveAddressableSession([
-  { sessionId: 'same-prefix-first', provider: 'codex', name: 'duplicate-name', running: false },
-  { sessionId: 'same-prefix-second', provider: 'codex', name: 'duplicate-name', running: false },
-], 'duplicate-name'), undefined, 'duplicate display names must never route to the first session')
+assert.equal(
+  resolveAddressableSession(
+    [
+      { sessionId: 'same-prefix-first', provider: 'codex', name: 'duplicate-name', running: false },
+      { sessionId: 'same-prefix-second', provider: 'codex', name: 'duplicate-name', running: false },
+    ],
+    'duplicate-name',
+  ),
+  undefined,
+  'duplicate display names must never route to the first session',
+)
 assert.deepEqual(parseCrossSessionComposerCommand('/sessions'), { kind: 'list' })
 assert.deepEqual(parseCrossSessionComposerCommand('/message worker-two-222222 please review this'), {
   kind: 'message',
@@ -39,17 +41,19 @@ assert.deepEqual(parseCrossSessionComposerCommand('/message worker-two-222222 pl
 assert.deepEqual(parseCrossSessionComposerCommand('/message'), { kind: 'message', target: '', text: '' })
 assert.equal(parseCrossSessionComposerCommand('/compact'), null)
 
-const acceptedDrain = beginDetachedTurnDrain(new Response([
-  'event: session\ndata: {"sessionId":"recipient"}\n\n',
-  'event: turn-accepted\ndata: {"sessionId":"recipient","provider":"codex"}\n\n',
-  'data: {"type":"assistant"}\n\n',
-].join('')))
+const acceptedDrain = beginDetachedTurnDrain(
+  new Response(
+    [
+      'event: session\ndata: {"sessionId":"recipient"}\n\n',
+      'event: turn-accepted\ndata: {"sessionId":"recipient","provider":"codex"}\n\n',
+      'data: {"type":"assistant"}\n\n',
+    ].join(''),
+  ),
+)
 await acceptedDrain.accepted
 await acceptedDrain.completion
 
-const rejectedDrain = beginDetachedTurnDrain(new Response(
-  'event: error\ndata: {"error":"turn already running"}\n\n',
-))
+const rejectedDrain = beginDetachedTurnDrain(new Response('event: error\ndata: {"error":"turn already running"}\n\n'))
 await assert.rejects(rejectedDrain.accepted, /turn already running/)
 await rejectedDrain.completion
 

@@ -22,7 +22,8 @@ const INSTRUCTIONS: Record<Exclude<SelectionAskIntent, 'ask'>, string> = {
   explain: 'Explain what this code does, how it fits into the surrounding code, and anything non-obvious about it. Do not change any files.',
   fix: 'Find and fix what is wrong with this code. Read the surrounding code first, keep the change as small as the fix allows, and say what was wrong.',
   test: 'Write tests for this code that would catch a regression in it. Follow the conventions of the tests already in this repository, and run them.',
-  review: 'Review this code for correctness bugs, unhandled cases and anything that would surprise the next reader. List findings most severe first; do not change any files.',
+  review:
+    'Review this code for correctness bugs, unhandled cases and anything that would surprise the next reader. List findings most severe first; do not change any files.',
   why: 'Explain why this code was written the way it is. The recorded history of these lines is below — use it, and the sessions it names if you can read them, as the reason, and say plainly where it does not account for the code.',
 }
 
@@ -78,9 +79,7 @@ function trimCode(code: string): string {
 }
 
 function formatHistoryEntry(entry: SelectionHistoryEntry): string {
-  const range = entry.startLine !== undefined && entry.endLine !== undefined
-    ? `${formatLineRange(entry.startLine, entry.endLine)}: `
-    : ''
+  const range = entry.startLine !== undefined && entry.endLine !== undefined ? `${formatLineRange(entry.startLine, entry.endLine)}: ` : ''
   const when = entry.timestampMs ? ` (${new Date(entry.timestampMs).toISOString().slice(0, 16).replace('T', ' ')})` : ''
   const raw = (entry.text ?? '').replace(/\s+/g, ' ').trim()
   const text = raw.length > MAX_HISTORY_TEXT_CHARS ? `${raw.slice(0, MAX_HISTORY_TEXT_CHARS - 1)}…` : raw
@@ -104,7 +103,7 @@ export function buildSelectionAskPrompt(input: SelectionAskInput): string {
 
   const code = trimCode(input.code.replace(/\s+$/, ''))
   const fence = codeFenceFor(code)
-  lines.push('', `${fence}${input.isDiff ? 'diff' : input.language ?? ''}`, code, fence)
+  lines.push('', `${fence}${input.isDiff ? 'diff' : (input.language ?? '')}`, code, fence)
   // A free question goes last, after the context, where the composer's cursor lands.
   if (input.intent === 'ask') lines.push('', 'Question: ')
   return lines.join('\n')

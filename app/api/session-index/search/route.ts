@@ -24,7 +24,10 @@ export async function GET(request: Request) {
   const toolNameRaw = searchParams.get('toolName')?.trim() ?? ''
   const toolName = toolNameRaw ? toolNameRaw : undefined
 
-  const finite = (name: string) => { const value = Number(searchParams.get(name)); return searchParams.get(name) && Number.isFinite(value) ? value : undefined }
+  const finite = (name: string) => {
+    const value = Number(searchParams.get(name))
+    return searchParams.get(name) && Number.isFinite(value) ? value : undefined
+  }
   const hasError = searchParams.get('hasError') === '1' || searchParams.get('hasError') === 'true'
   const touchedFile = searchParams.get('touchedFile')?.trim() || undefined
 
@@ -51,12 +54,16 @@ export async function GET(request: Request) {
         const send = (frame: unknown) => {
           if (!signal.aborted) controller.enqueue(encoder.encode(JSON.stringify(frame) + '\n'))
         }
-        void searchSessionsProgressively(params, signal, result => send({ type: 'partial', result }))
-          .then(result => send({ type: 'complete', result }))
-          .catch(error => send({ type: 'error', message: error instanceof Error ? error.message : 'Search failed' }))
-          .finally(() => { if (!cancellation.signal.aborted) controller.close() })
+        void searchSessionsProgressively(params, signal, (result) => send({ type: 'partial', result }))
+          .then((result) => send({ type: 'complete', result }))
+          .catch((error) => send({ type: 'error', message: error instanceof Error ? error.message : 'Search failed' }))
+          .finally(() => {
+            if (!cancellation.signal.aborted) controller.close()
+          })
       },
-      cancel() { cancellation.abort() },
+      cancel() {
+        cancellation.abort()
+      },
     })
     return new Response(stream, { headers: { 'Content-Type': 'application/x-ndjson', 'Cache-Control': 'no-store' } })
   }

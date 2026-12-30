@@ -1,20 +1,15 @@
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
-import {
-  InMemorySessionStore,
-  query,
-  type HookInput,
-  type SDKMessage,
-  type SpawnOptions,
-} from '@anthropic-ai/claude-agent-sdk'
+import { InMemorySessionStore, query, type HookInput, type SDKMessage, type SpawnOptions } from '@anthropic-ai/claude-agent-sdk'
 import { openPrompt } from '../lib/sdkControlQuery'
 
-const spawnLocal = (options: SpawnOptions) => spawn(options.command, options.args, {
-  cwd: options.cwd,
-  env: options.env as NodeJS.ProcessEnv,
-  stdio: ['pipe', 'pipe', 'pipe'],
-  signal: options.signal,
-})
+const spawnLocal = (options: SpawnOptions) =>
+  spawn(options.command, options.args, {
+    cwd: options.cwd,
+    env: options.env as NodeJS.ProcessEnv,
+    stdio: ['pipe', 'pipe', 'pipe'],
+    signal: options.signal,
+  })
 
 // Always exercise the installed SDK/CLI control channel. This does not make a
 // model request and therefore works on CI and developer machines without an
@@ -60,7 +55,7 @@ const q = query({
   options: {
     cwd: process.cwd(),
     maxTurns: 1,
-    maxBudgetUsd: 0.10,
+    maxBudgetUsd: 0.1,
     abortController,
     persistSession: true,
     enableFileCheckpointing: false,
@@ -98,11 +93,7 @@ let sessionId = ''
 let result: SDKMessage | undefined
 try {
   await q.initializationResult()
-  const [file, skills, mcp] = await Promise.all([
-    q.readFile('package.json', { maxBytes: 16 * 1024, encoding: 'utf-8' }),
-    q.reloadSkills(),
-    q.setMcpServers({}),
-  ])
+  const [file, skills, mcp] = await Promise.all([q.readFile('package.json', { maxBytes: 16 * 1024, encoding: 'utf-8' }), q.reloadSkills(), q.setMcpServers({})])
   assert.ok(file?.contents.includes('brumby'))
   assert.ok(Array.isArray(skills.skills))
   assert.deepEqual(mcp.errors, {})

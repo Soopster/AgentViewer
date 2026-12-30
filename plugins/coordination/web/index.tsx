@@ -17,7 +17,7 @@ function ControlCenterSurface({ services, useState, instanceId }: WebPluginViewP
   const coordination = services.coordination!
   return (
     <AgentTeamCoordinator
-      key={coordination.initialRunId ?? "latest"}
+      key={coordination.initialRunId ?? 'latest'}
       runLaunchService={services['run-launch']!}
       playbooksService={services.playbooks!}
       playbookState={useState}
@@ -56,21 +56,57 @@ function PlaybooksSurface({ services, target, instanceId, useState, close, place
     frame.current?.focus()
     const escape = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return
-      event.preventDefault(); event.stopPropagation(); close()
+      event.preventDefault()
+      event.stopPropagation()
+      close()
     }
     document.addEventListener('keydown', escape)
     return () => document.removeEventListener('keydown', escape)
   }, [placement, close])
   const cwd = target.cwd ?? services.repository?.cwd
   if (!cwd) return <p role="alert">Open a repository to manage playbooks.</p>
-  const view = <div style={{ height: '100%', overflow: 'auto' }}><PlaybookManager cwd={cwd} service={services.playbooks!}
-    instanceId={instanceId} useScopedState={useState} onClose={close} onChanged={NOTHING}
-    onNotice={setNotice} />{notice && <p role="status">{notice}</p>}</div>
-  return placement === 'overlay' ? <div role="dialog" aria-modal="true" aria-label="Playbooks" tabIndex={-1} ref={frame}
-    onPointerDown={event => { if (event.target === event.currentTarget) close() }}
-    style={{ position: 'fixed', inset: 0, zIndex: 60, display: 'grid', placeItems: 'center', background: 'rgba(0,0,0,0.35)', padding: 16 }}>
-    <div style={{ width: 'min(1150px, 100%)', height: 'min(900px, 90vh)', background: 'var(--bg)', border: '1px solid var(--border)', borderRadius: 8, overflow: 'hidden' }}>{view}</div>
-  </div> : view
+  const view = (
+    <div style={{ height: '100%', overflow: 'auto' }}>
+      <PlaybookManager
+        cwd={cwd}
+        service={services.playbooks!}
+        instanceId={instanceId}
+        useScopedState={useState}
+        onClose={close}
+        onChanged={NOTHING}
+        onNotice={setNotice}
+      />
+      {notice && <p role="status">{notice}</p>}
+    </div>
+  )
+  return placement === 'overlay' ? (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Playbooks"
+      tabIndex={-1}
+      ref={frame}
+      onPointerDown={(event) => {
+        if (event.target === event.currentTarget) close()
+      }}
+      style={{ position: 'fixed', inset: 0, zIndex: 60, display: 'grid', placeItems: 'center', background: 'rgba(0,0,0,0.35)', padding: 16 }}
+    >
+      <div
+        style={{
+          width: 'min(1150px, 100%)',
+          height: 'min(900px, 90vh)',
+          background: 'var(--bg)',
+          border: '1px solid var(--border)',
+          borderRadius: 8,
+          overflow: 'hidden',
+        }}
+      >
+        {view}
+      </div>
+    </div>
+  ) : (
+    view
+  )
 }
 
 function NewWorkflowSurface({ services, target, instanceId, useState, close, placement }: WebPluginViewProps) {
@@ -80,7 +116,9 @@ function NewWorkflowSurface({ services, target, instanceId, useState, close, pla
     frame.current?.focus()
     const escape = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return
-      event.preventDefault(); event.stopPropagation(); close()
+      event.preventDefault()
+      event.stopPropagation()
+      close()
     }
     document.addEventListener('keydown', escape)
     return () => document.removeEventListener('keydown', escape)
@@ -88,17 +126,51 @@ function NewWorkflowSurface({ services, target, instanceId, useState, close, pla
   const cwd = target.cwd ?? services.repository?.cwd
   const session = services.session?.session
   const launch = services['run-launch']!
-  const defaults = session ? captureRunLaunchDefaults(launch.defaults, session.provider ?? launch.defaults?.provider ?? 'claude', session.providerInstanceId) : launch.defaults
+  const defaults = session
+    ? captureRunLaunchDefaults(launch.defaults, session.provider ?? launch.defaults?.provider ?? 'claude', session.providerInstanceId)
+    : launch.defaults
   if (!cwd) return <p role="alert">Open a repository to start a workflow.</p>
-  const view = <div style={{ height: '100%', overflow: 'auto' }}><NewWorkflow baseCwd={cwd}
-    ownerKey={`${instanceId}:${session ? sessionIdentityKey(session) : 'repository'}`} useScopedState={useState}
-    defaults={defaults} playbooksService={services.playbooks!} launchService={launch}
-    onStarted={services['workspace-navigation'] ? result => services['workspace-navigation']!.openRun(result.snapshot.run.id) : undefined} /></div>
-  return placement === 'overlay' ? <div role="dialog" aria-modal="true" aria-label="Start coordinated run" tabIndex={-1} ref={frame}
-    onPointerDown={event => { if (event.target === event.currentTarget) close() }}
-    style={{ position: 'fixed', inset: 0, zIndex: 60, display: 'grid', placeItems: 'center', background: 'rgba(0,0,0,0.35)', padding: 16 }}>
-    <div style={{ width: 'min(1300px, 100%)', height: 'min(1000px, 92vh)', background: 'var(--bg)', border: '1px solid var(--border)', borderRadius: 8, overflow: 'hidden' }}>{view}</div>
-  </div> : view
+  const view = (
+    <div style={{ height: '100%', overflow: 'auto' }}>
+      <NewWorkflow
+        baseCwd={cwd}
+        ownerKey={`${instanceId}:${session ? sessionIdentityKey(session) : 'repository'}`}
+        useScopedState={useState}
+        defaults={defaults}
+        playbooksService={services.playbooks!}
+        launchService={launch}
+        onStarted={services['workspace-navigation'] ? (result) => services['workspace-navigation']!.openRun(result.snapshot.run.id) : undefined}
+      />
+    </div>
+  )
+  return placement === 'overlay' ? (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Start coordinated run"
+      tabIndex={-1}
+      ref={frame}
+      onPointerDown={(event) => {
+        if (event.target === event.currentTarget) close()
+      }}
+      style={{ position: 'fixed', inset: 0, zIndex: 60, display: 'grid', placeItems: 'center', background: 'rgba(0,0,0,0.35)', padding: 16 }}
+    >
+      <div
+        style={{
+          width: 'min(1300px, 100%)',
+          height: 'min(1000px, 92vh)',
+          background: 'var(--bg)',
+          border: '1px solid var(--border)',
+          borderRadius: 8,
+          overflow: 'hidden',
+        }}
+      >
+        {view}
+      </div>
+    </div>
+  ) : (
+    view
+  )
 }
 
 export const module: PluginViewModule<WebPluginView> = {

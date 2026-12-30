@@ -14,17 +14,27 @@ const index = await import('../lib/sessionPersistence')
 const day = 86_400_000
 const start = Date.parse('2026-10-20T00:00:00Z')
 const message = (sessionId: string, uuid: string, at: number, payload: ApiMessage): SessionMessage => ({
-  type: payload.role, uuid, session_id: sessionId, parent_tool_use_id: null, timestamp: new Date(at).toISOString(), message: payload,
+  type: payload.role,
+  uuid,
+  session_id: sessionId,
+  parent_tool_use_id: null,
+  timestamp: new Date(at).toISOString(),
+  message: payload,
 })
 // A failed edit is not an edit, so the failure is a separate Bash call.
 const session = (id: string, at: number, file: string, failed: boolean): SessionMessage[] => [
   message(id, 'p', at, { role: 'user', content: 'zephyr task' }),
-  message(id, 'e', at + 1000, { role: 'assistant', content: [{ type: 'tool_use', id: `t-${id}`, name: 'Edit', input: { file_path: file, old_string: 'a', new_string: 'b' } }] }),
+  message(id, 'e', at + 1000, {
+    role: 'assistant',
+    content: [{ type: 'tool_use', id: `t-${id}`, name: 'Edit', input: { file_path: file, old_string: 'a', new_string: 'b' } }],
+  }),
   message(id, 'r', at + 2000, { role: 'user', content: [{ type: 'tool_result', tool_use_id: `t-${id}`, content: 'zephyr result' }] }),
-  ...(failed ? [
-    message(id, 'b', at + 3000, { role: 'assistant', content: [{ type: 'tool_use', id: `b-${id}`, name: 'Bash', input: { command: 'bun test' } }] }),
-    message(id, 'br', at + 4000, { role: 'user', content: [{ type: 'tool_result', tool_use_id: `b-${id}`, content: 'zephyr failure', is_error: true }] }),
-  ] : []),
+  ...(failed
+    ? [
+        message(id, 'b', at + 3000, { role: 'assistant', content: [{ type: 'tool_use', id: `b-${id}`, name: 'Bash', input: { command: 'bun test' } }] }),
+        message(id, 'br', at + 4000, { role: 'user', content: [{ type: 'tool_result', tool_use_id: `b-${id}`, content: 'zephyr failure', is_error: true }] }),
+      ]
+    : []),
 ]
 try {
   await index.syncPersistedSessions([

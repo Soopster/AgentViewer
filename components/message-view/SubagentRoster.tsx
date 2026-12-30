@@ -20,26 +20,37 @@ function useSubagentsAtWork(session: Session | null | undefined, enabled: boolea
   const [live, setLive] = useState(NONE)
   const [external, setExternal] = useState(NONE)
   const { sessionId, provider, providerInstanceId } = session ?? {}
-  const same = (next: LiveSubagent[]) => (previous: LiveSubagent[]) => JSON.stringify(previous) === JSON.stringify(next) ? previous : next
+  const same = (next: LiveSubagent[]) => (previous: LiveSubagent[]) => (JSON.stringify(previous) === JSON.stringify(next) ? previous : next)
   useEffect(() => {
     if (!enabled || !sessionId) return
-    const stop = subscribeSessionsRunning(activity => {
+    const stop = subscribeSessionsRunning((activity) => {
       setLive(same(subagentsOfSession(activity.subagents, { sessionId, provider, providerInstanceId })))
     })
-    return () => { stop(); setLive(NONE) }
+    return () => {
+      stop()
+      setLive(NONE)
+    }
   }, [enabled, sessionId, provider, providerInstanceId])
   // A chat another program runs reports nothing here, so its agents are read off what they have saved.
   useEffect(() => {
     if (!enabled || !sessionId || (provider ?? 'claude') !== 'claude') return
     const query = new URLSearchParams({ working: '1', provider: 'claude', ...(providerInstanceId ? { providerInstanceId } : {}) })
     let current = true
-    const stop = startPoll(async () => {
-      const response = await sharedJson(`/api/sessions/${encodeURIComponent(sessionId)}/subagents?${query}`)
-      const working = response.ok ? (response.body as { working?: LiveSubagent[] } | null)?.working ?? NONE : NONE
-      if (current) setExternal(same(working))
-      return working.length > 0
-    }, 4000, { maxMs: 15_000 })
-    return () => { current = false; stop(); setExternal(NONE) }
+    const stop = startPoll(
+      async () => {
+        const response = await sharedJson(`/api/sessions/${encodeURIComponent(sessionId)}/subagents?${query}`)
+        const working = response.ok ? ((response.body as { working?: LiveSubagent[] } | null)?.working ?? NONE) : NONE
+        if (current) setExternal(same(working))
+        return working.length > 0
+      },
+      4000,
+      { maxMs: 15_000 },
+    )
+    return () => {
+      current = false
+      stop()
+      setExternal(NONE)
+    }
   }, [enabled, sessionId, provider, providerInstanceId])
   return live.length ? { agents: live, external: false } : external.length ? { agents: external, external: true } : NOBODY
 }
@@ -52,21 +63,32 @@ export function SubagentRoster({ session }: { session: Session | null | undefine
   const marks = SUBAGENT_GLYPHS[style.subagentGlyphs ?? 'default']
   return (
     <div className="brumby-subagent-roster" data-testid="subagent-roster" aria-label="Agents at work">
-      <div className="brumby-subagent-roster-main"><span aria-hidden>{marks.main}</span><span>main</span></div>
-      {agents.slice(0, SHOWN).map(agent => (
+      <div className="brumby-subagent-roster-main">
+        <span aria-hidden>{marks.main}</span>
+        <span>main</span>
+      </div>
+      {agents.slice(0, SHOWN).map((agent) => (
         <button key={agent.id} type="button" disabled={!canOpen} title={agent.activity} onClick={() => modAppStore.host()?.runCommand('subagents')}>
-          <span aria-hidden>{marks.running}</span><span>{agent.type}</span><span className="brumby-subagent-roster-activity">{agent.activity}</span>
+          <span aria-hidden>{marks.running}</span>
+          <span>{agent.type}</span>
+          <span className="brumby-subagent-roster-activity">{agent.activity}</span>
         </button>
       ))}
-      {agents.length > SHOWN ? <div><span /><span>+{agents.length - SHOWN} more</span></div> : null}
+      {agents.length > SHOWN ? (
+        <div>
+          <span />
+          <span>+{agents.length - SHOWN} more</span>
+        </div>
+      ) : null}
     </div>
   )
 }
 
 /** Whether the chat's own turn is over, for one this app does not run: its transcript ends in a reply. */
 function endsInReply(messages: readonly SessionMessage[]): boolean {
-  const last = messages.findLast(message => (message.type === 'user' || message.type === 'assistant')
-    && !message.parent_tool_use_id && !message.origin?.kind?.startsWith('subagent:'))
+  const last = messages.findLast(
+    (message) => (message.type === 'user' || message.type === 'assistant') && !message.parent_tool_use_id && !message.origin?.kind?.startsWith('subagent:'),
+  )
   if (last?.type !== 'assistant') return false
   const content = (last.message as { content?: unknown }).content
   return typeof content === 'string' || (Array.isArray(content) && (content.at(-1) as { type?: string } | undefined)?.type === 'text')
@@ -77,5 +99,12 @@ export function WaitingForAgents({ session, messages }: { session: Session | nul
   const count = agents.length
   if (!count || (external && !endsInReply(messages))) return null
   const [before, number, after] = waitingForAgentsParts(count)
-  return <div className="brumby-waiting-for-agents" role="status"><span aria-hidden>✻ </span>{before}<strong>{number}</strong>{after}</div>
+  return (
+    <div className="brumby-waiting-for-agents" role="status">
+      <span aria-hidden>✻ </span>
+      {before}
+      <strong>{number}</strong>
+      {after}
+    </div>
+  )
 }

@@ -2,17 +2,12 @@ import type { KeyEvent } from '@opentui/core'
 import { activeChordBindings } from './userKeys'
 import { listPluginCommands } from '../../lib/plugins/catalog'
 
-export type ShortcutKeyEvent = Pick<
-  KeyEvent,
-  'ctrl' | 'meta' | 'name' | 'option' | 'sequence' | 'shift'
->
+export type ShortcutKeyEvent = Pick<KeyEvent, 'ctrl' | 'meta' | 'name' | 'option' | 'sequence' | 'shift'>
 
 export function isCtrlKey(key: ShortcutKeyEvent, char: string): boolean {
   const normalized = char.toLowerCase()
   const code = normalized.charCodeAt(0)
-  const ctrlSequence = code >= 97 && code <= 122
-    ? String.fromCharCode(code - 96)
-    : ''
+  const ctrlSequence = code >= 97 && code <= 122 ? String.fromCharCode(code - 96) : ''
   return (key.ctrl && key.name.toLowerCase() === normalized) || key.sequence === ctrlSequence
 }
 
@@ -26,8 +21,7 @@ export function isCtrlShiftKey(key: ShortcutKeyEvent, char: string): boolean {
 export function isShiftedKey(key: ShortcutKeyEvent, char: string): boolean {
   const normalized = char.toLowerCase()
   const shifted = char.toUpperCase()
-  return key.name.toLowerCase() === normalized
-    && (key.shift || key.name === shifted || key.sequence === shifted)
+  return key.name.toLowerCase() === normalized && (key.shift || key.name === shifted || key.sequence === shifted)
 }
 
 export function isAltKey(key: ShortcutKeyEvent, char: string): boolean {
@@ -56,13 +50,15 @@ const HOST_COMMAND_CHORDS: Record<string, CommandChordEntry> = {
 
 function buildCommandChords(): Record<string, CommandChordEntry> {
   const table: Record<string, CommandChordEntry> = {}
-  const plugin = listPluginCommands('tui').filter(command => command.tuiChord)
+  const plugin = listPluginCommands('tui')
+    .filter((command) => command.tuiChord)
     .sort((a, b) => a.tuiChord!.key.localeCompare(b.tuiChord!.key))
   for (const command of plugin) {
     const chord = command.tuiChord!
     const key = chord.key.toLowerCase()
     if (!/^[a-z0-9]$/.test(key)) throw new Error(`Plugin command ${command.id} has an invalid ⌃K chord: ${chord.key}`)
-    if (table[key] || HOST_COMMAND_CHORDS[key]) throw new Error(`⌃K ${key} is claimed twice (${command.id} and ${(table[key] ?? HOST_COMMAND_CHORDS[key])!.command})`)
+    if (table[key] || HOST_COMMAND_CHORDS[key])
+      throw new Error(`⌃K ${key} is claimed twice (${command.id} and ${(table[key] ?? HOST_COMMAND_CHORDS[key])!.command})`)
     table[key] = { command: command.id, label: chord.label ?? command.label, short: chord.short, ...(chord.hint === false ? { hint: false as const } : {}) }
   }
   return { ...table, ...HOST_COMMAND_CHORDS }
@@ -81,6 +77,5 @@ export function portableCommandChord(sequence: string): string | null {
 }
 
 export function portableChordCommand(chord: string): string {
-  return activeChordBindings()?.get(chord)?.command
-    ?? PORTABLE_COMMAND_CHORDS[chord]!.command
+  return activeChordBindings()?.get(chord)?.command ?? PORTABLE_COMMAND_CHORDS[chord]!.command
 }

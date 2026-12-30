@@ -142,5 +142,8 @@ export type WebPluginViewProps = {
 export type WebPluginView = ComponentType<WebPluginViewProps>
 
 /** What a Web widget receives: the slot it sits in. Widgets read their own state. */
-export type WebPluginWidgetProps = { readonly services?: Pick<WebPluginServices, 'notifications' | 'proof' | 'plan-review' | 'repository' | 'shell-overview' | 'schedules' | 'focus-mode'>; readonly slot: import('@/lib/plugins/types').PluginWidgetSlot }
+export type WebPluginWidgetProps = {
+  readonly services?: Pick<WebPluginServices, 'notifications' | 'proof' | 'plan-review' | 'repository' | 'shell-overview' | 'schedules' | 'focus-mode'>
+  readonly slot: import('@/lib/plugins/types').PluginWidgetSlot
+}
 export type WebPluginWidget = ComponentType<WebPluginWidgetProps>

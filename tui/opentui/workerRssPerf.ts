@@ -23,7 +23,7 @@ async function open(index: number) {
   const started = performance.now()
   const cards = await formatTranscriptCardsAsync(session, threaded, 'balanced', true)
   const ms = Math.round(performance.now() - started)
-  await new Promise(resolve => setTimeout(resolve, 300))
+  await new Promise((resolve) => setTimeout(resolve, 300))
   if (forceGc) gc()
   console.log(JSON.stringify({ index, ms, forceGc, rss: process.memoryUsage.rss(), heap: heapStats().heapSize, cards: cards.length }))
   const lookup = () => getTranscriptCardsSync(session, threaded, 'balanced', true)

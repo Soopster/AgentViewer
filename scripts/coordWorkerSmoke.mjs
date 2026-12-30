@@ -20,7 +20,9 @@ function spawn(...args) {
 }
 const smokeDeadline = setTimeout(() => {
   for (const child of spawnedChildren) {
-    try { child.kill('SIGKILL') } catch {}
+    try {
+      child.kill('SIGKILL')
+    } catch {}
   }
   console.error('Coordinator worker smoke exceeded its 90s global deadline')
   process.exit(1)
@@ -78,32 +80,46 @@ const activeTerminalReadyFile = path.join(testDir, 'active-terminal-ready.txt')
 const activeTerminalMarkerFile = path.join(testDir, 'active-terminal-marker.txt')
 const activeDeletedReadyFile = path.join(testDir, 'active-deleted-ready.txt')
 const activeDeletedMarkerFile = path.join(testDir, 'active-deleted-marker.txt')
-await writeFile(fakeCodex, `#!/usr/bin/env node
+await writeFile(
+  fakeCodex,
+  `#!/usr/bin/env node
 import { writeFileSync } from 'node:fs'
 writeFileSync(process.env.CODEX_ARGS_FILE, JSON.stringify(process.argv.slice(2)))
 if (process.env.CODEX_ENV_FILE) writeFileSync(process.env.CODEX_ENV_FILE, JSON.stringify(process.env))
 console.log(JSON.stringify({ type: 'thread.started', thread_id: '019-worker-smoke' }))
 console.log(JSON.stringify({ type: 'item.completed', item: { type: 'agent_message', text: 'tick complete' } }))
-`)
+`,
+)
 await chmod(fakeCodex, 0o700)
-await writeFile(failingCodex, `#!/usr/bin/env node
+await writeFile(
+  failingCodex,
+  `#!/usr/bin/env node
 process.exit(1)
-`)
+`,
+)
 await chmod(failingCodex, 0o700)
-await writeFile(rateLimitedCodex, `#!/usr/bin/env node
+await writeFile(
+  rateLimitedCodex,
+  `#!/usr/bin/env node
 console.error('429 rate limit exceeded; quota window exhausted')
 process.exit(1)
-`)
+`,
+)
 await chmod(rateLimitedCodex, 0o700)
-await writeFile(zeroExitErrorPi, `#!/usr/bin/env node
+await writeFile(
+  zeroExitErrorPi,
+  `#!/usr/bin/env node
 process.stdout.write(JSON.stringify({
   type: 'turn_end',
   message: { stopReason: 'error', errorMessage: 'Your credit balance is too low to access the API.' },
 }))
 process.exit(0)
-`)
+`,
+)
 await chmod(zeroExitErrorPi, 0o700)
-await writeFile(continuationCodex, `#!/usr/bin/env node
+await writeFile(
+  continuationCodex,
+  `#!/usr/bin/env node
 import { readFileSync, writeFileSync } from 'node:fs'
 let count = 0
 try { count = Number(readFileSync(process.env.CONTINUATION_COUNT_FILE, 'utf8')) || 0 } catch {}
@@ -111,9 +127,12 @@ count += 1
 writeFileSync(process.env.CONTINUATION_COUNT_FILE, String(count))
 console.log(JSON.stringify({ type: 'thread.started', thread_id: '019-worker-continuation' }))
 console.log(JSON.stringify({ type: 'item.completed', item: { type: 'agent_message', text: 'continuation tick complete' } }))
-`)
+`,
+)
 await chmod(continuationCodex, 0o700)
-await writeFile(shutdownCodex, `#!/usr/bin/env node
+await writeFile(
+  shutdownCodex,
+  `#!/usr/bin/env node
 import { writeFileSync } from 'node:fs'
 writeFileSync(process.env.SHUTDOWN_READY_FILE, String(process.pid))
 console.log(JSON.stringify({ type: 'thread.started', thread_id: '019-worker-shutdown-durable' }))
@@ -121,19 +140,26 @@ process.on('SIGTERM', () => {
   writeFileSync(process.env.SHUTDOWN_MARKER_FILE, 'term received')
 })
 setInterval(() => {}, 1_000)
-`)
+`,
+)
 await chmod(shutdownCodex, 0o700)
-await writeFile(oversizedCodex, `#!/usr/bin/env node
+await writeFile(
+  oversizedCodex,
+  `#!/usr/bin/env node
 console.log(JSON.stringify({ type: 'thread.started', thread_id: '019-worker-after-oversized-frame' }))
 process.stdout.write('x'.repeat(12_000))
 await new Promise((resolve) => setTimeout(resolve, 50))
 process.stdout.write(JSON.stringify({ thread_id: 'poisoned-session-from-discarded-tail' }) + '\\n')
-`)
+`,
+)
 await chmod(oversizedCodex, 0o700)
-await writeFile(slowVersionCli, `#!/usr/bin/env node
+await writeFile(
+  slowVersionCli,
+  `#!/usr/bin/env node
 process.on('SIGTERM', () => {})
 setTimeout(() => process.exit(0), 1_200)
-`)
+`,
+)
 await chmod(slowVersionCli, 0o700)
 await writeFile(path.join(testDir, '.gitignore'), '.brumby-data/\n')
 await writeFile(path.join(testDir, 'README.md'), 'worker smoke\n')
@@ -159,7 +185,9 @@ let deletedMode = false
 async function waitForFile(file, timeoutMs = 5_000) {
   const deadline = Date.now() + timeoutMs
   while (Date.now() < deadline) {
-    try { return await readFile(file, 'utf8') } catch {}
+    try {
+      return await readFile(file, 'utf8')
+    } catch {}
     await new Promise((resolve) => setTimeout(resolve, 25))
   }
   throw new Error(`timed out waiting for ${file}`)
@@ -186,8 +214,12 @@ function runNode(args, env) {
       child.kill('SIGKILL')
       reject(new Error(`command timed out: ${args.join(' ')}`))
     }, 15_000)
-    child.stdout.on('data', (chunk) => { stdout += chunk })
-    child.stderr.on('data', (chunk) => { stderr += chunk })
+    child.stdout.on('data', (chunk) => {
+      stdout += chunk
+    })
+    child.stderr.on('data', (chunk) => {
+      stderr += chunk
+    })
     child.on('error', (error) => {
       clearTimeout(timeout)
       reject(error)
@@ -200,7 +232,11 @@ function runNode(args, env) {
 }
 const snapshot = {
   run: { id: 'run-worker', prompt: 'smoke goal', status: 'running', provider: 'codex', baseCwd: testDir, maxAgents: 4, leadAgentId: 'lead-worker' },
-  agents: [], tasks: [], locks: [], messages: [], events: [],
+  agents: [],
+  tasks: [],
+  locks: [],
+  messages: [],
+  events: [],
 }
 const daemon = createServer(async (request, response) => {
   let raw = ''
@@ -215,23 +251,37 @@ const daemon = createServer(async (request, response) => {
       response.end(JSON.stringify({ error: 'run is full' }))
       return
     }
-    response.end(JSON.stringify({
-      participant: {
-        runId: 'run-worker', agentId: 'lead-worker', token: 'worker-secret', name: body.name,
-        role: body.name === 'lead-continuation-worker' ? 'lead' : 'teammate', provider: body.provider, cwd: body.cwd,
-      },
-      snapshot,
-    }))
+    response.end(
+      JSON.stringify({
+        participant: {
+          runId: 'run-worker',
+          agentId: 'lead-worker',
+          token: 'worker-secret',
+          name: body.name,
+          role: body.name === 'lead-continuation-worker' ? 'lead' : 'teammate',
+          provider: body.provider,
+          cwd: body.cwd,
+        },
+        snapshot,
+      }),
+    )
     return
   }
   if (body.action === 'create_run') {
-    response.end(JSON.stringify({
-      participant: {
-        runId: 'run-worker', agentId: 'lead-worker', token: 'worker-secret', name: body.name,
-        role: 'lead', provider: body.provider, cwd: body.cwd,
-      },
-      snapshot,
-    }))
+    response.end(
+      JSON.stringify({
+        participant: {
+          runId: 'run-worker',
+          agentId: 'lead-worker',
+          token: 'worker-secret',
+          name: body.name,
+          role: 'lead',
+          provider: body.provider,
+          cwd: body.cwd,
+        },
+        snapshot,
+      }),
+    )
     return
   }
   if (body.action === 'wait') {
@@ -256,46 +306,49 @@ const daemon = createServer(async (request, response) => {
     }
     let continuationCount = 0
     if (continuationMode) {
-      try { continuationCount = Number(await readFile(continuationCountFile, 'utf8')) || 0 } catch {}
+      try {
+        continuationCount = Number(await readFile(continuationCountFile, 'utf8')) || 0
+      } catch {}
     }
     const continuationComplete = continuationMode && continuationCount >= 3
-    response.end(JSON.stringify({
-      changed: false,
-      timedOut: true,
-      cursor: null,
-      snapshot,
-      inbox: { messages: [], nextCursor: null },
-      events: [],
-      actionable: {
-        runStatus: continuationComplete ? 'completed' : snapshot.run.status,
-        inboxCount: 0,
-        urgentCount: 0,
-        statusCount: 0,
-        replyRequiredCount: 0,
-        claimableTasks: continuationMode && body.role === 'lead' && continuationCount === 1
-          ? [{ id: 'task-lead-integration', title: 'Lead integration' }]
-          : [],
-        plansAwaitingReview: [],
-        myTask: onceOwnedMode
-          ? { id: 'task-once-owned', status: 'in_progress', planState: 'approved' }
-          : onceFailedOwnedMode
-          ? { id: 'task-once-failed-owned', status: 'in_progress', planState: 'approved' }
-          : ownershipRecoveryMode
-          ? { id: 'task-ownership-recovery', status: 'in_progress', planState: 'approved' }
-          : timeoutMode
-          ? { id: 'task-timeout', status: 'in_progress', planState: 'approved' }
-          : inactivityMode
-          ? { id: 'task-inactivity', status: 'in_progress', planState: 'approved' }
-          : shutdownMode
-          ? { id: 'task-shutdown', status: 'in_progress', planState: 'approved' }
-          : handoffMode
-          ? { id: 'task-handoff', status: 'in_progress', planState: 'approved' }
-          : continuationMode && continuationCount === 2
-            ? { id: 'task-continuation', status: 'in_progress', planState: 'approved' }
-            : null,
-        allTasksTerminal: continuationComplete || snapshot.run.status === 'completed',
-      },
-    }))
+    response.end(
+      JSON.stringify({
+        changed: false,
+        timedOut: true,
+        cursor: null,
+        snapshot,
+        inbox: { messages: [], nextCursor: null },
+        events: [],
+        actionable: {
+          runStatus: continuationComplete ? 'completed' : snapshot.run.status,
+          inboxCount: 0,
+          urgentCount: 0,
+          statusCount: 0,
+          replyRequiredCount: 0,
+          claimableTasks:
+            continuationMode && body.role === 'lead' && continuationCount === 1 ? [{ id: 'task-lead-integration', title: 'Lead integration' }] : [],
+          plansAwaitingReview: [],
+          myTask: onceOwnedMode
+            ? { id: 'task-once-owned', status: 'in_progress', planState: 'approved' }
+            : onceFailedOwnedMode
+              ? { id: 'task-once-failed-owned', status: 'in_progress', planState: 'approved' }
+              : ownershipRecoveryMode
+                ? { id: 'task-ownership-recovery', status: 'in_progress', planState: 'approved' }
+                : timeoutMode
+                  ? { id: 'task-timeout', status: 'in_progress', planState: 'approved' }
+                  : inactivityMode
+                    ? { id: 'task-inactivity', status: 'in_progress', planState: 'approved' }
+                    : shutdownMode
+                      ? { id: 'task-shutdown', status: 'in_progress', planState: 'approved' }
+                      : handoffMode
+                        ? { id: 'task-handoff', status: 'in_progress', planState: 'approved' }
+                        : continuationMode && continuationCount === 2
+                          ? { id: 'task-continuation', status: 'in_progress', planState: 'approved' }
+                          : null,
+          allTasksTerminal: continuationComplete || snapshot.run.status === 'completed',
+        },
+      }),
+    )
     return
   }
   if (body.action === 'handoff_task') {
@@ -336,47 +389,82 @@ if (!ignoredModeOptionRejected) throw new Error('worker silently accepted a mode
 // cwd is accurate. A rejected join must roll that state back completely.
 let rejectedJoinFailed = false
 try {
-  await runNode([
-    worker, '--join', 'run-worker', '--name', 'rejected-worker', '--provider', 'codex',
-    '--attach', String(address.port), '--cwd', testDir, '--once',
-  ], { ...process.env, BRUMBY_COORD_HOME: coordHome, CODEX_PATH: fakeCodex })
+  await runNode(
+    [worker, '--join', 'run-worker', '--name', 'rejected-worker', '--provider', 'codex', '--attach', String(address.port), '--cwd', testDir, '--once'],
+    { ...process.env, BRUMBY_COORD_HOME: coordHome, CODEX_PATH: fakeCodex },
+  )
 } catch (error) {
   rejectedJoinFailed = String(error).includes('run is full')
 }
 if (!rejectedJoinFailed) throw new Error('rejected isolated join did not surface the Coordinator error')
 const rejectedWorktree = path.join(testDir, '.brumby-data', 'coord-worktrees', 'run-worker', 'rejected-worker')
-if (await stat(rejectedWorktree).then(() => true).catch(() => false)) {
+if (
+  await stat(rejectedWorktree)
+    .then(() => true)
+    .catch(() => false)
+) {
   throw new Error('rejected isolated join leaked its worktree')
 }
 const rejectedBranch = execFileSync('git', ['branch', '--list', 'brumby/coord/run-work/rejected-worker'], { cwd: testDir, encoding: 'utf8' })
 if (rejectedBranch.trim()) throw new Error('rejected isolated join leaked its branch')
 
 await new Promise((resolve, reject) => {
-  const child = spawn(process.execPath, [
-    worker, '--start', 'seeded smoke', '--name', 'start-worker', '--provider=codex',
-    '--attach', String(address.port), '--cwd', testDir, '--once', '--identity', startIdentityFile,
-    '--playbook', 'release-smoke', '--args', '{"release":"next"}', '--max-agents', '8',
-    '--gate-command', 'npm run verify', '--require-plan-approval', '--require-review',
-    '--autonomy', 'low', '--token-budget', '24000', '--duration-budget', '2.5',
-    '--acceptance', '{"goal":"Ship the worker","userVisibleAcceptance":["receipt visible"]}',
-  ], {
-    // A lead's Bash tool starts the worker, so it inherits the lead's session
-    // identity (what Claude Code exports to its tools). None of it may reach
-    // the teammate the worker spawns; ordinary variables must.
-    env: {
-      ...process.env,
-      ...leadIdentityEnv,
-      BRUMBY_COORD_HOME: coordHome,
-      CODEX_PATH: fakeCodex,
-      CODEX_ARGS_FILE: codexArgsFile,
-      CODEX_ENV_FILE: codexEnvFile,
+  const child = spawn(
+    process.execPath,
+    [
+      worker,
+      '--start',
+      'seeded smoke',
+      '--name',
+      'start-worker',
+      '--provider=codex',
+      '--attach',
+      String(address.port),
+      '--cwd',
+      testDir,
+      '--once',
+      '--identity',
+      startIdentityFile,
+      '--playbook',
+      'release-smoke',
+      '--args',
+      '{"release":"next"}',
+      '--max-agents',
+      '8',
+      '--gate-command',
+      'npm run verify',
+      '--require-plan-approval',
+      '--require-review',
+      '--autonomy',
+      'low',
+      '--token-budget',
+      '24000',
+      '--duration-budget',
+      '2.5',
+      '--acceptance',
+      '{"goal":"Ship the worker","userVisibleAcceptance":["receipt visible"]}',
+    ],
+    {
+      // A lead's Bash tool starts the worker, so it inherits the lead's session
+      // identity (what Claude Code exports to its tools). None of it may reach
+      // the teammate the worker spawns; ordinary variables must.
+      env: {
+        ...process.env,
+        ...leadIdentityEnv,
+        BRUMBY_COORD_HOME: coordHome,
+        CODEX_PATH: fakeCodex,
+        CODEX_ARGS_FILE: codexArgsFile,
+        CODEX_ENV_FILE: codexEnvFile,
+      },
+      stdio: ['ignore', 'pipe', 'pipe'],
     },
-    stdio: ['ignore', 'pipe', 'pipe'],
-  })
+  )
   let stderr = ''
-  child.stderr.on('data', (chunk) => { stderr += chunk })
+  child.stderr.on('data', (chunk) => {
+    stderr += chunk
+  })
   child.on('error', reject)
-  child.on('exit', (code) => code === 0 ? resolve() : reject(new Error(`start worker exited ${code}: ${stderr}`)))
+  child.on('exit', (code) => (code === 0 ? resolve() : reject(new Error(`start worker exited ${code}: ${stderr}`))))
 })
 {
   const teammateEnv = JSON.parse(await readFile(codexEnvFile, 'utf8'))
@@ -386,56 +474,100 @@ await new Promise((resolve, reject) => {
   if (teammateEnv.BRUMBY_COORD_WORKER !== '1') throw new Error('worker-managed variables did not reach the teammate')
 }
 const createRequest = requests.find((request) => request.action === 'create_run')
-if (createRequest?.maxAgents !== 8
-  || createRequest?.gateCommand !== 'npm run verify'
-  || createRequest?.requirePlanApproval !== true
-  || createRequest?.requireReview !== true
-  || createRequest?.autonomy !== 'low'
-  || createRequest?.budget?.maxTokens !== 24000
-  || createRequest?.budget?.maxDurationMinutes !== 2.5
-  || createRequest?.acceptanceContract?.goal !== 'Ship the worker'
-  || createRequest?.playbookName !== 'release-smoke'
-  || createRequest?.args?.release !== 'next') {
+if (
+  createRequest?.maxAgents !== 8 ||
+  createRequest?.gateCommand !== 'npm run verify' ||
+  createRequest?.requirePlanApproval !== true ||
+  createRequest?.requireReview !== true ||
+  createRequest?.autonomy !== 'low' ||
+  createRequest?.budget?.maxTokens !== 24000 ||
+  createRequest?.budget?.maxDurationMinutes !== 2.5 ||
+  createRequest?.acceptanceContract?.goal !== 'Ship the worker' ||
+  createRequest?.playbookName !== 'release-smoke' ||
+  createRequest?.args?.release !== 'next'
+) {
   throw new Error('worker start controls were not forwarded to Coordinator run creation')
 }
 
 await new Promise((resolve, reject) => {
-  const child = spawn(process.execPath, [
-    worker, '--join', 'run-worker', '--name', 'worker-smoke', '--provider', 'codex',
-    '--attach', String(address.port), '--cwd', testDir, '--once', '--identity', identityFile,
-  ], {
-    env: { ...process.env, BRUMBY_COORD_HOME: coordHome, CODEX_PATH: fakeCodex, CODEX_ARGS_FILE: codexArgsFile },
-    stdio: ['ignore', 'pipe', 'pipe'],
-  })
+  const child = spawn(
+    process.execPath,
+    [
+      worker,
+      '--join',
+      'run-worker',
+      '--name',
+      'worker-smoke',
+      '--provider',
+      'codex',
+      '--attach',
+      String(address.port),
+      '--cwd',
+      testDir,
+      '--once',
+      '--identity',
+      identityFile,
+    ],
+    {
+      env: { ...process.env, BRUMBY_COORD_HOME: coordHome, CODEX_PATH: fakeCodex, CODEX_ARGS_FILE: codexArgsFile },
+      stdio: ['ignore', 'pipe', 'pipe'],
+    },
+  )
   let stderr = ''
-  child.stderr.on('data', (chunk) => { stderr += chunk })
+  child.stderr.on('data', (chunk) => {
+    stderr += chunk
+  })
   child.on('error', reject)
-  child.on('exit', (code) => code === 0 ? resolve() : reject(new Error(`worker exited ${code}: ${stderr}`)))
+  child.on('exit', (code) => (code === 0 ? resolve() : reject(new Error(`worker exited ${code}: ${stderr}`))))
 })
 
 {
   // OpenCode 2's `run` attaches to a shared background service that never read
   // OPENCODE_CONFIG, so its turns had no coord_* tools. A 2.x worker must run
   // each turn on a private server; a 1.x CLI has no such flag.
-  for (const [version, expectStandalone] of [['opencode v2.0.8', true], ['1.17.3', false]]) {
+  for (const [version, expectStandalone] of [
+    ['opencode v2.0.8', true],
+    ['1.17.3', false],
+  ]) {
     const fakeOpenCode = path.join(testDir, `fake-opencode-${expectStandalone ? 2 : 1}.mjs`)
     const argsFile = `${fakeOpenCode}.args.json`
-    await writeFile(fakeOpenCode, `#!/usr/bin/env node
+    await writeFile(
+      fakeOpenCode,
+      `#!/usr/bin/env node
 import { writeFileSync, readFileSync } from 'node:fs'
 if (process.argv[2] === '--version') { console.log(${JSON.stringify(version)}); process.exit(0) }
 writeFileSync(${JSON.stringify(argsFile)}, JSON.stringify({ argv: process.argv.slice(2), config: JSON.parse(readFileSync(process.env.OPENCODE_CONFIG, 'utf8')) }))
-`, { mode: 0o755 })
+`,
+      { mode: 0o755 },
+    )
     const openCodeIdentity = path.join(testDir, `opencode-${expectStandalone ? 2 : 1}-identity.json`)
     await new Promise((resolve) => {
-      const child = spawn(process.execPath, [
-        worker, '--join', 'run-worker', '--name', `opencode-worker-${expectStandalone ? 2 : 1}`, '--provider', 'opencode',
-        '--attach', String(address.port), '--cwd', testDir, '--once', '--identity', openCodeIdentity,
-      ], { env: { ...process.env, BRUMBY_COORD_HOME: coordHome, OPENCODE_PATH: fakeOpenCode }, stdio: 'ignore' })
+      const child = spawn(
+        process.execPath,
+        [
+          worker,
+          '--join',
+          'run-worker',
+          '--name',
+          `opencode-worker-${expectStandalone ? 2 : 1}`,
+          '--provider',
+          'opencode',
+          '--attach',
+          String(address.port),
+          '--cwd',
+          testDir,
+          '--once',
+          '--identity',
+          openCodeIdentity,
+        ],
+        { env: { ...process.env, BRUMBY_COORD_HOME: coordHome, OPENCODE_PATH: fakeOpenCode }, stdio: 'ignore' },
+      )
       child.on('exit', resolve)
       child.on('error', resolve)
     })
     const seenRun = JSON.parse(await readFile(argsFile, 'utf8'))
-    if (seenRun.argv.includes('--standalone') !== expectStandalone) throw new Error(`OpenCode ${version}: --standalone ${expectStandalone ? 'missing' : 'passed to a CLI without it'}: ${seenRun.argv.join(' ')}`)
+    if (seenRun.argv.includes('--standalone') !== expectStandalone)
+      throw new Error(`OpenCode ${version}: --standalone ${expectStandalone ? 'missing' : 'passed to a CLI without it'}: ${seenRun.argv.join(' ')}`)
     if (!seenRun.config?.mcp?.['brumby']) throw new Error('OpenCode worker turn was not given the brumby MCP server')
   }
 }
@@ -460,9 +592,7 @@ const shippedSkill = fileURLToPath(new URL('../.agents/skills/coordinate-agents/
 if (!codexArgs.some((arg) => typeof arg === 'string' && arg.includes(`shipped with Brumby at ${shippedSkill}`))) {
   throw new Error('worker prompt did not name the shipped coordination skill as the fallback')
 }
-if (!codexArgs.some((arg) => typeof arg === 'string'
-  && arg.includes('never call coord_wait')
-  && arg.includes('supervisor receives board changes'))) {
+if (!codexArgs.some((arg) => typeof arg === 'string' && arg.includes('never call coord_wait') && arg.includes('supervisor receives board changes'))) {
   throw new Error('worker prompt did not forbid model-turn coord_wait when the supervisor owns idle wakeups')
 }
 const approvalConfigIndex = codexArgs.indexOf('mcp_servers.brumby.default_tools_approval_mode="approve"')
@@ -471,30 +601,49 @@ if (approvalConfigIndex < 1 || codexArgs[approvalConfigIndex - 1] !== '-c') {
 }
 const gitCommonDirIndex = codexArgs.indexOf('--add-dir')
 const grantedGitDir = gitCommonDirIndex >= 0 ? codexArgs[gitCommonDirIndex + 1] : null
-if (!grantedGitDir || await realpath(grantedGitDir) !== await realpath(path.join(testDir, '.git'))) {
+if (!grantedGitDir || (await realpath(grantedGitDir)) !== (await realpath(path.join(testDir, '.git')))) {
   throw new Error('isolated Codex worker did not grant its repository Git metadata directory')
 }
 
 // Provider output is hostile input: oversized unterminated/JSON frames must not
 // stay resident, while durable logs rotate to a fixed two-file budget.
 await new Promise((resolve, reject) => {
-  const child = spawn(process.execPath, [
-    worker, '--join', 'run-worker', '--name', 'oversized-worker', '--provider', 'codex',
-    '--attach', String(address.port), '--cwd', testDir, '--shared', '--once', '--identity', oversizedIdentityFile,
-  ], {
-    env: {
-      ...process.env,
-      BRUMBY_COORD_HOME: coordHome,
-      CODEX_PATH: oversizedCodex,
-      BRUMBY_COORD_PROVIDER_FRAME_MAX_BYTES: '1024',
-      BRUMBY_COORD_WORKER_LOG_MAX_BYTES: '4096',
+  const child = spawn(
+    process.execPath,
+    [
+      worker,
+      '--join',
+      'run-worker',
+      '--name',
+      'oversized-worker',
+      '--provider',
+      'codex',
+      '--attach',
+      String(address.port),
+      '--cwd',
+      testDir,
+      '--shared',
+      '--once',
+      '--identity',
+      oversizedIdentityFile,
+    ],
+    {
+      env: {
+        ...process.env,
+        BRUMBY_COORD_HOME: coordHome,
+        CODEX_PATH: oversizedCodex,
+        BRUMBY_COORD_PROVIDER_FRAME_MAX_BYTES: '1024',
+        BRUMBY_COORD_WORKER_LOG_MAX_BYTES: '4096',
+      },
+      stdio: ['ignore', 'ignore', 'pipe'],
     },
-    stdio: ['ignore', 'ignore', 'pipe'],
-  })
+  )
   let stderr = ''
-  child.stderr.on('data', (chunk) => { stderr += chunk })
+  child.stderr.on('data', (chunk) => {
+    stderr += chunk
+  })
   child.on('error', reject)
-  child.on('exit', (code) => code === 0 ? resolve() : reject(new Error(`oversized worker exited ${code}: ${stderr}`)))
+  child.on('exit', (code) => (code === 0 ? resolve() : reject(new Error(`oversized worker exited ${code}: ${stderr}`))))
 })
 const oversizedState = JSON.parse(await readFile(oversizedIdentityFile, 'utf8'))
 if (oversizedState.providerSessionId !== '019-worker-after-oversized-frame') {
@@ -537,7 +686,9 @@ await new Promise((resolve, reject) => {
     }
     if (stdout.includes('rotation-gap-marker') && stdout.includes('new-active-marker')) finish()
   })
-  child.stderr.on('data', (chunk) => { stderr += chunk })
+  child.stderr.on('data', (chunk) => {
+    stderr += chunk
+  })
   child.on('error', finish)
   child.on('exit', (code, signal) => {
     if (code && signal !== 'SIGTERM') finish(new Error(`coord logs follow exited ${code}: ${stderr}`))
@@ -551,22 +702,40 @@ await new Promise((resolve, reject) => {
 continuationMode = true
 const continuationStartedAt = Date.now()
 await new Promise((resolve, reject) => {
-  const child = spawn(process.execPath, [
-    worker, '--join', 'run-worker', '--name', 'lead-continuation-worker', '--provider', 'codex',
-    '--attach', String(address.port), '--cwd', testDir, '--shared', '--identity', continuationIdentityFile,
-  ], {
-    env: {
-      ...process.env,
-      BRUMBY_COORD_HOME: coordHome,
-      CODEX_PATH: continuationCodex,
-      CONTINUATION_COUNT_FILE: continuationCountFile,
+  const child = spawn(
+    process.execPath,
+    [
+      worker,
+      '--join',
+      'run-worker',
+      '--name',
+      'lead-continuation-worker',
+      '--provider',
+      'codex',
+      '--attach',
+      String(address.port),
+      '--cwd',
+      testDir,
+      '--shared',
+      '--identity',
+      continuationIdentityFile,
+    ],
+    {
+      env: {
+        ...process.env,
+        BRUMBY_COORD_HOME: coordHome,
+        CODEX_PATH: continuationCodex,
+        CONTINUATION_COUNT_FILE: continuationCountFile,
+      },
+      stdio: ['ignore', 'pipe', 'pipe'],
     },
-    stdio: ['ignore', 'pipe', 'pipe'],
-  })
+  )
   let stderr = ''
-  child.stderr.on('data', (chunk) => { stderr += chunk })
+  child.stderr.on('data', (chunk) => {
+    stderr += chunk
+  })
   child.on('error', reject)
-  child.on('exit', (code) => code === 0 ? resolve() : reject(new Error(`continuation worker exited ${code}: ${stderr}`)))
+  child.on('exit', (code) => (code === 0 ? resolve() : reject(new Error(`continuation worker exited ${code}: ${stderr}`))))
 })
 continuationMode = false
 if (Number(await readFile(continuationCountFile, 'utf8')) !== 3) {
@@ -580,17 +749,36 @@ if (Date.now() - continuationStartedAt > 10_000) {
 // that lease instead of exiting and leaving stale recovery to rescue it later.
 onceOwnedMode = true
 await new Promise((resolve, reject) => {
-  const child = spawn(process.execPath, [
-    worker, '--join', 'run-worker', '--name', 'once-owned-worker', '--provider', 'codex',
-    '--attach', String(address.port), '--cwd', testDir, '--shared', '--once', '--identity', onceOwnedIdentityFile,
-  ], {
-    env: { ...process.env, BRUMBY_COORD_HOME: coordHome, CODEX_PATH: fakeCodex, CODEX_ARGS_FILE: codexArgsFile },
-    stdio: ['ignore', 'pipe', 'pipe'],
-  })
+  const child = spawn(
+    process.execPath,
+    [
+      worker,
+      '--join',
+      'run-worker',
+      '--name',
+      'once-owned-worker',
+      '--provider',
+      'codex',
+      '--attach',
+      String(address.port),
+      '--cwd',
+      testDir,
+      '--shared',
+      '--once',
+      '--identity',
+      onceOwnedIdentityFile,
+    ],
+    {
+      env: { ...process.env, BRUMBY_COORD_HOME: coordHome, CODEX_PATH: fakeCodex, CODEX_ARGS_FILE: codexArgsFile },
+      stdio: ['ignore', 'pipe', 'pipe'],
+    },
+  )
   let stderr = ''
-  child.stderr.on('data', (chunk) => { stderr += chunk })
+  child.stderr.on('data', (chunk) => {
+    stderr += chunk
+  })
   child.on('error', reject)
-  child.on('exit', (code) => code === 0 ? resolve() : reject(new Error(`once-owned worker exited ${code}: ${stderr}`)))
+  child.on('exit', (code) => (code === 0 ? resolve() : reject(new Error(`once-owned worker exited ${code}: ${stderr}`))))
 })
 onceOwnedMode = false
 const onceOwnedHandoff = requests.find((request) => request.action === 'handoff_task' && request.taskId === 'task-once-owned')
@@ -602,25 +790,42 @@ if (onceOwnedHandoff?.failureClass !== 'supervisor_stopped') {
 // leaving its task leased until stale recovery.
 onceOwnedMode = true
 await new Promise((resolve, reject) => {
-  const child = spawn(process.execPath, [
-    worker, '--join', 'run-worker', '--name', 'once-checkpoint-recovery-worker', '--provider', 'codex',
-    '--attach', String(address.port), '--cwd', testDir, '--shared', '--once', '--identity', onceCheckpointRecoveryIdentityFile,
-  ], {
-    env: { ...process.env, BRUMBY_COORD_HOME: coordHome, CODEX_PATH: fakeCodex, CODEX_ARGS_FILE: codexArgsFile },
-    stdio: ['ignore', 'pipe', 'pipe'],
-  })
+  const child = spawn(
+    process.execPath,
+    [
+      worker,
+      '--join',
+      'run-worker',
+      '--name',
+      'once-checkpoint-recovery-worker',
+      '--provider',
+      'codex',
+      '--attach',
+      String(address.port),
+      '--cwd',
+      testDir,
+      '--shared',
+      '--once',
+      '--identity',
+      onceCheckpointRecoveryIdentityFile,
+    ],
+    {
+      env: { ...process.env, BRUMBY_COORD_HOME: coordHome, CODEX_PATH: fakeCodex, CODEX_ARGS_FILE: codexArgsFile },
+      stdio: ['ignore', 'pipe', 'pipe'],
+    },
+  )
   let stderr = ''
-  child.stderr.on('data', (chunk) => { stderr += chunk })
+  child.stderr.on('data', (chunk) => {
+    stderr += chunk
+  })
   child.on('error', reject)
-  child.on('exit', (code) => code === 0 ? resolve() : reject(new Error(`once checkpoint recovery worker exited ${code}: ${stderr}`)))
+  child.on('exit', (code) => (code === 0 ? resolve() : reject(new Error(`once checkpoint recovery worker exited ${code}: ${stderr}`))))
 })
 onceOwnedMode = false
 if (onceCheckpointRecoveryWaits < 3) {
   throw new Error('bounded exit checkpoint did not retry transient Coordinator failures')
 }
-const recoveredOnceHandoff = requests.filter((request) => (
-  request.action === 'handoff_task' && request.taskId === 'task-once-owned'
-)).at(-1)
+const recoveredOnceHandoff = requests.filter((request) => request.action === 'handoff_task' && request.taskId === 'task-once-owned').at(-1)
 if (recoveredOnceHandoff?.failureClass !== 'supervisor_stopped') {
   throw new Error('bounded exit checkpoint did not hand off after Coordinator recovery')
 }
@@ -629,24 +834,42 @@ if (recoveredOnceHandoff?.failureClass !== 'supervisor_stopped') {
 // return owned work when the process receives the signal used by coord restart.
 shutdownMode = true
 await new Promise((resolve, reject) => {
-  const child = spawn(process.execPath, [
-    worker, '--join', 'run-worker', '--name', 'shutdown-worker', '--provider', 'codex',
-    '--attach', String(address.port), '--cwd', testDir, '--shared', '--identity', shutdownIdentityFile,
-  ], {
-    env: {
-      ...process.env,
-      BRUMBY_COORD_HOME: coordHome,
-      CODEX_PATH: shutdownCodex,
-      SHUTDOWN_READY_FILE: shutdownReadyFile,
-      SHUTDOWN_MARKER_FILE: shutdownMarkerFile,
-      BRUMBY_COORD_PROVIDER_STOP_GRACE_MS: '150',
+  const child = spawn(
+    process.execPath,
+    [
+      worker,
+      '--join',
+      'run-worker',
+      '--name',
+      'shutdown-worker',
+      '--provider',
+      'codex',
+      '--attach',
+      String(address.port),
+      '--cwd',
+      testDir,
+      '--shared',
+      '--identity',
+      shutdownIdentityFile,
+    ],
+    {
+      env: {
+        ...process.env,
+        BRUMBY_COORD_HOME: coordHome,
+        CODEX_PATH: shutdownCodex,
+        SHUTDOWN_READY_FILE: shutdownReadyFile,
+        SHUTDOWN_MARKER_FILE: shutdownMarkerFile,
+        BRUMBY_COORD_PROVIDER_STOP_GRACE_MS: '150',
+      },
+      stdio: ['ignore', 'pipe', 'pipe'],
     },
-    stdio: ['ignore', 'pipe', 'pipe'],
-  })
+  )
   let stderr = ''
-  child.stderr.on('data', (chunk) => { stderr += chunk })
+  child.stderr.on('data', (chunk) => {
+    stderr += chunk
+  })
   child.on('error', reject)
-  child.on('exit', (code) => code === 0 ? resolve() : reject(new Error(`shutdown worker exited ${code}: ${stderr}`)))
+  child.on('exit', (code) => (code === 0 ? resolve() : reject(new Error(`shutdown worker exited ${code}: ${stderr}`))))
   Promise.all([
     waitForFile(shutdownReadyFile),
     // This must become durable before the provider turn exits; otherwise a
@@ -675,25 +898,43 @@ if (shutdownHandoff?.failureClass !== 'supervisor_stopped') {
 timeoutMode = true
 const timeoutStartedAt = Date.now()
 await new Promise((resolve, reject) => {
-  const child = spawn(process.execPath, [
-    worker, '--join', 'run-worker', '--name', 'timeout-worker', '--provider', 'codex',
-    '--attach', String(address.port), '--cwd', testDir, '--shared', '--identity', timeoutIdentityFile,
-  ], {
-    env: {
-      ...process.env,
-      BRUMBY_COORD_HOME: coordHome,
-      CODEX_PATH: shutdownCodex,
-      SHUTDOWN_READY_FILE: timeoutReadyFile,
-      SHUTDOWN_MARKER_FILE: timeoutMarkerFile,
-      BRUMBY_COORD_PROVIDER_TURN_TIMEOUT_MS: '750',
-      BRUMBY_COORD_PROVIDER_STOP_GRACE_MS: '150',
+  const child = spawn(
+    process.execPath,
+    [
+      worker,
+      '--join',
+      'run-worker',
+      '--name',
+      'timeout-worker',
+      '--provider',
+      'codex',
+      '--attach',
+      String(address.port),
+      '--cwd',
+      testDir,
+      '--shared',
+      '--identity',
+      timeoutIdentityFile,
+    ],
+    {
+      env: {
+        ...process.env,
+        BRUMBY_COORD_HOME: coordHome,
+        CODEX_PATH: shutdownCodex,
+        SHUTDOWN_READY_FILE: timeoutReadyFile,
+        SHUTDOWN_MARKER_FILE: timeoutMarkerFile,
+        BRUMBY_COORD_PROVIDER_TURN_TIMEOUT_MS: '750',
+        BRUMBY_COORD_PROVIDER_STOP_GRACE_MS: '150',
+      },
+      stdio: ['ignore', 'pipe', 'pipe'],
     },
-    stdio: ['ignore', 'pipe', 'pipe'],
-  })
+  )
   let stderr = ''
-  child.stderr.on('data', (chunk) => { stderr += chunk })
+  child.stderr.on('data', (chunk) => {
+    stderr += chunk
+  })
   child.on('error', reject)
-  child.on('exit', (code) => code === 0 ? resolve() : reject(new Error(`timeout worker exited ${code}: ${stderr}`)))
+  child.on('exit', (code) => (code === 0 ? resolve() : reject(new Error(`timeout worker exited ${code}: ${stderr}`))))
 })
 timeoutMode = false
 if (Date.now() - timeoutStartedAt > 5_000) throw new Error('provider turn deadline did not stop the worker promptly')
@@ -717,26 +958,44 @@ if (timeoutHandoff?.failureClass !== 'provider_timeout') {
 inactivityMode = true
 const inactivityStartedAt = Date.now()
 await new Promise((resolve, reject) => {
-  const child = spawn(process.execPath, [
-    worker, '--join', 'run-worker', '--name', 'inactivity-worker', '--provider', 'codex',
-    '--attach', String(address.port), '--cwd', testDir, '--shared', '--identity', inactivityIdentityFile,
-  ], {
-    env: {
-      ...process.env,
-      BRUMBY_COORD_HOME: coordHome,
-      CODEX_PATH: shutdownCodex,
-      SHUTDOWN_READY_FILE: inactivityReadyFile,
-      SHUTDOWN_MARKER_FILE: inactivityMarkerFile,
-      BRUMBY_COORD_PROVIDER_TURN_TIMEOUT_MS: '5000',
-      BRUMBY_COORD_PROVIDER_INACTIVITY_TIMEOUT_MS: '500',
-      BRUMBY_COORD_PROVIDER_STOP_GRACE_MS: '150',
+  const child = spawn(
+    process.execPath,
+    [
+      worker,
+      '--join',
+      'run-worker',
+      '--name',
+      'inactivity-worker',
+      '--provider',
+      'codex',
+      '--attach',
+      String(address.port),
+      '--cwd',
+      testDir,
+      '--shared',
+      '--identity',
+      inactivityIdentityFile,
+    ],
+    {
+      env: {
+        ...process.env,
+        BRUMBY_COORD_HOME: coordHome,
+        CODEX_PATH: shutdownCodex,
+        SHUTDOWN_READY_FILE: inactivityReadyFile,
+        SHUTDOWN_MARKER_FILE: inactivityMarkerFile,
+        BRUMBY_COORD_PROVIDER_TURN_TIMEOUT_MS: '5000',
+        BRUMBY_COORD_PROVIDER_INACTIVITY_TIMEOUT_MS: '500',
+        BRUMBY_COORD_PROVIDER_STOP_GRACE_MS: '150',
+      },
+      stdio: ['ignore', 'pipe', 'pipe'],
     },
-    stdio: ['ignore', 'pipe', 'pipe'],
-  })
+  )
   let stderr = ''
-  child.stderr.on('data', (chunk) => { stderr += chunk })
+  child.stderr.on('data', (chunk) => {
+    stderr += chunk
+  })
   child.on('error', reject)
-  child.on('exit', (code) => code === 0 ? resolve() : reject(new Error(`inactivity worker exited ${code}: ${stderr}`)))
+  child.on('exit', (code) => (code === 0 ? resolve() : reject(new Error(`inactivity worker exited ${code}: ${stderr}`))))
 })
 inactivityMode = false
 if (Date.now() - inactivityStartedAt > 3_000) throw new Error('provider inactivity watchdog waited for the absolute deadline')
@@ -752,28 +1011,48 @@ if (inactivityHandoff?.failureClass !== 'provider_timeout') {
 // model turn; waiting for providerTick to return would permit post-stop writes.
 snapshot.run.status = 'running'
 await new Promise((resolve, reject) => {
-  const child = spawn(process.execPath, [
-    worker, '--join', 'run-worker', '--name', 'active-terminal-worker', '--provider', 'codex',
-    '--attach', String(address.port), '--cwd', testDir, '--shared', '--identity', activeTerminalIdentityFile,
-  ], {
-    env: {
-      ...process.env,
-      BRUMBY_COORD_HOME: coordHome,
-      CODEX_PATH: shutdownCodex,
-      SHUTDOWN_READY_FILE: activeTerminalReadyFile,
-      SHUTDOWN_MARKER_FILE: activeTerminalMarkerFile,
-      BRUMBY_COORD_PROVIDER_TURN_TIMEOUT_MS: '5000',
-      BRUMBY_COORD_PROVIDER_INACTIVITY_TIMEOUT_MS: '5000',
-      BRUMBY_COORD_RUN_CHECK_INTERVAL_MS: '100',
-      BRUMBY_COORD_PROVIDER_STOP_GRACE_MS: '150',
+  const child = spawn(
+    process.execPath,
+    [
+      worker,
+      '--join',
+      'run-worker',
+      '--name',
+      'active-terminal-worker',
+      '--provider',
+      'codex',
+      '--attach',
+      String(address.port),
+      '--cwd',
+      testDir,
+      '--shared',
+      '--identity',
+      activeTerminalIdentityFile,
+    ],
+    {
+      env: {
+        ...process.env,
+        BRUMBY_COORD_HOME: coordHome,
+        CODEX_PATH: shutdownCodex,
+        SHUTDOWN_READY_FILE: activeTerminalReadyFile,
+        SHUTDOWN_MARKER_FILE: activeTerminalMarkerFile,
+        BRUMBY_COORD_PROVIDER_TURN_TIMEOUT_MS: '5000',
+        BRUMBY_COORD_PROVIDER_INACTIVITY_TIMEOUT_MS: '5000',
+        BRUMBY_COORD_RUN_CHECK_INTERVAL_MS: '100',
+        BRUMBY_COORD_PROVIDER_STOP_GRACE_MS: '150',
+      },
+      stdio: ['ignore', 'pipe', 'pipe'],
     },
-    stdio: ['ignore', 'pipe', 'pipe'],
-  })
+  )
   let stderr = ''
-  child.stderr.on('data', (chunk) => { stderr += chunk })
+  child.stderr.on('data', (chunk) => {
+    stderr += chunk
+  })
   child.on('error', reject)
-  child.on('exit', (code) => code === 0 ? resolve() : reject(new Error(`active terminal worker exited ${code}: ${stderr}`)))
-  waitForFile(activeTerminalReadyFile).then(() => { snapshot.run.status = 'completed' }, reject)
+  child.on('exit', (code) => (code === 0 ? resolve() : reject(new Error(`active terminal worker exited ${code}: ${stderr}`))))
+  waitForFile(activeTerminalReadyFile).then(() => {
+    snapshot.run.status = 'completed'
+  }, reject)
 })
 if ((await readFile(activeTerminalMarkerFile, 'utf8')) !== 'term received') {
   throw new Error('terminal run monitor did not interrupt the active provider process')
@@ -784,28 +1063,48 @@ if ((await readFile(activeTerminalMarkerFile, 'utf8')) !== 'term received') {
 // expected absence as a transport failure.
 snapshot.run.status = 'running'
 await new Promise((resolve, reject) => {
-  const child = spawn(process.execPath, [
-    worker, '--join', 'run-worker', '--name', 'active-deleted-worker', '--provider', 'codex',
-    '--attach', String(address.port), '--cwd', testDir, '--shared', '--identity', activeDeletedIdentityFile,
-  ], {
-    env: {
-      ...process.env,
-      BRUMBY_COORD_HOME: coordHome,
-      CODEX_PATH: shutdownCodex,
-      SHUTDOWN_READY_FILE: activeDeletedReadyFile,
-      SHUTDOWN_MARKER_FILE: activeDeletedMarkerFile,
-      BRUMBY_COORD_PROVIDER_TURN_TIMEOUT_MS: '5000',
-      BRUMBY_COORD_PROVIDER_INACTIVITY_TIMEOUT_MS: '5000',
-      BRUMBY_COORD_RUN_CHECK_INTERVAL_MS: '100',
-      BRUMBY_COORD_PROVIDER_STOP_GRACE_MS: '150',
+  const child = spawn(
+    process.execPath,
+    [
+      worker,
+      '--join',
+      'run-worker',
+      '--name',
+      'active-deleted-worker',
+      '--provider',
+      'codex',
+      '--attach',
+      String(address.port),
+      '--cwd',
+      testDir,
+      '--shared',
+      '--identity',
+      activeDeletedIdentityFile,
+    ],
+    {
+      env: {
+        ...process.env,
+        BRUMBY_COORD_HOME: coordHome,
+        CODEX_PATH: shutdownCodex,
+        SHUTDOWN_READY_FILE: activeDeletedReadyFile,
+        SHUTDOWN_MARKER_FILE: activeDeletedMarkerFile,
+        BRUMBY_COORD_PROVIDER_TURN_TIMEOUT_MS: '5000',
+        BRUMBY_COORD_PROVIDER_INACTIVITY_TIMEOUT_MS: '5000',
+        BRUMBY_COORD_RUN_CHECK_INTERVAL_MS: '100',
+        BRUMBY_COORD_PROVIDER_STOP_GRACE_MS: '150',
+      },
+      stdio: ['ignore', 'pipe', 'pipe'],
     },
-    stdio: ['ignore', 'pipe', 'pipe'],
-  })
+  )
   let stderr = ''
-  child.stderr.on('data', (chunk) => { stderr += chunk })
+  child.stderr.on('data', (chunk) => {
+    stderr += chunk
+  })
   child.on('error', reject)
-  child.on('exit', (code) => code === 0 ? resolve() : reject(new Error(`active deleted worker exited ${code}: ${stderr}`)))
-  waitForFile(activeDeletedReadyFile).then(() => { deletedMode = true }, reject)
+  child.on('exit', (code) => (code === 0 ? resolve() : reject(new Error(`active deleted worker exited ${code}: ${stderr}`))))
+  waitForFile(activeDeletedReadyFile).then(() => {
+    deletedMode = true
+  }, reject)
 })
 deletedMode = false
 if ((await readFile(activeDeletedMarkerFile, 'utf8')) !== 'term received') {
@@ -817,17 +1116,35 @@ if ((await readFile(activeDeletedMarkerFile, 'utf8')) !== 'term received') {
 // forever without another Coordinator read.
 snapshot.run.status = 'completed'
 await new Promise((resolve, reject) => {
-  const child = spawn(process.execPath, [
-    worker, '--join', 'run-worker', '--name', 'terminal-worker', '--provider', 'codex',
-    '--attach', String(address.port), '--cwd', testDir, '--shared', '--identity', terminalIdentityFile,
-  ], {
-    env: { ...process.env, BRUMBY_COORD_HOME: coordHome, CODEX_PATH: failingCodex },
-    stdio: ['ignore', 'pipe', 'pipe'],
-  })
+  const child = spawn(
+    process.execPath,
+    [
+      worker,
+      '--join',
+      'run-worker',
+      '--name',
+      'terminal-worker',
+      '--provider',
+      'codex',
+      '--attach',
+      String(address.port),
+      '--cwd',
+      testDir,
+      '--shared',
+      '--identity',
+      terminalIdentityFile,
+    ],
+    {
+      env: { ...process.env, BRUMBY_COORD_HOME: coordHome, CODEX_PATH: failingCodex },
+      stdio: ['ignore', 'pipe', 'pipe'],
+    },
+  )
   let stderr = ''
-  child.stderr.on('data', (chunk) => { stderr += chunk })
+  child.stderr.on('data', (chunk) => {
+    stderr += chunk
+  })
   child.on('error', reject)
-  child.on('exit', (code) => code === 0 ? resolve() : reject(new Error(`terminal worker exited ${code}: ${stderr}`)))
+  child.on('exit', (code) => (code === 0 ? resolve() : reject(new Error(`terminal worker exited ${code}: ${stderr}`))))
 })
 if (!requests.some((request) => request.action === 'wait')) {
   throw new Error('failed provider tick did not check whether the Coordinator run was terminal')
@@ -839,22 +1156,39 @@ snapshot.run.status = 'running'
 // unowned failure, it must return that task immediately on its first failure.
 onceFailedOwnedMode = true
 await new Promise((resolve, reject) => {
-  const child = spawn(process.execPath, [
-    worker, '--join', 'run-worker', '--name', 'once-failed-owned-worker', '--provider', 'codex',
-    '--attach', String(address.port), '--cwd', testDir, '--shared', '--once', '--identity', onceFailedOwnedIdentityFile,
-  ], {
-    env: { ...process.env, BRUMBY_COORD_HOME: coordHome, CODEX_PATH: failingCodex },
-    stdio: ['ignore', 'pipe', 'pipe'],
-  })
+  const child = spawn(
+    process.execPath,
+    [
+      worker,
+      '--join',
+      'run-worker',
+      '--name',
+      'once-failed-owned-worker',
+      '--provider',
+      'codex',
+      '--attach',
+      String(address.port),
+      '--cwd',
+      testDir,
+      '--shared',
+      '--once',
+      '--identity',
+      onceFailedOwnedIdentityFile,
+    ],
+    {
+      env: { ...process.env, BRUMBY_COORD_HOME: coordHome, CODEX_PATH: failingCodex },
+      stdio: ['ignore', 'pipe', 'pipe'],
+    },
+  )
   let stderr = ''
-  child.stderr.on('data', (chunk) => { stderr += chunk })
+  child.stderr.on('data', (chunk) => {
+    stderr += chunk
+  })
   child.on('error', reject)
-  child.on('exit', (code) => code === 0 ? resolve() : reject(new Error(`failed owned --once worker exited ${code}: ${stderr}`)))
+  child.on('exit', (code) => (code === 0 ? resolve() : reject(new Error(`failed owned --once worker exited ${code}: ${stderr}`))))
 })
 onceFailedOwnedMode = false
-const onceFailedOwnedHandoff = requests.find((request) => (
-  request.action === 'handoff_task' && request.taskId === 'task-once-failed-owned'
-))
+const onceFailedOwnedHandoff = requests.find((request) => request.action === 'handoff_task' && request.taskId === 'task-once-failed-owned')
 if (onceFailedOwnedHandoff?.failureClass !== 'provider_failure') {
   throw new Error('failed --once worker did not return newly owned work on its first provider failure')
 }
@@ -865,22 +1199,39 @@ if (onceFailedOwnedHandoff?.failureClass !== 'provider_failure') {
 ownershipRecoveryMode = true
 ownershipWaitFailuresRemaining = 2
 await new Promise((resolve, reject) => {
-  const child = spawn(process.execPath, [
-    worker, '--join', 'run-worker', '--name', 'ownership-recovery-worker', '--provider', 'codex',
-    '--attach', String(address.port), '--cwd', testDir, '--shared', '--once', '--identity', ownershipRecoveryIdentityFile,
-  ], {
-    env: { ...process.env, BRUMBY_COORD_HOME: coordHome, CODEX_PATH: failingCodex },
-    stdio: ['ignore', 'pipe', 'pipe'],
-  })
+  const child = spawn(
+    process.execPath,
+    [
+      worker,
+      '--join',
+      'run-worker',
+      '--name',
+      'ownership-recovery-worker',
+      '--provider',
+      'codex',
+      '--attach',
+      String(address.port),
+      '--cwd',
+      testDir,
+      '--shared',
+      '--once',
+      '--identity',
+      ownershipRecoveryIdentityFile,
+    ],
+    {
+      env: { ...process.env, BRUMBY_COORD_HOME: coordHome, CODEX_PATH: failingCodex },
+      stdio: ['ignore', 'pipe', 'pipe'],
+    },
+  )
   let stderr = ''
-  child.stderr.on('data', (chunk) => { stderr += chunk })
+  child.stderr.on('data', (chunk) => {
+    stderr += chunk
+  })
   child.on('error', reject)
-  child.on('exit', (code) => code === 0 ? resolve() : reject(new Error(`ownership recovery worker exited ${code}: ${stderr}`)))
+  child.on('exit', (code) => (code === 0 ? resolve() : reject(new Error(`ownership recovery worker exited ${code}: ${stderr}`))))
 })
 ownershipRecoveryMode = false
-const ownershipRecoveryHandoff = requests.find((request) => (
-  request.action === 'handoff_task' && request.taskId === 'task-ownership-recovery'
-))
+const ownershipRecoveryHandoff = requests.find((request) => request.action === 'handoff_task' && request.taskId === 'task-ownership-recovery')
 if (ownershipRecoveryHandoff?.failureClass !== 'provider_failure') {
   throw new Error('worker did not preserve and hand off ownership after transient status-read failures')
 }
@@ -891,15 +1242,34 @@ if (requests.some((request) => request.action === 'leave_run' && request.name ==
 // --once is a bounded automation primitive: an unowned provider failure must
 // return control immediately instead of entering the supervisor retry loop.
 await new Promise((resolve, reject) => {
-  const child = spawn(process.execPath, [
-    worker, '--join', 'run-worker', '--name', 'once-failure-worker', '--provider', 'codex',
-    '--attach', String(address.port), '--cwd', testDir, '--shared', '--once', '--identity', onceFailureIdentityFile,
-  ], {
-    env: { ...process.env, BRUMBY_COORD_HOME: coordHome, CODEX_PATH: failingCodex },
-    stdio: ['ignore', 'pipe', 'pipe'],
-  })
+  const child = spawn(
+    process.execPath,
+    [
+      worker,
+      '--join',
+      'run-worker',
+      '--name',
+      'once-failure-worker',
+      '--provider',
+      'codex',
+      '--attach',
+      String(address.port),
+      '--cwd',
+      testDir,
+      '--shared',
+      '--once',
+      '--identity',
+      onceFailureIdentityFile,
+    ],
+    {
+      env: { ...process.env, BRUMBY_COORD_HOME: coordHome, CODEX_PATH: failingCodex },
+      stdio: ['ignore', 'pipe', 'pipe'],
+    },
+  )
   let stderr = ''
-  child.stderr.on('data', (chunk) => { stderr += chunk })
+  child.stderr.on('data', (chunk) => {
+    stderr += chunk
+  })
   child.on('error', reject)
   child.on('exit', (code) => {
     if (code !== 1) reject(new Error(`failed --once worker exited ${code}: ${stderr}`))
@@ -915,15 +1285,34 @@ if (!requests.some((request) => request.action === 'leave_run' && request.name =
 // with status 0. The supervisor must treat the structured turn as failed or it
 // will immediately spend another provider turn forever on unchanged work.
 await new Promise((resolve, reject) => {
-  const child = spawn(process.execPath, [
-    worker, '--join', 'run-worker', '--name', 'zero-exit-error-worker', '--provider', 'pi',
-    '--attach', String(address.port), '--cwd', testDir, '--shared', '--once', '--identity', zeroExitErrorIdentityFile,
-  ], {
-    env: { ...process.env, BRUMBY_COORD_HOME: coordHome, PI_PATH: zeroExitErrorPi },
-    stdio: ['ignore', 'pipe', 'pipe'],
-  })
+  const child = spawn(
+    process.execPath,
+    [
+      worker,
+      '--join',
+      'run-worker',
+      '--name',
+      'zero-exit-error-worker',
+      '--provider',
+      'pi',
+      '--attach',
+      String(address.port),
+      '--cwd',
+      testDir,
+      '--shared',
+      '--once',
+      '--identity',
+      zeroExitErrorIdentityFile,
+    ],
+    {
+      env: { ...process.env, BRUMBY_COORD_HOME: coordHome, PI_PATH: zeroExitErrorPi },
+      stdio: ['ignore', 'pipe', 'pipe'],
+    },
+  )
   let stderr = ''
-  child.stderr.on('data', (chunk) => { stderr += chunk })
+  child.stderr.on('data', (chunk) => {
+    stderr += chunk
+  })
   child.on('error', reject)
   child.on('exit', (code) => {
     if (code !== 1) reject(new Error(`zero-exit provider error worker exited ${code}: ${stderr}`))
@@ -939,20 +1328,41 @@ if (!requests.some((request) => request.action === 'leave_run' && request.name =
 // A durable startup/provider failure before claim must retire the participant
 // and exit instead of retrying forever as a misleading `ready` executor.
 await new Promise((resolve, reject) => {
-  const child = spawn(process.execPath, [
-    worker, '--join', 'run-worker', '--name', 'preclaim-failure-worker', '--provider', 'codex',
-    '--attach', String(address.port), '--cwd', testDir, '--shared', '--identity', preclaimFailureIdentityFile,
-  ], {
-    env: { ...process.env, BRUMBY_COORD_HOME: coordHome, CODEX_PATH: rateLimitedCodex },
-    stdio: ['ignore', 'pipe', 'pipe'],
-  })
+  const child = spawn(
+    process.execPath,
+    [
+      worker,
+      '--join',
+      'run-worker',
+      '--name',
+      'preclaim-failure-worker',
+      '--provider',
+      'codex',
+      '--attach',
+      String(address.port),
+      '--cwd',
+      testDir,
+      '--shared',
+      '--identity',
+      preclaimFailureIdentityFile,
+    ],
+    {
+      env: { ...process.env, BRUMBY_COORD_HOME: coordHome, CODEX_PATH: rateLimitedCodex },
+      stdio: ['ignore', 'pipe', 'pipe'],
+    },
+  )
   let stderr = ''
-  child.stderr.on('data', (chunk) => { stderr += chunk })
+  child.stderr.on('data', (chunk) => {
+    stderr += chunk
+  })
   const timer = setTimeout(() => {
     child.kill('SIGKILL')
     reject(new Error(`pre-claim provider failure retried forever: ${stderr}`))
   }, 5_000)
-  child.on('error', (error) => { clearTimeout(timer); reject(error) })
+  child.on('error', (error) => {
+    clearTimeout(timer)
+    reject(error)
+  })
   child.on('exit', (code) => {
     clearTimeout(timer)
     code === 1 ? resolve() : reject(new Error(`pre-claim failure worker exited ${code}: ${stderr}`))
@@ -966,19 +1376,36 @@ if (!requests.some((request) => request.action === 'leave_run' && request.name =
 // hands the task back instead of entering the retry loop.
 handoffMode = true
 await new Promise((resolve, reject) => {
-  const child = spawn(process.execPath, [
-    worker, '--join', 'run-worker', '--name', 'handoff-worker', '--provider', 'codex',
-    '--attach', String(address.port), '--cwd', testDir, '--shared', '--once', '--identity', handoffIdentityFile,
-  ], {
-    env: { ...process.env, BRUMBY_COORD_HOME: coordHome, CODEX_PATH: rateLimitedCodex },
-    stdio: ['ignore', 'pipe', 'pipe'],
-  })
+  const child = spawn(
+    process.execPath,
+    [
+      worker,
+      '--join',
+      'run-worker',
+      '--name',
+      'handoff-worker',
+      '--provider',
+      'codex',
+      '--attach',
+      String(address.port),
+      '--cwd',
+      testDir,
+      '--shared',
+      '--once',
+      '--identity',
+      handoffIdentityFile,
+    ],
+    {
+      env: { ...process.env, BRUMBY_COORD_HOME: coordHome, CODEX_PATH: rateLimitedCodex },
+      stdio: ['ignore', 'pipe', 'pipe'],
+    },
+  )
   let stderr = ''
-  child.stderr.on('data', (chunk) => { stderr += chunk })
+  child.stderr.on('data', (chunk) => {
+    stderr += chunk
+  })
   child.on('error', reject)
-  child.on('exit', (code) => code === 0
-    ? resolve()
-    : reject(new Error(`handoff worker exited ${code}: ${stderr}`)))
+  child.on('exit', (code) => (code === 0 ? resolve() : reject(new Error(`handoff worker exited ${code}: ${stderr}`))))
 })
 const handoffRequest = requests.find((request) => request.action === 'handoff_task' && request.taskId === 'task-handoff')
 if (handoffRequest?.taskId !== 'task-handoff' || handoffRequest?.failureClass !== 'rate_limited') {
@@ -1024,31 +1451,39 @@ await writeWorkerRecord(path.join(testDir, 'stale-worker.json'), {
   activity: { state: 'blocked', reason: 'Old task state' },
   heartbeatAt: new Date(0).toISOString(),
 })
-const workerList = JSON.parse(execFileSync(process.execPath, [launcher, 'coord', 'workers', '--json'], {
-  env: adminEnv,
-  encoding: 'utf8',
-}))
+const workerList = JSON.parse(
+  execFileSync(process.execPath, [launcher, 'coord', 'workers', '--json'], {
+    env: adminEnv,
+    encoding: 'utf8',
+  }),
+)
 if (!workerList.some((record) => record.identityFile === identityFile && record.logFile)) {
   throw new Error('coord workers omitted the persistent worker registration')
 }
-const staleWorkers = JSON.parse(execFileSync(process.execPath, [launcher, 'coord', 'workers', '--json', '--status', 'stale'], {
-  env: adminEnv,
-  encoding: 'utf8',
-}))
+const staleWorkers = JSON.parse(
+  execFileSync(process.execPath, [launcher, 'coord', 'workers', '--json', '--status', 'stale'], {
+    env: adminEnv,
+    encoding: 'utf8',
+  }),
+)
 if (staleWorkers.length !== 1 || staleWorkers[0]?.name !== 'stale-worker') {
   throw new Error('coord workers --status stale did not use computed worker liveness')
 }
-const runningWorkers = JSON.parse(execFileSync(process.execPath, [launcher, 'coord', 'workers', '--json', '--status', 'running'], {
-  env: adminEnv,
-  encoding: 'utf8',
-}))
+const runningWorkers = JSON.parse(
+  execFileSync(process.execPath, [launcher, 'coord', 'workers', '--json', '--status', 'running'], {
+    env: adminEnv,
+    encoding: 'utf8',
+  }),
+)
 if (runningWorkers.some((record) => record.name === 'stale-worker')) {
   throw new Error('coord workers --status running included a dead stale registration')
 }
-const blockedWorkers = JSON.parse(execFileSync(process.execPath, [launcher, 'coord', 'workers', '--json', '--activity', 'blocked'], {
-  env: adminEnv,
-  encoding: 'utf8',
-}))
+const blockedWorkers = JSON.parse(
+  execFileSync(process.execPath, [launcher, 'coord', 'workers', '--json', '--activity', 'blocked'], {
+    env: adminEnv,
+    encoding: 'utf8',
+  }),
+)
 if (blockedWorkers.some((record) => record.name === 'stale-worker')) {
   throw new Error('activity filter presented a dead worker as currently blocked')
 }
@@ -1067,9 +1502,9 @@ if (!rotatedLogOutput.includes('rotation-gap-marker') || !rotatedLogOutput.inclu
   throw new Error('coord logs did not combine the retained rotated and active worker logs')
 }
 const doctorStartedAt = Date.now()
-const doctor = JSON.parse(await runNode([
-  launcher, 'coord', 'doctor', '--json', '--attach', String(address.port), '--identity', identityFile, '--limit', '1',
-], adminEnv))
+const doctor = JSON.parse(
+  await runNode([launcher, 'coord', 'doctor', '--json', '--attach', String(address.port), '--identity', identityFile, '--limit', '1'], adminEnv),
+)
 if (Date.now() - doctorStartedAt > 1_800) {
   throw new Error('coord doctor checked unavailable provider CLIs sequentially')
 }
@@ -1085,14 +1520,20 @@ if (piDoctor?.ok !== false || !String(piDoctor?.error ?? '').includes('ETIMEDOUT
 }
 snapshot.run.status = 'completed'
 const preFailoverIdentity = JSON.parse(await readFile(identityFile, 'utf8'))
-await writeFile(identityFile, `${JSON.stringify({
-  ...preFailoverIdentity,
-  lastFailureClass: 'rate_limited',
-  lastError: 'previous provider exhausted its quota',
-}, null, 2)}\n`, { mode: 0o600 })
-const restartOutput = await runNode([
-  launcher, 'coord', 'restart', identityFile, '--provider', 'copilot',
-], adminEnv)
+await writeFile(
+  identityFile,
+  `${JSON.stringify(
+    {
+      ...preFailoverIdentity,
+      lastFailureClass: 'rate_limited',
+      lastError: 'previous provider exhausted its quota',
+    },
+    null,
+    2,
+  )}\n`,
+  { mode: 0o600 },
+)
+const restartOutput = await runNode([launcher, 'coord', 'restart', identityFile, '--provider', 'copilot'], adminEnv)
 if (!restartOutput.includes('Restarted')) throw new Error('coord restart did not relaunch the selected worker')
 const failedOverIdentity = await waitForJsonValue(identityFile, 'provider', 'copilot')
 if (failedOverIdentity.provider !== 'copilot') {

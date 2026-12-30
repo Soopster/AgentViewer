@@ -15,9 +15,7 @@
 
 import { listPluginSurfaces, type PluginPopoverSurfaceId } from '../../lib/plugins/catalog'
 
-type BuiltinPopoverWindowKind =
-  | 'engineering-inspector'
-  | 'attention'
+type BuiltinPopoverWindowKind = 'engineering-inspector' | 'attention'
 
 /**
  * Built-in kinds plus every TUI plugin surface that is not also a side-panel
@@ -40,9 +38,20 @@ const BUILTIN_POPOVER_WINDOWS: Record<BuiltinPopoverWindowKind, PopoverWindowSpe
 }
 
 export const POPOVER_WINDOWS: Record<PopoverWindowKind, PopoverWindowSpec> = {
-  ...Object.fromEntries(listPluginSurfaces('tui').filter(surface => surface.placements.includes('window') && !surface.placements.includes('panel')).map(surface => [surface.id, {
-    title: surface.title, pin: surface.pin === 'cwd' ? null : surface.pin, single: surface.single, keys: surface.keys === 'capture' ? 'capture' : 'window', palette: surface.windowLabel,
-  } satisfies PopoverWindowSpec])) as Record<PluginPopoverSurfaceId, PopoverWindowSpec>,
+  ...(Object.fromEntries(
+    listPluginSurfaces('tui')
+      .filter((surface) => surface.placements.includes('window') && !surface.placements.includes('panel'))
+      .map((surface) => [
+        surface.id,
+        {
+          title: surface.title,
+          pin: surface.pin === 'cwd' ? null : surface.pin,
+          single: surface.single,
+          keys: surface.keys === 'capture' ? 'capture' : 'window',
+          palette: surface.windowLabel,
+        } satisfies PopoverWindowSpec,
+      ]),
+  ) as Record<PluginPopoverSurfaceId, PopoverWindowSpec>),
   ...BUILTIN_POPOVER_WINDOWS,
 }
 

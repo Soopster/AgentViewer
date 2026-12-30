@@ -82,7 +82,10 @@ for (const session of sessions) {
     cursor = batch.cursor
   }
 
-  const activating = await (await import('../lib/copilotClient')).acquireCopilotSession(sessionId)
+  const activating = await (
+    await import('../lib/copilotClient')
+  )
+    .acquireCopilotSession(sessionId)
     .then((live) => (live as typeof live & { getEvents(): Promise<SessionEvent[]> }).getEvents())
   await evictCopilotSession(sessionId).catch(() => {})
 
@@ -90,8 +93,7 @@ for (const session of sessions) {
   const extra = activating.filter((event) => !journalIds.has(event.id))
   assert.ok(
     extra.every((event) => event.type === 'session.resume'),
-    `${sessionId}: the activating reader saw events the journal does not have, beyond its own resume: `
-      + extra.map((event) => event.type).join(', '),
+    `${sessionId}: the activating reader saw events the journal does not have, beyond its own resume: ` + extra.map((event) => event.type).join(', '),
   )
   assert.ok(
     // `session.usage_record` is bookkeeping the CLI writes to the journal that the SDK
@@ -110,8 +112,8 @@ for (const session of sessions) {
   assert.equal(messages.length, fromJournal.length, `${sessionId}: adapter transcript does not match the journal`)
 
   console.log(
-    `  ${sessionId.slice(0, 8)} · ${journal.length} journal event(s) · ${messages.length} message(s)`
-    + ` · model ${info.currentModel ?? 'unknown'} · +${extra.length} resume event(s) avoided`,
+    `  ${sessionId.slice(0, 8)} · ${journal.length} journal event(s) · ${messages.length} message(s)` +
+      ` · model ${info.currentModel ?? 'unknown'} · +${extra.length} resume event(s) avoided`,
   )
 }
 

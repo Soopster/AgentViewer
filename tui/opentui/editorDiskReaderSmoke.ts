@@ -53,16 +53,16 @@ try {
   // refuses the file rather than showing text a later save would write back
   // over the file's own bytes.
   const latin1 = join(root, 'latin1.txt')
-  await writeFile(latin1, Buffer.from([0x63, 0x61, 0x66, 0xE9, 0x0A]))
+  await writeFile(latin1, Buffer.from([0x63, 0x61, 0x66, 0xe9, 0x0a]))
   await assert.rejects(reader.read('latin1.txt'), /valid UTF-8/)
-  await writeFile(join(root, 'binary.dat'), Buffer.from([0x61, 0x00, 0x62, 0x0A]))
+  await writeFile(join(root, 'binary.dat'), Buffer.from([0x61, 0x00, 0x62, 0x0a]))
   await assert.rejects(reader.read('binary.dat'), /NUL bytes/)
   // A BOM is reported beside the text, not left in it — the same treatment a
   // CRLF ending gets, and for the same reason. The edit buffer silently drops a
   // leading U+FEFF, so text that still carried one never compared equal to the
   // buffer's copy: every BOM'd file would read as externally changed forever,
   // and Visual Studio writes a BOM into most files it creates.
-  await writeFile(join(root, 'bom.txt'), Buffer.concat([Buffer.from([0xEF, 0xBB, 0xBF]), Buffer.from('hello\r\n')]))
+  await writeFile(join(root, 'bom.txt'), Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), Buffer.from('hello\r\n')]))
   const bom = await reader.read('bom.txt')
   assert.equal(bom.disk, 'hello\n')
   assert.equal(bom.lineEnding, '\r\n')
@@ -83,7 +83,7 @@ try {
       // BigInt(…) rather than an `n` literal: this file is inside the web
       // tsconfig's program too, and that target predates BigInt literals.
       const nanosecondsPerSecond = BigInt(1_000_000_000)
-      const seconds = info.mtimeNs / nanosecondsPerSecond * nanosecondsPerSecond
+      const seconds = (info.mtimeNs / nanosecondsPerSecond) * nanosecondsPerSecond
       return { dev: info.dev, ino: info.ino, size: info.size, mtimeNs: seconds, ctimeNs: seconds, mtimeMs: Number(seconds / BigInt(1_000_000)) }
     },
   })
@@ -92,7 +92,11 @@ try {
   assert.equal((await coarse.read('racy.txt')).disk, 'one\n')
   // Same length, same second, written in place: indistinguishable to the stamp.
   const handle = await open(racy, 'r+')
-  try { await handle.write('six', 0) } finally { await handle.close() }
+  try {
+    await handle.write('six', 0)
+  } finally {
+    await handle.close()
+  }
   const sameSecond = new Date(Math.floor(Date.now() / 1000) * 1000)
   await utimes(racy, sameSecond, sameSecond)
   assert.equal((await coarse.read('racy.txt')).disk, 'six\n', 'a racily-clean timestamp is not trusted as proof of no change')

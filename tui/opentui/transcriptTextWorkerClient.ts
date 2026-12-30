@@ -21,14 +21,16 @@ export async function transcriptText(messages: ThreadedMessage[]): Promise<strin
           const settings = index === 0 ? readPluginSettings() : undefined
           index += batch.length
           worker.postMessage({ messages: batch, settings, last: index === messages.length } satisfies TextBatch)
-        } catch (error) { reject(error) }
+        } catch (error) {
+          reject(error)
+        }
       }
       worker.onmessage = ({ data }: MessageEvent<TextReply>) => {
         if ('next' in data) send()
         else if ('error' in data) reject(new Error(data.error))
         else resolve(data.text)
       }
-      worker.onerror = event => reject(new Error(event.message))
+      worker.onerror = (event) => reject(new Error(event.message))
       send()
     })
   } finally {

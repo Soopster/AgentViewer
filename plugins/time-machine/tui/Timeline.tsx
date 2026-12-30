@@ -64,15 +64,11 @@ export function Timeline({ h, width, theme: t, accent, roomy, lanes, openCluster
   const frozen = useRef<ReturnType<typeof markers> | null>(null)
   const margin = width >= 76 ? 10 : 0
   const size = Math.max(2, width - margin - 1)
-  const current = useMemo(
-    () => (h.selected ? markers(h.list, size, h.zoom, h.selected, h.runs) : null),
-    [h.list, size, h.zoom, h.selected, h.runs],
-  )
+  const current = useMemo(() => (h.selected ? markers(h.list, size, h.zoom, h.selected, h.runs) : null), [h.list, size, h.zoom, h.selected, h.runs])
   if (!current || !h.selected) return <text fg={t.muted}>{h.status}</text>
   const track = drag && frozen.current ? frozen.current : current
   const { start, end, cells } = track
-  const xOf = (m?: Moment) =>
-    !m || m.at < start || m.at > end ? -1 : Math.round(((m.at - start) / Math.max(1, end - start)) * (size - 1))
+  const xOf = (m?: Moment) => (!m || m.at < start || m.at > end ? -1 : Math.round(((m.at - start) / Math.max(1, end - start)) * (size - 1)))
   const a = xOf(h.a ?? h.start),
     b = xOf(h.b ?? h.finish),
     head = xOf(h.selected)
@@ -93,8 +89,7 @@ export function Timeline({ h, width, theme: t, accent, roomy, lanes, openCluster
     frozen.current = null
     setDrag(undefined)
   }
-  const inLane = (x: number, label?: string) =>
-    label ? (cells[x]?.items.filter((m) => kind(m) === label) ?? []) : (cells[x]?.items ?? [])
+  const inLane = (x: number, label?: string) => (label ? (cells[x]?.items.filter((m) => kind(m) === label) ?? []) : (cells[x]?.items ?? []))
   function events(handle: 'A' | 'B' | 'playhead', label?: string) {
     return {
       onMouseDown: (e: MouseEvent) => {
@@ -139,10 +134,7 @@ export function Timeline({ h, width, theme: t, accent, roomy, lanes, openCluster
   const hoveredMoments = hover === undefined ? [] : inLane(hover, hoverLane)
   const focus = hover === undefined ? h.selected : (hoveredMoments[0] ?? target(hover))
   const hint = stamp(focus.at) + '  ' + kind(focus) + '  ' + focus.label
-  const ticks = Math.max(
-    1,
-    Math.min(Math.floor(size / 31), Math.floor((end - start) / (end - start > 86400000 ? 86400000 : 60000))),
-  )
+  const ticks = Math.max(1, Math.min(Math.floor(size / 31), Math.floor((end - start) / (end - start > 86400000 ? 86400000 : 60000))))
   const labels = Array.from({ length: ticks + 1 }, (_, i) => {
     const d = new Date(start + ((end - start) * i) / ticks)
     return d.toLocaleString(
@@ -156,11 +148,7 @@ export function Timeline({ h, width, theme: t, accent, roomy, lanes, openCluster
     .map((label, i) =>
       i === ticks
         ? label
-        : fitText(
-            label,
-            Math.floor(((size - labels[ticks].length) * (i + 1)) / ticks) -
-              Math.floor(((size - labels[ticks].length) * i) / ticks),
-          ),
+        : fitText(label, Math.floor(((size - labels[ticks].length) * (i + 1)) / ticks) - Math.floor(((size - labels[ticks].length) * i) / ticks)),
     )
     .join('')
   const peak = Math.max(1, ...cells.map((c) => c.items.length))
@@ -215,15 +203,7 @@ export function Timeline({ h, width, theme: t, accent, roomy, lanes, openCluster
                             : t.dim
             return (
               <span key={i} fg={color} bg={between(i) ? t.surface3 : undefined}>
-                {i === head
-                  ? '▼'
-                  : i === hover
-                    ? '│'
-                    : c.runs.some(failed)
-                      ? '!'
-                      : c.runs.length && !m
-                        ? '✓'
-                        : glyph(m, c.items.length)}
+                {i === head ? '▼' : i === hover ? '│' : c.runs.some(failed) ? '!' : c.runs.length && !m ? '✓' : glyph(m, c.items.length)}
               </span>
             )
           })}

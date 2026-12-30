@@ -26,8 +26,12 @@ export class AdvisorBudget {
     this.reserved.set(sessionKey, (this.reserved.get(sessionKey) ?? 0) + 1)
     return true
   }
-  release(sessionKey: string): void { this.settle(sessionKey, false) }
-  commit(sessionKey: string): void { this.settle(sessionKey, true) }
+  release(sessionKey: string): void {
+    this.settle(sessionKey, false)
+  }
+  commit(sessionKey: string): void {
+    this.settle(sessionKey, true)
+  }
   private settle(sessionKey: string, spent: boolean): void {
     this.reserved.set(sessionKey, Math.max(0, (this.reserved.get(sessionKey) ?? 0) - 1))
     if (spent) {
@@ -36,8 +40,13 @@ export class AdvisorBudget {
       if (this.used.size > AdvisorBudget.LIMIT) this.used.delete(this.used.keys().next().value!)
     }
   }
-  remaining(sessionKey: string, limit: number | null): number | null { return limit === null ? null : Math.max(0, limit - (this.used.get(sessionKey) ?? 0) - (this.reserved.get(sessionKey) ?? 0)) }
-  reset(sessionKey: string): void { this.used.delete(sessionKey); this.reserved.delete(sessionKey) }
+  remaining(sessionKey: string, limit: number | null): number | null {
+    return limit === null ? null : Math.max(0, limit - (this.used.get(sessionKey) ?? 0) - (this.reserved.get(sessionKey) ?? 0))
+  }
+  reset(sessionKey: string): void {
+    this.used.delete(sessionKey)
+    this.reserved.delete(sessionKey)
+  }
 }
 
 export type FollowUpEntry = { adviceId: string; sessionKey: string; cwd: string; prompt: string; advice: string; chain: number; at: number }
@@ -57,16 +66,26 @@ export class FollowUpStore {
   take(adviceId: string, sessionKey: string, cwd: string): { entry: FollowUpEntry } | { error: string } {
     const entry = this.entries.get(adviceId)
     if (!entry) return { error: 'That advice is no longer available for a follow-up: ask a fresh question.' }
-    if (this.now() - entry.at > FOLLOW_UP_TTL_MS) { this.entries.delete(adviceId); return { error: 'That advice expired (five minutes): ask a fresh question.' } }
+    if (this.now() - entry.at > FOLLOW_UP_TTL_MS) {
+      this.entries.delete(adviceId)
+      return { error: 'That advice expired (five minutes): ask a fresh question.' }
+    }
     if (entry.sessionKey !== sessionKey || entry.cwd !== cwd) return { error: 'That advice belongs to another session or project: ask a fresh question.' }
     if (entry.chain >= FOLLOW_UP_MAX_CHAIN) return { error: `Follow-ups are limited to ${FOLLOW_UP_MAX_CHAIN} in a row: ask a fresh question.` }
-    if (entry.sinceAdvisor >= FOLLOW_UP_MAX_NON_ADVISOR_RESULTS) { this.entries.delete(adviceId); return { error: 'Too much has happened since that advice: ask a fresh question.' } }
+    if (entry.sinceAdvisor >= FOLLOW_UP_MAX_NON_ADVISOR_RESULTS) {
+      this.entries.delete(adviceId)
+      return { error: 'Too much has happened since that advice: ask a fresh question.' }
+    }
     return { entry }
   }
   /** A tool that is not the advisor ran in this session. */
-  noteOtherToolResult(sessionKey: string): void { for (const entry of this.entries.values()) if (entry.sessionKey === sessionKey) entry.sinceAdvisor++ }
+  noteOtherToolResult(sessionKey: string): void {
+    for (const entry of this.entries.values()) if (entry.sessionKey === sessionKey) entry.sinceAdvisor++
+  }
   /** The person sent a new turn. */
-  clearSession(sessionKey: string): void { for (const [id, entry] of this.entries) if (entry.sessionKey === sessionKey) this.entries.delete(id) }
+  clearSession(sessionKey: string): void {
+    for (const [id, entry] of this.entries) if (entry.sessionKey === sessionKey) this.entries.delete(id)
+  }
 }
 
 /** Consecutive identical calls. A different call, or the advisor being asked, restarts the count. */
@@ -74,7 +93,9 @@ export class LoopDetector {
   private readonly last = new Map<string, { signature: string; count: number }>()
   /** The count of this call in a row, this one included. */
   record(sessionKey: string, toolName: string, input: unknown): number {
-    const signature = createHash('sha256').update(`${toolName}\u0000${stableJson(input)}`).digest('hex')
+    const signature = createHash('sha256')
+      .update(`${toolName}\u0000${stableJson(input)}`)
+      .digest('hex')
     const previous = this.last.get(sessionKey)
     const count = previous?.signature === signature ? previous.count + 1 : 1
     this.last.delete(sessionKey)
@@ -82,12 +103,18 @@ export class LoopDetector {
     if (this.last.size > 500) this.last.delete(this.last.keys().next().value!)
     return count
   }
-  reset(sessionKey: string): void { this.last.delete(sessionKey) }
+  reset(sessionKey: string): void {
+    this.last.delete(sessionKey)
+  }
 }
 
 export function stableJson(value: unknown): string {
   if (Array.isArray(value)) return `[${value.map(stableJson).join(',')}]`
-  if (value && typeof value === 'object') return `{${Object.keys(value as object).sort().map(key => `${JSON.stringify(key)}:${stableJson((value as Record<string, unknown>)[key])}`).join(',')}}`
+  if (value && typeof value === 'object')
+    return `{${Object.keys(value as object)
+      .sort()
+      .map((key) => `${JSON.stringify(key)}:${stableJson((value as Record<string, unknown>)[key])}`)
+      .join(',')}}`
   return JSON.stringify(value) ?? 'null'
 }
 
@@ -102,12 +129,16 @@ const SECRET_PATTERNS: RegExp[] = [
   /\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/g,
   /\b(Bearer|Basic)\s+[A-Za-z0-9._~+/=-]{16,}/gi,
 ]
-const ASSIGNMENT = /\b([A-Za-z0-9_.-]*(?:password|passwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|credential)[A-Za-z0-9_.-]*)(\s*[:=]\s*)("[^"\n]{4,}"|'[^'\n]{4,}'|[^\s"',;]{4,})/gi
+const ASSIGNMENT =
+  /\b([A-Za-z0-9_.-]*(?:password|passwd|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|credential)[A-Za-z0-9_.-]*)(\s*[:=]\s*)("[^"\n]{4,}"|'[^'\n]{4,}'|[^\s"',;]{4,})/gi
 
 /** Credential-shaped values replaced. A text too large to scan is withheld whole rather than sent unchecked. */
 export function redactSecrets(text: string): string {
   if (text.length > REDACTION_MAX_CHARS) return `[${text.length} characters withheld: too large to check for secrets]`
   let result = text
-  for (const pattern of SECRET_PATTERNS) result = result.replace(pattern, (match, scheme) => typeof scheme === 'string' && /^(bearer|basic)$/i.test(scheme) ? `${scheme} [redacted]` : '[redacted]')
+  for (const pattern of SECRET_PATTERNS)
+    result = result.replace(pattern, (match, scheme) =>
+      typeof scheme === 'string' && /^(bearer|basic)$/i.test(scheme) ? `${scheme} [redacted]` : '[redacted]',
+    )
   return result.replace(ASSIGNMENT, (_match, key: string, separator: string) => `${key}${separator}[redacted]`)
 }

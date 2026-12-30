@@ -4,7 +4,7 @@ import { sendCrossSessionMessage } from '@/lib/crossSessionMessaging'
 // Cross-session messaging delivery — the SendMessage half of
 // https://code.claude.com/docs/en/cross-session-messaging.
 export async function POST(request: NextRequest) {
-  const body = await request.json().catch(() => ({})) as Record<string, unknown>
+  const body = (await request.json().catch(() => ({}))) as Record<string, unknown>
   const toName = typeof body.to === 'string' ? body.to.trim() : ''
   const text = typeof body.text === 'string' ? body.text : ''
   const fromSessionId = typeof body.fromSessionId === 'string' ? body.fromSessionId : undefined
@@ -15,13 +15,7 @@ export async function POST(request: NextRequest) {
 
   try {
     const result = await sendCrossSessionMessage({ fromSessionId, fromAddress, fromName, toName, text })
-    const status = result.delivered
-      ? 200
-      : result.mode === 'not_found'
-      ? 404
-      : result.mode === 'throttled'
-      ? 429
-      : 409
+    const status = result.delivered ? 200 : result.mode === 'not_found' ? 404 : result.mode === 'throttled' ? 429 : 409
     return NextResponse.json(result, { status, headers: { 'Cache-Control': 'no-store' } })
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Unknown error'

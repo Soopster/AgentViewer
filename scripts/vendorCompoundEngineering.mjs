@@ -7,7 +7,29 @@ import { execFileSync } from 'node:child_process'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-const SKILLS = ['ideate', 'strategy', 'brainstorm', 'plan', 'work', 'code-review', 'doc-review', 'compound', 'debug', 'simplify-code', 'commit', 'commit-push-pr', 'resolve-pr-feedback', 'worktree', 'pov', 'explain', 'prototype', 'bakeoff', 'handoff', 'help', 'noslop'].map(name => `ce-${name}`)
+const SKILLS = [
+  'ideate',
+  'strategy',
+  'brainstorm',
+  'plan',
+  'work',
+  'code-review',
+  'doc-review',
+  'compound',
+  'debug',
+  'simplify-code',
+  'commit',
+  'commit-push-pr',
+  'resolve-pr-feedback',
+  'worktree',
+  'pov',
+  'explain',
+  'prototype',
+  'bakeoff',
+  'handoff',
+  'help',
+  'noslop',
+].map((name) => `ce-${name}`)
 
 const clone = process.argv[2]
 if (!clone || !existsSync(path.join(clone, 'skills', 'ce-plan', 'SKILL.md'))) {
@@ -31,11 +53,17 @@ const copy = (from, to) => {
 }
 for (const skill of SKILLS) {
   const from = path.join(clone, 'skills', skill)
-  if (!existsSync(path.join(from, 'SKILL.md'))) { console.error(`upstream no longer ships ${skill}`); process.exit(1) }
+  if (!existsSync(path.join(from, 'SKILL.md'))) {
+    console.error(`upstream no longer ships ${skill}`)
+    process.exit(1)
+  }
   copy(from, path.join(target, 'skills', skill))
 }
 copy(path.join(clone, 'LICENSE'), path.join(target, 'LICENSE'))
 const commit = execFileSync('git', ['-C', clone, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim()
 const version = JSON.parse(readFileSync(path.join(clone, '.claude-plugin', 'plugin.json'), 'utf8')).version ?? 'unknown'
-writeFileSync(path.join(target, 'VENDOR.json'), `${JSON.stringify({ source: 'https://github.com/EveryInc/compound-engineering-plugin', commit, version }, null, 2)}\n`)
+writeFileSync(
+  path.join(target, 'VENDOR.json'),
+  `${JSON.stringify({ source: 'https://github.com/EveryInc/compound-engineering-plugin', commit, version }, null, 2)}\n`,
+)
 console.log(`Vendored ${SKILLS.length} skills (${files} files, ${version}) at ${commit.slice(0, 12)}`)

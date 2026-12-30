@@ -12,13 +12,15 @@ const listeners = new Set<() => void>()
 const EMPTY: readonly SkillChip[] = []
 let counter = 0
 
-const notify = () => { for (const listener of listeners) listener() }
+const notify = () => {
+  for (const listener of listeners) listener()
+}
 
 export function addSkillChip(sessionId: string, name: string, insertedText: string): void {
   const text = insertedText.trim()
   if (!text) return
   const current = chips.get(sessionId) ?? EMPTY
-  if (current.some(chip => chip.text === text)) return
+  if (current.some((chip) => chip.text === text)) return
   counter += 1
   chips.set(sessionId, [...current, { id: `chip-${counter}`, name, text }].slice(-MAX_CHIPS))
   notify()
@@ -26,8 +28,11 @@ export function addSkillChip(sessionId: string, name: string, insertedText: stri
 
 export function removeSkillChip(sessionId: string, id: string): void {
   const current = chips.get(sessionId)
-  if (!current?.some(chip => chip.id === id)) return
-  chips.set(sessionId, current.filter(chip => chip.id !== id))
+  if (!current?.some((chip) => chip.id === id)) return
+  chips.set(
+    sessionId,
+    current.filter((chip) => chip.id !== id),
+  )
   notify()
 }
 
@@ -38,12 +43,14 @@ export function skillChipsFor(sessionId: string): readonly SkillChip[] {
 
 export function subscribeSkillChips(listener: () => void): () => void {
   listeners.add(listener)
-  return () => { listeners.delete(listener) }
+  return () => {
+    listeners.delete(listener)
+  }
 }
 
 /** The chips whose text is still in the draft. */
 export function visibleSkillChips(all: readonly SkillChip[], draft: string): SkillChip[] {
-  return all.filter(chip => draft.includes(chip.text))
+  return all.filter((chip) => draft.includes(chip.text))
 }
 
 /** The draft with one inserted skill taken back out, and the space it was set off by. */

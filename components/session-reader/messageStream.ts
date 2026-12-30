@@ -65,15 +65,26 @@ export function openMessageStreamEarly(session: Session): void {
   dropEarlyStream()
   const source = new EventSource(path)
   const events: MessageEvent<string>[] = []
-  const keep = (event: Event) => { events.push(event as MessageEvent<string>) }
+  const keep = (event: Event) => {
+    events.push(event as MessageEvent<string>)
+  }
   for (const type of STREAM_EVENTS) source.addEventListener(type, keep)
-  source.onerror = () => { if (early?.source === source) dropEarlyStream() }
-  const timer = window.setTimeout(() => { if (early?.source === source) dropEarlyStream() }, EARLY_STREAM_MS)
-  early = { path, source, events, release: () => {
-    window.clearTimeout(timer)
-    source.onerror = null
-    for (const type of STREAM_EVENTS) source.removeEventListener(type, keep)
-  } }
+  source.onerror = () => {
+    if (early?.source === source) dropEarlyStream()
+  }
+  const timer = window.setTimeout(() => {
+    if (early?.source === source) dropEarlyStream()
+  }, EARLY_STREAM_MS)
+  early = {
+    path,
+    source,
+    events,
+    release: () => {
+      window.clearTimeout(timer)
+      source.onerror = null
+      for (const type of STREAM_EVENTS) source.removeEventListener(type, keep)
+    },
+  }
 }
 
 function takeEarlyStream(path: string): EarlyStream | null {
@@ -101,9 +112,7 @@ export function connectSessionMessageStream(options: MessageStreamOptions): () =
 
 /** Owns one connection and its fallback/retry timers. Disposal also fences
  * queued events from a closed source so they cannot update a replacement tab. */
-function openSessionMessageStream({
-  session, getOffset, onMessages, onTodos, onPlan, poll,
-}: MessageStreamOptions): () => void {
+function openSessionMessageStream({ session, getOffset, onMessages, onTodos, onPlan, poll }: MessageStreamOptions): () => void {
   let disposed = false
   let source: EventSource | null = null
   let fallback: AbortController | null = null
@@ -131,7 +140,10 @@ function openSessionMessageStream({
       source = null
       connect()
     }
-    if (!controller.signal.aborted) fallbackTimer = window.setTimeout(() => { void pollOnce(controller, next) }, next)
+    if (!controller.signal.aborted)
+      fallbackTimer = window.setTimeout(() => {
+        void pollOnce(controller, next)
+      }, next)
   }
   const startFallback = () => {
     if (fallback) return
@@ -179,7 +191,7 @@ function openSessionMessageStream({
       retryDelay = RETRY_INITIAL_MS
       if (offset !== null) stopFallback()
     }
-    current.addEventListener('messages', event => {
+    current.addEventListener('messages', (event) => {
       received()
       if (!active()) return
       try {
@@ -188,17 +200,21 @@ function openSessionMessageStream({
           window.clearTimeout(initialTailTimer)
           stopFallback()
         }
-      } catch { /* ignore malformed stream payloads */ }
+      } catch {
+        /* ignore malformed stream payloads */
+      }
     })
-    current.addEventListener('todos', event => {
+    current.addEventListener('todos', (event) => {
       if (!active()) return
       try {
         const payload = JSON.parse((event as MessageEvent<string>).data) as { sessionId?: string; todos?: OpenCodeTodo[] }
         if (payload.sessionId !== session.sessionId) return
         onTodos(Array.isArray(payload.todos) ? payload.todos : [])
-      } catch { /* ignore malformed stream payloads */ }
+      } catch {
+        /* ignore malformed stream payloads */
+      }
     })
-    current.addEventListener('plan', event => {
+    current.addEventListener('plan', (event) => {
       if (!active()) return
       try {
         const payload = JSON.parse((event as MessageEvent<string>).data) as Partial<SessionPlan> & { sessionId?: string }
@@ -207,7 +223,9 @@ function openSessionMessageStream({
           plan: Array.isArray(payload.plan) ? payload.plan : [],
           explanation: typeof payload.explanation === 'string' ? payload.explanation : null,
         })
-      } catch { /* ignore malformed stream payloads */ }
+      } catch {
+        /* ignore malformed stream payloads */
+      }
     })
     // What arrived before anyone was listening, in the order it came.
     for (const event of taken?.events ?? []) current.dispatchEvent(new MessageEvent(event.type, { data: event.data }))

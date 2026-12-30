@@ -14,10 +14,16 @@ if (!clone || !existsSync(path.join(clone, 'templates', 'commands', 'specify.md'
 const target = fileURLToPath(new URL('../plugins/spec-kit/vendor', import.meta.url))
 rmSync(target, { recursive: true, force: true })
 // No symlinks: one could make the app serve a file from outside the pack.
-const copy = (from, to) => { if (!lstatSync(from).isFile()) return false; copyFileSync(from, to); return true }
+const copy = (from, to) => {
+  if (!lstatSync(from).isFile()) return false
+  copyFileSync(from, to)
+  return true
+}
 const copyMarkdown = (from, to) => {
   mkdirSync(to, { recursive: true })
-  return readdirSync(from).filter(name => name.endsWith('.md')).filter(name => copy(path.join(from, name), path.join(to, name))).length
+  return readdirSync(from)
+    .filter((name) => name.endsWith('.md'))
+    .filter((name) => copy(path.join(from, name), path.join(to, name))).length
 }
 const commands = copyMarkdown(path.join(clone, 'templates', 'commands'), path.join(target, 'commands'))
 const templates = copyMarkdown(path.join(clone, 'templates'), path.join(target, 'templates'))

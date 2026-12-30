@@ -24,24 +24,24 @@ export type HandleKeyDownContext = {
   sendState: SendState
   reattachedRunning: boolean
   backgroundClaudeTasks: () => Promise<void>
-  mentionQuery: { start: number; query: string; } | null
+  mentionQuery: { start: number; query: string } | null
   mentionResults: MentionResult[]
   setMentionActiveIndex: Dispatch<SetStateAction<number>>
   mentionActiveIndex: number
   insertMention: (entry: MentionResult) => void
-  setMentionQuery: Dispatch<SetStateAction<{ start: number; query: string; } | null>>
+  setMentionQuery: Dispatch<SetStateAction<{ start: number; query: string } | null>>
   slashOpen: boolean
   slashCommands: SlashCommandSuggestion[]
   setSlashActiveIndex: Dispatch<SetStateAction<number>>
   slashActiveIndex: number
   insertSlashCommand: (command: string) => void
   setSlashOpen: Dispatch<SetStateAction<boolean>>
-  sendMessage: (retryOverride?: { text: string; attachments: SendAttachment[]; turnRequestId?: string; }) => Promise<void>
+  sendMessage: (retryOverride?: { text: string; attachments: SendAttachment[]; turnRequestId?: string }) => Promise<void>
   sentHistory: string[]
   textareaRef: MutableRefObject<ContextComposerHandle | null>
   inputTextRef: MutableRefObject<string>
   historyIndex: number
-  draftBeforeHistoryRef: RefObject<{ text: string; cursorPos: number; }>
+  draftBeforeHistoryRef: RefObject<{ text: string; cursorPos: number }>
   setHistoryIndex: Dispatch<SetStateAction<number>>
   setAttachments: Dispatch<SetStateAction<SendAttachment[]>>
   setInputText: Dispatch<SetStateAction<string>>
@@ -49,15 +49,43 @@ export type HandleKeyDownContext = {
 
 export function runHandleKeyDown(ctx: HandleKeyDownContext, e: React.KeyboardEvent<HTMLDivElement>) {
   const {
-    isComposingRef, session, sendState, reattachedRunning, backgroundClaudeTasks, mentionQuery,
-    mentionResults, setMentionActiveIndex, mentionActiveIndex, insertMention, setMentionQuery,
-    slashOpen, slashCommands, setSlashActiveIndex, slashActiveIndex, insertSlashCommand,
-    setSlashOpen, sendMessage, sentHistory, textareaRef, inputTextRef, historyIndex,
-    draftBeforeHistoryRef, setHistoryIndex, setAttachments, setInputText,
+    isComposingRef,
+    session,
+    sendState,
+    reattachedRunning,
+    backgroundClaudeTasks,
+    mentionQuery,
+    mentionResults,
+    setMentionActiveIndex,
+    mentionActiveIndex,
+    insertMention,
+    setMentionQuery,
+    slashOpen,
+    slashCommands,
+    setSlashActiveIndex,
+    slashActiveIndex,
+    insertSlashCommand,
+    setSlashOpen,
+    sendMessage,
+    sentHistory,
+    textareaRef,
+    inputTextRef,
+    historyIndex,
+    draftBeforeHistoryRef,
+    setHistoryIndex,
+    setAttachments,
+    setInputText,
   } = ctx
   if (e.nativeEvent.isComposing || isComposingRef.current) return
-  if (e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'b'
-    && session?.provider === 'claude' && (sendState === 'sending' || reattachedRunning)) {
+  if (
+    e.ctrlKey &&
+    !e.metaKey &&
+    !e.altKey &&
+    !e.shiftKey &&
+    e.key.toLowerCase() === 'b' &&
+    session?.provider === 'claude' &&
+    (sendState === 'sending' || reattachedRunning)
+  ) {
     e.preventDefault()
     e.stopPropagation()
     if (!e.repeat) void backgroundClaudeTasks()
@@ -132,7 +160,7 @@ export function runHandleKeyDown(ctx: HandleKeyDownContext, e: React.KeyboardEve
       setHistoryIndex(nextIndex)
       const restoredContext = readComposerContext(sentHistory[nextIndex] ?? '')
       const replacement = restoredContext.text
-      setAttachments(prev => mergeComposerAttachments(prev, restoreContextAttachments(restoredContext.records)))
+      setAttachments((prev) => mergeComposerAttachments(prev, restoreContextAttachments(restoredContext.records)))
       setInputText(replacement)
       inputTextRef.current = replacement
       e.preventDefault()
@@ -151,7 +179,7 @@ export function runHandleKeyDown(ctx: HandleKeyDownContext, e: React.KeyboardEve
     setHistoryIndex(nextIndex)
     const restoredContext = readComposerContext(sentHistory[nextIndex] ?? '')
     const replacement = restoredContext.text
-    setAttachments(prev => mergeComposerAttachments(prev, restoreContextAttachments(restoredContext.records)))
+    setAttachments((prev) => mergeComposerAttachments(prev, restoreContextAttachments(restoredContext.records)))
     setInputText(replacement)
     inputTextRef.current = replacement
     e.preventDefault()
@@ -180,7 +208,7 @@ export function runHandleKeyDown(ctx: HandleKeyDownContext, e: React.KeyboardEve
     setHistoryIndex(nextIndex)
     const restoredContext = readComposerContext(sentHistory[nextIndex] ?? '')
     const replacement = restoredContext.text
-    setAttachments(prev => mergeComposerAttachments(prev, restoreContextAttachments(restoredContext.records)))
+    setAttachments((prev) => mergeComposerAttachments(prev, restoreContextAttachments(restoredContext.records)))
     setInputText(replacement)
     inputTextRef.current = replacement
     e.preventDefault()
@@ -227,13 +255,35 @@ export type CancelSendContext = {
 
 export function runCancelSend(ctx: CancelSendContext) {
   const {
-    session, activeTurnRequestIdRef, steeredUserTextsRef, setSteeredUserTexts, inputTextRef,
-    textareaRef, setInputText, setSessionActionNotice, transientRetryTimerRef,
-    transientRetryCountRef, abortControllerRef, sendInFlightRef, setSendError, setSendState,
-    queuedSendsRef, composerQueueTargetKey, commitQueuedSends, setAttachments,
-    pendingMessageBaselineRef, setInterrupting, awaitingPersistedTurnRef, setAwaitingPersistedTurn,
-    setReattachedRunning, optimisticUserText, setOptimisticUserText, clearLiveAssistantText,
-    setLiveToolActivities, setLiveThreadedMessages, clearLiveSubagentText,
+    session,
+    activeTurnRequestIdRef,
+    steeredUserTextsRef,
+    setSteeredUserTexts,
+    inputTextRef,
+    textareaRef,
+    setInputText,
+    setSessionActionNotice,
+    transientRetryTimerRef,
+    transientRetryCountRef,
+    abortControllerRef,
+    sendInFlightRef,
+    setSendError,
+    setSendState,
+    queuedSendsRef,
+    composerQueueTargetKey,
+    commitQueuedSends,
+    setAttachments,
+    pendingMessageBaselineRef,
+    setInterrupting,
+    awaitingPersistedTurnRef,
+    setAwaitingPersistedTurn,
+    setReattachedRunning,
+    optimisticUserText,
+    setOptimisticUserText,
+    clearLiveAssistantText,
+    setLiveToolActivities,
+    setLiveThreadedMessages,
+    clearLiveSubagentText,
   } = ctx
   if (session) {
     fetch(`/api/sessions/${session.sessionId}/interrupt`, {
@@ -245,41 +295,43 @@ export function runCancelSend(ctx: CancelSendContext) {
         turnRequestId: activeTurnRequestIdRef.current ?? undefined,
         cancelQueued: true,
       }),
-    }).then(async (res) => {
-      // interrupt_receipt_v1: uuids of queued async messages that survive
-      // the interrupt and WILL still run. Warn instead of letting the next
-      // turn look like a ghost send.
-      const json = await readOptionalJsonResponse<{ stillQueued?: unknown } | null>(res, null)
-      const stillQueuedUuids = Array.isArray(json?.stillQueued)
-        ? json.stillQueued.filter((uuid): uuid is string => typeof uuid === 'string')
-        : null
-      if (stillQueuedUuids) {
-        const stillQueued = new Set(stillQueuedUuids)
-        // A queued lifecycle frame says the message had not started. If its
-        // uuid is absent from the interrupt receipt, the interrupt removed it
-        // and its draft is safe to restore. Receipt members remain queued in
-        // Claude and must not also be copied into the composer.
-        const restoreEntries = steeredUserTextsRef.current
-          .filter((entry) => entry.state === 'queued' && entry.messageUuid && !stillQueued.has(entry.messageUuid))
-        const restoreTexts = restoreEntries.map((entry) => entry.text)
-        if (restoreTexts.length > 0) {
-          const restoredUuids = new Set(restoreEntries.map((entry) => entry.messageUuid))
-          const nextSteeredEntries = steeredUserTextsRef.current
-            .filter((entry) => !restoredUuids.has(entry.messageUuid))
-          steeredUserTextsRef.current = nextSteeredEntries
-          setSteeredUserTexts(nextSteeredEntries)
-          const restored = [inputTextRef.current.trim(), ...restoreTexts].filter(Boolean).join('\n\n')
-          inputTextRef.current = restored
-          if (textareaRef.current) textareaRef.current.value = restored
-          setInputText(restored)
+    })
+      .then(async (res) => {
+        // interrupt_receipt_v1: uuids of queued async messages that survive
+        // the interrupt and WILL still run. Warn instead of letting the next
+        // turn look like a ghost send.
+        const json = await readOptionalJsonResponse<{ stillQueued?: unknown } | null>(res, null)
+        const stillQueuedUuids = Array.isArray(json?.stillQueued) ? json.stillQueued.filter((uuid): uuid is string => typeof uuid === 'string') : null
+        if (stillQueuedUuids) {
+          const stillQueued = new Set(stillQueuedUuids)
+          // A queued lifecycle frame says the message had not started. If its
+          // uuid is absent from the interrupt receipt, the interrupt removed it
+          // and its draft is safe to restore. Receipt members remain queued in
+          // Claude and must not also be copied into the composer.
+          const restoreEntries = steeredUserTextsRef.current.filter(
+            (entry) => entry.state === 'queued' && entry.messageUuid && !stillQueued.has(entry.messageUuid),
+          )
+          const restoreTexts = restoreEntries.map((entry) => entry.text)
+          if (restoreTexts.length > 0) {
+            const restoredUuids = new Set(restoreEntries.map((entry) => entry.messageUuid))
+            const nextSteeredEntries = steeredUserTextsRef.current.filter((entry) => !restoredUuids.has(entry.messageUuid))
+            steeredUserTextsRef.current = nextSteeredEntries
+            setSteeredUserTexts(nextSteeredEntries)
+            const restored = [inputTextRef.current.trim(), ...restoreTexts].filter(Boolean).join('\n\n')
+            inputTextRef.current = restored
+            if (textareaRef.current) textareaRef.current.value = restored
+            setInputText(restored)
+          }
+          if (stillQueuedUuids.length > 0) {
+            setSessionActionNotice(`Interrupted · ${stillQueuedUuids.length} queued message${stillQueuedUuids.length === 1 ? '' : 's'} will still run`)
+          } else if (restoreTexts.length > 0) {
+            setSessionActionNotice(
+              `Interrupted · restored ${restoreTexts.length} cancelled queued message${restoreTexts.length === 1 ? '' : 's'} to the composer`,
+            )
+          }
         }
-        if (stillQueuedUuids.length > 0) {
-          setSessionActionNotice(`Interrupted · ${stillQueuedUuids.length} queued message${stillQueuedUuids.length === 1 ? '' : 's'} will still run`)
-        } else if (restoreTexts.length > 0) {
-          setSessionActionNotice(`Interrupted · restored ${restoreTexts.length} cancelled queued message${restoreTexts.length === 1 ? '' : 's'} to the composer`)
-        }
-      }
-    }).catch(() => {})
+      })
+      .catch(() => {})
   }
   // Cancel any pending transient auto-retry so it can't fire after the user
   // explicitly stopped the turn.
@@ -300,17 +352,11 @@ export function runCancelSend(ctx: CancelSendContext) {
   const interruptQueue = selectComposerQueueTarget(queuedSendsRef.current, composerQueueTargetKey)
   if (interruptQueue.length > 0) {
     commitQueuedSends(clearComposerQueueTarget(queuedSendsRef.current, composerQueueTargetKey))
-    const restored = restoreComposerDraftPayload(
-      { text: inputTextRef.current, attachments: [] },
-      interruptQueue,
-    ).text
+    const restored = restoreComposerDraftPayload({ text: inputTextRef.current, attachments: [] }, interruptQueue).text
     inputTextRef.current = restored
     if (textareaRef.current) textareaRef.current.value = restored
     setInputText(restored)
-    setAttachments((current) => restoreComposerDraftPayload(
-      { text: '', attachments: current },
-      interruptQueue,
-    ).attachments)
+    setAttachments((current) => restoreComposerDraftPayload({ text: '', attachments: current }, interruptQueue).attachments)
   }
   if (pendingMessageBaselineRef.current) {
     // The turn had started: keep whatever the agent produced visible and
@@ -349,9 +395,7 @@ export type IngestFileAttachmentsContext = {
 }
 
 export async function runIngestFileAttachments(ctx: IngestFileAttachmentsContext, files: File[]) {
-  const {
-    activeComposerDraftKeyRef, attachmentReadsRef, setSendError, insertContextAttachments,
-  } = ctx
+  const { activeComposerDraftKeyRef, attachmentReadsRef, setSendError, insertContextAttachments } = ctx
   const owner = activeComposerDraftKeyRef.current
   if (files.length === 0) return
   const next: SendAttachment[] = []
@@ -368,7 +412,10 @@ export async function runIngestFileAttachments(ctx: IngestFileAttachmentsContext
             path,
             displayName: file.name,
           })
-        } else if (file.size <= 2 * 1024 * 1024 && (file.type.startsWith('text/') || /\.(txt|md|json|csv|tsv|log|js|jsx|ts|tsx|py|css|html|yaml|yml|xml|sh|sql)$/i.test(file.name))) {
+        } else if (
+          file.size <= 2 * 1024 * 1024 &&
+          (file.type.startsWith('text/') || /\.(txt|md|json|csv|tsv|log|js|jsx|ts|tsx|py|css|html|yaml|yml|xml|sh|sql)$/i.test(file.name))
+        ) {
           next.push(createContextAttachment('file', file.name, await file.text()))
         } else {
           setSendError(`Attach ${file.name} by its local path; this browser cannot read it as text context.`)
@@ -389,7 +436,7 @@ export async function runIngestFileAttachments(ctx: IngestFileAttachmentsContext
           type: 'blob',
           mimeType: file.type || 'image/png',
           data,
-          displayName: file.name || `pasted-image.${(file.type.split('/')[1] ?? 'png')}`,
+          displayName: file.name || `pasted-image.${file.type.split('/')[1] ?? 'png'}`,
         })
       } catch {
         setSendError(`Unable to read ${file.name || 'the pasted image'}. Attach it again.`)
@@ -397,10 +444,12 @@ export async function runIngestFileAttachments(ctx: IngestFileAttachmentsContext
     }
   } catch {
     setSendError('Unable to read the attachment. Attach it again.')
-  } finally { attachmentReadsRef.current -= 1 }
+  } finally {
+    attachmentReadsRef.current -= 1
+  }
   if (next.length === 0) return
   if (owner !== activeComposerDraftKeyRef.current) return
-  insertContextAttachments(next.map(a => ({ ...a, id: crypto.randomUUID(), contextKind: a.type === 'blob' || a.type === 'image' ? 'image' : 'file' })))
+  insertContextAttachments(next.map((a) => ({ ...a, id: crypto.randomUUID(), contextKind: a.type === 'blob' || a.type === 'image' ? 'image' : 'file' })))
 }
 
 export type PrewarmComposerContext = {
@@ -411,9 +460,7 @@ export type PrewarmComposerContext = {
 }
 
 export function runPrewarmComposer(ctx: PrewarmComposerContext): Promise<void> | undefined {
-  const {
-    session, selectedEffort, selectedModel, composerPrewarmInFlightRef,
-  } = ctx
+  const { session, selectedEffort, selectedModel, composerPrewarmInFlightRef } = ctx
   const sessionId = session?.sessionId
   const provider = session?.provider
   const cwd = session?.cwd
@@ -422,22 +469,9 @@ export function runPrewarmComposer(ctx: PrewarmComposerContext): Promise<void> |
   // Pending Codex/Copilot sessions do not have a resumable provider identity
   // yet. Pi and Claude can warm against their reserved ids; ACP sessions are
   // themselves pool-owned and are also created lazily against that id.
-  if (
-    isPending
-    && provider !== 'pi'
-    && provider !== 'claude'
-    && provider !== 'claude-acp'
-    && provider !== 'codex-acp'
-    && provider !== 'acp'
-  ) return
+  if (isPending && provider !== 'pi' && provider !== 'claude' && provider !== 'claude-acp' && provider !== 'codex-acp' && provider !== 'acp') return
   const effort = selectedEffort === 'auto' ? undefined : selectedEffort
-  const key = [
-    provider ?? 'claude',
-    sessionId,
-    cwd ?? '',
-    selectedModel,
-    effort ?? '',
-  ].join('\0')
+  const key = [provider ?? 'claude', sessionId, cwd ?? '', selectedModel, effort ?? ''].join('\0')
   if (composerPrewarmInFlightRef.current.has(key)) return
   composerPrewarmInFlightRef.current.add(key)
   const finishLoading = beginProviderLoading(provider)
@@ -452,26 +486,31 @@ export function runPrewarmComposer(ctx: PrewarmComposerContext): Promise<void> |
       isPending,
     }),
   })
-    .then(() => {}, () => { /* best-effort: send pays the usual cold cost */ })
-    .finally(() => { composerPrewarmInFlightRef.current.delete(key); finishLoading() })
+    .then(
+      () => {},
+      () => {
+        /* best-effort: send pays the usual cold cost */
+      },
+    )
+    .finally(() => {
+      composerPrewarmInFlightRef.current.delete(key)
+      finishLoading()
+    })
 }
 
 export type InsertMentionContext = {
-  mentionQuery: { start: number; query: string; } | null
+  mentionQuery: { start: number; query: string } | null
   textareaRef: MutableRefObject<ContextComposerHandle | null>
   inputTextRef: MutableRefObject<string>
   insertContextAttachments: (incoming: SendAttachment[]) => void
-  setMentionQuery: Dispatch<SetStateAction<{ start: number; query: string; } | null>>
+  setMentionQuery: Dispatch<SetStateAction<{ start: number; query: string } | null>>
   setMentionResults: Dispatch<SetStateAction<MentionResult[]>>
   setInputText: Dispatch<SetStateAction<string>>
   setAttachments: Dispatch<SetStateAction<SendAttachment[]>>
 }
 
 export function runInsertMention(ctx: InsertMentionContext, entry: MentionResult) {
-  const {
-    mentionQuery, textareaRef, inputTextRef, insertContextAttachments, setMentionQuery,
-    setMentionResults, setInputText, setAttachments,
-  } = ctx
+  const { mentionQuery, textareaRef, inputTextRef, insertContextAttachments, setMentionQuery, setMentionResults, setInputText, setAttachments } = ctx
   const mention = mentionQuery
   if (!mention) return
   if (entry.kind === 'file') {
@@ -492,9 +531,19 @@ export function runInsertMention(ctx: InsertMentionContext, entry: MentionResult
   inputTextRef.current = next
   setMentionQuery(null)
   setMentionResults([])
-  setAttachments(prev => prev.some(a => a.type === 'agent' && a.displayName === entry.name) ? prev : [...prev, {
-    id: crypto.randomUUID(), type: 'agent', displayName: entry.name, text: `@${entry.name}`,
-  }])
+  setAttachments((prev) =>
+    prev.some((a) => a.type === 'agent' && a.displayName === entry.name)
+      ? prev
+      : [
+          ...prev,
+          {
+            id: crypto.randomUUID(),
+            type: 'agent',
+            displayName: entry.name,
+            text: `@${entry.name}`,
+          },
+        ],
+  )
   window.requestAnimationFrame(() => {
     const ta = textareaRef.current
     if (!ta) return
@@ -511,9 +560,7 @@ export type InsertPromptTextContext = {
 }
 
 export function runInsertPromptText(ctx: InsertPromptTextContext, text: string) {
-  const {
-    textareaRef, inputTextRef, setInputText,
-  } = ctx
+  const { textareaRef, inputTextRef, setInputText } = ctx
   const trimmed = text.trim()
   if (!trimmed) return
   const textarea = textareaRef.current

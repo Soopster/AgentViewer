@@ -22,7 +22,7 @@ async function findRouteFiles(dir: string): Promise<string[]> {
   const found: string[] = []
   for (const entry of await readdir(dir, { withFileTypes: true })) {
     const full = path.join(dir, entry.name)
-    if (entry.isDirectory()) found.push(...await findRouteFiles(full))
+    if (entry.isDirectory()) found.push(...(await findRouteFiles(full)))
     else if (entry.name === 'route.ts') found.push(full)
   }
   return found

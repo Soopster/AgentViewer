@@ -5,7 +5,7 @@ import type { OpenCodeTodo } from './types'
 // Pinned todo list — mirrors opencode-web's session-level todos widget.
 // Renders status icons and counts inline so users see live progress as
 // the agent flips each item from `pending` → `in_progress` → `completed`.
-export const OpenCodeTodosBanner = memo(function OpenCodeTodosBanner({ todos }: { todos: OpenCodeTodo[]} ) {
+export const OpenCodeTodosBanner = memo(function OpenCodeTodosBanner({ todos }: { todos: OpenCodeTodo[] }) {
   const [collapsed, setCollapsed] = useState(false)
   const completedCount = todos.filter((todo) => todo.status === 'completed').length
   const inProgress = todos.find((todo) => todo.status === 'in_progress')

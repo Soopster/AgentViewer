@@ -41,7 +41,11 @@ function draftFromRecord(meta: PromptSummary, body: string): Draft {
 function matchesQuery(prompt: PromptSummary, query: string): boolean {
   if (!query) return true
   const haystack = `${prompt.title} ${prompt.description} ${prompt.tags.join(' ')} ${prompt.slug}`.toLowerCase()
-  return query.toLowerCase().split(/\s+/).filter(Boolean).every((term) => haystack.includes(term))
+  return query
+    .toLowerCase()
+    .split(/\s+/)
+    .filter(Boolean)
+    .every((term) => haystack.includes(term))
 }
 
 const panelStyle: React.CSSProperties = {
@@ -133,7 +137,12 @@ export default function PromptLibrary({
 
   const rootRef = useRef<HTMLDivElement | null>(null)
   const mountedRef = useRef(true)
-  useEffect(() => { mountedRef.current = true; return () => { mountedRef.current = false } }, [])
+  useEffect(() => {
+    mountedRef.current = true
+    return () => {
+      mountedRef.current = false
+    }
+  }, [])
   const searchRef = useRef<HTMLInputElement | null>(null)
   const itemRefs = useRef<Array<HTMLButtonElement | null>>([])
   const accentColor = `var(${accent.cssVar})`
@@ -144,8 +153,12 @@ export default function PromptLibrary({
     setLoadError(null)
     fetch('/api/prompts', { signal: controller.signal })
       .then((res) => (res.ok ? res.json() : Promise.reject(new Error(`HTTP ${res.status}`))))
-      .then((data) => { if (!controller.signal.aborted && mountedRef.current) setPrompts(Array.isArray(data?.prompts) ? data.prompts : []) })
-      .catch((err) => { if (!controller.signal.aborted && mountedRef.current) setLoadError(err instanceof Error ? err.message : 'Failed to load prompts') })
+      .then((data) => {
+        if (!controller.signal.aborted && mountedRef.current) setPrompts(Array.isArray(data?.prompts) ? data.prompts : [])
+      })
+      .catch((err) => {
+        if (!controller.signal.aborted && mountedRef.current) setLoadError(err instanceof Error ? err.message : 'Failed to load prompts')
+      })
     return () => controller.abort()
   }, [])
 
@@ -174,26 +187,29 @@ export default function PromptLibrary({
     itemRefs.current[activeIndex]?.scrollIntoView({ block: 'nearest' })
   }, [activeIndex])
 
-  const beginInsert = useCallback(async (summary: PromptSummary) => {
-    try {
-      const res = await fetch(`/api/prompts/${summary.slug}`)
-      if (!res.ok) throw new Error(`HTTP ${res.status}`)
-      const data = await res.json() as { prompt?: PromptRecord }
-      if (!mountedRef.current) return
-      const body = data.prompt?.body ?? ''
-      const placeholders = data.prompt?.placeholders ?? summary.placeholders
-      if (placeholders.length > 0) {
-        setPendingInsert({ body, placeholders })
-        setPlaceholderValues(Object.fromEntries(placeholders.map((name) => [name, ''])))
-        setMode('fill')
-      } else {
-        onInsert(body)
-        onClose()
+  const beginInsert = useCallback(
+    async (summary: PromptSummary) => {
+      try {
+        const res = await fetch(`/api/prompts/${summary.slug}`)
+        if (!res.ok) throw new Error(`HTTP ${res.status}`)
+        const data = (await res.json()) as { prompt?: PromptRecord }
+        if (!mountedRef.current) return
+        const body = data.prompt?.body ?? ''
+        const placeholders = data.prompt?.placeholders ?? summary.placeholders
+        if (placeholders.length > 0) {
+          setPendingInsert({ body, placeholders })
+          setPlaceholderValues(Object.fromEntries(placeholders.map((name) => [name, ''])))
+          setMode('fill')
+        } else {
+          onInsert(body)
+          onClose()
+        }
+      } catch (err) {
+        if (mountedRef.current) setLoadError(err instanceof Error ? err.message : 'Failed to load prompt')
       }
-    } catch (err) {
-      if (mountedRef.current) setLoadError(err instanceof Error ? err.message : 'Failed to load prompt')
-    }
-  }, [onInsert, onClose])
+    },
+    [onInsert, onClose],
+  )
 
   const finishInsert = useCallback(() => {
     if (!pendingInsert) return
@@ -211,7 +227,7 @@ export default function PromptLibrary({
     try {
       const res = await fetch(`/api/prompts/${summary.slug}`)
       if (!res.ok) throw new Error(`HTTP ${res.status}`)
-      const data = await res.json() as { prompt?: PromptRecord }
+      const data = (await res.json()) as { prompt?: PromptRecord }
       if (!mountedRef.current) return
       const body = data.prompt?.body ?? summary.preview
       setDraft(draftFromRecord(summary, body))
@@ -235,7 +251,10 @@ export default function PromptLibrary({
       const payload = {
         title,
         description: draft.description.trim(),
-        tags: draft.tags.split(',').map((t) => t.trim()).filter(Boolean),
+        tags: draft.tags
+          .split(',')
+          .map((t) => t.trim())
+          .filter(Boolean),
         providers: draft.providers,
         body,
       }
@@ -243,7 +262,7 @@ export default function PromptLibrary({
       const method = draft.slug ? 'PUT' : 'POST'
       const res = await fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) })
       if (!res.ok) {
-        const data = await res.json().catch(() => null) as { error?: string } | null
+        const data = (await res.json().catch(() => null)) as { error?: string } | null
         throw new Error(data?.error ?? `HTTP ${res.status}`)
       }
       if (!mountedRef.current) return
@@ -271,53 +290,65 @@ export default function PromptLibrary({
   const toggleProvider = useCallback((value: AgentProvider) => {
     setDraft((prev) => ({
       ...prev,
-      providers: prev.providers.includes(value)
-        ? prev.providers.filter((p) => p !== value)
-        : [...prev.providers, value],
+      providers: prev.providers.includes(value) ? prev.providers.filter((p) => p !== value) : [...prev.providers, value],
     }))
   }, [])
 
-  const onKeyDown = useCallback((event: React.KeyboardEvent) => {
-    if (mode === 'browse') {
-      if (event.key === 'ArrowDown') {
-        event.preventDefault()
-        setActiveIndex((i) => Math.min(i + 1, filtered.length - 1))
-      } else if (event.key === 'ArrowUp') {
-        event.preventDefault()
-        setActiveIndex((i) => Math.max(i - 1, 0))
-      } else if (event.key === 'Enter') {
-        event.preventDefault()
-        const entry = filtered[activeIndex]
-        if (entry) void beginInsert(entry)
-      } else if (event.key === 'Escape') {
-        event.preventDefault()
-        onClose()
+  const onKeyDown = useCallback(
+    (event: React.KeyboardEvent) => {
+      if (mode === 'browse') {
+        if (event.key === 'ArrowDown') {
+          event.preventDefault()
+          setActiveIndex((i) => Math.min(i + 1, filtered.length - 1))
+        } else if (event.key === 'ArrowUp') {
+          event.preventDefault()
+          setActiveIndex((i) => Math.max(i - 1, 0))
+        } else if (event.key === 'Enter') {
+          event.preventDefault()
+          const entry = filtered[activeIndex]
+          if (entry) void beginInsert(entry)
+        } else if (event.key === 'Escape') {
+          event.preventDefault()
+          onClose()
+        }
+      } else if (mode === 'fill') {
+        if (event.key === 'Escape') {
+          event.preventDefault()
+          setPendingInsert(null)
+          setMode('browse')
+        } else if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
+          event.preventDefault()
+          finishInsert()
+        }
+      } else if (mode === 'editor') {
+        if (event.key === 'Escape') {
+          event.preventDefault()
+          setMode('browse')
+        }
       }
-    } else if (mode === 'fill') {
-      if (event.key === 'Escape') {
-        event.preventDefault()
-        setPendingInsert(null)
-        setMode('browse')
-      } else if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
-        event.preventDefault()
-        finishInsert()
-      }
-    } else if (mode === 'editor') {
-      if (event.key === 'Escape') {
-        event.preventDefault()
-        setMode('browse')
-      }
-    }
-  }, [mode, filtered, activeIndex, beginInsert, onClose, finishInsert])
+    },
+    [mode, filtered, activeIndex, beginInsert, onClose, finishInsert],
+  )
 
   return (
-    <div ref={rootRef} style={docked ? { ...panelStyle, width: '100%', height: '100%', maxWidth: 'none', maxHeight: 'none', border: 0, boxShadow: 'none' } : panelStyle} role="dialog" aria-modal={!docked} aria-label="Prompt library" onKeyDown={onKeyDown}>
+    <div
+      ref={rootRef}
+      style={docked ? { ...panelStyle, width: '100%', height: '100%', maxWidth: 'none', maxHeight: 'none', border: 0, boxShadow: 'none' } : panelStyle}
+      role="dialog"
+      aria-modal={!docked}
+      aria-label="Prompt library"
+      onKeyDown={onKeyDown}
+    >
       <div style={headerStyle}>
         {mode !== 'browse' ? (
           <button
             type="button"
             className="brumby-hover-control"
-            onClick={() => { setMode('browse'); setPendingInsert(null); setFormError(null) }}
+            onClick={() => {
+              setMode('browse')
+              setPendingInsert(null)
+              setFormError(null)
+            }}
             style={iconButtonStyle}
             title="Back to library"
           >
@@ -332,22 +363,19 @@ export default function PromptLibrary({
             <input
               ref={searchRef}
               value={query}
-              onChange={(e) => { setQuery(e.target.value); setActiveIndex(0) }}
+              onChange={(e) => {
+                setQuery(e.target.value)
+                setActiveIndex(0)
+              }}
               placeholder="Search prompts by title, tag, description…"
               style={{ ...inputStyle, flex: 1, border: 'none', background: 'transparent', padding: '4px 0' }}
             />
           </label>
         )}
         {mode === 'editor' && (
-          <span style={{ fontSize: 11, color: 'var(--text-2)', letterSpacing: '0.04em' }}>
-            {draft.slug ? 'Edit prompt' : 'New prompt'}
-          </span>
+          <span style={{ fontSize: 11, color: 'var(--text-2)', letterSpacing: '0.04em' }}>{draft.slug ? 'Edit prompt' : 'New prompt'}</span>
         )}
-        {mode === 'fill' && (
-          <span style={{ fontSize: 11, color: 'var(--text-2)', letterSpacing: '0.04em' }}>
-            Fill in placeholders
-          </span>
-        )}
+        {mode === 'fill' && <span style={{ fontSize: 11, color: 'var(--text-2)', letterSpacing: '0.04em' }}>Fill in placeholders</span>}
         <div style={{ flex: 1 }} />
         {mode === 'browse' && (
           <button type="button" className="brumby-hover-control" onClick={openCreate} style={{ ...iconButtonStyle, color: accentColor }} title="New prompt">
@@ -361,21 +389,19 @@ export default function PromptLibrary({
 
       {mode === 'browse' && (
         <div style={{ overflowY: 'auto', padding: 4 }}>
-          <div style={{
-            padding: '4px 8px 6px',
-            fontFamily: "'IBM Plex Mono', monospace",
-            fontSize: 11,
-            color: accentColor,
-            letterSpacing: '0.06em',
-          }}>
+          <div
+            style={{
+              padding: '4px 8px 6px',
+              fontFamily: "'IBM Plex Mono', monospace",
+              fontSize: 11,
+              color: accentColor,
+              letterSpacing: '0.06em',
+            }}
+          >
             {accent.label} prompt library · ↑↓ select · ⏎ insert · esc close
           </div>
-          {loadError && (
-            <div style={{ padding: '6px 8px', fontSize: 11, color: 'rgba(248,113,113,0.85)' }}>{loadError}</div>
-          )}
-          {prompts === null && !loadError && (
-            <div style={{ padding: '10px 8px', fontSize: 12, color: 'var(--text-3)' }}>Loading…</div>
-          )}
+          {loadError && <div style={{ padding: '6px 8px', fontSize: 11, color: 'rgba(248,113,113,0.85)' }}>{loadError}</div>}
+          {prompts === null && !loadError && <div style={{ padding: '10px 8px', fontSize: 12, color: 'var(--text-3)' }}>Loading…</div>}
           {prompts !== null && filtered.length === 0 && (
             <div style={{ padding: '10px 8px', fontSize: 12, color: 'var(--text-3)', fontStyle: 'italic' }}>
               {prompts.length === 0 ? 'No prompts yet — create one to get started.' : 'No prompts match your search.'}
@@ -399,9 +425,14 @@ export default function PromptLibrary({
                 <button
                   type="button"
                   className="brumby-hover-control"
-                  ref={(node) => { itemRefs.current[index] = node }}
+                  ref={(node) => {
+                    itemRefs.current[index] = node
+                  }}
                   onMouseEnter={() => setActiveIndex(index)}
-                  onMouseDown={(event) => { event.preventDefault(); void beginInsert(prompt) }}
+                  onMouseDown={(event) => {
+                    event.preventDefault()
+                    void beginInsert(prompt)
+                  }}
                   style={{
                     ...iconButtonStyle,
                     width: 'auto',
@@ -418,29 +449,42 @@ export default function PromptLibrary({
                   title="Insert into composer"
                 >
                   <div style={{ display: 'flex', alignItems: 'baseline', gap: 6, width: '100%' }}>
-                    <span style={{ fontWeight: active ? 600 : 500, color: active ? accentColor : 'var(--text)', fontSize: 12 }}>
-                      {prompt.title}
-                    </span>
+                    <span style={{ fontWeight: active ? 600 : 500, color: active ? accentColor : 'var(--text)', fontSize: 12 }}>{prompt.title}</span>
                     {prompt.placeholders.length > 0 && (
                       <span style={{ fontSize: 11, color: 'var(--text-3)', fontFamily: "'IBM Plex Mono', monospace" }}>
                         {prompt.placeholders.length} placeholder{prompt.placeholders.length === 1 ? '' : 's'}
                       </span>
                     )}
                   </div>
-                  <div style={{ fontSize: 10.5, color: 'var(--text-3)', marginTop: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', width: '100%' }}>
+                  <div
+                    style={{
+                      fontSize: 10.5,
+                      color: 'var(--text-3)',
+                      marginTop: 1,
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      whiteSpace: 'nowrap',
+                      width: '100%',
+                    }}
+                  >
                     {prompt.description || prompt.preview}
                   </div>
                   {prompt.tags.length > 0 && (
                     <div style={{ display: 'flex', gap: 4, marginTop: 3, flexWrap: 'wrap' }}>
                       {prompt.tags.map((tag) => (
-                        <span key={tag} style={{
-                          fontSize: 11,
-                          padding: '1px 6px',
-                          borderRadius: 999,
-                          border: '1px solid var(--border)',
-                          color: 'var(--text-3)',
-                          fontFamily: "'IBM Plex Mono', monospace",
-                        }}>{tag}</span>
+                        <span
+                          key={tag}
+                          style={{
+                            fontSize: 11,
+                            padding: '1px 6px',
+                            borderRadius: 999,
+                            border: '1px solid var(--border)',
+                            color: 'var(--text-3)',
+                            fontFamily: "'IBM Plex Mono', monospace",
+                          }}
+                        >
+                          {tag}
+                        </span>
                       ))}
                     </div>
                   )}
@@ -593,25 +637,30 @@ export default function PromptLibrary({
               />
             </div>
           ))}
-          <div style={{
-            fontSize: 10.5,
-            color: 'var(--text-3)',
-            background: 'var(--surface-2)',
-            border: '1px solid var(--border)',
-            borderRadius: 6,
-            padding: '6px 8px',
-            maxHeight: 96,
-            overflow: 'auto',
-            whiteSpace: 'pre-wrap',
-            fontFamily: "'IBM Plex Mono', monospace",
-          }}>
+          <div
+            style={{
+              fontSize: 10.5,
+              color: 'var(--text-3)',
+              background: 'var(--surface-2)',
+              border: '1px solid var(--border)',
+              borderRadius: 6,
+              padding: '6px 8px',
+              maxHeight: 96,
+              overflow: 'auto',
+              whiteSpace: 'pre-wrap',
+              fontFamily: "'IBM Plex Mono', monospace",
+            }}
+          >
             {applyPlaceholders(pendingInsert.body, placeholderValues)}
           </div>
           <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
             <button
               type="button"
               className="brumby-hover-control"
-              onClick={() => { setPendingInsert(null); setMode('browse') }}
+              onClick={() => {
+                setPendingInsert(null)
+                setMode('browse')
+              }}
               style={{ ...inputStyle, width: 'auto', cursor: 'pointer', color: 'var(--text-2)' }}
             >
               Back

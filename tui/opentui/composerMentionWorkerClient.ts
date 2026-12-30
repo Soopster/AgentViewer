@@ -8,9 +8,7 @@ type Pending = {
   reject: (error: Error) => void
 }
 
-type WorkerResponse =
-  | { id: number; ok: true; matches: ComposerMentionFileEntry[] }
-  | { id: number; ok: false; error: string }
+type WorkerResponse = { id: number; ok: true; matches: ComposerMentionFileEntry[] } | { id: number; ok: false; error: string }
 
 type MentionRequest = {
   entries: ComposerMentionFileEntry[]
@@ -25,7 +23,10 @@ type MentionRequest = {
 let worker: TuiWorker | null = null
 let requestCounter = 0
 const pending = new Map<number, Pending>()
-const idleStop = createIdleStop(() => { worker?.terminate(); worker = null })
+const idleStop = createIdleStop(() => {
+  worker?.terminate()
+  worker = null
+})
 
 function ensureWorker(): TuiWorker {
   if (worker) return worker
@@ -40,9 +41,10 @@ function ensureWorker(): TuiWorker {
     else entry.reject(new Error(data.error))
   }
   w.onerror = (event) => {
-    const message = typeof event === 'object' && event && 'message' in event
-      ? String((event as { message?: unknown }).message ?? 'composer mention worker error')
-      : 'composer mention worker error'
+    const message =
+      typeof event === 'object' && event && 'message' in event
+        ? String((event as { message?: unknown }).message ?? 'composer mention worker error')
+        : 'composer mention worker error'
     const err = new Error(message)
     for (const entry of pending.values()) entry.reject(err)
     pending.clear()

@@ -89,16 +89,15 @@ function bucketFor(sessionId: string): Map<string, RawFrame> {
 
 let recording = true
 /** For a process that never serves them: only the web's raw route reads frames back. */
-export function stopRecordingRawFrames(): void { recording = false; bySession.clear() }
+export function stopRecordingRawFrames(): void {
+  recording = false
+  bySession.clear()
+}
 
 /** Records the frame a message was normalized from. Silently a no-op when the
  *  message has no session or uuid to key on — provenance is a debugging aid
  *  and must never be able to fail a mapper. */
-export function recordRawFrame(
-  sessionId: string | undefined,
-  uuid: string | undefined,
-  frame: Omit<RawFrame, 'capturedAt'>,
-): void {
+export function recordRawFrame(sessionId: string | undefined, uuid: string | undefined, frame: Omit<RawFrame, 'capturedAt'>): void {
   if (!recording || !sessionId || !uuid) return
   const bucket = bucketFor(sessionId)
   if (bucket.has(uuid)) bucket.delete(uuid)
@@ -113,10 +112,7 @@ export function recordRawFrame(
 /** Records one frame against every message derived from it. Mappers are not
  *  all 1:1 — a single Codex thread item or OpenCode bundle can expand into
  *  several messages — and all of them came from the same bytes. */
-export function recordRawFrames(
-  messages: readonly { uuid?: string; session_id?: string }[],
-  frame: Omit<RawFrame, 'capturedAt'>,
-): void {
+export function recordRawFrames(messages: readonly { uuid?: string; session_id?: string }[], frame: Omit<RawFrame, 'capturedAt'>): void {
   for (const message of messages) recordRawFrame(message.session_id, message.uuid, frame)
 }
 

@@ -20,28 +20,46 @@ export type UseComposerProviderGroupContext = {
 
 export function useComposerProviderGroup(ctx: UseComposerProviderGroupContext) {
   const {
-    composerTargetSession, selectedSession, tuiPermissionModeByKeyCell, tuiCodexApprovalByKeyCell,
-    tuiCodexModeByKeyCell, tuiCopilotPermissionModeByKeyCell, tuiCopilotContextTierByKeyCell, theme,
+    composerTargetSession,
+    selectedSession,
+    tuiPermissionModeByKeyCell,
+    tuiCodexApprovalByKeyCell,
+    tuiCodexModeByKeyCell,
+    tuiCopilotPermissionModeByKeyCell,
+    tuiCopilotContextTierByKeyCell,
+    theme,
   } = ctx
 
   const composerProvider = composerTargetSession?.provider ?? selectedSession?.provider ?? null
-  const composerPermissionModeCell = useDerivedCell<TuiPermissionMode>([tuiPermissionModeByKeyCell], () => {
-    const tuiPermissionModeByKey = tuiPermissionModeByKeyCell.get()
-    if (composerTargetSession?.provider !== 'claude') return 'default'
-    return tuiPermissionModeByKey[sessionKey(composerTargetSession)] ?? 'auto'
-  }, [composerTargetSession])
-  const composerCodexApprovalCell = useDerivedCell([tuiCodexApprovalByKeyCell], () => composerTargetSession?.provider === 'codex'
-    ? tuiCodexApprovalByKeyCell.get()[sessionKey(composerTargetSession)] ?? 'auto'
-    : 'auto', [composerTargetSession])
-  const composerCodexModeCell = useDerivedCell([tuiCodexModeByKeyCell], () => composerTargetSession?.provider === 'codex'
-    ? tuiCodexModeByKeyCell.get()[sessionKey(composerTargetSession)] ?? 'default'
-    : 'default', [composerTargetSession])
-  const composerCopilotPermissionModeCell = useDerivedCell([tuiCopilotPermissionModeByKeyCell], () => composerTargetSession?.provider === 'copilot'
-    ? tuiCopilotPermissionModeByKeyCell.get()[sessionKey(composerTargetSession)] ?? 'off'
-    : 'off', [composerTargetSession])
-  const composerCopilotContextTierCell = useDerivedCell([tuiCopilotContextTierByKeyCell], () => composerTargetSession?.provider === 'copilot'
-    ? tuiCopilotContextTierByKeyCell.get()[sessionKey(composerTargetSession)] ?? 'default'
-    : 'default', [composerTargetSession])
+  const composerPermissionModeCell = useDerivedCell<TuiPermissionMode>(
+    [tuiPermissionModeByKeyCell],
+    () => {
+      const tuiPermissionModeByKey = tuiPermissionModeByKeyCell.get()
+      if (composerTargetSession?.provider !== 'claude') return 'default'
+      return tuiPermissionModeByKey[sessionKey(composerTargetSession)] ?? 'auto'
+    },
+    [composerTargetSession],
+  )
+  const composerCodexApprovalCell = useDerivedCell(
+    [tuiCodexApprovalByKeyCell],
+    () => (composerTargetSession?.provider === 'codex' ? (tuiCodexApprovalByKeyCell.get()[sessionKey(composerTargetSession)] ?? 'auto') : 'auto'),
+    [composerTargetSession],
+  )
+  const composerCodexModeCell = useDerivedCell(
+    [tuiCodexModeByKeyCell],
+    () => (composerTargetSession?.provider === 'codex' ? (tuiCodexModeByKeyCell.get()[sessionKey(composerTargetSession)] ?? 'default') : 'default'),
+    [composerTargetSession],
+  )
+  const composerCopilotPermissionModeCell = useDerivedCell(
+    [tuiCopilotPermissionModeByKeyCell],
+    () => (composerTargetSession?.provider === 'copilot' ? (tuiCopilotPermissionModeByKeyCell.get()[sessionKey(composerTargetSession)] ?? 'off') : 'off'),
+    [composerTargetSession],
+  )
+  const composerCopilotContextTierCell = useDerivedCell(
+    [tuiCopilotContextTierByKeyCell],
+    () => (composerTargetSession?.provider === 'copilot' ? (tuiCopilotContextTierByKeyCell.get()[sessionKey(composerTargetSession)] ?? 'default') : 'default'),
+    [composerTargetSession],
+  )
   const composerConfig = useMemo(() => getProviderComposer(composerProvider), [composerProvider])
   const composerExampleSeed = useMemo(() => {
     const source = composerTargetSession?.sessionId ?? composerProvider ?? ''
@@ -49,10 +67,7 @@ export function useComposerProviderGroup(ctx: UseComposerProviderGroupContext) {
     for (let i = 0; i < source.length; i += 1) hash = ((hash << 5) - hash + source.charCodeAt(i)) | 0
     return hash
   }, [composerTargetSession?.sessionId, composerProvider])
-  const composerExample = useMemo(
-    () => pickProviderExample(composerProvider, composerExampleSeed),
-    [composerProvider, composerExampleSeed],
-  )
+  const composerExample = useMemo(() => pickProviderExample(composerProvider, composerExampleSeed), [composerProvider, composerExampleSeed])
   const composerAccentColor = useMemo(() => {
     const key = composerConfig.tuiAccentKey
     const value = (theme as unknown as Record<string, string>)[key]
@@ -60,8 +75,14 @@ export function useComposerProviderGroup(ctx: UseComposerProviderGroupContext) {
   }, [composerConfig.tuiAccentKey, theme])
 
   return {
-    composerProvider, composerPermissionModeCell, composerCodexApprovalCell, composerCodexModeCell,
-    composerCopilotPermissionModeCell, composerCopilotContextTierCell, composerConfig, composerExample,
+    composerProvider,
+    composerPermissionModeCell,
+    composerCodexApprovalCell,
+    composerCodexModeCell,
+    composerCopilotPermissionModeCell,
+    composerCopilotContextTierCell,
+    composerConfig,
+    composerExample,
     composerAccentColor,
   }
 }

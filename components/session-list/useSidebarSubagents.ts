@@ -11,7 +11,7 @@ async function readSidebarSubagents(sessionId: string, providerInstanceId: strin
   const query = new URLSearchParams({ provider: 'claude', ...(providerInstanceId ? { providerInstanceId } : {}) })
   const response = await fetch(`/api/sessions/${encodeURIComponent(sessionId)}/subagents?${query}`, { signal })
   if (!response.ok) throw new Error(`Subagent read failed (${response.status})`)
-  const data = await response.json() as { subagents?: SubagentSummary[] }
+  const data = (await response.json()) as { subagents?: SubagentSummary[] }
   return data.subagents ?? []
 }
 
@@ -22,8 +22,12 @@ export function useExpandedClaudeSubagents({ sessionId, providerInstanceId }: Se
     if (!loading) return
     const controller = new AbortController()
     void readSidebarSubagents(sessionId, providerInstanceId, controller.signal)
-      .then((data) => { if (!controller.signal.aborted) setSubagents(data) })
-      .catch(() => { if (!controller.signal.aborted) setSubagents([]) })
+      .then((data) => {
+        if (!controller.signal.aborted) setSubagents(data)
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setSubagents([])
+      })
     return () => controller.abort()
   }, [loading, sessionId, providerInstanceId])
   return { subagents, loading }
@@ -41,17 +45,19 @@ export function useSidebarSubagents(selected: Session | undefined, enabled: bool
   useEffect(() => {
     if (!enabled || !key || !sessionId || provider !== 'claude' || pending) return
     const controller = new AbortController()
-    void readSidebarSubagents(sessionId, providerInstanceId, controller.signal).then((next) => {
-      if (controller.signal.aborted) return
-      setSummaries((previous) => {
-        if (JSON.stringify(previous.get(key) ?? []) === JSON.stringify(next)) return previous
-        const updated = new Map(previous)
-        updated.delete(key)
-        if (next.length) updated.set(key, next)
-        if (updated.size > CACHE_LIMIT) updated.delete(updated.keys().next().value!)
-        return updated
+    void readSidebarSubagents(sessionId, providerInstanceId, controller.signal)
+      .then((next) => {
+        if (controller.signal.aborted) return
+        setSummaries((previous) => {
+          if (JSON.stringify(previous.get(key) ?? []) === JSON.stringify(next)) return previous
+          const updated = new Map(previous)
+          updated.delete(key)
+          if (next.length) updated.set(key, next)
+          if (updated.size > CACHE_LIMIT) updated.delete(updated.keys().next().value!)
+          return updated
+        })
       })
-    }).catch(() => {})
+      .catch(() => {})
     return () => controller.abort()
   }, [enabled, key, sessionId, provider, providerInstanceId, revision, pending])
   return enabled ? summaries : EMPTY_SUMMARIES

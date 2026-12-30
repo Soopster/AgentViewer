@@ -15,7 +15,7 @@ process.chdir(cwd)
 process.env.CODEX_HOME = path.join(root, 'codex-home')
 mkdirSync(process.env.CODEX_HOME)
 
-const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 async function read(response: Response, onFrame: (frame: SseFrame) => void = () => {}) {
   assert.equal(response.status, 200)
   const frames: SseFrame[] = []
@@ -25,7 +25,10 @@ async function read(response: Response, onFrame: (frame: SseFrame) => void = () 
   while (true) {
     const { done, value } = await reader.read()
     if (done) return frames
-    for (const frame of sse.push(decoder.decode(value, { stream: true }))) { frames.push(frame); onFrame(frame) }
+    for (const frame of sse.push(decoder.decode(value, { stream: true }))) {
+      frames.push(frame)
+      onFrame(frame)
+    }
   }
 }
 
@@ -33,7 +36,9 @@ async function read(response: Response, onFrame: (frame: SseFrame) => void = () 
 {
   const bin = path.join(root, 'bin')
   mkdirSync(bin)
-  writeFileSync(path.join(bin, 'codex'), `#!/usr/bin/env node
+  writeFileSync(
+    path.join(bin, 'codex'),
+    `#!/usr/bin/env node
 if (!process.argv.includes('app-server')) { console.log('codex-cli 0.158.0'); process.exit(0) }
 const send = message => process.stdout.write(JSON.stringify(message) + '\\n')
 const threadId = 'thread-1', turnId = 'turn-1'
@@ -48,14 +53,22 @@ require('node:readline').createInterface({ input: process.stdin }).on('line', li
   note('item/agentMessage/delta', { itemId: 'm', delta: 'Recovered.' }, 200)
   note('turn/completed', { turn: { id: turnId, status: 'completed', items: [] } }, 300)
 })
-`)
+`,
+  )
   chmodSync(path.join(bin, 'codex'), 0o755)
   process.env.PATH = `${bin}${path.delimiter}${process.env.PATH}`
   const { createCodexStream } = await import('../lib/extensions/providers/codex/runtime')
   const frames = await read(await createCodexStream('thread-1', new AbortController().signal, { message: 'hello', provider: 'codex', model: 'gpt-test' }))
-  assert.deepEqual(frames.filter(frame => frame.event === 'error'), [], 'an error Codex recovers from does not end the turn')
-  assert.equal(frames.filter(frame => frame.event === 'turn-retry').length, 1, 'the client is told it is retrying')
-  assert.ok(frames.some(frame => frame.data.includes('Recovered.')), 'and the reply arrives')
+  assert.deepEqual(
+    frames.filter((frame) => frame.event === 'error'),
+    [],
+    'an error Codex recovers from does not end the turn',
+  )
+  assert.equal(frames.filter((frame) => frame.event === 'turn-retry').length, 1, 'the client is told it is retrying')
+  assert.ok(
+    frames.some((frame) => frame.data.includes('Recovered.')),
+    'and the reply arrives',
+  )
 }
 
 // OpenCode: a tool runs without a word for longer than the idle check allows, in a folder that is not the server's.
@@ -67,7 +80,10 @@ require('node:readline').createInterface({ input: process.stdin }).on('line', li
   const publish = (type: string, properties: unknown) => events?.write(`data: ${JSON.stringify({ directory, payload: { type, properties } })}\n\n`)
   const server = http.createServer((request, response) => {
     const url = new URL(request.url ?? '/', 'http://localhost')
-    const json = (value: unknown) => { response.writeHead(200, { 'Content-Type': 'application/json' }); response.end(JSON.stringify(value)) }
+    const json = (value: unknown) => {
+      response.writeHead(200, { 'Content-Type': 'application/json' })
+      response.end(JSON.stringify(value))
+    }
     if (url.pathname === '/global/event') {
       events = response
       response.writeHead(200, { 'Content-Type': 'text/event-stream' })
@@ -79,19 +95,29 @@ require('node:readline').createInterface({ input: process.stdin }).on('line', li
       return json(asked === directory && busy ? { ses_1: { type: 'busy' } } : {})
     }
     if (url.pathname === '/session/ses_1') return json({ id: 'ses_1', directory, version: '1.17.0', title: 't', time: { created: 1, updated: 1 } })
-    if (url.pathname.startsWith('/api')) { response.writeHead(404); return response.end() }
+    if (url.pathname.startsWith('/api')) {
+      response.writeHead(404)
+      return response.end()
+    }
     json(request.method === 'GET' && url.pathname === '/session' ? [] : {})
   })
-  await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve))
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
   process.env.OPENCODE_BASE_URL = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
   const { createOpenCodeStream } = await import('../lib/extensions/providers/opencode/runtime')
   // The idle check waits 30s. Run the clock 20 times faster for it.
-  const now = Date.now, timeout = globalThis.setTimeout, started = now()
+  const now = Date.now,
+    timeout = globalThis.setTimeout,
+    started = now()
   Date.now = () => started + (now() - started) * 20
   globalThis.setTimeout = ((run: () => void, ms = 0, ...args: []) => timeout(run, ms >= 20_000 ? ms / 20 : ms, ...args)) as typeof setTimeout
   let ended = false
   statusAsked.length = 0
-  const reading = read(await createOpenCodeStream('ses_1', new AbortController().signal, { message: 'run it', provider: 'opencode', cwd: directory })).then(frames => { ended = true; return frames })
+  const reading = read(await createOpenCodeStream('ses_1', new AbortController().signal, { message: 'run it', provider: 'opencode', cwd: directory })).then(
+    (frames) => {
+      ended = true
+      return frames
+    },
+  )
   await wait(3_600)
   assert.ok(statusAsked.length >= 1, 'the idle check ran')
   assert.equal(ended, false, `a quiet tool does not end the turn (status asked for ${statusAsked.join(', ')})`)

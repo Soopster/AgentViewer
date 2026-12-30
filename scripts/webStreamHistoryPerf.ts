@@ -6,9 +6,12 @@ import { messageToCopyText as toText } from '../lib/threadedMessageText'
 function baseline(rows: readonly StreamHistoryRow[]) {
   return rows.map((row, index) => {
     const normalized = toText(row.message).replace(/\s+/g, ' ').trim()
-    const firstTool = row.message.blocks.find(block => block.type === 'tool_thread')
+    const firstTool = row.message.blocks.find((block) => block.type === 'tool_thread')
     return {
-      key: row.key, messageId: row.message.uuid, index, role: row.message.role,
+      key: row.key,
+      messageId: row.message.uuid,
+      index,
+      role: row.message.role,
       title: normalized.slice(0, 92) || row.previewBadge || `${row.message.role} message`,
       detail: normalized.length > 92 ? normalized.slice(92, 280).trim() : '',
       meta: firstTool?.type === 'tool_thread' ? firstTool.toolUse.name : `Turn ${index + 1} · ${row.message.role}`,
@@ -33,14 +36,25 @@ for (const size of [100, 1_000, 10_000]) {
     const rows: StreamHistoryRow[] = Array.from({ length: size }, (_, i) => ({
       key: `row-${i}`,
       message: {
-        uuid: `message-${i}`, role: i % 3 === 0 ? 'user' : 'assistant',
-        blocks: kind === 'text'
-          ? [{ type: 'text', text: `Message ${i}\n  ${'content  with\n whitespace '.repeat(80)}` }]
-          : [{ type: 'tool_thread', toolUse: { type: 'tool_use', id: `tool-${i}`, name: 'Bash', input: { command: `echo ${i}` } }, result: { type: 'tool_result', tool_use_id: `tool-${i}`, content: 'large tool output\n'.repeat(500) } }],
+        uuid: `message-${i}`,
+        role: i % 3 === 0 ? 'user' : 'assistant',
+        blocks:
+          kind === 'text'
+            ? [{ type: 'text', text: `Message ${i}\n  ${'content  with\n whitespace '.repeat(80)}` }]
+            : [
+                {
+                  type: 'tool_thread',
+                  toolUse: { type: 'tool_use', id: `tool-${i}`, name: 'Bash', input: { command: `echo ${i}` } },
+                  result: { type: 'tool_result', tool_use_id: `tool-${i}`, content: 'large tool output\n'.repeat(500) },
+                },
+              ],
       },
     }))
     let formatted = 0
-    const build = createStreamHistoryMetadataBuilder(message => { formatted++; return toText(message) })
+    const build = createStreamHistoryMetadataBuilder((message) => {
+      formatted++
+      return toText(message)
+    })
     assert.deepEqual(build(rows), baseline(rows))
     assert.equal(formatted, size)
     assert.deepEqual(build(rows.filter((_, i) => i % 2 === 0).reverse()), baseline(rows.filter((_, i) => i % 2 === 0).reverse()))
@@ -67,7 +81,16 @@ for (const size of [100, 1_000, 10_000]) {
     const formattedBefore = formatted
     const liveAfter = measure(() => build(nextFrame()))
     assert.equal(formatted - formattedBefore, 35, 'each measured/warmup frame should format only its new live message')
-    console.log(JSON.stringify({ workload: 'stream-history-live-update', kind, rows: size, before: liveBefore, after: liveAfter, p95Speedup: liveBefore.p95Ms / liveAfter.p95Ms }))
+    console.log(
+      JSON.stringify({
+        workload: 'stream-history-live-update',
+        kind,
+        rows: size,
+        before: liveBefore,
+        after: liveAfter,
+        p95Speedup: liveBefore.p95Ms / liveAfter.p95Ms,
+      }),
+    )
   }
 }
 
@@ -77,9 +100,14 @@ assert.deepEqual(build([empty]), baseline([empty]))
 assert.deepEqual(build([{ ...empty, previewBadge: 'sending' }]), baseline([{ ...empty, previewBadge: 'sending' }]))
 assert.deepEqual(build([]), [])
 for (const text of [
-  '', '  \n\t ', ' a\n\t b ', 'x'.repeat(91) + '  y',
-  'x'.repeat(279) + '\n y', 'x'.repeat(280) + ' tail',
-  '\u00a0\ufeff hello \u2028 world \u3000', '😀 '.repeat(150),
+  '',
+  '  \n\t ',
+  ' a\n\t b ',
+  'x'.repeat(91) + '  y',
+  'x'.repeat(279) + '\n y',
+  'x'.repeat(280) + ' tail',
+  '\u00a0\ufeff hello \u2028 world \u3000',
+  '😀 '.repeat(150),
   ' '.repeat(100_000) + 'after whitespace',
 ]) {
   const row = { ...empty, message: { ...empty.message, blocks: [{ type: 'text' as const, text }] } }

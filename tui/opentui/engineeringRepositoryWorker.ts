@@ -7,6 +7,9 @@ declare const self: {
   postMessage: (message: EngineeringRepositoryResponse) => void
 }
 self.onmessage = async ({ data }) => {
-  try { self.postMessage({ id: data.id, value: await readEngineeringRepository(data.cwd) }) }
-  catch (cause) { self.postMessage({ id: data.id, error: cause instanceof Error ? cause.message : String(cause) }) }
+  try {
+    self.postMessage({ id: data.id, value: await readEngineeringRepository(data.cwd) })
+  } catch (cause) {
+    self.postMessage({ id: data.id, error: cause instanceof Error ? cause.message : String(cause) })
+  }
 }

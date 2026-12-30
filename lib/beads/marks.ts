@@ -11,7 +11,7 @@ const cache = new Map<string, Cached>()
 
 export async function readSessionMarks(): Promise<BeadSessionMark[]> {
   const home = beadsHome()
-  const names = (await readdir(home).catch(() => [] as string[])).filter(name => name.endsWith('.json'))
+  const names = (await readdir(home).catch(() => [] as string[])).filter((name) => name.endsWith('.json'))
   const marks = new Map<string, BeadSessionMark>()
   for (const name of names) {
     const file = path.join(home, name)
@@ -23,14 +23,18 @@ export async function readSessionMarks(): Promise<BeadSessionMark[]> {
       entry = { stamp, links: [] }
       try {
         const board = JSON.parse(await readFile(file, 'utf8')) as BeadBoard
-        for (const bead of board.issues) if (bead.status !== 'closed') for (const session of bead.sessions) entry.links.push([session.provider, session.sessionId, bead.id])
-      } catch { /* a board that does not parse marks nothing; opening it says why */ }
+        for (const bead of board.issues)
+          if (bead.status !== 'closed') for (const session of bead.sessions) entry.links.push([session.provider, session.sessionId, bead.id])
+      } catch {
+        /* a board that does not parse marks nothing; opening it says why */
+      }
       cache.set(file, entry)
     }
     for (const [provider, sessionId, id] of entry.links) {
       const key = `${provider}\u0000${sessionId}`
       const mark = marks.get(key) ?? { provider, sessionId, ids: [] }
-      mark.ids.push(id); marks.set(key, mark)
+      mark.ids.push(id)
+      marks.set(key, mark)
     }
   }
   return [...marks.values()]

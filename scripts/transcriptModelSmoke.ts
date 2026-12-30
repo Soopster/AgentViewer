@@ -4,9 +4,14 @@ import type { SessionInfo, SessionMessage } from '../lib/types'
 import { withTranscriptModel } from '../lib/tui/reads'
 
 const info = (extra: Partial<SessionInfo> = {}) => ({ sessionId: 's', provider: 'claude', ...extra }) as SessionInfo
-const row = (type: string, model?: string, parent: string | null = null) => ({
-  type, uuid: `${type}-${model}`, session_id: 's', parent_tool_use_id: parent, message: { role: type, content: '', model },
-}) as unknown as SessionMessage
+const row = (type: string, model?: string, parent: string | null = null) =>
+  ({
+    type,
+    uuid: `${type}-${model}`,
+    session_id: 's',
+    parent_tool_use_id: parent,
+    message: { role: type, content: '', model },
+  }) as unknown as SessionMessage
 const rows = [row('assistant', 'claude-old'), row('user'), row('assistant', 'claude-new'), row('assistant', 'claude-sub', 'tool-1'), row('assistant')]
 
 assert.equal(withTranscriptModel(info(), rows)?.currentModel, 'claude-new', 'the newest reply of the main conversation names it')

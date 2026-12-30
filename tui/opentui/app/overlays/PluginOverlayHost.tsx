@@ -17,7 +17,7 @@ type PluginOverlayHostProps = {
   pluginOverlay: PluginSurfaceId | null
   pluginSessionFor: (surfaceId: PluginSurfaceId, slot?: WindowSurfaceId) => Session | null
   pluginSelectedDetail: { key: string | null; read: () => TuiSessionDetail | null }
-  pluginLiveTranscript: { key: string | null; messages: ThreadedMessage[]; }
+  pluginLiveTranscript: { key: string | null; messages: ThreadedMessage[] }
   pluginOpenRequests: Partial<Record<PluginSurfaceId, { count: number; session: Session | null }>>
   density: TuiDensity
   showToolCalls: boolean
@@ -29,7 +29,7 @@ type PluginOverlayHostProps = {
   handoffBriefSyntaxStyle: SyntaxStyle
   editorInitialPath: string | null
   editorInitialLine: number | null
-  checkpointFocusPrompt: { sessionId: string; text: string; timestamp?: string; } | null
+  checkpointFocusPrompt: { sessionId: string; text: string; timestamp?: string } | null
   runCommandForPlugin: (id: string) => boolean
   theme: TuiThemePalette
   composerAccentColor: string
@@ -37,16 +37,34 @@ type PluginOverlayHostProps = {
   height: number
   closePluginOverlay: () => void
   offerPopoverPlacement?: (kind: WindowSurfaceKind) => void
-  registerPluginOverlayKeys: (handler: (key: { name: string; ctrl: boolean; shift: boolean; sequence: string; }) => boolean | void) => void
+  registerPluginOverlayKeys: (handler: (key: { name: string; ctrl: boolean; shift: boolean; sequence: string }) => boolean | void) => void
 }
 
 export function PluginOverlayHost(props: PluginOverlayHostProps) {
   const {
-    pluginOverlay, pluginSessionFor, pluginSelectedDetail, pluginLiveTranscript,
-    pluginOpenRequests, density, showToolCalls, splitPaneShouldYield, gitRepoCwd, gitSessionId,
-    pluginServicesFor, handoffBriefSyntaxStyle, editorInitialPath, editorInitialLine,
-    checkpointFocusPrompt, runCommandForPlugin, theme, composerAccentColor, width, height,
-    closePluginOverlay, offerPopoverPlacement, registerPluginOverlayKeys,
+    pluginOverlay,
+    pluginSessionFor,
+    pluginSelectedDetail,
+    pluginLiveTranscript,
+    pluginOpenRequests,
+    density,
+    showToolCalls,
+    splitPaneShouldYield,
+    gitRepoCwd,
+    gitSessionId,
+    pluginServicesFor,
+    handoffBriefSyntaxStyle,
+    editorInitialPath,
+    editorInitialLine,
+    checkpointFocusPrompt,
+    runCommandForPlugin,
+    theme,
+    composerAccentColor,
+    width,
+    height,
+    closePluginOverlay,
+    offerPopoverPlacement,
+    registerPluginOverlayKeys,
   } = props
   if (!pluginOverlay) return null
   const scoped = props.scopedRepository?.surface === pluginOverlay ? props.scopedRepository : null

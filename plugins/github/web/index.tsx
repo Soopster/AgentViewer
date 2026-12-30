@@ -9,12 +9,7 @@ const IGNORE_PROMPT = () => {}
 
 function GitHubSurface({ services, placement, close }: WebPluginViewProps) {
   return (
-    <GitHubView
-      cwd={services.repository!.cwd}
-      docked={placement !== 'overlay'}
-      onClose={close}
-      onAskAgent={services.composer?.insertText ?? IGNORE_PROMPT}
-    />
+    <GitHubView cwd={services.repository!.cwd} docked={placement !== 'overlay'} onClose={close} onAskAgent={services.composer?.insertText ?? IGNORE_PROMPT} />
   )
 }
 

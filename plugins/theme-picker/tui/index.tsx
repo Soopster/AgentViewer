@@ -5,21 +5,60 @@ import { useTuiIcons, selectMouse } from '../../../tui/opentui/shell/sdk'
 import { PLUGIN_API_VERSION, type PluginViewModule } from '../../../lib/plugins/types'
 import type { TuiPluginView, TuiPluginViewProps } from '../../../tui/opentui/shell/sdk'
 import {
-  SectionFrame, THEMES, THEME_DESCRIPTIONS, THEME_GROUPS, THEME_LABELS, filterThemeModes, getThemePalette, isLightThemeMode,
-  themeGroupModes, themeGroupOf as groupOf, type ThemeMenuGroup,
+  SectionFrame,
+  THEMES,
+  THEME_DESCRIPTIONS,
+  THEME_GROUPS,
+  THEME_LABELS,
+  filterThemeModes,
+  getThemePalette,
+  isLightThemeMode,
+  themeGroupModes,
+  themeGroupOf as groupOf,
+  type ThemeMenuGroup,
 } from '../../../tui/opentui/shell/sdkThemes'
 
 /** What the first line shows: a pack is one category, whose light and dark halves are on a line of their own. */
 const categories = () => THEME_GROUPS.filter((entry, index) => !entry.pack || THEME_GROUPS[index - 1]?.pack?.name !== entry.pack.name)
 const ARROWS = '   ← →'
 /** Wide enough for the categories on one line: packs add their own. */
-const menuWidth = () => Math.max(36, categories().reduce((sum, group, index) => sum + group.label.length + (index ? 5 : 0), ARROWS.length + 6))
+const menuWidth = () =>
+  Math.max(
+    36,
+    categories().reduce((sum, group, index) => sum + group.label.length + (index ? 5 : 0), ARROWS.length + 6),
+  )
 
-function Tab({ label, first, chosen, colors, onChoose }: { label: string; first: boolean; chosen: boolean; colors: ReturnType<typeof getThemePalette>; onChoose: () => void }) {
+function Tab({
+  label,
+  first,
+  chosen,
+  colors,
+  onChoose,
+}: {
+  label: string
+  first: boolean
+  chosen: boolean
+  colors: ReturnType<typeof getThemePalette>
+  onChoose: () => void
+}) {
   return (
-    <box flexDirection="row" onMouseDown={(event) => { if (event.button === 0) { event.stopPropagation(); onChoose() } }}>
-      {first ? null : <text fg={colors.dim} wrapMode="none">  |  </text>}
-      <text fg={chosen ? colors.cyan : colors.muted} wrapMode="none">{label}</text>
+    <box
+      flexDirection="row"
+      onMouseDown={(event) => {
+        if (event.button === 0) {
+          event.stopPropagation()
+          onChoose()
+        }
+      }}
+    >
+      {first ? null : (
+        <text fg={colors.dim} wrapMode="none">
+          {'  |  '}
+        </text>
+      )}
+      <text fg={chosen ? colors.cyan : colors.muted} wrapMode="none">
+        {label}
+      </text>
     </box>
   )
 }
@@ -69,9 +108,18 @@ function ThemePicker({ services, height, registerKeys }: TuiPluginViewProps) {
         if (target) service.choose(target)
         return true
       }
-      if (key.name === 'escape') { service.cancel(); return true }
-      if (key.name === 'tab') { service.toggleFollow(); return true }
-      if (key.ctrl && key.name === 'b') { service.toggleBorders(); return true }
+      if (key.name === 'escape') {
+        service.cancel()
+        return true
+      }
+      if (key.name === 'tab') {
+        service.toggleFollow()
+        return true
+      }
+      if (key.ctrl && key.name === 'b') {
+        service.toggleBorders()
+        return true
+      }
       // Anything else (typing, ⌃C) is not the menu's: the search field and the host take it.
       return false
     })
@@ -85,7 +133,11 @@ function ThemePicker({ services, height, registerKeys }: TuiPluginViewProps) {
   const allInGroup = themeGroupModes(group)
   const inGroup = filterThemeModes(allInGroup, query)
   const localIndex = Math.max(inGroup.includes(themes.mode) ? inGroup.indexOf(themes.mode) : 0, 0)
-  const options = inGroup.map((mode) => ({ name: THEME_LABELS[mode] + (mode === origin ? ` ${icons.g('✓')}` : ''), description: THEME_DESCRIPTIONS[mode], value: mode }))
+  const options = inGroup.map((mode) => ({
+    name: THEME_LABELS[mode] + (mode === origin ? ` ${icons.g('✓')}` : ''),
+    description: THEME_DESCRIPTIONS[mode],
+    value: mode,
+  }))
   return (
     <SectionFrame
       theme={overlayTheme}
@@ -102,16 +154,38 @@ function ThemePicker({ services, height, registerKeys }: TuiPluginViewProps) {
       flexDirection="column"
     >
       <box paddingX={2} paddingBottom={1} flexDirection="row">
-        {categories().map((entry, index) => <Tab key={entry.key} label={entry.label} first={index === 0} chosen={pack ? entry.pack?.name === pack.name : entry.key === group} colors={overlayTheme} onChoose={() => setGroup(entry.key)} />)}
-        <text fg={overlayTheme.dim} wrapMode="none">{ARROWS}</text>
+        {categories().map((entry, index) => (
+          <Tab
+            key={entry.key}
+            label={entry.label}
+            first={index === 0}
+            chosen={pack ? entry.pack?.name === pack.name : entry.key === group}
+            colors={overlayTheme}
+            onChoose={() => setGroup(entry.key)}
+          />
+        ))}
+        <text fg={overlayTheme.dim} wrapMode="none">
+          {ARROWS}
+        </text>
       </box>
       {pack ? (
         <box height={2} paddingX={2} flexDirection="row" flexShrink={0}>
-          {THEME_GROUPS.filter((entry) => entry.pack?.name === pack.name).map((entry, index) => <Tab key={entry.key} label={entry.pack!.side.toUpperCase()} first={index === 0} chosen={entry.key === group} colors={overlayTheme} onChoose={() => setGroup(entry.key)} />)}
+          {THEME_GROUPS.filter((entry) => entry.pack?.name === pack.name).map((entry, index) => (
+            <Tab
+              key={entry.key}
+              label={entry.pack!.side.toUpperCase()}
+              first={index === 0}
+              chosen={entry.key === group}
+              colors={overlayTheme}
+              onChoose={() => setGroup(entry.key)}
+            />
+          ))}
         </box>
       ) : null}
       <box height={1} paddingX={2} paddingBottom={1} flexDirection="row">
-        <text fg={overlayTheme.cyan} wrapMode="none">/ </text>
+        <text fg={overlayTheme.cyan} wrapMode="none">
+          /{' '}
+        </text>
         <input
           style={{ flexGrow: 1 }}
           focused
@@ -131,7 +205,9 @@ function ThemePicker({ services, height, registerKeys }: TuiPluginViewProps) {
       </box>
       <box flexGrow={1} paddingX={1} paddingBottom={1}>
         {inGroup.length === 0 ? (
-          <text fg={overlayTheme.dim} wrapMode="none">No matching themes</text>
+          <text fg={overlayTheme.dim} wrapMode="none">
+            No matching themes
+          </text>
         ) : (
           <select
             {...selectMouse()}
@@ -149,17 +225,40 @@ function ThemePicker({ services, height, registerKeys }: TuiPluginViewProps) {
             showScrollIndicator={false}
             showDescription={false}
             itemSpacing={0}
-            onChange={(index) => { const next = inGroup[index]; if (next) themes.preview(next) }}
-            onSelect={(_, option) => { const next = option?.value as string | undefined; if (next) themes.choose(next) }}
+            onChange={(index) => {
+              const next = inGroup[index]
+              if (next) themes.preview(next)
+            }}
+            onSelect={(_, option) => {
+              const next = option?.value as string | undefined
+              if (next) themes.choose(next)
+            }}
           />
         )}
       </box>
       <box height={1} paddingX={2} flexDirection="row">
-        <text fg={overlayTheme.cyan} wrapMode="none">tab </text>
-        <text fg={themes.following ? overlayTheme.text : overlayTheme.muted} wrapMode="none">{themes.following ? `${icons.g('●')} terminal` : `${icons.g('○')} terminal`}</text>
-        <box flexDirection="row" onMouseDown={(event) => { if (event.button === 0) { event.stopPropagation(); themes.toggleBorders() } }}>
-          <text fg={overlayTheme.cyan} wrapMode="none"> · ⌃B </text>
-          <text fg={themes.showBorders ? overlayTheme.text : overlayTheme.muted} wrapMode="none">{themes.showBorders ? `borders ${icons.g('✓')}` : 'borders'}</text>
+        <text fg={overlayTheme.cyan} wrapMode="none">
+          tab{' '}
+        </text>
+        <text fg={themes.following ? overlayTheme.text : overlayTheme.muted} wrapMode="none">
+          {themes.following ? `${icons.g('●')} terminal` : `${icons.g('○')} terminal`}
+        </text>
+        <box
+          flexDirection="row"
+          onMouseDown={(event) => {
+            if (event.button === 0) {
+              event.stopPropagation()
+              themes.toggleBorders()
+            }
+          }}
+        >
+          <text fg={overlayTheme.cyan} wrapMode="none">
+            {' '}
+            · ⌃B{' '}
+          </text>
+          <text fg={themes.showBorders ? overlayTheme.text : overlayTheme.muted} wrapMode="none">
+            {themes.showBorders ? `borders ${icons.g('✓')}` : 'borders'}
+          </text>
         </box>
       </box>
     </SectionFrame>

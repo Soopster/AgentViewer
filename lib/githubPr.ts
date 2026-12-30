@@ -105,15 +105,20 @@ async function fetchDiscussion(cwd: string, repo: string, number: number): Promi
   const reviewComments = parseJson<Array<Record<string, unknown>>>(reviewResult.stdout, [])
   return [
     ...issueComments.map((comment): PullRequestComment => ({
-      id: String(comment.id ?? ''), body: String(comment.body ?? ''),
+      id: String(comment.id ?? ''),
+      body: String(comment.body ?? ''),
       author: String((comment.user as { login?: unknown } | null)?.login ?? 'unknown'),
-      createdAt: String(comment.created_at ?? ''), url: String(comment.html_url ?? ''),
+      createdAt: String(comment.created_at ?? ''),
+      url: String(comment.html_url ?? ''),
     })),
     ...reviewComments.map((comment): PullRequestComment => ({
-      id: String(comment.id ?? ''), body: String(comment.body ?? ''),
+      id: String(comment.id ?? ''),
+      body: String(comment.body ?? ''),
       author: String((comment.user as { login?: unknown } | null)?.login ?? 'unknown'),
-      createdAt: String(comment.created_at ?? ''), url: String(comment.html_url ?? ''),
-      path: String(comment.path ?? ''), line: comment.line == null ? null : Number(comment.line),
+      createdAt: String(comment.created_at ?? ''),
+      url: String(comment.html_url ?? ''),
+      path: String(comment.path ?? ''),
+      line: comment.line == null ? null : Number(comment.line),
       side: comment.side == null ? null : String(comment.side),
       originalLine: comment.original_line == null ? null : Number(comment.original_line),
       originalSide: comment.original_side == null ? null : String(comment.original_side),
@@ -129,7 +134,9 @@ export function fetchPullRequestWorkspace(cwd: string, selectedNumber?: number):
   const key = `${cwd}\u0000${selectedNumber ?? ''}`
   const shared = reading.get(key)
   if (shared) return shared
-  const read = readPullRequestWorkspace(cwd, selectedNumber).finally(() => { if (reading.get(key) === read) reading.delete(key) })
+  const read = readPullRequestWorkspace(cwd, selectedNumber).finally(() => {
+    if (reading.get(key) === read) reading.delete(key)
+  })
   reading.set(key, read)
   return read
 }
@@ -139,7 +146,15 @@ async function readPullRequestWorkspace(cwd: string, selectedNumber?: number): P
   if (auth.code !== 0) {
     const reason = classifyGhFailure(auth)
     const unavailable = reason === 'missing' || /not found/i.test(auth.stderr)
-    return { available: !unavailable, authenticated: false, repo: null, viewer: null, pullRequests: [], selected: null, error: unavailable ? ghUnavailableMessage('missing') : auth.stderr || ghUnavailableMessage('unauthenticated') }
+    return {
+      available: !unavailable,
+      authenticated: false,
+      repo: null,
+      viewer: null,
+      pullRequests: [],
+      selected: null,
+      error: unavailable ? ghUnavailableMessage('missing') : auth.stderr || ghUnavailableMessage('unauthenticated'),
+    }
   }
 
   const [repoResult, listResult, viewerResult] = await Promise.all([
@@ -155,37 +170,58 @@ async function readPullRequestWorkspace(cwd: string, selectedNumber?: number): P
   }
   const number = selectedNumber || pullRequests[0]?.number
   if (!repo || !number) {
-    return { available: true, authenticated: true, repo, viewer, pullRequests, selected: null, error: repo ? undefined : repoResult.stderr || 'No GitHub repository found for this project.' }
+    return {
+      available: true,
+      authenticated: true,
+      repo,
+      viewer,
+      pullRequests,
+      selected: null,
+      error: repo ? undefined : repoResult.stderr || 'No GitHub repository found for this project.',
+    }
   }
 
   const [detailResult, filesResult, discussion] = await Promise.all([
-    runGh(cwd, ['pr', 'view', String(number), '--json', 'number,title,state,url,isDraft,author,headRefName,baseRefName,updatedAt,body,additions,deletions,changedFiles,mergeable,reviewDecision,headRefOid,labels,reviews,reviewRequests,commits,statusCheckRollup']),
+    runGh(cwd, [
+      'pr',
+      'view',
+      String(number),
+      '--json',
+      'number,title,state,url,isDraft,author,headRefName,baseRefName,updatedAt,body,additions,deletions,changedFiles,mergeable,reviewDecision,headRefOid,labels,reviews,reviewRequests,commits,statusCheckRollup',
+    ]),
     runGh(cwd, ['api', `repos/${repo}/pulls/${number}/files`, '--paginate'], { maxBuffer: 50 * 1024 * 1024 }),
     fetchDiscussion(cwd, repo, number),
   ])
   if (detailResult.code !== 0) throw new Error(detailResult.stderr || `Unable to load PR #${number}`)
   const raw = parseJson<Record<string, unknown>>(detailResult.stdout, {})
   const rawFiles = parseJson<Array<Record<string, unknown>>>(filesResult.stdout, [])
-  const reviews = Array.isArray(raw.reviews) ? raw.reviews as Array<Record<string, unknown>> : []
-  const rawCommits = Array.isArray(raw.commits) ? raw.commits as Array<Record<string, unknown>> : []
-  const rawChecks = Array.isArray(raw.statusCheckRollup) ? raw.statusCheckRollup as Array<Record<string, unknown>> : []
-  const rawReviewRequests = Array.isArray(raw.reviewRequests) ? raw.reviewRequests as Array<Record<string, unknown>> : []
+  const reviews = Array.isArray(raw.reviews) ? (raw.reviews as Array<Record<string, unknown>>) : []
+  const rawCommits = Array.isArray(raw.commits) ? (raw.commits as Array<Record<string, unknown>>) : []
+  const rawChecks = Array.isArray(raw.statusCheckRollup) ? (raw.statusCheckRollup as Array<Record<string, unknown>>) : []
+  const rawReviewRequests = Array.isArray(raw.reviewRequests) ? (raw.reviewRequests as Array<Record<string, unknown>>) : []
   const selected: PullRequestDetail = {
     ...normalizeListItem(raw),
-    body: String(raw.body ?? ''), additions: Number(raw.additions ?? 0), deletions: Number(raw.deletions ?? 0),
-    changedFiles: Number(raw.changedFiles ?? rawFiles.length), mergeable: String(raw.mergeable ?? ''),
-    reviewDecision: String(raw.reviewDecision ?? ''), headRefOid: String(raw.headRefOid ?? ''),
-    labels: Array.isArray(raw.labels) ? (raw.labels as Array<Record<string, unknown>>).map((label) => ({ name: String(label.name ?? ''), color: String(label.color ?? '') })) : [],
+    body: String(raw.body ?? ''),
+    additions: Number(raw.additions ?? 0),
+    deletions: Number(raw.deletions ?? 0),
+    changedFiles: Number(raw.changedFiles ?? rawFiles.length),
+    mergeable: String(raw.mergeable ?? ''),
+    reviewDecision: String(raw.reviewDecision ?? ''),
+    headRefOid: String(raw.headRefOid ?? ''),
+    labels: Array.isArray(raw.labels)
+      ? (raw.labels as Array<Record<string, unknown>>).map((label) => ({ name: String(label.name ?? ''), color: String(label.color ?? '') }))
+      : [],
     comments: discussion,
     reviews: reviews.map((review) => ({
-      id: String(review.id ?? ''), author: String((review.author as { login?: unknown } | null)?.login ?? 'unknown'),
-      body: String(review.body ?? ''), state: String(review.state ?? ''), submittedAt: String(review.submittedAt ?? ''),
+      id: String(review.id ?? ''),
+      author: String((review.author as { login?: unknown } | null)?.login ?? 'unknown'),
+      body: String(review.body ?? ''),
+      state: String(review.state ?? ''),
+      submittedAt: String(review.submittedAt ?? ''),
     })),
-    reviewRequests: rawReviewRequests
-      .map((request) => String(request.login ?? request.name ?? request.slug ?? ''))
-      .filter(Boolean),
+    reviewRequests: rawReviewRequests.map((request) => String(request.login ?? request.name ?? request.slug ?? '')).filter(Boolean),
     commits: rawCommits.map((commit): PullRequestCommit => {
-      const authors = Array.isArray(commit.authors) ? commit.authors as Array<Record<string, unknown>> : []
+      const authors = Array.isArray(commit.authors) ? (commit.authors as Array<Record<string, unknown>>) : []
       return {
         oid: String(commit.oid ?? ''),
         messageHeadline: String(commit.messageHeadline ?? ''),
@@ -197,9 +233,12 @@ async function readPullRequestWorkspace(cwd: string, selectedNumber?: number): P
       // statusCheckRollup mixes CheckRun (status/conclusion) and StatusContext (state) nodes.
       const rawState = String(check.conclusion || check.state || check.status || '').toUpperCase()
       const state: PullRequestCheck['state'] =
-        rawState === 'SUCCESS' ? 'success'
-          : rawState === 'FAILURE' || rawState === 'ERROR' || rawState === 'TIMED_OUT' || rawState === 'ACTION_REQUIRED' ? 'failure'
-            : rawState === 'NEUTRAL' || rawState === 'SKIPPED' || rawState === 'CANCELLED' ? 'neutral'
+        rawState === 'SUCCESS'
+          ? 'success'
+          : rawState === 'FAILURE' || rawState === 'ERROR' || rawState === 'TIMED_OUT' || rawState === 'ACTION_REQUIRED'
+            ? 'failure'
+            : rawState === 'NEUTRAL' || rawState === 'SKIPPED' || rawState === 'CANCELLED'
+              ? 'neutral'
               : 'pending'
       return {
         name: String(check.name ?? check.context ?? 'check'),
@@ -212,8 +251,12 @@ async function readPullRequestWorkspace(cwd: string, selectedNumber?: number): P
       }
     }),
     files: rawFiles.map((file) => ({
-      filename: String(file.filename ?? ''), status: String(file.status ?? ''), additions: Number(file.additions ?? 0),
-      deletions: Number(file.deletions ?? 0), changes: Number(file.changes ?? 0), patch: String(file.patch ?? ''),
+      filename: String(file.filename ?? ''),
+      status: String(file.status ?? ''),
+      additions: Number(file.additions ?? 0),
+      deletions: Number(file.deletions ?? 0),
+      changes: Number(file.changes ?? 0),
+      patch: String(file.patch ?? ''),
       ...(file.previous_filename ? { previousFilename: String(file.previous_filename) } : {}),
     })),
   }
@@ -232,8 +275,25 @@ export type PullRequestReviewComment = {
 export type PullRequestMutation =
   | { action: 'comment'; number: number; body: string }
   | { action: 'review'; number: number; body: string; verdict: 'approve' | 'comment' | 'request-changes' }
-  | { action: 'inline-comment'; number: number; body: string; commitId: string; path: string; line: number; side: 'LEFT' | 'RIGHT'; startLine?: number; startSide?: 'LEFT' | 'RIGHT' }
-  | { action: 'submit-review'; number: number; body: string; verdict: 'approve' | 'comment' | 'request-changes'; commitId: string; comments: PullRequestReviewComment[] }
+  | {
+      action: 'inline-comment'
+      number: number
+      body: string
+      commitId: string
+      path: string
+      line: number
+      side: 'LEFT' | 'RIGHT'
+      startLine?: number
+      startSide?: 'LEFT' | 'RIGHT'
+    }
+  | {
+      action: 'submit-review'
+      number: number
+      body: string
+      verdict: 'approve' | 'comment' | 'request-changes'
+      commitId: string
+      comments: PullRequestReviewComment[]
+    }
 
 const REVIEW_EVENTS = { approve: 'APPROVE', comment: 'COMMENT', 'request-changes': 'REQUEST_CHANGES' } as const
 
@@ -265,7 +325,22 @@ export async function mutatePullRequest(cwd: string, repo: string, mutation: Pul
       })),
     })
   } else {
-    args = ['api', `repos/${repo}/pulls/${mutation.number}/comments`, '--method', 'POST', '-f', `body=${body}`, '-f', `commit_id=${mutation.commitId}`, '-f', `path=${mutation.path}`, '-F', `line=${mutation.line}`, '-f', `side=${mutation.side}`]
+    args = [
+      'api',
+      `repos/${repo}/pulls/${mutation.number}/comments`,
+      '--method',
+      'POST',
+      '-f',
+      `body=${body}`,
+      '-f',
+      `commit_id=${mutation.commitId}`,
+      '-f',
+      `path=${mutation.path}`,
+      '-F',
+      `line=${mutation.line}`,
+      '-f',
+      `side=${mutation.side}`,
+    ]
     if (mutation.startLine != null) args.push('-F', `start_line=${mutation.startLine}`, '-f', `start_side=${mutation.startSide ?? mutation.side}`)
   }
   const result = await runGh(cwd, args, { input })
@@ -287,11 +362,7 @@ export async function mutatePullRequest(cwd: string, repo: string, mutation: Pul
  *
  *  An absent or unauthenticated `gh` yields an empty map, never an error: a
  *  machine without it simply has no linked-PR state. */
-export async function fetchPullRequestStates(
-  cwd: string,
-  repo: string,
-  numbers: number[],
-): Promise<Map<number, string>> {
+export async function fetchPullRequestStates(cwd: string, repo: string, numbers: number[]): Promise<Map<number, string>> {
   const states = new Map<number, string>()
   const pending = [...new Set(numbers)]
   const CONCURRENCY = 4
@@ -299,10 +370,7 @@ export async function fetchPullRequestStates(
   const workers = Array.from({ length: Math.min(CONCURRENCY, pending.length) }, async () => {
     while (cursor < pending.length) {
       const number = pending[cursor++]
-      const result = await runGh(cwd, [
-        'api', `repos/${repo}/pulls/${number}`,
-        '--jq', '{state: .state, merged: .merged}',
-      ])
+      const result = await runGh(cwd, ['api', `repos/${repo}/pulls/${number}`, '--jq', '{state: .state, merged: .merged}'])
       if (result.code !== 0) continue
       const parsed = parseJson<{ state?: string; merged?: boolean }>(result.stdout, {})
       if (!parsed.state) continue

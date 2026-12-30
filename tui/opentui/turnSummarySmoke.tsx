@@ -60,7 +60,7 @@ const assert = (condition: unknown, message: string) => {
 
 // ── the app ────────────────────────────────────────────────────────────────
 const bunTestSpecifier = 'bun:test'
-const { mock } = await import(bunTestSpecifier) as {
+const { mock } = (await import(bunTestSpecifier)) as {
   mock: { module(specifier: string, factory: () => unknown): void }
 }
 
@@ -93,14 +93,31 @@ const card = (key: string, role: 'user' | 'assistant', text: string, atSeconds: 
 const DETAIL = {
   info: { sessionId: SESSION_ID, cwd: process.cwd() },
   rawMessages: [
-    { type: 'user', uuid: 'p1', session_id: SESSION_ID, parent_tool_use_id: null, timestamp: new Date(T0).toISOString(), message: { role: 'user', content: 'Fix the parser' } },
-    { type: 'user', uuid: 'p2', session_id: SESSION_ID, parent_tool_use_id: null, timestamp: new Date(T0 + 60_000).toISOString(), message: { role: 'user', content: 'Now the docs' } },
+    {
+      type: 'user',
+      uuid: 'p1',
+      session_id: SESSION_ID,
+      parent_tool_use_id: null,
+      timestamp: new Date(T0).toISOString(),
+      message: { role: 'user', content: 'Fix the parser' },
+    },
+    {
+      type: 'user',
+      uuid: 'p2',
+      session_id: SESSION_ID,
+      parent_tool_use_id: null,
+      timestamp: new Date(T0 + 60_000).toISOString(),
+      message: { role: 'user', content: 'Now the docs' },
+    },
   ],
   threadedMessages: [],
   transcriptCards: [
     card('p1', 'user', 'Fix the parser', 0),
     card('a1', 'assistant', 'Edited the parser.', 16, {
-      fileEdits: [{ path: '/repo/parser.ts', added: 2, removed: 1 }, { path: '/repo/lexer.ts', added: 1, removed: 0 }],
+      fileEdits: [
+        { path: '/repo/parser.ts', added: 2, removed: 1 },
+        { path: '/repo/lexer.ts', added: 1, removed: 0 },
+      ],
     }),
     card('p2', 'user', 'Now the docs', 60),
     card('a2', 'assistant', 'Docs updated.', 64, { fileEdits: [{ path: '/repo/README.md', added: 4, removed: 2 }] }),
@@ -110,7 +127,13 @@ const DETAIL = {
   contextUsage: { totalTokens: 170_000, maxTokens: 200_000, percentage: 85, model: 'claude-opus-5-5', categories: [] },
 }
 const RESETS_AT = Date.now() + 2 * 60 * 60 * 1000
-const LIMITS = { windows: [{ label: '5h', utilization: 82, resetsAt: RESETS_AT }, { label: '7d', utilization: 30, resetsAt: null }], readAt: Date.now() }
+const LIMITS = {
+  windows: [
+    { label: '5h', utilization: 82, resetsAt: RESETS_AT },
+    { label: '7d', utilization: 30, resetsAt: null },
+  ],
+  readAt: Date.now(),
+}
 const CHECKPOINTS: TurnCheckpoint[] = [
   { ref: 'refs/brumby-checkpoints/3', sha: 'sha-later', createdAt: T0 + 60_000, label: 'Now the docs', sessionId: SESSION_ID, provider: 'claude' },
   { ref: 'refs/brumby-checkpoints/2', sha: 'sha-other', createdAt: T0 + 30_000, label: 'unrelated', sessionId: 'another-session', provider: 'claude' },
@@ -137,7 +160,11 @@ mock.module('../../lib/tui/service', () => ({
   readTuiSessions: async () => [SESSION],
   readTuiSessionDetail: async () => DETAIL,
   readTuiSessionMetadata: async () => ({ models: [], currentModel: null, contextUsage: DETAIL.contextUsage }),
-  readTuiRuntimeActivity: async () => ({ running: [], waiting: [{ sessionId: SESSION_ID, provider: 'claude', backgroundTasks: [], sessionCrons: [], updatedAt: Date.now() }], attention: [] }),
+  readTuiRuntimeActivity: async () => ({
+    running: [],
+    waiting: [{ sessionId: SESSION_ID, provider: 'claude', backgroundTasks: [], sessionCrons: [], updatedAt: Date.now() }],
+    attention: [],
+  }),
   listTuiRunningSessions: async () => [],
   prewarmTuiSession: async () => {},
   peekTuiClaudePlanLimits: () => LIMITS,
@@ -169,12 +196,17 @@ const waitFor = async (description: string, predicate: () => boolean, timeoutMs 
   while (!predicate() && Date.now() < deadline) await settle(every)
   if (!predicate()) fail(description)
 }
-const rowsWith = (text: string) => frame().split('\n').filter((row) => row.includes(text))
+const rowsWith = (text: string) =>
+  frame()
+    .split('\n')
+    .filter((row) => row.includes(text))
 
 try {
   // Enter as soon as the row is there: its window opens a moment later, and must still get the focus.
   await waitFor('The session is not listed', () => rowsWith('Turn summary smoke').length > 0, 6000, 10)
-  act(() => { setup.mockInput.pressEnter() })
+  act(() => {
+    setup.mockInput.pressEnter()
+  })
   await settle(800)
   if (process.env.DUMP_FRAME) console.log(frame())
 
@@ -187,7 +219,11 @@ try {
   if (dockRows.length !== 1) fail('Expected one dock border row carrying the model')
   if (!dockRows[0]!.includes('⌃K commands')) fail('The status bar keys did not move into the dock border')
   if (rowsWith('⇧W').length > 0 || rowsWith('←/→ tabs').length > 0) fail('Fixed keys still crowd the footer; they belong in ?')
-  const lastRow = frame().split('\n').filter((row) => row.trim()).at(-1) ?? ''
+  const lastRow =
+    frame()
+      .split('\n')
+      .filter((row) => row.trim())
+      .at(-1) ?? ''
   if (lastRow.includes('⌃K commands') && !lastRow.includes('model:')) fail('A separate status-bar row is still drawn')
 
   // ── meters ─────────────────────────────────────────────────────────────
@@ -206,7 +242,9 @@ try {
   const rows = frame().split('\n')
   const y = rows.findIndex((row) => row.includes('Worked for 16s'))
   const x = rows[y]!.indexOf('Worked for 16s') + 3
-  await act(async () => { await setup.mockMouse.click(x, y) })
+  await act(async () => {
+    await setup.mockMouse.click(x, y)
+  })
   await waitFor('Clicking the turn summary did not open the checkpoint diff', () => frame().includes('+new parse'))
   const request = diffRequests.at(-1)
   if (request?.sha !== 'sha-turn') fail(`The diff was not the clicked turn's checkpoint: ${JSON.stringify(request)}`)

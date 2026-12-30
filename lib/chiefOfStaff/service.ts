@@ -20,7 +20,8 @@ export interface ChiefOfStaffState {
 }
 
 export const COS_CONTEXT_TAG = 'chief_of_staff_context'
-const CHARTER = 'You are the Chief of Staff for this repository. Split the request into workstreams and delegate each with coord_delegate. Do not edit files yourself; your edit tools are refused. Report what needs the user first.'
+const CHARTER =
+  'You are the Chief of Staff for this repository. Split the request into workstreams and delegate each with coord_delegate. Do not edit files yourself; your edit tools are refused. Report what needs the user first.'
 
 async function repoRootOf(cwd: string): Promise<string> {
   const { findRepoRoot } = await import('../worktreeTasks')
@@ -32,7 +33,11 @@ export function rulesFileFor(repoRoot: string): string {
 }
 
 async function readRulesSource(repoRoot: string): Promise<string | null> {
-  try { return await readFile(rulesFileFor(repoRoot), 'utf-8') } catch { return null }
+  try {
+    return await readFile(rulesFileFor(repoRoot), 'utf-8')
+  } catch {
+    return null
+  }
 }
 
 // Validation asks each provider for its model catalog, which is slow; the same file is not re-checked every turn.
@@ -46,7 +51,10 @@ export async function readValidatedRules(repoRoot: string, check?: SelectionChec
   const hit = validated.get(key)
   if (hit && now - hit.at < COS_RULES_TTL_MS) return hit.value
   const parsed = parseRules(source)
-  const checker = check ?? (async (provider, cwd, model, effort, instance) => (await import('../coordinatorCapabilities')).validateCoordinatorSelection(provider as never, cwd, model, effort, instance))
+  const checker =
+    check ??
+    (async (provider, cwd, model, effort, instance) =>
+      (await import('../coordinatorCapabilities')).validateCoordinatorSelection(provider as never, cwd, model, effort, instance))
   const result = await validateRules(parsed.rules, repoRoot, checker)
   const value = { valid: result.valid, all: parsed.rules, problems: [...parsed.problems, ...result.problems] }
   validated.set(key, { at: now, value })
@@ -72,7 +80,7 @@ export async function readChiefOfStaff(cwd: string): Promise<ChiefOfStaffState> 
     rulesFile: rulesFileFor(repoRoot),
     session: entry ? { sessionId: entry.sessionId, provider: entry.provider } : null,
     rules: valid,
-    ruleList: all.map(rule => ({ ...rule })),
+    ruleList: all.map((rule) => ({ ...rule })),
     problems,
     board: entry ? await readBoard(entry.sessionId, entry.provider) : null,
     report: entry?.report ?? null,
@@ -85,30 +93,47 @@ export async function chiefOfStaffContext(sessionId: string): Promise<string | n
   if (!found) return null
   const { valid, problems } = await readValidatedRules(found.repoRoot)
   const board = await readBoard(sessionId, found.entry.provider)
-  return [`<${COS_CONTEXT_TAG}>`, CHARTER, '', formatRoutingTable(valid, problems), '', board ? formatBoardDigest(board) : 'Board: not available.', `</${COS_CONTEXT_TAG}>`].join('\n')
+  return [
+    `<${COS_CONTEXT_TAG}>`,
+    CHARTER,
+    '',
+    formatRoutingTable(valid, problems),
+    '',
+    board ? formatBoardDigest(board) : 'Board: not available.',
+    `</${COS_CONTEXT_TAG}>`,
+  ].join('\n')
 }
 
 /** Sends one turn and lets it run to its end with no client attached (the schedules engine's approach). */
 export async function sendChiefOfStaffTurn(sessionId: string, provider: string, message: string): Promise<void> {
   const [backend, coordination] = await Promise.all([import('../sessionBackend'), import('../agentCoordination')])
-  const response = await coordination.withCooperativeInbox(sessionId, { message }, body =>
-    backend.streamViewSessionTurn({ sessionId, signal: new AbortController().signal, body, provider: provider as never }))
+  const response = await coordination.withCooperativeInbox(sessionId, { message }, (body) =>
+    backend.streamViewSessionTurn({ sessionId, signal: new AbortController().signal, body, provider: provider as never }),
+  )
   if (!response.ok) throw new Error(`HTTP ${response.status} ${(await response.text().catch(() => '')).slice(0, 200)}`)
   await response.body?.pipeTo(new WritableStream({ write() {} })).catch(() => {})
 }
 
 async function sessionExists(sessionId: string, provider: string): Promise<boolean> {
-  try { return Boolean(await (await import('../sessionReads')).readViewSessionInfo(sessionId, provider as never)) } catch { return false }
+  try {
+    return Boolean(await (await import('../sessionReads')).readViewSessionInfo(sessionId, provider as never))
+  } catch {
+    return false
+  }
 }
 
 /** Starts (or reuses) this repository's Chief of Staff, then hands it the request. */
-export async function startChiefOfStaff(params: { cwd: string; provider: string; request?: string }): Promise<{ sessionId: string; provider: string; created: boolean }> {
+export async function startChiefOfStaff(params: {
+  cwd: string
+  provider: string
+  request?: string
+}): Promise<{ sessionId: string; provider: string; created: boolean }> {
   const repoRoot = await repoRootOf(params.cwd)
   const existing = readCosEntries()[repoRoot]
   let sessionId: string
   let provider: string
   let created = false
-  if (existing && await sessionExists(existing.sessionId, existing.provider)) {
+  if (existing && (await sessionExists(existing.sessionId, existing.provider))) {
     ;({ sessionId, provider } = existing)
   } else {
     const backend = await import('../sessionBackend')
@@ -124,7 +149,7 @@ export async function startChiefOfStaff(params: { cwd: string; provider: string;
   const request = params.request?.trim()
   if (request) {
     // The first turn can run for minutes: the caller gets the session now, a failure becomes an attention note.
-    void sendChiefOfStaffTurn(sessionId, provider, request).catch(async error => {
+    void sendChiefOfStaffTurn(sessionId, provider, request).catch(async (error) => {
       const { postBrumbyAttention } = await import('../brumbyAttention')
       postBrumbyAttention({ sessionId, title: 'Chief of Staff could not start', detail: error instanceof Error ? error.message : String(error) })
     })
@@ -156,7 +181,7 @@ export async function runChiefOfStaffDigest(kind: CosDigestKind): Promise<{ sent
  */
 export async function saveChiefOfStaffRules(cwd: string, rules: readonly CosRule[]): Promise<ChiefOfStaffState> {
   const clean = parseRules(JSON.stringify({ rules }))
-  if (clean.problems.length) throw new Error(clean.problems.map(problem => `${problem.rule ? `Rule ${problem.rule}: ` : ''}${problem.message}`).join('; '))
+  if (clean.problems.length) throw new Error(clean.problems.map((problem) => `${problem.rule ? `Rule ${problem.rule}: ` : ''}${problem.message}`).join('; '))
   const repoRoot = await repoRootOf(cwd)
   const file = rulesFileFor(repoRoot)
   await mkdir(path.dirname(file), { recursive: true })

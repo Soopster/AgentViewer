@@ -11,7 +11,7 @@ import path from 'path'
 process.chdir(mkdtempSync(path.join(tmpdir(), 'brumby-codex-question-smoke-')))
 
 const bunTestSpecifier = 'bun:test'
-const { mock } = await import(bunTestSpecifier) as {
+const { mock } = (await import(bunTestSpecifier)) as {
   mock: { module(specifier: string, factory: () => unknown): void }
 }
 
@@ -70,9 +70,10 @@ mock.module('../../lib/tui/service', () => ({
     actions.push(action)
     return { ok: true }
   },
-  streamTuiSessionTurn: async () => new Response(streamBody, {
-    headers: { 'Content-Type': 'text/event-stream' },
-  }),
+  streamTuiSessionTurn: async () =>
+    new Response(streamBody, {
+      headers: { 'Content-Type': 'text/event-stream' },
+    }),
 }))
 
 const { default: OpenTuiApp } = await import('./App')
@@ -86,10 +87,16 @@ const settle = async (ms: number) => {
 
 try {
   await settle(2500)
-  act(() => { setup.mockInput.pressKey('c') })
+  act(() => {
+    setup.mockInput.pressKey('c')
+  })
   await settle(200)
-  await act(async () => { await setup.mockInput.typeText('ask me a question') })
-  act(() => { setup.mockInput.pressEnter() })
+  await act(async () => {
+    await setup.mockInput.typeText('ask me a question')
+  })
+  act(() => {
+    setup.mockInput.pressEnter()
+  })
   await settle(400)
 
   await act(async () => {
@@ -112,27 +119,27 @@ try {
           threadId: SESSION_ID,
           turnId: 'turn-1',
           itemId: 'item-1',
-          questions: [{
-            id: QUESTION_ID,
-            header: 'Sample',
-            question: QUESTION,
-            isOther: true,
-            isSecret: false,
-            options: [
-              { label: 'Developer tool', description: 'Build a CLI utility.' },
-              { label: 'Web dashboard', description: 'Build a browser UI.' },
-            ],
-          }, {
-            id: SECOND_ID,
-            header: 'Runtime',
-            question: SECOND_QUESTION,
-            isOther: false,
-            isSecret: false,
-            options: [
-              { label: SECOND_LOCAL },
-              { label: SECOND_CLOUD },
-            ],
-          }],
+          questions: [
+            {
+              id: QUESTION_ID,
+              header: 'Sample',
+              question: QUESTION,
+              isOther: true,
+              isSecret: false,
+              options: [
+                { label: 'Developer tool', description: 'Build a CLI utility.' },
+                { label: 'Web dashboard', description: 'Build a browser UI.' },
+              ],
+            },
+            {
+              id: SECOND_ID,
+              header: 'Runtime',
+              question: SECOND_QUESTION,
+              isOther: false,
+              isSecret: false,
+              options: [{ label: SECOND_LOCAL }, { label: SECOND_CLOUD }],
+            },
+          ],
         },
       },
     })
@@ -157,7 +164,9 @@ try {
   }
 
   // A single-choice selection advances to the next tab.
-  act(() => { setup.mockInput.pressKey('1') })
+  act(() => {
+    setup.mockInput.pressKey('1')
+  })
   await settle(200)
   const secondTabFrame = setup.captureCharFrame()
   if (!secondTabFrame.includes(SECOND_QUESTION) || !secondTabFrame.includes(SECOND_LOCAL)) {
@@ -168,7 +177,9 @@ try {
   }
 
   // Answering the last question advances to Submit, which summarises both.
-  act(() => { setup.mockInput.pressKey('1') })
+  act(() => {
+    setup.mockInput.pressKey('1')
+  })
   await settle(200)
   const submitFrame = setup.captureCharFrame()
   if (!submitFrame.includes('▶[Submit]')) {
@@ -178,19 +189,23 @@ try {
     throw new Error(`Submit tab does not summarise the answers:\n${submitFrame}`)
   }
 
-  act(() => { setup.mockInput.pressEnter() })
+  act(() => {
+    setup.mockInput.pressEnter()
+  })
   await settle(500)
 
   const response = actions.find((action) => action.action === 'respondQuestion')
   const answers = response?.answers as Record<string, string[]> | undefined
-  if (response?.permissionId !== 'request-1'
-    || answers?.[QUESTION_ID]?.[0] !== 'Developer tool'
-    || answers?.[SECOND_ID]?.[0] !== SECOND_LOCAL) {
+  if (response?.permissionId !== 'request-1' || answers?.[QUESTION_ID]?.[0] !== 'Developer tool' || answers?.[SECOND_ID]?.[0] !== SECOND_LOCAL) {
     throw new Error(`Codex question response was not keyed by schema id: ${JSON.stringify(response)}`)
   }
-  act(() => { setup.mockInput.pressEscape() })
+  act(() => {
+    setup.mockInput.pressEscape()
+  })
   await settle(100)
-  act(() => { setup.mockInput.pressKey('e') })
+  act(() => {
+    setup.mockInput.pressKey('e')
+  })
   await settle(200)
   const answeredFrame = setup.captureCharFrame()
   if (!answeredFrame.includes('✓ answered') || !answeredFrame.includes('Developer tool')) {
@@ -200,7 +215,9 @@ try {
   console.log('OpenTUI Codex question stream smoke passed')
 } finally {
   closeStream()
-  act(() => { setup.renderer.destroy() })
+  act(() => {
+    setup.renderer.destroy()
+  })
 }
 
 process.exit(0)

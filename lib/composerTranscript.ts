@@ -8,12 +8,15 @@ export function messageOwner(message: ThreadedMessage): string | null {
   let owner = owners.get(message)
   if (owner === undefined) {
     const { provider, providerInstanceId, sessionId } = message
-    owners.set(message, owner = sessionId ? sessionIdentityKey({ provider, providerInstanceId, sessionId }) : null)
+    owners.set(message, (owner = sessionId ? sessionIdentityKey({ provider, providerInstanceId, sessionId }) : null))
   }
   return owner
 }
 export function userMessageText(message: ThreadedMessage): string {
-  return message.blocks.flatMap(block => block.type === 'text' ? [block.text] : []).join('\n').trim()
+  return message.blocks
+    .flatMap((block) => (block.type === 'text' ? [block.text] : []))
+    .join('\n')
+    .trim()
 }
 export function sameUserMessage(a: ThreadedMessage, b: ThreadedMessage): boolean {
   return a.role === 'user' && b.role === 'user' && messageOwner(a) === messageOwner(b) && userMessageText(a) !== '' && userMessageText(a) === userMessageText(b)
@@ -26,25 +29,33 @@ export function codexPromptId(message: ThreadedMessage): string | undefined {
 export function upsertComposerMessage(messages: ThreadedMessage[], next: ThreadedMessage): ThreadedMessage[] {
   const owner = messageOwner(next)
   const promptId = codexPromptId(next)
-  const index = messages.findIndex(message => (message.uuid === next.uuid || (promptId && message.uuid === promptId) || codexPromptId(message) === next.uuid) && messageOwner(message) === owner)
+  const index = messages.findIndex(
+    (message) =>
+      (message.uuid === next.uuid || (promptId && message.uuid === promptId) || codexPromptId(message) === next.uuid) && messageOwner(message) === owner,
+  )
   // A native row can arrive before the steering request returns its receipt.
   if (index >= 0 && codexPromptId(messages[index]) === next.uuid) return messages
-  if (index >= 0) return messages.map((message, at) => at === index ? next : message)
-  const echo = next.uuid !== 'live-user' ? messages.findIndex(message => message.uuid === 'live-user' && sameUserMessage(message, next)) : -1
-  if (echo >= 0) return messages.map((message, at) => at === echo ? next : message)
+  if (index >= 0) return messages.map((message, at) => (at === index ? next : message))
+  const echo = next.uuid !== 'live-user' ? messages.findIndex((message) => message.uuid === 'live-user' && sameUserMessage(message, next)) : -1
+  if (echo >= 0) return messages.map((message, at) => (at === echo ? next : message))
   return [...messages, next]
 }
 
 /** Bind an optimistic row to its SDK message ID before persisted content lands.
  * Provider-added context can change the prompt text, so receipts use identity. */
-export function acknowledgeComposerMessage(messages: ThreadedMessage[], owner: SessionIdentity, messageUuid: string, echoUuid = 'live-user'): ThreadedMessage[] {
+export function acknowledgeComposerMessage(
+  messages: ThreadedMessage[],
+  owner: SessionIdentity,
+  messageUuid: string,
+  echoUuid = 'live-user',
+): ThreadedMessage[] {
   const key = sessionIdentityKey(owner)
-  const echo = messages.findIndex(message => message.role === 'user' && message.uuid === echoUuid && messageOwner(message) === key)
+  const echo = messages.findIndex((message) => message.role === 'user' && message.uuid === echoUuid && messageOwner(message) === key)
   if (echo < 0 || echoUuid === messageUuid) return messages
-  if (messages.some(message => (message.uuid === messageUuid || codexPromptId(message) === messageUuid) && messageOwner(message) === key)) {
+  if (messages.some((message) => (message.uuid === messageUuid || codexPromptId(message) === messageUuid) && messageOwner(message) === key)) {
     return messages.filter((_, index) => index !== echo)
   }
-  return messages.map((message, index) => index === echo ? { ...message, uuid: messageUuid } : message)
+  return messages.map((message, index) => (index === echo ? { ...message, uuid: messageUuid } : message))
 }
 /** Persisted rows replace their live counterparts synchronously in the render snapshot. */
 export function indexComposerMessages(persisted: readonly ThreadedMessage[], recentUserIds: ReadonlySet<string> = new Set()) {
@@ -58,30 +69,35 @@ export function indexComposerMessages(persisted: readonly ThreadedMessage[], rec
     const promptId = codexPromptId(message)
     if (promptId) ids.add(`${owner}\u0000${promptId}`)
     if (message.role === 'user' && recentUserIds.has(message.uuid)) recentUsers.push(message)
-    if (message.blocks.some(block => block.type === 'thinking' && block.reasoning)) reasoning.set(key, message)
+    if (message.blocks.some((block) => block.type === 'thinking' && block.reasoning)) reasoning.set(key, message)
   }
   return { ids, recentUsers, reasoning }
 }
-export type ComposerHistory = ReturnType<typeof indexComposerMessages> | {
-  lookup(key: string, uuid: string): { found: boolean; reasoning?: ThreadedMessage }
-  recentUsers: ThreadedMessage[]
-}
+export type ComposerHistory =
+  | ReturnType<typeof indexComposerMessages>
+  | {
+      lookup(key: string, uuid: string): { found: boolean; reasoning?: ThreadedMessage }
+      recentUsers: ThreadedMessage[]
+    }
 export function visibleComposerMessages(live: ThreadedMessage[], index: ComposerHistory): ThreadedMessage[] {
   // Each echo stands for one saved prompt, so sending the same words twice shows them twice.
   const recentUsers = [...index.recentUsers]
-  return live.filter(message => {
+  return live.filter((message) => {
     if (message.role === 'assistant' && hasLiveTurnRows(message.provider)) return true
     // Keep the stream's tool state until the turn settles. A polled item can
     // precede its result/output; dropping the live row loses subsequent deltas.
-    if ((message.provider === 'codex' || message.provider === 'claude') && message.blocks.some(block => block.type === 'tool_thread')) return true
+    if ((message.provider === 'codex' || message.provider === 'claude') && message.blocks.some((block) => block.type === 'tool_thread')) return true
     const key = `${messageOwner(message)}\u0000${message.uuid}`
-    const hit = 'lookup' in index ? index.lookup(key, message.uuid)
-      : { found: index.ids.has(key), reasoning: index.reasoning.get(key) }
+    const hit = 'lookup' in index ? index.lookup(key, message.uuid) : { found: index.ids.has(key), reasoning: index.reasoning.get(key) }
     const saved = hit.reasoning
-    if (saved && message.blocks.some(block => block.type === 'thinking' && block.reasoning)
-      && JSON.stringify(saved.blocks) !== JSON.stringify(message.blocks)) return true
+    if (
+      saved &&
+      message.blocks.some((block) => block.type === 'thinking' && block.reasoning) &&
+      JSON.stringify(saved.blocks) !== JSON.stringify(message.blocks)
+    )
+      return true
     if (hit.found) return false
-    const echoOf = message.uuid.startsWith('live-user') ? recentUsers.findIndex(saved => sameUserMessage(message, saved)) : -1
+    const echoOf = message.uuid.startsWith('live-user') ? recentUsers.findIndex((saved) => sameUserMessage(message, saved)) : -1
     if (echoOf >= 0) recentUsers.splice(echoOf, 1)
     return echoOf < 0
   })
@@ -92,7 +108,7 @@ export function visibleComposerMessages(live: ThreadedMessage[], index: Composer
  * read. A row still under a temporary id cannot be looked up, and does not hold anything up.
  */
 export function liveReplySaved(live: ThreadedMessage[], index: ComposerHistory): boolean {
-  const last = live.findLast(message => message.role === 'assistant')
+  const last = live.findLast((message) => message.role === 'assistant')
   if (!last || last.uuid.startsWith('live-') || last.uuid.includes('-live-')) return true
   const key = `${messageOwner(last)}\u0000${last.uuid}`
   return 'lookup' in index ? index.lookup(key, last.uuid).found : index.ids.has(key)
@@ -104,5 +120,5 @@ export function liveReplySaved(live: ThreadedMessage[], index: ComposerHistory):
  */
 export function heldComposerMessages(live: ThreadedMessage[], index: ComposerHistory): ThreadedMessage[] {
   const visible = new Set(visibleComposerMessages(live, index))
-  return live.filter(message => visible.has(message) || (message.provider === 'claude' && !message.uuid.startsWith('live-')))
+  return live.filter((message) => visible.has(message) || (message.provider === 'claude' && !message.uuid.startsWith('live-')))
 }

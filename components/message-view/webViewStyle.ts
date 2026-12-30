@@ -9,15 +9,88 @@ export type WebViewStyle = Partial<ViewSpec>
 
 /** Fields drawn through this store (the rest of the web's fields set its display settings). */
 export const WEB_STYLE_FIELDS = [
-  'composer', 'composerStatus', 'composerBorder', 'composerSize', 'workingAnimation',
-  'composerPrompt', 'composerPlaceholder', 'stripModel', 'stripEffort', 'stripBadge', 'stripSeparator', 'stripColor', 'stripLabels', 'stripContextStyle', 'stripOrder', 'stripFolderStyle', 'stripLimits', 'stripPr', 'stripTokens', 'stripCache', 'stripLines', 'stripDuration', 'stripPlugins', 'stripRows', 'stripContext', 'stripCost', 'stripFolder', 'stripGit', 'stripHints', 'stripLayout',
-  'cardFilter', 'toolGrouping', 'foldDefault', 'showThinking', 'showClaudeSummaries', 'showBackgroundNotifications', 'showSubagents', 'agentList', 'agentWaiting', 'subagentGlyphs', 'turnBoundaries', 'thinking',
-  'promptMarker', 'replyMarker', 'markerColor', 'promptBand', 'promptRule', 'userBold', 'toolRows', 'diffPreview',
-  'tabs', 'tabStyle', 'tabWidth', 'tabClose', 'tabNumbers', 'tabSeparators', 'tabTitle', 'tabStripFill', 'tabHover', 'tabAccent', 'tabTruncate', 'workspaceSwitcher',
-  'railStyle', 'railSections', 'railFill', 'transcriptFill', 'composerFill',
-  ...PRESENTATION_KEYS.filter(key => key !== 'stripHost'),
-  'messageLayout', 'promptTimestamps', 'replyTimestamps', 'turnFooter', 'completedTurnHint', 'liveReasoning', 'streamReveal', 'scrollbar',
-  'tabIcons', 'borders', 'borderTheme', 'showToolCalls', 'sidebarView', 'sidePanel',
+  'composer',
+  'composerStatus',
+  'composerBorder',
+  'composerSize',
+  'workingAnimation',
+  'composerPrompt',
+  'composerPlaceholder',
+  'stripModel',
+  'stripEffort',
+  'stripBadge',
+  'stripSeparator',
+  'stripColor',
+  'stripLabels',
+  'stripContextStyle',
+  'stripOrder',
+  'stripFolderStyle',
+  'stripLimits',
+  'stripPr',
+  'stripTokens',
+  'stripCache',
+  'stripLines',
+  'stripDuration',
+  'stripPlugins',
+  'stripRows',
+  'stripContext',
+  'stripCost',
+  'stripFolder',
+  'stripGit',
+  'stripHints',
+  'stripLayout',
+  'cardFilter',
+  'toolGrouping',
+  'foldDefault',
+  'showThinking',
+  'showClaudeSummaries',
+  'showBackgroundNotifications',
+  'showSubagents',
+  'agentList',
+  'agentWaiting',
+  'subagentGlyphs',
+  'turnBoundaries',
+  'thinking',
+  'promptMarker',
+  'replyMarker',
+  'markerColor',
+  'promptBand',
+  'promptRule',
+  'userBold',
+  'toolRows',
+  'diffPreview',
+  'tabs',
+  'tabStyle',
+  'tabWidth',
+  'tabClose',
+  'tabNumbers',
+  'tabSeparators',
+  'tabTitle',
+  'tabStripFill',
+  'tabHover',
+  'tabAccent',
+  'tabTruncate',
+  'workspaceSwitcher',
+  'railStyle',
+  'railSections',
+  'railFill',
+  'transcriptFill',
+  'composerFill',
+  ...PRESENTATION_KEYS.filter((key) => key !== 'stripHost'),
+  'messageLayout',
+  'promptTimestamps',
+  'replyTimestamps',
+  'turnFooter',
+  'completedTurnHint',
+  'liveReasoning',
+  'streamReveal',
+  'scrollbar',
+  'tabIcons',
+  'borders',
+  'borderTheme',
+  'showToolCalls',
+  'sidebarView',
+  'sidePanel',
 ] as const satisfies readonly ViewSpecKey[]
 
 /** Fired when a view is applied that asks for a rail tab or a side panel: those are entered, not held. */
@@ -30,7 +103,7 @@ let current: WebViewStyle = NONE
 let loaded = false
 const listeners = new Set<() => void>()
 
-const attributeName = (key: string) => key === 'viewTheme' ? 'data-view-theme' : `data-view-${key.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}`
+const attributeName = (key: string) => (key === 'viewTheme' ? 'data-view-theme' : `data-view-${key.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}`)
 
 function writeAttributes(style: WebViewStyle) {
   applyViewTheme(style.viewTheme ?? null)
@@ -56,10 +129,17 @@ export function webViewStyleOf(spec: ViewSpec, _base?: ViewSpec): WebViewStyle {
 
 export function publishWebViewStyle(style: WebViewStyle) {
   loaded = true
-  if (JSON.stringify(style) === JSON.stringify(current)) { writeAttributes(current); return }
+  if (JSON.stringify(style) === JSON.stringify(current)) {
+    writeAttributes(current)
+    return
+  }
   current = style
   writeAttributes(style)
-  try { window.localStorage.setItem(STORAGE_KEY, JSON.stringify(style)) } catch { /* private mode */ }
+  try {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(style))
+  } catch {
+    /* private mode */
+  }
   for (const listener of listeners) listener()
 }
 
@@ -72,15 +152,26 @@ function restore() {
     current = Object.fromEntries(WEB_STYLE_FIELDS.filter((key) => key in stored).map((key) => [key, stored[key]])) as WebViewStyle
     if (!current.viewTheme && (stored.slateCanvas || stored.blackCanvas)) current.viewTheme = stored.slateCanvas ? 'canvas-slate' : 'canvas-black'
     writeAttributes(current)
-  } catch { /* unreadable storage keeps the native look */ }
+  } catch {
+    /* unreadable storage keeps the native look */
+  }
 }
 
 function subscribe(listener: () => void) {
   listeners.add(listener)
-  if (!loaded) { restore(); listener() }
-  return () => { listeners.delete(listener) }
+  if (!loaded) {
+    restore()
+    listener()
+  }
+  return () => {
+    listeners.delete(listener)
+  }
 }
 
 export function useWebViewStyle(): WebViewStyle {
-  return useSyncExternalStore(subscribe, () => current, () => NONE)
+  return useSyncExternalStore(
+    subscribe,
+    () => current,
+    () => NONE,
+  )
 }

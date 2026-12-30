@@ -11,6 +11,5 @@ export function readViewSessionRunning(sessionId: string): ReturnType<typeof get
   pendingPermissions: Record<string, unknown>[]
 } {
   const info = getRunningSessionInfo(sessionId)
-  return { ...info, pendingPrompts: readPendingTurnPrompts(sessionId, info.provider),
-    pendingPermissions: readPendingTurnPermissions(sessionId, info.provider) }
+  return { ...info, pendingPrompts: readPendingTurnPrompts(sessionId, info.provider), pendingPermissions: readPendingTurnPermissions(sessionId, info.provider) }
 }

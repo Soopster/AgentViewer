@@ -49,10 +49,7 @@ export type ChannelMessageResponse = {
 export type ChannelBridgeStatus = 'idle' | 'connecting' | 'connected' | 'error'
 export type ChannelDeliveryState = 'queued' | 'accepted' | 'processed'
 
-export function advanceChannelDeliveryState(
-  current: ChannelDeliveryState | undefined,
-  next: ChannelDeliveryState,
-): ChannelDeliveryState {
+export function advanceChannelDeliveryState(current: ChannelDeliveryState | undefined, next: ChannelDeliveryState): ChannelDeliveryState {
   if (current === 'processed' || next === 'processed') return 'processed'
   if (current === 'accepted' || next === 'accepted') return 'accepted'
   return 'queued'
@@ -62,8 +59,7 @@ export function advanceChannelDeliveryState(
 // UI persists its config in localStorage instead (see useChannelBridge). Safe
 // to leave unused in the browser bundle; it only touches process.env when called.
 export function readBridgeConfigFromEnv(): ChannelBridgeConfig {
-  const baseUrl =
-    (typeof process !== 'undefined' && process.env?.BRUMBY_CHANNEL_URL?.trim()) || DEFAULT_CHANNEL_BRIDGE_URL
+  const baseUrl = (typeof process !== 'undefined' && process.env?.BRUMBY_CHANNEL_URL?.trim()) || DEFAULT_CHANNEL_BRIDGE_URL
   const token = (typeof process !== 'undefined' && process.env?.BRUMBY_CHANNEL_TOKEN?.trim()) || undefined
   return { baseUrl, token }
 }
@@ -106,11 +102,7 @@ export async function sendChannelMessage(
   return res.json() as Promise<ChannelMessageResponse>
 }
 
-export async function respondToChannelPermission(
-  config: ChannelBridgeConfig,
-  requestId: string,
-  behavior: 'allow' | 'deny',
-): Promise<void> {
+export async function respondToChannelPermission(config: ChannelBridgeConfig, requestId: string, behavior: 'allow' | 'deny'): Promise<void> {
   const res = await fetch(`${config.baseUrl}/permission`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', ...authHeaders(config) },
@@ -126,10 +118,10 @@ function parseChannelEvent(raw: unknown): ChannelEvent | null {
     return { type: 'reply', chat_id: value.chat_id, text: value.text }
   }
   if (
-    value.type === 'delivery_ack'
-    && typeof value.message_id === 'string'
-    && typeof value.chat_id === 'string'
-    && (value.status === 'accepted' || value.status === 'duplicate' || value.status === 'processed')
+    value.type === 'delivery_ack' &&
+    typeof value.message_id === 'string' &&
+    typeof value.chat_id === 'string' &&
+    (value.status === 'accepted' || value.status === 'duplicate' || value.status === 'processed')
   ) {
     return {
       type: 'delivery_ack',

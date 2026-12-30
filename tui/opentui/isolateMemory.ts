@@ -20,7 +20,11 @@ const JIT_SCALE = 30
 /** Applies to the whole process, so it is called once, before the app's own code runs. */
 export function compileLessEagerly() {
   if (process.env.BRUMBY_TUI_JIT_SCALE === '0') return
-  try { runtime?.unsafe?.setJITPolicy?.(Number(process.env.BRUMBY_TUI_JIT_SCALE) || JIT_SCALE) } catch { /* Not in this Bun. */ }
+  try {
+    runtime?.unsafe?.setJITPolicy?.(Number(process.env.BRUMBY_TUI_JIT_SCALE) || JIT_SCALE)
+  } catch {
+    /* Not in this Bun. */
+  }
 }
 
 /** What loading a large module graph leaves behind, before the work that comes next adds its own. */
@@ -68,5 +72,9 @@ export function createIdleCollector(settleMs: number, later?: { laterMs: number;
 
 /** Gives back compiled code too. The next thing drawn compiles again (~30ms), so only for an app nobody is using. */
 export function releaseCompiledCode() {
-  try { runtime?.shrink?.() } catch { /* Best effort. */ }
+  try {
+    runtime?.shrink?.()
+  } catch {
+    /* Best effort. */
+  }
 }

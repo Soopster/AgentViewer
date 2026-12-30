@@ -43,15 +43,7 @@ import type {
   TurnSteerResponse,
 } from './codex-schema/v2'
 
-import type {
-  FileUpdateChange,
-  McpServerStatus,
-  PatchApplyStatus,
-  ThreadItem,
-  ThreadStatus,
-  Turn,
-  UserInput,
-} from './codex-schema/v2'
+import type { FileUpdateChange, McpServerStatus, PatchApplyStatus, ThreadItem, ThreadStatus, Turn, UserInput } from './codex-schema/v2'
 
 // ServerNotification lives at the schema root (not under v2/) because it
 // imports notifications from both layers.
@@ -60,49 +52,78 @@ import type { ClientRequest, InitializeResponse, ServerNotification, ServerReque
 // JSON-RPC envelope is shared infrastructure, not part of the protocol schema.
 // Retain the existing pre-0.158 fallback without putting retired contracts
 // back into the generated schema. Current app-servers use thread/revert.
-type CompatibleCodexClientRequest = ClientRequest | {
-  method: 'thread/rollback'
-  params: { threadId: string; numTurns: number }
-}
+type CompatibleCodexClientRequest =
+  | ClientRequest
+  | {
+      method: 'thread/rollback'
+      params: { threadId: string; numTurns: number }
+    }
 type LegacyCodexThreadRollbackResponse = { thread: Thread }
 export type CodexClientMethod = CompatibleCodexClientRequest['method']
 export type CodexRequestParams<M extends CodexClientMethod> = Extract<CompatibleCodexClientRequest, { method: M }>['params']
-export type CodexRequestArgs<M extends CodexClientMethod> =
-  [CodexRequestParams<M>] extends [undefined]
-    ? [params?: undefined, skipInitialize?: boolean]
-    : [params: CodexRequestParams<M>, skipInitialize?: boolean]
+export type CodexRequestArgs<M extends CodexClientMethod> = [CodexRequestParams<M>] extends [undefined]
+  ? [params?: undefined, skipInitialize?: boolean]
+  : [params: CodexRequestParams<M>, skipInitialize?: boolean]
 
-export type CodexResponseFor<M extends CodexClientMethod> =
-  M extends 'initialize' ? InitializeResponse
-  : M extends 'mcpServer/resource/read' ? McpResourceReadResponse
-  : M extends 'mcpServerStatus/list' ? ListMcpServerStatusResponse
-  : M extends 'experimentalFeature/list' ? ExperimentalFeatureListResponse
-  : M extends 'skills/list' ? SkillsListResponse
-  : M extends 'thread/revert' ? ThreadRevertResponse
-  : M extends 'hooks/list' ? HooksListResponse
-  : M extends 'thread/backgroundTerminals/list' ? ThreadBackgroundTerminalsListResponse
-  : M extends 'app/list' ? AppsListResponse
-  : M extends 'plugin/list' ? PluginListResponse
-  : M extends 'thread/list' ? ThreadListResponse
-  : M extends 'thread/queue/add' ? ThreadQueueAddResponse
-  : M extends 'thread/read' ? ThreadReadResponse
-  : M extends 'thread/turns/list' ? ThreadTurnsListResponse
-  : M extends 'thread/resume' ? ThreadResumeResponse
-  : M extends 'thread/start' ? ThreadStartResponse
-  : M extends 'thread/fork' ? ThreadForkResponse
-  : M extends 'thread/rollback' ? LegacyCodexThreadRollbackResponse
-  : M extends 'thread/name/set' ? ThreadSetNameResponse
-  : M extends 'thread/settings/update' ? ThreadSettingsUpdateResponse
-  : M extends 'thread/shellCommand' ? ThreadShellCommandResponse
-  : M extends 'thread/compact/start' ? ThreadCompactStartResponse
-  : M extends 'thread/goal/set' ? ThreadGoalSetResponse
-  : M extends 'thread/goal/clear' ? ThreadGoalClearResponse
-  : M extends 'turn/start' ? TurnStartResponse
-  : M extends 'turn/steer' ? TurnSteerResponse
-  : M extends 'turn/interrupt' ? TurnInterruptResponse
-  : M extends 'review/start' ? ReviewStartResponse
-  : M extends 'model/list' ? ModelListResponse
-  : unknown
+export type CodexResponseFor<M extends CodexClientMethod> = M extends 'initialize'
+  ? InitializeResponse
+  : M extends 'mcpServer/resource/read'
+    ? McpResourceReadResponse
+    : M extends 'mcpServerStatus/list'
+      ? ListMcpServerStatusResponse
+      : M extends 'experimentalFeature/list'
+        ? ExperimentalFeatureListResponse
+        : M extends 'skills/list'
+          ? SkillsListResponse
+          : M extends 'thread/revert'
+            ? ThreadRevertResponse
+            : M extends 'hooks/list'
+              ? HooksListResponse
+              : M extends 'thread/backgroundTerminals/list'
+                ? ThreadBackgroundTerminalsListResponse
+                : M extends 'app/list'
+                  ? AppsListResponse
+                  : M extends 'plugin/list'
+                    ? PluginListResponse
+                    : M extends 'thread/list'
+                      ? ThreadListResponse
+                      : M extends 'thread/queue/add'
+                        ? ThreadQueueAddResponse
+                        : M extends 'thread/read'
+                          ? ThreadReadResponse
+                          : M extends 'thread/turns/list'
+                            ? ThreadTurnsListResponse
+                            : M extends 'thread/resume'
+                              ? ThreadResumeResponse
+                              : M extends 'thread/start'
+                                ? ThreadStartResponse
+                                : M extends 'thread/fork'
+                                  ? ThreadForkResponse
+                                  : M extends 'thread/rollback'
+                                    ? LegacyCodexThreadRollbackResponse
+                                    : M extends 'thread/name/set'
+                                      ? ThreadSetNameResponse
+                                      : M extends 'thread/settings/update'
+                                        ? ThreadSettingsUpdateResponse
+                                        : M extends 'thread/shellCommand'
+                                          ? ThreadShellCommandResponse
+                                          : M extends 'thread/compact/start'
+                                            ? ThreadCompactStartResponse
+                                            : M extends 'thread/goal/set'
+                                              ? ThreadGoalSetResponse
+                                              : M extends 'thread/goal/clear'
+                                                ? ThreadGoalClearResponse
+                                                : M extends 'turn/start'
+                                                  ? TurnStartResponse
+                                                  : M extends 'turn/steer'
+                                                    ? TurnSteerResponse
+                                                    : M extends 'turn/interrupt'
+                                                      ? TurnInterruptResponse
+                                                      : M extends 'review/start'
+                                                        ? ReviewStartResponse
+                                                        : M extends 'model/list'
+                                                          ? ModelListResponse
+                                                          : unknown
 
 export type CodexJsonRpcRequest<M extends CodexClientMethod = CodexClientMethod> = {
   jsonrpc: '2.0'
@@ -124,9 +145,7 @@ export type CodexJsonRpcResponse = {
 // A request the app-server sends to us (e.g. an exec/patch approval). Carries
 // both an id (we must echo it on the response) and a method.
 export type CodexKnownServerRequest = ServerRequest
-export type CodexServerRequest =
-  | CodexKnownServerRequest
-  | { id: string | number; method: string; params: Record<string, unknown> }
+export type CodexServerRequest = CodexKnownServerRequest | { id: string | number; method: string; params: Record<string, unknown> }
 
 // ── Schema re-exports (kept under our Codex* names so call sites don't churn) ──
 
@@ -169,6 +188,4 @@ export type CodexThreadTokenUsage = ThreadTokenUsage
 // so widen with a string-keyed fallback. Discriminating consumers still get
 // full type-narrowing on the known cases.
 export type CodexKnownNotification = ServerNotification
-export type CodexNotification =
-  | CodexKnownNotification
-  | { method: string; params: Record<string, unknown> }
+export type CodexNotification = CodexKnownNotification | { method: string; params: Record<string, unknown> }

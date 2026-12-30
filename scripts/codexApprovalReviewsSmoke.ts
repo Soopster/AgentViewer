@@ -5,11 +5,26 @@ import type { CodexNotification } from '../lib/codexProtocol'
 import type { ItemGuardianApprovalReviewCompletedNotification } from '../lib/codex-schema/v2'
 
 const sessionId = `codex-review-smoke-${Date.now()}`
-const review = (status: 'approved' | 'denied' | 'timedOut' | 'aborted', action: ItemGuardianApprovalReviewCompletedNotification['action']): ItemGuardianApprovalReviewCompletedNotification => ({
-  threadId: sessionId, turnId: 'turn', startedAtMs: 1, completedAtMs: 2, reviewId: 'r', targetItemId: null, decisionSource: 'agent',
-  review: { status, riskLevel: 'high', userAuthorization: null, rationale: 'It deletes files outside the project.' }, action,
+const review = (
+  status: 'approved' | 'denied' | 'timedOut' | 'aborted',
+  action: ItemGuardianApprovalReviewCompletedNotification['action'],
+): ItemGuardianApprovalReviewCompletedNotification => ({
+  threadId: sessionId,
+  turnId: 'turn',
+  startedAtMs: 1,
+  completedAtMs: 2,
+  reviewId: 'r',
+  targetItemId: null,
+  decisionSource: 'agent',
+  review: { status, riskLevel: 'high', userAuthorization: null, rationale: 'It deletes files outside the project.' },
+  action,
 })
-const command = { type: 'command', source: 'shell', command: 'rm -rf ../other\u202e', cwd: '/repo' } as ItemGuardianApprovalReviewCompletedNotification['action']
+const command = {
+  type: 'command',
+  source: 'shell',
+  command: 'rm -rf ../other\u202e',
+  cwd: '/repo',
+} as ItemGuardianApprovalReviewCompletedNotification['action']
 
 assert.equal(codexReviewNotice(review('approved', command)), null, 'an approval stops nothing')
 assert.equal(codexReviewNotice(review('aborted', command)), null, 'the person interrupted it')

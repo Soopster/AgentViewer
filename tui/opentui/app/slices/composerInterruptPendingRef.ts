@@ -23,7 +23,7 @@ export type UseComposerInterruptPendingRefGroupContext = {
   windowSurfaces: string[]
   popoverTabs: string[]
   windowStacks: WindowStack[]
-  floatingWindow: { key: string; rect: FloatingRect; slot: number; } | null
+  floatingWindow: { key: string; rect: FloatingRect; slot: number } | null
   spacesMenuOpenCell: Cell<boolean>
   exitConfirmOpenCell: Cell<boolean>
   searchMode: boolean
@@ -45,12 +45,29 @@ export type UseComposerInterruptPendingRefGroupContext = {
 
 export function useComposerInterruptPendingRefGroup(ctx: UseComposerInterruptPendingRefGroupContext) {
   const {
-    composerSessions, composerOwnerKey, windowSurfaces, popoverTabs, windowStacks, floatingWindow,
-    spacesMenuOpenCell, exitConfirmOpenCell, searchMode, sessionSearchMode, pluginOverlay,
-    pluginManagerOpenCell, windowSwitcherOpenCell, windowBroadcastOpenCell,
-    renameSessionKeyCell, surfacePanelFocused,
-    newSessionModalOpen, providerMenuOpenCell, modelPickerOpenCell, themeMenuOpen, transcriptViewMenuOpenCell,
-    commandPaletteOpenCell, transcriptDiffDraftCell,
+    composerSessions,
+    composerOwnerKey,
+    windowSurfaces,
+    popoverTabs,
+    windowStacks,
+    floatingWindow,
+    spacesMenuOpenCell,
+    exitConfirmOpenCell,
+    searchMode,
+    sessionSearchMode,
+    pluginOverlay,
+    pluginManagerOpenCell,
+    windowSwitcherOpenCell,
+    windowBroadcastOpenCell,
+    renameSessionKeyCell,
+    surfacePanelFocused,
+    newSessionModalOpen,
+    providerMenuOpenCell,
+    modelPickerOpenCell,
+    themeMenuOpen,
+    transcriptViewMenuOpenCell,
+    commandPaletteOpenCell,
+    transcriptDiffDraftCell,
   } = ctx
 
   // Set by cancelComposerSend so the send's AbortError handler transitions into
@@ -69,72 +86,139 @@ export function useComposerInterruptPendingRefGroup(ctx: UseComposerInterruptPen
   const pendingLiveReasoningRef = composerSessions.ref(composerOwnerKey, 'pendingLiveReasoningRef', '')
   const liveTextTargetSessionRef = composerSessions.ref<Session | null>(composerOwnerKey, 'liveTextTargetSessionRef', null)
   const {
-    loadingDetailRef, foregroundLoadInFlightRef, pendingForegroundLoadRef, navSelectStartRef,
-    navPaintedKeyRef, navDetailSetAtRef, backgroundRefreshInFlightRef, sessionDetailMtimeRef,
-    selectedSessionKeyRef, openTabSessionsRef, runningSessionsRef, tabsEnabledRef,
-    themeMenuOriginRef, themeMenuKeyHandlerRef, worktreeKeyHandlerRef, transcriptViewMenuOriginRef, currentThemeRef, exitConfirmOpenRef,
-    exitInProgressRef, densityRef, showToolCallsRef,
-    composerActiveRef, composerDraftRef, searchModeRef, sessionSearchModeRef,
+    loadingDetailRef,
+    foregroundLoadInFlightRef,
+    pendingForegroundLoadRef,
+    navSelectStartRef,
+    navPaintedKeyRef,
+    navDetailSetAtRef,
+    backgroundRefreshInFlightRef,
+    sessionDetailMtimeRef,
+    selectedSessionKeyRef,
+    openTabSessionsRef,
+    runningSessionsRef,
+    tabsEnabledRef,
+    themeMenuOriginRef,
+    themeMenuKeyHandlerRef,
+    worktreeKeyHandlerRef,
+    transcriptViewMenuOriginRef,
+    currentThemeRef,
+    exitConfirmOpenRef,
+    exitInProgressRef,
+    densityRef,
+    showToolCallsRef,
+    composerActiveRef,
+    composerDraftRef,
+    searchModeRef,
+    sessionSearchModeRef,
   } = useNavigationRefs()
   // Whether the session-scoped Teammates panel is up. The panel holds its own
   // state in interactiveCoordinatorStore, so this selector is the root's only
   // subscription to it: a coordinator refresh repaints the panel and never
   // reaches this component, and only opening or closing re-renders the root.
-  const teammatesOpen = useSyncExternalStore(
-    subscribeInteractiveCoordinator,
-    isInteractiveCoordinatorOpen,
-    () => false,
-  )
+  const teammatesOpen = useSyncExternalStore(subscribeInteractiveCoordinator, isInteractiveCoordinatorOpen, () => false)
   const teammatesKeyHandlerRef = useRef<((key: { name: string; ctrl: boolean; shift: boolean; sequence: string }) => void) | null>(null)
   // Popover kinds that are windows now (laid out, a background tab, or floating).
   // A store-backed popover stays "open" while it is a window — its feed must
   // run — so its modal is suppressed instead of closed.
-  const windowedPopoverKinds = new Set([
-    ...windowSurfaces,
-    ...popoverTabs,
-    ...windowStacks.flat().filter(isSurfaceWindowKey).map(surfaceIdOfKey),
-    ...(floatingWindow && isSurfaceWindowKey(floatingWindow.key) ? [surfaceIdOfKey(floatingWindow.key)] : []),
-  ].map(surfaceKindOf))
+  const windowedPopoverKinds = new Set(
+    [
+      ...windowSurfaces,
+      ...popoverTabs,
+      ...windowStacks.flat().filter(isSurfaceWindowKey).map(surfaceIdOfKey),
+      ...(floatingWindow && isSurfaceWindowKey(floatingWindow.key) ? [surfaceIdOfKey(floatingWindow.key)] : []),
+    ].map(surfaceKindOf),
+  )
   const teammatesModalOpen = teammatesOpen && !windowedPopoverKinds.has('teammates')
-  const remoteCoordinatorTargetCell = useCell<RemoteCoordinatorTarget | null>(null), setRemoteCoordinatorTarget = remoteCoordinatorTargetCell.set
+  const remoteCoordinatorTargetCell = useCell<RemoteCoordinatorTarget | null>(null),
+    setRemoteCoordinatorTarget = remoteCoordinatorTargetCell.set
   const remoteCoordinatorKeyHandlerRef = useRef<((key: { name: string; ctrl: boolean; shift: boolean; sequence: string }) => void) | null>(null)
 
-  const composerFocusBlocked = useDerived([spacesMenuOpenCell, exitConfirmOpenCell, pluginManagerOpenCell, windowSwitcherOpenCell, windowBroadcastOpenCell, remoteCoordinatorTargetCell, providerMenuOpenCell, modelPickerOpenCell, transcriptViewMenuOpenCell, commandPaletteOpenCell, transcriptDiffDraftCell, renameSessionKeyCell], () => Boolean(
-    ctx.composerAccessoryModal
-    || spacesMenuOpenCell.get()
-    || exitConfirmOpenCell.get()
-    || searchMode
-    || sessionSearchMode
-    || pluginOverlay !== null
-    || pluginManagerOpenCell.get()
-    || windowSwitcherOpenCell.get()
-    || windowBroadcastOpenCell.get()
-    
-    || teammatesModalOpen
-    || remoteCoordinatorTargetCell.get()
-    || renameSessionKeyCell.get()
-    || surfacePanelFocused
-    || newSessionModalOpen
-    || providerMenuOpenCell.get()
-    || modelPickerOpenCell.get()
-    || themeMenuOpen
-    || transcriptViewMenuOpenCell.get()
-    || commandPaletteOpenCell.get()
-    || transcriptDiffDraftCell.get(),
-  ))
+  const composerFocusBlocked = useDerived(
+    [
+      spacesMenuOpenCell,
+      exitConfirmOpenCell,
+      pluginManagerOpenCell,
+      windowSwitcherOpenCell,
+      windowBroadcastOpenCell,
+      remoteCoordinatorTargetCell,
+      providerMenuOpenCell,
+      modelPickerOpenCell,
+      transcriptViewMenuOpenCell,
+      commandPaletteOpenCell,
+      transcriptDiffDraftCell,
+      renameSessionKeyCell,
+    ],
+    () =>
+      Boolean(
+        ctx.composerAccessoryModal ||
+        spacesMenuOpenCell.get() ||
+        exitConfirmOpenCell.get() ||
+        searchMode ||
+        sessionSearchMode ||
+        pluginOverlay !== null ||
+        pluginManagerOpenCell.get() ||
+        windowSwitcherOpenCell.get() ||
+        windowBroadcastOpenCell.get() ||
+        teammatesModalOpen ||
+        remoteCoordinatorTargetCell.get() ||
+        renameSessionKeyCell.get() ||
+        surfacePanelFocused ||
+        newSessionModalOpen ||
+        providerMenuOpenCell.get() ||
+        modelPickerOpenCell.get() ||
+        themeMenuOpen ||
+        transcriptViewMenuOpenCell.get() ||
+        commandPaletteOpenCell.get() ||
+        transcriptDiffDraftCell.get(),
+      ),
+  )
 
   return {
-    composerInterruptPendingRef, composerTextareaRef, composerPastePartTypeIdRef,
-    composerCursorOffsetRef, terminalSelectionRef, liveToolIndexesRef,
-    liveTranscriptBaselineRef, awaitingPersistedTurnRef,
-    liveTextFlushTimerRef, pendingLiveTextRef, pendingLiveReasoningRef, liveTextTargetSessionRef,
-    loadingDetailRef, foregroundLoadInFlightRef, pendingForegroundLoadRef, navSelectStartRef,
-    navPaintedKeyRef, navDetailSetAtRef, backgroundRefreshInFlightRef, sessionDetailMtimeRef,
-    selectedSessionKeyRef, openTabSessionsRef, runningSessionsRef, tabsEnabledRef,
-    themeMenuOriginRef, themeMenuKeyHandlerRef, worktreeKeyHandlerRef, transcriptViewMenuOriginRef, currentThemeRef, exitConfirmOpenRef,
-    exitInProgressRef, densityRef, showToolCallsRef,
-    composerActiveRef, composerDraftRef, searchModeRef, sessionSearchModeRef, teammatesOpen,
-    teammatesKeyHandlerRef, windowedPopoverKinds, teammatesModalOpen, remoteCoordinatorTargetCell,
-    setRemoteCoordinatorTarget, remoteCoordinatorKeyHandlerRef, composerFocusBlocked,
+    composerInterruptPendingRef,
+    composerTextareaRef,
+    composerPastePartTypeIdRef,
+    composerCursorOffsetRef,
+    terminalSelectionRef,
+    liveToolIndexesRef,
+    liveTranscriptBaselineRef,
+    awaitingPersistedTurnRef,
+    liveTextFlushTimerRef,
+    pendingLiveTextRef,
+    pendingLiveReasoningRef,
+    liveTextTargetSessionRef,
+    loadingDetailRef,
+    foregroundLoadInFlightRef,
+    pendingForegroundLoadRef,
+    navSelectStartRef,
+    navPaintedKeyRef,
+    navDetailSetAtRef,
+    backgroundRefreshInFlightRef,
+    sessionDetailMtimeRef,
+    selectedSessionKeyRef,
+    openTabSessionsRef,
+    runningSessionsRef,
+    tabsEnabledRef,
+    themeMenuOriginRef,
+    themeMenuKeyHandlerRef,
+    worktreeKeyHandlerRef,
+    transcriptViewMenuOriginRef,
+    currentThemeRef,
+    exitConfirmOpenRef,
+    exitInProgressRef,
+    densityRef,
+    showToolCallsRef,
+    composerActiveRef,
+    composerDraftRef,
+    searchModeRef,
+    sessionSearchModeRef,
+    teammatesOpen,
+    teammatesKeyHandlerRef,
+    windowedPopoverKinds,
+    teammatesModalOpen,
+    remoteCoordinatorTargetCell,
+    setRemoteCoordinatorTarget,
+    remoteCoordinatorKeyHandlerRef,
+    composerFocusBlocked,
   }
 }

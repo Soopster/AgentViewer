@@ -16,7 +16,7 @@
     "tui/opentui/*Fixture.tsx",
     "lib/proof/{rpc,worker}.mjs",
     "lib/opencodePlugin/**/*.mjs",
-    "plugins/herdr/launcher.mjs"
+    "plugins/herdr/launcher.mjs",
   ],
   "project": ["{app,bin,channels,components,lib,plugins,scripts,tui,workers}/**/*.{ts,tsx,mjs}"],
   "ignore": ["**/vendor/**"],
@@ -24,12 +24,13 @@
     // Holds the Claude SDK's copy at a version without the path traversal bug.
     "@hono/node-server",
     // Imported from app/globals.css.
-    "tailwindcss", "tw-animate-css",
+    "tailwindcss",
+    "tw-animate-css",
     // Supplied by VS Code.
-    "vscode"
+    "vscode",
   ],
   // Run from the repository root by scripts/projectsSmoke.ts, not imported.
   "ignoreUnresolved": ["bin/brumby-project.ts"],
   "ignoreExportsUsedInFile": true,
-  "rules": { "types": "off", "duplicates": "off", "binaries": "off" }
+  "rules": { "types": "off", "duplicates": "off", "binaries": "off" },
 }

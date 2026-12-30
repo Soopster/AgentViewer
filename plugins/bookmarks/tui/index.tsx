@@ -17,8 +17,11 @@ function BookmarksSurface({ services, theme, width, height, placement, zIndex, r
 
   useEffect(() => {
     const controller = new AbortController()
-    service.list(controller.signal)
-      .then(all => { if (!controller.signal.aborted) setRecords(all) })
+    service
+      .list(controller.signal)
+      .then((all) => {
+        if (!controller.signal.aborted) setRecords(all)
+      })
       .catch((err: unknown) => {
         if (controller.signal.aborted) return
         setRecords([])
@@ -30,10 +33,19 @@ function BookmarksSurface({ services, theme, width, height, placement, zIndex, r
   const list = records ?? []
   useEffect(() => {
     registerKeys((key) => {
-      if (key.name === 'escape' || key.name === 'q' || (key.shift && key.name === 'b') || (key.ctrl && key.name === 'c')) { close(); return true }
+      if (key.name === 'escape' || key.name === 'q' || (key.shift && key.name === 'b') || (key.ctrl && key.name === 'c')) {
+        close()
+        return true
+      }
       if (list.length === 0) return true
-      if (key.name === 'j' || key.name === 'down') { setIndex(i => Math.min(i + 1, list.length - 1)); return true }
-      if (key.name === 'k' || key.name === 'up') { setIndex(i => Math.max(i - 1, 0)); return true }
+      if (key.name === 'j' || key.name === 'down') {
+        setIndex((i) => Math.min(i + 1, list.length - 1))
+        return true
+      }
+      if (key.name === 'k' || key.name === 'up') {
+        setIndex((i) => Math.max(i - 1, 0))
+        return true
+      }
       if (key.name === 'return') {
         const record = list[index]
         if (record) {
@@ -45,8 +57,8 @@ function BookmarksSurface({ services, theme, width, height, placement, zIndex, r
       if (key.sequence === 'x' || key.name === 'delete') {
         const record = list[index]
         if (!record) return true
-        setRecords(current => (current ?? []).filter(entry => entry !== record))
-        setIndex(i => Math.max(Math.min(i, list.length - 2), 0))
+        setRecords((current) => (current ?? []).filter((entry) => entry !== record))
+        setIndex((i) => Math.max(Math.min(i, list.length - 2), 0))
         service.remove(record).catch((err: unknown) => services.notices?.show('error', err instanceof Error ? err.message : 'Could not remove the bookmark'))
         return true
       }
@@ -67,13 +79,24 @@ function BookmarksSurface({ services, theme, width, height, placement, zIndex, r
     <box
       {...(docked
         ? { width, height }
-        : { position: 'absolute' as const, top: 4, left: Math.max(Math.floor((width - overlayW) / 2), 2), width: overlayW, zIndex, border: true, borderStyle: 'single' as const, borderColor: theme.amber })}
+        : {
+            position: 'absolute' as const,
+            top: 4,
+            left: Math.max(Math.floor((width - overlayW) / 2), 2),
+            width: overlayW,
+            zIndex,
+            border: true,
+            borderStyle: 'single' as const,
+            borderColor: theme.amber,
+          })}
       backgroundColor={theme.surface}
       flexDirection="column"
     >
       <box paddingX={1} paddingTop={docked ? 0 : 1} backgroundColor={theme.surface2}>
         <box flexDirection="row" height={1}>
-          <text fg={theme.amber} wrapMode="none">{title}</text>
+          <text fg={theme.amber} wrapMode="none">
+            {title}
+          </text>
           <KeyHints hint="j/k move · enter open · x remove · esc close" theme={theme} fg={theme.amber} width={Math.max(8, overlayW - 4 - [...title].length)} />
         </box>
       </box>
@@ -81,24 +104,38 @@ function BookmarksSurface({ services, theme, width, height, placement, zIndex, r
         <box paddingX={1} paddingY={1}>
           <text fg={theme.dim}>No bookmarks yet — press b on a message to save one.</text>
         </box>
-      ) : <box flexDirection="column" {...wheelKeys(keyDispatch)}>{visible.map((record, i) => {
-        const selected = startIdx + i === index
-        const title = record.sessionTitle || 'Untitled session'
-        const preview = (record.preview || '').replace(/\s+/g, ' ').trim()
-        return (
-          <box key={`${record.provider}:${record.sessionId}:${record.uuid}`} paddingX={1} backgroundColor={selected ? theme.surface3 : theme.surface} flexDirection="column" {...rowMouse({ index: startIdx + i, selected, select: setIndex, dispatch: keyDispatch })}>
-            <box flexDirection="row">
-              <text fg={selected ? theme.cyan : theme.amber} wrapMode="none">{`${selected ? '> ' : '  '}[${record.provider}] `}</text>
-              <text fg={selected ? theme.text : theme.muted} wrapMode="none">{fitText(title, labelW - record.provider.length - 6)}</text>
-            </box>
-            {preview ? (
-              <box paddingLeft={2}>
-                <text fg={theme.dim} wrapMode="none">{fitText(preview, labelW - 2)}</text>
+      ) : (
+        <box flexDirection="column" {...wheelKeys(keyDispatch)}>
+          {visible.map((record, i) => {
+            const selected = startIdx + i === index
+            const title = record.sessionTitle || 'Untitled session'
+            const preview = (record.preview || '').replace(/\s+/g, ' ').trim()
+            return (
+              <box
+                key={`${record.provider}:${record.sessionId}:${record.uuid}`}
+                paddingX={1}
+                backgroundColor={selected ? theme.surface3 : theme.surface}
+                flexDirection="column"
+                {...rowMouse({ index: startIdx + i, selected, select: setIndex, dispatch: keyDispatch })}
+              >
+                <box flexDirection="row">
+                  <text fg={selected ? theme.cyan : theme.amber} wrapMode="none">{`${selected ? '> ' : '  '}[${record.provider}] `}</text>
+                  <text fg={selected ? theme.text : theme.muted} wrapMode="none">
+                    {fitText(title, labelW - record.provider.length - 6)}
+                  </text>
+                </box>
+                {preview ? (
+                  <box paddingLeft={2}>
+                    <text fg={theme.dim} wrapMode="none">
+                      {fitText(preview, labelW - 2)}
+                    </text>
+                  </box>
+                ) : null}
               </box>
-            ) : null}
-          </box>
-        )
-      })}</box>}
+            )
+          })}
+        </box>
+      )}
     </box>
   )
 }

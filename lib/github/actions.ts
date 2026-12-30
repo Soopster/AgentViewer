@@ -29,14 +29,14 @@ export function toRun(raw: Record<string, unknown>): GithubRun {
 }
 
 function toJob(raw: Record<string, unknown>): GithubRunJob {
-  const steps = Array.isArray(raw.steps) ? raw.steps as Array<Record<string, unknown>> : []
+  const steps = Array.isArray(raw.steps) ? (raw.steps as Array<Record<string, unknown>>) : []
   return {
     id: Number(raw.databaseId ?? 0),
     name: scrubGithubText(raw.name),
     status: String(raw.status ?? ''),
     conclusion: String(raw.conclusion ?? ''),
     url: String(raw.url ?? ''),
-    steps: steps.map(step => ({ name: scrubGithubText(step.name), status: String(step.status ?? ''), conclusion: String(step.conclusion ?? '') })),
+    steps: steps.map((step) => ({ name: scrubGithubText(step.name), status: String(step.status ?? ''), conclusion: String(step.conclusion ?? '') })),
   }
 }
 
@@ -51,7 +51,7 @@ function currentBranch(cwd: string): Promise<string> {
 
 /** An empty `branch` means the checked-out one; `all` lists the repository's latest runs. */
 export async function fetchGithubRuns(cwd: string, options: { branch?: string; all?: boolean } = {}): Promise<{ branch: string; runs: GithubRun[] }> {
-  const branch = options.all ? '' : (options.branch ?? await currentBranch(cwd))
+  const branch = options.all ? '' : (options.branch ?? (await currentBranch(cwd)))
   if (branch.startsWith('-')) throw new Error('Invalid branch.')
   const key = githubCacheKey(cwd, 'runs', 'list', branch)
   const read = async () => {
@@ -63,7 +63,7 @@ export async function fetchGithubRuns(cwd: string, options: { branch?: string; a
   }
   // The TTL depends on the answer, so a settled list is served from cache and an active one re-read soon.
   const settled = await cachedGithubRead(key, RUNS_ACTIVE_TTL_MS, read)
-  if (settled.runs.some(run => run.status !== 'completed')) return settled
+  if (settled.runs.some((run) => run.status !== 'completed')) return settled
   return cachedGithubRead(githubCacheKey(cwd, 'runs', 'settled', branch), RUNS_SETTLED_TTL_MS, async () => settled)
 }
 
@@ -72,12 +72,16 @@ function assertRunId(id: number): void {
 }
 
 export function fetchGithubRun(cwd: string, id: number): Promise<GithubRunDetail> {
-  try { assertRunId(id) } catch (error) { return Promise.reject(error) }
+  try {
+    assertRunId(id)
+  } catch (error) {
+    return Promise.reject(error)
+  }
   return cachedGithubRead(githubCacheKey(cwd, 'runs', 'view', id), RUNS_ACTIVE_TTL_MS, async () => {
     const result = await runGh(cwd, ['run', 'view', String(id), '--json', `${RUN_FIELDS},jobs`])
     if (result.code !== 0) throw ghFailure(result, `Unable to read run ${id}.`)
     const raw = parseJson<Record<string, unknown>>(result.stdout, {})
-    const jobs = Array.isArray(raw.jobs) ? raw.jobs as Array<Record<string, unknown>> : []
+    const jobs = Array.isArray(raw.jobs) ? (raw.jobs as Array<Record<string, unknown>>) : []
     return { ...toRun({ ...raw, databaseId: raw.databaseId ?? id }), jobs: jobs.map(toJob) }
   })
 }
@@ -92,10 +96,14 @@ export async function fetchGithubRunFailedLog(cwd: string, id: number): Promise<
 
 export async function actOnGithubRun(cwd: string, id: number, action: GithubRunAction): Promise<void> {
   assertRunId(id)
-  const args = action === 'cancel' ? ['run', 'cancel', String(id)]
-    : action === 'rerun-failed' ? ['run', 'rerun', String(id), '--failed']
-    : action === 'rerun-all' ? ['run', 'rerun', String(id)]
-    : null
+  const args =
+    action === 'cancel'
+      ? ['run', 'cancel', String(id)]
+      : action === 'rerun-failed'
+        ? ['run', 'rerun', String(id), '--failed']
+        : action === 'rerun-all'
+          ? ['run', 'rerun', String(id)]
+          : null
   if (!args) throw new Error('Unknown run action.')
   const result = await runGh(cwd, args)
   if (result.code !== 0) throw ghFailure(result, `Run ${action} failed.`)

@@ -49,13 +49,15 @@ await preloadLegacyDrafts()
 assert.equal(readComposerDraft('claude:paste'), draftFile['claude:paste'].text)
 assert.deepEqual(readComposerDraftParts('claude:paste'), [pastedPart])
 
-const queued = [{
-  id: 'codex:thread-1:1',
-  targetKey: 'codex:thread-1',
-  text: 'durable follow-up',
-  attachments: [],
-  promptParts: [],
-}]
+const queued = [
+  {
+    id: 'codex:thread-1:1',
+    targetKey: 'codex:thread-1',
+    text: 'durable follow-up',
+    attachments: [],
+    promptParts: [],
+  },
+]
 scheduleWriteComposerQueue(queued)
 assert.equal(flushComposerQueueWrites(), true)
 const queueFile = path.join(process.cwd(), '.brumby-data', 'composer-drafts', 'queue-v1.json')
@@ -71,9 +73,7 @@ assert.deepEqual(JSON.parse(readFileSync(queueFile, 'utf8')), { version: 1, entr
 // prompt parts rather than text alone.
 type StashEntry = { text: string; attachments: unknown[]; promptParts: unknown[] }
 const isStashEntry = (value: unknown): value is StashEntry =>
-  Boolean(value) && typeof value === 'object'
-  && typeof (value as StashEntry).text === 'string'
-  && Array.isArray((value as StashEntry).attachments)
+  Boolean(value) && typeof value === 'object' && typeof (value as StashEntry).text === 'string' && Array.isArray((value as StashEntry).attachments)
 
 const shelved: StashEntry[] = [
   { text: 'older idea', attachments: [], promptParts: [] },
@@ -83,8 +83,7 @@ scheduleWriteComposerStash(shelved)
 assert.equal(flushComposerStashWrites(), true)
 const stashFile = path.join(process.cwd(), '.brumby-data', 'composer-drafts', 'stash-v1.json')
 assert.deepEqual(JSON.parse(readFileSync(stashFile, 'utf8')), { version: 1, entries: shelved })
-assert.deepEqual(readComposerStash(isStashEntry), shelved,
-  'A shelved draft reads back with its attachments, not just its text')
+assert.deepEqual(readComposerStash(isStashEntry), shelved, 'A shelved draft reads back with its attachments, not just its text')
 
 // The cap keeps the newest: dropping the end would discard the draft the user
 // just shelved, which is the one they are most likely to want back.
@@ -97,8 +96,7 @@ scheduleWriteComposerStash(many)
 assert.equal(flushComposerStashWrites(), true)
 const capped = readComposerStash(isStashEntry)
 assert.equal(capped.length, COMPOSER_STASH_MAX)
-assert.equal(capped[capped.length - 1]?.text, `entry-${COMPOSER_STASH_MAX + 4}`,
-  'The most recently stashed entry must survive the cap')
+assert.equal(capped[capped.length - 1]?.text, `entry-${COMPOSER_STASH_MAX + 4}`, 'The most recently stashed entry must survive the cap')
 
 // The stash and the follow-up queue are separate files: restoring a shelved
 // draft must not disturb work already queued to send.
@@ -115,10 +113,14 @@ assert.equal(readComposerHistoryScope(), 'all', 'history lists every prompt unti
 appendComposerSentHistory('  Commit and push ', 'claude:a')
 appendComposerSentHistory('Commit and push', 'claude:a')
 appendComposerSentHistory('Commit and push', 'codex:b')
-assert.deepEqual(readComposerSentHistory().slice(1), [
-  { text: 'Commit and push', session: 'claude:a' },
-  { text: 'Commit and push', session: 'codex:b' },
-], 'a repeat is dropped only when it went to the same session')
+assert.deepEqual(
+  readComposerSentHistory().slice(1),
+  [
+    { text: 'Commit and push', session: 'claude:a' },
+    { text: 'Commit and push', session: 'codex:b' },
+  ],
+  'a repeat is dropped only when it went to the same session',
+)
 writeComposerHistoryScope('session')
 await new Promise((resolve) => setTimeout(resolve, 400))
 const historyStored = JSON.parse(readFileSync(historyFile, 'utf8'))
@@ -156,27 +158,48 @@ for (const text of ['[paste] [image] @notes', '[paste] @notes', '[image]', '']) 
   assert.deepEqual(composerAttachmentsForDisplay(ctx, text, mentions, parts), sent.attachments)
   assert.equal(sent.messageText, text.replace('[paste]', paste.text))
 }
-assert.deepEqual(composerAttachmentsForDisplay({ activeComposerPromptPartRanges: () => { throw new Error('unexpected paste expansion') } }, '[paste]', [], [paste]), [])
+assert.deepEqual(
+  composerAttachmentsForDisplay(
+    {
+      activeComposerPromptPartRanges: () => {
+        throw new Error('unexpected paste expansion')
+      },
+    },
+    '[paste]',
+    [],
+    [paste],
+  ),
+  [],
+)
 console.log('Composer wrap widths, mention boundaries, pasted text and attachment counts passed')
 
 const { registerMentionProvider } = await import('../../lib/plugins/mentionProviders')
 const { runComposerMentionSearchEffect } = await import('./app/effects/composer')
 const started = Promise.withResolvers<void>()
 const release = Promise.withResolvers<void>()
-const unregister = registerMentionProvider({ id: 'draft-test', async search(query) {
-  started.resolve()
-  await release.promise
-  return [{ kind: 'plugin', name: query, provider: 'draft-test', insert: query }]
-} })
+const unregister = registerMentionProvider({
+  id: 'draft-test',
+  async search(query) {
+    started.resolve()
+    await release.promise
+    return [{ kind: 'plugin', name: query, provider: 'draft-test', insert: query }]
+  },
+})
 let publications = 0
 const cancel = runComposerMentionSearchEffect({
-  composerMention: { query: 'old', start: 0 }, composerMentionAgents: [], composerMentionProvider: 'codex',
-  composerMentionCwd: process.cwd(), setComposerMentionResults: () => { publications++ }, setComposerMentionIndex: () => {},
+  composerMention: { query: 'old', start: 0 },
+  composerMentionAgents: [],
+  composerMentionProvider: 'codex',
+  composerMentionCwd: process.cwd(),
+  setComposerMentionResults: () => {
+    publications++
+  },
+  setComposerMentionIndex: () => {},
 })
 await started.promise
 cancel?.()
 release.resolve()
-await new Promise(resolve => setTimeout(resolve, 100))
+await new Promise((resolve) => setTimeout(resolve, 100))
 unregister()
 assert.equal(publications, 0, 'a late plugin result cannot replace a newer mention menu')
 console.log('Composer mention cancellation passed')

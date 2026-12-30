@@ -19,7 +19,7 @@ import type { Session } from '../../lib/types'
 import type { TuiDensity } from '../theme'
 
 const KINDS = ['quiet', 'text', 'subagent', 'tool-input', 'tools'] as const
-type Kind = typeof KINDS[number]
+type Kind = (typeof KINDS)[number]
 const kind = process.env.STREAM_KIND as Kind | undefined
 const seconds = Number(process.env.STREAM_SECONDS) || 6
 const messageCount = Number(process.env.STREAM_MESSAGES) || 400
@@ -50,16 +50,28 @@ const { createRoot } = await import('@opentui/react')
 const { installFrameRequests } = await import('./frameRequests')
 installFrameRequests()
 const bunTestSpecifier = 'bun:test'
-const { mock } = await import(bunTestSpecifier) as { mock: { module(specifier: string, factory: () => unknown): void } }
+const { mock } = (await import(bunTestSpecifier)) as { mock: { module(specifier: string, factory: () => unknown): void } }
 const { buildInputPerfMessages } = await import('./inputPerfFixture')
 const { buildThreadedMessages } = await import('../../lib/threading')
 const { formatTranscriptCards } = await import('../format')
 
 const session = {
-  sessionId: 'stream-perf-session', provider: 'claude' as const, cwd,
-  summary: 'Stream performance', firstPrompt: 'Stream performance', lastModified: Date.UTC(2026, 0, 1),
+  sessionId: 'stream-perf-session',
+  provider: 'claude' as const,
+  cwd,
+  summary: 'Stream performance',
+  firstPrompt: 'Stream performance',
+  lastModified: Date.UTC(2026, 0, 1),
 }
-const sessions = [session, ...Array.from({ length: Number(process.env.STREAM_SESSIONS) || 60 }, (_, index) => ({ ...session, sessionId: `stream-perf-idle-${index}`, summary: `Idle ${index}`, lastModified: session.lastModified - index * 60_000 }))]
+const sessions = [
+  session,
+  ...Array.from({ length: Number(process.env.STREAM_SESSIONS) || 60 }, (_, index) => ({
+    ...session,
+    sessionId: `stream-perf-idle-${index}`,
+    summary: `Idle ${index}`,
+    lastModified: session.lastModified - index * 60_000,
+  })),
+]
 const rawMessages = buildInputPerfMessages('realistic', messageCount, session.sessionId)
 const threadedMessages = buildThreadedMessages(rawMessages)
 const cards = new Map<TuiDensity, ReturnType<typeof formatTranscriptCards>>()
@@ -69,14 +81,20 @@ const cardsFor = (density: TuiDensity) => {
 }
 const detailFor = (target: Session, density: TuiDensity = 'balanced', showToolCalls = true) => ({
   info: sessions.find((candidate) => candidate.sessionId === target.sessionId) ?? session,
-  rawMessages, threadedMessages, transcriptCards: cardsFor(density),
-  transcriptCardsDensity: density, transcriptCardsShowToolCalls: showToolCalls, contextUsage: null,
+  rawMessages,
+  threadedMessages,
+  transcriptCards: cardsFor(density),
+  transcriptCardsDensity: density,
+  transcriptCardsShowToolCalls: showToolCalls,
+  contextUsage: null,
 })
 
 const encoder = new TextEncoder()
 let push: (payload: unknown) => void = () => {}
 const body = new ReadableStream<Uint8Array>({
-  start(controller) { push = (payload) => controller.enqueue(encoder.encode(`data: ${JSON.stringify(payload)}\n\n`)) },
+  start(controller) {
+    push = (payload) => controller.enqueue(encoder.encode(`data: ${JSON.stringify(payload)}\n\n`))
+  },
 })
 const detailClient = await import('./sessionDetailWorkerClient')
 mock.module('./sessionDetailWorkerClient', () => ({
@@ -111,7 +129,18 @@ let commits = 0
 const setup = await createTestRenderer({ width: 180, height: 50, kittyKeyboard: true })
 createRoot(setup.renderer).render(
   // No JSX in this file: it would import React's runtime ahead of the build chosen above.
-  createElement(Profiler, { id: 'root', onRender: (_id, _phase, actual) => { commits += 1; renderMs += actual; worst = Math.max(worst, actual) } }, createElement(OpenTuiApp)),
+  createElement(
+    Profiler,
+    {
+      id: 'root',
+      onRender: (_id, _phase, actual) => {
+        commits += 1
+        renderMs += actual
+        worst = Math.max(worst, actual)
+      },
+    },
+    createElement(OpenTuiApp),
+  ),
 )
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 await wait(2500)
@@ -135,21 +164,46 @@ const runTool = (index: number) => {
   push({ type: 'stream_event', event: { type: 'content_block_start', index: 0, content_block: { type: 'tool_use', id, name: 'Bash', input: {} } } })
   push({ type: 'stream_event', event: { type: 'content_block_delta', index: 0, delta: { type: 'input_json_delta', partial_json: command } } })
   push({ type: 'stream_event', event: { type: 'content_block_stop', index: 0 } })
-  push({ type: 'user', uuid: `result-${index}`, message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: id, content: Array.from({ length: 60 }, (_, line) => `line ${line} of the file this call read`).join('\n') }] } })
+  push({
+    type: 'user',
+    uuid: `result-${index}`,
+    message: {
+      role: 'user',
+      content: [
+        { type: 'tool_result', tool_use_id: id, content: Array.from({ length: 60 }, (_, line) => `line ${line} of the file this call read`).join('\n') },
+      ],
+    },
+  })
 }
 const finishedTools = Number(process.env.STREAM_TURN) || 0
 for (let index = 0; index < finishedTools; index += 1) runTool(index)
 if (kind === 'text') push({ type: 'stream_event', event: { type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } } })
-if (kind === 'tool-input') push({ type: 'stream_event', event: { type: 'content_block_start', index: 0, content_block: { type: 'tool_use', id: 'tool-1', name: 'Write', input: {} } } })
-if (kind === 'tool-input') push({ type: 'stream_event', event: { type: 'content_block_delta', index: 0, delta: { type: 'input_json_delta', partial_json: `{"file_path":"${cwd}/a.ts","content":"` } } })
+if (kind === 'tool-input')
+  push({ type: 'stream_event', event: { type: 'content_block_start', index: 0, content_block: { type: 'tool_use', id: 'tool-1', name: 'Write', input: {} } } })
+if (kind === 'tool-input')
+  push({
+    type: 'stream_event',
+    event: { type: 'content_block_delta', index: 0, delta: { type: 'input_json_delta', partial_json: `{"file_path":"${cwd}/a.ts","content":"` } },
+  })
 const send = (index: number) => {
   if (kind === 'tools') return runTool(finishedTools + index)
   const text = SENTENCES[index % SENTENCES.length]!
-  if (kind === 'tool-input') push({ type: 'stream_event', event: { type: 'content_block_delta', index: 0, delta: { type: 'input_json_delta', partial_json: JSON.stringify(text).slice(1, -1) } } })
-  else push({ type: 'stream_event', ...(kind === 'subagent' ? { parent_tool_use_id: 'agent-1' } : {}), event: { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text } } })
+  if (kind === 'tool-input')
+    push({
+      type: 'stream_event',
+      event: { type: 'content_block_delta', index: 0, delta: { type: 'input_json_delta', partial_json: JSON.stringify(text).slice(1, -1) } },
+    })
+  else
+    push({
+      type: 'stream_event',
+      ...(kind === 'subagent' ? { parent_tool_use_id: 'agent-1' } : {}),
+      event: { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text } },
+    })
 }
 await wait(finishedTools ? 1500 : 300)
-renderMs = 0; worst = 0; commits = 0
+renderMs = 0
+worst = 0
+commits = 0
 // Frames drawn, and those that left every cell as it was. Truecolour, so moving markers write their own cells.
 Object.defineProperty(setup.renderer, 'capabilities', { configurable: true, get: () => ({ rgb: true }) })
 type Loop = { loop(...args: unknown[]): Promise<void>; requestRender(): void }
@@ -157,10 +211,17 @@ const internals = setup.renderer as unknown as Loop
 const { loop, requestRender } = internals
 const hash = (globalThis as unknown as { Bun: { hash(data: ArrayBufferView): bigint } }).Bun.hash
 const cells = () => {
-  try { return setup.renderer.currentRenderBuffer.withBuffers(({ char, fg, bg, attributes }) => [char, fg, bg, attributes].map(hash).join()) } catch { return null }
+  try {
+    return setup.renderer.currentRenderBuffer.withBuffers(({ char, fg, bg, attributes }) => [char, fg, bg, attributes].map(hash).join())
+  } catch {
+    return null
+  }
 }
-let frames = 0, unchanged = 0
-let look: string | null = null, asked: string | null = null, drawn: string | null = null
+let frames = 0,
+  unchanged = 0
+let look: string | null = null,
+  asked: string | null = null,
+  drawn: string | null = null
 const reasons = new Map<string, number>()
 const judge = () => {
   const now = cells()
@@ -171,13 +232,20 @@ const judge = () => {
   look = now
 }
 internals.requestRender = function () {
-  if (process.env.STREAM_DEBUG_FRAMES && asked === null) asked = (new Error().stack ?? '').split('\n').slice(2, 14).map((line) => line.trim().replace(/^at |\(?\/.*\/(?=[^/]+$)/g, '')).join(' < ')
+  if (process.env.STREAM_DEBUG_FRAMES && asked === null)
+    asked = (new Error().stack ?? '')
+      .split('\n')
+      .slice(2, 14)
+      .map((line) => line.trim().replace(/^at |\(?\/.*\/(?=[^/]+$)/g, ''))
+      .join(' < ')
   return requestRender.call(this)
 }
 // The screen as a frame finds it is what the one before left.
 internals.loop = function (...args) {
   judge()
-  drawn = asked ?? 'a frame'; asked = null; frames += 1
+  drawn = asked ?? 'a frame'
+  asked = null
+  frames += 1
   return loop.apply(this, args)
 }
 renderCounter?.start()
@@ -186,7 +254,7 @@ const cpu = process.cpuUsage()
 const started = performance.now()
 let sent = 0
 while (performance.now() - started < seconds * 1000) {
-  const due = Math.floor((performance.now() - started) / 1000 * perSecond)
+  const due = Math.floor(((performance.now() - started) / 1000) * perSecond)
   while (kind !== 'quiet' && sent < due) send(sent++)
   await wait(4)
 }
@@ -194,24 +262,46 @@ const used = process.cpuUsage(cpu)
 renderCounter?.stop()
 const elapsed = (performance.now() - started) / 1000
 const round = (value: number) => Math.round(value * 10) / 10
-console.log(JSON.stringify({
-  kind, sent, seconds: round(elapsed),
-  cpuMsPerSec: round((used.user + used.system) / 1000 / elapsed),
-  rootRendersPerSec: round((readRootRenderCount() - roots) / elapsed),
-  framesPerSec: round(frames / elapsed), unchangedFrames: unchanged,
-  ...(development ? { commitsPerSec: round(commits / elapsed), renderMsPerSec: round(renderMs / elapsed), worstRenderMs: round(worst) } : {}),
-}))
+console.log(
+  JSON.stringify({
+    kind,
+    sent,
+    seconds: round(elapsed),
+    cpuMsPerSec: round((used.user + used.system) / 1000 / elapsed),
+    rootRendersPerSec: round((readRootRenderCount() - roots) / elapsed),
+    framesPerSec: round(frames / elapsed),
+    unchangedFrames: unchanged,
+    ...(development ? { commitsPerSec: round(commits / elapsed), renderMsPerSec: round(renderMs / elapsed), worstRenderMs: round(worst) } : {}),
+  }),
+)
 renderCounter?.report(sent, 'delta')
 if (process.env.STREAM_DEBUG_FRAMES) for (const [reason, count] of [...reasons].sort((a, b) => b[1] - a[1]).slice(0, 8)) console.error(`${count}x ${reason}`)
-if (process.env.STREAM_DEBUG_FRAME) { await setup.flush(); console.log(setup.captureCharFrame()) }
+if (process.env.STREAM_DEBUG_FRAME) {
+  await setup.flush()
+  console.log(setup.captureCharFrame())
+}
 if (process.env.STREAM_MEMORY) {
   const { heapStats } = await import('bun:jsc' as string)
-  const foot = () => { const o = spawnSync('footprint', [String(process.pid)], { encoding: 'utf8' }).stdout; return /Footprint: ([\d.]+ \w+)/.exec(o)?.[1] }
-  const before = foot(), h0 = heapStats().heapSize
-  ;(globalThis as any).Bun.gc(true); await wait(300); (globalThis as any).Bun.gc(true); await wait(1500)
+  const foot = () => {
+    const o = spawnSync('footprint', [String(process.pid)], { encoding: 'utf8' }).stdout
+    return /Footprint: ([\d.]+ \w+)/.exec(o)?.[1]
+  }
+  const before = foot(),
+    h0 = heapStats().heapSize
+  ;(globalThis as any).Bun.gc(true)
+  await wait(300)
+  ;(globalThis as any).Bun.gc(true)
+  await wait(1500)
   const h = heapStats()
-  const mb = (n: number) => Math.round(n / 1048576 * 10) / 10
-  console.log(`MEM foot ${before} -> ${foot()} heap ${mb(h0)} -> ${mb(h.heapSize)} extra ${mb(h.extraMemorySize)}`, Object.entries(h.objectTypeCounts as Record<string, number>).sort((a, b) => b[1] - a[1]).slice(0, 9).map(x => x.join(':')).join(' '))
+  const mb = (n: number) => Math.round((n / 1048576) * 10) / 10
+  console.log(
+    `MEM foot ${before} -> ${foot()} heap ${mb(h0)} -> ${mb(h.heapSize)} extra ${mb(h.extraMemorySize)}`,
+    Object.entries(h.objectTypeCounts as Record<string, number>)
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 9)
+      .map((x) => x.join(':'))
+      .join(' '),
+  )
   if (process.env.STREAM_HEAP) await (globalThis as any).Bun.write(process.env.STREAM_HEAP, JSON.stringify((globalThis as any).Bun.generateHeapSnapshot('v8')))
 }
 process.exit(0)

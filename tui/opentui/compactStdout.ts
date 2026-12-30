@@ -24,7 +24,19 @@ export function createCompactingStdout(real: NodeJS.WriteStream = process.stdout
   const wrapper = Object.create(real, { write: { value: write, configurable: true, writable: true } }) as NodeJS.WriteStream
   // Events belong to the real stream: it is the one that emits 'resize'. Listeners added to
   // a prototype-derived object would sit on the wrapper and never hear it.
-  for (const method of ['on', 'once', 'off', 'addListener', 'removeListener', 'prependListener', 'prependOnceListener', 'removeAllListeners', 'listenerCount', 'listeners', 'emit'] as const) {
+  for (const method of [
+    'on',
+    'once',
+    'off',
+    'addListener',
+    'removeListener',
+    'prependListener',
+    'prependOnceListener',
+    'removeAllListeners',
+    'listenerCount',
+    'listeners',
+    'emit',
+  ] as const) {
     Object.defineProperty(wrapper, method, {
       configurable: true,
       writable: true,

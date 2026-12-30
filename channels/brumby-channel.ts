@@ -30,8 +30,7 @@ const TOKEN = process.env.BRUMBY_CHANNEL_TOKEN ?? ''
 // Supplying the id makes accidental cross-session delivery fail closed and
 // gives restarts a stable durable-outbox namespace.
 const BRIDGE_SESSION_ID = process.env.BRUMBY_CHANNEL_SESSION_ID?.trim() || ''
-const STATE_DIR = process.env.BRUMBY_CHANNEL_STATE_DIR?.trim()
-  || path.join(process.cwd(), '.brumby-data', 'channel-bridge')
+const STATE_DIR = process.env.BRUMBY_CHANNEL_STATE_DIR?.trim() || path.join(process.cwd(), '.brumby-data', 'channel-bridge')
 const STATE_KEY = (BRIDGE_SESSION_ID || `port-${PORT}`).replace(/[^a-zA-Z0-9._-]/g, '_')
 const STATE_FILE = path.join(STATE_DIR, `${STATE_KEY}.json`)
 const MAX_PROCESSED_IDS = 2_000
@@ -57,26 +56,23 @@ function sanitizeState(value: unknown): BridgeDeliveryState {
   const record = value as Record<string, unknown>
   const pending = Array.isArray(record.pending)
     ? record.pending.flatMap((candidate): PendingDelivery[] => {
-      if (!candidate || typeof candidate !== 'object') return []
-      const item = candidate as Record<string, unknown>
-      if (
-        typeof item.message_id !== 'string'
-        || typeof item.chat_id !== 'string'
-        || typeof item.content !== 'string'
-        || typeof item.accepted_at !== 'string'
-      ) return []
-      return [{
-        message_id: item.message_id,
-        chat_id: item.chat_id,
-        content: item.content,
-        accepted_at: item.accepted_at,
-        ...(typeof item.target_session_id === 'string' ? { target_session_id: item.target_session_id } : {}),
-        ...(typeof item.notified_at === 'string' ? { notified_at: item.notified_at } : {}),
-        notification_count: typeof item.notification_count === 'number' && Number.isSafeInteger(item.notification_count)
-          ? Math.max(0, item.notification_count)
-          : 0,
-      }]
-    })
+        if (!candidate || typeof candidate !== 'object') return []
+        const item = candidate as Record<string, unknown>
+        if (typeof item.message_id !== 'string' || typeof item.chat_id !== 'string' || typeof item.content !== 'string' || typeof item.accepted_at !== 'string')
+          return []
+        return [
+          {
+            message_id: item.message_id,
+            chat_id: item.chat_id,
+            content: item.content,
+            accepted_at: item.accepted_at,
+            ...(typeof item.target_session_id === 'string' ? { target_session_id: item.target_session_id } : {}),
+            ...(typeof item.notified_at === 'string' ? { notified_at: item.notified_at } : {}),
+            notification_count:
+              typeof item.notification_count === 'number' && Number.isSafeInteger(item.notification_count) ? Math.max(0, item.notification_count) : 0,
+          },
+        ]
+      })
     : []
   const processed = Array.isArray(record.processed)
     ? record.processed.filter((entry): entry is string => typeof entry === 'string').slice(-MAX_PROCESSED_IDS)
@@ -97,12 +93,14 @@ let persistChain = Promise.resolve()
 
 function persistState(): Promise<void> {
   const snapshot = JSON.stringify(deliveryState, null, 2)
-  persistChain = persistChain.catch(() => {}).then(async () => {
-    await mkdir(STATE_DIR, { recursive: true })
-    const temporaryPath = path.join(STATE_DIR, `.${STATE_KEY}.${process.pid}.${randomUUID()}.tmp`)
-    await writeFile(temporaryPath, snapshot, { encoding: 'utf8', mode: 0o600 })
-    await rename(temporaryPath, STATE_FILE)
-  })
+  persistChain = persistChain
+    .catch(() => {})
+    .then(async () => {
+      await mkdir(STATE_DIR, { recursive: true })
+      const temporaryPath = path.join(STATE_DIR, `.${STATE_KEY}.${process.pid}.${randomUUID()}.tmp`)
+      await writeFile(temporaryPath, snapshot, { encoding: 'utf8', mode: 0o600 })
+      await rename(temporaryPath, STATE_FILE)
+    })
   return persistChain
 }
 
@@ -133,43 +131,50 @@ const mcp = new McpServer(
   },
 )
 
-mcp.registerTool('ack_delivery', {
-  description: 'Acknowledge that Claude received a durable brumby channel message',
-  inputSchema: z.object({
-    message_id: z.string().describe('The message_id from the inbound channel tag'),
-  }),
-}, async ({ message_id }) => {
-  const pending = deliveryState.pending.find((entry) => entry.message_id === message_id)
-  if (!pending) {
-    if (deliveryState.processed.includes(message_id)) {
-      return { content: [{ type: 'text', text: 'delivery already acknowledged' }] }
+mcp.registerTool(
+  'ack_delivery',
+  {
+    description: 'Acknowledge that Claude received a durable brumby channel message',
+    inputSchema: z.object({
+      message_id: z.string().describe('The message_id from the inbound channel tag'),
+    }),
+  },
+  async ({ message_id }) => {
+    const pending = deliveryState.pending.find((entry) => entry.message_id === message_id)
+    if (!pending) {
+      if (deliveryState.processed.includes(message_id)) {
+        return { content: [{ type: 'text', text: 'delivery already acknowledged' }] }
+      }
+      throw new Error(`unknown channel delivery ${message_id}`)
     }
-    throw new Error(`unknown channel delivery ${message_id}`)
-  }
-  deliveryState.pending = deliveryState.pending.filter((entry) => entry.message_id !== message_id)
-  deliveryState.processed = [...deliveryState.processed.filter((id) => id !== message_id), message_id]
-    .slice(-MAX_PROCESSED_IDS)
-  await persistState()
-  broadcast({
-    type: 'delivery_ack',
-    message_id,
-    chat_id: pending.chat_id,
-    status: 'processed',
-    target_session_id: pending.target_session_id,
-  })
-  return { content: [{ type: 'text', text: 'delivery acknowledged' }] }
-})
+    deliveryState.pending = deliveryState.pending.filter((entry) => entry.message_id !== message_id)
+    deliveryState.processed = [...deliveryState.processed.filter((id) => id !== message_id), message_id].slice(-MAX_PROCESSED_IDS)
+    await persistState()
+    broadcast({
+      type: 'delivery_ack',
+      message_id,
+      chat_id: pending.chat_id,
+      status: 'processed',
+      target_session_id: pending.target_session_id,
+    })
+    return { content: [{ type: 'text', text: 'delivery acknowledged' }] }
+  },
+)
 
-mcp.registerTool('reply', {
-  description: 'Send a message back to the brumby composer that pushed this event',
-  inputSchema: z.object({
-    chat_id: z.string().describe('The chat_id from the inbound <channel> tag'),
-    text: z.string().describe('The message to display in brumby'),
-  }),
-}, async ({ chat_id, text }) => {
-  broadcast({ type: 'reply', chat_id, text })
-  return { content: [{ type: 'text', text: 'sent to brumby' }] }
-})
+mcp.registerTool(
+  'reply',
+  {
+    description: 'Send a message back to the brumby composer that pushed this event',
+    inputSchema: z.object({
+      chat_id: z.string().describe('The chat_id from the inbound <channel> tag'),
+      text: z.string().describe('The message to display in brumby'),
+    }),
+  },
+  async ({ chat_id, text }) => {
+    broadcast({ type: 'reply', chat_id, text })
+    return { content: [{ type: 'text', text: 'sent to brumby' }] }
+  },
+)
 
 // Claude Code (not Claude) calls this when a permission dialog opens locally.
 // Forward the structured fields as-is — brumby renders its existing
@@ -293,19 +298,12 @@ function startBridge() {
           const messageId = message_id?.trim() || randomUUID()
           const targetSessionId = target_session_id?.trim() || undefined
           if (BRIDGE_SESSION_ID && targetSessionId && targetSessionId !== BRIDGE_SESSION_ID) {
-            return withCors(new Response(
-              `target session ${targetSessionId} does not match bridge session ${BRIDGE_SESSION_ID}`,
-              { status: 409 },
-            ))
+            return withCors(new Response(`target session ${targetSessionId} does not match bridge session ${BRIDGE_SESSION_ID}`, { status: 409 }))
           }
           const id = chat_id ?? String(nextChatId++)
           const processed = deliveryState.processed.includes(messageId)
           const existing = deliveryState.pending.find((entry) => entry.message_id === messageId)
-          if (existing && (
-            existing.content !== content
-            || existing.chat_id !== id
-            || existing.target_session_id !== targetSessionId
-          )) {
+          if (existing && (existing.content !== content || existing.chat_id !== id || existing.target_session_id !== targetSessionId)) {
             return withCors(new Response(`message id ${messageId} was already used with a different payload`, { status: 409 }))
           }
           if (processed || existing?.notified_at) {
@@ -318,13 +316,15 @@ function startBridge() {
               status,
               target_session_id: known.target_session_id,
             })
-            return withCors(Response.json({
-              message_id: messageId,
-              chat_id: known.chat_id,
-              status,
-              target_session_id: known.target_session_id,
-              bridge_session_id: BRIDGE_SESSION_ID || undefined,
-            }))
+            return withCors(
+              Response.json({
+                message_id: messageId,
+                chat_id: known.chat_id,
+                status,
+                target_session_id: known.target_session_id,
+                bridge_session_id: BRIDGE_SESSION_ID || undefined,
+              }),
+            )
           }
 
           const delivery = existing ?? {
@@ -353,26 +353,30 @@ function startBridge() {
             status,
             target_session_id: delivery.target_session_id,
           })
-          return withCors(Response.json({
-            message_id: messageId,
-            chat_id: delivery.chat_id,
-            status,
-            target_session_id: delivery.target_session_id,
-            bridge_session_id: BRIDGE_SESSION_ID || undefined,
-          }))
+          return withCors(
+            Response.json({
+              message_id: messageId,
+              chat_id: delivery.chat_id,
+              status,
+              target_session_id: delivery.target_session_id,
+              bridge_session_id: BRIDGE_SESSION_ID || undefined,
+            }),
+          )
         }
 
         if (req.method === 'GET' && url.pathname === '/status') {
-          return withCors(Response.json({
-            bridge_session_id: BRIDGE_SESSION_ID || null,
-            pending: deliveryState.pending.length,
-            pending_deliveries: deliveryState.pending.map((delivery) => ({
-              message_id: delivery.message_id,
-              notification_count: delivery.notification_count,
-              notified_at: delivery.notified_at,
-            })),
-            processed: deliveryState.processed.length,
-          }))
+          return withCors(
+            Response.json({
+              bridge_session_id: BRIDGE_SESSION_ID || null,
+              pending: deliveryState.pending.length,
+              pending_deliveries: deliveryState.pending.map((delivery) => ({
+                message_id: delivery.message_id,
+                notification_count: delivery.notification_count,
+                notified_at: delivery.notified_at,
+              })),
+              processed: deliveryState.processed.length,
+            }),
+          )
         }
 
         // Outbound verdict: brumby's permission UI posts the user's allow/deny here.
@@ -412,6 +416,5 @@ void replayPendingDeliveries()
 
 // stdout is the MCP transport — log to stderr only.
 console.error(
-  `[brumby-channel] listening on http://127.0.0.1:${PORT}`
-  + (BRIDGE_SESSION_ID ? ` for Claude session ${BRIDGE_SESSION_ID}` : ' (unbound session)'),
+  `[brumby-channel] listening on http://127.0.0.1:${PORT}` + (BRIDGE_SESSION_ID ? ` for Claude session ${BRIDGE_SESSION_ID}` : ' (unbound session)'),
 )

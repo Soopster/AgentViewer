@@ -15,16 +15,14 @@ export async function GET() {
 
 export async function POST(request: NextRequest) {
   try {
-    const body = await request.json().catch(() => null) as Record<string, unknown> | null
+    const body = (await request.json().catch(() => null)) as Record<string, unknown> | null
     const title = typeof body?.title === 'string' ? body.title : ''
     const promptBody = typeof body?.body === 'string' ? body.body : ''
     if (!title.trim() || !promptBody.trim()) {
       return NextResponse.json({ error: 'title and body are required' }, { status: 400 })
     }
     const tags = Array.isArray(body?.tags) ? body.tags.map((entry) => String(entry)) : undefined
-    const providers = Array.isArray(body?.providers)
-      ? body.providers.filter(isAgentProvider) as AgentProvider[]
-      : undefined
+    const providers = Array.isArray(body?.providers) ? (body.providers.filter(isAgentProvider) as AgentProvider[]) : undefined
     const record = await savePrompt({
       title,
       description: typeof body?.description === 'string' ? body.description : undefined,

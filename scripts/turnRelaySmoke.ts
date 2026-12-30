@@ -8,11 +8,33 @@ const encoder = new TextEncoder()
 const target = { provider: 'claude' as const, sessionId: 'one' }
 function start(sessionId = 'one') {
   let turn!: ReadableStreamDefaultController<Uint8Array>
-  const body = new ReadableStream<Uint8Array>({ start(controller) { turn = controller } })
-  const sender = relayTurn(new Response(body, { headers: { 'Content-Type': 'text/event-stream' } }), { ...target, sessionId }, { turnRequestId: 'r1', message: 'hello', startedAt: 5 })
-  return { sender, say: async (text: string) => { turn.enqueue(encoder.encode(text)); await tick() }, end: async () => { turn.close(); await tick() }, fail: async () => { turn.error(new Error('broke')); await tick() } }
+  const body = new ReadableStream<Uint8Array>({
+    start(controller) {
+      turn = controller
+    },
+  })
+  const sender = relayTurn(
+    new Response(body, { headers: { 'Content-Type': 'text/event-stream' } }),
+    { ...target, sessionId },
+    { turnRequestId: 'r1', message: 'hello', startedAt: 5 },
+  )
+  return {
+    sender,
+    say: async (text: string) => {
+      turn.enqueue(encoder.encode(text))
+      await tick()
+    },
+    end: async () => {
+      turn.close()
+      await tick()
+    },
+    fail: async () => {
+      turn.error(new Error('broke'))
+      await tick()
+    },
+  }
 }
-const tick = () => new Promise(resolve => setTimeout(resolve, 2))
+const tick = () => new Promise((resolve) => setTimeout(resolve, 2))
 const joined = 'event: turn-joined\ndata: {"turnRequestId":"r1","startedAt":5,"message":"hello"}\n\n'
 const live = 'event: turn-live\ndata: {}\n\n'
 
@@ -44,7 +66,8 @@ const live = 'event: turn-live\ndata: {}\n\n'
 }
 {
   // An earlier turn ending late does not take the next one's place.
-  const first = start(), second = start()
+  const first = start(),
+    second = start()
   await first.end()
   assert.ok(joinTurn(target))
   await second.fail()

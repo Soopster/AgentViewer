@@ -30,9 +30,11 @@ try {
   await writeFile(conflictPath, 'const disk = 3\n', 'utf8')
 
   const recovery = await readEditorRecovery(root)
-  if (recovery.snapshot?.buffers[0]?.content !== 'const first = 2\n'
-    || recovery.snapshot.cursor.character !== 9
-    || recovery.conflicts[0]?.path !== 'conflict.ts') {
+  if (
+    recovery.snapshot?.buffers[0]?.content !== 'const first = 2\n' ||
+    recovery.snapshot.cursor.character !== 9 ||
+    recovery.conflicts[0]?.path !== 'conflict.ts'
+  ) {
     throw new Error(`Recovery did not separate safe buffers from disk conflicts: ${JSON.stringify(recovery)}`)
   }
 
@@ -53,8 +55,7 @@ try {
     buffers: [{ ...snapshot.buffers[0]!, lineEnding: '\r\n' }],
   })
   const crlf = await readEditorRecovery(root)
-  if (crlf.conflicts.length || crlf.snapshot?.buffers[0]?.lineEnding !== '\r\n'
-    || crlf.snapshot.buffers[0]?.content !== 'const first = 2\n') {
+  if (crlf.conflicts.length || crlf.snapshot?.buffers[0]?.lineEnding !== '\r\n' || crlf.snapshot.buffers[0]?.content !== 'const first = 2\n') {
     throw new Error('Unchanged CRLF file must recover with its original line ending')
   }
   await writeFile(firstPath, 'const first = 9\r\n', 'utf8')

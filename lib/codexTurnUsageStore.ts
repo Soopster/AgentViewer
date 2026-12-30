@@ -27,7 +27,13 @@ export type CodexTurnUsageMap = Record<string, CodexTurnUsage>
 const MAX_TURNS = 2_000
 
 function filename(sessionId: string) {
-  return path.join(/* turbopackIgnore: true */ process.cwd(), '.brumby-data', 'codex-turn-usage', encodeURIComponent(currentProviderInstanceId('codex')), `${encodeURIComponent(sessionId)}.json`)
+  return path.join(
+    /* turbopackIgnore: true */ process.cwd(),
+    '.brumby-data',
+    'codex-turn-usage',
+    encodeURIComponent(currentProviderInstanceId('codex')),
+    `${encodeURIComponent(sessionId)}.json`,
+  )
 }
 
 const count = (value: unknown) => typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
@@ -35,9 +41,15 @@ const count = (value: unknown) => typeof value === 'number' && Number.isSafeInte
 function valid(value: unknown): value is CodexTurnUsage {
   if (!value || typeof value !== 'object') return false
   const usage = value as CodexTurnUsage
-  return count(usage.inputTokens) && count(usage.outputTokens) && count(usage.cacheReadTokens)
-    && (usage.cacheWriteTokens === undefined || count(usage.cacheWriteTokens))
-    && (usage.model === null || typeof usage.model === 'string') && typeof usage.partial === 'boolean' && Number.isFinite(usage.at)
+  return (
+    count(usage.inputTokens) &&
+    count(usage.outputTokens) &&
+    count(usage.cacheReadTokens) &&
+    (usage.cacheWriteTokens === undefined || count(usage.cacheWriteTokens)) &&
+    (usage.model === null || typeof usage.model === 'string') &&
+    typeof usage.partial === 'boolean' &&
+    Number.isFinite(usage.at)
+  )
 }
 
 export async function readCodexTurnUsage(sessionId: string): Promise<CodexTurnUsageMap> {
@@ -55,16 +67,22 @@ const writes = new Map<string, Promise<void>>()
 /** Records one turn's usage; writes for a thread are serialized, and the newest `MAX_TURNS` are kept. */
 export function saveCodexTurnUsage(sessionId: string, turnId: string, usage: CodexTurnUsage): Promise<void> {
   const file = filename(sessionId)
-  const write = (writes.get(file) ?? Promise.resolve()).catch(() => {}).then(async () => {
-    const prior = await readCodexTurnUsage(sessionId)
-    delete prior[turnId]
-    const entries = Object.entries({ ...prior, [turnId]: usage }).slice(-MAX_TURNS)
-    await mkdir(path.dirname(file), { recursive: true })
-    const temp = `${file}.${randomUUID()}.tmp`
-    await writeFile(temp, JSON.stringify(Object.fromEntries(entries)), 'utf8')
-    await rename(temp, file)
-  })
+  const write = (writes.get(file) ?? Promise.resolve())
+    .catch(() => {})
+    .then(async () => {
+      const prior = await readCodexTurnUsage(sessionId)
+      delete prior[turnId]
+      const entries = Object.entries({ ...prior, [turnId]: usage }).slice(-MAX_TURNS)
+      await mkdir(path.dirname(file), { recursive: true })
+      const temp = `${file}.${randomUUID()}.tmp`
+      await writeFile(temp, JSON.stringify(Object.fromEntries(entries)), 'utf8')
+      await rename(temp, file)
+    })
   writes.set(file, write)
-  void write.finally(() => { if (writes.get(file) === write) writes.delete(file) }).catch(() => {})
+  void write
+    .finally(() => {
+      if (writes.get(file) === write) writes.delete(file)
+    })
+    .catch(() => {})
   return write
 }

@@ -1,6 +1,4 @@
-export type CrossSessionComposerCommand =
-  | { kind: 'list' }
-  | { kind: 'message'; target: string; text: string }
+export type CrossSessionComposerCommand = { kind: 'list' } | { kind: 'message'; target: string; text: string }
 
 export function parseCrossSessionComposerCommand(value: string): CrossSessionComposerCommand | null {
   const trimmed = value.trim()

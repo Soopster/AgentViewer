@@ -92,7 +92,7 @@ const SAMPLES: Record<string, string> = {
   objc: '#import <A/A.h>\n@interface B : NSObject\n- (void)c;\n@end',
   ocaml: 'let f x = x + 1 (* c *)\nmodule A = struct type t = int end',
   odin: 'package a\nmain :: proc() { b := 1 } // c',
-  pascal: "program A;\nvar b: Integer;\nbegin\n  b := 1; // c\nend.",
+  pascal: 'program A;\nvar b: Integer;\nbegin\n  b := 1; // c\nend.',
   perl: 'use strict;\nsub f { my $a = "x"; return $a; } # c',
   php: '<p>x</p><?php function f($a) { return "b"; } // c\n?>',
   pkl: 'module a\nb: Int = 1 // c\nc = "d"\n',
@@ -162,10 +162,15 @@ const SAMPLES: Record<string, string> = {
 }
 /** Languages held inside another, with a group only the inner one gives. */
 const EMBEDDED: Array<[string, string, RegExp]> = [
-  ['astro', '---\nconst a = "x"\n---\n', /^keyword/], ['dockerfile', 'FROM a\nRUN if true; then ls; fi\n', /^keyword\.conditional/],
-  ['html', '<script>const b = 1</script>', /^keyword/], ['heex', '<%= if @b do %>x<% end %>', /^keyword/],
-  ['make', 'a:\n\tif true; then ls; fi\n', /^keyword\.conditional/], ['markdown', '```yml\na: 1\n```\n', /^property/],
-  ['php', '<p>x</p><?php echo 1; ?>', /^tag/], ['svelte', '<script>const b = 1</script>', /^keyword/], ['vue', '<script>\nconst b = 1\n</script>\n', /^keyword/],
+  ['astro', '---\nconst a = "x"\n---\n', /^keyword/],
+  ['dockerfile', 'FROM a\nRUN if true; then ls; fi\n', /^keyword\.conditional/],
+  ['html', '<script>const b = 1</script>', /^keyword/],
+  ['heex', '<%= if @b do %>x<% end %>', /^keyword/],
+  ['make', 'a:\n\tif true; then ls; fi\n', /^keyword\.conditional/],
+  ['markdown', '```yml\na: 1\n```\n', /^property/],
+  ['php', '<p>x</p><?php echo 1; ?>', /^tag/],
+  ['svelte', '<script>const b = 1</script>', /^keyword/],
+  ['vue', '<script>\nconst b = 1\n</script>\n', /^keyword/],
 ]
 
 assert.equal(luaPattern('^%u[%w_]*$'), '^[A-Z][A-Za-z0-9_]*$')
@@ -173,12 +178,21 @@ assert.equal(luaPattern('^-?%.%S'), '^-?\\.[^\\s]')
 assert.deepEqual(patterns('; (a) @b\n(c "(;") @d ; e\n"f" @g'), ['(c "(;") @d', '"f" @g'])
 assert.equal(translateQuery('((a) @b (#has-ancestor? @b c))\n((a) @b @spell (#set! conceal "") (#set! @b url @b))').trim(), '((a) @b  )')
 
-const folders = readdirSync(fileURLToPath(new URL('../tui/tree-sitter-assets', import.meta.url)), { withFileTypes: true }).filter(entry => entry.isDirectory()).map(entry => entry.name)
+const folders = readdirSync(fileURLToPath(new URL('../tui/tree-sitter-assets', import.meta.url)), { withFileTypes: true })
+  .filter((entry) => entry.isDirectory())
+  .map((entry) => entry.name)
 const languages = [...Object.keys(CODE_LANGUAGES), 'markdown_inline']
 assert.deepEqual(folders.sort(), languages.sort(), 'the languages listed and the grammars shipped differ')
 const words = Object.entries(CODE_LANGUAGES).flatMap(([name, others]) => [name, ...others.split(' ').filter(Boolean)])
 assert.equal(new Set(words).size, words.length, 'two languages go by the same name')
-assert.deepEqual(['a/Dockerfile.dev', 'b.kts', 'Makefile', '.env.local', 'c.jsx', 'README'].map(detectCodeFiletypeFromPath), ['dockerfile', 'kotlin', 'make', 'bash', 'javascriptreact', undefined])
+assert.deepEqual(['a/Dockerfile.dev', 'b.kts', 'Makefile', '.env.local', 'c.jsx', 'README'].map(detectCodeFiletypeFromPath), [
+  'dockerfile',
+  'kotlin',
+  'make',
+  'bash',
+  'javascriptreact',
+  undefined,
+])
 
 registerExtraTreeSitterParsers()
 const client = getTreeSitterClient()
@@ -186,17 +200,19 @@ await client.initialize()
 const groups = async (language: string, text: string) => {
   const { highlights, warning, error } = await client.highlightOnce(text, language)
   if (warning || error) throw new Error(warning ?? error)
-  return (highlights ?? []).map(([, , group]) => group).filter(group => !group.startsWith('_'))
+  return (highlights ?? []).map(([, , group]) => group).filter((group) => !group.startsWith('_'))
 }
 const failed: string[] = []
 for (const language of languages) {
   try {
     const found = await groups(language, SAMPLES[language] ?? '')
     if (new Set(found).size < 2) failed.push(`${language}: ${found.length} coloured, as ${[...new Set(found)].join()}`)
-  } catch (error) { failed.push(`${language}: ${error instanceof Error ? error.message : error}`) }
+  } catch (error) {
+    failed.push(`${language}: ${error instanceof Error ? error.message : error}`)
+  }
 }
 for (const [language, text, expected] of EMBEDDED) {
-  if (!(await groups(language, text)).some(group => expected.test(group))) failed.push(`${language}: the code inside it has no colour`)
+  if (!(await groups(language, text)).some((group) => expected.test(group))) failed.push(`${language}: the code inside it has no colour`)
 }
 assert.deepEqual(failed, [])
 await client.destroy()

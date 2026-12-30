@@ -7,14 +7,13 @@ export const USAGE_LINE = '/matt <what you are doing> picks a skill · /matt /<s
 export const mattPrompt = (name: string) => `/matt /${name} `
 export const SETUP_PROMPT = mattPrompt(MATT_SETUP_SKILL)
 
-export const setupSummary = (setup: MattSkillsState['setup']) => setup.configured
-  ? 'This repository is set up.'
-  : 'Not set up: the engineering skills need an issue tracker.'
+export const setupSummary = (setup: MattSkillsState['setup']) =>
+  setup.configured ? 'This repository is set up.' : 'Not set up: the engineering skills need an issue tracker.'
 
 /** Upstream's split: the first group only a person starts. */
 export function skillGroups(skills: readonly MattSkill[]): { title: string; skills: MattSkill[] }[] {
   return [
-    { title: 'You start these', skills: skills.filter(skill => skill.userInvoked) },
-    { title: 'The agent also reaches for these', skills: skills.filter(skill => !skill.userInvoked) },
+    { title: 'You start these', skills: skills.filter((skill) => skill.userInvoked) },
+    { title: 'The agent also reaches for these', skills: skills.filter((skill) => !skill.userInvoked) },
   ]
 }

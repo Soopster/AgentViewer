@@ -9,28 +9,50 @@ const COLS = 30
 type Cell = string
 function emulate(stream: string): Cell[] {
   const cells: Cell[] = Array(ROWS * COLS).fill(' |||')
-  let row = 1, col = 1
-  let fg = '', bg = '', attrs = new Set<string>()
+  let row = 1,
+    col = 1
+  let fg = '',
+    bg = '',
+    attrs = new Set<string>()
   const state = () => `${fg}|${bg}|${[...attrs].sort().join(',')}`
   for (let i = 0; i < stream.length;) {
     if (stream[i] === '\x1b' && stream[i + 1] === '[') {
       let end = i + 2
       while (!/[@-~]/.test(stream[end]!)) end++
-      const body = stream.slice(i + 2, end), final = stream[end]
+      const body = stream.slice(i + 2, end),
+        final = stream[end]
       i = end + 1
-      if (final === 'H') { const [r, c] = body.split(';').map(Number); row = r!; col = c! }
-      else if (final === 'm') {
+      if (final === 'H') {
+        const [r, c] = body.split(';').map(Number)
+        row = r!
+        col = c!
+      } else if (final === 'm') {
         const p = body === '' ? ['0'] : body.split(';')
         for (let k = 0; k < p.length; k++) {
           const n = p[k]!.includes(':') ? NaN : Number(p[k])
-          if (Number.isNaN(n)) { attrs.add(p[k]!); continue }
-          if (n === 0) { fg = ''; bg = ''; attrs = new Set() }
-          else if (n === 38 || n === 48) { const len = p[k + 1] === '2' ? 5 : 3; const v = p.slice(k, k + len).join(';'); if (n === 38) fg = v; else bg = v; k += len - 1 }
-          else if (n === 39) fg = ''
+          if (Number.isNaN(n)) {
+            attrs.add(p[k]!)
+            continue
+          }
+          if (n === 0) {
+            fg = ''
+            bg = ''
+            attrs = new Set()
+          } else if (n === 38 || n === 48) {
+            const len = p[k + 1] === '2' ? 5 : 3
+            const v = p.slice(k, k + len).join(';')
+            if (n === 38) fg = v
+            else bg = v
+            k += len - 1
+          } else if (n === 39) fg = ''
           else if (n === 49) bg = ''
-          else if (n === 22) { attrs.delete('1'); attrs.delete('2') }
-          else if (n === 24) { attrs.delete('4'); attrs.delete('4:3') }
-          else if (n === 23) attrs.delete('3')
+          else if (n === 22) {
+            attrs.delete('1')
+            attrs.delete('2')
+          } else if (n === 24) {
+            attrs.delete('4')
+            attrs.delete('4:3')
+          } else if (n === 23) attrs.delete('3')
           else if (n === 27) attrs.delete('7')
           else if ((n >= 30 && n <= 37) || (n >= 90 && n <= 97)) fg = String(n)
           else if ((n >= 40 && n <= 47) || (n >= 100 && n <= 107)) bg = String(n)
@@ -47,8 +69,11 @@ function emulate(stream: string): Cell[] {
 }
 
 let seed = 12345
-const rand = (n: number) => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed % n }
-const pick = <T,>(items: T[]) => items[rand(items.length)]!
+const rand = (n: number) => {
+  seed = (seed * 1664525 + 1013904223) >>> 0
+  return seed % n
+}
+const pick = <T>(items: T[]) => items[rand(items.length)]!
 const COLORS = ['38;2;10;20;30', '38;2;200;100;0', '31', '92', '48;2;5;5;5', '48;2;9;9;9', '44', '38;5;123']
 const ATTRS = ['1', '4', '3', '7', '22', '24', '1;4', '4:3', '39', '49']
 
@@ -66,15 +91,24 @@ function randomFrame(): string {
   return out + '\x1b[0m\x1b[?2026l'
 }
 
-let bytesIn = 0, bytesOut = 0
+let bytesIn = 0,
+  bytesOut = 0
 for (let trial = 0; trial < 400; trial++) {
   const source = Array.from({ length: 1 + rand(4) }, randomFrame).join('')
   const compactor = createAnsiCompactor()
   let compacted = ''
-  for (let i = 0; i < source.length;) { const n = 1 + rand(9); compacted += compactor.write(source.slice(i, i + n)); i += n }
-  const a = emulate(source), b = emulate(compacted)
+  for (let i = 0; i < source.length;) {
+    const n = 1 + rand(9)
+    compacted += compactor.write(source.slice(i, i + n))
+    i += n
+  }
+  const a = emulate(source),
+    b = emulate(compacted)
   for (let k = 0; k < a.length; k++) {
-    if (a[k] !== b[k]) throw new Error(`trial ${trial}: cell ${k} differs: ${JSON.stringify(a[k])} vs ${JSON.stringify(b[k])}\nsource: ${JSON.stringify(source)}\ncompacted: ${JSON.stringify(compacted)}`)
+    if (a[k] !== b[k])
+      throw new Error(
+        `trial ${trial}: cell ${k} differs: ${JSON.stringify(a[k])} vs ${JSON.stringify(b[k])}\nsource: ${JSON.stringify(source)}\ncompacted: ${JSON.stringify(compacted)}`,
+      )
   }
   bytesIn += source.length
   bytesOut += compacted.length

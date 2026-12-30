@@ -2,9 +2,13 @@ import assert from 'node:assert/strict'
 import { OpenCode2History, OPENCODE_HISTORY_FULL_REFRESH_MS, readOpenCodeHistorySignature } from '../lib/opencode2History'
 import type { V2Message } from '../lib/opencode2Mapping'
 
-const fixture = (count: number): V2Message[] => Array.from({ length: count }, (_, index) => ({
-  id: `message-${index}`, type: 'user', text: `Message ${index}`, time: { created: index + 1 },
-}))
+const fixture = (count: number): V2Message[] =>
+  Array.from({ length: count }, (_, index) => ({
+    id: `message-${index}`,
+    type: 'user',
+    text: `Message ${index}`,
+    time: { created: index + 1 },
+  }))
 let server = fixture(2405)
 let now = 100
 let requests = 0
@@ -22,7 +26,8 @@ const cold = await cache.read('session')
 assert.deepEqual(cold, server)
 assert.equal(requests, 13)
 const coldBytes = bytes
-requests = 0; bytes = 0
+requests = 0
+bytes = 0
 const idle = await cache.read('session')
 assert.equal(idle, cold, 'idle verification must preserve snapshot identity')
 assert.equal(requests, 1)
@@ -82,11 +87,16 @@ aborted.abort()
 await assert.rejects(coalesced.read('cancelled', { signal: aborted.signal }), { name: 'AbortError' })
 
 let release!: () => void
-const gate = new Promise<void>(resolve => { release = resolve })
+const gate = new Promise<void>((resolve) => {
+  release = resolve
+})
 let pause = true
 const racing = new OpenCode2History(async (session, cursor) => {
   const page = await loadPage(session, cursor)
-  if (pause) { pause = false; await gate }
+  if (pause) {
+    pause = false
+    await gate
+  }
   return page
 })
 const stale = racing.read('racing')
@@ -98,11 +108,16 @@ await racing.read('racing')
 assert.equal(requests, 5, 'an invalidated in-flight read must not repopulate the cache')
 
 let resume!: () => void
-const waiting = new Promise<void>(resolve => { resume = resolve })
+const waiting = new Promise<void>((resolve) => {
+  resume = resolve
+})
 let hold = true
 const eventRace = new OpenCode2History(async (session, cursor) => {
   const page = await loadPage(session, cursor)
-  if (hold) { hold = false; await waiting }
+  if (hold) {
+    hold = false
+    await waiting
+  }
   return page
 })
 const beforeRevert = eventRace.read('event-race')
@@ -133,4 +148,6 @@ assert.equal(requests, 2, 'oversized snapshots remain readable without being ret
 
 const broken = new OpenCode2History(async () => ({ data: fixture(200), cursor: { next: 'same' } }))
 await assert.rejects(broken.read('broken'), /repeated.*cursor/)
-console.log(`OpenCode history cache smoke passed: idle requests 13 → 1, response bytes ${coldBytes} → ${warmBytes}; tail growth, bursts, edits, reverts, missed events, reconnects, races, cancellation, and cache bounds`)
+console.log(
+  `OpenCode history cache smoke passed: idle requests 13 → 1, response bytes ${coldBytes} → ${warmBytes}; tail growth, bursts, edits, reverts, missed events, reconnects, races, cancellation, and cache bounds`,
+)

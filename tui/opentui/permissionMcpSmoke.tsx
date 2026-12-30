@@ -16,7 +16,7 @@ import path from 'path'
 process.chdir(mkdtempSync(path.join(tmpdir(), 'brumby-permission-mcp-smoke-')))
 
 const bunTestSpecifier = 'bun:test'
-const { mock } = await import(bunTestSpecifier) as {
+const { mock } = (await import(bunTestSpecifier)) as {
   mock: { module(specifier: string, factory: () => unknown): void }
 }
 
@@ -31,20 +31,24 @@ const SESSION = {
 }
 
 const TITLE = 'Claude wants to create an issue'
-const RUNNING = [{
-  sessionId: SESSION_ID,
-  provider: 'claude' as const,
-  pendingPrompts: [{
-    requestId: 'permission-mcp-request',
+const RUNNING = [
+  {
     sessionId: SESSION_ID,
-    toolName: 'mcp__github__create_issue',
-    title: TITLE,
-    input: { title: 'Broken build' },
-    decisionReason: 'The tool is not in any allow rule',
-    mcpServer: { name: 'github', source: 'project' },
-  }],
-  pendingPermissions: [],
-}]
+    provider: 'claude' as const,
+    pendingPrompts: [
+      {
+        requestId: 'permission-mcp-request',
+        sessionId: SESSION_ID,
+        toolName: 'mcp__github__create_issue',
+        title: TITLE,
+        input: { title: 'Broken build' },
+        decisionReason: 'The tool is not in any allow rule',
+        mcpServer: { name: 'github', source: 'project' },
+      },
+    ],
+    pendingPermissions: [],
+  },
+]
 
 const EMPTY_DETAIL = { info: null, rawMessages: [], threadedMessages: [], contextUsage: null }
 
@@ -101,7 +105,9 @@ try {
   writeFileSync('/tmp/engineering-permission-120.json', JSON.stringify(setup.captureSpans(), null, 2))
   console.log('OpenTUI permission MCP provenance smoke passed (label, options row, reason row)')
 } finally {
-  act(() => { setup.renderer.destroy() })
+  act(() => {
+    setup.renderer.destroy()
+  })
 }
 
 process.exit(0)

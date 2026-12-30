@@ -8,7 +8,10 @@ let pending: BeadSeed | null = null
 const listeners = new Set<(seed: BeadSeed) => void>()
 
 export function seedBead(seed: BeadSeed): void {
-  if (listeners.size) { pending = null; for (const listener of listeners) listener(seed) } else pending = seed
+  if (listeners.size) {
+    pending = null
+    for (const listener of listeners) listener(seed)
+  } else pending = seed
 }
 export function takeBeadSeed(): BeadSeed | null {
   const value = pending
@@ -17,5 +20,7 @@ export function takeBeadSeed(): BeadSeed | null {
 }
 export function subscribeBeadSeed(listener: (seed: BeadSeed) => void): () => void {
   listeners.add(listener)
-  return () => { listeners.delete(listener) }
+  return () => {
+    listeners.delete(listener)
+  }
 }

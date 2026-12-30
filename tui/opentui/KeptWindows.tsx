@@ -32,7 +32,14 @@ export type KeptWindow = {
 }
 type HiddenWindow = KeptWindow & { bytes: number }
 
-export function KeptWindows({ windows, scope, bytesOf, returnable, limit = KEEP_WINDOWS, keepMs = KEEP_WINDOW_MS }: {
+export function KeptWindows({
+  windows,
+  scope,
+  bytesOf,
+  returnable,
+  limit = KEEP_WINDOWS,
+  keepMs = KEEP_WINDOW_MS,
+}: {
   windows: KeptWindow[]
   scope: string
   /** What the transcript of a window that is leaving holds. */
@@ -64,18 +71,22 @@ export function KeptWindows({ windows, scope, bytesOf, returnable, limit = KEEP_
     for (const window of hidden) if (!holds.current.has(window.key)) holds.current.set(window.key, window.hold())
   })
   useEffect(() => {
-    for (const [key, release] of holds.current) if (!last.current.hidden.some((window) => window.key === key)) {
-      holds.current.delete(key)
-      release()
-    }
+    for (const [key, release] of holds.current)
+      if (!last.current.hidden.some((window) => window.key === key)) {
+        holds.current.delete(key)
+        release()
+      }
   })
-  useEffect(() => () => {
-    for (const release of holds.current.values()) release()
-    holds.current.clear()
-    // Its workspace was left: that keeps what is on screen, not these as well.
-    last.current = { ...last.current, hidden: [] }
-    setExpired((count) => count + 1)
-  }, [setExpired])
+  useEffect(
+    () => () => {
+      for (const release of holds.current.values()) release()
+      holds.current.clear()
+      // Its workspace was left: that keeps what is on screen, not these as well.
+      last.current = { ...last.current, hidden: [] }
+      setExpired((count) => count + 1)
+    },
+    [setExpired],
+  )
   useEffect(() => {
     if (!signature) return
     const timer = setTimeout(() => {
@@ -87,9 +98,11 @@ export function KeptWindows({ windows, scope, bytesOf, returnable, limit = KEEP_
   void expired
   // In an order that does not change as they come and go, so none is moved.
   return [...windows.map((window) => ({ ...window, shown: true })), ...hidden.map((window) => ({ ...window, shown: false }))]
-    .sort((a, b) => a.key < b.key ? -1 : 1)
+    .sort((a, b) => (a.key < b.key ? -1 : 1))
     .map(({ key, element, shown }) => (
-      <Activity key={key} mode={shown ? 'visible' : 'hidden'}>{element}</Activity>
+      <Activity key={key} mode={shown ? 'visible' : 'hidden'}>
+        {element}
+      </Activity>
     ))
 }
 
@@ -109,7 +122,9 @@ export class WindowSlot extends BoxRenderable {
     this.show()
   }
 
-  override get visible(): boolean { return super.visible }
+  override get visible(): boolean {
+    return super.visible
+  }
   override set visible(value: boolean) {
     this.active = value
     this.show()
@@ -120,7 +135,11 @@ export class WindowSlot extends BoxRenderable {
     if (value === super.visible) return
     if (!value) {
       const focused = this.ctx.currentFocusedRenderable
-      for (let at: Renderable | null = focused; at; at = at.parent) if (at === this) { focused!.blur(); break }
+      for (let at: Renderable | null = focused; at; at = at.parent)
+        if (at === this) {
+          focused!.blur()
+          break
+        }
     }
     super.visible = value
   }
@@ -131,6 +150,8 @@ export class WindowSlot extends BoxRenderable {
 }
 
 declare module '@opentui/react' {
-  interface OpenTUIComponents { 'window-slot': typeof WindowSlot }
+  interface OpenTUIComponents {
+    'window-slot': typeof WindowSlot
+  }
 }
 extend({ 'window-slot': WindowSlot })

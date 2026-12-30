@@ -12,11 +12,31 @@ process.env.BRUMBY_COORD_HOME = path.join(cwd, 'workers')
 execFileSync('git', ['init', '-q'])
 execFileSync('git', ['-c', 'user.name=Smoke', '-c', 'user.email=smoke@example.test', 'commit', '--allow-empty', '-qm', 'fixture'])
 const coord = await import('../lib/agentCoordination')
-const lead = (await coord.createExternalProtocolRun({ prompt: 'Inspect existing execution', provider: 'codex', baseCwd: cwd, participantName: 'lead' })).participant
+const lead = (await coord.createExternalProtocolRun({ prompt: 'Inspect existing execution', provider: 'codex', baseCwd: cwd, participantName: 'lead' }))
+  .participant
 const worker = (await coord.joinExternalProtocolRun({ runId: lead.runId, provider: 'codex', cwd, participantName: 'worker' })).participant
 const identityFile = path.join(cwd, 'opaque-identity.json')
-const attempt = { id: 'external-attempt', runId: lead.runId, agentId: worker.agentId, provider: 'codex', sessionId: 'native-thread', providerInstanceId: null, state: 'submitted', pid: null, token: 'never-expose-fixture-token', config: { secret: 'never-expose-config' } }
-await writeWorkerRecord(identityFile, { runId: lead.runId, agentId: worker.agentId, status: 'failed', pid: 0, providerAttempt: attempt, providerAttempts: [attempt], token: 'never-expose-record-token' })
+const attempt = {
+  id: 'external-attempt',
+  runId: lead.runId,
+  agentId: worker.agentId,
+  provider: 'codex',
+  sessionId: 'native-thread',
+  providerInstanceId: null,
+  state: 'submitted',
+  pid: null,
+  token: 'never-expose-fixture-token',
+  config: { secret: 'never-expose-config' },
+}
+await writeWorkerRecord(identityFile, {
+  runId: lead.runId,
+  agentId: worker.agentId,
+  status: 'failed',
+  pid: 0,
+  providerAttempt: attempt,
+  providerAttempts: [attempt],
+  token: 'never-expose-record-token',
+})
 const recordFile = workerRecordPath(identityFile)
 const record = JSON.parse(await readFile(recordFile, 'utf8'))
 record.updatedAt = '2000-01-01T00:00:00.000Z'
@@ -33,4 +53,6 @@ assert.equal(JSON.stringify(inspection).includes('never-expose'), false, 'public
 assert.equal(JSON.stringify(inspection).includes(identityFile), false, 'identity file contents and private paths are absent')
 assert.equal(JSON.parse(await readFile(recordFile, 'utf8')).updatedAt, record.updatedAt, 'recovery inspection does not prune or rewrite old worker records')
 await assert.rejects(coord.inspectExternalProtocolRecovery(worker), /Only the Coordinator lead/)
-console.log('External attempt inspection passed: authenticated run/agent matching, bounded allowlisted worker/native-session evidence, unknown account retained, credential exclusion and read-only retention.')
+console.log(
+  'External attempt inspection passed: authenticated run/agent matching, bounded allowlisted worker/native-session evidence, unknown account retained, credential exclusion and read-only retention.',
+)

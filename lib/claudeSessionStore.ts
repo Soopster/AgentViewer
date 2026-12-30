@@ -1,8 +1,4 @@
-import type {
-  SessionKey,
-  SessionStore,
-  SessionStoreEntry,
-} from '@anthropic-ai/claude-agent-sdk'
+import type { SessionKey, SessionStore, SessionStoreEntry } from '@anthropic-ai/claude-agent-sdk'
 import { mkdir } from 'node:fs/promises'
 import { dirname, isAbsolute, resolve } from 'node:path'
 
@@ -50,7 +46,7 @@ export class ClaudeSqliteSessionStore implements SessionStore {
         await mkdir(dirname(this.path), { recursive: true })
         // Keep node:sqlite behind the same bundler-safe indirection as the
         // persistent search index. A static import is rewritten by Next.
-        const sqlite = await (0, eval)('import("node:sqlite")') as {
+        const sqlite = (await (0, eval)('import("node:sqlite")')) as {
           DatabaseSync: DatabaseConstructor
         }
         const db = new sqlite.DatabaseSync(this.path)
@@ -109,14 +105,7 @@ export class ClaudeSqliteSessionStore implements SessionStore {
     db.exec('BEGIN IMMEDIATE')
     try {
       for (const entry of encoded) {
-        const result = insert.run(
-          key.projectKey,
-          key.sessionId,
-          normalizeSubpath(key.subpath),
-          entry.uuid,
-          entry.payload,
-          now,
-        )
+        const result = insert.run(key.projectKey, key.sessionId, normalizeSubpath(key.subpath), entry.uuid, entry.payload, now)
         inserted += Number(result.changes)
       }
       if (inserted > 0) touch.run(key.projectKey, key.sessionId, now)
@@ -130,11 +119,15 @@ export class ClaudeSqliteSessionStore implements SessionStore {
   async load(key: SessionKey): Promise<SessionStoreEntry[] | null> {
     assertKey(key)
     const db = await this.database()
-    const rows = db.prepare(`
+    const rows = db
+      .prepare(
+        `
       SELECT payload FROM claude_session_entries
       WHERE project_key = ? AND session_id = ? AND subpath = ?
       ORDER BY sequence ASC
-    `).all(key.projectKey, key.sessionId, normalizeSubpath(key.subpath)) as Array<{ payload: string }>
+    `,
+      )
+      .all(key.projectKey, key.sessionId, normalizeSubpath(key.subpath)) as Array<{ payload: string }>
     if (rows.length === 0) return null
     return rows.map(({ payload }) => JSON.parse(payload) as SessionStoreEntry)
   }
@@ -142,22 +135,30 @@ export class ClaudeSqliteSessionStore implements SessionStore {
   async listSessions(projectKey: string): Promise<Array<{ sessionId: string; mtime: number }>> {
     if (!projectKey) throw new Error('Claude session-store projectKey is required')
     const db = await this.database()
-    return db.prepare(`
+    return db
+      .prepare(
+        `
       SELECT session_id AS sessionId, mtime
       FROM claude_sessions
       WHERE project_key = ?
       ORDER BY mtime DESC, session_id ASC
-    `).all(projectKey) as Array<{ sessionId: string; mtime: number }>
+    `,
+      )
+      .all(projectKey) as Array<{ sessionId: string; mtime: number }>
   }
 
   async listSubkeys(key: { projectKey: string; sessionId: string }): Promise<string[]> {
     assertKey(key)
     const db = await this.database()
-    const rows = db.prepare(`
+    const rows = db
+      .prepare(
+        `
       SELECT DISTINCT subpath FROM claude_session_entries
       WHERE project_key = ? AND session_id = ? AND subpath <> ''
       ORDER BY subpath ASC
-    `).all(key.projectKey, key.sessionId) as Array<{ subpath: string }>
+    `,
+      )
+      .all(key.projectKey, key.sessionId) as Array<{ subpath: string }>
     return rows.map(({ subpath }) => subpath)
   }
 
@@ -167,19 +168,25 @@ export class ClaudeSqliteSessionStore implements SessionStore {
     db.exec('BEGIN IMMEDIATE')
     try {
       if (key.subpath) {
-        db.prepare(`
+        db.prepare(
+          `
           DELETE FROM claude_session_entries
           WHERE project_key = ? AND session_id = ? AND subpath = ?
-        `).run(key.projectKey, key.sessionId, key.subpath)
+        `,
+        ).run(key.projectKey, key.sessionId, key.subpath)
       } else {
-        db.prepare(`
+        db.prepare(
+          `
           DELETE FROM claude_session_entries
           WHERE project_key = ? AND session_id = ?
-        `).run(key.projectKey, key.sessionId)
-        db.prepare(`
+        `,
+        ).run(key.projectKey, key.sessionId)
+        db.prepare(
+          `
           DELETE FROM claude_sessions
           WHERE project_key = ? AND session_id = ?
-        `).run(key.projectKey, key.sessionId)
+        `,
+        ).run(key.projectKey, key.sessionId)
       }
       db.exec('COMMIT')
     } catch (error) {
@@ -220,7 +227,5 @@ export function claudeSessionPersistenceQueryOptions(): {
   enableFileCheckpointing: boolean
 } {
   const sessionStore = configuredClaudeSessionStore()
-  return sessionStore
-    ? { sessionStore, sessionStoreFlush: 'batched', enableFileCheckpointing: false }
-    : { enableFileCheckpointing: true }
+  return sessionStore ? { sessionStore, sessionStoreFlush: 'batched', enableFileCheckpointing: false } : { enableFileCheckpointing: true }
 }

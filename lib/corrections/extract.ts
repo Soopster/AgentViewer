@@ -22,28 +22,45 @@ const SYSTEM = [
 ].join('\n')
 
 export function extractPrompt(candidates: readonly CorrectionCandidate[]): string {
-  return candidates.map(candidate => [
-    `### id: ${candidate.id}`,
-    `Agent's reply before (end of it): ${candidate.prior.slice(-1200) || '(none recorded)'}`,
-    candidate.interrupted ? 'The person interrupted the agent before writing:' : 'The person then wrote:',
-    correctionText(candidate.prompt),
-  ].join('\n')).join('\n\n')
+  return candidates
+    .map((candidate) =>
+      [
+        `### id: ${candidate.id}`,
+        `Agent's reply before (end of it): ${candidate.prior.slice(-1200) || '(none recorded)'}`,
+        candidate.interrupted ? 'The person interrupted the agent before writing:' : 'The person then wrote:',
+        correctionText(candidate.prompt),
+      ].join('\n'),
+    )
+    .join('\n\n')
 }
 
-const strings = (value: unknown, max: number, each = 80): string[] => Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string' && item.trim().length > 0).map(item => item.trim().slice(0, each)).slice(0, max) : []
+const strings = (value: unknown, max: number, each = 80): string[] =>
+  Array.isArray(value)
+    ? value
+        .filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
+        .map((item) => item.trim().slice(0, each))
+        .slice(0, max)
+    : []
 
 /** The model's answer for each candidate it was asked about. Anything malformed, or about another id, is dropped. */
 export function parseExtraction(text: string, candidates: readonly CorrectionCandidate[]): ExtractedCorrection[] {
   const parsed = parseJsonObject(text) as { results?: unknown } | null
   if (!parsed || !Array.isArray(parsed.results)) return []
-  const ids = new Set(candidates.map(candidate => candidate.id)), seen = new Set<string>()
+  const ids = new Set(candidates.map((candidate) => candidate.id)),
+    seen = new Set<string>()
   const out: ExtractedCorrection[] = []
   for (const raw of parsed.results as Record<string, unknown>[]) {
     if (!raw || typeof raw !== 'object' || typeof raw.id !== 'string' || !ids.has(raw.id) || seen.has(raw.id)) continue
     seen.add(raw.id)
     const rule = typeof raw.rule === 'string' ? raw.rule.replace(/\s+/g, ' ').trim().slice(0, RULE_MAX_CHARS) : ''
     const isCorrection = raw.isCorrection === true && rule.length >= 8
-    out.push({ candidateId: raw.id, isCorrection, rule, scope: raw.scope === 'global' ? 'global' : 'repo', appliesWhen: { keywords: strings(raw.keywords, 8, 40), paths: strings(raw.paths, 6, 200), tools: strings(raw.tools, 6, 60) } })
+    out.push({
+      candidateId: raw.id,
+      isCorrection,
+      rule,
+      scope: raw.scope === 'global' ? 'global' : 'repo',
+      appliesWhen: { keywords: strings(raw.keywords, 8, 40), paths: strings(raw.paths, 6, 200), tools: strings(raw.tools, 6, 60) },
+    })
   }
   return out
 }

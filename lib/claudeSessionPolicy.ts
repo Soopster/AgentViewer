@@ -31,9 +31,7 @@ type PermissionRulesQuery = {
 }
 
 function asRecord(value: unknown): Record<string, unknown> | null {
-  return value && typeof value === 'object' && !Array.isArray(value)
-    ? value as Record<string, unknown>
-    : null
+  return value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : null
 }
 
 function asArray(value: unknown): unknown[] {
@@ -63,9 +61,7 @@ const INVISIBLE_PATTERN = /[\u0000-\u0008\u000B-\u001F\u007F-\u009F\u00AD\u200B-
  * the point of this surface is to show the rule that is actually stored.
  */
 export function revealRuleText(value: string): string {
-  return value.replace(INVISIBLE_PATTERN, (ch) => (
-    `\\u${ch.codePointAt(0)!.toString(16).padStart(4, '0')}`
-  ))
+  return value.replace(INVISIBLE_PATTERN, (ch) => `\\u${ch.codePointAt(0)!.toString(16).padStart(4, '0')}`)
 }
 
 function formatRule(entry: SDKPermissionRuleEntry): string {
@@ -73,11 +69,7 @@ function formatRule(entry: SDKPermissionRuleEntry): string {
   // rule, then where it came from and whether it can be changed. `notInEffect`
   // is the one flag that changes the meaning of the row rather than annotating
   // it — a rule listed but ignored reads as active without it.
-  const parts = [
-    `${entry.behavior} · ${revealRuleText(entry.rule)}`,
-    entry.source,
-    entry.editability,
-  ]
+  const parts = [`${entry.behavior} · ${revealRuleText(entry.rule)}`, entry.source, entry.editability]
   if (entry.notInEffect) parts.push('NOT IN EFFECT (managed policy only)')
   return parts.join(' · ')
 }
@@ -210,10 +202,7 @@ export async function claudeHooksListingItems(query: unknown): Promise<string[]>
  * configuration. The name of a configured server is untrusted text, so it is
  * revealed rather than printed raw.
  */
-export function formatClaudeMcpServerStatus(
-  server: { name: string; status: string; source?: string },
-  dynamic: boolean,
-): string {
+export function formatClaudeMcpServerStatus(server: { name: string; status: string; source?: string }, dynamic: boolean): string {
   const origin = server.source === 'sdk' ? 'built-in' : server.source
   // A server added through `mcp_set_servers` reports source `dynamic` itself,
   // so the local flag and the SDK's answer can both say it.
@@ -236,11 +225,19 @@ export function formatClaudeMcpServerStatus(
 type ContextCategoryRow = { name: string; tokens: number; kind?: string }
 
 const CONTEXT_CATEGORY_NAMES: Record<string, string> = {
-  system_prompt: 'System prompt', system_tools: 'System tools', mcp_tools: 'MCP tools',
-  mcp_instructions: 'MCP instructions', mcp_tools_deferred: 'Deferred MCP tools',
-  system_tools_deferred: 'Deferred system tools', custom_agents: 'Custom agents',
-  memory_files: 'Memory files', skills: 'Skills', messages: 'Messages',
-  autocompact_buffer: 'Autocompact buffer', compact_buffer: 'Compaction buffer', free_space: 'Free space',
+  system_prompt: 'System prompt',
+  system_tools: 'System tools',
+  mcp_tools: 'MCP tools',
+  mcp_instructions: 'MCP instructions',
+  mcp_tools_deferred: 'Deferred MCP tools',
+  system_tools_deferred: 'Deferred system tools',
+  custom_agents: 'Custom agents',
+  memory_files: 'Memory files',
+  skills: 'Skills',
+  messages: 'Messages',
+  autocompact_buffer: 'Autocompact buffer',
+  compact_buffer: 'Compaction buffer',
+  free_space: 'Free space',
 }
 
 export type ClaudeContextBreakdown = {
@@ -278,16 +275,15 @@ export function claudeContextBreakdown(usage: unknown, maxTokens?: number): Clau
   })
   if (rows.length === 0) return { items: [], usedTokens: 0 }
 
-  const window = typeof record.maxTokens === 'number' && record.maxTokens > 0
-    ? record.maxTokens
-    : maxTokens && maxTokens > 0 ? maxTokens : 0
-  const usedTokens = rows.reduce((sum, row) => row.kind === 'used' ? sum + row.tokens : sum, 0)
+  const window = typeof record.maxTokens === 'number' && record.maxTokens > 0 ? record.maxTokens : maxTokens && maxTokens > 0 ? maxTokens : 0
+  const usedTokens = rows.reduce((sum, row) => (row.kind === 'used' ? sum + row.tokens : sum), 0)
 
-  const share = (tokens: number) => window > 0 ? ` · ${((tokens / window) * 100).toFixed(1)}%` : ''
-  const group = (kind: string | undefined) => rows
-    .filter((row) => row.kind === kind)
-    .sort((a, b) => b.tokens - a.tokens)
-    .map((row) => `  ${row.name} · ${formatTokens(row.tokens)}${share(row.tokens)}`)
+  const share = (tokens: number) => (window > 0 ? ` · ${((tokens / window) * 100).toFixed(1)}%` : '')
+  const group = (kind: string | undefined) =>
+    rows
+      .filter((row) => row.kind === kind)
+      .sort((a, b) => b.tokens - a.tokens)
+      .map((row) => `  ${row.name} · ${formatTokens(row.tokens)}${share(row.tokens)}`)
 
   const items: string[] = []
   const push = (heading: string, lines: string[]) => {
@@ -306,13 +302,14 @@ export function claudeContextBreakdown(usage: unknown, maxTokens?: number): Clau
 
   const instructions = asArray(record.mcpInstructions).flatMap((raw) => {
     const entry = asRecord(raw)
-    return entry && typeof entry.serverName === 'string' && typeof entry.tokens === 'number'
-      && Number.isFinite(entry.tokens) && entry.tokens >= 0
-      ? [{ name: revealRuleText(entry.serverName), tokens: entry.tokens }] : []
+    return entry && typeof entry.serverName === 'string' && typeof entry.tokens === 'number' && Number.isFinite(entry.tokens) && entry.tokens >= 0
+      ? [{ name: revealRuleText(entry.serverName), tokens: entry.tokens }]
+      : []
   })
-  push('MCP instructions by server (estimated shares; already counted above)', instructions
-    .sort((a, b) => b.tokens - a.tokens)
-    .map((entry) => `  ${entry.name} · ${formatTokens(entry.tokens)}`))
+  push(
+    'MCP instructions by server (estimated shares; already counted above)',
+    instructions.sort((a, b) => b.tokens - a.tokens).map((entry) => `  ${entry.name} · ${formatTokens(entry.tokens)}`),
+  )
 
   if (window > 0) items.unshift(`window · ${formatTokens(window)}`)
   return { items, usedTokens }
@@ -322,7 +319,7 @@ export function claudeContextBreakdown(usage: unknown, maxTokens?: number): Clau
 export function claudeCacheUsageItems(modelUsage: unknown): string[] {
   const models = asRecord(modelUsage)
   if (!models) return []
-  const count = (value: unknown): number | null => typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : null
+  const count = (value: unknown): number | null => (typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : null)
   return Object.entries(models).flatMap(([model, value]) => {
     const usage = asRecord(value)
     if (!usage) return []

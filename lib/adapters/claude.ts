@@ -38,7 +38,13 @@ import { deleteClaudeHookEvents, listClaudeHookEvents } from '../claudeHookEvent
 import { claudeProcessTransportStatus } from '../claudeProcessSpawner'
 import { readClaudeSupportedModels } from '../claudeModels'
 import { withoutClaudeResumeTouch } from '../claudeResumeTouch'
-import { claudeCacheUsageItems, claudeContextBreakdown, claudeHooksListingItems, claudePermissionRuleItems, formatClaudeMcpServerStatus } from '../claudeSessionPolicy'
+import {
+  claudeCacheUsageItems,
+  claudeContextBreakdown,
+  claudeHooksListingItems,
+  claudePermissionRuleItems,
+  formatClaudeMcpServerStatus,
+} from '../claudeSessionPolicy'
 import { claudeListCacheKey, forgetClaudeListPages, readClaudeListPage } from '../claudeSessionListCache'
 import { peekClaudeSessionIfLoaded } from '../claudePoolHandle'
 import { getClaudeCommandsOverride } from '../claudeCommandsStore'
@@ -63,9 +69,7 @@ import type { SessionMessage, SessionModelInfo, SubagentSummary } from '../types
 import type { SessionAdapter } from './types'
 
 type ClaudeUsageCapableQuery = {
-  usage_EXPERIMENTAL_MAY_CHANGE_DO_NOT_RELY_ON_THIS_API_YET?: (
-    opts?: { skipBehaviors?: boolean },
-  ) => Promise<SDKControlGetUsageResponse>
+  usage_EXPERIMENTAL_MAY_CHANGE_DO_NOT_RELY_ON_THIS_API_YET?: (opts?: { skipBehaviors?: boolean }) => Promise<SDKControlGetUsageResponse>
 }
 
 async function claudeUsageDiagnosticItems(q: unknown): Promise<{ plan: string[]; cache: string[] }> {
@@ -119,32 +123,33 @@ async function claudeUsageDiagnosticItems(q: unknown): Promise<{ plan: string[];
   return { plan: items.length > 0 ? items : ['No plan limit windows reported'], cache }
 }
 
-
 function claudeLatencyDiagnosticItems(rawMessages: unknown[]): string[] {
   const results = rawMessages
     .filter((value): value is Record<string, unknown> => Boolean(value && typeof value === 'object'))
     .filter((value) => value.type === 'result' && value.subtype === 'success')
     .slice(-20)
   if (results.length === 0) return ['No Claude result timing samples']
-  const samples = (key: string) => results
-    .map((result) => result[key])
-    .filter((value): value is number => typeof value === 'number' && Number.isFinite(value))
+  const samples = (key: string) => results.map((result) => result[key]).filter((value): value is number => typeof value === 'number' && Number.isFinite(value))
   const median = (values: number[]) => {
     if (values.length === 0) return null
     const sorted = [...values].sort((a, b) => a - b)
     return sorted[Math.floor(sorted.length / 2)]
   }
-  const formatMs = (value: number | null) => value == null ? null : `${Math.round(value)}ms`
+  const formatMs = (value: number | null) => (value == null ? null : `${Math.round(value)}ms`)
   const items = [`${results.length} recent result sample${results.length === 1 ? '' : 's'}`]
   const timing: Array<[string, number]> = []
-  for (const [label, key] of [['TTFT', 'ttft_ms'], ['API', 'duration_api_ms'], ['Request', 'time_to_request_ms']] as const) {
+  for (const [label, key] of [
+    ['TTFT', 'ttft_ms'],
+    ['API', 'duration_api_ms'],
+    ['Request', 'time_to_request_ms'],
+  ] as const) {
     const value = median(samples(key))
     if (value != null) timing.push([label, value])
   }
   if (timing.length > 0) items.push(...timing.map(([label, value]) => `${label} median ${formatMs(value)}`))
   const latest = results.at(-1)
   if (typeof latest?.api_error_status === 'number') items.push(`Latest API status HTTP ${latest.api_error_status}`)
-  const modelUsage = latest?.modelUsage && typeof latest.modelUsage === 'object' ? latest.modelUsage as Record<string, unknown> : null
+  const modelUsage = latest?.modelUsage && typeof latest.modelUsage === 'object' ? (latest.modelUsage as Record<string, unknown>) : null
   if (modelUsage) {
     const models = Object.values(modelUsage).flatMap((value) => {
       if (!value || typeof value !== 'object') return []
@@ -165,17 +170,21 @@ function claudeLatencyDiagnosticItems(rawMessages: unknown[]): string[] {
 // summarized yet has none to find, and requiring it would re-read that
 // transcript on every poll forever.
 function isCompleteClaudeListEntry(session: { cwd?: unknown; createdAt?: unknown; firstPrompt?: unknown }): boolean {
-  return typeof session.cwd === 'string' && session.cwd.length > 0
-    && session.createdAt != null
-    && typeof session.firstPrompt === 'string'
+  return typeof session.cwd === 'string' && session.cwd.length > 0 && session.createdAt != null && typeof session.firstPrompt === 'string'
 }
 
 /** The SDK gives a sub-agent no name. It opens with what it was asked to do. */
 function firstPromptLine(first: SessionMessage | undefined): string | undefined {
   if (first?.type !== 'user') return undefined
   const content = (first.message as { content?: unknown } | undefined)?.content
-  const text = typeof content === 'string' ? content : Array.isArray(content) ? content.find(block => block?.type === 'text')?.text : undefined
-  return typeof text === 'string' ? text.split('\n').find(line => line.trim())?.trim().slice(0, 200) : undefined
+  const text = typeof content === 'string' ? content : Array.isArray(content) ? content.find((block) => block?.type === 'text')?.text : undefined
+  return typeof text === 'string'
+    ? text
+        .split('\n')
+        .find((line) => line.trim())
+        ?.trim()
+        .slice(0, 200)
+    : undefined
 }
 
 async function readClaudeSubagentSummaries(sessionId: string): Promise<SubagentSummary[]> {
@@ -183,8 +192,7 @@ async function readClaudeSubagentSummaries(sessionId: string): Promise<SubagentS
   if (subagentIds.length === 0) return []
 
   const summaries = await mapConcurrent(subagentIds, 4, async (agentId): Promise<SubagentSummary | null> => {
-    const raw = await getSubagentMessages(sessionId, agentId, claudeSessionOptions(sessionId))
-      .catch(() => [] as SessionMessage[])
+    const raw = await getSubagentMessages(sessionId, agentId, claudeSessionOptions(sessionId)).catch(() => [] as SessionMessage[])
     if (raw.length === 0) return null
     const messages = normalizeClaudeHistoryMessages(raw as unknown[])
     let inputTokens = 0
@@ -220,60 +228,62 @@ async function readClaudeSubagentSummaries(sessionId: string): Promise<SubagentS
   return summaries.filter((s): s is SubagentSummary => s !== null)
 }
 
-async function deriveClaudeListPage({ limit, offset, dir, includeWorktrees }: {
-  limit?: number
-  offset?: number
-  dir?: string
-  includeWorktrees?: boolean
-}) {
+async function deriveClaudeListPage({ limit, offset, dir, includeWorktrees }: { limit?: number; offset?: number; dir?: string; includeWorktrees?: boolean }) {
   pruneSessionInfoCache()
-  const sessions = await timeAsync('claude.listSessions', () => listSessions({
-    limit,
-    offset,
-    dir,
-    includeWorktrees: dir ? includeWorktrees : undefined,
-    // SessionStore.listSessions is project-scoped: the SDK has no API for
-    // enumerating project keys. Preserve its true cross-project filesystem
-    // behavior when no directory filter is present. Store mirroring requires
-    // local persistence, so those sessions remain visible in this fallback.
-    ...(dir ? claudeSessionStoreOptions() : {}),
-  }))
-  return timeAsync('claude.sessionInfo', () => mapConcurrent(sessions, 20, async (session) => {
-    // getSessionInfo re-derives the very fields the list entry already
-    // carries, and deriving them means re-reading that session's transcript:
-    // enriching a complete entry costs a full pass over every JSONL in the
-    // corpus on every list poll (~140MB of allocation for 225 sessions here,
-    // measured, against ~60MB for the list itself). A complete entry is
-    // returned as-is; only a sparse one — a store-backed or partially
-    // written session — still pays for the single-session lookup.
-    if (isCompleteClaudeListEntry(session)) return session
-    try {
-      const sessionDir = typeof session.cwd === 'string' && session.cwd ? session.cwd : dir
-      const info = await getCachedSessionInfo(session.sessionId, sessionDir)
-      if (!info) return session
-      return {
-        ...session,
-        ...info,
-        // Keep the list-level working directory when the single-session lookup
-        // can't resolve one, but prefer the stable per-session metadata.
-        cwd: info.cwd ?? session.cwd,
+  const sessions = await timeAsync('claude.listSessions', () =>
+    listSessions({
+      limit,
+      offset,
+      dir,
+      includeWorktrees: dir ? includeWorktrees : undefined,
+      // SessionStore.listSessions is project-scoped: the SDK has no API for
+      // enumerating project keys. Preserve its true cross-project filesystem
+      // behavior when no directory filter is present. Store mirroring requires
+      // local persistence, so those sessions remain visible in this fallback.
+      ...(dir ? claudeSessionStoreOptions() : {}),
+    }),
+  )
+  return timeAsync('claude.sessionInfo', () =>
+    mapConcurrent(sessions, 20, async (session) => {
+      // getSessionInfo re-derives the very fields the list entry already
+      // carries, and deriving them means re-reading that session's transcript:
+      // enriching a complete entry costs a full pass over every JSONL in the
+      // corpus on every list poll (~140MB of allocation for 225 sessions here,
+      // measured, against ~60MB for the list itself). A complete entry is
+      // returned as-is; only a sparse one — a store-backed or partially
+      // written session — still pays for the single-session lookup.
+      if (isCompleteClaudeListEntry(session)) return session
+      try {
+        const sessionDir = typeof session.cwd === 'string' && session.cwd ? session.cwd : dir
+        const info = await getCachedSessionInfo(session.sessionId, sessionDir)
+        if (!info) return session
+        return {
+          ...session,
+          ...info,
+          // Keep the list-level working directory when the single-session lookup
+          // can't resolve one, but prefer the stable per-session metadata.
+          cwd: info.cwd ?? session.cwd,
+        }
+      } catch {
+        return session
       }
-    } catch {
-      return session
-    }
-  }))
+    }),
+  )
 }
 
 const coldSlashCommands = createStaleWhileRevalidate<Awaited<ReturnType<Query['supportedCommands']>>>({
-  freshMs: 30_000, maxStaleMs: 10 * 60_000, isEmpty: commands => commands.length === 0,
+  freshMs: 30_000,
+  maxStaleMs: 10 * 60_000,
+  isEmpty: (commands) => commands.length === 0,
 })
 
-const mapSlashCommands = (commands: Awaited<ReturnType<Query['supportedCommands']>>) => commands.map((command) => ({
-  command: command.name.startsWith('/') ? command.name : `/${command.name}`,
-  description: command.description ?? '',
-  argumentHint: command.argumentHint && command.argumentHint.trim() ? command.argumentHint : undefined,
-  ...(command.builtin ? { builtin: true } : {}),
-}))
+const mapSlashCommands = (commands: Awaited<ReturnType<Query['supportedCommands']>>) =>
+  commands.map((command) => ({
+    command: command.name.startsWith('/') ? command.name : `/${command.name}`,
+    description: command.description ?? '',
+    argumentHint: command.argumentHint && command.argumentHint.trim() ? command.argumentHint : undefined,
+    ...(command.builtin ? { builtin: true } : {}),
+  }))
 
 /** From this session's own running CLI, or undefined when it has none. */
 async function liveSlashCommands(sessionId: string) {
@@ -368,8 +378,9 @@ export const claudeAdapter: SessionAdapter = {
   },
 
   async readSubagentMessages(sessionId, agentId) {
-    const raw = await withProviderProcessEnvironment(() => getSubagentMessages(sessionId, agentId, claudeSessionOptions(sessionId)))
-      .catch(() => [] as SessionMessage[])
+    const raw = await withProviderProcessEnvironment(() => getSubagentMessages(sessionId, agentId, claudeSessionOptions(sessionId))).catch(
+      () => [] as SessionMessage[],
+    )
     return withOriginKind(normalizeClaudeHistoryMessages(raw as unknown[]), `subagent:${agentId}`)
   },
 
@@ -380,7 +391,6 @@ export const claudeAdapter: SessionAdapter = {
   async readSubagentSummaries(sessionId) {
     return withProviderProcessEnvironment(() => readClaudeSubagentSummaries(sessionId))
   },
-
 
   async readProviderModels(cwd) {
     return readClaudeSupportedModels()
@@ -412,27 +422,40 @@ export const claudeAdapter: SessionAdapter = {
       if (live.length) coldSlashCommands.keep(key, live)
       return mapSlashCommands(live)
     }
-    return mapSlashCommands(await coldSlashCommands(key, async () => {
-      const q = createSessionControlQuery(sessionId, undefined, cwd)
-      try {
-        return await q.supportedCommands().catch(() => [])
-      } finally {
-        q.close()
-      }
-    }))
+    return mapSlashCommands(
+      await coldSlashCommands(key, async () => {
+        const q = createSessionControlQuery(sessionId, undefined, cwd)
+        try {
+          return await q.supportedCommands().catch(() => [])
+        } finally {
+          q.close()
+        }
+      }),
+    )
   },
 
   async readKnownSlashCommands(sessionId) {
-    const commands = await liveSlashCommands(sessionId) ?? coldSlashCommands.held((await slashCommandProject(sessionId)).key)
+    const commands = (await liveSlashCommands(sessionId)) ?? coldSlashCommands.held((await slashCommandProject(sessionId)).key)
     return commands ? mapSlashCommands(commands) : null
   },
 
   async readDiagnostics(sessionId) {
-
     const q = createSessionControlQuery(sessionId)
     try {
       const init = await q.initializationResult()
-      const [commands, agents, mcpServers, contextUsage, subagents, rawMessages, resolvedSettings, hookEvents, usageDiagnosticItems, permissionRuleItems, hooksListingItems] = await Promise.all([
+      const [
+        commands,
+        agents,
+        mcpServers,
+        contextUsage,
+        subagents,
+        rawMessages,
+        resolvedSettings,
+        hookEvents,
+        usageDiagnosticItems,
+        permissionRuleItems,
+        hooksListingItems,
+      ] = await Promise.all([
         q.supportedCommands(),
         q.supportedAgents(),
         q.mcpServerStatus(),
@@ -463,11 +486,12 @@ export const claudeAdapter: SessionAdapter = {
       if (init.account?.subscriptionType) accountItems.push(init.account.subscriptionType)
       const subagentParents = new Map<string, string | null>()
       if (subagents.length > 0) {
-        await Promise.all(subagents.map(async (agentId) => {
-          const messages = await getSubagentMessages(sessionId, agentId, claudeSessionOptions(sessionId))
-            .catch(() => [] as SessionMessage[])
-          subagentParents.set(agentId, claudeSubagentParentId(messages as unknown[]))
-        }))
+        await Promise.all(
+          subagents.map(async (agentId) => {
+            const messages = await getSubagentMessages(sessionId, agentId, claudeSessionOptions(sessionId)).catch(() => [] as SessionMessage[])
+            subagentParents.set(agentId, claudeSubagentParentId(messages as unknown[]))
+          }),
+        )
       }
       const settingItems = resolvedSettings
         ? [
@@ -476,13 +500,14 @@ export const claudeAdapter: SessionAdapter = {
           ]
         : ['Unavailable']
       const sandboxSettings = resolvedSettings?.effective.sandbox
-      const sandboxItems = sandboxSettings && typeof sandboxSettings === 'object'
-        ? [
-            `enabled · ${sandboxSettings.enabled === false ? 'no' : 'yes'}`,
-            `bash auto-allow · ${sandboxSettings.autoAllowBashIfSandboxed === false ? 'no' : 'yes'}`,
-            `unsandboxed commands · ${sandboxSettings.allowUnsandboxedCommands === true ? 'allowed' : 'blocked'}`,
-          ]
-        : ['Not configured']
+      const sandboxItems =
+        sandboxSettings && typeof sandboxSettings === 'object'
+          ? [
+              `enabled · ${sandboxSettings.enabled === false ? 'no' : 'yes'}`,
+              `bash auto-allow · ${sandboxSettings.autoAllowBashIfSandboxed === false ? 'no' : 'yes'}`,
+              `unsandboxed commands · ${sandboxSettings.allowUnsandboxedCommands === true ? 'allowed' : 'blocked'}`,
+            ]
+          : ['Not configured']
       const contextBreakdown = claudeContextBreakdown(contextUsage)
       return {
         currentModel: contextUsage?.model ?? null,
@@ -503,9 +528,10 @@ export const claudeAdapter: SessionAdapter = {
           {
             id: 'mcp',
             title: 'MCP',
-            items: mcpServers.length > 0
-              ? mcpServers.map((server) => formatClaudeMcpServerStatus(server, claudeDynamicMcpServerNames(sessionId).includes(server.name)))
-              : ['None'],
+            items:
+              mcpServers.length > 0
+                ? mcpServers.map((server) => formatClaudeMcpServerStatus(server, claudeDynamicMcpServerNames(sessionId).includes(server.name)))
+                : ['None'],
           },
           {
             id: 'subagents',
@@ -514,26 +540,18 @@ export const claudeAdapter: SessionAdapter = {
           },
           // What the window is actually holding. `contextUsage` was already read
           // above for its model name alone; the categories were thrown away.
-          ...(contextBreakdown.items.length > 0
-            ? [{ id: 'context-window', title: 'CONTEXT WINDOW', items: contextBreakdown.items }]
-            : []),
+          ...(contextBreakdown.items.length > 0 ? [{ id: 'context-window', title: 'CONTEXT WINDOW', items: contextBreakdown.items }] : []),
           // What this session's permission rules ARE, beside the transcript's
           // record of what they did. A denial is far easier to understand next to
           // the rule and settings file that caused it.
-          ...(permissionRuleItems.length > 0
-            ? [{ id: 'permission-rules', title: 'PERMISSION RULES', items: permissionRuleItems }]
-            : []),
+          ...(permissionRuleItems.length > 0 ? [{ id: 'permission-rules', title: 'PERMISSION RULES', items: permissionRuleItems }] : []),
           // Registered hooks, which is a different question from the timeline
           // below it: this says what WOULD fire, that says what did.
-          ...(hooksListingItems.length > 0
-            ? [{ id: 'hooks-registered', title: 'HOOKS REGISTERED', items: hooksListingItems }]
-            : []),
+          ...(hooksListingItems.length > 0 ? [{ id: 'hooks-registered', title: 'HOOKS REGISTERED', items: hooksListingItems }] : []),
           {
             id: 'hooks',
             title: 'HOOK TIMELINE',
-            items: hookEvents.length > 0
-              ? hookEvents.map((event) => `${event.timestamp} · ${event.summary}`)
-              : ['None'],
+            items: hookEvents.length > 0 ? hookEvents.map((event) => `${event.timestamp} · ${event.summary}`) : ['None'],
           },
           {
             id: 'output-style',

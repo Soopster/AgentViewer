@@ -49,9 +49,7 @@ export function parseFrecencyTable(text: string): FrecencyEntry[] {
       continue
     }
   }
-  return [...latest.values()]
-    .sort((left, right) => right.lastUsed - left.lastUsed)
-    .slice(0, FRECENCY_MAX_ENTRIES)
+  return [...latest.values()].sort((left, right) => right.lastUsed - left.lastUsed).slice(0, FRECENCY_MAX_ENTRIES)
 }
 
 /** `0` for an entry that has never been used, so an unknown path always sorts last. */
@@ -126,9 +124,7 @@ export function recordFrecencyUse(absolutePath: string, now = Date.now()): void 
     // best-effort
   }
   if (table.size <= FRECENCY_MAX_ENTRIES) return
-  const trimmed = [...table.values()]
-    .sort((left, right) => right.lastUsed - left.lastUsed)
-    .slice(0, FRECENCY_MAX_ENTRIES)
+  const trimmed = [...table.values()].sort((left, right) => right.lastUsed - left.lastUsed).slice(0, FRECENCY_MAX_ENTRIES)
   cache = new Map(trimmed.map((item) => [item.path, item]))
   rewrite(trimmed)
 }
@@ -140,9 +136,7 @@ export function recordFrecencyUse(absolutePath: string, now = Date.now()): void 
  */
 export function readFrecencyScores(now = Date.now()): Map<string, number> {
   const table = load()
-  const scored = [...table.values()]
-    .map((entry) => [entry.path, frecencyScore(entry, now)] as const)
-    .sort((left, right) => right[1] - left[1])
+  const scored = [...table.values()].map((entry) => [entry.path, frecencyScore(entry, now)] as const).sort((left, right) => right[1] - left[1])
   return new Map(scored)
 }
 

@@ -5,7 +5,7 @@ const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
 const PAGE = 50
 const MAX_PAGES = 200
 
-const stamp = (value) => typeof value === 'number' ? value * 1000 : Date.parse(value) || 0
+const stamp = (value) => (typeof value === 'number' ? value * 1000 : Date.parse(value) || 0)
 
 export const PLATFORMS = {
   'claude-ai': {
@@ -20,11 +20,14 @@ export const PLATFORMS = {
         const base = `/api/organizations/${organization.uuid}`
         for (let page = 0; page < MAX_PAGES; page += 1) {
           const body = await get(`${base}/chat_conversations_v2?limit=${PAGE}&offset=${page * PAGE}`)
-          const list = Array.isArray(body) ? body : body.data ?? body.chat_conversations ?? []
-          yield list.filter((chat) => UUID.test(chat.uuid)).map((chat) => ({
-            id: chat.uuid, updatedAt: stamp(chat.updated_at),
-            path: `${base}/chat_conversations/${chat.uuid}?tree=True&rendering_mode=messages&consistency=strong&render_all_tools=true&include_inline_comparison=true`,
-          }))
+          const list = Array.isArray(body) ? body : (body.data ?? body.chat_conversations ?? [])
+          yield list
+            .filter((chat) => UUID.test(chat.uuid))
+            .map((chat) => ({
+              id: chat.uuid,
+              updatedAt: stamp(chat.updated_at),
+              path: `${base}/chat_conversations/${chat.uuid}?tree=True&rendering_mode=messages&consistency=strong&render_all_tools=true&include_inline_comparison=true`,
+            }))
           if (body.has_more === false || list.length < PAGE) break
         }
       }
@@ -38,7 +41,9 @@ export const PLATFORMS = {
         for (let page = 0; page < MAX_PAGES; page += 1) {
           const body = await get(`/backend-api/conversations?offset=${page * PAGE}&limit=${PAGE}&order=updated&is_archived=${archived}`)
           const list = body.items ?? []
-          yield list.filter((chat) => UUID.test(chat.id)).map((chat) => ({ id: chat.id, updatedAt: stamp(chat.update_time), path: `/backend-api/conversation/${chat.id}` }))
+          yield list
+            .filter((chat) => UUID.test(chat.id))
+            .map((chat) => ({ id: chat.id, updatedAt: stamp(chat.update_time), path: `/backend-api/conversation/${chat.id}` }))
           if (list.length < PAGE) break
         }
       }

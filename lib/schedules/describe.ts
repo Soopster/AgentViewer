@@ -23,16 +23,20 @@ export function outcomeGlyph(run: ScheduleRun | undefined): string {
 /** One line a person can read: what it does and when. */
 export function describeSchedule(schedule: Schedule): string {
   const { action } = schedule
-  const target = action.kind === 'prompt-session' ? `session ${action.sessionId.slice(0, 8)}`
-    : action.kind === 'new-session' ? `new ${action.provider} session`
-    : action.kind === 'playbook' ? `playbook ${action.name}`
-    : action.command
+  const target =
+    action.kind === 'prompt-session'
+      ? `session ${action.sessionId.slice(0, 8)}`
+      : action.kind === 'new-session'
+        ? `new ${action.provider} session`
+        : action.kind === 'playbook'
+          ? `playbook ${action.name}`
+          : action.command
   return `${describeTrigger(schedule.trigger)} → ${target}`
 }
 
 /** The enabled schedule that fires soonest, with how many others are waiting; null when none is. */
 export function nextScheduledRun(schedules: readonly Schedule[]): { schedule: Schedule; others: number } | null {
-  const waiting = schedules.filter(schedule => schedule.enabled && schedule.nextRunAt !== undefined)
+  const waiting = schedules.filter((schedule) => schedule.enabled && schedule.nextRunAt !== undefined)
   if (waiting.length === 0) return null
   const schedule = waiting.reduce((best, next) => (next.nextRunAt! < best.nextRunAt! ? next : best))
   return { schedule, others: waiting.length - 1 }

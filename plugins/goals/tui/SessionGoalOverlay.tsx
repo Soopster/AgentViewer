@@ -1,10 +1,7 @@
 /** @jsxImportSource @opentui/react */
 import type { TuiThemePalette } from '../../../tui/opentui/shell/sdk'
 import React from 'react'
-import {
-  SESSION_GOAL_STATUS_LABEL,
-  type SessionGoal,
-} from '../../../lib/sessionGoals'
+import { SESSION_GOAL_STATUS_LABEL, type SessionGoal } from '../../../lib/sessionGoals'
 import { fitText, KeyHints } from '../../../tui/opentui/shell/sdk'
 
 export type SessionGoalFocus = 'objective' | 'budget'
@@ -16,8 +13,20 @@ export type SessionGoalFocus = 'objective' | 'budget'
  * draws the fields and owns their native focus.
  */
 export function SessionGoalOverlay({
-  open, goal, objective, setObjective, budget, setBudget, focus, busy, error,
-  width, height, theme, onSubmit, zIndex = 70,
+  open,
+  goal,
+  objective,
+  setObjective,
+  budget,
+  setBudget,
+  focus,
+  busy,
+  error,
+  width,
+  height,
+  theme,
+  onSubmit,
+  zIndex = 70,
 }: {
   open: boolean
   goal: SessionGoal | null
@@ -65,15 +74,12 @@ export function SessionGoalOverlay({
           {fitText('What does done look like? The session keeps working until it is.', inner)}
         </text>
         <box marginTop={1} paddingX={1} backgroundColor={theme.surface3}>
-          <input
-            focused={focus === 'objective' && !busy}
-            value={objective}
-            onInput={setObjective}
-            onSubmit={onSubmit}
-          />
+          <input focused={focus === 'objective' && !busy} value={objective} onInput={setObjective} onSubmit={onSubmit} />
         </box>
         <box marginTop={1} flexDirection="row">
-          <text fg={theme.dim} wrapMode="none">{'Budget '}</text>
+          <text fg={theme.dim} wrapMode="none">
+            {'Budget '}
+          </text>
           <box flexGrow={1} paddingX={1} backgroundColor={theme.surface3}>
             <input
               focused={focus === 'budget' && !busy}
@@ -82,7 +88,9 @@ export function SessionGoalOverlay({
               onSubmit={onSubmit}
             />
           </box>
-          <text fg={theme.dim} wrapMode="none">{' tok '}</text>
+          <text fg={theme.dim} wrapMode="none">
+            {' tok '}
+          </text>
         </box>
         <box marginTop={1}>
           <text fg={error ? theme.red : theme.dim} wrapMode="none">

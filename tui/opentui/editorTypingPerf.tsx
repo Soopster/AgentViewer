@@ -26,9 +26,12 @@ import { formatTuiFrameBudgetMs, TUI_FRAME_BUDGET_MS, TUI_TARGET_FPS } from './p
 import { EditorPopover, type EditorKeyEvent } from '../../plugins/editor/tui/EditorPopover'
 
 const SIZES = (process.env.EDITOR_TYPING_SIZES ?? '200,2000,6000')
-  .split(',').map((value) => Number.parseInt(value.trim(), 10)).filter((value) => value > 0)
+  .split(',')
+  .map((value) => Number.parseInt(value.trim(), 10))
+  .filter((value) => value > 0)
 const KEYSTROKES = Number.parseInt(process.env.EDITOR_TYPING_KEYSTROKES ?? '', 10) || 40
-const POSITIONS = (process.env.EDITOR_TYPING_POSITIONS ?? 'end,middle').split(',')
+const POSITIONS = (process.env.EDITOR_TYPING_POSITIONS ?? 'end,middle')
+  .split(',')
   .filter((position): position is 'end' | 'middle' => position === 'end' || position === 'middle')
 const percentile = (values: number[], fraction: number) => [...values].sort((a, b) => a - b)[Math.max(0, Math.ceil(values.length * fraction) - 1)] ?? 0
 
@@ -84,8 +87,7 @@ async function runSize(lines: number): Promise<void> {
   const sourcePath = join(workspace, `main.${process.env.EDITOR_TYPING_EXT ?? 'ts'}`)
   const longLines = process.env.EDITOR_TYPING_LONG_LINES === '1'
   const source = longLines ? sourceOfLongLines(lines) : sourceOfLines(lines)
-  const expectsHighlight = Boolean(detectCodeFiletypeFromPath(sourcePath))
-    && !source.split('\n').some((line) => line.length > 10_000)
+  const expectsHighlight = Boolean(detectCodeFiletypeFromPath(sourcePath)) && !source.split('\n').some((line) => line.length > 10_000)
   await writeFile(sourcePath, source, 'utf8')
   const syntaxStyleDefinitions = {
     keyword: { fg: RGBA.fromHex(DARK_THEME.violet), bold: true },
@@ -106,18 +108,27 @@ async function runSize(lines: number): Promise<void> {
   }
   let handleKey: ((key: EditorKeyEvent) => boolean) | null = null
 
-  const setup = await testRenderWithSyntaxStyle(syntaxStyleDefinitions, (style) => { syntaxStyle = style; return (<React.Profiler id="EditorPopover" onRender={onRender}>
-      <EditorPopover
-        cwd={workspace}
-        initialPath={sourcePath}
-        theme={DARK_THEME}
-        width={120}
-        height={36}
-        syntaxStyle={syntaxStyle}
-        onClose={() => {}}
-        onKeyHandlerReady={(handler) => { handleKey = handler }}
-      />
-    </React.Profiler>) },
+  const setup = await testRenderWithSyntaxStyle(
+    syntaxStyleDefinitions,
+    (style) => {
+      syntaxStyle = style
+      return (
+        <React.Profiler id="EditorPopover" onRender={onRender}>
+          <EditorPopover
+            cwd={workspace}
+            initialPath={sourcePath}
+            theme={DARK_THEME}
+            width={120}
+            height={36}
+            syntaxStyle={syntaxStyle}
+            onClose={() => {}}
+            onKeyHandlerReady={(handler) => {
+              handleKey = handler
+            }}
+          />
+        </React.Profiler>
+      )
+    },
     { width: 120, height: 36 },
   )
   try {
@@ -129,8 +140,7 @@ async function runSize(lines: number): Promise<void> {
     while (performance.now() < openDeadline) {
       await settle(setup, 24)
       const mounted = setup.renderer.root.findDescendantById('project-editor-textarea') as TextareaRenderable | null
-      if (mounted && mounted.plainText.length > 0
-        && (!expectsHighlight || mounted.getLineHighlights(0).length > 0)) {
+      if (mounted && mounted.plainText.length > 0 && (!expectsHighlight || mounted.getLineHighlights(0).length > 0)) {
         openMs = performance.now() - openStartedAt
         break
       }
@@ -166,9 +176,7 @@ async function runSize(lines: number): Promise<void> {
         // Driving `mockInput` alone skips that handler, and with it the
         // auto-pair and bracket-alignment checks that run on every character.
         const handlerStart = performance.now()
-        const consumed = process.env.EDITOR_TYPING_RAW_INPUT === '1'
-          ? false
-          : handleKey?.({ name: 'x', ctrl: false, shift: false, sequence: 'x' }) ?? false
+        const consumed = process.env.EDITOR_TYPING_RAW_INPUT === '1' ? false : (handleKey?.({ name: 'x', ctrl: false, shift: false, sequence: 'x' }) ?? false)
         handlers.push(performance.now() - handlerStart)
         const inputStart = performance.now()
         if (!consumed) await setup.mockInput.typeText('x')
@@ -180,7 +188,9 @@ async function runSize(lines: number): Promise<void> {
       keystrokes.push(performance.now() - startedAt)
       // Key-repeat cadence: fast enough that debounced work overlaps typing,
       // which is exactly the condition that makes a slow editor feel slow.
-      await act(async () => { await new Promise((resolve) => setTimeout(resolve, 16)) })
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 16))
+      })
     }
     const lastKeystrokeAt = performance.now()
     // Settle: keep pumping until a full budget's worth of frames land under
@@ -190,8 +200,10 @@ async function runSize(lines: number): Promise<void> {
     let lastCommits = frames.commits
     while (performance.now() < settleDeadline) {
       await settle(setup, 24)
-      if (frames.commits !== lastCommits) { lastCommits = frames.commits; quietSince = performance.now() }
-      else if (performance.now() - quietSince > 200) break
+      if (frames.commits !== lastCommits) {
+        lastCommits = frames.commits
+        quietSince = performance.now()
+      } else if (performance.now() - quietSince > 200) break
     }
     const settleMs = Math.max(0, quietSince - lastKeystrokeAt)
     const cpuAfter = process.cpuUsage(cpuBefore)
@@ -204,14 +216,28 @@ async function runSize(lines: number): Promise<void> {
     const sorted = [...keystrokes].sort((left, right) => left - right)
     const p50 = sorted[Math.ceil(sorted.length * 0.5) - 1]!
     const p95 = sorted[Math.ceil(sorted.length * 0.95) - 1]!
-    console.log(JSON.stringify({
-      lines, position, commits: frames.commits, over: frames.over, worst: frames.worst,
-      keyP50: p50, keyP95: p95, settleMs, cpuMsPerKey, openMs,
-      handlerP50: percentile(handlers, .5), handlerP95: percentile(handlers, .95),
-      mockInputP50: percentile(mockInputs, .5), mockInputP95: percentile(mockInputs, .95),
-      flushP50: percentile(flushes, .5), flushP95: percentile(flushes, .95),
-      renderP50: percentile(renderDurations, .5), renderP95: percentile(renderDurations, .95),
-    }))
+    console.log(
+      JSON.stringify({
+        lines,
+        position,
+        commits: frames.commits,
+        over: frames.over,
+        worst: frames.worst,
+        keyP50: p50,
+        keyP95: p95,
+        settleMs,
+        cpuMsPerKey,
+        openMs,
+        handlerP50: percentile(handlers, 0.5),
+        handlerP95: percentile(handlers, 0.95),
+        mockInputP50: percentile(mockInputs, 0.5),
+        mockInputP95: percentile(mockInputs, 0.95),
+        flushP50: percentile(flushes, 0.5),
+        flushP95: percentile(flushes, 0.95),
+        renderP50: percentile(renderDurations, 0.5),
+        renderP95: percentile(renderDurations, 0.95),
+      }),
+    )
   } finally {
     act(() => setup.renderer.destroy())
     syntaxStyle.destroy()
@@ -229,36 +255,43 @@ if (childSize > 0) {
 
 console.log('Editor typing latency by file size')
 console.log(`  target ${TUI_TARGET_FPS}fps (${formatTuiFrameBudgetMs()}ms frame budget), ${KEYSTROKES} keystrokes per size`)
-console.log(`  ${'lines'.padStart(6)} ${'commits'.padStart(8)} ${`over-${formatTuiFrameBudgetMs()}ms`.padStart(12)} ${'worst'.padStart(9)} ${'key p50'.padStart(9)} ${'key p95'.padStart(9)} ${'settle'.padStart(9)} ${'cpu/key'.padStart(9)} ${'open'.padStart(9)}`)
+console.log(
+  `  ${'lines'.padStart(6)} ${'commits'.padStart(8)} ${`over-${formatTuiFrameBudgetMs()}ms`.padStart(12)} ${'worst'.padStart(9)} ${'key p50'.padStart(9)} ${'key p95'.padStart(9)} ${'settle'.padStart(9)} ${'cpu/key'.padStart(9)} ${'open'.padStart(9)}`,
+)
 const rows: Array<{ position: string; lines: number; keyP50: number; cpuMsPerKey: number }> = []
-for (const position of POSITIONS) for (const lines of SIZES) {
-  const child = spawnSync('bun', ['run', fileURLToPath(import.meta.url)], {
-    env: { ...process.env, EDITOR_TYPING_ONE_SIZE: String(lines), EDITOR_TYPING_POSITION: position },
-    encoding: 'utf8',
-    maxBuffer: 32 * 1024 * 1024,
-  })
-  const line = (child.stdout ?? '').trim().split('\n').filter(Boolean).at(-1) ?? ''
-  let parsed: Record<string, number>
-  try { parsed = JSON.parse(line) } catch {
-    console.error((child.stderr ?? '').split('\n').slice(-20).join('\n'))
-    throw new Error(`Typing benchmark for ${lines} lines produced no result: ${line}`)
+for (const position of POSITIONS)
+  for (const lines of SIZES) {
+    const child = spawnSync('bun', ['run', fileURLToPath(import.meta.url)], {
+      env: { ...process.env, EDITOR_TYPING_ONE_SIZE: String(lines), EDITOR_TYPING_POSITION: position },
+      encoding: 'utf8',
+      maxBuffer: 32 * 1024 * 1024,
+    })
+    const line = (child.stdout ?? '').trim().split('\n').filter(Boolean).at(-1) ?? ''
+    let parsed: Record<string, number>
+    try {
+      parsed = JSON.parse(line)
+    } catch {
+      console.error((child.stderr ?? '').split('\n').slice(-20).join('\n'))
+      throw new Error(`Typing benchmark for ${lines} lines produced no result: ${line}`)
+    }
+    rows.push({ position, lines, keyP50: parsed.keyP50!, cpuMsPerKey: parsed.cpuMsPerKey! })
+    console.log(
+      `  ${position.padEnd(6)} ${String(lines).padStart(6)} ${String(parsed.commits).padStart(8)} ${String(parsed.over).padStart(12)}` +
+        ` ${(parsed.worst!.toFixed(1) + 'ms').padStart(9)} ${(parsed.keyP50!.toFixed(1) + 'ms').padStart(9)}` +
+        ` ${(parsed.keyP95!.toFixed(1) + 'ms').padStart(9)} ${(parsed.settleMs!.toFixed(0) + 'ms').padStart(9)}` +
+        ` ${(parsed.cpuMsPerKey!.toFixed(1) + 'ms').padStart(9)}` +
+        ` ${(parsed.openMs! < 0 ? 'never' : parsed.openMs!.toFixed(0) + 'ms').padStart(9)}`,
+    )
+    console.log(
+      `    handler p50/p95=${parsed.handlerP50!.toFixed(3)}/${parsed.handlerP95!.toFixed(3)}ms; mockInput=${parsed.mockInputP50!.toFixed(3)}/${parsed.mockInputP95!.toFixed(3)}ms; flush=${parsed.flushP50!.toFixed(3)}/${parsed.flushP95!.toFixed(3)}ms; React actual=${parsed.renderP50!.toFixed(3)}/${parsed.renderP95!.toFixed(3)}ms`,
+    )
   }
-  rows.push({ position, lines, keyP50: parsed.keyP50!, cpuMsPerKey: parsed.cpuMsPerKey! })
-  console.log(
-    `  ${position.padEnd(6)} ${String(lines).padStart(6)} ${String(parsed.commits).padStart(8)} ${String(parsed.over).padStart(12)}`
-    + ` ${(parsed.worst!.toFixed(1) + 'ms').padStart(9)} ${(parsed.keyP50!.toFixed(1) + 'ms').padStart(9)}`
-    + ` ${(parsed.keyP95!.toFixed(1) + 'ms').padStart(9)} ${(parsed.settleMs!.toFixed(0) + 'ms').padStart(9)}`
-    + ` ${(parsed.cpuMsPerKey!.toFixed(1) + 'ms').padStart(9)}`
-    + ` ${(parsed.openMs! < 0 ? 'never' : parsed.openMs!.toFixed(0) + 'ms').padStart(9)}`,
-  )
-  console.log(`    handler p50/p95=${parsed.handlerP50!.toFixed(3)}/${parsed.handlerP95!.toFixed(3)}ms; mockInput=${parsed.mockInputP50!.toFixed(3)}/${parsed.mockInputP95!.toFixed(3)}ms; flush=${parsed.flushP50!.toFixed(3)}/${parsed.flushP95!.toFixed(3)}ms; React actual=${parsed.renderP50!.toFixed(3)}/${parsed.renderP95!.toFixed(3)}ms`)
-}
 const smallest = rows.find((row) => row.position === rows.at(-1)?.position)
 const largest = rows.at(-1)
 if (smallest && largest && largest !== smallest) {
   console.log(
-    `  cost at ${largest.lines} lines vs ${smallest.lines}:`
-    + ` keystroke ${(largest.keyP50 / Math.max(0.01, smallest.keyP50)).toFixed(2)}x,`
-    + ` cpu/key ${(largest.cpuMsPerKey / Math.max(0.01, smallest.cpuMsPerKey)).toFixed(2)}x`,
+    `  cost at ${largest.lines} lines vs ${smallest.lines}:` +
+      ` keystroke ${(largest.keyP50 / Math.max(0.01, smallest.keyP50)).toFixed(2)}x,` +
+      ` cpu/key ${(largest.cpuMsPerKey / Math.max(0.01, smallest.cpuMsPerKey)).toFixed(2)}x`,
   )
 }

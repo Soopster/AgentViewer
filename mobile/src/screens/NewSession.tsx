@@ -24,11 +24,28 @@ type Rows = { choice: Choice }
 function Item({ choice }: { choice: Choice }) {
   const theme = useTheme()
   return (
-    <Pressable onPress={() => choice.start(choice.from)} layout={{ minHeight: 68, paddingVertical: 10, marginHorizontal: 16, marginBottom: 8, paddingHorizontal: 18, flexDirection: 'row', alignItems: 'center', gap: 14 }} style={{ background: theme.card, cornerRadius: 22 }}>
+    <Pressable
+      onPress={() => choice.start(choice.from)}
+      layout={{
+        minHeight: 68,
+        paddingVertical: 10,
+        marginHorizontal: 16,
+        marginBottom: 8,
+        paddingHorizontal: 18,
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 14,
+      }}
+      style={{ background: theme.card, cornerRadius: 22 }}
+    >
       <Icon name={providerIcon(choice.from.provider)} size={22} color={theme.text} />
       <View layout={{ flex: 1, gap: 2 }}>
-        <Text fontSize={16} fontWeight="semibold" color={theme.text} numberOfLines={1} iosRenderer="core-text">{sessionPlace(choice.from)}</Text>
-        <Text fontSize={13} color={theme.muted} numberOfLines={1} iosRenderer="core-text">{choice.from.cwd ?? ''}</Text>
+        <Text fontSize={16} fontWeight="semibold" color={theme.text} numberOfLines={1} iosRenderer="core-text">
+          {sessionPlace(choice.from)}
+        </Text>
+        <Text fontSize={13} color={theme.muted} numberOfLines={1} iosRenderer="core-text">
+          {choice.from.cwd ?? ''}
+        </Text>
       </View>
       <Icon name="right" size={16} color={theme.faint} />
     </Pressable>
@@ -55,8 +72,11 @@ export function NewSession() {
       setError(null)
       setBusy(true)
       createSession(clientFor(machine), from)
-        .then(session => navigation.replace('Conversation', { machine: machine.id, session }))
-        .catch((reason: unknown) => { setBusy(false); setError(reason instanceof Error ? reason.message : String(reason)) })
+        .then((session) => navigation.replace('Conversation', { machine: machine.id, session }))
+        .catch((reason: unknown) => {
+          setBusy(false)
+          setError(reason instanceof Error ? reason.message : String(reason))
+        })
     }
     const seen = new Map<string, ListItem<Rows>>()
     for (const from of sessions ?? []) {
@@ -79,7 +99,13 @@ export function NewSession() {
       <Header title="New session" detail="Choose an agent and a folder" onBack={() => navigation.goBack()} />
       {error ? <Notice text={error} tone="bad" /> : null}
       {busy ? <Notice text="Starting…" /> : null}
-      <List dataSource={rows} renderers={renderers} estimatedItemSize={estimated(76)} layout={{ flex: 1 }} contentPadding={{ top: 8, bottom: insets.bottom + 16 }} />
+      <List
+        dataSource={rows}
+        renderers={renderers}
+        estimatedItemSize={estimated(76)}
+        layout={{ flex: 1 }}
+        contentPadding={{ top: 8, bottom: insets.bottom + 16 }}
+      />
     </Screen>
   )
 }

@@ -40,7 +40,7 @@ declare global {
 }
 
 const BUNDLED_BEHAVIORS: Record<string, () => Promise<PluginBehaviorModule>> = {
-  'analytics': async () => (await import('../../plugins/analytics/server')).behavior,
+  analytics: async () => (await import('../../plugins/analytics/server')).behavior,
   'web-results': async () => (await import('../../plugins/web-results/server')).behavior,
   beads: async () => (await import('../../plugins/beads/server')).behavior,
   projects: async () => (await import('../../plugins/projects/server')).behavior,
@@ -77,14 +77,21 @@ export function pluginBehaviorHost() {
   return host()
 }
 
-const BUNDLED = JSON.stringify((PLUGIN_MANIFESTS as readonly PluginManifest[]).map(manifest => [manifest.id, manifest.behavior, manifest.tools?.map(tool => tool.name)]))
+const BUNDLED = JSON.stringify(
+  (PLUGIN_MANIFESTS as readonly PluginManifest[]).map((manifest) => [manifest.id, manifest.behavior, manifest.tools?.map((tool) => tool.name)]),
+)
 
 function host() {
   const current = state()
-  if (current.host && current.bundled !== BUNDLED) { current.host.dispose(); current.host = null }
+  if (current.host && current.bundled !== BUNDLED) {
+    current.host.dispose()
+    current.host = null
+  }
   if (!current.host) {
     // Local plugins (the user's mods) join the bundled behaviors in one ordered pipeline.
-    const local = localPluginDiscovery().plugins.map(plugin => plugin.manifest).filter(manifest => manifest.behavior || manifest.tools?.length)
+    const local = localPluginDiscovery()
+      .plugins.map((plugin) => plugin.manifest)
+      .filter((manifest) => manifest.behavior || manifest.tools?.length)
     current.host = createPluginBehaviorHost([...(PLUGIN_MANIFESTS as readonly PluginManifest[]), ...local], { ...BUNDLED_BEHAVIORS, ...localBehaviorLoaders() })
     current.bundled = BUNDLED
   }
@@ -129,17 +136,26 @@ function installSettledTurnObserver(): void {
   const current = state()
   if (current.installed) return
   current.installed = true
-  void import('../sessionRuntime').then(({ onTurnSettled }) => onTurnSettled((event) => {
-    if (!host().observesSettledTurns()) return
-    const target: PluginTurnTarget = { provider: event.provider, sessionId: event.sessionId, ...(event.providerInstanceId ? { providerInstanceId: event.providerInstanceId } : {}) }
-    if (isResearchSession(target)) return
-    const key = targetKey(target)
-    const existing = current.timers.get(key)
-    if (existing) clearTimeout(existing)
-    const timer = setTimeout(() => { current.timers.delete(key); void runAfterTurn(target, event.startedAt) }, SETTLE_DELAY_MS)
-    if (typeof timer === 'object' && timer && 'unref' in timer) (timer as { unref: () => void }).unref()
-    current.timers.set(key, timer)
-  }))
+  void import('../sessionRuntime').then(({ onTurnSettled }) =>
+    onTurnSettled((event) => {
+      if (!host().observesSettledTurns()) return
+      const target: PluginTurnTarget = {
+        provider: event.provider,
+        sessionId: event.sessionId,
+        ...(event.providerInstanceId ? { providerInstanceId: event.providerInstanceId } : {}),
+      }
+      if (isResearchSession(target)) return
+      const key = targetKey(target)
+      const existing = current.timers.get(key)
+      if (existing) clearTimeout(existing)
+      const timer = setTimeout(() => {
+        current.timers.delete(key)
+        void runAfterTurn(target, event.startedAt)
+      }, SETTLE_DELAY_MS)
+      if (typeof timer === 'object' && timer && 'unref' in timer) (timer as { unref: () => void }).unref()
+      current.timers.set(key, timer)
+    }),
+  )
 }
 
 /**
@@ -149,7 +165,11 @@ function installSettledTurnObserver(): void {
 export async function pluginFollowUpBody(target: PluginTurnTarget, pluginId: string, message: string): Promise<Record<string, unknown>> {
   let cwd = state().directories?.get(targetKey(target))
   if (!cwd) {
-    try { cwd = (await (await import('../sessionReads')).readViewSessionInfo(target.sessionId, target.provider))?.cwd ?? undefined } catch { /* sent without one */ }
+    try {
+      cwd = (await (await import('../sessionReads')).readViewSessionInfo(target.sessionId, target.provider))?.cwd ?? undefined
+    } catch {
+      /* sent without one */
+    }
   }
   return { message, [PLUGIN_FOLLOW_UP_FIELD]: pluginId, ...(cwd ? { cwd } : {}) }
 }
@@ -163,24 +183,27 @@ async function runAfterTurn(target: PluginTurnTarget, startedAt?: number): Promi
   if (getRunningSession(target.sessionId, { provider: target.provider, providerInstanceId: target.providerInstanceId })) return
   const key = targetKey(target)
   const followUps = state().followUps.get(key) ?? 0
-  const scoped = async <T,>(run: () => Promise<T>): Promise<T> => {
+  const scoped = async <T>(run: () => Promise<T>): Promise<T> => {
     if (!target.providerInstanceId) return run()
     const { withProviderInstance } = await import('../providerInstances')
     return withProviderInstance(target.providerInstanceId, target.provider, run)
   }
-  const read = (limit: number, only?: MessagePick) => scoped(async () => {
-    const { listViewSessionMessages } = await import('../sessionReads')
-    return listViewSessionMessages(target.sessionId, { limit, offset: 0, tail: true, ...(only ? { only, diffsMayFollow: true } : {}) }, target.provider)
-  })
+  const read = (limit: number, only?: MessagePick) =>
+    scoped(async () => {
+      const { listViewSessionMessages } = await import('../sessionReads')
+      return listViewSessionMessages(target.sessionId, { limit, offset: 0, tail: true, ...(only ? { only, diffsMayFollow: true } : {}) }, target.provider)
+    })
   // The hooks run one after another and several want the same tail, megabytes of it.
   let shared: { limit: number; messages: Promise<SessionMessage[]> } | undefined
   const readMessages = async (wanted = 200, only?: MessagePick) => {
     const limit = Math.max(1, Math.min(wanted, 2_000))
     if (only) return read(limit, only)
     if (!shared || shared.limit < limit) {
-      const current = shared = { limit, messages: read(limit) }
+      const current = (shared = { limit, messages: read(limit) })
       // A hook may take minutes over a model call.
-      const forget = () => { if (shared === current) shared = undefined }
+      const forget = () => {
+        if (shared === current) shared = undefined
+      }
       setTimeout(forget, SHARED_READ_MS).unref?.()
       current.messages.catch(forget)
     }
@@ -205,7 +228,10 @@ async function runAfterTurn(target: PluginTurnTarget, startedAt?: number): Promi
       if (!response.ok) throw new Error((await response.text().catch(() => '')) || `Follow-up rejected (${response.status})`)
       // Drain the stream so the provider actually runs the turn.
       const reader = response.body?.getReader()
-      if (reader) while (!(await reader.read()).done) { /* drain */ }
+      if (reader)
+        while (!(await reader.read()).done) {
+          /* drain */
+        }
     })
   } catch (error) {
     console.error(`[plugins] ${followUp.pluginId} follow-up failed:`, error)
@@ -224,10 +250,17 @@ export async function applyPluginBeforeSteer(target: PluginTurnTarget, message: 
  * person. Every provider's approval bridge calls this, so a plugin's policy
  * holds whichever agent is running.
  */
-export async function decidePermissionByPlugins(target: PluginTurnTarget, request: PluginPermissionRequest, signal?: AbortSignal): Promise<{ pluginId: string; decision: 'allow' | 'deny'; reason?: string } | null> {
+export async function decidePermissionByPlugins(
+  target: PluginTurnTarget,
+  request: PluginPermissionRequest,
+  signal?: AbortSignal,
+): Promise<{ pluginId: string; decision: 'allow' | 'deny'; reason?: string } | null> {
   applyPluginSettings(readPluginSettingsFile())
   if (!host().decidesPermissions()) return null
   const decided = await host().permission({ target, request, signal })
-  if (decided) console.info(`[plugins] ${decided.pluginId} ${decided.decision === 'allow' ? 'approved' : 'denied'} ${request.toolName ?? request.kind}${decided.reason ? `: ${decided.reason}` : ''}`)
+  if (decided)
+    console.info(
+      `[plugins] ${decided.pluginId} ${decided.decision === 'allow' ? 'approved' : 'denied'} ${request.toolName ?? request.kind}${decided.reason ? `: ${decided.reason}` : ''}`,
+    )
   return decided
 }

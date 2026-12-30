@@ -19,8 +19,16 @@ export const behavior: PluginBehaviorModule = {
     const { formatRoleTable } = await import('../../lib/pstack/roles')
     const state = await readPstack(typeof body.cwd === 'string' && body.cwd ? body.cwd : process.cwd())
     signal.throwIfAborted()
-    return { action: 'patch', body: { message: pstackMessage({
-      ...command, root: pstackLibraryDir(), adapter: `${pstackDir()}/adapter.md`, roleTable: formatRoleTable(state.roles, state.problems),
-    }) } }
+    return {
+      action: 'patch',
+      body: {
+        message: pstackMessage({
+          ...command,
+          root: pstackLibraryDir(),
+          adapter: `${pstackDir()}/adapter.md`,
+          roleTable: formatRoleTable(state.roles, state.problems),
+        }),
+      },
+    }
   },
 }

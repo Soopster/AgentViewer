@@ -12,12 +12,17 @@ export const PANEL_PADDING = 2
 
 /** The label column: as wide as the longest name, but never past a third of the row. */
 export const recordLabelWidth = (labels: readonly string[], width: number) =>
-  Math.min(Math.max(1, ...labels.map(label => diffTextWidth(label, 4))), Math.max(6, Math.floor(width / 3))) + 2
+  Math.min(Math.max(1, ...labels.map((label) => diffTextWidth(label, 4))), Math.max(6, Math.floor(width / 3))) + 2
 
 export const drawsRecords = (layout: Panels['tableLayout'], widths: readonly number[], width: number) =>
   layout === 'records' || (layout === 'auto' && !tableFits(widths, width))
 
-export function markdownPanelRenderer(ctx: RenderContext, { codeBlocks, tableLayout, theme }: Panels, fg: string, width: number): MarkdownOptions['renderBlock'] {
+export function markdownPanelRenderer(
+  ctx: RenderContext,
+  { codeBlocks, tableLayout, theme }: Panels,
+  fg: string,
+  width: number,
+): MarkdownOptions['renderBlock'] {
   if (!theme || (codeBlocks === 'plain' && tableLayout === 'grid')) return undefined
   // While a reply streams, its code block grows inside the panel that is already on screen.
   const panels = new WeakMap<Renderable, { panel: BoxRenderable; title: TextRenderable }>()
@@ -43,16 +48,16 @@ export function markdownPanelRenderer(ctx: RenderContext, { codeBlocks, tableLay
       return panel
     }
     if (block.kind !== 'table' || tableLayout === 'grid') return undefined
-    const [header, ...rows] = block.children.map(row => row.children)
+    const [header, ...rows] = block.children.map((row) => row.children)
     if (!header?.length || !rows.length) return undefined
-    const widths = header.map((_, column) => Math.max(1, ...block.children.map(row => diffTextWidth(row.children[column]?.text ?? '', 4))))
+    const widths = header.map((_, column) => Math.max(1, ...block.children.map((row) => diffTextWidth(row.children[column]?.text ?? '', 4))))
     if (!drawsRecords(tableLayout, widths, width)) return undefined
-    const labels = header.map(cell => cell.text)
+    const labels = header.map((cell) => cell.text)
     const labelWidth = recordLabelWidth(labels, width - PANEL_PADDING)
     const headerSource = block.children[0]!.raw
     const kept = tables.get(block.index)
-    const table = kept && !kept.list.isDestroyed && kept.header === headerSource ? kept
-      : { list: box({ width: '100%', rowGap: 1 }), header: headerSource, rows: [] }
+    const table =
+      kept && !kept.list.isDestroyed && kept.header === headerSource ? kept : { list: box({ width: '100%', rowGap: 1 }), header: headerSource, rows: [] }
     tables.set(block.index, table)
     for (const extra of table.rows.splice(rows.length)) extra.record.destroyRecursively()
     rows.forEach((cells, index) => {
@@ -66,8 +71,16 @@ export function markdownPanelRenderer(ctx: RenderContext, { codeBlocks, tableLay
         if (!cell?.text) return
         const line = box({ width: '100%', flexDirection: 'row' })
         line.add(new TextRenderable(ctx, { content: label, fg: theme.muted, width: labelWidth, paddingRight: 1, flexShrink: 0, wrapMode: 'word' }))
-        line.add(new TextRenderable(ctx, { content: paragraphContent(cell.raw.trim(), theme, fg), fg, flexGrow: 1, flexShrink: 1, wrapMode: 'word',
-          attributes: column ? 0 : TextAttributes.BOLD }))
+        line.add(
+          new TextRenderable(ctx, {
+            content: paragraphContent(cell.raw.trim(), theme, fg),
+            fg,
+            flexGrow: 1,
+            flexShrink: 1,
+            wrapMode: 'word',
+            attributes: column ? 0 : TextAttributes.BOLD,
+          }),
+        )
         record.add(line)
       })
       table.list.add(record, index)

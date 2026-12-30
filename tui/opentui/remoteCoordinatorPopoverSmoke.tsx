@@ -15,15 +15,30 @@ try {
   machines.writeMachines([machine])
   const { mock } = await (0, eval)('import("bun:test")')
   const local: Session = { sessionId: 'local-reader', provider: 'codex', cwd: process.cwd(), summary: 'Local conversation', lastModified: Date.now() }
-  const detail = { info: { sessionId: local.sessionId, provider: 'codex' as const, cwd: process.cwd() }, rawMessages: [], threadedMessages: [], transcriptCards: [], contextUsage: null }
+  const detail = {
+    info: { sessionId: local.sessionId, provider: 'codex' as const, cwd: process.cwd() },
+    rawMessages: [],
+    threadedMessages: [],
+    transcriptCards: [],
+    contextUsage: null,
+  }
   const detailClient = await import('./sessionDetailWorkerClient')
-  mock.module('./sessionDetailWorkerClient', () => ({ ...detailClient, readTuiSessionsAsync: async () => [local], readTuiSessionDetailAsync: async () => detail }))
+  mock.module('./sessionDetailWorkerClient', () => ({
+    ...detailClient,
+    readTuiSessionsAsync: async () => [local],
+    readTuiSessionDetailAsync: async () => detail,
+  }))
   const metadata = await import('./metadataWorkerClient')
   mock.module('./metadataWorkerClient', () => ({ ...metadata, readTuiSessionMetadataAsync: async () => ({ currentModel: null, contextUsage: null }) }))
   const service = await import('../../lib/tui/service')
-  mock.module('../../lib/tui/service', () => ({ ...service, readTuiSessions: async () => [local], readTuiSessionDetail: async () => detail,
+  mock.module('../../lib/tui/service', () => ({
+    ...service,
+    readTuiSessions: async () => [local],
+    readTuiSessionDetail: async () => detail,
     readTuiSessionMetadata: async () => ({ models: [], currentModel: null, contextUsage: null }),
-    readTuiRuntimeActivity: async () => ({ running: [], waiting: [], attention: [] }), listTuiRunningSessions: async () => [], prewarmTuiSession: async () => {},
+    readTuiRuntimeActivity: async () => ({ running: [], waiting: [], attention: [] }),
+    listTuiRunningSessions: async () => [],
+    prewarmTuiSession: async () => {},
   }))
   const drafts = await import('../../lib/tuiComposerState')
   drafts.scheduleWriteComposerDraft('codex:local-reader', 'Keep my local draft')
@@ -31,25 +46,41 @@ try {
   const { default: App } = await import('./App')
   const [width, height] = (process.env.REMOTE_PANEL_SIZE || '110x36').split('x').map(Number)
   const setup = await testRender(<App />, { width, height, kittyKeyboard: true })
-  const settle = async (ms = 60) => { await act(async () => { await setup.flush(); await new Promise(resolve => setTimeout(resolve, ms)) }) }
+  const settle = async (ms = 60) => {
+    await act(async () => {
+      await setup.flush()
+      await new Promise((resolve) => setTimeout(resolve, ms))
+    })
+  }
   const until = async (label: string, check: () => boolean) => {
     const deadline = Date.now() + 7000
-    while (Date.now() < deadline) { if (check()) return; await settle() }
+    while (Date.now() < deadline) {
+      if (check()) return
+      await settle()
+    }
     assert.fail(`${label}\n${setup.captureCharFrame()}`)
   }
   await settle(2500)
   act(() => setup.mockInput.pressKey('a'))
-  await until('remote roster appears in the real root', () => store.getCoordinatorState().agentEntries.some(entry => entry.machine?.name === machine.name && entry.agent.id === 'shared-agent'))
-  const row = store.getCoordinatorState().agentEntries.find(entry => entry.machine?.name === machine.name && entry.agent.id === 'shared-agent')!
+  await until('remote roster appears in the real root', () =>
+    store.getCoordinatorState().agentEntries.some((entry) => entry.machine?.name === machine.name && entry.agent.id === 'shared-agent'),
+  )
+  const row = store.getCoordinatorState().agentEntries.find((entry) => entry.machine?.name === machine.name && entry.agent.id === 'shared-agent')!
   act(() => store.setCoordinatorSelectedKey(row.key))
   await settle()
   act(() => setup.mockInput.pressEnter())
   await until('remote inspector opens through the root selection handler', () => setup.captureCharFrame().includes('REMOTE · render-box'))
-  await until('remote transcript and question render', () => setup.captureCharFrame().includes('render-box transcript') && setup.captureCharFrame().includes('render-box question'))
+  await until(
+    'remote transcript and question render',
+    () => setup.captureCharFrame().includes('render-box transcript') && setup.captureCharFrame().includes('render-box question'),
+  )
   act(() => setup.mockInput.pressKey('m'))
   await settle()
   assert.ok(setup.captureCharFrame().includes('Reply:'), `m targets the visible unanswered question\n${setup.captureCharFrame()}`)
-  for (const key of 'Strict policy') { act(() => setup.mockInput.pressKey(key)); await settle(1) }
+  for (const key of 'Strict policy') {
+    act(() => setup.mockInput.pressKey(key))
+    await settle(1)
+  }
   act(() => setup.mockInput.pressEnter())
   await until('remote reply confirms', () => setup.captureCharFrame().includes('Remote action confirmed'))
   const ledgerResponse = await fetch(`${machine.baseUrl}/fixture`, { headers: machines.machineHeaders(machine) })
@@ -60,20 +91,29 @@ try {
   assert.equal(ledger.snapshot.messages.filter((message: { body: string }) => message.body === 'Strict policy').length, 1)
   assert.equal(drafts.readComposerDraft('codex:local-reader'), 'Keep my local draft', 'remote input never edits the local composer')
   const control = async (body?: unknown) => {
-    const response = await fetch(`${machine.baseUrl}/fixture`, { headers: { ...machines.machineHeaders(machine), 'Content-Type': 'application/json' }, ...(body ? { method: 'POST', body: JSON.stringify(body) } : {}) })
+    const response = await fetch(`${machine.baseUrl}/fixture`, {
+      headers: { ...machines.machineHeaders(machine), 'Content-Type': 'application/json' },
+      ...(body ? { method: 'POST', body: JSON.stringify(body) } : {}),
+    })
     assert.equal(response.status, 200)
     return response.json()
   }
   await control({ native: 'tool' })
   await until('native approval appears without switching the local session', () => setup.captureCharFrame().includes('p answer native'))
   act(() => setup.mockInput.pressKey('p'))
-  await until('native inspector opens with the command', () => setup.captureCharFrame().includes('NATIVE REQUEST') && setup.captureCharFrame().includes('review-command'))
+  await until(
+    'native inspector opens with the command',
+    () => setup.captureCharFrame().includes('NATIVE REQUEST') && setup.captureCharFrame().includes('review-command'),
+  )
   act(() => setup.mockInput.pressEnter())
   await settle()
   assert.equal((await control()).nativeActions.length, 0, 'Enter reviews a decision and cannot accidentally approve')
   assert.ok(setup.captureCharFrame().includes('Confirm Allow?'), setup.captureCharFrame())
   act(() => setup.mockInput.pressKey('y'))
-  await until('native approval confirms through owning daemon', () => !setup.captureCharFrame().includes('NATIVE REQUEST') && setup.captureCharFrame().includes('Remote action confirmed'))
+  await until(
+    'native approval confirms through owning daemon',
+    () => !setup.captureCharFrame().includes('NATIVE REQUEST') && setup.captureCharFrame().includes('Remote action confirmed'),
+  )
   assert.equal((await control()).nativeActions.length, 1)
   await control({ native: 'question' })
   await until('native question appears', () => setup.captureCharFrame().includes('p answer native'))
@@ -114,12 +154,19 @@ try {
   assert.equal((await control()).nativeActions.length, beforeChanged + 1)
   if (width >= 70) {
     await act(async () => {
-      const response = await fetch(`${machine.baseUrl}/fixture`, { method: 'POST', headers: { ...machines.machineHeaders(machine), 'Content-Type': 'application/json' }, body: JSON.stringify({ mode: 'lost' }) })
+      const response = await fetch(`${machine.baseUrl}/fixture`, {
+        method: 'POST',
+        headers: { ...machines.machineHeaders(machine), 'Content-Type': 'application/json' },
+        body: JSON.stringify({ mode: 'lost' }),
+      })
       assert.equal(response.status, 200)
     })
     act(() => setup.mockInput.pressKey('m'))
     await settle()
-    for (const key of 'One remote message') { act(() => setup.mockInput.pressKey(key)); await settle(1) }
+    for (const key of 'One remote message') {
+      act(() => setup.mockInput.pressKey(key))
+      await settle(1)
+    }
     act(() => setup.mockInput.pressEnter())
     await until('lost-response journal appears', () => setup.captureCharFrame().includes('Unconfirmed message'))
     act(() => setup.mockInput.pressEscape())
@@ -134,7 +181,11 @@ try {
     const checked = await fetch(`${machine.baseUrl}/fixture`, { headers: machines.machineHeaders(machine) })
     if (!checked.ok) throw new Error('Fixture ledger read failed')
     const confirmed = await checked.json()
-    assert.equal(confirmed.snapshot.messages.filter((message: { body: string }) => message.body === 'One remote message').length, 1, 'rendered retry cannot duplicate the accepted remote effect')
+    assert.equal(
+      confirmed.snapshot.messages.filter((message: { body: string }) => message.body === 'One remote message').length,
+      1,
+      'rendered retry cannot duplicate the accepted remote effect',
+    )
   }
   act(() => setup.mockInput.pressEscape())
   await until('escape restores the local app', () => !setup.captureCharFrame().includes('REMOTE · render-box'))
@@ -161,11 +212,15 @@ try {
   act(() => setup.mockInput.pressEscape())
   await settle()
   assert.equal(drafts.readComposerDraft('codex:local-reader'), 'Keep my local draft')
-  console.log(`Remote coordinator rendered smoke passed (${width}x${height}: real-root remote selection, transcript, correlated reply, native approval/question confirmation, read-only input, escape and local draft preservation${width >= 70 ? ', lost-response journal and rendered retry' : ''})`)
+  console.log(
+    `Remote coordinator rendered smoke passed (${width}x${height}: real-root remote selection, transcript, correlated reply, native approval/question confirmation, read-only input, escape and local draft preservation${width >= 70 ? ', lost-response journal and rendered retry' : ''})`,
+  )
   act(() => setup.renderer.destroy())
 } catch (error) {
   child.kill('SIGTERM')
   console.error(error)
   process.exit(1)
-} finally { child.kill('SIGTERM') }
+} finally {
+  child.kill('SIGTERM')
+}
 process.exit(0)

@@ -23,11 +23,15 @@ export function serveBulkReads<Job>(run: (job: Job) => Promise<unknown>, afterwa
   })
   process.on('disconnect', () => process.exit(0))
   process.on('message', async ({ id, env, streamed, job }: BulkReadRequest<Job>) => {
-    for (const [key, value] of Object.entries(env)) if (value === undefined || value === null) delete process.env[key]; else process.env[key] = value
+    for (const [key, value] of Object.entries(env))
+      if (value === undefined || value === null) delete process.env[key]
+      else process.env[key] = value
     current = id
     streamEveryRead(streamed === true)
-    const reply: BulkReadReply = await run(job)
-      .then(value => ({ id, value }), error => ({ id, error: error instanceof Error ? error.message : String(error) }))
+    const reply: BulkReadReply = await run(job).then(
+      (value) => ({ id, value }),
+      (error) => ({ id, error: error instanceof Error ? error.message : String(error) }),
+    )
     process.send!(reply)
     // The next job starts from a small heap: these are the app's largest reads, one after another.
     afterwards()

@@ -21,8 +21,12 @@ export async function authorshipOf(root: string, nodes: readonly GraphNode[]): P
   for (const [file, inFile] of byFile) {
     const blame = await blameFileProvenance({ file: path.join(root, file), cwd: root }).catch(() => null)
     for (const node of inFile) {
-      if (!blame) { out.set(node.id, NONE); continue }
-      const first = node.line - 1, last = Math.min(node.endLine, blame.totalLines) - 1
+      if (!blame) {
+        out.set(node.id, NONE)
+        continue
+      }
+      const first = node.line - 1,
+        last = Math.min(node.endLine, blame.totalLines) - 1
       const lines = Math.max(1, last - first + 1)
       let covered = 0
       const bySession = new Map<string, { lines: number; title: string; model: string | null }>()

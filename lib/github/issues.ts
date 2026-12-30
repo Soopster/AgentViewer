@@ -1,9 +1,7 @@
 import { cachedGithubRead, githubCacheKey, invalidateGithubCache } from './cache'
 import { flagValue, ghFailure, parseJson, runGh, type GhResult } from './ghRunner'
 import { scrubGithubText } from './text'
-import type {
-  GithubIssueComment, GithubIssueDetail, GithubIssueFilters, GithubIssueMutation, GithubIssueSummary,
-} from './types'
+import type { GithubIssueComment, GithubIssueDetail, GithubIssueFilters, GithubIssueMutation, GithubIssueSummary } from './types'
 
 export const ISSUES_TTL_MS = 30_000
 const DEFAULT_LIMIT = 50
@@ -14,7 +12,7 @@ const VIEW_FIELDS = `${LIST_FIELDS},body`
 type Named = Array<{ login?: unknown; name?: unknown }>
 
 function names(value: unknown, key: 'login' | 'name'): string[] {
-  return (Array.isArray(value) ? value as Named : []).map(entry => scrubGithubText(entry[key])).filter(Boolean)
+  return (Array.isArray(value) ? (value as Named) : []).map((entry) => scrubGithubText(entry[key])).filter(Boolean)
 }
 
 export function toIssueSummary(raw: Record<string, unknown>): GithubIssueSummary {
@@ -67,7 +65,7 @@ export function fetchGithubIssue(cwd: string, number: number): Promise<GithubIss
     const result = await runGh(cwd, ['issue', 'view', String(number), '--json', `${VIEW_FIELDS},comments`])
     if (result.code !== 0) throw ghFailure(result, `Unable to read issue #${number}.`)
     const raw = parseJson<Record<string, unknown>>(result.stdout, {})
-    const thread = (Array.isArray(raw.comments) ? raw.comments as Array<Record<string, unknown>> : []).map(toIssueComment)
+    const thread = (Array.isArray(raw.comments) ? (raw.comments as Array<Record<string, unknown>>) : []).map(toIssueComment)
     return { ...toIssueSummary(raw), body: scrubGithubText(raw.body), thread }
   })
 }
@@ -114,5 +112,5 @@ export async function mutateGithubIssue(cwd: string, mutation: GithubIssueMutati
   if (result.code !== 0) throw ghFailure(result, `Issue ${mutation.action} failed.`)
   invalidateGithubCache(cwd, 'issues')
   invalidateGithubCache(cwd, 'inbox')
-  return result.stdout.split('\n').find(line => line.startsWith('https://')) ?? ''
+  return result.stdout.split('\n').find((line) => line.startsWith('https://')) ?? ''
 }

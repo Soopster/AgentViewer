@@ -7,9 +7,11 @@ type LocalTab = Awaited<ReturnType<typeof openPreview>>
 // running the agent. In attach mode that machine may not be the TUI client.
 export async function connectPreview(url: string, onClose: () => void) {
   if (!isRemoteAttached()) return (await import('../../../lib/browser/preview')).openPreview(url, onClose)
-  const call = <T>(action: Action, id?: string) => remoteJson<T>('/api/browser', {
-    method: 'POST', body: JSON.stringify({ ...action, id }),
-  })
+  const call = <T>(action: Action, id?: string) =>
+    remoteJson<T>('/api/browser', {
+      method: 'POST',
+      body: JSON.stringify({ ...action, id }),
+    })
   const { id } = await call<{ id: string }>({ op: 'open', url })
   let closed = false
   return {

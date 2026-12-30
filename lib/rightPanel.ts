@@ -15,13 +15,17 @@ import { PLUGIN_MANIFESTS, getPluginSurface, isPluginPanelSurfaceId, type Plugin
 
 export const BUILTIN_PANEL_SURFACE_KINDS = ['browser', 'terminal', 'pull-request', 'agents'] as const
 export type RightPanelSurfaceKind = (typeof BUILTIN_PANEL_SURFACE_KINDS)[number] | PluginPanelSurfaceId
-export const RIGHT_PANEL_SURFACE_KINDS: readonly RightPanelSurfaceKind[] = [...new Set<RightPanelSurfaceKind>([
-  'browser', 'terminal',
-  ...PLUGIN_MANIFESTS.flatMap(manifest => manifest.surfaces.filter(surface => (surface.placements as readonly string[]).includes('panel')))
-    .sort((a, b) => ('panelOrder' in a ? a.panelOrder : 100) - ('panelOrder' in b ? b.panelOrder : 100))
-    .map(surface => surface.id as PluginPanelSurfaceId),
-  'pull-request', 'agents',
-])]
+export const RIGHT_PANEL_SURFACE_KINDS: readonly RightPanelSurfaceKind[] = [
+  ...new Set<RightPanelSurfaceKind>([
+    'browser',
+    'terminal',
+    ...PLUGIN_MANIFESTS.flatMap((manifest) => manifest.surfaces.filter((surface) => (surface.placements as readonly string[]).includes('panel')))
+      .sort((a, b) => ('panelOrder' in a ? a.panelOrder : 100) - ('panelOrder' in b ? b.panelOrder : 100))
+      .map((surface) => surface.id as PluginPanelSurfaceId),
+    'pull-request',
+    'agents',
+  ]),
+]
 
 /**
  * Kinds that may have more than one open surface at a time — two localhost
@@ -61,9 +65,7 @@ const RIGHT_PANEL_MAX_WIDTH_FRACTION = 0.7
 
 export function rightPanelMaxWidth(viewportWidth: number, containerWidth?: number): number {
   const fractionCap = Math.floor(viewportWidth * RIGHT_PANEL_MAX_WIDTH_FRACTION)
-  const containerCap = containerWidth === undefined
-    ? Number.POSITIVE_INFINITY
-    : Math.floor(containerWidth) - RIGHT_PANEL_SIBLING_MIN_WIDTH
+  const containerCap = containerWidth === undefined ? Number.POSITIVE_INFINITY : Math.floor(containerWidth) - RIGHT_PANEL_SIBLING_MIN_WIDTH
   // Never below the panel's own minimum: when the row cannot fit both columns'
   // minimums the transcript yields, and an inverted max/min would resolve to
   // min and overwrite the user's stored width on the next drag.
@@ -98,17 +100,16 @@ export function parseRightPanelState(raw: string | null): RightPanelState {
           return [{ id, kind, ...(typeof url === 'string' ? { url } : {}) }]
         })
       : []
-    const activeId = typeof parsed.activeId === 'string' && surfaces.some((s) => s.id === parsed.activeId)
-      ? parsed.activeId
-      : surfaces[0]?.id ?? null
+    const activeId = typeof parsed.activeId === 'string' && surfaces.some((s) => s.id === parsed.activeId) ? parsed.activeId : (surfaces[0]?.id ?? null)
     return {
       open: parsed.open === true,
       expanded: parsed.expanded === true,
       surfaces,
       activeId,
-      width: typeof parsed.width === 'number' && Number.isFinite(parsed.width)
-        ? Math.max(RIGHT_PANEL_MIN_WIDTH, Math.round(parsed.width))
-        : RIGHT_PANEL_DEFAULT_WIDTH,
+      width:
+        typeof parsed.width === 'number' && Number.isFinite(parsed.width)
+          ? Math.max(RIGHT_PANEL_MIN_WIDTH, Math.round(parsed.width))
+          : RIGHT_PANEL_DEFAULT_WIDTH,
     }
   } catch {
     return EMPTY_RIGHT_PANEL_STATE
@@ -138,16 +139,28 @@ export function surfaceKindShortcut(kind: RightPanelSurfaceKind): string {
 export function surfaceKindDescription(kind: RightPanelSurfaceKind): string {
   if (kind === 'agents') return 'Follow subagents and workflows.'
   const surface = isPluginPanelSurfaceId(kind) ? getPluginSurface(kind as PluginPanelSurfaceId) : null
-  return surface?.summary ?? PLUGIN_MANIFESTS.find(manifest => manifest.surfaces.some(candidate => candidate.id === kind))?.description ?? ''
+  return surface?.summary ?? PLUGIN_MANIFESTS.find((manifest) => manifest.surfaces.some((candidate) => candidate.id === kind))?.description ?? ''
 }
 
 /** Metadata defaults are computed once; rendering only merges host overrides. */
-const PANEL_AVAILABILITY_DEFAULTS = Object.fromEntries((['web', 'tui'] as const).map(renderer => [renderer,
-  Object.fromEntries(RIGHT_PANEL_SURFACE_KINDS.map(kind => [kind,
-    isPluginPanelSurfaceId(kind) && PLUGIN_MANIFESTS.some(manifest => (manifest.renderers as readonly string[]).includes(renderer) && manifest.surfaces.some(surface => surface.id === kind)),
-  ])),
-])) as Record<'web' | 'tui', Record<RightPanelSurfaceKind, boolean>>
+const PANEL_AVAILABILITY_DEFAULTS = Object.fromEntries(
+  (['web', 'tui'] as const).map((renderer) => [
+    renderer,
+    Object.fromEntries(
+      RIGHT_PANEL_SURFACE_KINDS.map((kind) => [
+        kind,
+        isPluginPanelSurfaceId(kind) &&
+          PLUGIN_MANIFESTS.some(
+            (manifest) => (manifest.renderers as readonly string[]).includes(renderer) && manifest.surfaces.some((surface) => surface.id === kind),
+          ),
+      ]),
+    ),
+  ]),
+) as Record<'web' | 'tui', Record<RightPanelSurfaceKind, boolean>>
 
-export function panelSurfaceAvailability(renderer: 'web' | 'tui', overrides: Partial<Record<RightPanelSurfaceKind, boolean>>): Record<RightPanelSurfaceKind, boolean> {
+export function panelSurfaceAvailability(
+  renderer: 'web' | 'tui',
+  overrides: Partial<Record<RightPanelSurfaceKind, boolean>>,
+): Record<RightPanelSurfaceKind, boolean> {
   return { ...PANEL_AVAILABILITY_DEFAULTS[renderer], ...overrides }
 }

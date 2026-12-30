@@ -31,7 +31,16 @@ const getter = (tabId, source) => async (path) => {
   const { status, body } = reply?.result ?? { status: 0 }
   if (status < 200 || status >= 300) {
     const signedOut = status === 401 || status === 403
-    throw Object.assign(new Error(signedOut ? `Sign in to ${PLATFORMS[source].name} in this browser, then try again.` : status === 429 ? 'The site asked us to slow down. Try again later.' : `The site answered ${status || 'nothing'}.`), { status })
+    throw Object.assign(
+      new Error(
+        signedOut
+          ? `Sign in to ${PLATFORMS[source].name} in this browser, then try again.`
+          : status === 429
+            ? 'The site asked us to slow down. Try again later.'
+            : `The site answered ${status || 'nothing'}.`,
+      ),
+      { status },
+    )
   }
   return JSON.parse(body)
 }
@@ -45,10 +54,11 @@ function connectHost() {
     const reason = chrome.runtime.lastError?.message ?? 'Brumby closed the connection.'
     while (waiting.length) waiting.shift().reject(new Error(`${reason} Run: brumby chrome setup`))
   })
-  const send = (message) => new Promise((resolve, reject) => {
-    waiting.push({ resolve: (reply) => reply.error ? reject(new Error(reply.error)) : resolve(reply), reject })
-    port.postMessage(message)
-  })
+  const send = (message) =>
+    new Promise((resolve, reject) => {
+      waiting.push({ resolve: (reply) => (reply.error ? reject(new Error(reply.error)) : resolve(reply)), reject })
+      port.postMessage(message)
+    })
   return { send, close: () => port.disconnect() }
 }
 
@@ -57,14 +67,21 @@ let running = false
 async function sync(source) {
   if (running) return
   running = true
-  const say = (text) => { void chrome.runtime.sendMessage({ status: text }).catch(() => {}) }
+  const say = (text) => {
+    void chrome.runtime.sendMessage({ status: text }).catch(() => {})
+  }
   let host
   try {
     const name = PLATFORMS[source].name
     say(`Reading ${name}…`)
     host = connectHost()
     const get = getter(await loadedTab(PLATFORMS[source].origin), source)
-    const counts = await syncPlatform({ source, get, host: host.send, progress: ({ checked, copied }) => say(`${name}: ${checked} checked, ${copied} copied…`) })
+    const counts = await syncPlatform({
+      source,
+      get,
+      host: host.send,
+      progress: ({ checked, copied }) => say(`${name}: ${checked} checked, ${copied} copied…`),
+    })
     say(`${name}: ${counts.copied} copied, ${counts.checked - counts.copied - counts.failed} already there${counts.failed ? `, ${counts.failed} failed` : ''}.`)
   } catch (error) {
     say(error.message)

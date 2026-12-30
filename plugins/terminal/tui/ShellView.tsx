@@ -28,7 +28,9 @@ export function ShellView({
   const shell = shells.find((entry) => entry.id === shellId) ?? null
 
   // The PTY is told the pane's size, so line editing and full-screen programs wrap where the pane does.
-  useEffect(() => { resizeShell(shellId, width, height) }, [height, shellId, width])
+  useEffect(() => {
+    resizeShell(shellId, width, height)
+  }, [height, shellId, width])
 
   const runs = useMemo(() => {
     const term = shellTerminal(shellId)
@@ -38,7 +40,12 @@ export function ShellView({
   }, [shell?.version, shellId, scrollBack, showCursor, theme])
 
   if (!shell) return <text fg={theme.dim}>This shell has closed.</text>
-  if (shell.error) return <text fg={theme.red} wrapMode="word" width={width}>{shell.error}</text>
+  if (shell.error)
+    return (
+      <text fg={theme.red} wrapMode="word" width={width}>
+        {shell.error}
+      </text>
+    )
 
   return (
     <box height={height} width={width} overflow="hidden">
@@ -46,9 +53,13 @@ export function ShellView({
       <SpanText wrapMode="none">
         {runs.map((row, index) => (
           <span key={index}>
-            {row.length === 0 ? ' ' : row.map((run, part) => (
-              <span key={part} fg={run.fg} bg={run.bg} attributes={run.attributes}>{run.text}</span>
-            ))}
+            {row.length === 0
+              ? ' '
+              : row.map((run, part) => (
+                  <span key={part} fg={run.fg} bg={run.bg} attributes={run.attributes}>
+                    {run.text}
+                  </span>
+                ))}
             {index < runs.length - 1 ? '\n' : ''}
           </span>
         ))}

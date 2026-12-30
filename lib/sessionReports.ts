@@ -26,8 +26,7 @@ declare global {
 }
 const reports = () => (globalThis.__brumbySessionReports ??= new Map())
 
-export const isReportedState = (value: unknown): value is ReportedState =>
-  value === 'working' || value === 'blocked' || value === 'idle'
+export const isReportedState = (value: unknown): value is ReportedState => value === 'working' || value === 'blocked' || value === 'idle'
 
 function prune(now: number): void {
   const store = reports()
@@ -40,22 +39,30 @@ function prune(now: number): void {
 }
 
 /** Returns the stored report, or null when an equal-or-newer `seq` from this source already holds. */
-export function recordSessionReport(input: {
-  source: string
-  state: ReportedState
-  sessionId?: string | null
-  seq?: number
-  ttlMs?: number
-}, now = Date.now()): SessionReport | null {
+export function recordSessionReport(
+  input: {
+    source: string
+    state: ReportedState
+    sessionId?: string | null
+    seq?: number
+    ttlMs?: number
+  },
+  now = Date.now(),
+): SessionReport | null {
   const source = input.source.trim().slice(0, 120)
   if (!source) throw new Error('source is required')
   prune(now)
   const previous = reports().get(source)
-  const seq = Number.isSafeInteger(input.seq) ? input.seq as number : (previous?.seq ?? 0) + 1
+  const seq = Number.isSafeInteger(input.seq) ? (input.seq as number) : (previous?.seq ?? 0) + 1
   if (previous && seq <= previous.seq) return null
   const ttl = Math.min(Math.max(input.ttlMs ?? DEFAULT_REPORT_TTL_MS, 1000), MAX_REPORT_TTL_MS)
   const report: SessionReport = {
-    source, sessionId: input.sessionId?.trim() || null, state: input.state, seq, reportedAt: now, expiresAt: now + ttl,
+    source,
+    sessionId: input.sessionId?.trim() || null,
+    state: input.state,
+    seq,
+    reportedAt: now,
+    expiresAt: now + ttl,
   }
   reports().delete(source)
   reports().set(source, report)
@@ -64,8 +71,7 @@ export function recordSessionReport(input: {
 
 export function listSessionReports(sessionId?: string, now = Date.now()): SessionReport[] {
   prune(now)
-  return [...reports().values()].filter((report) => !sessionId || report.sessionId === sessionId)
-    .sort((a, b) => b.reportedAt - a.reportedAt)
+  return [...reports().values()].filter((report) => !sessionId || report.sessionId === sessionId).sort((a, b) => b.reportedAt - a.reportedAt)
 }
 
 export function clearSessionReport(source: string): boolean {

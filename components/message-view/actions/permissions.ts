@@ -17,11 +17,13 @@ export type RespondToPermissionContext = {
   sessionActionLoading: string | null
 }
 
-export async function runRespondToPermission(ctx: RespondToPermissionContext, permission: PendingPermission, response: 'once' | 'always' | 'reject', permissionMode?: 'acceptEdits' | 'default') {
-  const {
-    setSessionActionLoading, setSessionActionError, setPendingPermissions, session,
-    sessionActionLoading,
-  } = ctx
+export async function runRespondToPermission(
+  ctx: RespondToPermissionContext,
+  permission: PendingPermission,
+  response: 'once' | 'always' | 'reject',
+  permissionMode?: 'acceptEdits' | 'default',
+) {
+  const { setSessionActionLoading, setSessionActionError, setPendingPermissions, session, sessionActionLoading } = ctx
   if (response === 'once' && permission.elicitation?.mode === 'url' && permission.url) {
     window.open(permission.url, '_blank', 'noopener,noreferrer')
   }
@@ -61,14 +63,14 @@ export async function runRespondToPermission(ctx: RespondToPermissionContext, pe
     })
     const data = await readOptionalJsonResponse(res, {})
     if (data.error) throw Object.assign(new Error(data.error), { code: (data as { code?: string }).code })
-    setPendingPermissions((prev) => prev.filter((entry) =>
-      entry.id !== permission.id || (permission.sessionId !== undefined && entry.sessionId !== permission.sessionId)
-    ))
+    setPendingPermissions((prev) =>
+      prev.filter((entry) => entry.id !== permission.id || (permission.sessionId !== undefined && entry.sessionId !== permission.sessionId)),
+    )
   } catch (err) {
     if (isPendingRequestGone(err)) {
-      setPendingPermissions((prev) => prev.filter((entry) =>
-        entry.id !== permission.id || (permission.sessionId !== undefined && entry.sessionId !== permission.sessionId)
-      ))
+      setPendingPermissions((prev) =>
+        prev.filter((entry) => entry.id !== permission.id || (permission.sessionId !== undefined && entry.sessionId !== permission.sessionId)),
+      )
       setSessionActionError(PENDING_REQUEST_GONE_NOTICE)
     } else {
       setSessionActionError(err instanceof Error ? err.message : 'Failed to respond to permission')
@@ -86,11 +88,13 @@ export type RespondToQuestionContext = {
   setPendingPermissions: Dispatch<SetStateAction<PendingPermission[]>>
 }
 
-export async function runRespondToQuestion(ctx: RespondToQuestionContext, permission: PendingPermission, answers: PendingQuestionAnswers, options?: QuestionResponseOptions) {
-  const {
-    session, sessionActionLoading, setSessionActionLoading, setSessionActionError,
-    setPendingPermissions,
-  } = ctx
+export async function runRespondToQuestion(
+  ctx: RespondToQuestionContext,
+  permission: PendingPermission,
+  answers: PendingQuestionAnswers,
+  options?: QuestionResponseOptions,
+) {
+  const { session, sessionActionLoading, setSessionActionLoading, setSessionActionError, setPendingPermissions } = ctx
   if (!session || sessionActionLoading) return
   setSessionActionLoading(`permission:${permission.id}`)
   setSessionActionError(null)
@@ -110,14 +114,14 @@ export async function runRespondToQuestion(ctx: RespondToQuestionContext, permis
     })
     const data = await readOptionalJsonResponse(res, {})
     if (data.error) throw Object.assign(new Error(data.error), { code: (data as { code?: string }).code })
-    setPendingPermissions((prev) => prev.filter((entry) =>
-      entry.id !== permission.id || (permission.sessionId !== undefined && entry.sessionId !== permission.sessionId)
-    ))
+    setPendingPermissions((prev) =>
+      prev.filter((entry) => entry.id !== permission.id || (permission.sessionId !== undefined && entry.sessionId !== permission.sessionId)),
+    )
   } catch (err) {
     if (isPendingRequestGone(err)) {
-      setPendingPermissions((prev) => prev.filter((entry) =>
-        entry.id !== permission.id || (permission.sessionId !== undefined && entry.sessionId !== permission.sessionId)
-      ))
+      setPendingPermissions((prev) =>
+        prev.filter((entry) => entry.id !== permission.id || (permission.sessionId !== undefined && entry.sessionId !== permission.sessionId)),
+      )
       setSessionActionError(PENDING_REQUEST_GONE_NOTICE)
     } else {
       setSessionActionError(err instanceof Error ? err.message : 'Failed to submit answer')

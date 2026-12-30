@@ -18,7 +18,12 @@ export const IDLE_WARN_MS = Math.max(60_000, Number(process.env.BRUMBY_COORD_IDL
 const TERMINAL: ReadonlySet<ProtocolTask['status']> = new Set(['completed', 'failed', 'cancelled'])
 
 function normalizePath(value: string): string {
-  return value.trim().replace(/\\/g, '/').replace(/^\.?\//, '').replace(/\/+/g, '/').replace(/\/$/, '')
+  return value
+    .trim()
+    .replace(/\\/g, '/')
+    .replace(/^\.?\//, '')
+    .replace(/\/+/g, '/')
+    .replace(/\/$/, '')
 }
 
 /** Whole-tree grants (`**`, `.`) say nothing about where work lands, so they never count as overlap. */
@@ -103,17 +108,19 @@ export function computeRunRollup(input: {
   if (budget?.maxCostUsd) fractions.push({ label: 'cost', fraction: spent.costUsd / budget.maxCostUsd })
   if (budget?.maxDurationMinutes) fractions.push({ label: 'time', fraction: elapsedMs / (budget.maxDurationMinutes * 60_000) })
   const worst = fractions.sort((a, b) => b.fraction - a.fraction)[0]
-  const budgetWarning = worst && worst.fraction >= BUDGET_WARN_FRACTION && !['completed', 'failed', 'cancelled', 'stopped'].includes(run.status)
-    ? `${Math.min(999, Math.round(worst.fraction * 100))}% of the ${worst.label} budget is used`
-    : undefined
+  const budgetWarning =
+    worst && worst.fraction >= BUDGET_WARN_FRACTION && !['completed', 'failed', 'cancelled', 'stopped'].includes(run.status)
+      ? `${Math.min(999, Math.round(worst.fraction * 100))}% of the ${worst.label} budget is used`
+      : undefined
 
   const unfinished = counts.active + counts.pending
   const lastActivity = input.lastActivityAt ? Date.parse(input.lastActivityAt) : NaN
   const idleMs = Number.isFinite(lastActivity) ? now - lastActivity : 0
   // `blocked` is a run waiting on a human, which can legitimately sit for a long time.
-  const idleWarning = unfinished > 0 && idleMs >= IDLE_WARN_MS && ['planning', 'running', 'synthesizing'].includes(run.status)
-    ? `nothing has happened for ${formatIdle(idleMs)} with ${unfinished} task${unfinished === 1 ? '' : 's'} unfinished — a teammate may be stuck, or the server driving this run restarted`
-    : undefined
+  const idleWarning =
+    unfinished > 0 && idleMs >= IDLE_WARN_MS && ['planning', 'running', 'synthesizing'].includes(run.status)
+      ? `nothing has happened for ${formatIdle(idleMs)} with ${unfinished} task${unfinished === 1 ? '' : 's'} unfinished — a teammate may be stuck, or the server driving this run restarted`
+      : undefined
 
   // Overlap between two different, still-relevant tasks. Cancelled and failed
   // work will not land, so it cannot collide with anything.
@@ -175,7 +182,13 @@ export function computeRunRollup(input: {
       queue.push(...(dependents.get(next) ?? []))
     }
     if (seen.size >= HOLD_UP_MIN) {
-      holdUps.push({ taskId: task.id, title: task.title, status: task.status, owner: task.ownerAgentId ? input.agentNames.get(task.ownerAgentId) : undefined, holdsUp: seen.size })
+      holdUps.push({
+        taskId: task.id,
+        title: task.title,
+        status: task.status,
+        owner: task.ownerAgentId ? input.agentNames.get(task.ownerAgentId) : undefined,
+        holdsUp: seen.size,
+      })
     }
   }
   holdUps.sort((a, b) => b.holdsUp - a.holdsUp || a.taskId.localeCompare(b.taskId))
@@ -183,7 +196,17 @@ export function computeRunRollup(input: {
   const touched = new Set<string>()
   for (const task of tasks) for (const file of task.receipt?.filesChanged ?? []) touched.add(normalizePath(file))
 
-  return { elapsedMs, tasks: counts, usage: spent, usageAvailability: { tokens: usage.totalTokens !== undefined, cost: usage.costUsd !== undefined }, budgetWarning, idleWarning, filesTouched: touched.size, overlaps, holdUps: holdUps.slice(0, MAX_HOLD_UP_LINES) }
+  return {
+    elapsedMs,
+    tasks: counts,
+    usage: spent,
+    usageAvailability: { tokens: usage.totalTokens !== undefined, cost: usage.costUsd !== undefined },
+    budgetWarning,
+    idleWarning,
+    filesTouched: touched.size,
+    overlaps,
+    holdUps: holdUps.slice(0, MAX_HOLD_UP_LINES),
+  }
 }
 
 function formatIdle(ms: number): string {
@@ -202,10 +225,18 @@ export function formatRunRollup(rollup: ProtocolRunRollup, budget?: ProtocolRun[
     `${rollup.tasks.done}/${rollup.tasks.total} done`,
     rollup.tasks.failed ? `${rollup.tasks.failed} failed` : '',
     rollup.tasks.blocked ? `${rollup.tasks.blocked} blocked` : '',
-    rollup.usageAvailability ? rollup.usageAvailability.tokens ? `reported ${tokenText}` : 'tokens unavailable' : rollup.usage.totalTokens || rollup.usage.costUsd ? tokenText : '',
-    rollup.usageAvailability ? rollup.usageAvailability.cost ? `reported ${cost}` : 'cost unavailable' : rollup.usage.costUsd ? cost : '',
+    rollup.usageAvailability
+      ? rollup.usageAvailability.tokens
+        ? `reported ${tokenText}`
+        : 'tokens unavailable'
+      : rollup.usage.totalTokens || rollup.usage.costUsd
+        ? tokenText
+        : '',
+    rollup.usageAvailability ? (rollup.usageAvailability.cost ? `reported ${cost}` : 'cost unavailable') : rollup.usage.costUsd ? cost : '',
     time,
-  ].filter(Boolean).join(' · ')
+  ]
+    .filter(Boolean)
+    .join(' · ')
 }
 
 export const MAX_OVERLAP_LINES = 3
@@ -215,7 +246,10 @@ export const MAX_OVERLAP_LINES = 3
  * same thing and a rule here is asserted once. Only overlaps that can still
  * happen are listed: two finished tasks that touched one file are history.
  */
-export function describeRunRollup(rollup: ProtocolRunRollup, budget?: ProtocolRun['budget']): {
+export function describeRunRollup(
+  rollup: ProtocolRunRollup,
+  budget?: ProtocolRun['budget'],
+): {
   summary: string
   warning?: string
   /** Stall notice (idle run), shown beside the budget warning. */
@@ -238,7 +272,10 @@ export function describeRunRollup(rollup: ProtocolRunRollup, budget?: ProtocolRu
     idleWarning: rollup.idleWarning,
     overlapLines,
     hiddenOverlaps: Math.max(0, live.length - overlapLines.length),
-    holdUpLines: rollup.holdUps.map((entry) => `${entry.taskId} “${entry.title}” (${[entry.owner, entry.status.replace('_', ' ')].filter(Boolean).join(', ')}) holds up ${entry.holdsUp} task${entry.holdsUp === 1 ? '' : 's'}`),
+    holdUpLines: rollup.holdUps.map(
+      (entry) =>
+        `${entry.taskId} “${entry.title}” (${[entry.owner, entry.status.replace('_', ' ')].filter(Boolean).join(', ')}) holds up ${entry.holdsUp} task${entry.holdsUp === 1 ? '' : 's'}`,
+    ),
     attentionCount: (rollup.budgetWarning ? 1 : 0) + (rollup.idleWarning ? 1 : 0) + (live.length > 0 ? 1 : 0),
   }
 }

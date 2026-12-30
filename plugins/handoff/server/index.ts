@@ -14,9 +14,13 @@ export const behavior: PluginBehaviorModule = {
       return { action: 'block', reason: 'Send a normal message first to continue this conversation.' }
     }
     const history = await segments(part)
-    return { action: 'patch', body: {
-      message: historyContext(history, part.thread.id) + message,
-      cwd: part.thread.cwd, isPendingSession: part.thread.pending,
-    } }
+    return {
+      action: 'patch',
+      body: {
+        message: historyContext(history, part.thread.id) + message,
+        cwd: part.thread.cwd,
+        isPendingSession: part.thread.pending,
+      },
+    }
   },
 }

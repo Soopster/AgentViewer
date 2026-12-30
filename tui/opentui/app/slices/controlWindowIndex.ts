@@ -42,7 +42,7 @@ export type UseControlWindowIndexGroupContext = {
   selectedSessionKey: string | null
   focusedWindowItem: WindowItem | null
   renderer: CliRenderer
-  rectOf: (id: string) => { x: number; y: number; width: number; height: number; } | null
+  rectOf: (id: string) => { x: number; y: number; width: number; height: number } | null
   width: number
   height: number
   popoverHostSlot: number
@@ -63,9 +63,9 @@ export type UseControlWindowIndexGroupContext = {
   leaveWindowControls: () => void
   pendingPermissions: PendingPermission[]
   windowControlsBlocked: boolean
-  contextMenuCell: Cell<{ x: number; y: number; title: string; items: ContextMenuItem[]; } | null>
+  contextMenuCell: Cell<{ x: number; y: number; title: string; items: ContextMenuItem[] } | null>
   commandPaletteOpenCell: Cell<boolean>
-  setContextMenu: React.Dispatch<React.SetStateAction<{ x: number; y: number; title: string; items: ContextMenuItem[]; } | null>>
+  setContextMenu: React.Dispatch<React.SetStateAction<{ x: number; y: number; title: string; items: ContextMenuItem[] } | null>>
   setControlMenuTarget: React.Dispatch<React.SetStateAction<string | null>>
   setChordHelp: React.Dispatch<React.SetStateAction<ChordHelpState | null>>
   setSplitChordPending: React.Dispatch<React.SetStateAction<boolean>>
@@ -76,7 +76,7 @@ export type UseControlWindowIndexGroupContext = {
   tabFocusedWindow: (target?: number | null) => void
   floatWindowKey: (key: string, session?: Session) => void
   openPopoverTabMoveMenu: (id: WindowSurfaceId) => void
-  openMoveWorkspaceMenu: (sourceId: string, target: string, singleTab?: boolean, point?: { x: number; y: number; }) => void
+  openMoveWorkspaceMenu: (sourceId: string, target: string, singleTab?: boolean, point?: { x: number; y: number }) => void
   workspaceId: string
   toggleFullscreenMode: (forced?: boolean) => void
   toggleWindowZoom: (target?: number | null) => void
@@ -104,7 +104,7 @@ export type UseControlWindowIndexGroupContext = {
   splitFocusedWindow: (orientation: SplitPaneOrientation, target?: number | null) => void
   selectedWindowIndex: number
   selectedSession: Session | null
-  treeGeometry: { layout: WindowLayout; rects: Map<number, SplitRect>; dividers: SplitDivider[]; } | null
+  treeGeometry: { layout: WindowLayout; rects: Map<number, SplitRect>; dividers: SplitDivider[] } | null
   fittedWindows: WindowLayout
   showNotice: (tone: NoticeTone, text: string, durationMs?: number) => void
   popoverTabToWindow: (id: WindowSurfaceId) => void
@@ -121,34 +121,111 @@ export type UseControlWindowIndexGroupContext = {
 
 export function useControlWindowIndexGroup(ctx: UseControlWindowIndexGroupContext) {
   const {
-    shownPopoverTab, floatingKey, windowItems, windowItemKey, splitFocusIndex, selectedSessionKey,
-    focusedWindowItem, renderer, rectOf, width, height, popoverHostSlot, windowSurfaceTitle,
-    visibleSplitPaneCount, windowNumberOffset, windowKeyTitle, floatingItem, windowPresentation,
-    windowZoom, windowSurfacePeek, setSurfacePanelFocused, setFocusedPane, focusReaderFromSplit,
-    focusSplitPane, endWindowResizeGroup, windowControlMode, leaveWindowControls,
-    pendingPermissions, windowControlsBlocked, contextMenuCell, commandPaletteOpenCell, setContextMenu,
-    setControlMenuTarget, setChordHelp, setSplitChordPending, setCommandChordPending,
-    setWindowControlMode, windowResizeGroupRef, closePopoverTab, tabFocusedWindow, floatWindowKey,
-    openPopoverTabMoveMenu, openMoveWorkspaceMenu, workspaceId, toggleFullscreenMode,
-    toggleWindowZoom, resizeFocusedWindow, resizeSecondaryDivider, checkpointWindowLayout,
-    reconciledSplitTree, setWindowSplitTree, setSplitReaderShare, setSplitSecondaryShare,
-    setSplitBottomShare, setSplitWeights, splitArrangement, splitReaderLast, undoWindowLayout,
-    swapWindowInDirection, breakOutWindowTab, toggleFloatingFocused, windowStackFor,
-    closeWindowTab, closeFloatingWindow, closeSurfaceWindow, closeSplitPane, setWindowPickerOpen,
-    splitFocusedWindow, selectedWindowIndex, selectedSession, treeGeometry, fittedWindows,
-    showNotice, popoverTabToWindow, popoverTabToFullScreen, returnPopoverWindow, windowSurfaceMeta,
-    returningPopoverRef, openPopoverTab, openPopoverInNewTab, setPopoverOpen, moveSurfaceToPanel,
-    openSurfaceWindow, orderedWindowKeys, commitWindowKeys, rememberClosedWindow, clearClosedSession, lightweightWindows, setLightweightWindows,
+    shownPopoverTab,
+    floatingKey,
+    windowItems,
+    windowItemKey,
+    splitFocusIndex,
+    selectedSessionKey,
+    focusedWindowItem,
+    renderer,
+    rectOf,
+    width,
+    height,
+    popoverHostSlot,
+    windowSurfaceTitle,
+    visibleSplitPaneCount,
+    windowNumberOffset,
+    windowKeyTitle,
+    floatingItem,
+    windowPresentation,
+    windowZoom,
+    windowSurfacePeek,
+    setSurfacePanelFocused,
+    setFocusedPane,
+    focusReaderFromSplit,
+    focusSplitPane,
+    endWindowResizeGroup,
+    windowControlMode,
+    leaveWindowControls,
+    pendingPermissions,
+    windowControlsBlocked,
+    contextMenuCell,
+    commandPaletteOpenCell,
+    setContextMenu,
+    setControlMenuTarget,
+    setChordHelp,
+    setSplitChordPending,
+    setCommandChordPending,
+    setWindowControlMode,
+    windowResizeGroupRef,
+    closePopoverTab,
+    tabFocusedWindow,
+    floatWindowKey,
+    openPopoverTabMoveMenu,
+    openMoveWorkspaceMenu,
+    workspaceId,
+    toggleFullscreenMode,
+    toggleWindowZoom,
+    resizeFocusedWindow,
+    resizeSecondaryDivider,
+    checkpointWindowLayout,
+    reconciledSplitTree,
+    setWindowSplitTree,
+    setSplitReaderShare,
+    setSplitSecondaryShare,
+    setSplitBottomShare,
+    setSplitWeights,
+    splitArrangement,
+    splitReaderLast,
+    undoWindowLayout,
+    swapWindowInDirection,
+    breakOutWindowTab,
+    toggleFloatingFocused,
+    windowStackFor,
+    closeWindowTab,
+    closeFloatingWindow,
+    closeSurfaceWindow,
+    closeSplitPane,
+    setWindowPickerOpen,
+    splitFocusedWindow,
+    selectedWindowIndex,
+    selectedSession,
+    treeGeometry,
+    fittedWindows,
+    showNotice,
+    popoverTabToWindow,
+    popoverTabToFullScreen,
+    returnPopoverWindow,
+    windowSurfaceMeta,
+    returningPopoverRef,
+    openPopoverTab,
+    openPopoverInNewTab,
+    setPopoverOpen,
+    moveSurfaceToPanel,
+    openSurfaceWindow,
+    orderedWindowKeys,
+    commitWindowKeys,
+    rememberClosedWindow,
+    clearClosedSession,
+    lightweightWindows,
+    setLightweightWindows,
   } = ctx
 
   const controlWindowIndex = (key: string): number | null | undefined => {
     if (shownPopoverTab && (key === 'reader' || key === surfaceWindowKey(shownPopoverTab))) return null
     if (floatingKey === key) return FLOATING_PANE_INDEX
-    const index = windowItems.findIndex(item => windowItemKey(item) === key)
+    const index = windowItems.findIndex((item) => windowItemKey(item) === key)
     return index < 0 ? undefined : index
   }
-  const focusedControlKey = () => splitFocusIndex === null ? (shownPopoverTab ? surfaceWindowKey(shownPopoverTab) : selectedSessionKey ?? 'empty')
-    : focusedWindowItem ? windowItemKey(focusedWindowItem) : 'reader'
+  const focusedControlKey = () =>
+    splitFocusIndex === null
+      ? shownPopoverTab
+        ? surfaceWindowKey(shownPopoverTab)
+        : (selectedSessionKey ?? 'empty')
+      : focusedWindowItem
+        ? windowItemKey(focusedWindowItem)
+        : 'reader'
   const readControlWindows = useStableEvent((): ControlWindow[] => {
     const windows: ControlWindow[] = []
     const add = (key: string, number: number, title: string, id: string) => {
@@ -159,16 +236,23 @@ export function useControlWindowIndexGroup(ctx: UseControlWindowIndexGroupContex
       }
       const rect = rectOf(id)
       if (!rect) return
-      const x = Math.max(0, rect.x), y = Math.max(0, rect.y)
+      const x = Math.max(0, rect.x),
+        y = Math.max(0, rect.y)
       const clippedWidth = Math.min(width, rect.x + rect.width) - x
       const clippedHeight = Math.min(height, rect.y + rect.height) - y
       if (clippedWidth < 3 || clippedHeight < 2) return
-      windows.push({ key, number, title, focused: focusedControlKey() === key,
-        rect: { x, y, width: clippedWidth, height: clippedHeight } })
+      windows.push({ key, number, title, focused: focusedControlKey() === key, rect: { x, y, width: clippedWidth, height: clippedHeight } })
     }
-    if (shownPopoverTab) add(surfaceWindowKey(shownPopoverTab), popoverHostSlot >= 0 ? popoverHostSlot + 1 : 1, windowSurfaceTitle(shownPopoverTab), 'popover-tab-frame')
-    windowItems.slice(0, visibleSplitPaneCount).forEach((item, index) => index !== popoverHostSlot && add(windowItemKey(item), index + windowNumberOffset, windowKeyTitle(windowItemKey(item)), `split-pane:${index}`))
-    if (floatingItem && (!windowPresentation || windowZoom === FLOATING_PANE_INDEX) && !windowSurfacePeek) add(windowItemKey(floatingItem), visibleSplitPaneCount + windowNumberOffset, windowKeyTitle(windowItemKey(floatingItem)), 'floating-window')
+    if (shownPopoverTab)
+      add(surfaceWindowKey(shownPopoverTab), popoverHostSlot >= 0 ? popoverHostSlot + 1 : 1, windowSurfaceTitle(shownPopoverTab), 'popover-tab-frame')
+    windowItems
+      .slice(0, visibleSplitPaneCount)
+      .forEach(
+        (item, index) =>
+          index !== popoverHostSlot && add(windowItemKey(item), index + windowNumberOffset, windowKeyTitle(windowItemKey(item)), `split-pane:${index}`),
+      )
+    if (floatingItem && (!windowPresentation || windowZoom === FLOATING_PANE_INDEX) && !windowSurfacePeek)
+      add(windowItemKey(floatingItem), visibleSplitPaneCount + windowNumberOffset, windowKeyTitle(windowItemKey(floatingItem)), 'floating-window')
     return windows
   })
   const focusControlWindow = useStableEvent((key: string) => {
@@ -182,12 +266,13 @@ export function useControlWindowIndexGroup(ctx: UseControlWindowIndexGroupContex
   })
   const pickControlWindow = useStableEvent((key: string) => {
     endWindowResizeGroup()
-    if (!readControlWindows().some(window => window.key === key)) return
+    if (!readControlWindows().some((window) => window.key === key)) return
     focusControlWindow(key)
     if (windowControlMode === 'identify') leaveWindowControls()
   })
   const enterWindowControls = useStableEvent((mode: 'identify' | 'manage') => {
-    const contextMenu = contextMenuCell.get(), commandPaletteOpen = commandPaletteOpenCell.get()
+    const contextMenu = contextMenuCell.get(),
+      commandPaletteOpen = commandPaletteOpenCell.get()
     if (pendingPermissions.length || (windowControlsBlocked && !contextMenu && !commandPaletteOpen)) return
     setContextMenu(null)
     setControlMenuTarget(null)
@@ -196,34 +281,127 @@ export function useControlWindowIndexGroup(ctx: UseControlWindowIndexGroupContex
     setCommandChordPending(false)
     endWindowResizeGroup()
     const visible = readControlWindows()
-    if (!visible.some(window => window.focused) && visible[0]) focusControlWindow(visible[0].key)
+    if (!visible.some((window) => window.focused) && visible[0]) focusControlWindow(visible[0].key)
     setWindowControlMode(mode)
   })
-  const runWindowControlAction = useStableEvent((key: string, action: WindowControlAction, direction?: WindowDirection) => runRunWindowControlAction({
-    controlWindowIndex, setContextMenu, windowControlMode, endWindowResizeGroup,
-    windowResizeGroupRef, shownPopoverTab, closePopoverTab, tabFocusedWindow, floatWindowKey,
-    openPopoverTabMoveMenu, focusControlWindow, openMoveWorkspaceMenu, workspaceId,
-    enterWindowControls, visibleSplitPaneCount, toggleFullscreenMode, toggleWindowZoom,
-    resizeFocusedWindow, resizeSecondaryDivider, checkpointWindowLayout, reconciledSplitTree,
-    setWindowSplitTree, setSplitReaderShare, setSplitSecondaryShare, setSplitBottomShare,
-    setSplitWeights, splitArrangement, splitReaderLast, undoWindowLayout, swapWindowInDirection,
-    breakOutWindowTab, toggleFloatingFocused, windowStackFor, closeWindowTab, closeFloatingWindow,
-    windowItems, closeSurfaceWindow, closeSplitPane, leaveWindowControls, setWindowPickerOpen,
-    splitFocusedWindow, openWindowControlMenu, orderedWindowKeys, commitWindowKeys, showNotice, floatingKey, rememberClosedWindow, clearClosedSession,
-  }, key, action, direction))
-  const openWindowControlMenu = useStableEvent((key: string, point?: { x: number; y: number }, section?: 'resize' | 'swap' | 'session') => runOpenWindowControlMenu({
-    controlWindowIndex, leaveWindowControls, setControlMenuTarget, rectOf, floatingItem,
-    windowItems, selectedWindowIndex, windowStackFor, windowZoom, shownPopoverTab, selectedSession,
-    treeGeometry, fittedWindows, splitArrangement, closePopoverTab, openWindowControlMenu,
-    runWindowControlAction, focusControlWindow, renderer, showNotice, popoverTabToWindow,
-    popoverTabToFullScreen, returnPopoverWindow, windowSurfaceMeta, returningPopoverRef,
-    closeSurfaceWindow, openPopoverTab, openPopoverInNewTab, setPopoverOpen, moveSurfaceToPanel,
-    openSurfaceWindow, setContextMenu, windowSurfaceTitle, windowKeyTitle, selectedSessionKey,
-    windowSurfacePeek, toggleWindowZoom, lightweightWindows, setLightweightWindows, setWindowPickerOpen, openMoveWorkspaceMenu, workspaceId, floatWindowKey,
-  }, key, point, section))
+  const runWindowControlAction = useStableEvent((key: string, action: WindowControlAction, direction?: WindowDirection) =>
+    runRunWindowControlAction(
+      {
+        controlWindowIndex,
+        setContextMenu,
+        windowControlMode,
+        endWindowResizeGroup,
+        windowResizeGroupRef,
+        shownPopoverTab,
+        closePopoverTab,
+        tabFocusedWindow,
+        floatWindowKey,
+        openPopoverTabMoveMenu,
+        focusControlWindow,
+        openMoveWorkspaceMenu,
+        workspaceId,
+        enterWindowControls,
+        visibleSplitPaneCount,
+        toggleFullscreenMode,
+        toggleWindowZoom,
+        resizeFocusedWindow,
+        resizeSecondaryDivider,
+        checkpointWindowLayout,
+        reconciledSplitTree,
+        setWindowSplitTree,
+        setSplitReaderShare,
+        setSplitSecondaryShare,
+        setSplitBottomShare,
+        setSplitWeights,
+        splitArrangement,
+        splitReaderLast,
+        undoWindowLayout,
+        swapWindowInDirection,
+        breakOutWindowTab,
+        toggleFloatingFocused,
+        windowStackFor,
+        closeWindowTab,
+        closeFloatingWindow,
+        windowItems,
+        closeSurfaceWindow,
+        closeSplitPane,
+        leaveWindowControls,
+        setWindowPickerOpen,
+        splitFocusedWindow,
+        openWindowControlMenu,
+        orderedWindowKeys,
+        commitWindowKeys,
+        showNotice,
+        floatingKey,
+        rememberClosedWindow,
+        clearClosedSession,
+      },
+      key,
+      action,
+      direction,
+    ),
+  )
+  const openWindowControlMenu = useStableEvent((key: string, point?: { x: number; y: number }, section?: 'resize' | 'swap' | 'session') =>
+    runOpenWindowControlMenu(
+      {
+        controlWindowIndex,
+        leaveWindowControls,
+        setControlMenuTarget,
+        rectOf,
+        floatingItem,
+        windowItems,
+        selectedWindowIndex,
+        windowStackFor,
+        windowZoom,
+        shownPopoverTab,
+        selectedSession,
+        treeGeometry,
+        fittedWindows,
+        splitArrangement,
+        closePopoverTab,
+        openWindowControlMenu,
+        runWindowControlAction,
+        focusControlWindow,
+        renderer,
+        showNotice,
+        popoverTabToWindow,
+        popoverTabToFullScreen,
+        returnPopoverWindow,
+        windowSurfaceMeta,
+        returningPopoverRef,
+        closeSurfaceWindow,
+        openPopoverTab,
+        openPopoverInNewTab,
+        setPopoverOpen,
+        moveSurfaceToPanel,
+        openSurfaceWindow,
+        setContextMenu,
+        windowSurfaceTitle,
+        windowKeyTitle,
+        selectedSessionKey,
+        windowSurfacePeek,
+        toggleWindowZoom,
+        lightweightWindows,
+        setLightweightWindows,
+        setWindowPickerOpen,
+        openMoveWorkspaceMenu,
+        workspaceId,
+        floatWindowKey,
+      },
+      key,
+      point,
+      section,
+    ),
+  )
 
   return {
-    controlWindowIndex, focusedControlKey, readControlWindows, focusControlWindow,
-    pickControlWindow, enterWindowControls, runWindowControlAction, openWindowControlMenu,
+    controlWindowIndex,
+    focusedControlKey,
+    readControlWindows,
+    focusControlWindow,
+    pickControlWindow,
+    enterWindowControls,
+    runWindowControlAction,
+    openWindowControlMenu,
   }
 }

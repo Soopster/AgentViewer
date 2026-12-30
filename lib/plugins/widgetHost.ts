@@ -30,12 +30,12 @@ export function createPluginWidgetRegistry<Widget>(
   manifests: readonly PluginManifest[],
   loaders: Readonly<Record<string, () => Promise<PluginWidgetModule<Widget>>>>,
 ) {
-  const contributors = manifests.filter(manifest => manifest.renderers.includes(renderer) && (manifest.widgets?.length ?? 0) > 0)
+  const contributors = manifests.filter((manifest) => manifest.renderers.includes(renderer) && (manifest.widgets?.length ?? 0) > 0)
   for (const manifest of contributors) {
     if (!Object.hasOwn(loaders, manifest.id)) throw new Error(`Plugin ${manifest.id} declares ${renderer} widgets but has no ${renderer} widget loader`)
   }
   const registry = createLazyRegistry(loaders, (id, module) => {
-    const manifest = contributors.find(entry => entry.id === id)
+    const manifest = contributors.find((entry) => entry.id === id)
     if (!manifest || module?.apiVersion !== PLUGIN_API_VERSION || module.pluginId !== id) throw new Error(`Plugin ${id} widget API or identity mismatch`)
     for (const widget of manifest.widgets ?? []) {
       const view = module.widgets?.[widget.id] as unknown
@@ -45,7 +45,11 @@ export function createPluginWidgetRegistry<Widget>(
   const deactivate = (id: string) => {
     const loaded = registry.peek(id)
     registry.evict(id)
-    try { loaded?.deactivate?.() } catch (error) { console.error(`Plugin ${id} widget cleanup failed:`, error) }
+    try {
+      loaded?.deactivate?.()
+    } catch (error) {
+      console.error(`Plugin ${id} widget cleanup failed:`, error)
+    }
   }
   subscribePluginEnablement(() => {
     for (const manifest of contributors) if (!isPluginEnabled(manifest.id)) deactivate(manifest.id)

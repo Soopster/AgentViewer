@@ -17,14 +17,37 @@ const filename = (scope: string, requestId: string) => path.join(directory(scope
 const isMissing = (error: unknown) => (error as NodeJS.ErrnoException).code === 'ENOENT'
 
 type RecordEntry = { version: 1; scope: string; createdAt: number; request: TuiSessionCoordinationRequest }
-const ACTIONS = new Set(['native-answer', 'start-workflow', 'integrate-result', 'disable', 'enable', 'settings', 'reconcile', 'resume-agent', 'reconcile-agent', 'interrupt-agent', 'cancel-task', 'delegate', 'message', 'review-plan', 'decision'])
+const ACTIONS = new Set([
+  'native-answer',
+  'start-workflow',
+  'integrate-result',
+  'disable',
+  'enable',
+  'settings',
+  'reconcile',
+  'resume-agent',
+  'reconcile-agent',
+  'interrupt-agent',
+  'cancel-task',
+  'delegate',
+  'message',
+  'review-plan',
+  'decision',
+])
 function readEntry(file: string, scope: string): RecordEntry {
   const entry = JSON.parse(readFileSync(file, 'utf8')) as RecordEntry
-  if (entry?.version !== 1 || entry.scope !== scope || !Number.isFinite(entry.createdAt)
-    || !entry.request || !ACTIONS.has(entry.request.action) || typeof entry.request.detail !== 'string'
-    || typeof entry.request.requestId !== 'string' || !entry.request.requestId
-    || (entry.request.teammateProvider !== undefined && typeof entry.request.teammateProvider !== 'string')
-    || filename(scope, entry.request.requestId) !== file) {
+  if (
+    entry?.version !== 1 ||
+    entry.scope !== scope ||
+    !Number.isFinite(entry.createdAt) ||
+    !entry.request ||
+    !ACTIONS.has(entry.request.action) ||
+    typeof entry.request.detail !== 'string' ||
+    typeof entry.request.requestId !== 'string' ||
+    !entry.request.requestId ||
+    (entry.request.teammateProvider !== undefined && typeof entry.request.teammateProvider !== 'string') ||
+    filename(scope, entry.request.requestId) !== file
+  ) {
     throw new Error('Unconfirmed Coordinator request journal is invalid; inspect it before sending more work')
   }
   return entry
@@ -32,11 +55,19 @@ function readEntry(file: string, scope: string): RecordEntry {
 
 export function readPendingCoordinatorRequest(scope: string): TuiSessionCoordinationRequest | null {
   let files: string[]
-  try { files = readdirSync(directory(scope)) } catch (error) { if (isMissing(error)) return null; throw error }
+  try {
+    files = readdirSync(directory(scope))
+  } catch (error) {
+    if (isMissing(error)) return null
+    throw error
+  }
   const entries: RecordEntry[] = []
-  for (const file of files.filter(file => file.endsWith('.json'))) {
-    try { entries.push(readEntry(path.join(directory(scope), file), scope)) }
-    catch (error) { if (!isMissing(error)) throw error }
+  for (const file of files.filter((file) => file.endsWith('.json'))) {
+    try {
+      entries.push(readEntry(path.join(directory(scope), file), scope))
+    } catch (error) {
+      if (!isMissing(error)) throw error
+    }
   }
   entries.sort((a, b) => a.createdAt - b.createdAt || a.request.requestId.localeCompare(b.request.requestId))
   return entries[0]?.request ?? null
@@ -61,17 +92,31 @@ export function reserveCoordinatorRequest(scope: string, request: TuiSessionCoor
     try {
       writeFileSync(fd, JSON.stringify({ version: 1, scope, createdAt: Date.now(), request } satisfies RecordEntry))
       fsyncSync(fd)
-    } finally { closeSync(fd) }
+    } finally {
+      closeSync(fd)
+    }
     // Publish a complete file without replacing another client's reservation.
-    try { linkSync(temporary, file) } catch (error) {
+    try {
+      linkSync(temporary, file)
+    } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error
       const existing = readEntry(file, scope).request
       if (JSON.stringify(existing) !== JSON.stringify(request)) throw new PendingCoordinatorRequestError(existing)
     }
-  } finally { try { unlinkSync(temporary) } catch (error) { if (!isMissing(error)) throw error } }
+  } finally {
+    try {
+      unlinkSync(temporary)
+    } catch (error) {
+      if (!isMissing(error)) throw error
+    }
+  }
 }
 
 /** Clear only this exact request after confirmation or explicit inspection. */
 export function clearCoordinatorRequest(scope: string, requestId: string): void {
-  try { unlinkSync(filename(scope, requestId)) } catch (error) { if (!isMissing(error)) throw error }
+  try {
+    unlinkSync(filename(scope, requestId))
+  } catch (error) {
+    if (!isMissing(error)) throw error
+  }
 }

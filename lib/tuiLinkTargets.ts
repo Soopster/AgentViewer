@@ -18,14 +18,9 @@
 import { codexThreadIdFromLink } from './codexThreadLinks'
 
 export type TuiLinkRun = { text: string; url: string }
-export type TuiLineToken =
-  | { kind: 'plain'; text: string }
-  | { kind: 'link'; text: string; url: string }
+export type TuiLineToken = { kind: 'plain'; text: string } | { kind: 'link'; text: string; url: string }
 
-export type TuiLinkTarget =
-  | { kind: 'url'; url: string }
-  | { kind: 'codex-thread'; sessionId: string }
-  | { kind: 'file'; path: string; line?: number }
+export type TuiLinkTarget = { kind: 'url'; url: string } | { kind: 'codex-thread'; sessionId: string } | { kind: 'file'; path: string; line?: number }
 
 // Trailing punctuation is almost never part of the target: prose ends sentences
 // and wraps references in brackets. Closing brackets are only trimmed when the
@@ -59,12 +54,61 @@ function trimTrailing(raw: string): string {
 // relative token with a slash is far too common in prose — "and/or", "w/ the",
 // a URL path fragment — to linkify on the slash alone.
 const FILE_EXTENSIONS = new Set([
-  'ts', 'tsx', 'js', 'jsx', 'mjs', 'cjs', 'mts', 'cts',
-  'json', 'jsonc', 'yaml', 'yml', 'toml', 'ini', 'env',
-  'md', 'mdx', 'txt', 'css', 'scss', 'less', 'html', 'htm', 'xml', 'svg',
-  'py', 'pyi', 'rb', 'go', 'rs', 'java', 'kt', 'kts', 'swift', 'c', 'h',
-  'cc', 'cpp', 'hpp', 'cs', 'php', 'sh', 'bash', 'zsh', 'fish', 'lua',
-  'sql', 'graphql', 'gql', 'proto', 'tf', 'dockerfile', 'gradle', 'vue', 'svelte',
+  'ts',
+  'tsx',
+  'js',
+  'jsx',
+  'mjs',
+  'cjs',
+  'mts',
+  'cts',
+  'json',
+  'jsonc',
+  'yaml',
+  'yml',
+  'toml',
+  'ini',
+  'env',
+  'md',
+  'mdx',
+  'txt',
+  'css',
+  'scss',
+  'less',
+  'html',
+  'htm',
+  'xml',
+  'svg',
+  'py',
+  'pyi',
+  'rb',
+  'go',
+  'rs',
+  'java',
+  'kt',
+  'kts',
+  'swift',
+  'c',
+  'h',
+  'cc',
+  'cpp',
+  'hpp',
+  'cs',
+  'php',
+  'sh',
+  'bash',
+  'zsh',
+  'fish',
+  'lua',
+  'sql',
+  'graphql',
+  'gql',
+  'proto',
+  'tf',
+  'dockerfile',
+  'gradle',
+  'vue',
+  'svelte',
 ])
 
 // One pass over the line. Ordered by specificity: a markdown link's target must
@@ -99,7 +143,7 @@ const BARE_TARGETS = [
 // The second form has no markdown branch (its two groups can never match), for a line that
 // holds no `](…)`: there each `[` would be followed to the end of the line for nothing.
 const PATTERN_SOURCES = [`${MARKDOWN_LINK}|${BARE_TARGETS}`, `([^\\s\\S])([^\\s\\S])|${BARE_TARGETS}`]
-const LINE_TOKEN_PATTERNS = PATTERN_SOURCES.map(source => new RegExp(source, 'g'))
+const LINE_TOKEN_PATTERNS = PATTERN_SOURCES.map((source) => new RegExp(source, 'g'))
 
 function patternFor(text: string): 0 | 1 {
   const target = text.indexOf('](')
@@ -120,7 +164,7 @@ function patternFor(text: string): 0 | 1 {
 // than something a test has to keep catching. The reverse (a probe hit the
 // detectors then reject, e.g. `and/or`) is harmless: the line tokenizes to all
 // plain, costing one wasted pass.
-const LINE_TOKEN_PROBES = PATTERN_SOURCES.map(source => new RegExp(source))
+const LINE_TOKEN_PROBES = PATTERN_SOURCES.map((source) => new RegExp(source))
 
 export function hasTuiLinkTarget(text: string): boolean {
   if (!text) return false
@@ -148,11 +192,7 @@ function looksLikeFilePath(raw: string, requireExtension: boolean): boolean {
 
 function fileUrlFor(raw: string, cwd: string | undefined): string | null {
   const { path, line } = splitPathAndLine(raw)
-  const absolute = path.startsWith('/')
-    ? path
-    : cwd
-      ? `${cwd.replace(/\/+$/, '')}/${path.replace(/^\.\//, '')}`
-      : null
+  const absolute = path.startsWith('/') ? path : cwd ? `${cwd.replace(/\/+$/, '')}/${path.replace(/^\.\//, '')}` : null
   // A relative path with no cwd to resolve against cannot be opened, and a link
   // that does nothing when clicked is worse than plain text.
   if (!absolute) return null
@@ -185,11 +225,12 @@ export function parseTuiLineTokens(text: string, cwd?: string): TuiLineToken[] {
     last = pattern.lastIndex
 
     if (mdLabel !== undefined && mdTarget !== undefined) {
-      const target = /^https?:\/\//.test(mdTarget) || codexThreadIdFromLink(mdTarget)
-        ? trimTrailing(mdTarget)
-        : looksLikeFilePath(mdTarget, false)
-          ? fileUrlFor(mdTarget, cwd)
-          : null
+      const target =
+        /^https?:\/\//.test(mdTarget) || codexThreadIdFromLink(mdTarget)
+          ? trimTrailing(mdTarget)
+          : looksLikeFilePath(mdTarget, false)
+            ? fileUrlFor(mdTarget, cwd)
+            : null
       // An unrecognized markdown target (a mailto:, an anchor) still loses its
       // markers — the label is what the other renderers show — but is not a link.
       if (target) tokens.push({ kind: 'link', text: mdLabel, url: target })
@@ -201,7 +242,10 @@ export function parseTuiLineTokens(text: string, cwd?: string): TuiLineToken[] {
     const trimmed = trimTrailing(raw)
     // Whatever trimTrailing removed is still part of the line.
     const tail = raw.slice(trimmed.length)
-    if (!trimmed) { pushPlain(raw); continue }
+    if (!trimmed) {
+      pushPlain(raw)
+      continue
+    }
 
     if (bareUrl !== undefined) {
       if (parseTuiLinkTarget(trimmed)) tokens.push({ kind: 'link', text: trimmed, url: trimmed })

@@ -90,18 +90,47 @@ export type CancelComposerSendContext = {
 
 export function cancelComposerSend(ctx: CancelComposerSendContext) {
   const {
-    composerTargetSession, activeComposerTurnRequestIdRef, steeredComposerSendsRef,
-    setLiveTranscriptMessages, composerTextareaRef, composerDraft, setComposerDraft,
-    composerRetryTimerRef, composerRetryCountRef, liveTranscriptBaselineRef,
-    composerInterruptPendingRef, composerAbortRef, reattachedRunningKeyRef, reattachedRunningRef,
-    setReattachedRunning, reattachMarksRef, clearSessionRunning, setInterruptPressActive,
-    interruptPressTimeoutRef, setPendingPermissions, setPermissionOptionIndex,
-    queuedComposerSendsRef, commitQueuedComposerSends, composerMentionAttachmentsRef,
-    composerPromptPartsRef, setComposerMentionAttachments, setComposerPromptParts,
-    restoreComposerPromptPartExtmarks, setComposerSendState, setAwaitingPersistedTurn,
-    setLiveStatus, setComposerLiveText, setComposerLiveReasoning, setComposerThinkingTokens,
-    pendingLiveReasoningRef, liveToolIndexesRef, liveTextFlushTimerRef,
-    pendingLiveTextRef, liveTextTargetSessionRef, setLiveSubagentText, setLiveToolActivities,
+    composerTargetSession,
+    activeComposerTurnRequestIdRef,
+    steeredComposerSendsRef,
+    setLiveTranscriptMessages,
+    composerTextareaRef,
+    composerDraft,
+    setComposerDraft,
+    composerRetryTimerRef,
+    composerRetryCountRef,
+    liveTranscriptBaselineRef,
+    composerInterruptPendingRef,
+    composerAbortRef,
+    reattachedRunningKeyRef,
+    reattachedRunningRef,
+    setReattachedRunning,
+    reattachMarksRef,
+    clearSessionRunning,
+    setInterruptPressActive,
+    interruptPressTimeoutRef,
+    setPendingPermissions,
+    setPermissionOptionIndex,
+    queuedComposerSendsRef,
+    commitQueuedComposerSends,
+    composerMentionAttachmentsRef,
+    composerPromptPartsRef,
+    setComposerMentionAttachments,
+    setComposerPromptParts,
+    restoreComposerPromptPartExtmarks,
+    setComposerSendState,
+    setAwaitingPersistedTurn,
+    setLiveStatus,
+    setComposerLiveText,
+    setComposerLiveReasoning,
+    setComposerThinkingTokens,
+    pendingLiveReasoningRef,
+    liveToolIndexesRef,
+    liveTextFlushTimerRef,
+    pendingLiveTextRef,
+    liveTextTargetSessionRef,
+    setLiveSubagentText,
+    setLiveToolActivities,
   } = ctx
   const target = composerTargetSession
   // Turns are decoupled from the client connection (they survive disconnect),
@@ -118,30 +147,32 @@ export function cancelComposerSend(ctx: CancelComposerSendContext) {
       provider: target.provider,
       providerInstanceId: target.providerInstanceId,
       turnRequestId: interruptTurnRequestId,
-    }).then((stillQueued) => {
-      if (stillQueued) {
-        const survivorUuids = new Set(stillQueued)
-        const restoreEntries = steeredComposerSendsRef.current
-          .filter((entry) => entry.state === 'queued' && !survivorUuids.has(entry.messageUuid))
-        const restoreTexts = restoreEntries.map((entry) => entry.text)
-        if (restoreTexts.length > 0) {
-          const restoredMessageUuids = new Set(restoreEntries.map((entry) => entry.messageUuid))
-          const restoredLiveUuids = new Set(restoreEntries.map((entry) => entry.liveMessageUuid))
-          steeredComposerSendsRef.current = steeredComposerSendsRef.current
-            .filter((entry) => !restoredMessageUuids.has(entry.messageUuid))
-          setLiveTranscriptMessages((prev) => keepFiltered(prev, (message) => !restoredLiveUuids.has(message.uuid)))
-          const currentDraft = composerTextareaRef.current?.plainText ?? composerDraft
-          const restored = [currentDraft.trim(), ...restoreTexts].filter(Boolean).join('\n\n')
-          composerTextareaRef.current?.setText(restored)
-          setComposerDraft(restored)
+    })
+      .then((stillQueued) => {
+        if (stillQueued) {
+          const survivorUuids = new Set(stillQueued)
+          const restoreEntries = steeredComposerSendsRef.current.filter((entry) => entry.state === 'queued' && !survivorUuids.has(entry.messageUuid))
+          const restoreTexts = restoreEntries.map((entry) => entry.text)
+          if (restoreTexts.length > 0) {
+            const restoredMessageUuids = new Set(restoreEntries.map((entry) => entry.messageUuid))
+            const restoredLiveUuids = new Set(restoreEntries.map((entry) => entry.liveMessageUuid))
+            steeredComposerSendsRef.current = steeredComposerSendsRef.current.filter((entry) => !restoredMessageUuids.has(entry.messageUuid))
+            setLiveTranscriptMessages((prev) => keepFiltered(prev, (message) => !restoredLiveUuids.has(message.uuid)))
+            const currentDraft = composerTextareaRef.current?.plainText ?? composerDraft
+            const restored = [currentDraft.trim(), ...restoreTexts].filter(Boolean).join('\n\n')
+            composerTextareaRef.current?.setText(restored)
+            setComposerDraft(restored)
+          }
+          if (stillQueued.length > 0) {
+            toast.warning(`Interrupted · ${stillQueued.length} queued message${stillQueued.length === 1 ? '' : 's'} will still run`)
+          } else if (restoreTexts.length > 0) {
+            toast.info(`Interrupted · restored ${restoreTexts.length} cancelled queued message${restoreTexts.length === 1 ? '' : 's'}`)
+          }
         }
-        if (stillQueued.length > 0) {
-          toast.warning(`Interrupted · ${stillQueued.length} queued message${stillQueued.length === 1 ? '' : 's'} will still run`)
-        } else if (restoreTexts.length > 0) {
-          toast.info(`Interrupted · restored ${restoreTexts.length} cancelled queued message${restoreTexts.length === 1 ? '' : 's'}`)
-        }
-      }
-    }).catch(() => { /* best effort */ })
+      })
+      .catch(() => {
+        /* best effort */
+      })
   }
   // Cancel any pending transient auto-retry so it can't fire after an explicit stop.
   if (composerRetryTimerRef.current) {
@@ -191,15 +222,9 @@ export function cancelComposerSend(ctx: CancelComposerSendContext) {
   if (interruptQueue.length > 0) {
     commitQueuedComposerSends(clearComposerQueueTarget(queuedComposerSendsRef.current, targetKey))
     const currentDraft = composerTextareaRef.current?.plainText ?? composerDraft
-    const restoredPayload = restoreComposerDraftPayload(
-      { text: currentDraft, attachments: composerMentionAttachmentsRef.current },
-      interruptQueue,
-    )
+    const restoredPayload = restoreComposerDraftPayload({ text: currentDraft, attachments: composerMentionAttachmentsRef.current }, interruptQueue)
     const restored = restoredPayload.text
-    const restoredParts = [
-      ...interruptQueue.flatMap((entry) => entry.promptParts),
-      ...composerPromptPartsRef.current,
-    ]
+    const restoredParts = [...interruptQueue.flatMap((entry) => entry.promptParts), ...composerPromptPartsRef.current]
     composerTextareaRef.current?.setText(restored)
     setComposerDraft(restored)
     composerMentionAttachmentsRef.current = restoredPayload.attachments
@@ -256,8 +281,14 @@ export type PasteFilePathToComposerContext = {
 
 export async function runPasteFilePathToComposer(ctx: PasteFilePathToComposerContext, text: string) {
   const {
-    composerTargetSession, selectedSession, insertCompactPastedText, composerTextareaRef,
-    composerDraft, prepareComposerSubmission, composerMentionAttachments, composerPromptParts,
+    composerTargetSession,
+    selectedSession,
+    insertCompactPastedText,
+    composerTextareaRef,
+    composerDraft,
+    prepareComposerSubmission,
+    composerMentionAttachments,
+    composerPromptParts,
     attachComposerAttachment,
   } = ctx
   const cwd = composerTargetSession?.cwd ?? selectedSession?.cwd ?? null
@@ -281,13 +312,17 @@ export async function runPasteFilePathToComposer(ctx: PasteFilePathToComposerCon
     const visibleDraft = composerTextareaRef.current?.plainText ?? composerDraft
     const activeAttachments = prepareComposerSubmission(visibleDraft, composerMentionAttachments, composerPromptParts).attachments
     const marker = `[Image ${imageAttachmentCount(activeAttachments) + 1}]`
-    attachComposerAttachment({
-      id: `paste-file-${Date.now()}-${composerPromptParts.length}`,
-      type: 'image',
-      path: filePath,
-      displayName: filename,
-      mimeType,
-    }, marker, `Attached ${filename}`)
+    attachComposerAttachment(
+      {
+        id: `paste-file-${Date.now()}-${composerPromptParts.length}`,
+        type: 'image',
+        path: filePath,
+        displayName: filename,
+        mimeType,
+      },
+      marker,
+      `Attached ${filename}`,
+    )
     return true
   }
   if (mimeType === 'application/pdf') {
@@ -295,13 +330,17 @@ export async function runPasteFilePathToComposer(ctx: PasteFilePathToComposerCon
     const activeAttachments = prepareComposerSubmission(visibleDraft, composerMentionAttachments, composerPromptParts).attachments
     const pdfCount = activeAttachments.filter((attachment) => attachment.mimeType === 'application/pdf').length
     const marker = `[PDF ${pdfCount + 1}]`
-    attachComposerAttachment({
-      id: `paste-file-${Date.now()}-${composerPromptParts.length}`,
-      type: 'file',
-      path: filePath,
-      displayName: filename,
-      mimeType,
-    }, marker, `Attached ${filename}`)
+    attachComposerAttachment(
+      {
+        id: `paste-file-${Date.now()}-${composerPromptParts.length}`,
+        type: 'file',
+        path: filePath,
+        displayName: filename,
+        mimeType,
+      },
+      marker,
+      `Attached ${filename}`,
+    )
     return true
   }
   return false
@@ -309,18 +348,23 @@ export async function runPasteFilePathToComposer(ctx: PasteFilePathToComposerCon
 
 export type InsertMentionAtCursorContext = {
   composerTextareaRef: React.RefObject<TextareaRenderable | null>
-  composerMention: { start: number; query: string; } | null
+  composerMention: { start: number; query: string } | null
   composerMentionCwd: string | null
   setComposerDraft: (action: React.SetStateAction<string>) => void
   setComposerMentionAttachments: React.Dispatch<React.SetStateAction<SendAttachment[]>>
-  setComposerMention: React.Dispatch<React.SetStateAction<{ start: number; query: string; } | null>>
+  setComposerMention: React.Dispatch<React.SetStateAction<{ start: number; query: string } | null>>
   setComposerMentionResults: React.Dispatch<React.SetStateAction<TuiMentionResult[]>>
 }
 
 export function runInsertMentionAtCursor(ctx: InsertMentionAtCursorContext, entry: TuiMentionResult) {
   const {
-    composerTextareaRef, composerMention, composerMentionCwd, setComposerDraft,
-    setComposerMentionAttachments, setComposerMention, setComposerMentionResults,
+    composerTextareaRef,
+    composerMention,
+    composerMentionCwd,
+    setComposerDraft,
+    setComposerMentionAttachments,
+    setComposerMention,
+    setComposerMentionResults,
   } = ctx
   const renderable = composerTextareaRef.current
   if (!renderable || !composerMention) return
@@ -328,11 +372,14 @@ export function runInsertMentionAtCursor(ctx: InsertMentionAtCursorContext, entr
   const cursor = renderable.cursorOffset
   const before = text.slice(0, composerMention.start)
   const after = text.slice(cursor)
-  const insertion = entry.kind === 'agent'
-    ? `@${entry.name} `
-    : entry.kind === 'terminal' ? `@${entry.handle} `
-    : entry.kind === 'plugin' ? `@${entry.insert} `
-    : `@${entry.path} `
+  const insertion =
+    entry.kind === 'agent'
+      ? `@${entry.name} `
+      : entry.kind === 'terminal'
+        ? `@${entry.handle} `
+        : entry.kind === 'plugin'
+          ? `@${entry.insert} `
+          : `@${entry.path} `
   // A file you mention is a file you are working in; the next `@` ranks by it.
   if (entry.kind === 'file' && composerMentionCwd) {
     recordFrecencyUse(frecencyKey(composerMentionCwd, entry.path))
@@ -342,30 +389,31 @@ export function runInsertMentionAtCursor(ctx: InsertMentionAtCursorContext, entr
   renderable.cursorOffset = before.length + insertion.length
   setComposerDraft(next)
   // A terminal handle is addressing, and a plugin mention is plain text: neither is an attachment.
-  if (entry.kind !== 'terminal' && entry.kind !== 'plugin') setComposerMentionAttachments((prev) => {
-    if (entry.kind === 'agent') {
-      if (prev.some((attachment) => attachment.type === 'agent' && attachment.displayName === entry.name)) return prev
+  if (entry.kind !== 'terminal' && entry.kind !== 'plugin')
+    setComposerMentionAttachments((prev) => {
+      if (entry.kind === 'agent') {
+        if (prev.some((attachment) => attachment.type === 'agent' && attachment.displayName === entry.name)) return prev
+        return [
+          ...prev,
+          {
+            id: `agent-${entry.name}`,
+            type: 'agent',
+            displayName: entry.name,
+            text: `@${entry.name}`,
+          },
+        ]
+      }
+      if (prev.some((attachment) => attachment.path === entry.path)) return prev
       return [
         ...prev,
         {
-          id: `agent-${entry.name}`,
-          type: 'agent',
-          displayName: entry.name,
-          text: `@${entry.name}`,
+          id: `mention-${entry.path}`,
+          type: 'mention',
+          path: entry.path,
+          displayName: entry.basename,
         },
       ]
-    }
-    if (prev.some((attachment) => attachment.path === entry.path)) return prev
-    return [
-      ...prev,
-      {
-        id: `mention-${entry.path}`,
-        type: 'mention',
-        path: entry.path,
-        displayName: entry.basename,
-      },
-    ]
-  })
+    })
   setComposerMention(null)
   setComposerMentionResults(keepEmpty)
 }
@@ -379,21 +427,25 @@ function collectComposerAttachments(visibleText: string, attachments: SendAttach
     .filter((part): part is ComposerPromptPartRange & { kind: 'attachment' } => part.kind === 'attachment')
     .map((part) => ({ ...part.attachment, text: part.marker }))
   const promptAttachmentIds = new Set(promptPartAttachments.map((attachment) => attachment.id).filter(Boolean))
-  const mentionAttachments = activeMentionAttachments(visibleText, attachments)
-    .filter((attachment) => !attachment.id || !promptAttachmentIds.has(attachment.id))
+  const mentionAttachments = activeMentionAttachments(visibleText, attachments).filter(
+    (attachment) => !attachment.id || !promptAttachmentIds.has(attachment.id),
+  )
   return [...mentionAttachments, ...promptPartAttachments]
 }
 
 // Status updates only need attachments. Leave pasted text compressed until send.
 export function composerAttachmentsForDisplay(ctx: PrepareComposerSubmissionContext, text: string, attachments: SendAttachment[], parts: ComposerPromptPart[]) {
-  if (!parts.some(part => part.kind === 'attachment')) return activeMentionAttachments(text, attachments)
+  if (!parts.some((part) => part.kind === 'attachment')) return activeMentionAttachments(text, attachments)
   return collectComposerAttachments(text, attachments, ctx.activeComposerPromptPartRanges(text, parts))
 }
 
-export function runPrepareComposerSubmission(ctx: PrepareComposerSubmissionContext, visibleText: string, attachments: SendAttachment[], parts: ComposerPromptPart[]) {
-  const {
-    activeComposerPromptPartRanges,
-  } = ctx
+export function runPrepareComposerSubmission(
+  ctx: PrepareComposerSubmissionContext,
+  visibleText: string,
+  attachments: SendAttachment[],
+  parts: ComposerPromptPart[],
+) {
+  const { activeComposerPromptPartRanges } = ctx
   // The ordinary typing path has no pasted prompt parts or attachments. Do
   // not walk extmarks, build maps, or sort ranges until the composer actually
   // contains one of those richer inputs.
@@ -425,9 +477,7 @@ export type ActiveComposerPromptPartRangesContext = {
 }
 
 export function runActiveComposerPromptPartRanges(ctx: ActiveComposerPromptPartRangesContext, text: string, parts: ComposerPromptPart[]) {
-  const {
-    composerTextareaRef, composerPastePartTypeIdRef,
-  } = ctx
+  const { composerTextareaRef, composerPastePartTypeIdRef } = ctx
   const renderable = composerTextareaRef.current
   const typeId = composerPastePartTypeIdRef.current
   const byId = new Map(parts.map((part) => [part.id, part]))
@@ -467,16 +517,11 @@ export type MoveComposerHistoryContext = {
 }
 
 export function runMoveComposerHistory(ctx: MoveComposerHistoryContext, delta: number) {
-  const {
-    sentHistory, composerHistoryOpen, historyIndex, openComposerHistory, cancelComposerHistory,
-    composerHistoryIndex, selectComposerHistoryEntry,
-  } = ctx
+  const { sentHistory, composerHistoryOpen, historyIndex, openComposerHistory, cancelComposerHistory, composerHistoryIndex, selectComposerHistoryEntry } = ctx
   if (sentHistory.length === 0) return
   if (!composerHistoryOpen) {
     if (delta > 0) {
-      const currentDisplayIndex = historyIndex === -1
-        ? -1
-        : sentHistory.length - 1 - historyIndex
+      const currentDisplayIndex = historyIndex === -1 ? -1 : sentHistory.length - 1 - historyIndex
       openComposerHistory(Math.max(currentDisplayIndex + 1, 0))
     } else if (historyIndex !== -1) {
       const currentDisplayIndex = sentHistory.length - 1 - historyIndex
@@ -503,9 +548,7 @@ export type RestoreComposerPromptPartExtmarksContext = {
 }
 
 export function runRestoreComposerPromptPartExtmarks(ctx: RestoreComposerPromptPartExtmarksContext, parts: ComposerPromptPart[], text: string) {
-  const {
-    composerTextareaRef, ensureComposerPastePartTypeId,
-  } = ctx
+  const { composerTextareaRef, ensureComposerPastePartTypeId } = ctx
   const renderable = composerTextareaRef.current
   if (!renderable) return
   renderable.extmarks.clear()
@@ -541,8 +584,12 @@ export type InsertComposerPasteMarkerContext = {
 
 export function runInsertComposerPasteMarker(ctx: InsertComposerPasteMarkerContext, marker: string, partId: string) {
   const {
-    composerTextareaRef, ensureComposerPastePartTypeId, setComposerDraft,
-    composerDraftStorageKeyRef, writeWorkspaceDraft, setComposerHistoryOpen,
+    composerTextareaRef,
+    ensureComposerPastePartTypeId,
+    setComposerDraft,
+    composerDraftStorageKeyRef,
+    writeWorkspaceDraft,
+    setComposerHistoryOpen,
     setComposerHistoryIndex,
   } = ctx
   const renderable = composerTextareaRef.current
@@ -597,12 +644,25 @@ const home = homedir()
 
 export function runBuildComposerStatsSegments(ctx: BuildComposerStatsSegmentsContext, lineCount: number, draftLength: number) {
   const {
-    composerConfig, theme, composerAccentColor, composerProvider, composerAttachmentLabel, composerKnobSegments,
-    composerLocationSegments, composerWorkingDirectory, composerPathIcon, stripBadge, stripSeparator, stripOrder, stripFolderStyle,
+    composerConfig,
+    theme,
+    composerAccentColor,
+    composerProvider,
+    composerAttachmentLabel,
+    composerKnobSegments,
+    composerLocationSegments,
+    composerWorkingDirectory,
+    composerPathIcon,
+    stripBadge,
+    stripSeparator,
+    stripOrder,
+    stripFolderStyle,
   } = ctx
   const segments: InlineTextSegment[] = []
   // A hidden badge leaves nothing before the first entry, so no separator leads.
-  const divide = () => { if (segments.length > 0) segments.push({ text: stripSeparatorText(stripSeparator), fg: theme.dim }) }
+  const divide = () => {
+    if (segments.length > 0) segments.push({ text: stripSeparatorText(stripSeparator), fg: theme.dim })
+  }
   const terminal = ctx.terminalComposer
   if (terminal || draftLength === 0) {
     const badge = stripBadgeSegment(stripBadge, composerConfig.label, getProviderAccent(composerProvider ?? 'claude'), theme.bg)
@@ -623,26 +683,54 @@ export function runBuildComposerStatsSegments(ctx: BuildComposerStatsSegmentsCon
   const detailed = terminal && ctx.detailedStrip && ctx.stripColor === 'default'
   const location = composerLocationSegments.map((segment) =>
     terminal && !ctx.detailedStrip && segment.part === 'folder'
-      ? { ...segment, text: segment.text.startsWith(home + '/') || segment.text.trimEnd() === home ? '~' + segment.text.trimEnd().slice(home.length) : segment.text.trimEnd(), fg: theme.green }
-      : detailed && segment.part === 'branch' ? { ...segment, text: `(${segment.text})`, fg: theme.violet, attributes: TextAttributes.BOLD }
-      : composerWorkingDirectory && segment.text === `${composerWorkingDirectory}  `
-      ? { ...segment, ...(detailed ? { fg: theme.cyan, attributes: TextAttributes.BOLD } : {}), text: `${composerPathIcon ? `${composerPathIcon} ` : ''}${stripFolderLabel(composerWorkingDirectory, stripFolderStyle, composerProjectLabel(composerWorkingDirectory))}  ` }
-      : segment)
+      ? {
+          ...segment,
+          text:
+            segment.text.startsWith(home + '/') || segment.text.trimEnd() === home ? '~' + segment.text.trimEnd().slice(home.length) : segment.text.trimEnd(),
+          fg: theme.green,
+        }
+      : detailed && segment.part === 'branch'
+        ? { ...segment, text: `(${segment.text})`, fg: theme.violet, attributes: TextAttributes.BOLD }
+        : composerWorkingDirectory && segment.text === `${composerWorkingDirectory}  `
+          ? {
+              ...segment,
+              ...(detailed ? { fg: theme.cyan, attributes: TextAttributes.BOLD } : {}),
+              text: `${composerPathIcon ? `${composerPathIcon} ` : ''}${stripFolderLabel(composerWorkingDirectory, stripFolderStyle, composerProjectLabel(composerWorkingDirectory))}  `,
+            }
+          : segment,
+  )
   const [first, middle, last] = orderStripGroups(stripOrder, composerKnobSegments, location)
-  const addEach = (entries: InlineTextSegment[]) => entries.forEach((segment) => {
-    if (terminal && ctx.stripLayout !== 'hints-left' && segment.part === 'effort' && segments.at(-1)?.part === 'model') segments.push({ text: ' ', fg: theme.dim })
-    else divide()
-    if (detailed && !segment.urgent && segment.part && ['model', 'effort', 'cost', 'lines', 'duration'].includes(segment.part)) {
-      const fg = segment.part === 'model' ? theme.text : segment.part === 'effort' ? theme.red : theme.amber
-      segments.push({ ...segment, fg, attributes: TextAttributes.BOLD })
-      return
-    }
-    segments.push(terminal && !ctx.detailedStrip && (segment.part === 'model' || segment.part === 'effort') ? { ...segment, fg: ctx.stripLayout === 'hints-left' ? theme.dim : theme.cyan } : segment)
-  })
+  const addEach = (entries: InlineTextSegment[]) =>
+    entries.forEach((segment) => {
+      if (terminal && ctx.stripLayout !== 'hints-left' && segment.part === 'effort' && segments.at(-1)?.part === 'model')
+        segments.push({ text: ' ', fg: theme.dim })
+      else divide()
+      if (detailed && !segment.urgent && segment.part && ['model', 'effort', 'cost', 'lines', 'duration'].includes(segment.part)) {
+        const fg = segment.part === 'model' ? theme.text : segment.part === 'effort' ? theme.red : theme.amber
+        segments.push({ ...segment, fg, attributes: TextAttributes.BOLD })
+        return
+      }
+      segments.push(
+        terminal && !ctx.detailedStrip && (segment.part === 'model' || segment.part === 'effort')
+          ? { ...segment, fg: ctx.stripLayout === 'hints-left' ? theme.dim : theme.cyan }
+          : segment,
+      )
+    })
   // The folder and branch are one group: they carry their own spacing.
-  const addLocation = (entries: InlineTextSegment[]) => { if (entries.length > 0) { divide(); segments.push(...entries) } }
-  if (stripOrder === 'settings') { addEach(first); addLocation(middle) }
-  else { addEach(first); addLocation(middle); addEach(last) }
+  const addLocation = (entries: InlineTextSegment[]) => {
+    if (entries.length > 0) {
+      divide()
+      segments.push(...entries)
+    }
+  }
+  if (stripOrder === 'settings') {
+    addEach(first)
+    addLocation(middle)
+  } else {
+    addEach(first)
+    addLocation(middle)
+    addEach(last)
+  }
   if (terminal && ctx.terminalTitle) {
     divide()
     segments.push({ text: ctx.terminalTitle.split('\n')[0], fg: theme.text })
@@ -652,17 +740,20 @@ export function runBuildComposerStatsSegments(ctx: BuildComposerStatsSegmentsCon
 
 export type FetchComposerAffordancesContext = {
   composerAffordancesInFlightRef: React.RefObject<Set<string>>
-  composerAffordancesCacheRef: React.RefObject<Map<string, { commands: SlashCommandSuggestion[]; options: Awaited<ReturnType<typeof readViewSessionComposerOptions>>; ts: number; }>>
+  composerAffordancesCacheRef: React.RefObject<
+    Map<string, { commands: SlashCommandSuggestion[]; options: Awaited<ReturnType<typeof readViewSessionComposerOptions>>; ts: number }>
+  >
   committedSessionKeyRef: React.RefObject<string | null>
-  applyComposerAffordances: (target: Session, commands: SlashCommandSuggestion[], composerOptions: Awaited<ReturnType<typeof readViewSessionComposerOptions>>) => void
+  applyComposerAffordances: (
+    target: Session,
+    commands: SlashCommandSuggestion[],
+    composerOptions: Awaited<ReturnType<typeof readViewSessionComposerOptions>>,
+  ) => void
   clearComposerAffordances: () => void
 }
 
 export async function runFetchComposerAffordances(ctx: FetchComposerAffordancesContext, target: Session, key: string) {
-  const {
-    composerAffordancesInFlightRef, composerAffordancesCacheRef, committedSessionKeyRef,
-    applyComposerAffordances, clearComposerAffordances,
-  } = ctx
+  const { composerAffordancesInFlightRef, composerAffordancesCacheRef, committedSessionKeyRef, applyComposerAffordances, clearComposerAffordances } = ctx
   if (composerAffordancesInFlightRef.current.has(key)) return
   composerAffordancesInFlightRef.current.add(key)
   try {

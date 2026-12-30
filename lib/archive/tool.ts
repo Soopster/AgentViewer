@@ -18,7 +18,7 @@ export async function archiveToolReport(report: ArchiveReportId, args: Record<st
   const document = await readArchiveReport({
     report,
     view: typeof args.view === 'string' ? args.view : undefined,
-    range: ARCHIVE_RANGES.includes(args.range as ArchiveRange) ? args.range as ArchiveRange : undefined,
+    range: ARCHIVE_RANGES.includes(args.range as ArchiveRange) ? (args.range as ArchiveRange) : undefined,
     cwd: typeof args.project === 'string' ? args.project : null,
     provider: isAgentProvider(args.provider) && report !== 'session' ? args.provider : null,
     model: typeof args.model === 'string' ? args.model : null,
@@ -45,7 +45,7 @@ function page(text: string, offset: unknown): string {
 
 export async function archiveToolSessions(args: Record<string, string | number | boolean>): Promise<string> {
   const rows = await sessionRows({
-    range: ARCHIVE_RANGES.includes(args.range as ArchiveRange) ? args.range as ArchiveRange : 'all',
+    range: ARCHIVE_RANGES.includes(args.range as ArchiveRange) ? (args.range as ArchiveRange) : 'all',
     project: typeof args.project === 'string' ? args.project : null,
     provider: typeof args.provider === 'string' ? args.provider : null,
   })
@@ -60,13 +60,15 @@ export async function archiveToolSessionAnalytics(args: Record<string, string | 
 }
 
 export async function archiveToolData(args: Record<string, string | number | boolean>): Promise<string> {
-  const kind = typeof args.kind === 'string' && Object.hasOwn(STORED_DATA, args.kind) ? args.kind as StoredKind : null
+  const kind = typeof args.kind === 'string' && Object.hasOwn(STORED_DATA, args.kind) ? (args.kind as StoredKind) : null
   return page(toJson(kind ? await STORED_DATA[kind]() : await exportAllData(), 1), args.offset)
 }
 
 export async function archiveToolRefresh(args: Record<string, string | number | boolean>): Promise<string> {
   let failure: unknown = null
-  const scan = scanArchive({ full: args.full === true }).catch((error) => { failure = error })
+  const scan = scanArchive({ full: args.full === true }).catch((error) => {
+    failure = error
+  })
   await Promise.race([scan, new Promise((resolve) => setTimeout(resolve, FIRST_SCAN_WAIT_MS))])
   if (failure) throw failure
   const { running, done, total, errors } = scanStatus()

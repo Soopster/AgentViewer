@@ -130,4 +130,3 @@ export function trimProjectMessagesForMemory(messages: SessionMessage[]): Sessio
   kept.reverse()
   return kept
 }
-

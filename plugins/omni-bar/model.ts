@@ -1,10 +1,27 @@
-import { DEFAULT_OMNI_LAYOUT, isContributedId, isPinnedId, omniGlyph, pinnedCommandId, withBarItems, type OmniItemId, type OmniLayout, type OmniLayoutId } from './layout'
+import {
+  DEFAULT_OMNI_LAYOUT,
+  isContributedId,
+  isPinnedId,
+  omniGlyph,
+  pinnedCommandId,
+  withBarItems,
+  type OmniItemId,
+  type OmniLayout,
+  type OmniLayoutId,
+} from './layout'
 import type { BarItemReading, ShellOverviewBarItem } from '../../lib/plugins/barItems'
 import { stepSessionTrail } from './navigation'
 import type { GitSummary } from '../../lib/gitProvider'
 import { PR_ACTION_LABELS, resolvePrNextAction } from '../../lib/github/prWork'
 import { stripPrEntry, type StripTone } from '../../lib/sessionStripStats'
-import type { PluginShellOverview, ShellOverviewAction, ShellOverviewLimit, ShellOverviewPr, ShellOverviewSnapshot, ShellOverviewWaiting } from '../../lib/plugins/shellOverview'
+import type {
+  PluginShellOverview,
+  ShellOverviewAction,
+  ShellOverviewLimit,
+  ShellOverviewPr,
+  ShellOverviewSnapshot,
+  ShellOverviewWaiting,
+} from '../../lib/plugins/shellOverview'
 
 /** Plugin commands the bar can offer: command id, bar label, menu label. Each shows only while its plugin is enabled. */
 export const OMNI_COMMAND_SHORTCUTS = [
@@ -24,14 +41,15 @@ export const OMNI_COMMAND_SHORTCUTS = [
   { id: 'skill-picker', text: 'Skills', label: 'Pick a skill for this prompt' },
   { id: 'focus-mode', text: 'Focus', label: 'Open Focus Mode' },
 ] as const
-export type OmniCommandId = typeof OMNI_COMMAND_SHORTCUTS[number]['id']
+export type OmniCommandId = (typeof OMNI_COMMAND_SHORTCUTS)[number]['id']
 /** The bar's own surfaces, opened by commands of the same name. */
 type OmniOwnCommand = 'omni-bar-git' | 'omni-bar-pin' | 'omni-bar-settings'
-const COMMAND_IDS: readonly string[] = [...OMNI_COMMAND_SHORTCUTS.map(shortcut => shortcut.id), 'omni-bar-git', 'omni-bar-pin', 'omni-bar-settings']
+const COMMAND_IDS: readonly string[] = [...OMNI_COMMAND_SHORTCUTS.map((shortcut) => shortcut.id), 'omni-bar-git', 'omni-bar-pin', 'omni-bar-settings']
 const isCommandAction = (action: OmniAction): action is OmniCommandId | OmniOwnCommand => COMMAND_IDS.includes(action)
 
 type OmniNavAction = 'back' | 'forward' | 'search'
-export type OmniAction = ShellOverviewAction | OmniCommandId | OmniNavAction | OmniOwnCommand | 'waiting' | 'linked-pr' | 'usage' | 'stop' | `bar:${string}` | `command:${string}`
+export type OmniAction =
+  ShellOverviewAction | OmniCommandId | OmniNavAction | OmniOwnCommand | 'waiting' | 'linked-pr' | 'usage' | 'stop' | `bar:${string}` | `command:${string}`
 export const OMNI_ACTIONS: readonly { id: OmniAction; label: string }[] = [
   { id: 'back', label: 'Back to the previous session' },
   { id: 'forward', label: 'Forward to the next session' },
@@ -53,8 +71,8 @@ export const OMNI_ACTIONS: readonly { id: OmniAction; label: string }[] = [
 
 export function availableActions(overview: PluginShellOverview): { id: OmniAction; label: string }[] {
   // Another plugin's item is listed here whether or not the bar shows it, so it has a keyboard way in.
-  const contributed = (overview.barItems ?? []).filter(item => item.run).map(item => ({ id: `bar:${item.key}` as const, label: item.label }))
-  const host = OMNI_ACTIONS.filter(action => {
+  const contributed = (overview.barItems ?? []).filter((item) => item.run).map((item) => ({ id: `bar:${item.key}` as const, label: item.label }))
+  const host = OMNI_ACTIONS.filter((action) => {
     if (action.id === 'back' || action.id === 'forward') return Boolean(overview.openSession)
     if (action.id === 'search') return Boolean(overview.openSession) && Boolean(overview.commands?.ids.includes('omni-bar-search'))
     if (action.id === 'waiting') return Boolean(overview.snapshot.waiting?.length && overview.commands?.ids.includes('omni-bar-waiting'))
@@ -65,7 +83,7 @@ export function availableActions(overview: PluginShellOverview): { id: OmniActio
     return !isCommandAction(action.id) || overview.commands?.ids.includes(action.id)
   })
   // Settings stays last.
-  const settingsAt = host.findIndex(action => action.id === 'omni-bar-settings')
+  const settingsAt = host.findIndex((action) => action.id === 'omni-bar-settings')
   return settingsAt < 0 ? [...host, ...contributed] : [...host.slice(0, settingsAt), ...contributed, ...host.slice(settingsAt)]
 }
 
@@ -78,7 +96,7 @@ export function createWaitingOrder() {
   let seen = new Map<string, number>()
   let next = 0
   return (waiting: readonly ShellOverviewWaiting[]): ShellOverviewWaiting[] => {
-    seen = new Map(waiting.map(entry => [entry.key, seen.get(entry.key) ?? next++]))
+    seen = new Map(waiting.map((entry) => [entry.key, seen.get(entry.key) ?? next++]))
     return [...waiting].sort((a, b) => seen.get(a.key)! - seen.get(b.key)!)
   }
 }
@@ -86,18 +104,19 @@ export const orderWaiting = createWaitingOrder()
 
 /** The longest-waiting session that is not already on screen, else the one that is. */
 export function nextWaiting(waiting: readonly ShellOverviewWaiting[], currentKey: string | null): ShellOverviewWaiting | undefined {
-  return waiting.find(entry => entry.key !== currentKey) ?? waiting[0]
+  return waiting.find((entry) => entry.key !== currentKey) ?? waiting[0]
 }
 
 export function runOmniAction(overview: PluginShellOverview, action: OmniAction) {
-  const jump = action === 'attention' && overview.openWaiting
-    ? nextWaiting(orderWaiting(overview.snapshot.waiting ?? []), overview.snapshot.sessionKey) : undefined
+  const jump =
+    action === 'attention' && overview.openWaiting ? nextWaiting(orderWaiting(overview.snapshot.waiting ?? []), overview.snapshot.sessionKey) : undefined
   if (jump) overview.openWaiting!(jump.key)
-  else if (action === 'stop') { if (overview.snapshot.running) overview.stop?.() }
-  else if (action.startsWith('command:')) {
+  else if (action === 'stop') {
+    if (overview.snapshot.running) overview.stop?.()
+  } else if (action.startsWith('command:')) {
     const id = pinnedCommandId(action)
     if (overview.commands?.ids.includes(id)) overview.commands.run(id)
-  } else if (action.startsWith('bar:')) overview.barItems?.find(item => `bar:${item.key}` === action)?.run?.()
+  } else if (action.startsWith('bar:')) overview.barItems?.find((item) => `bar:${item.key}` === action)?.run?.()
   else if (action === 'waiting') {
     if (overview.commands?.ids.includes('omni-bar-waiting')) overview.commands.run('omni-bar-waiting')
   } else if (action === 'linked-pr') overview.pullRequest?.act()
@@ -151,15 +170,27 @@ function usageSegment(snapshot: ShellOverviewSnapshot, live: OmniLive, width: nu
     limit && (wide || limit.percent >= 75) ? `${limit.label} ${Math.round(limit.percent)}%` : '',
   ].filter(Boolean)
   if (!parts.length) return null
-  const tone: StripTone = (limit?.percent ?? 0) >= 90 || (contextPercent ?? 0) >= 80 ? 'bad'
-    : (limit?.percent ?? 0) >= 75 || (contextPercent ?? 0) >= 60 ? 'warn' : 'dim'
+  const tone: StripTone =
+    (limit?.percent ?? 0) >= 90 || (contextPercent ?? 0) >= 80 ? 'bad' : (limit?.percent ?? 0) >= 75 || (contextPercent ?? 0) >= 60 ? 'warn' : 'dim'
   return { action: 'usage', tone, text: `${glyph} ${parts.join(' · ')}` }
 }
 export type OmniNavState = { readonly back: boolean; readonly forward: boolean }
-export function overviewSegments(snapshot: ShellOverviewSnapshot, git: GitSummary | null, width: number, now: number, commands: readonly string[] = [], layout: OmniLayout = DEFAULT_OMNI_LAYOUT, glyph: (id: OmniItemId | 'commands') => string = omniGlyph, nav: OmniNavState = { back: false, forward: false }, live: OmniLive = {}): OmniSegment[] {
+export function overviewSegments(
+  snapshot: ShellOverviewSnapshot,
+  git: GitSummary | null,
+  width: number,
+  now: number,
+  commands: readonly string[] = [],
+  layout: OmniLayout = DEFAULT_OMNI_LAYOUT,
+  glyph: (id: OmniItemId | 'commands') => string = omniGlyph,
+  nav: OmniNavState = { back: false, forward: false },
+  live: OmniLive = {},
+): OmniSegment[] {
   const project = snapshot.cwd.replace(/\\/g, '/').split('/').filter(Boolean).at(-1) || snapshot.cwd || 'Workspace'
-  const offered = [...(live.items?.values() ?? [])].map(entry => entry.item)
-  const enabled = withBarItems(layout, offered).filter(item => item.enabled).map(item => item.id)
+  const offered = [...(live.items?.values() ?? [])].map((entry) => entry.item)
+  const enabled = withBarItems(layout, offered)
+    .filter((item) => item.enabled)
+    .map((item) => item.id)
   // "0 running · 0 needs input" under a warning icon asks for attention nothing needs.
   const quiet = snapshot.runningCount === 0 && snapshot.attentionCount === 0
   const attention: OmniSegment = {
@@ -167,11 +198,18 @@ export function overviewSegments(snapshot: ShellOverviewSnapshot, git: GitSummar
     text: `${glyph('attention')}${width < 60 ? snapshot.attentionCount : ' ' + `${snapshot.runningCount} running · ${snapshot.attentionCount} needs input`}`,
   }
   // With more than one waiting, the rest are a list beside the count.
-  const waitingMenu: OmniSegment[] = (snapshot.waiting?.length ?? 0) > 1 && commands.includes('omni-bar-waiting')
-    ? [{ action: 'waiting', text: glyph('waiting' as OmniItemId) }] : []
+  const waitingMenu: OmniSegment[] =
+    (snapshot.waiting?.length ?? 0) > 1 && commands.includes('omni-bar-waiting') ? [{ action: 'waiting', text: glyph('waiting' as OmniItemId) }] : []
   const attentionSegments = [attention, ...waitingMenu]
-  const stop: OmniSegment | null = live.stop && snapshot.running && enabled.includes('stop')
-    ? { action: 'stop', tone: live.stop === 'armed' ? 'bad' : undefined, text: `${glyph('stop')} Stop${live.stop === 'armed' ? '?' : ' '}`, title: live.stop === 'armed' ? 'Click again to stop' : 'Stop the running turn (two clicks)' } : null
+  const stop: OmniSegment | null =
+    live.stop && snapshot.running && enabled.includes('stop')
+      ? {
+          action: 'stop',
+          tone: live.stop === 'armed' ? 'bad' : undefined,
+          text: `${glyph('stop')} Stop${live.stop === 'armed' ? '?' : ' '}`,
+          title: live.stop === 'armed' ? 'Click again to stop' : 'Stop the running turn (two clicks)',
+        }
+      : null
   const stopCells = stop ? stop.text.length + 2 : 0
   // Command access is the way back to everything else: always present, always last.
   const commandsSegment: OmniSegment = { action: 'commands', text: `${glyph('commands')} ${width < 40 ? 'Cmds' : 'Commands…'}` }
@@ -181,21 +219,22 @@ export function overviewSegments(snapshot: ShellOverviewSnapshot, git: GitSummar
   ]
   const spaceName = [snapshot.spaces?.name, snapshot.spaces?.workspace].filter(Boolean).join(' / ')
   const spaceLabel = width < 100 || !spaceName ? 'Spaces' : spaceName.length > 36 ? `${spaceName.slice(0, 35)}…` : spaceName
-  const spaces: OmniSegment | null = snapshot.spaces && enabled.includes('spaces')
-    ? { action: 'spaces', text: `${glyph('spaces')} ${spaceLabel}` } : null
-  if (width < 60) return [
-    ...(width >= 30 && enabled.includes('history') ? history : []),
-    ...(width >= 40 && spaces ? [spaces] : []),
-    ...(width >= 30 && stop ? [stop] : []),
-    ...(!quiet && enabled.includes('attention') ? attentionSegments : []),
-    commandsSegment,
-  ]
+  const spaces: OmniSegment | null = snapshot.spaces && enabled.includes('spaces') ? { action: 'spaces', text: `${glyph('spaces')} ${spaceLabel}` } : null
+  if (width < 60)
+    return [
+      ...(width >= 30 && enabled.includes('history') ? history : []),
+      ...(width >= 40 && spaces ? [spaces] : []),
+      ...(width >= 30 && stop ? [stop] : []),
+      ...(!quiet && enabled.includes('attention') ? attentionSegments : []),
+      commandsSegment,
+    ]
   const changes = git ? git.modified + git.untracked : 0
-  const repository = width >= 100 && git
-    ? `${project} / ${git.branch} · ${changes ? `${changes} changed` : 'clean'}${git.stashes ? ` · ${git.stashes} stashed` : ''}`
-    : `${project}${git ? ` / ${git.branch}` : ''}`
+  const repository =
+    width >= 100 && git
+      ? `${project} / ${git.branch} · ${changes ? `${changes} changed` : 'clean'}${git.stashes ? ` · ${git.stashes} stashed` : ''}`
+      : `${project}${git ? ` / ${git.branch}` : ''}`
   const elapsed = snapshot.running ? elapsedLabel(snapshot.startedAt, now) : ''
-  const label = (id: OmniCommandId) => OMNI_COMMAND_SHORTCUTS.find(shortcut => shortcut.id === id)!.text
+  const label = (id: OmniCommandId) => OMNI_COMMAND_SHORTCUTS.find((shortcut) => shortcut.id === id)!.text
   // Readings, not shortcuts: they take their room before any shortcut does.
   const readings = new Map<OmniLayoutId, OmniSegment>()
   if (width >= READING_MIN_COLUMNS) {
@@ -208,21 +247,37 @@ export function overviewSegments(snapshot: ShellOverviewSnapshot, git: GitSummar
   const pinSegment = (id: string): OmniSegment | null => {
     const commandId = pinnedCommandId(id)
     const name = live.pinned?.get(commandId)
-    return name && commands.includes(commandId) ? { action: `command:${commandId}`, text: `${glyph('omni-bar-pin' as OmniItemId)} ${name.length > 16 ? `${name.slice(0, 15)}…` : name}`, title: name } : null
+    return name && commands.includes(commandId)
+      ? { action: `command:${commandId}`, text: `${glyph('omni-bar-pin' as OmniItemId)} ${name.length > 16 ? `${name.slice(0, 15)}…` : name}`, title: name }
+      : null
   }
   if (width >= READING_MIN_COLUMNS) {
     // Any number may be asked for, so each must fit what the fixed parts leave. A search box
     // alone shrinks further than a repository or session reading can.
     const flexibleReserve = enabled.includes('repository') || enabled.includes('session') ? 30 : enabled.includes('search-box') ? 16 : 0
-    let room = width - (quiet ? 0 : attention.text.length) - commandsSegment.text.length - 4 - (enabled.includes('history') ? 6 : 0)
-      - (spaces ? spaces.text.length + 2 : 0) - stopCells - waitingMenu.length * 3 - flexibleReserve
-      - [...readings.values()].reduce((sum, segment) => sum + segment.text.length + 2, 0)
+    let room =
+      width -
+      (quiet ? 0 : attention.text.length) -
+      commandsSegment.text.length -
+      4 -
+      (enabled.includes('history') ? 6 : 0) -
+      (spaces ? spaces.text.length + 2 : 0) -
+      stopCells -
+      waitingMenu.length * 3 -
+      flexibleReserve -
+      [...readings.values()].reduce((sum, segment) => sum + segment.text.length + 2, 0)
     for (const id of enabled) {
       let segment: OmniSegment | null = null
       if (isPinnedId(id)) segment = pinSegment(id)
       else if (isContributedId(id)) {
         const found = live.items?.get(id)
-        if (found) segment = { action: `bar:${found.item.key}`, text: `${found.item.glyph} ${found.reading.text}`, tone: found.reading.tone, title: found.reading.detail ?? found.item.label }
+        if (found)
+          segment = {
+            action: `bar:${found.item.key}`,
+            text: `${found.item.glyph} ${found.reading.text}`,
+            tone: found.reading.tone,
+            title: found.reading.detail ?? found.item.label,
+          }
       }
       if (!segment || segment.text.length + 2 > room) continue
       room -= segment.text.length + 2
@@ -234,9 +289,18 @@ export function overviewSegments(snapshot: ShellOverviewSnapshot, git: GitSummar
     if (id === 'history') return null
     if (id === 'stop') return stop
     if (id === 'linked-pr' || id === 'usage' || isContributedId(id) || isPinnedId(id)) return readings.get(id) ?? null
-    if (id === 'search-box') return { action: 'search', text: `${glyph(id)} ${snapshot.sessionTitle ? `${snapshot.sessionTitle} — ${project}` : `Search sessions — ${project}`}` }
+    if (id === 'search-box')
+      return { action: 'search', text: `${glyph(id)} ${snapshot.sessionTitle ? `${snapshot.sessionTitle} — ${project}` : `Search sessions — ${project}`}` }
     if (id === 'repository') return { action: 'repository', text: `${glyph('repository')} ${repository}` }
-    if (id === 'session') return width >= 100 ? { action: 'session', text: `${glyph('session')} ` + [snapshot.provider, snapshot.sessionTitle, `${snapshot.running ? '● ' : ''}${snapshot.activity}`, elapsed].filter(Boolean).join(' · ') } : null
+    if (id === 'session')
+      return width >= 100
+        ? {
+            action: 'session',
+            text:
+              `${glyph('session')} ` +
+              [snapshot.provider, snapshot.sessionTitle, `${snapshot.running ? '● ' : ''}${snapshot.activity}`, elapsed].filter(Boolean).join(' · '),
+          }
+        : null
     if (id === 'spaces') return spaces
     if (id === 'attention') return quiet ? null : attention
     if (id === 'new-session') return { action: 'new-session', text: `${glyph(id)} New` }
@@ -245,19 +309,35 @@ export function overviewSegments(snapshot: ShellOverviewSnapshot, git: GitSummar
   // Repository, activity, attention and commands are kept; shortcuts take what is left after those, in the user's order.
   // Room is held for the repository and activity only while the layout shows them.
   const contextReserve = enabled.includes('repository') || enabled.includes('session') ? 90 : enabled.includes('search-box') ? 30 : 0
-  let budget = width - (quiet ? 0 : attention.text.length) - commandsSegment.text.length - 4 - contextReserve
-    - (enabled.includes('history') ? 6 : 0) - (spaces ? spaces.text.length + 2 : 0)
-    - readingCells - stopCells - waitingMenu.length * 3
+  let budget =
+    width -
+    (quiet ? 0 : attention.text.length) -
+    commandsSegment.text.length -
+    4 -
+    contextReserve -
+    (enabled.includes('history') ? 6 : 0) -
+    (spaces ? spaces.text.length + 2 : 0) -
+    readingCells -
+    stopCells -
+    waitingMenu.length * 3
   // Beside the repository while it is shown: what else can be done about its state.
-  const gitMenu: OmniSegment | null = git && width >= READING_MIN_COLUMNS && commands.includes('omni-bar-git')
-    ? { action: 'omni-bar-git', text: glyph('omni-bar-git' as OmniItemId), title: 'Git actions' } : null
+  const gitMenu: OmniSegment | null =
+    git && width >= READING_MIN_COLUMNS && commands.includes('omni-bar-git')
+      ? { action: 'omni-bar-git', text: glyph('omni-bar-git' as OmniItemId), title: 'Git actions' }
+      : null
   if (gitMenu && enabled.includes('repository')) budget -= 3
   const out: OmniSegment[] = []
   for (const id of enabled) {
-    if (id === 'history') { out.push(...history); continue }
+    if (id === 'history') {
+      out.push(...history)
+      continue
+    }
     const segment = candidate(id)
     if (!segment) continue
-    if (id === 'attention') { out.push(...attentionSegments); continue }
+    if (id === 'attention') {
+      out.push(...attentionSegments)
+      continue
+    }
     if (isCommandAction(segment.action) || segment.action === 'new-session') {
       const cells = segment.text.length + 2
       if (budget < cells) continue

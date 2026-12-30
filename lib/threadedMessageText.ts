@@ -6,9 +6,7 @@ function toolResultToText(result: ToolResultBlock | null): string {
   if (!result) return ''
   if (typeof result.content === 'string') return result.content
   return result.content
-    .map((b) => (b.type === 'text' && typeof (b as { text?: unknown }).text === 'string'
-      ? (b as { text: string }).text
-      : ''))
+    .map((b) => (b.type === 'text' && typeof (b as { text?: unknown }).text === 'string' ? (b as { text: string }).text : ''))
     .filter(Boolean)
     .join('\n')
 }
@@ -58,4 +56,3 @@ export function messageToCopyText(message: ThreadedMessage): string {
   }
   return parts.join('\n\n').trim()
 }
-

@@ -31,10 +31,7 @@ export const DiffCommentComposerContext = createContext<DiffCommentComposerSend 
 // Mirrors StreamMessageItem's render guard. MessageView uses this to remove
 // empty virtual rows before they can contribute padding or selection geometry.
 export function streamMessageHasContent(message: ThreadedMessage): boolean {
-  return message.blocks.some((block) => (
-    block.type === 'tool_thread'
-    || (block.type === 'text' && block.text.trim().length > 0)
-  ))
+  return message.blocks.some((block) => block.type === 'tool_thread' || (block.type === 'text' && block.text.trim().length > 0))
 }
 
 /**
@@ -53,16 +50,23 @@ export function buildTaskActiveFormsForWeb(messages: ThreadedMessage[]): Map<str
         const inp = b.toolUse.input as { activeForm?: string }
         const af = typeof inp.activeForm === 'string' ? inp.activeForm.trim() : ''
         if (!af || !b.result) continue
-        const text = typeof b.result.content === 'string'
-          ? b.result.content
-          : Array.isArray(b.result.content)
-          ? b.result.content.map((c) => (c && typeof c === 'object' && 'text' in c && typeof (c as { text: unknown }).text === 'string') ? (c as { text: string }).text : '').join('')
-          : ''
+        const text =
+          typeof b.result.content === 'string'
+            ? b.result.content
+            : Array.isArray(b.result.content)
+              ? b.result.content
+                  .map((c) =>
+                    c && typeof c === 'object' && 'text' in c && typeof (c as { text: unknown }).text === 'string' ? (c as { text: string }).text : '',
+                  )
+                  .join('')
+              : ''
         try {
           const parsed = JSON.parse(text) as { task?: { id?: string } }
           const id = parsed?.task?.id
           if (typeof id === 'string' && id) map.set(id, af)
-        } catch { /* skip */ }
+        } catch {
+          /* skip */
+        }
       } else if (name === 'TaskUpdate') {
         const inp = b.toolUse.input as { taskId?: string; activeForm?: string }
         const af = typeof inp.activeForm === 'string' ? inp.activeForm.trim() : ''

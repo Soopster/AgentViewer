@@ -28,7 +28,9 @@ let syntaxStyle!: SyntaxStyle
 try {
   // Only answers for `zz`, so every other case here runs with no completions
   // and no ghost standing — which is where indenting has to work.
-  await writeFile(serverPath, String.raw`#!/usr/bin/env node
+  await writeFile(
+    serverPath,
+    String.raw`#!/usr/bin/env node
 let input = Buffer.alloc(0)
 function send(m) { const b = JSON.stringify(m); process.stdout.write('Content-Length: ' + Buffer.byteLength(b) + '\r\n\r\n' + b) }
 process.stdin.on('data', (chunk) => {
@@ -48,27 +50,41 @@ process.stdin.on('data', (chunk) => {
     ] })
   }
 })
-`, 'utf8')
+`,
+    'utf8',
+  )
   await chmod(serverPath, 0o755)
   process.env.BRUMBY_TYPESCRIPT_LSP_BIN = serverPath
   await writeFile(sourcePath, 'alpha\nbravo\n', 'utf8')
 
-  const setup = await testRenderWithSyntaxStyle(syntaxStyleDefinitions, (style) => { syntaxStyle = style; return (<EditorPopover
-      cwd={workspace}
-      initialPath={sourcePath}
-      theme={DARK_THEME}
-      width={100}
-      height={26}
-      syntaxStyle={syntaxStyle}
-      onClose={() => {}}
-      onKeyHandlerReady={(handler) => { handleKey = handler }}
-    />) },
+  const setup = await testRenderWithSyntaxStyle(
+    syntaxStyleDefinitions,
+    (style) => {
+      syntaxStyle = style
+      return (
+        <EditorPopover
+          cwd={workspace}
+          initialPath={sourcePath}
+          theme={DARK_THEME}
+          width={100}
+          height={26}
+          syntaxStyle={syntaxStyle}
+          onClose={() => {}}
+          onKeyHandlerReady={(handler) => {
+            handleKey = handler
+          }}
+        />
+      )
+    },
     { width: 100, height: 26 },
   )
   const settle = async (durationMs: number) => {
     const deadline = performance.now() + durationMs
     while (performance.now() < deadline) {
-      await act(async () => { await setup.flush(); await new Promise((resolve) => setTimeout(resolve, 8)) })
+      await act(async () => {
+        await setup.flush()
+        await new Promise((resolve) => setTimeout(resolve, 8))
+      })
     }
   }
 
@@ -79,20 +95,31 @@ process.stdin.on('data', (chunk) => {
 
     const text = (): string => editor.plainText
     const reset = async (value: string) => {
-      act(() => { editor.replaceText(value); editor.focus(); editor.clearSelection() })
+      act(() => {
+        editor.replaceText(value)
+        editor.focus()
+        editor.clearSelection()
+      })
       await settle(300)
     }
     // The real routing: App gives the key to the popover, and only if the
     // popover declines does the focused textarea get it.
     const pressTab = async (shift = false) => {
       let consumed = false
-      act(() => { consumed = handleKey?.({ name: 'tab', ctrl: false, shift, sequence: '\t' }) ?? false })
-      if (!consumed) await act(async () => { await setup.mockInput.pressTab() })
+      act(() => {
+        consumed = handleKey?.({ name: 'tab', ctrl: false, shift, sequence: '\t' }) ?? false
+      })
+      if (!consumed)
+        await act(async () => {
+          await setup.mockInput.pressTab()
+        })
       await settle(200)
     }
 
     await reset('alpha\nbravo\n')
-    act(() => { editor.setCursor(0, 5) })
+    act(() => {
+      editor.setCursor(0, 5)
+    })
     await settle(300)
     await pressTab()
     // Column 5 with a two-space indent: the next tab stop is column 6, so one
@@ -105,7 +132,9 @@ process.stdin.on('data', (chunk) => {
     // Indenting advances to the next tab stop, so a caret sitting part-way
     // through an indent lands on it instead of overshooting.
     await reset('alpha\n')
-    act(() => { editor.setCursor(0, 1) })
+    act(() => {
+      editor.setCursor(0, 1)
+    })
     await settle(300)
     await pressTab()
     if (text() !== 'a lpha\n') {
@@ -114,7 +143,9 @@ process.stdin.on('data', (chunk) => {
     console.log('Tab advances to the next tab stop rather than inserting a whole unit.')
 
     await reset('alpha\nbravo\n')
-    act(() => { editor.setSelection(0, 8) })
+    act(() => {
+      editor.setSelection(0, 8)
+    })
     await settle(300)
     await pressTab()
     if (text() !== '  alpha\n  bravo\n') {
@@ -123,7 +154,9 @@ process.stdin.on('data', (chunk) => {
     console.log('Tab with a selection indents every line it covers.')
 
     await reset('  alpha\n  bravo\n')
-    act(() => { editor.setSelection(0, 12) })
+    act(() => {
+      editor.setSelection(0, 12)
+    })
     await settle(300)
     await pressTab(true)
     if (text() !== 'alpha\nbravo\n') {
@@ -132,7 +165,9 @@ process.stdin.on('data', (chunk) => {
     console.log('Shift+Tab with a selection outdents every line it covers.')
 
     await reset('  alpha\n')
-    act(() => { editor.setCursor(0, 4) })
+    act(() => {
+      editor.setCursor(0, 4)
+    })
     await settle(300)
     await pressTab(true)
     if (text() !== 'alpha\n') {
@@ -143,9 +178,13 @@ process.stdin.on('data', (chunk) => {
     // With a suggestion on screen, Tab belongs to the suggestion — that is the
     // one case where it must not indent.
     await reset('alpha\nzz')
-    act(() => { editor.gotoBufferEnd() })
+    act(() => {
+      editor.gotoBufferEnd()
+    })
     await settle(200)
-    await act(async () => { await setup.mockInput.typeText('e') })
+    await act(async () => {
+      await setup.mockInput.typeText('e')
+    })
     const suggestionDeadline = performance.now() + 8_000
     while (performance.now() < suggestionDeadline && !setup.captureCharFrame().includes('zzebra')) await settle(40)
     if (!setup.captureCharFrame().includes('zzebra')) {
@@ -158,15 +197,14 @@ process.stdin.on('data', (chunk) => {
     console.log('Tab accepts a visible suggestion instead of indenting.')
 
     // And once the suggestion is gone, Tab is an indent key again.
-    act(() => { handleKey?.({ name: 'escape', ctrl: false, shift: false, sequence: '' }) })
+    act(() => {
+      handleKey?.({ name: 'escape', ctrl: false, shift: false, sequence: '' })
+    })
     await settle(300)
     const beforeIndent = text()
     await pressTab()
     if (text() !== `${beforeIndent}  `) {
-      throw new Error(
-        `Tab did not go back to indenting once the suggestion was dismissed:`
-        + ` ${JSON.stringify(text().slice(-20))}`,
-      )
+      throw new Error(`Tab did not go back to indenting once the suggestion was dismissed:` + ` ${JSON.stringify(text().slice(-20))}`)
     }
     console.log('Tab indents again once the suggestion is dismissed.')
     console.log('Editor tab smoke passed')

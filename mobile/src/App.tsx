@@ -36,7 +36,15 @@ function Main() {
   // The system's own width ends the list at the fold of a wide iPhone Duo, but is a sliver on an upright one.
   const { narrow } = useDisplay()
   return (
-    <Split.Navigator collapsed={!paired} displayMode="sidebarBesideDetail" {...(narrow ? { minimumSidebarWidth: 320 } : {})} inspectorWidth={useStore(panelWidth)} showsSidebarToggle={false} placeholder={<NothingOpen />} screenOptions={{ headerShown: false }}>
+    <Split.Navigator
+      collapsed={!paired}
+      displayMode="sidebarBesideDetail"
+      {...(narrow ? { minimumSidebarWidth: 320 } : {})}
+      inspectorWidth={useStore(panelWidth)}
+      showsSidebarToggle={false}
+      placeholder={<NothingOpen />}
+      screenOptions={{ headerShown: false }}
+    >
       <Split.Screen name="Home" component={Home} />
       <Split.Screen name="Conversation" component={Conversation} getId={({ params }) => `${params.machine} ${sessionKey(params.session)}`} />
       <Split.Screen name="NewSession" component={NewSession} />
@@ -53,7 +61,11 @@ export function Screens() {
   return (
     <Stack.Navigator screenOptions={{ headerShown: false }}>
       <Stack.Screen name="Main" component={Main} />
-      <Stack.Screen name="Sheet" component={SheetScreen} options={({ route }) => ({ presentation: 'modal', sheetGrabberVisible: true, sheetAllowedDetents: route.params.detents })} />
+      <Stack.Screen
+        name="Sheet"
+        component={SheetScreen}
+        options={({ route }) => ({ presentation: 'modal', sheetGrabberVisible: true, sheetAllowedDetents: route.params.detents })}
+      />
     </Stack.Navigator>
   )
 }
@@ -61,7 +73,9 @@ export function Screens() {
 /** The system's own controls, such as the chosen tab, take the theme's colour. */
 function useTint() {
   const { accent } = useTheme()
-  useEffect(() => { phone?.setTint(packed(accent)) }, [accent])
+  useEffect(() => {
+    phone?.setTint(packed(accent))
+  }, [accent])
 }
 
 export function App() {
@@ -69,7 +83,9 @@ export function App() {
   useEffect(() => {
     applyScheme()
     const stops = [startAlerts(), startQueue(), startActivity(), startDiscovery()]
-    return () => { for (const stop of stops) stop() }
+    return () => {
+      for (const stop of stops) stop()
+    }
   }, [])
   return (
     <NavigationContainer>

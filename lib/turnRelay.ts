@@ -15,14 +15,23 @@ export type TurnTarget = { provider: AgentProvider; providerInstanceId?: string;
 export const TURN_RELAY_MAX_BYTES = 8 * 1024 * 1024
 
 type Reader = { push(chunk: Uint8Array): void; end(error?: unknown): void }
-type Relay = { turnRequestId: string; startedAt: number; message: string; chunks: Uint8Array[]; bytes: number; joinable: boolean; readers: Set<Reader>; key: string }
+type Relay = {
+  turnRequestId: string
+  startedAt: number
+  message: string
+  chunks: Uint8Array[]
+  bytes: number
+  joinable: boolean
+  readers: Set<Reader>
+  key: string
+}
 
 declare global {
   // Route handlers and development reloads each get their own copy of this module.
   // eslint-disable-next-line no-var
   var __brumbyTurnRelays: Map<string, Relay> | undefined
 }
-const turns = globalThis.__brumbyTurnRelays ??= new Map<string, Relay>()
+const turns = (globalThis.__brumbyTurnRelays ??= new Map<string, Relay>())
 
 /** Only the web server has watchers to serve. The terminal app's own turns are not kept. */
 export const turnRelayEnabled = () => process.env.NEXT_RUNTIME === 'nodejs'
@@ -36,8 +45,14 @@ const SESSION_FRAME = 'event: session\n'
 export function relayTurn(response: Response, target: TurnTarget, turn: { turnRequestId: string; message: string; startedAt: number }): Response {
   if (!response.ok || !response.body || !response.headers.get('content-type')?.includes('text/event-stream')) return response
   const relay: Relay = { ...turn, chunks: [], bytes: 0, joinable: true, readers: new Set(), key: '' }
-  const forget = () => { if (turns.get(relay.key) === relay) turns.delete(relay.key) }
-  const listen = (sessionId: string) => { forget(); relay.key = keyOf({ ...target, sessionId }); turns.set(relay.key, relay) }
+  const forget = () => {
+    if (turns.get(relay.key) === relay) turns.delete(relay.key)
+  }
+  const listen = (sessionId: string) => {
+    forget()
+    relay.key = keyOf({ ...target, sessionId })
+    turns.set(relay.key, relay)
+  }
   listen(target.sessionId)
   const source = response.body.getReader()
   const sender = readerStream(relay, [])
@@ -51,13 +66,18 @@ export function relayTurn(response: Response, target: TurnTarget, turn: { turnRe
         // A new or forked session gets its real id during its first turn.
         if (value.length < 4096 && value[0] === 101) {
           const text = new TextDecoder().decode(value)
-          if (text.startsWith(SESSION_FRAME)) try {
-            const { sessionId } = JSON.parse(text.slice(text.indexOf('data: ') + 6)) as { sessionId?: unknown }
-            if (typeof sessionId === 'string' && sessionId) listen(sessionId)
-          } catch { /* not ours to judge */ }
+          if (text.startsWith(SESSION_FRAME))
+            try {
+              const { sessionId } = JSON.parse(text.slice(text.indexOf('data: ') + 6)) as { sessionId?: unknown }
+              if (typeof sessionId === 'string' && sessionId) listen(sessionId)
+            } catch {
+              /* not ours to judge */
+            }
         }
       }
-    } catch (error) { failure = error }
+    } catch (error) {
+      failure = error
+    }
     forget()
     relay.joinable = false
     relay.chunks = []
@@ -70,7 +90,10 @@ function add(relay: Relay, chunk: Uint8Array): void {
   if (relay.joinable) {
     relay.chunks.push(chunk)
     relay.bytes += chunk.length
-    if (relay.bytes > TURN_RELAY_MAX_BYTES) { relay.joinable = false; relay.chunks = [] }
+    if (relay.bytes > TURN_RELAY_MAX_BYTES) {
+      relay.joinable = false
+      relay.chunks = []
+    }
   }
   for (const reader of relay.readers) reader.push(chunk)
 }
@@ -83,20 +106,29 @@ export function relaySteer(target: TurnTarget, text: string, messageUuid?: strin
 
 function readerStream(relay: Relay, first: Uint8Array[]): ReadableStream<Uint8Array> {
   let reader: Reader
-  return new ReadableStream({
-    start(controller) {
-      for (const chunk of first) controller.enqueue(chunk)
-      reader = {
-        push: chunk => {
-          if (readerStalled(controller)) reader.end(new Error('The reader stopped reading'))
-          else controller.enqueue(chunk)
-        },
-        end: error => { relay.readers.delete(reader); if (error) controller.error(error); else controller.close() },
-      }
-      relay.readers.add(reader)
+  return new ReadableStream(
+    {
+      start(controller) {
+        for (const chunk of first) controller.enqueue(chunk)
+        reader = {
+          push: (chunk) => {
+            if (readerStalled(controller)) reader.end(new Error('The reader stopped reading'))
+            else controller.enqueue(chunk)
+          },
+          end: (error) => {
+            relay.readers.delete(reader)
+            if (error) controller.error(error)
+            else controller.close()
+          },
+        }
+        relay.readers.add(reader)
+      },
+      cancel() {
+        relay.readers.delete(reader)
+      },
     },
-    cancel() { relay.readers.delete(reader) },
-  }, byteBacklog())
+    byteBacklog(),
+  )
 }
 
 /** The running turn from its start: `turn-joined`, every frame so far, `turn-live`, then the rest as it comes. */
@@ -105,7 +137,10 @@ export function joinTurn(target: TurnTarget): Response | null {
   if (!relay?.joinable) return null
   const { turnRequestId, startedAt, message } = relay
   const replay = Buffer.concat(relay.chunks)
-  return new Response(readerStream(relay, [frame('turn-joined', { turnRequestId, startedAt, message }), ...(replay.length ? [replay] : []), frame('turn-live', {})]), {
-    headers: { 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-cache, no-transform', 'X-Accel-Buffering': 'no' },
-  })
+  return new Response(
+    readerStream(relay, [frame('turn-joined', { turnRequestId, startedAt, message }), ...(replay.length ? [replay] : []), frame('turn-live', {})]),
+    {
+      headers: { 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-cache, no-transform', 'X-Accel-Buffering': 'no' },
+    },
+  )
 }

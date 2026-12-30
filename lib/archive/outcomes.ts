@@ -12,12 +12,15 @@ const MAX_REPOSITORIES = 30
 const CACHE_MS = 5 * 60_000
 const cache = new Map<string, { at: number; value: ArchiveOutcomes }>()
 
-const git = (cwd: string, args: string[]) => new Promise<string | null>((resolve) => {
-  execFile('git', ['-C', cwd, '--no-optional-locks', ...args], { timeout: 20_000, maxBuffer: 32 * 1024 * 1024 }, (error, stdout) => resolve(error ? null : stdout))
-})
+const git = (cwd: string, args: string[]) =>
+  new Promise<string | null>((resolve) => {
+    execFile('git', ['-C', cwd, '--no-optional-locks', ...args], { timeout: 20_000, maxBuffer: 32 * 1024 * 1024 }, (error, stdout) =>
+      resolve(error ? null : stdout),
+    )
+  })
 
 export async function readOutcomes(records: readonly ArchiveRecord[], from: number, to: number, pullRequests: boolean): Promise<ArchiveOutcomes> {
-  const directories = [...new Set(records.flatMap((record) => record.cwd ? [record.cwd] : []))]
+  const directories = [...new Set(records.flatMap((record) => (record.cwd ? [record.cwd] : [])))]
   const key = JSON.stringify([directories.sort(), new Date(from).toDateString(), new Date(to).toDateString(), pullRequests])
   const cached = cache.get(key)
   if (cached && Date.now() - cached.at < CACHE_MS) return cached.value
@@ -33,13 +36,31 @@ export async function readOutcomes(records: readonly ArchiveRecord[], from: numb
   const until = new Date(to).toISOString()
   for (const root of roots.values()) {
     const author = (await git(root, ['config', 'user.email']))?.trim()
-    if (!author) { out.skipped.push(`${path.basename(root)}: no author email`); continue }
-    const log = await git(root, ['log', '--all', '--no-merges', `--author=${author}`, `--since=${since}`, `--until=${until}`, '--numstat', '--pretty=format:@%H'])
-    if (log === null) { out.skipped.push(`${path.basename(root)}: git log failed`); continue }
+    if (!author) {
+      out.skipped.push(`${path.basename(root)}: no author email`)
+      continue
+    }
+    const log = await git(root, [
+      'log',
+      '--all',
+      '--no-merges',
+      `--author=${author}`,
+      `--since=${since}`,
+      `--until=${until}`,
+      '--numstat',
+      '--pretty=format:@%H',
+    ])
+    if (log === null) {
+      out.skipped.push(`${path.basename(root)}: git log failed`)
+      continue
+    }
     const files = new Set<string>()
     const entry: ArchiveRepositoryOutcome = { root, commits: 0, added: 0, removed: 0, files: 0 }
     for (const line of log.split('\n')) {
-      if (line.startsWith('@')) { entry.commits += 1; continue }
+      if (line.startsWith('@')) {
+        entry.commits += 1
+        continue
+      }
       const [added, removed, file] = line.split('\t')
       if (!file) continue
       entry.added += Number(added) || 0

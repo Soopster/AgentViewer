@@ -21,10 +21,10 @@ export const behavior: PluginBehaviorModule = {
     if (!cwd) {
       const { readStore } = await import('../../lib/specKit/store')
       const store = await readStore()
-      cwd = store.pipelines.find(item => item.session === session && item.status !== 'stopped')?.cwd ?? await sessionCwd(target)
+      cwd = store.pipelines.find((item) => item.session === session && item.status !== 'stopped')?.cwd ?? (await sessionCwd(target))
     }
     // Spec Kit writes files, so it never guesses a directory.
-    if (!cwd) return { action: 'block', reason: 'Spec Kit does not know this session\'s directory.' }
+    if (!cwd) return { action: 'block', reason: "Spec Kit does not know this session's directory." }
     const { expandSpecCommand } = await import('../../lib/specKit/service')
     try {
       const expanded = await expandSpecCommand({ message, cwd, session })
@@ -35,10 +35,11 @@ export const behavior: PluginBehaviorModule = {
   },
   async afterTurn({ target, readMessages }) {
     const { readStore } = await import('../../lib/specKit/store')
-    if (!(await readStore()).pipelines.some(item => item.status === 'running' || item.status === 'paused')) return
+    if (!(await readStore()).pipelines.some((item) => item.status === 'running' || item.status === 'paused')) return
     // The pipeline id travels in the prompt, so it survives a new session getting its real id.
     let id: string | null = null
-    for (const message of await readMessages(200)) if (message.type === 'user') id = contextPipelineId(JSON.stringify(message.message).replace(/\\"/g, '"')) ?? id
+    for (const message of await readMessages(200))
+      if (message.type === 'user') id = contextPipelineId(JSON.stringify(message.message).replace(/\\"/g, '"')) ?? id
     if (!id) return
     const { settleSpecPipeline } = await import('../../lib/specKit/service')
     const result = await settleSpecPipeline(id, specKitSessionKey(target))
@@ -46,6 +47,12 @@ export const behavior: PluginBehaviorModule = {
     if (result.follow) return { action: 'follow-up', message: '/speckit /continue' }
     const { postBrumbyAttention } = await import('../../lib/brumbyAttention')
     const { status, stage, reason, feature } = result.pipeline
-    postBrumbyAttention({ sessionId: target.sessionId, provider: target.provider, providerInstanceId: target.providerInstanceId, title: `Spec Kit ${status === 'done' ? 'finished' : status === 'gate' ? `gate: ${stage}` : `paused at ${stage}`} · ${feature}`, detail: reason })
+    postBrumbyAttention({
+      sessionId: target.sessionId,
+      provider: target.provider,
+      providerInstanceId: target.providerInstanceId,
+      title: `Spec Kit ${status === 'done' ? 'finished' : status === 'gate' ? `gate: ${stage}` : `paused at ${stage}`} · ${feature}`,
+      detail: reason,
+    })
   },
 }

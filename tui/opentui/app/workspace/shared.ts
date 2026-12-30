@@ -11,7 +11,7 @@ export const NO_SESSIONS: Session[] = []
 export function workspaceOpenSessions(runtime: ReturnType<SpacesController['runtime']>): Session[] {
   const tabs = runtime.get<Session[]>('openTabSessions', [], true)
   const shown = runtime.values.get('readerSession') as Session | null | undefined
-  return (shown && sessionKey(shown) === runtime.values.get('selectedSessionKey') ? [...tabs, shown] : tabs).filter(session => !session.isPending)
+  return (shown && sessionKey(shown) === runtime.values.get('selectedSessionKey') ? [...tabs, shown] : tabs).filter((session) => !session.isPending)
 }
 
 /** What to do with a session once it is on screen. */
@@ -34,9 +34,7 @@ export function scopeComposerHistory(
   // copy of the same text.
   const recorded = all.filter((entry) => entry.sessionKey === targetKey)
   const recordedByText = new Map(recorded.map((entry) => [entry.text, entry]))
-  const fromTranscript = (transcriptPrompts ?? []).map((text) => (
-    recordedByText.get(text) ?? { text, attachments: [], promptParts: [], sessionKey: targetKey }
-  ))
+  const fromTranscript = (transcriptPrompts ?? []).map((text) => recordedByText.get(text) ?? { text, attachments: [], promptParts: [], sessionKey: targetKey })
   const shown = new Set(transcriptPrompts ?? [])
   const entries = [...fromTranscript, ...recorded.filter((entry) => !shown.has(entry.text))]
   if (entries.length === 0) return { entries: all, label: `no prompts in this session yet, showing all · ${toAll}` }

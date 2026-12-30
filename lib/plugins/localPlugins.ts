@@ -32,18 +32,25 @@ export type LocalPlugin = InstalledMod | BundledMod
 
 // Explicit imports include these files in the npm, standalone Web and desktop
 // builds without ever resolving an executable relative to the user's cwd.
-const BUNDLED_MODS = [{
-  raw: compactMemoryTranscript,
-  loadServerModule: () => import('../../plugins/compact-memory-transcript/server.mjs'),
-}] as const
+const BUNDLED_MODS = [
+  {
+    raw: compactMemoryTranscript,
+    loadServerModule: () => import('../../plugins/compact-memory-transcript/server.mjs'),
+  },
+] as const
 
 const bundledMods: readonly BundledMod[] = BUNDLED_MODS.map(({ raw, loadServerModule }) => {
-  const { manifest, problems } = parseLocalPluginManifest(raw, new Set(PLUGIN_MANIFESTS.map(plugin => plugin.id)))
+  const { manifest, problems } = parseLocalPluginManifest(raw, new Set(PLUGIN_MANIFESTS.map((plugin) => plugin.id)))
   if (!manifest) throw new Error(`Invalid bundled mod ${raw.id}: ${problems.join(', ')}`)
   return { manifest, loadServerModule }
 })
 export type LocalPluginProblem = { readonly dir: string; readonly id: string | null; readonly problems: readonly string[] }
-export type LocalPluginDiscovery = { readonly revision?: string; readonly dir: string; readonly plugins: readonly LocalPlugin[]; readonly refused: readonly LocalPluginProblem[] }
+export type LocalPluginDiscovery = {
+  readonly revision?: string
+  readonly dir: string
+  readonly plugins: readonly LocalPlugin[]
+  readonly refused: readonly LocalPluginProblem[]
+}
 
 export function localPluginsDir(env: Record<string, string | undefined> = process.env): string {
   if (env.BRUMBY_PLUGINS_DIR) return path.resolve(env.BRUMBY_PLUGINS_DIR)
@@ -54,27 +61,47 @@ export function localPluginsDir(env: Record<string, string | undefined> = proces
 function discoverDirectories(dir: string, directories: readonly string[], revision?: string): LocalPluginDiscovery {
   const plugins: LocalPlugin[] = []
   const refused: LocalPluginProblem[] = []
-  const reserved = new Set<string>(PLUGIN_MANIFESTS.map(manifest => manifest.id))
+  const reserved = new Set<string>(PLUGIN_MANIFESTS.map((manifest) => manifest.id))
   for (const pluginDir of [...new Set(directories)]) {
-    try { if (!statSync(pluginDir).isDirectory()) continue } catch { refused.push({ dir: pluginDir, id: null, problems: ['directory is unavailable'] }); continue }
+    try {
+      if (!statSync(pluginDir).isDirectory()) continue
+    } catch {
+      refused.push({ dir: pluginDir, id: null, problems: ['directory is unavailable'] })
+      continue
+    }
     const manifestFile = path.join(pluginDir, 'plugin.json')
-    if (!existsSync(manifestFile)) { refused.push({ dir: pluginDir, id: null, problems: ['no plugin.json'] }); continue }
+    if (!existsSync(manifestFile)) {
+      refused.push({ dir: pluginDir, id: null, problems: ['no plugin.json'] })
+      continue
+    }
     let raw: unknown
-    try { raw = JSON.parse(readFileSync(manifestFile, 'utf8')) } catch (error) {
+    try {
+      raw = JSON.parse(readFileSync(manifestFile, 'utf8'))
+    } catch (error) {
       refused.push({ dir: pluginDir, id: null, problems: [`plugin.json does not parse: ${error instanceof Error ? error.message : String(error)}`] })
       continue
     }
     const { manifest, problems } = parseLocalPluginManifest(raw, reserved)
-    const entry = SERVER_ENTRIES.map(file => path.join(/* turbopackIgnore: true */ pluginDir, file)).find(file => existsSync(file)) ?? null
+    const entry = SERVER_ENTRIES.map((file) => path.join(/* turbopackIgnore: true */ pluginDir, file)).find((file) => existsSync(file)) ?? null
     if (manifest && !entry && localManifestNeedsServer(manifest)) problems.push(`no server module (${SERVER_ENTRIES.join(', ')})`)
-    if (!manifest || problems.length) { refused.push({ dir: pluginDir, id: manifest?.id ?? (typeof (raw as { id?: unknown })?.id === 'string' ? (raw as { id: string }).id : null), problems }); continue }
+    if (!manifest || problems.length) {
+      refused.push({ dir: pluginDir, id: manifest?.id ?? (typeof (raw as { id?: unknown })?.id === 'string' ? (raw as { id: string }).id : null), problems })
+      continue
+    }
     reserved.add(manifest.id)
     plugins.push({ manifest, dir: pluginDir, entry })
   }
   return { dir, plugins, refused, ...(revision ? { revision } : {}) }
 }
 function installedDirectories(dir: string): string[] {
-  try { return readdirSync(dir).sort().filter(name => !name.startsWith('.')).map(name => path.join(dir, name)) } catch { return [] }
+  try {
+    return readdirSync(dir)
+      .sort()
+      .filter((name) => !name.startsWith('.'))
+      .map((name) => path.join(dir, name))
+  } catch {
+    return []
+  }
 }
 export function discoverLocalPlugins(dir = localPluginsDir()): LocalPluginDiscovery {
   return discoverDirectories(dir, installedDirectories(dir))
@@ -82,7 +109,9 @@ export function discoverLocalPlugins(dir = localPluginsDir()): LocalPluginDiscov
 const reloadListeners = new Set<(previous: LocalPluginDiscovery, next: LocalPluginDiscovery) => void>()
 export function subscribeLocalPluginReload(listener: (previous: LocalPluginDiscovery, next: LocalPluginDiscovery) => void): () => void {
   reloadListeners.add(listener)
-  return () => { reloadListeners.delete(listener) }
+  return () => {
+    reloadListeners.delete(listener)
+  }
 }
 
 declare global {
@@ -99,13 +128,22 @@ export function localPluginDiscovery(): LocalPluginDiscovery {
   const previous = globalThis.__brumbyLocalPlugins
   if (previous?.revision === request.revision && previous.dir === dir) return previous
   const discovered = discoverDirectories(dir, [...installedDirectories(dir), ...request.developmentDirs], request.revision)
-  const configuredIds = new Set(discovered.plugins.map(plugin => plugin.manifest.id))
+  const configuredIds = new Set(discovered.plugins.map((plugin) => plugin.manifest.id))
   // Keep any existing user-installed or development copy and its saved settings.
-  const next = { ...discovered, plugins: [...discovered.plugins, ...bundledMods.filter(plugin => !configuredIds.has(plugin.manifest.id))] }
+  const next = { ...discovered, plugins: [...discovered.plugins, ...bundledMods.filter((plugin) => !configuredIds.has(plugin.manifest.id))] }
   globalThis.__brumbyLocalPlugins = next
-  if (previous) for (const listener of [...reloadListeners]) { try { listener(previous, next) } catch (error) { console.error('Mod reload cleanup failed:', error) } }
+  if (previous)
+    for (const listener of [...reloadListeners]) {
+      try {
+        listener(previous, next)
+      } catch (error) {
+        console.error('Mod reload cleanup failed:', error)
+      }
+    }
   return next
 }
 
 /** Test seam and `--reload`-style refresh: forget the cached discovery. */
-export function resetLocalPluginDiscovery(): void { globalThis.__brumbyLocalPlugins = undefined }
+export function resetLocalPluginDiscovery(): void {
+  globalThis.__brumbyLocalPlugins = undefined
+}

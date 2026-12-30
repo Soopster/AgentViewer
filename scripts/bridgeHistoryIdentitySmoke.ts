@@ -25,14 +25,17 @@ try {
     if (instance !== undefined) query.set('providerInstanceId', instance)
     const response = await route.GET(new NextRequest(`http://localhost/api/bridge-messages?${query}`))
     assert.equal(response.status, 200)
-    const data = await response.json() as { messages: Message[] }
+    const data = (await response.json()) as { messages: Message[] }
     return data.messages
   }
   async function post(text: string, instance?: string, kind: 'sent' | 'reply' = 'sent', nativeId = sessionId) {
-    const response = await route.POST(new NextRequest('http://localhost/api/bridge-messages', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ provider: 'claude', sessionId: nativeId, providerInstanceId: instance, kind, text, timestamp }),
-    }))
+    const response = await route.POST(
+      new NextRequest('http://localhost/api/bridge-messages', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ provider: 'claude', sessionId: nativeId, providerInstanceId: instance, kind, text, timestamp }),
+      }),
+    )
     assert.equal(response.status, 200)
     assert.deepEqual(await response.json(), { success: true })
   }
@@ -47,35 +50,59 @@ try {
   await post('work reply', 'work', 'reply')
   await post('personal reply', 'personal', 'reply')
   await post('other native session', 'personal', 'sent', 'other-native-session')
-  assert.deepEqual((await get('personal')).map(message => [message.kind, message.text, message.providerInstanceId]), [
-    ['sent', 'personal sent', 'personal'], ['reply', 'personal reply', 'personal'],
-  ])
-  assert.deepEqual((await get('work')).map(message => [message.kind, message.text, message.providerInstanceId]), [
-    ['reply', 'work reply', 'work'],
-  ])
-  assert.deepEqual((await get('personal', 'other-native-session')).map(message => message.text), ['other native session'])
+  assert.deepEqual(
+    (await get('personal')).map((message) => [message.kind, message.text, message.providerInstanceId]),
+    [
+      ['sent', 'personal sent', 'personal'],
+      ['reply', 'personal reply', 'personal'],
+    ],
+  )
+  assert.deepEqual(
+    (await get('work')).map((message) => [message.kind, message.text, message.providerInstanceId]),
+    [['reply', 'work reply', 'work']],
+  )
+  assert.deepEqual(
+    (await get('personal', 'other-native-session')).map((message) => message.text),
+    ['other native session'],
+  )
   assert.deepEqual(await get(), [legacy], 'configured-account writes cannot modify default history')
 
   await post('new default sent')
   await post('explicit default reply', 'claude', 'reply')
   const defaultTexts = ['legacy default history', 'new default sent', 'explicit default reply']
-  assert.deepEqual((await get()).map(message => message.text), defaultTexts)
-  assert.deepEqual((await get('claude')).map(message => message.text), defaultTexts)
-  assert.deepEqual((await get('personal')).map(message => message.text), ['personal sent', 'personal reply'])
-  assert.deepEqual((await get('work')).map(message => message.text), ['work reply'])
+  assert.deepEqual(
+    (await get()).map((message) => message.text),
+    defaultTexts,
+  )
+  assert.deepEqual(
+    (await get('claude')).map((message) => message.text),
+    defaultTexts,
+  )
+  assert.deepEqual(
+    (await get('personal')).map((message) => message.text),
+    ['personal sent', 'personal reply'],
+  )
+  assert.deepEqual(
+    (await get('work')).map((message) => message.text),
+    ['work reply'],
+  )
 
   const concurrentCount = 24
-  const appends = Promise.all(Array.from({ length: concurrentCount }, (_, index) => Promise.all([
-    post(`personal concurrent ${index}`, 'personal'),
-    post(`work concurrent ${index}`, 'work'),
-  ])))
+  const appends = Promise.all(
+    Array.from({ length: concurrentCount }, (_, index) =>
+      Promise.all([post(`personal concurrent ${index}`, 'personal'), post(`work concurrent ${index}`, 'work')]),
+    ),
+  )
   // Read during replacement: every snapshot must still contain complete baseline rows.
   for (let index = 0; index < 12; index += 1) {
     const [personal, work] = await Promise.all([get('personal'), get('work')])
-    assert.deepEqual(personal.slice(0, 2).map(message => message.text), ['personal sent', 'personal reply'])
+    assert.deepEqual(
+      personal.slice(0, 2).map((message) => message.text),
+      ['personal sent', 'personal reply'],
+    )
     assert.equal(work[0]?.text, 'work reply')
-    assert.ok(personal.every(message => message.providerInstanceId === 'personal'))
-    assert.ok(work.every(message => message.providerInstanceId === 'work'))
+    assert.ok(personal.every((message) => message.providerInstanceId === 'personal'))
+    assert.ok(work.every((message) => message.providerInstanceId === 'work'))
   }
   await appends
   const personal = await get('personal')
@@ -83,10 +110,13 @@ try {
   assert.equal(personal.length, concurrentCount + 2, 'all concurrent personal appends survive')
   assert.equal(work.length, concurrentCount + 1, 'all concurrent work appends survive')
   for (let index = 0; index < concurrentCount; index += 1) {
-    assert.equal(personal.filter(message => message.text === `personal concurrent ${index}`).length, 1)
-    assert.equal(work.filter(message => message.text === `work concurrent ${index}`).length, 1)
+    assert.equal(personal.filter((message) => message.text === `personal concurrent ${index}`).length, 1)
+    assert.equal(work.filter((message) => message.text === `work concurrent ${index}`).length, 1)
   }
-  assert.deepEqual((await get()).map(message => message.text), defaultTexts)
+  assert.deepEqual(
+    (await get()).map((message) => message.text),
+    defaultTexts,
+  )
 
   // Force the atomic rename to fail, then verify the queue accepts later writes.
   const backupFile = `${historyFile}.backup`
@@ -95,11 +125,16 @@ try {
   const originalError = console.error
   const errors: unknown[][] = []
   try {
-    console.error = (...args: unknown[]) => { errors.push(args) }
-    const failed = await route.POST(new NextRequest('http://localhost/api/bridge-messages', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ provider: 'claude', sessionId, providerInstanceId: 'personal', kind: 'sent', text: 'must fail' }),
-    }))
+    console.error = (...args: unknown[]) => {
+      errors.push(args)
+    }
+    const failed = await route.POST(
+      new NextRequest('http://localhost/api/bridge-messages', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ provider: 'claude', sessionId, providerInstanceId: 'personal', kind: 'sent', text: 'must fail' }),
+      }),
+    )
     assert.equal(failed.status, 500, 'failed persistence cannot report a saved message')
     assert.deepEqual(await failed.json(), { error: 'Failed to save bridge messages' })
     assert.equal(errors.length, 1, 'the persistence failure is logged')
@@ -109,14 +144,19 @@ try {
     await rename(backupFile, historyFile)
   }
   await post('personal after failure', 'personal')
-  assert.deepEqual((await get('personal')).map(message => message.text), [...personal.map(message => message.text), 'personal after failure'])
+  assert.deepEqual(
+    (await get('personal')).map((message) => message.text),
+    [...personal.map((message) => message.text), 'personal after failure'],
+  )
   assert.deepEqual(await get('work'), work)
-  assert.ok(!(await readdir(dataDir)).some(name => name.endsWith('.tmp')), 'atomic write temporary files are cleaned up')
+  assert.ok(!(await readdir(dataDir)).some((name) => name.endsWith('.tmp')), 'atomic write temporary files are cleaned up')
 
   const stored = JSON.parse(await readFile(historyFile, 'utf8')) as Record<string, Message[]>
-  assert.deepEqual(Object.keys(stored).sort(), [
-    `claude::${sessionId}`, `claude@personal:${sessionId}`, `claude@work:${sessionId}`, 'claude@personal:other-native-session',
-  ].sort(), 'default storage remains backward-compatible while configured owners get separate keys')
+  assert.deepEqual(
+    Object.keys(stored).sort(),
+    [`claude::${sessionId}`, `claude@personal:${sessionId}`, `claude@work:${sessionId}`, 'claude@personal:other-native-session'].sort(),
+    'default storage remains backward-compatible while configured owners get separate keys',
+  )
   assert.equal(stored[`claude::${sessionId}`][0].providerInstanceId, undefined, 'the legacy row is preserved without migration')
   const missing = await route.GET(new NextRequest('http://localhost/api/bridge-messages?provider=claude'))
   assert.equal(missing.status, 400)

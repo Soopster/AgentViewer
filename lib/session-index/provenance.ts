@@ -55,11 +55,7 @@ const FILE_EDIT_SELECT = `
  * same repo still resolve). SQL pre-narrows; the suffix check is re-verified
  * in JS because LIKE treats '_' as a wildcard.
  */
-export async function queryFileEditsForFile(
-  readRows: IndexReader,
-  absolutePath: string,
-  relativePath?: string | null,
-): Promise<PersistedFileEditRecord[]> {
+export async function queryFileEditsForFile(readRows: IndexReader, absolutePath: string, relativePath?: string | null): Promise<PersistedFileEditRecord[]> {
   const where: string[] = ['fe.file_path = ?']
   const params: unknown[] = [absolutePath]
   if (relativePath) {
@@ -73,18 +69,14 @@ export async function queryFileEditsForFile(
     const record = rowToFileEditRecord(row)
     if (!record) continue
     const matches =
-      record.filePath === absolutePath ||
-      (relativePath != null && (record.filePath === relativePath || record.filePath.endsWith(`/${relativePath}`)))
+      record.filePath === absolutePath || (relativePath != null && (record.filePath === relativePath || record.filePath.endsWith(`/${relativePath}`)))
     if (matches) records.push(record)
   }
   return records
 }
 
 /** Every recorded edit made by one session, oldest first. */
-export async function queryFileEditsForSession(
-  readRows: IndexReader,
-  sessionKey: string,
-): Promise<PersistedFileEditRecord[]> {
+export async function queryFileEditsForSession(readRows: IndexReader, sessionKey: string): Promise<PersistedFileEditRecord[]> {
   const sql = `${FILE_EDIT_SELECT} WHERE fe.session_key = ? ORDER BY COALESCE(fe.timestamp_ms, 0) ASC, fe.id ASC`
   const params = [sessionKey]
   const rows = await readRows(sql, params)

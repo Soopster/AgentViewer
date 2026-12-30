@@ -5,7 +5,9 @@ import { hideScratchSessions, isScratchSession } from './scratchSessions'
 
 const session = (summary: string, extra: Partial<Session> = {}): Session => ({ sessionId: summary, summary, ...extra })
 const failures: string[] = []
-const expect = (cond: boolean, message: string) => { if (!cond) failures.push(message) }
+const expect = (cond: boolean, message: string) => {
+  if (!cond) failures.push(message)
+}
 
 for (const probe of [
   'Reply with the single word: pong. Do not use any tools.',
@@ -13,8 +15,11 @@ for (const probe of [
   'Respond with exactly the number 4',
   'Output the literal text ETA followed by THETA',
   'This is a formatting test. Output the literal…',
-  'hi', 'Hello!', 'test',
-]) expect(isScratchSession(session(probe)), `not scratch: ${probe}`)
+  'hi',
+  'Hello!',
+  'test',
+])
+  expect(isScratchSession(session(probe)), `not scratch: ${probe}`)
 
 for (const real of [
   'Add Codex-style scrollback view',
@@ -23,7 +28,8 @@ for (const real of [
   'hi, can you look at the build failure',
   'Test the seams of the editor save path',
   'Coordinated run · dusk',
-]) expect(!isScratchSession(session(real)), `scratch: ${real}`)
+])
+  expect(!isScratchSession(session(real)), `scratch: ${real}`)
 
 expect(!isScratchSession(session('hi', { customTitle: 'Kickoff' })), 'a session the user named was scratch')
 

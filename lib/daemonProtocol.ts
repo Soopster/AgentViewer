@@ -43,7 +43,7 @@ export function daemonCompatibilityWarning(status: DaemonStatus | null, required
   if (status.protocol < DAEMON_PROTOCOL) {
     return `This daemon speaks protocol ${status.protocol}; the TUI expects ${DAEMON_PROTOCOL}. Restart the daemon with the current brumby.`
   }
-  const missing = required.filter(feature => !status.features.includes(feature))
+  const missing = required.filter((feature) => !status.features.includes(feature))
   if (missing.length > 0) return `This daemon (${status.version}) is missing: ${missing.join(', ')}. Restart it with the current brumby.`
   return null
 }

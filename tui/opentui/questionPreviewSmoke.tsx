@@ -23,7 +23,7 @@ import path from 'path'
 process.chdir(mkdtempSync(path.join(tmpdir(), 'brumby-question-preview-smoke-')))
 
 const bunTestSpecifier = 'bun:test'
-const { mock } = await import(bunTestSpecifier) as {
+const { mock } = (await import(bunTestSpecifier)) as {
   mock: { module(specifier: string, factory: () => unknown): void }
 }
 
@@ -54,17 +54,21 @@ const QUESTIONS = [
   },
 ]
 
-const RUNNING = [{
-  sessionId: SESSION_ID,
-  provider: 'claude' as const,
-  pendingPrompts: [{
-    requestId: 'question-preview-request',
+const RUNNING = [
+  {
     sessionId: SESSION_ID,
-    toolName: 'AskUserQuestion',
-    input: { questions: QUESTIONS },
-  }],
-  pendingPermissions: [],
-}]
+    provider: 'claude' as const,
+    pendingPrompts: [
+      {
+        requestId: 'question-preview-request',
+        sessionId: SESSION_ID,
+        toolName: 'AskUserQuestion',
+        input: { questions: QUESTIONS },
+      },
+    ],
+    pendingPermissions: [],
+  },
+]
 
 const EMPTY_DETAIL = { info: null, rawMessages: [], threadedMessages: [], contextUsage: null }
 
@@ -116,7 +120,10 @@ try {
   // would be tautological — the option row already carries it — so this looks
   // for the marker row that names it.
   {
-    const marked = setup.captureCharFrame().split('\n').filter((line) => line.includes('┄'))
+    const marked = setup
+      .captureCharFrame()
+      .split('\n')
+      .filter((line) => line.includes('┄'))
     if (!marked.some((line) => line.includes('Sidebar list'))) {
       fail(`no "┄ <option>" row names the previewed option; marker rows were:\n${marked.join('\n')}`)
     }
@@ -128,13 +135,17 @@ try {
   if (shows('| tabs    |')) fail('a non-cursor option also drew its preview')
 
   // ── moving the cursor moves the preview ──────────────────────────────────
-  act(() => { setup.mockInput.pressArrow('down') })
+  act(() => {
+    setup.mockInput.pressArrow('down')
+  })
   await settle(350)
   if (!shows('| tabs    |')) fail('moving the cursor did not move the preview')
   if (shows('│ list      │')) fail('the previous option kept its preview after the cursor moved')
 
   // ── an option with no preview draws nothing ──────────────────────────────
-  act(() => { setup.mockInput.pressArrow('down') })
+  act(() => {
+    setup.mockInput.pressArrow('down')
+  })
   await settle(350)
   if (shows('| tabs    |') || shows('│ list      │')) {
     fail('a preview survived onto an option that has none')
@@ -157,7 +168,9 @@ try {
 
   console.log('OpenTUI AskUserQuestion preview smoke passed (cursor-scoped preview, label, no-preview option, row integrity)')
 } finally {
-  act(() => { setup.renderer.destroy() })
+  act(() => {
+    setup.renderer.destroy()
+  })
 }
 
 // The app keeps timers running (polls, debounces) that outlive the renderer, so

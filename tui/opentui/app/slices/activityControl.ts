@@ -1,5 +1,5 @@
 import { useDistinctState } from '../../useDistinctState'
-import { useEffect, useMemo,  } from 'react'
+import { useEffect, useMemo } from 'react'
 import type { Session } from '../../../../lib/types'
 import type { PluginSessionRef } from '../../../../lib/plugins/bookmarks'
 import type { PluginActivityControl } from '../../../../lib/plugins/activityControl'
@@ -34,9 +34,11 @@ export function useActivityControl(ctx: ActivityControlContext) {
   const sessionFor = (ref: PluginSessionRef): Session => {
     const wanted = { sessionId: ref.sessionId, provider: ref.provider, providerInstanceId: ref.providerInstanceId } as Session
     const key = sessionKey(wanted)
-    return [...ctx.sessions, ...ctx.openTabSessions].find(session => sessionKey(session) === key) ?? wanted
+    return [...ctx.sessions, ...ctx.openTabSessions].find((session) => sessionKey(session) === key) ?? wanted
   }
-  const interrupt = useStableEvent(async (target: PluginSessionRef) => { await interruptTuiSessionTurn(sessionFor(target)) })
+  const interrupt = useStableEvent(async (target: PluginSessionRef) => {
+    await interruptTuiSessionTurn(sessionFor(target))
+  })
   const stopTask = useStableEvent(async (target: PluginSessionRef, taskId: string) => {
     const result = await runTuiSessionAction(sessionFor(target), { action: 'stopTask', taskId, provider: target.provider })
     if (result.stopped !== true) throw new Error('No running task to stop (session not warm)')
@@ -74,7 +76,10 @@ export function useActivityControl(ctx: ActivityControlContext) {
   }, [pending, ctx.composerTargetSession, ctx.composerTargetSessionIdentity])
   useEffect(() => {
     if (!pending) return
-    const timer = setTimeout(() => { setPending(null); ctx.showNotice('error', 'Could not open that session’s composer') }, DRAFT_WAIT_MS)
+    const timer = setTimeout(() => {
+      setPending(null)
+      ctx.showNotice('error', 'Could not open that session’s composer')
+    }, DRAFT_WAIT_MS)
     return () => clearTimeout(timer)
   }, [pending])
   const control = useMemo<PluginActivityControl>(() => ({ interrupt, stopTask, rerunChecks, draft, open }), [interrupt, stopTask, rerunChecks, draft, open])

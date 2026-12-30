@@ -93,8 +93,7 @@ function attachFramedPeer(
         })
         continue
       }
-      handling = handling.then(() =>
-        connection.handle(message as Parameters<CoordinatorAhpConnection['handle']>[0]))
+      handling = handling.then(() => connection.handle(message as Parameters<CoordinatorAhpConnection['handle']>[0]))
     }
     if (Buffer.byteLength(buffer) > MAX_FRAME_BYTES) {
       writeJson(peer, {
@@ -107,10 +106,12 @@ function attachFramedPeer(
   })
   onClose(() => {
     if (drainBeforeClose) {
-      void handling.catch(() => {}).finally(() => {
-        connection.close()
-        afterClose?.()
-      })
+      void handling
+        .catch(() => {})
+        .finally(() => {
+          connection.close()
+          afterClose?.()
+        })
       return
     }
     connection.close()
@@ -130,14 +131,12 @@ function parseListen(value: string): { hostname: string; port: number } {
   return { hostname, port }
 }
 
-const listenArg = process.argv.find((arg) => arg.startsWith('--listen='))
-  ?? (process.argv.includes('--listen')
-    ? `--listen=${process.argv[process.argv.indexOf('--listen') + 1] ?? ''}`
-    : undefined)
-const websocketArg = process.argv.find((arg) => arg.startsWith('--ws='))
-  ?? (process.argv.includes('--ws')
-    ? `--ws=${process.argv[process.argv.indexOf('--ws') + 1] ?? ''}`
-    : undefined)
+const listenArg =
+  process.argv.find((arg) => arg.startsWith('--listen=')) ??
+  (process.argv.includes('--listen') ? `--listen=${process.argv[process.argv.indexOf('--listen') + 1] ?? ''}` : undefined)
+const websocketArg =
+  process.argv.find((arg) => arg.startsWith('--ws=')) ??
+  (process.argv.includes('--ws') ? `--ws=${process.argv[process.argv.indexOf('--ws') + 1] ?? ''}` : undefined)
 
 if (listenArg && websocketArg) {
   throw new Error('Choose either --listen for framed TCP or --ws for WebSocket')
@@ -170,45 +169,49 @@ if (websocketArg) {
         })
       },
       message(peer, rawMessage) {
-        const size = typeof rawMessage === 'string'
-          ? Buffer.byteLength(rawMessage)
-          : rawMessage.byteLength
+        const size = typeof rawMessage === 'string' ? Buffer.byteLength(rawMessage) : rawMessage.byteLength
         if (size > MAX_FRAME_BYTES) {
-          peer.send(JSON.stringify({
-            jsonrpc: '2.0',
-            id: null,
-            error: { code: -32600, message: 'AHP frame exceeds 16 MiB' },
-          }))
+          peer.send(
+            JSON.stringify({
+              jsonrpc: '2.0',
+              id: null,
+              error: { code: -32600, message: 'AHP frame exceeds 16 MiB' },
+            }),
+          )
           return
         }
         let message: unknown
         try {
-          const textValue = typeof rawMessage === 'string'
-            ? rawMessage
-            : rawMessage instanceof ArrayBuffer
-              ? Buffer.from(new Uint8Array(rawMessage)).toString('utf8')
-              : Buffer.from(rawMessage).toString('utf8')
+          const textValue =
+            typeof rawMessage === 'string'
+              ? rawMessage
+              : rawMessage instanceof ArrayBuffer
+                ? Buffer.from(new Uint8Array(rawMessage)).toString('utf8')
+                : Buffer.from(rawMessage).toString('utf8')
           message = JSON.parse(textValue)
         } catch {
-          peer.send(JSON.stringify({
-            jsonrpc: '2.0',
-            id: null,
-            error: { code: -32700, message: 'Parse error' },
-          }))
+          peer.send(
+            JSON.stringify({
+              jsonrpc: '2.0',
+              id: null,
+              error: { code: -32700, message: 'Parse error' },
+            }),
+          )
           return
         }
         if (!message || typeof message !== 'object' || Array.isArray(message)) {
-          peer.send(JSON.stringify({
-            jsonrpc: '2.0',
-            id: null,
-            error: { code: -32600, message: 'Invalid JSON-RPC request' },
-          }))
+          peer.send(
+            JSON.stringify({
+              jsonrpc: '2.0',
+              id: null,
+              error: { code: -32600, message: 'Invalid JSON-RPC request' },
+            }),
+          )
           return
         }
         const connection = peer.data.connection
         if (connection) {
-          peer.data.handling = peer.data.handling.then(() =>
-            connection.handle(message as Parameters<CoordinatorAhpConnection['handle']>[0]))
+          peer.data.handling = peer.data.handling.then(() => connection.handle(message as Parameters<CoordinatorAhpConnection['handle']>[0]))
         }
       },
       close(peer) {

@@ -22,7 +22,10 @@ export const barItems: PluginBarItemModule = {
       const timer = setInterval(publish, TICK_MS)
       publish()
       void controller.refresh()
-      return () => { stop(); clearInterval(timer) }
+      return () => {
+        stop()
+        clearInterval(timer)
+      }
     },
   },
 }

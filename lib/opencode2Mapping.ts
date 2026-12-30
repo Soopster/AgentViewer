@@ -37,9 +37,7 @@ export type V2TokenUsage = {
   cache: { read: number; write: number }
 }
 export type V2StructuredError = { type: string; message: string; status?: number }
-export type V2ToolContent =
-  | { type: 'text'; text: string }
-  | { type: 'file'; uri: string; mime: string; name?: string | null }
+export type V2ToolContent = { type: 'text'; text: string } | { type: 'file'; uri: string; mime: string; name?: string | null }
 
 export type V2SessionInfo = {
   id: string
@@ -65,12 +63,12 @@ export type V2AssistantContent =
   | { type: 'text'; text: string }
   | { type: 'reasoning'; text: string; time?: { created: number; completed?: number } }
   | {
-    type: 'tool'
-    id: string
-    name: string
-    state: V2ToolState
-    time: { created: number; ran?: number; completed?: number }
-  }
+      type: 'tool'
+      id: string
+      name: string
+      state: V2ToolState
+      time: { created: number; ran?: number; completed?: number }
+    }
 
 export type V2Message = {
   id: string
@@ -150,7 +148,15 @@ export function toV1Session(session: V2SessionInfo): OpenCodeSession {
     title: session.title ?? '',
     version: OPENCODE_2_VERSION,
     ...(session.agent ? { openCode2Agent: session.agent } : {}),
-    ...(session.model ? { openCode2Model: { providerID: session.model.providerID, modelID: session.model.id, ...(session.model.variant ? { variant: session.model.variant } : {}) } } : {}),
+    ...(session.model
+      ? {
+          openCode2Model: {
+            providerID: session.model.providerID,
+            modelID: session.model.id,
+            ...(session.model.variant ? { variant: session.model.variant } : {}),
+          },
+        }
+      : {}),
     time: { created: session.time.created, updated: session.time.updated },
     ...(session.revert ? { revert: session.revert } : {}),
   }
@@ -179,7 +185,7 @@ export function normalizeOpenCode2ToolName(name: string): string {
 
 export function normalizeOpenCode2ToolInput(name: string, input: unknown): Record<string, unknown> {
   if (!input || typeof input !== 'object' || Array.isArray(input)) return {}
-  const record = { ...input as Record<string, unknown> }
+  const record = { ...(input as Record<string, unknown>) }
   if (V2_FILE_PATH_TOOLS.has(name) && typeof record.path === 'string' && record.filePath === undefined) {
     record.filePath = record.path
     delete record.path
@@ -198,14 +204,11 @@ export function normalizeOpenCode2ToolInput(name: string, input: unknown): Recor
 export function toolContentToOutput(content: V2ToolContent[] | undefined): string {
   if (!content || content.length === 0) return ''
   return content
-    .map((entry) => entry.type === 'text' ? entry.text : `[file] ${entry.name ?? (entry.uri.startsWith('data:') ? 'Inline attachment' : entry.uri)}`)
+    .map((entry) => (entry.type === 'text' ? entry.text : `[file] ${entry.name ?? (entry.uri.startsWith('data:') ? 'Inline attachment' : entry.uri)}`))
     .join('\n')
 }
 
-export function toV1ToolState(
-  state: V2ToolState,
-  time: { created: number; ran?: number; completed?: number },
-): OpenCodeToolState {
+export function toV1ToolState(state: V2ToolState, time: { created: number; ran?: number; completed?: number }): OpenCodeToolState {
   const start = time.ran ?? time.created
   switch (state.status) {
     case 'streaming':
@@ -263,12 +266,24 @@ export function toV1ToolPart(params: {
 }): OpenCodeToolPart {
   const tool = normalizeOpenCode2ToolName(params.name)
   const state = toV1ToolState(params.state, params.time)
-  const attachments = params.state.status === 'completed' || params.state.status === 'error'
-    ? (params.state.content ?? []).flatMap((entry, index) => entry.type === 'file' ? [{
-      id: `${toolPartId(params.messageId, params.callId)}:file:${index}`,
-      sessionID: params.sessionId, messageID: params.messageId, type: 'file' as const,
-      url: entry.uri, mime: entry.mime, ...(entry.name ? { filename: entry.name } : {}),
-    }] : []) : []
+  const attachments =
+    params.state.status === 'completed' || params.state.status === 'error'
+      ? (params.state.content ?? []).flatMap((entry, index) =>
+          entry.type === 'file'
+            ? [
+                {
+                  id: `${toolPartId(params.messageId, params.callId)}:file:${index}`,
+                  sessionID: params.sessionId,
+                  messageID: params.messageId,
+                  type: 'file' as const,
+                  url: entry.uri,
+                  mime: entry.mime,
+                  ...(entry.name ? { filename: entry.name } : {}),
+                },
+              ]
+            : [],
+        )
+      : []
   const normalizedInput = normalizeOpenCode2ToolInput(params.name, (state as { input?: unknown }).input)
   return {
     id: toolPartId(params.messageId, params.callId),
@@ -316,13 +331,7 @@ export function toV1MessageError(error: V2StructuredError): OpenCodeAssistantMes
   return { name: 'UnknownError', data: { message: `${error.type}: ${error.message}` } }
 }
 
-function toV1UserInfo(params: {
-  sessionId: string
-  messageId: string
-  created: number
-  agent: string
-  model: V2ModelRef | undefined
-}): OpenCodeUserMessage {
+function toV1UserInfo(params: { sessionId: string; messageId: string; created: number; agent: string; model: V2ModelRef | undefined }): OpenCodeUserMessage {
   return {
     id: params.messageId,
     sessionID: params.sessionId,
@@ -408,14 +417,16 @@ export function toV1MessageBundles(
         // and the renderers dim them on that flag.
         bundles.push({
           info: toV1UserInfo({ sessionId: context.sessionId, messageId: message.id, created: message.time.created, agent, model }),
-          parts: [{
-            id: textPartId(message.id, 0),
-            sessionID: context.sessionId,
-            messageID: message.id,
-            type: 'text',
-            text: message.text ?? '',
-            synthetic: true,
-          }],
+          parts: [
+            {
+              id: textPartId(message.id, 0),
+              sessionID: context.sessionId,
+              messageID: message.id,
+              type: 'text',
+              text: message.text ?? '',
+              synthetic: true,
+            },
+          ],
         })
         break
       }
@@ -429,37 +440,43 @@ export function toV1MessageBundles(
         const created = message.time.created
         bundles.push({
           info: toV1UserInfo({ sessionId: context.sessionId, messageId: message.id, created, agent, model }),
-          parts: [{
-            id: textPartId(message.id, 0),
-            sessionID: context.sessionId,
-            messageID: message.id,
-            type: 'text',
-            text: `<bash-input>${escapeBashTag(message.command ?? '')}</bash-input>`,
-          }],
+          parts: [
+            {
+              id: textPartId(message.id, 0),
+              sessionID: context.sessionId,
+              messageID: message.id,
+              type: 'text',
+              text: `<bash-input>${escapeBashTag(message.command ?? '')}</bash-input>`,
+            },
+          ],
         })
         if (message.status !== 'running') {
           const outputId = `${message.id}:output`
           bundles.push({
             info: toV1UserInfo({ sessionId: context.sessionId, messageId: outputId, created: message.time.completed ?? created, agent, model }),
-            parts: [{
-              id: textPartId(outputId, 0),
-              sessionID: context.sessionId,
-              messageID: outputId,
-              type: 'text',
-              text: `<bash-stdout>${escapeBashTag(output.trimEnd())}</bash-stdout><bash-stderr></bash-stderr>`,
-            }],
+            parts: [
+              {
+                id: textPartId(outputId, 0),
+                sessionID: context.sessionId,
+                messageID: outputId,
+                type: 'text',
+                text: `<bash-stdout>${escapeBashTag(output.trimEnd())}</bash-stdout><bash-stderr></bash-stderr>`,
+              },
+            ],
           })
         }
         break
       }
       case 'compaction': {
-        const parts: OpenCodePart[] = [{
-          id: `${message.id}:compaction`,
-          sessionID: context.sessionId,
-          messageID: message.id,
-          type: 'compaction',
-          auto: true,
-        }]
+        const parts: OpenCodePart[] = [
+          {
+            id: `${message.id}:compaction`,
+            sessionID: context.sessionId,
+            messageID: message.id,
+            type: 'compaction',
+            auto: true,
+          },
+        ]
         bundles.push({
           info: toV1UserInfo({ sessionId: context.sessionId, messageId: message.id, created: message.time.created, agent, model }),
           parts,
@@ -495,14 +512,16 @@ export function toV1MessageBundles(
             continue
           }
           if (block.type === 'tool') {
-            parts.push(toV1ToolPart({
-              sessionId: context.sessionId,
-              messageId: message.id,
-              callId: block.id,
-              name: block.name,
-              state: block.state,
-              time: block.time,
-            }))
+            parts.push(
+              toV1ToolPart({
+                sessionId: context.sessionId,
+                messageId: message.id,
+                callId: block.id,
+                name: block.name,
+                state: block.state,
+                time: block.time,
+              }),
+            )
           }
         }
         if (message.agent) agent = message.agent
@@ -584,15 +603,23 @@ export function toV1Question(form: V2FormInfo): QuestionRequest {
     id: form.id,
     sessionID: form.sessionID,
     questions: form.fields.map((field) => ({
-      question: [field.description || field.title || field.key,
+      question: [
+        field.description || field.title || field.key,
         field.type === 'number' || field.type === 'integer'
-          ? [field.type === 'integer' ? 'Whole number' : 'Number',
-            field.minimum !== undefined ? `minimum ${field.minimum}` : '',
-            field.maximum !== undefined ? `maximum ${field.maximum}` : ''].filter(Boolean).join(', ')
-          : ''].filter(Boolean).join(' — '),
+          ? [
+              field.type === 'integer' ? 'Whole number' : 'Number',
+              field.minimum !== undefined ? `minimum ${field.minimum}` : '',
+              field.maximum !== undefined ? `maximum ${field.maximum}` : '',
+            ]
+              .filter(Boolean)
+              .join(', ')
+          : '',
+      ]
+        .filter(Boolean)
+        .join(' — '),
       header: (field.title || field.key).slice(0, 30),
       options: fieldOptions(field),
-      required: field.type === 'external' ? false : field.required ?? true,
+      required: field.type === 'external' ? false : (field.required ?? true),
       ...(field.type === 'external' ? { externalUrl: field.url } : {}),
       ...(field.default !== undefined ? { defaultAnswers: formDefaultLabels(field) } : {}),
       ...(field.type === 'multiselect' ? { multiple: true } : {}),
@@ -606,8 +633,9 @@ export function toV1Question(form: V2FormInfo): QuestionRequest {
 
 function formDefaultLabels(field: V2FormField): string[] {
   const values = Array.isArray(field.default) ? field.default : [field.default]
-  return values.map((value) => field.type === 'boolean' ? (value ? 'Yes' : 'No')
-    : (field.options ?? []).find((option) => option.value === String(value))?.label ?? String(value))
+  return values.map((value) =>
+    field.type === 'boolean' ? (value ? 'Yes' : 'No') : ((field.options ?? []).find((option) => option.value === String(value))?.label ?? String(value)),
+  )
 }
 
 /**

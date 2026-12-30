@@ -17,10 +17,7 @@ import type { WindowSurfaceKind } from '../windowSurfaceNames'
 // the full transcript without paying for 240 cards on every scroll frame.
 // Env override is a test hook (lets a harness exercise sliding against a
 // modest session) and an escape hatch for very tall terminals.
-export const READER_CARD_WINDOW = Math.max(
-  40,
-  Number.parseInt(process.env.BRUMBY_READER_WINDOW ?? '', 10) || 120
-)
+export const READER_CARD_WINDOW = Math.max(40, Number.parseInt(process.env.BRUMBY_READER_WINDOW ?? '', 10) || 120)
 // Grid tiles share the same budget for both the worker tail and native
 // layout. Quantize the delivery to avoid refetching on every resize tick.
 export function gridReaderRows(viewportRows: number) {
@@ -45,11 +42,7 @@ export function scrollbackTailSize(height: number, paneCount: number) {
 // slide is kept small enough to fit one frame, and they are frequent instead —
 // which is only acceptable because a slide is invisible (see the layout-pass
 // fixup below) and starts long before the mounted content runs out.
-export const READER_WINDOW_SLIDE = clamp(
-  Number.parseInt(process.env.BRUMBY_READER_SLIDE ?? '', 10) || 8,
-  1,
-  Math.floor(READER_CARD_WINDOW / 2)
-)
+export const READER_WINDOW_SLIDE = clamp(Number.parseInt(process.env.BRUMBY_READER_SLIDE ?? '', 10) || 8, 1, Math.floor(READER_CARD_WINDOW / 2))
 // A slide starts when fewer than this many viewport-heights of mounted rows
 // remain ahead of the scroll direction. At the old 8 rows a fast wheel reached
 // the end of the mounted content and stopped dead until the slide landed.
@@ -160,7 +153,12 @@ export const SPLIT_PANE_CARD_WINDOW = 80
 // a meta row, the reserved action row and a few body rows to say anything at
 // all; below that the layout drops the pane rather than render a sliver.
 export const SPLIT_PANE_MIN_ROWS = MIN_WINDOW_ROWS
-export const SPLIT_TREE_LIMITS = { paneWidth: SPLIT_PANE_MIN_WIDTH, paneRows: SPLIT_PANE_MIN_ROWS, readerWidth: SPLIT_PANE_MIN_WIDTH, readerRows: SPLIT_PANE_MIN_ROWS }
+export const SPLIT_TREE_LIMITS = {
+  paneWidth: SPLIT_PANE_MIN_WIDTH,
+  paneRows: SPLIT_PANE_MIN_ROWS,
+  readerWidth: SPLIT_PANE_MIN_WIDTH,
+  readerRows: SPLIT_PANE_MIN_ROWS,
+}
 export const ZOOM_TREE_LIMITS = { paneWidth: 0, paneRows: 0, readerWidth: 0, readerRows: 0 }
 export const MIN_READER_ROWS = MIN_WINDOW_ROWS
 export const SPLIT_PANE_MAX = 2
@@ -171,11 +169,15 @@ export const FLOATING_PANE_INDEX = 64
 // The window full screen draws (⇧Z). No window is laid out then, and every key
 // goes to the focused window's handle, so full screen focuses this one.
 export const FULLSCREEN_PANE_INDEX = 65
-const panelSurfaces = PLUGIN_MANIFESTS.flatMap(manifest => manifest.surfaces.filter(surface => (surface.placements as readonly string[]).includes('panel')))
+const panelSurfaces = PLUGIN_MANIFESTS.flatMap((manifest) => manifest.surfaces.filter((surface) => (surface.placements as readonly string[]).includes('panel')))
 // Declared by each surface's own manifest (`multiWindow`, `fullScreen`), not listed here.
-export const MULTI_INSTANCE_SURFACES: ReadonlySet<WindowSurfaceKind> = new Set(panelSurfaces.filter(surface => 'multiWindow' in surface && surface.multiWindow).map(surface => surface.id as WindowSurfaceKind))
+export const MULTI_INSTANCE_SURFACES: ReadonlySet<WindowSurfaceKind> = new Set(
+  panelSurfaces.filter((surface) => 'multiWindow' in surface && surface.multiWindow).map((surface) => surface.id as WindowSurfaceKind),
+)
 // Surface kinds that are also full-screen popovers (Git, Files, pull requests).
-export const SURFACE_POPOVER_KINDS: ReadonlySet<WindowSurfaceKind> = new Set(panelSurfaces.filter(surface => 'fullScreen' in surface && surface.fullScreen).map(surface => surface.id as WindowSurfaceKind))
+export const SURFACE_POPOVER_KINDS: ReadonlySet<WindowSurfaceKind> = new Set(
+  panelSurfaces.filter((surface) => 'fullScreen' in surface && surface.fullScreen).map((surface) => surface.id as WindowSurfaceKind),
+)
 // A popover window kind whose windows pin a session or path: one per pin.
 const isPinnedPopoverKind = (kind: WindowSurfaceKind): kind is PopoverWindowKind => isPopoverWindowKind(kind) && POPOVER_WINDOWS[kind].pin !== null
 // Two presses this close in time and place are a double-click; OpenTUI reports presses only.

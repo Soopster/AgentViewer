@@ -25,7 +25,7 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  const body = await request.json() as Record<string, unknown>
+  const body = (await request.json()) as Record<string, unknown>
   const provider = body.provider as AgentProvider | undefined
   const sessionId = body.sessionId as string | undefined
   const providerInstanceId = typeof body.providerInstanceId === 'string' ? body.providerInstanceId : undefined

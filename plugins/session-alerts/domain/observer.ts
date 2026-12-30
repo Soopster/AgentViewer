@@ -9,9 +9,13 @@ export function createAlertObserver(context: PluginApplicationContext, readMode:
       const alerts = tracker.observe(snapshot.activity, snapshot.now)
       if (context.signal.aborted) return
       for (const alert of alerts) {
-        const session = snapshot.sessions.find(entry => entry.key === alert.key)
+        const session = snapshot.sessions.find((entry) => entry.key === alert.key)
         const title = session?.title ?? 'A session'
-        const delivery = sessionAlertDelivery(readMode(), snapshot.selectedKey === alert.key || Boolean(session?.target && isSessionViewed(session.target)), snapshot.focused)
+        const delivery = sessionAlertDelivery(
+          readMode(),
+          snapshot.selectedKey === alert.key || Boolean(session?.target && isSessionViewed(session.target)),
+          snapshot.focused,
+        )
         const text = sessionAlertText(alert.kind, title)
         // A session waiting on the person is never held by a focus block; a finished turn may be.
         const options = { urgent: alert.kind === 'needs-input', ...(session?.target ? { target: session.target } : {}) }

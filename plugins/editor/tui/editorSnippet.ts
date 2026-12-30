@@ -90,7 +90,10 @@ function parseTransform(body: string): { source: string; transform: EditorSnippe
   let regexEnd = -1
   for (let index = regexStart; index < body.length; index += 1) {
     if (body[index] === '\\') index += 1
-    else if (body[index] === '/') { regexEnd = index; break }
+    else if (body[index] === '/') {
+      regexEnd = index
+      break
+    }
   }
   if (regexEnd < 0) return null
 
@@ -144,9 +147,7 @@ function formatCapture(capture: string, operation: string | undefined): string {
   if (operation == null) return capture
   if (operation === '/upcase') return capture.toUpperCase()
   if (operation === '/downcase') return capture.toLowerCase()
-  if (operation === '/capitalize') return capture.length === 0
-    ? ''
-    : `${capture[0]!.toUpperCase()}${capture.slice(1).toLowerCase()}`
+  if (operation === '/capitalize') return capture.length === 0 ? '' : `${capture[0]!.toUpperCase()}${capture.slice(1).toLowerCase()}`
   if (operation.startsWith('+')) return capture.length > 0 ? unescapeFormatText(operation.slice(1)) : ''
   if (operation.startsWith('?')) {
     const [whenPresent, whenAbsent] = splitConditional(operation.slice(1))
@@ -199,7 +200,10 @@ export function transformEditorSnippetValue(value: string, transform: EditorSnip
     return value.replace(expression, (...args: unknown[]) => {
       const hasNamedCaptures = typeof args.at(-1) === 'object'
       const captureArgs = args.slice(0, hasNamedCaptures ? -3 : -2)
-      return renderTransformFormat(transform.format, captureArgs.map((capture) => String(capture ?? '')))
+      return renderTransformFormat(
+        transform.format,
+        captureArgs.map((capture) => String(capture ?? '')),
+      )
     })
   } catch {
     return value
@@ -247,9 +251,7 @@ function parseBraced(body: string, state: ParseState): ParsedFragment | null {
   const variableWithDefault = /^([A-Za-z_][\w]*):([\s\S]*)$/.exec(body)
   if (variableWithDefault) {
     const known = state.variables[variableWithDefault[1]!]
-    return known == null
-      ? parseFragment(variableWithDefault[2]!, state)
-      : { text: known, ranges: new Map() }
+    return known == null ? parseFragment(variableWithDefault[2]!, state) : { text: known, ranges: new Map() }
   }
 
   if (/^[A-Za-z_][\w]*$/.test(body)) {
@@ -330,10 +332,7 @@ function parseFragment(value: string, state: ParseState): ParsedFragment {
   return result
 }
 
-export function parseEditorSnippet(
-  value: string,
-  variables: Readonly<Record<string, string>> = {},
-): ParsedEditorSnippet {
+export function parseEditorSnippet(value: string, variables: Readonly<Record<string, string>> = {}): ParsedEditorSnippet {
   const explicitIndexes = [...value.matchAll(/\$(?:\{)?(\d+)/g)].map((match) => Number(match[1]))
   const state: ParseState = {
     values: new Map(),

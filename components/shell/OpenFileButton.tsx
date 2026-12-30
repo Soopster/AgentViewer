@@ -12,7 +12,18 @@ export function useFileOpenAvailable(): boolean {
 
 const editorEnabled = () => isPluginEnabled('editor')
 
-const BUTTON_STYLE = { fontFamily: "'IBM Plex Mono', monospace", fontSize: 12, lineHeight: 1, color: 'var(--text-3)', background: 'transparent', border: '1px solid var(--border)', borderRadius: 3, padding: '2px 5px', cursor: 'pointer', flexShrink: 0 } as const
+const BUTTON_STYLE = {
+  fontFamily: "'IBM Plex Mono', monospace",
+  fontSize: 12,
+  lineHeight: 1,
+  color: 'var(--text-3)',
+  background: 'transparent',
+  border: '1px solid var(--border)',
+  borderRadius: 3,
+  padding: '2px 5px',
+  cursor: 'pointer',
+  flexShrink: 0,
+} as const
 
 /**
  * Opens a file path: ✎ in the app's own editor (while the Editor plugin is on),
@@ -22,7 +33,10 @@ export function OpenFileButton({ path, line, cwd, title }: { path: string; line?
   const available = useFileOpenAvailable()
   const inApp = useSyncExternalStore(subscribePluginEnablement, editorEnabled, () => false)
   if (!path || (!available && !inApp)) return null
-  const stop = (event: MouseEvent) => { event.stopPropagation(); event.preventDefault() }
+  const stop = (event: MouseEvent) => {
+    event.stopPropagation()
+    event.preventDefault()
+  }
   const openExternal = (event: MouseEvent) => {
     stop(event)
     routeFileOpen({ path, line: line ?? null, cwd: cwd ?? null })
@@ -33,8 +47,32 @@ export function OpenFileButton({ path, line, cwd, title }: { path: string; line?
     dispatchPluginCommand('editor')
   }
   const where = `${path}${line ? `:${line}` : ''}`
-  return <>
-    {inApp ? <button type="button" onClick={openInApp} title={`Open ${where} in the editor`} aria-label={`Open ${where} in the editor`} className="brumby-open-file" style={BUTTON_STYLE}>✎</button> : null}
-    {available ? <button type="button" onClick={openExternal} title={title ?? `Open ${where} in your editor`} aria-label={title ?? `Open ${where} in your editor`} className="brumby-open-file" style={BUTTON_STYLE}>↗</button> : null}
-  </>
+  return (
+    <>
+      {inApp ? (
+        <button
+          type="button"
+          onClick={openInApp}
+          title={`Open ${where} in the editor`}
+          aria-label={`Open ${where} in the editor`}
+          className="brumby-open-file"
+          style={BUTTON_STYLE}
+        >
+          ✎
+        </button>
+      ) : null}
+      {available ? (
+        <button
+          type="button"
+          onClick={openExternal}
+          title={title ?? `Open ${where} in your editor`}
+          aria-label={title ?? `Open ${where} in your editor`}
+          className="brumby-open-file"
+          style={BUTTON_STYLE}
+        >
+          ↗
+        </button>
+      ) : null}
+    </>
+  )
 }

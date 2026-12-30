@@ -18,7 +18,17 @@
 
 import type { LiveSubagent } from '../subagentActivity'
 import type { SessionMessageWindow } from '../adapters/types'
-import { compactionSummary, followCompaction, hasEarlier, learnHistory, moveHistory, withHistory, type EarlierHistory, type HistoryDirection, type HistoryView } from '../earlierHistory'
+import {
+  compactionSummary,
+  followCompaction,
+  hasEarlier,
+  learnHistory,
+  moveHistory,
+  withHistory,
+  type EarlierHistory,
+  type HistoryDirection,
+  type HistoryView,
+} from '../earlierHistory'
 import {
   getClaudeSubagentSummaries,
   listViewEarlierMessages,
@@ -34,16 +44,7 @@ import {
 import { rememberSessionInstances } from '../sessionInstances'
 import { listViewRunningSessions, readViewRuntimeActivity } from '../sessionActivity'
 import { encodeSessionPath, getAttachBaseUrl, isRemoteAttached, providerQuery, remoteJson, remoteValidatedJson } from './remote'
-import type {
-  AgentProvider,
-  ContextUsage,
-  ProviderSelection,
-  Session,
-  SessionInfo,
-  SessionMessage,
-  SessionModelInfo,
-  SubagentSummary,
-} from '../types'
+import type { AgentProvider, ContextUsage, ProviderSelection, Session, SessionInfo, SessionMessage, SessionModelInfo, SubagentSummary } from '../types'
 
 const DEFAULT_SESSION_LIMIT = 200
 const ATTACHED_BATCH = 8192
@@ -103,7 +104,10 @@ const earlierKey = (session: Pick<Session, 'sessionId' | 'provider' | 'providerI
 export const wantedTuiEarlierHistory = (session: Session): HistoryView | undefined => earlierHistoryWanted.get(earlierKey(session))
 export function wantTuiEarlierHistory(session: Session, wanted: HistoryView | undefined): void {
   if (wanted) earlierHistoryWanted.set(earlierKey(session), wanted)
-  else { earlierHistoryWanted.delete(earlierKey(session)); earlierHistoryRead.delete(earlierKey(session)) }
+  else {
+    earlierHistoryWanted.delete(earlierKey(session))
+    earlierHistoryRead.delete(earlierKey(session))
+  }
 }
 
 /** The transcript starts at a compaction. `compacted` is asked last: it may have to read the transcript. */
@@ -131,7 +135,7 @@ async function readHistoryView(session: Session, view: HistoryView): Promise<{ v
   const parts = new Map<string, EarlierHistory>()
   for (let index = view.from; index <= view.to; index++) {
     const cursor = view.cursors[index]!
-    const part = held?.get(cursor) ?? await readEarlierMessages(session, cursor)
+    const part = held?.get(cursor) ?? (await readEarlierMessages(session, cursor))
     parts.set(cursor, part)
     view = learnHistory(view, index, part.before)
   }
@@ -144,8 +148,9 @@ async function readHistoryView(session: Session, view: HistoryView): Promise<{ v
 /** Moves what is shown of a session one stretch. Answers the view it left, or undefined where there is nothing that way. */
 export async function moveTuiHistory(session: Session, direction: HistoryDirection): Promise<{ view: HistoryView; earlierCount: number } | undefined> {
   const shown = wantedTuiEarlierHistory(session)
-  const summary = shown?.cursors[0] ?? compactionSummary(isRemoteAttached()
-    ? (await readTuiSessionDetailSource(session)).rawMessages : (await readNewestStretch(session)).messages)?.uuid
+  const summary =
+    shown?.cursors[0] ??
+    compactionSummary(isRemoteAttached() ? (await readTuiSessionDetailSource(session)).rawMessages : (await readNewestStretch(session)).messages)?.uuid
   const next = summary && moveHistory(shown, summary, direction)
   if (!next) return undefined
   const { view, parts } = await readHistoryView(session, next)
@@ -159,7 +164,12 @@ async function readNewestStretch(session: Session): Promise<SessionMessageWindow
   // Asked before the read: a turn that writes in between makes the next read look again.
   const revision = await readViewTranscriptRevision(session.sessionId, session.provider ?? 'claude', session.providerInstanceId).catch(() => null)
   if (revision && newestStretch?.key === key && newestStretch.revision === revision) return newestStretch.window
-  const window = await listViewSessionMessageWindow(session.sessionId, { limit: Number.MAX_SAFE_INTEGER, offset: 0 }, session.provider, session.providerInstanceId)
+  const window = await listViewSessionMessageWindow(
+    session.sessionId,
+    { limit: Number.MAX_SAFE_INTEGER, offset: 0 },
+    session.provider,
+    session.providerInstanceId,
+  )
   newestStretch = revision && !window.provisional ? { key, revision, window } : undefined
   return window
 }
@@ -172,7 +182,7 @@ async function withTuiEarlierHistory(session: Session, tail: SessionMessage[]): 
   const { view, parts } = await readHistoryView(session, followCompaction(wanted, summary))
   // A move made meanwhile has the last word.
   if (wantedTuiEarlierHistory(session) === wanted) earlierHistoryWanted.set(earlierKey(session), view)
-  return withHistory(view, cursor => parts.get(cursor)?.messages, tail)
+  return withHistory(view, (cursor) => parts.get(cursor)?.messages, tail)
 }
 
 // Held alongside a delivery token, never alongside another copy of the messages.
@@ -211,8 +221,7 @@ async function attachedHistory(session: Session, target: URLSearchParams, tailLi
     const first = response.value
     if (first.offset) {
       // Only a matching daemon checkpoint may authorize prefix reuse.
-      if (!response.etag || !prior?.raw || !Number.isSafeInteger(first.offset)
-        || first.offset < 0 || first.offset > prior.raw.length) continue
+      if (!response.etag || !prior?.raw || !Number.isSafeInteger(first.offset) || first.offset < 0 || first.offset > prior.raw.length) continue
       const joined = prior.raw.slice(0, first.offset)
       for (const row of first.messages) joined.push(row)
       first.messages = joined
@@ -240,16 +249,14 @@ async function attachedHistory(session: Session, target: URLSearchParams, tailLi
         if (page.etag !== etag) etag = null
         next = page.value
       } else next = await remoteJson<SessionMessageWindow>(pathAt(offset))
-      if (!next || next.replace || next.offset !== offset || next.total === undefined || next.total < total
-        || next.messages[0]?.uuid !== last.uuid) break
+      if (!next || next.replace || next.offset !== offset || next.total === undefined || next.total < total || next.messages[0]?.uuid !== last.uuid) break
       if (next.messages.length < 2) throw new Error('History page did not advance')
       first.externalWriter ||= next.externalWriter
       messages[offset] = next.messages[0]!
       for (let i = 1; i < next.messages.length && messages.length < total; i++) messages.push(next.messages[i]!)
     }
     if (messages.length === total) {
-      const validation = daemon && etag
-        ? { daemon, path, etag, externalWriter: first.externalWriter } : undefined
+      const validation = daemon && etag ? { daemon, path, etag, externalWriter: first.externalWriter } : undefined
       return { window: first, validation }
     }
   }
@@ -269,8 +276,9 @@ type DetailSource = {
  */
 export function withTranscriptModel(info: SessionInfo | null, messages: readonly SessionMessage[] | undefined): SessionInfo | null {
   if (!info || info.currentModel || (info.provider ?? 'claude') !== 'claude') return info
-  const reply = messages?.findLast((message) => message.type === 'assistant' && !message.parent_tool_use_id
-    && !!(message.message as { model?: string } | undefined)?.model)
+  const reply = messages?.findLast(
+    (message) => message.type === 'assistant' && !message.parent_tool_use_id && !!(message.message as { model?: string } | undefined)?.model,
+  )
   const model = (reply?.message as { model?: string } | undefined)?.model
   return model ? { ...info, currentModel: model } : info
 }
@@ -299,26 +307,32 @@ export async function readTuiSessionDetailSource(session: Session, mode?: number
     if (session.provider) target.set('provider', session.provider)
     if (session.providerInstanceId) target.set('providerInstanceId', session.providerInstanceId)
     const [infoResult, windowResult] = await Promise.all([
-      remoteJson<{ info: SessionInfo | null }>(encodeSessionPath(session.sessionId, `?${target}`))
-        .catch(() => ({ info: null })),
+      remoteJson<{ info: SessionInfo | null }>(encodeSessionPath(session.sessionId, `?${target}`)).catch(() => ({ info: null })),
       attachedHistory(session, target, tailLimit, poll),
     ])
     if (!windowResult) return { info: withTranscriptModel(infoResult.info, poll?.raw), rawMessages: null, externalWriter: poll?.validation?.externalWriter }
     const { window, validation } = windowResult
     const messages = await withTuiEarlierHistory(session, window.messages)
-    return { info: withTranscriptModel(infoResult.info, messages), rawMessages: messages, externalWriter: window.externalWriter,
-      validation: earlierHistoryWanted.has(earlierKey(session)) ? undefined : validation }
+    return {
+      info: withTranscriptModel(infoResult.info, messages),
+      rawMessages: messages,
+      externalWriter: window.externalWriter,
+      validation: earlierHistoryWanted.has(earlierKey(session)) ? undefined : validation,
+    }
   }
   noteTuiSessionInstance(session)
   const [info, window] = await Promise.all([
     readViewSessionInfo(session.sessionId, session.provider, session.providerInstanceId),
-    !tailLimit && wantedTuiEarlierHistory(session) ? readNewestStretch(session) : listViewSessionMessageWindow(
-      session.sessionId,
-      // The local adapter already reads all messages. Take one consistent
-      // snapshot instead of re-reading the provider for every page.
-      { limit: tailLimit ?? Number.MAX_SAFE_INTEGER, offset: 0, tail: !!tailLimit, diffsMayFollow: typeof mode === 'object' && mode.diffsMayFollow },
-      session.provider, session.providerInstanceId,
-    ),
+    !tailLimit && wantedTuiEarlierHistory(session)
+      ? readNewestStretch(session)
+      : listViewSessionMessageWindow(
+          session.sessionId,
+          // The local adapter already reads all messages. Take one consistent
+          // snapshot instead of re-reading the provider for every page.
+          { limit: tailLimit ?? Number.MAX_SAFE_INTEGER, offset: 0, tail: !!tailLimit, diffsMayFollow: typeof mode === 'object' && mode.diffsMayFollow },
+          session.provider,
+          session.providerInstanceId,
+        ),
   ])
 
   const messages = await withTuiEarlierHistory(session, window.messages)
@@ -332,14 +346,11 @@ export async function readTuiSessionDetailSource(session: Session, mode?: number
 
 export async function readTuiSessionMetadata(session: Session): Promise<TuiSessionMetadata> {
   if (isRemoteAttached()) {
-    return remoteJson<TuiSessionMetadata>(
-      encodeSessionPath(session.sessionId, `/models${providerQuery(session.provider)}`),
-    )
+    return remoteJson<TuiSessionMetadata>(encodeSessionPath(session.sessionId, `/models${providerQuery(session.provider)}`))
   }
   noteTuiSessionInstance(session)
   return readViewSessionModels(session.sessionId, session.provider)
 }
-
 
 // ── Live-turn registry ───────────────────────────────────────────────────────
 //
@@ -378,16 +389,18 @@ export async function readRemoteWorkingSubagents(session: Session): Promise<Live
 /** Subagents a provider records inside a session rather than as sessions of their own. */
 export async function readTuiSubagentSummaries(sessionId: string, provider?: AgentProvider, providerInstanceId?: string): Promise<SubagentSummary[]> {
   if (isRemoteAttached()) {
-    const { subagents } = await remoteJson<{ subagents?: SubagentSummary[] }>(encodeSessionPath(sessionId, `/subagents${providerQuery(provider)}${providerInstanceId ? `${provider ? '&' : '?'}providerInstanceId=${encodeURIComponent(providerInstanceId)}` : ''}`))
+    const { subagents } = await remoteJson<{ subagents?: SubagentSummary[] }>(
+      encodeSessionPath(
+        sessionId,
+        `/subagents${providerQuery(provider)}${providerInstanceId ? `${provider ? '&' : '?'}providerInstanceId=${encodeURIComponent(providerInstanceId)}` : ''}`,
+      ),
+    )
     return subagents ?? []
   }
   return getClaudeSubagentSummaries(sessionId, provider, providerInstanceId)
 }
 
-export async function readTuiSlashCommands(
-  sessionId: string,
-  provider?: AgentProvider,
-): Promise<Awaited<ReturnType<typeof readViewSessionSlashCommands>>> {
+export async function readTuiSlashCommands(sessionId: string, provider?: AgentProvider): Promise<Awaited<ReturnType<typeof readViewSessionSlashCommands>>> {
   if (isRemoteAttached()) {
     const { commands } = await remoteJson<{ commands: Awaited<ReturnType<typeof readViewSessionSlashCommands>> }>(
       encodeSessionPath(sessionId, `/commands${providerQuery(provider)}`),
@@ -397,10 +410,7 @@ export async function readTuiSlashCommands(
   return readViewSessionSlashCommands(sessionId, provider)
 }
 
-export async function readTuiComposerOptions(
-  sessionId: string,
-  provider?: AgentProvider,
-): Promise<Awaited<ReturnType<typeof readViewSessionComposerOptions>>> {
+export async function readTuiComposerOptions(sessionId: string, provider?: AgentProvider): Promise<Awaited<ReturnType<typeof readViewSessionComposerOptions>>> {
   if (isRemoteAttached()) {
     return remoteJson(encodeSessionPath(sessionId, `/composer${providerQuery(provider)}`))
   }
@@ -413,7 +423,9 @@ export async function readTuiSubagentMessages(session: Session, agentId: string)
     const query = new URLSearchParams()
     if (session.provider) query.set('provider', session.provider)
     if (session.providerInstanceId) query.set('providerInstanceId', session.providerInstanceId)
-    const response = await remoteJson<{ messages: SessionMessage[] }>(encodeSessionPath(session.sessionId, `/subagents/${encodeURIComponent(agentId)}/messages?${query}`))
+    const response = await remoteJson<{ messages: SessionMessage[] }>(
+      encodeSessionPath(session.sessionId, `/subagents/${encodeURIComponent(agentId)}/messages?${query}`),
+    )
     return response.messages
   }
   return getViewSubagentMessages(session.sessionId, agentId, session.provider, session.providerInstanceId)

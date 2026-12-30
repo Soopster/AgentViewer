@@ -57,9 +57,7 @@ export async function getPiStoredMetadata(sessionId: string): Promise<{ title: s
   return entryOrNull(store[sessionId])
 }
 
-export async function getPiStoredMetadataForSessions(
-  sessionIds: string[],
-): Promise<Record<string, { title: string | null; tag: string | null }>> {
+export async function getPiStoredMetadataForSessions(sessionIds: string[]): Promise<Record<string, { title: string | null; tag: string | null }>> {
   const store = await loadMetadataStore()
   const result: Record<string, { title: string | null; tag: string | null }> = {}
   for (const sessionId of sessionIds) {

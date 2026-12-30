@@ -15,12 +15,22 @@ function SmokeApp({ width, height }: { width: number; height: number }) {
 for (const width of [120, 40]) {
   const setup = await testRender(<SmokeApp width={width} height={20} />, { width, height: 20 })
   try {
-    await act(async () => { dismissAllToasts(); toast.info(PATH, { durationMs: 0 }); await setup.flush() })
+    await act(async () => {
+      dismissAllToasts()
+      toast.info(PATH, { durationMs: 0 })
+      await setup.flush()
+    })
     await setup.flush()
-    const joined = setup.captureCharFrame().split('\n').map(row => row.replace(/[│╭╮╰╯─]/g, '').trim()).join('')
+    const joined = setup
+      .captureCharFrame()
+      .split('\n')
+      .map((row) => row.replace(/[│╭╮╰╯─]/g, '').trim())
+      .join('')
     const stripped = PATH.replace(/\s/g, '')
     if (!joined.replace(/\s/g, '').includes(stripped)) throw new Error(`Width ${width} did not show the whole path:\n${setup.captureCharFrame()}`)
-  } finally { await act(async () => setup.renderer.destroy()) }
+  } finally {
+    await act(async () => setup.renderer.destroy())
+  }
 }
 console.log('toastLongPathSmoke OK')
 process.exit(0)

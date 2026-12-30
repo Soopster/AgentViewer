@@ -12,7 +12,12 @@ let worker: TuiWorker | undefined
 let broken = false
 const listeners = new Map<number, { onResponse: Listener; onFailure: Failure }>()
 // With no buffer open there is nothing in it but the grammars it loaded.
-const idleStop = createIdleStop(() => { if (!listeners.size) { worker?.terminate(); worker = undefined } })
+const idleStop = createIdleStop(() => {
+  if (!listeners.size) {
+    worker?.terminate()
+    worker = undefined
+  }
+})
 
 function fail(message: string) {
   broken = true
@@ -29,7 +34,7 @@ function ensureWorker(): TuiWorker | undefined {
     const created = startWorker('plugins/editor/tui/editorHighlightWorker')
     ;(created as unknown as { unref(): void }).unref()
     created.onmessage = ({ data }: MessageEvent<EditorHighlightResponse>) => listeners.get(data.id)?.onResponse(data)
-    created.onerror = event => fail(event.message || 'editor highlight worker failed')
+    created.onerror = (event) => fail(event.message || 'editor highlight worker failed')
     worker = created
     return created
   } catch (error) {
@@ -45,11 +50,19 @@ export function attachEditorHighlightBuffer(id: number, onResponse: Listener, on
   listeners.set(id, { onResponse, onFailure })
   return {
     send(request: EditorHighlightRequest) {
-      try { ensureWorker()?.postMessage(request) } catch (error) { fail(String(error)) }
+      try {
+        ensureWorker()?.postMessage(request)
+      } catch (error) {
+        fail(String(error))
+      }
     },
     detach() {
       if (!listeners.delete(id)) return
-      try { worker?.postMessage({ type: 'dispose', id } satisfies EditorHighlightRequest) } catch { /* worker already gone */ }
+      try {
+        worker?.postMessage({ type: 'dispose', id } satisfies EditorHighlightRequest)
+      } catch {
+        /* worker already gone */
+      }
       if (!listeners.size) idleStop.idle()
     },
   }

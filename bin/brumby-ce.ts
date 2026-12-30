@@ -14,11 +14,16 @@ const USAGE = `Usage: brumby ce <verb>
   review-scope --base <ref> [--head <ref>] [--docs-root <dir>]   deterministic diff facts, as JSON
   findings-mechanics < returns.json   validate, dedupe, gate and number reviewer findings`
 
-function fail(message: string): never { process.stderr.write(`${message}\n`); process.exit(2) }
+function fail(message: string): never {
+  process.stderr.write(`${message}\n`)
+  process.exit(2)
+}
 
 function document(verb: string, args: string[]): string {
   if (args.length !== 1) fail(`${verb}: usage: brumby ce ${verb} <doc-path>`)
-  try { if (statSync(args[0]!).isFile()) return args[0]! } catch {}
+  try {
+    if (statSync(args[0]!).isFile()) return args[0]!
+  } catch {}
   return fail(`${verb}: file not found: ${args[0]}`)
 }
 
@@ -26,8 +31,10 @@ const [verb, ...args] = process.argv.slice(2)
 if (verb === 'validate-frontmatter') {
   const file = document(verb, args)
   const issues = frontmatterIssues(readFileSync(file, 'utf8'))
-  if (issues.length) { process.stderr.write(`FAIL: ${file}\n${issues.map(issue => `  ${issue}`).join('\n')}\n`); process.exitCode = 1 }
-  else process.stdout.write(`OK: ${file}\n`)
+  if (issues.length) {
+    process.stderr.write(`FAIL: ${file}\n${issues.map((issue) => `  ${issue}`).join('\n')}\n`)
+    process.exitCode = 1
+  } else process.stdout.write(`OK: ${file}\n`)
 } else if (verb === 'validate-doc-claims') {
   const result = validateDocClaims(path.resolve(document(verb, args)))
   process.stdout.write(`${result.output}\n`)
@@ -43,7 +50,11 @@ if (verb === 'validate-frontmatter') {
   process.stdout.write(`${JSON.stringify(reviewScope({ base: options.base!, head: options.head, docsRoot: options['docs-root'] }))}\n`)
 } else if (verb === 'findings-mechanics') {
   let result: Record<string, unknown>
-  try { result = findingsMechanics(JSON.parse(readFileSync(0, 'utf8'))) } catch (error) { result = { status: 'failed', reason: error instanceof Error ? error.message : 'unreadable input' } }
+  try {
+    result = findingsMechanics(JSON.parse(readFileSync(0, 'utf8')))
+  } catch (error) {
+    result = { status: 'failed', reason: error instanceof Error ? error.message : 'unreadable input' }
+  }
   process.stdout.write(`${JSON.stringify(result)}\n`)
   process.exitCode = result.status === 'failed' ? 2 : 0
 } else if (!verb || verb === 'help' || verb === '--help') process.stdout.write(`${USAGE}\n`)

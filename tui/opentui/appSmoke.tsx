@@ -26,10 +26,29 @@ for (const file of readdirSync(repoPlaybooks)) if (file.endsWith('.json')) copyF
   mkdirSync(projectDir, { recursive: true })
   const at = new Date().toISOString()
   const base = { cwd, sessionId: '11111111-2222-4333-8444-555555555555', version: '2.1.0', gitBranch: 'main', userType: 'external' }
-  writeFileSync(path.join(projectDir, `${base.sessionId}.jsonl`), [
-    { ...base, type: 'user', uuid: 'a0000000-0000-4000-8000-000000000001', parentUuid: null, timestamp: at, message: { role: 'user', content: 'seed prompt' } },
-    { ...base, type: 'assistant', uuid: 'a0000000-0000-4000-8000-000000000002', parentUuid: 'a0000000-0000-4000-8000-000000000001', timestamp: at, message: { role: 'assistant', model: 'claude-sonnet-4-5', content: [{ type: 'text', text: 'seed reply' }] } },
-  ].map((record) => JSON.stringify(record)).join('\n') + '\n')
+  writeFileSync(
+    path.join(projectDir, `${base.sessionId}.jsonl`),
+    [
+      {
+        ...base,
+        type: 'user',
+        uuid: 'a0000000-0000-4000-8000-000000000001',
+        parentUuid: null,
+        timestamp: at,
+        message: { role: 'user', content: 'seed prompt' },
+      },
+      {
+        ...base,
+        type: 'assistant',
+        uuid: 'a0000000-0000-4000-8000-000000000002',
+        parentUuid: 'a0000000-0000-4000-8000-000000000001',
+        timestamp: at,
+        message: { role: 'assistant', model: 'claude-sonnet-4-5', content: [{ type: 'text', text: 'seed reply' }] },
+      },
+    ]
+      .map((record) => JSON.stringify(record))
+      .join('\n') + '\n',
+  )
 }
 const { default: OpenTuiApp } = await import('./App')
 const { chordHintText, COMMAND_CHORD_MAP, SPLIT_CHORD_MAP } = await import('./chordHelp')
@@ -75,10 +94,10 @@ const providerBadgeText = ` ${providerBadgeLabel} ▾ `
 const providerBadgeSpan = initialSpans.find((span) => span.text === providerBadgeText)
 const providerBadgeRenderable = setup.renderer.root.findDescendantById('sidebar-provider-badge')
 if (
-  !sessionHeaderSpan
-  || !providerBadgeSpan
-  || providerBadgeRenderable?.width !== providerBadgeText.length
-  || sessionHeaderSpan.bg.toString() === providerBadgeSpan.bg.toString()
+  !sessionHeaderSpan ||
+  !providerBadgeSpan ||
+  providerBadgeRenderable?.width !== providerBadgeText.length ||
+  sessionHeaderSpan.bg.toString() === providerBadgeSpan.bg.toString()
 ) {
   throw new Error('Session header provider badge is missing its compact distinctive background')
 }
@@ -96,16 +115,24 @@ await act(async () => {
 // Eleven moves reaches the second Transcript command; a mismatch used to jump
 // the highlight ahead to the later Session group instead.
 for (let index = 0; index < 11; index += 1) {
-  act(() => { setup.mockInput.pressArrow('down') })
-  await act(async () => { await setup.flush() })
+  act(() => {
+    setup.mockInput.pressArrow('down')
+  })
+  await act(async () => {
+    await setup.flush()
+  })
 }
 const orderedPaletteFrame = captureCharFrame()
 if (!orderedPaletteFrame.includes('▎Previous search match')) {
   throw new Error(`Command palette keyboard navigation diverged from its visible category order:\n${orderedPaletteFrame}`)
 }
 for (const key of 'coordinated') {
-  act(() => { setup.mockInput.pressKey(key) })
-  await act(async () => { await setup.flush() })
+  act(() => {
+    setup.mockInput.pressKey(key)
+  })
+  await act(async () => {
+    await setup.flush()
+  })
 }
 const shortcutPaletteFrame = captureCharFrame()
 if (!shortcutPaletteFrame.includes('Start coordinated run') || !shortcutPaletteFrame.includes('⌃K n / ⌃⇧N')) {
@@ -140,15 +167,15 @@ const fullscreenReader = setup.renderer.root.findDescendantById('transcript-read
 const fullscreenComposer = setup.renderer.root.findDescendantById('composer-dock') as unknown as { border: boolean | string[] } | null
 const fullscreenRows = fullscreenFrame.split('\n')
 if (
-  !fullscreenReader
-  || !Array.isArray(fullscreenReader.border)
-  || fullscreenReader.border.length !== 0
-  || fullscreenReader.width !== 120
-  || !fullscreenComposer
-  || !Array.isArray(fullscreenComposer.border)
-  || fullscreenComposer.border.length !== 0
-  || fullscreenRows[0]?.startsWith('┌')
-  || fullscreenRows[1]?.startsWith('│')
+  !fullscreenReader ||
+  !Array.isArray(fullscreenReader.border) ||
+  fullscreenReader.border.length !== 0 ||
+  fullscreenReader.width !== 120 ||
+  !fullscreenComposer ||
+  !Array.isArray(fullscreenComposer.border) ||
+  fullscreenComposer.border.length !== 0 ||
+  fullscreenRows[0]?.startsWith('┌') ||
+  fullscreenRows[1]?.startsWith('│')
 ) {
   throw new Error(`Fullscreen did not remove the edge frames or return their width to the transcript:\n${fullscreenFrame}`)
 }
@@ -225,8 +252,12 @@ await act(async () => {
 })
 // With a session open the composer may already be closed, and Esc then asks to exit.
 if (captureCharFrame().includes('EXIT BRUMBY?')) {
-  act(() => { setup.mockInput.pressEscape() })
-  await act(async () => { await setup.flush() })
+  act(() => {
+    setup.mockInput.pressEscape()
+  })
+  await act(async () => {
+    await setup.flush()
+  })
 }
 
 // New agent session: Shift+N opens the folder/provider picker modal (rather
@@ -428,7 +459,10 @@ if (!coordinationFrame.includes('Use separate teammate checkouts')) {
 // whatever bundled plugins install (pstack, the Matt Pocock skills).
 const playbookCount = (frame: string) => Number(/(\d+) available/.exec(frame)?.[1] ?? 0)
 for (let attempt = 0; attempt < 20 && playbookCount(coordinationFrame) < 1; attempt++) {
-  await act(async () => { await setup.flush(); await new Promise((resolve) => setTimeout(resolve, 150)) })
+  await act(async () => {
+    await setup.flush()
+    await new Promise((resolve) => setTimeout(resolve, 150))
+  })
   coordinationFrame = captureCharFrame()
 }
 if (playbookCount(coordinationFrame) < 1) {
@@ -437,7 +471,12 @@ if (playbookCount(coordinationFrame) < 1) {
 if (!coordinationFrame.includes('Autonomy') || !coordinationFrame.includes('Judgment review')) {
   throw new Error(`New Workflow did not expose autonomy and judgment review controls:\n${coordinationFrame}`)
 }
-if (!coordinationFrame.includes('Acceptance checks') || !coordinationFrame.includes('Non-goals') || !coordinationFrame.includes('Manual QA') || !coordinationFrame.includes('Escalation')) {
+if (
+  !coordinationFrame.includes('Acceptance checks') ||
+  !coordinationFrame.includes('Non-goals') ||
+  !coordinationFrame.includes('Manual QA') ||
+  !coordinationFrame.includes('Escalation')
+) {
   throw new Error(`New Workflow did not expose the acceptance contract controls:\n${coordinationFrame}`)
 }
 if (!coordinationFrame.includes('Tokens') || !coordinationFrame.includes('Minutes')) {
@@ -448,8 +487,12 @@ if (!coordinationFrame.includes('Tokens') || !coordinationFrame.includes('Minute
 // argument field and assert spaces remain spaces (a one-row bottom border once
 // rendered through them as hyphens).
 for (let index = 0; index < 5; index += 1) {
-  act(() => { setup.mockInput.pressTab() })
-  await act(async () => { await setup.flush() })
+  act(() => {
+    setup.mockInput.pressTab()
+  })
+  await act(async () => {
+    await setup.flush()
+  })
 }
 act(() => {
   setup.mockInput.pressArrow('right')
@@ -471,16 +514,24 @@ if (!coordinationFrame.includes('What to audit') || coordinationFrame.includes('
 // The provider pool uses checkboxes for membership and a separate, strongly
 // marked cursor for Left/Right navigation.
 for (let index = 0; index < 2; index += 1) {
-  act(() => { setup.mockInput.pressTab() })
-  await act(async () => { await setup.flush() })
+  act(() => {
+    setup.mockInput.pressTab()
+  })
+  await act(async () => {
+    await setup.flush()
+  })
 }
 coordinationFrame = captureCharFrame()
 // A narrow form draws membership as ●/○ instead of [x]/[ ]; the cursor is marked either way.
 if (!coordinationFrame.includes('›[x]CLAUDE‹') && !coordinationFrame.includes('›●CLAUDE‹')) {
   throw new Error(`Provider pool did not mark its keyboard cursor:\n${coordinationFrame}`)
 }
-act(() => { setup.mockInput.pressArrow('right') })
-await act(async () => { await setup.flush() })
+act(() => {
+  setup.mockInput.pressArrow('right')
+})
+await act(async () => {
+  await setup.flush()
+})
 coordinationFrame = captureCharFrame()
 if (!coordinationFrame.includes('›[ ]CODEX‹') && !coordinationFrame.includes('›○CODEX‹')) {
   throw new Error(`Provider pool cursor did not move independently of membership:\n${coordinationFrame}`)
@@ -489,8 +540,12 @@ if (!coordinationFrame.includes('›[ ]CODEX‹') && !coordinationFrame.includes
 // Return to the playbook row. Opening the manager proves the launcher hands
 // keyboard ownership to the CRUD surface.
 for (let index = 0; index < 3; index += 1) {
-  act(() => { setup.mockInput.pressTab({ shift: true }) })
-  await act(async () => { await setup.flush() })
+  act(() => {
+    setup.mockInput.pressTab({ shift: true })
+  })
+  await act(async () => {
+    await setup.flush()
+  })
 }
 act(() => {
   setup.mockInput.pressKey('m')
@@ -520,7 +575,9 @@ if (coordinationFrame.includes('"name": "new-playbook"')) {
 if (!coordinationFrame.includes('Describe when this workflow should be used') || coordinationFrame.includes('Describe-when-this-workflow')) {
   throw new Error(`Structured playbook fields rendered spaces incorrectly:\n${coordinationFrame}`)
 }
-act(() => { setup.mockInput.pressArrow('left') })
+act(() => {
+  setup.mockInput.pressArrow('left')
+})
 await act(async () => {
   await setup.mockInput.typeText('x')
   await setup.flush()
@@ -529,7 +586,9 @@ coordinationFrame = captureCharFrame()
 if (!coordinationFrame.includes('new-playbooxk')) {
   throw new Error(`Left arrow did not move within the structured text field:\n${coordinationFrame}`)
 }
-act(() => { setup.mockInput.pressArrow('right') })
+act(() => {
+  setup.mockInput.pressArrow('right')
+})
 await act(async () => {
   await setup.mockInput.typeText('y')
   await setup.flush()
@@ -538,8 +597,12 @@ coordinationFrame = captureCharFrame()
 if (!coordinationFrame.includes('new-playbooxky')) {
   throw new Error(`Right arrow did not move within the structured text field:\n${coordinationFrame}`)
 }
-act(() => { setup.mockInput.pressTab() })
-await act(async () => { await setup.flush() })
+act(() => {
+  setup.mockInput.pressTab()
+})
+await act(async () => {
+  await setup.flush()
+})
 act(() => {
   setup.mockInput.pressKey('END')
   setup.mockInput.pressEnter()
@@ -557,18 +620,23 @@ if (!coordinationFrame.includes('Second line') || !coordinationFrame.includes('E
 // the app footer. Tab all the way to the last field to prove it stays usable.
 const playbookFrame = setup.renderer.root.findDescendantById('playbook-manager')
 const playbookFooter = setup.renderer.root.findDescendantById('playbook-manager-footer')
-if (!playbookFrame || !playbookFooter
-  || playbookFooter.y + playbookFooter.height >= playbookFrame.y + playbookFrame.height) {
+if (!playbookFrame || !playbookFooter || playbookFooter.y + playbookFooter.height >= playbookFrame.y + playbookFrame.height) {
   throw new Error('Playbook footer escaped its dialog frame')
 }
 for (let index = 0; index < 19; index += 1) {
-  act(() => { setup.mockInput.pressTab() })
-  await act(async () => { await setup.flush() })
+  act(() => {
+    setup.mockInput.pressTab()
+  })
+  await act(async () => {
+    await setup.flush()
+  })
 }
-await act(async () => { await new Promise(resolve => setTimeout(resolve, 100)); await setup.flush() })
+await act(async () => {
+  await new Promise((resolve) => setTimeout(resolve, 100))
+  await setup.flush()
+})
 const verificationField = setup.renderer.root.findDescendantById('playbook-field:taskVerify')
-if (!verificationField || verificationField.y < playbookFrame.y + 4
-  || verificationField.y + verificationField.height > playbookFooter.y) {
+if (!verificationField || verificationField.y < playbookFrame.y + 4 || verificationField.y + verificationField.height > playbookFooter.y) {
   throw new Error(`Last playbook field did not scroll into view:\n${captureCharFrame()}`)
 }
 

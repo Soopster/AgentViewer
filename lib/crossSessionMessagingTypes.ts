@@ -22,7 +22,6 @@ export type SendCrossSessionMessageResult = {
   error?: string
 }
 
-
 /** Prefer the server's qualified identity; preserve compatibility with old endpoints. */
 export function addressableSessionKey(session: AddressableSession): string {
   return session.address ?? session.sessionId
@@ -45,11 +44,12 @@ function uniqueMatch(sessions: AddressableSession[], predicate: (session: Addres
 export function resolveAddressableSession(sessions: AddressableSession[], query: string): AddressableSession | undefined {
   const normalized = query.trim().toLowerCase()
   if (!normalized) return undefined
-  const addressed = uniqueMatch(sessions, session => session.address === query)
+  const addressed = uniqueMatch(sessions, (session) => session.address === query)
   if (addressed) return addressed
-  if (sessions.some(session => session.sessionId === query)) return uniqueMatch(sessions, session => session.sessionId === query)
-  return uniqueMatch(sessions, (session) => session.name.toLowerCase() === normalized)
-    ?? uniqueMatch(sessions, (session) => session.name.toLowerCase().startsWith(normalized))
-    ?? uniqueMatch(sessions, (session) => session.title?.toLowerCase().includes(normalized) === true)
+  if (sessions.some((session) => session.sessionId === query)) return uniqueMatch(sessions, (session) => session.sessionId === query)
+  return (
+    uniqueMatch(sessions, (session) => session.name.toLowerCase() === normalized) ??
+    uniqueMatch(sessions, (session) => session.name.toLowerCase().startsWith(normalized)) ??
+    uniqueMatch(sessions, (session) => session.title?.toLowerCase().includes(normalized) === true)
+  )
 }
-

@@ -24,27 +24,32 @@ export function advance(pipeline: CePipeline): CePipeline {
 
 /** Judged from files and the worktree, never from the reply. `follow` means send the current stage without asking. */
 export function settle(pipeline: CePipeline, evidence: CeEvidence): { pipeline: CePipeline; follow: boolean } {
-  const stop = (status: 'gate' | 'paused' | 'done', reason: string, patch: Partial<CePipeline> = {}) => ({ pipeline: { ...pipeline, ...patch, status, reason }, follow: false })
+  const stop = (status: 'gate' | 'paused' | 'done', reason: string, patch: Partial<CePipeline> = {}) => ({
+    pipeline: { ...pipeline, ...patch, status, reason },
+    follow: false,
+  })
   const proceed = (current: CePipeline, gate: CeGate | null, what: string) => {
-    if (gate && current.gates.includes(gate)) return { pipeline: { ...current, status: 'gate' as const, reason: `Review ${what}, then approve.` }, follow: false }
+    if (gate && current.gates.includes(gate))
+      return { pipeline: { ...current, status: 'gate' as const, reason: `Review ${what}, then approve.` }, follow: false }
     const next = advance(current)
     return { pipeline: next, follow: next.status === 'running' }
   }
   const retry = ' Answer any question in the chat, then retry.'
   switch (pipeline.stage) {
     case 'brainstorm': {
-      const plan = evidence.changedPlans.find(item => item.contract.startsWith('ce-unified-plan/'))
+      const plan = evidence.changedPlans.find((item) => item.contract.startsWith('ce-unified-plan/'))
       if (!plan) return stop('paused', `The brainstorm wrote no requirements document.${retry}`)
       return proceed({ ...pipeline, plan: plan.path }, 'brainstorm', plan.path)
     }
     case 'plan': {
-      const plan = evidence.changedPlans.find(item => item.path === pipeline.plan && item.ready) ?? evidence.changedPlans.find(item => item.ready)
+      const plan = evidence.changedPlans.find((item) => item.path === pipeline.plan && item.ready) ?? evidence.changedPlans.find((item) => item.ready)
       // Revising an approved-for-review plan need not touch it again.
       const found = plan ?? (evidence.plan?.ready ? evidence.plan : null)
       if (!found) return stop('paused', `No plan with implementation units (U1, U2, …) was written.${retry}`)
       return proceed({ ...pipeline, plan: found.path }, 'plan', found.path)
     }
-    case 'work': return evidence.treeChanged ? proceed(pipeline, null, '') : stop('paused', `The work stage changed nothing.${retry}`)
+    case 'work':
+      return evidence.treeChanged ? proceed(pipeline, null, '') : stop('paused', `The work stage changed nothing.${retry}`)
     case 'review': {
       if (pipeline.fixing) return stop('gate', 'Review fixes were applied. Check them, then approve.', { fixing: false })
       const review = evidence.review

@@ -32,12 +32,26 @@ export function SectionFrame({ theme, surface, focused, keepRules, children, ...
   const stripeEnabled = useContext(FocusStripeContext)
   if (edges === 'drawn') return <box {...props}>{children}</box>
   const leftBorder = props.border === true || (Array.isArray(props.border) && props.border.includes('left'))
-  const stripe = focused && stripeEnabled ? (
-    <box position="absolute" left={leftBorder ? -1 : 0} top={0} bottom={0} width={1}
-      border={['left']} borderStyle="single" borderColor={mixHexColor(theme.cyan, theme.surface, 0.52) ?? theme.dim} />
-  ) : null
+  const stripe =
+    focused && stripeEnabled ? (
+      <box
+        position="absolute"
+        left={leftBorder ? -1 : 0}
+        top={0}
+        bottom={0}
+        width={1}
+        border={['left']}
+        borderStyle="single"
+        borderColor={mixHexColor(theme.cyan, theme.surface, 0.52) ?? theme.dim}
+      />
+    ) : null
   if (keepRules || !hasVisibleBorder(props.border)) {
-    return <box {...props}>{children}{stripe}</box>
+    return (
+      <box {...props}>
+        {children}
+        {stripe}
+      </box>
+    )
   }
   const fill = surface ?? props.backgroundColor ?? theme.surface
   // Paint the reserved border cells with the panel itself, including the
@@ -45,12 +59,7 @@ export function SectionFrame({ theme, surface, focused, keepRules, children, ...
   const ring = edges === 'flush' ? fill : focused ? theme.surface2 : theme.bg
   return (
     <box {...props} borderColor={ring} backgroundColor={ring}>
-      <box
-        flexGrow={1}
-        flexDirection={props.flexDirection ?? 'column'}
-        overflow={props.overflow}
-        backgroundColor={fill}
-      >
+      <box flexGrow={1} flexDirection={props.flexDirection ?? 'column'} overflow={props.overflow} backgroundColor={fill}>
         {children}
       </box>
       {stripe}

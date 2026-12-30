@@ -26,15 +26,20 @@ const OWN_QUERY = new Set(['markdown', 'markdown_inline'])
 /** Conditions OpenTUI ignores. A pattern that needs one would colour everything it was meant to narrow. */
 const UNSUPPORTED = /#(?:any-)?(?:has-ancestor|has-parent|contains|cl-standard-macro|cl-standard-function|kind-eq)\?/
 
-const run = (command, args, cwd) => new Promise((resolve, reject) => {
-  // A few grammars (zsh, llvm, gitcommit) keep the compiler busy for many minutes.
-  const child = spawn(command, args, { cwd, stdio: ['ignore', 'pipe', 'pipe'], timeout: 180_000 })
-  let out = ''
-  child.stdout.on('data', data => { out += data })
-  child.stderr.on('data', data => { out += data })
-  child.on('error', reject)
-  child.on('close', code => code === 0 ? resolve(out.trim()) : reject(new Error(`${command} ${args.join(' ')}: ${out.slice(-400)}`)))
-})
+const run = (command, args, cwd) =>
+  new Promise((resolve, reject) => {
+    // A few grammars (zsh, llvm, gitcommit) keep the compiler busy for many minutes.
+    const child = spawn(command, args, { cwd, stdio: ['ignore', 'pipe', 'pipe'], timeout: 180_000 })
+    let out = ''
+    child.stdout.on('data', (data) => {
+      out += data
+    })
+    child.stderr.on('data', (data) => {
+      out += data
+    })
+    child.on('error', reject)
+    child.on('close', (code) => (code === 0 ? resolve(out.trim()) : reject(new Error(`${command} ${args.join(' ')}: ${out.slice(-400)}`))))
+  })
 
 async function checkout(url, revision, dir) {
   mkdirSync(dir, { recursive: true })
@@ -47,7 +52,7 @@ async function checkout(url, revision, dir) {
 export function parseCatalog(lua) {
   const catalog = {}
   for (const [, name, body] of lua.matchAll(/^ {2}(\w+) = \{\n(.*?)^ {2}\},/gms)) {
-    const value = key => body.match(new RegExp(`\\b${key} = '([^']+)'`))?.[1]
+    const value = (key) => body.match(new RegExp(`\\b${key} = '([^']+)'`))?.[1]
     if (value('url')) catalog[name] = { url: value('url'), revision: value('revision'), location: value('location') }
   }
   return catalog
@@ -64,16 +69,24 @@ export function luaPattern(pattern) {
       const next = pattern[++i]
       const known = CLASSES[next.toLowerCase()]
       if (!known) out += /[\w\s]/.test(next) ? next : `\\${next}`
-      else if (next !== next.toLowerCase()) { if (set) throw new Error(`no equivalent for ${pattern}`); out += `[^${known}]` }
-      else out += set ? known : `[${known}]`
+      else if (next !== next.toLowerCase()) {
+        if (set) throw new Error(`no equivalent for ${pattern}`)
+        out += `[^${known}]`
+      } else out += set ? known : `[${known}]`
     } else if (set) {
       if (char === ']') set = false
       out += char === '[' || char === '\\' ? `\\${char}` : char
     } else if (char === '[') {
       set = true
       out += '['
-      if (pattern[i + 1] === '^') { out += '^'; i++ }
-      if (pattern[i + 1] === ']') { out += '\\]'; i++ }
+      if (pattern[i + 1] === '^') {
+        out += '^'
+        i++
+      }
+      if (pattern[i + 1] === ']') {
+        out += '\\]'
+        i++
+      }
     } else if (char === '-') out += out === '' || out === '^' ? '-' : '*?'
     else if (char === '.') out += '[^]'
     else out += '{}|\\'.includes(char) ? `\\${char}` : char
@@ -90,8 +103,15 @@ export function patterns(query) {
   let text = ''
   for (let i = 0; i < query.length; i++) {
     const char = query[i]
-    if (char === ';') { while (i < query.length && query[i] !== '\n') i++; text += '\n'; continue }
-    if (depth === 0 && /[(["]/.test(char) && text.slice(start).trim()) { found.push(text.slice(start).trim()); start = text.length }
+    if (char === ';') {
+      while (i < query.length && query[i] !== '\n') i++
+      text += '\n'
+      continue
+    }
+    if (depth === 0 && /[(["]/.test(char) && text.slice(start).trim()) {
+      found.push(text.slice(start).trim())
+      start = text.length
+    }
     if (char === '"') {
       const from = i++
       while (query[i] !== '"') i += query[i] === '\\' ? 2 : 1
@@ -108,18 +128,29 @@ export function patterns(query) {
 
 /** A query as OpenTUI can run it. Exported for scripts/treeSitterGrammarsSmoke.ts. */
 export function translateQuery(query) {
-  return patterns(query).filter(pattern => !UNSUPPORTED.test(pattern) && (!/@conceal\b/.test(pattern) || /@(?!conceal|_)\w/.test(pattern))).map(pattern => pattern
-    .replace(/#(not-)?(any-)?lua-match\?(\s+@[\w.-]+\s+)"((?:[^"\\]|\\.)*)"/g, (_, not = '', any = '', capture, lua) =>
-      `#${any}${not}match?${capture}${JSON.stringify(luaPattern(JSON.parse(`"${lua}"`)))}`)
-    // Set on one capture, or read by Neovim alone.
-    .replace(/\(#set!\s+@[^()]*\)/g, '')
-    .replace(/\(#set!\s+(?:priority|conceal\w*|url|bo\.\w+)\b(?:"(?:[^"\\]|\\.)*"|[^()"])*\)/g, '')
-    .replace(/\(#(?:not-has-ancestor|not-has-parent|offset|gsub|trim)[?!](?:"(?:[^"\\]|\\.)*"|[^()"])*\)/g, '')
-    .replace(/\s*@conceal\b/g, '')
-    .replace(/\s*@(?:no)?spell\b/g, '')
-    // The app has one style for headings.
-    .replace(/@markup\.heading\.\d\b/g, '@markup.heading')
-    .replace(/[ \t]+$/gm, '').replace(/\n{2,}/g, '\n')).filter(pattern => pattern.includes('@')).join('\n\n') + '\n'
+  return (
+    patterns(query)
+      .filter((pattern) => !UNSUPPORTED.test(pattern) && (!/@conceal\b/.test(pattern) || /@(?!conceal|_)\w/.test(pattern)))
+      .map((pattern) =>
+        pattern
+          .replace(
+            /#(not-)?(any-)?lua-match\?(\s+@[\w.-]+\s+)"((?:[^"\\]|\\.)*)"/g,
+            (_, not = '', any = '', capture, lua) => `#${any}${not}match?${capture}${JSON.stringify(luaPattern(JSON.parse(`"${lua}"`)))}`,
+          )
+          // Set on one capture, or read by Neovim alone.
+          .replace(/\(#set!\s+@[^()]*\)/g, '')
+          .replace(/\(#set!\s+(?:priority|conceal\w*|url|bo\.\w+)\b(?:"(?:[^"\\]|\\.)*"|[^()"])*\)/g, '')
+          .replace(/\(#(?:not-has-ancestor|not-has-parent|offset|gsub|trim)[?!](?:"(?:[^"\\]|\\.)*"|[^()"])*\)/g, '')
+          .replace(/\s*@conceal\b/g, '')
+          .replace(/\s*@(?:no)?spell\b/g, '')
+          // The app has one style for headings.
+          .replace(/@markup\.heading\.\d\b/g, '@markup.heading')
+          .replace(/[ \t]+$/gm, '')
+          .replace(/\n{2,}/g, '\n'),
+      )
+      .filter((pattern) => pattern.includes('@'))
+      .join('\n\n') + '\n'
+  )
 }
 
 /** A query with the ones it says it builds on, first. */
@@ -127,8 +158,12 @@ function withInherited(root, name, seen = new Set()) {
   if (seen.has(name)) return ''
   seen.add(name)
   const query = readFileSync(path.join(root, 'runtime/queries', name, 'highlights.scm'), 'utf8')
-  const parents = query.match(/^;+\s*inherits:\s*(.+)$/m)?.[1].split(',').map(parent => parent.trim().replace(/[()]/g, '')) ?? []
-  return parents.map(parent => withInherited(root, parent, seen)).join('\n') + '\n' + query
+  const parents =
+    query
+      .match(/^;+\s*inherits:\s*(.+)$/m)?.[1]
+      .split(',')
+      .map((parent) => parent.trim().replace(/[()]/g, '')) ?? []
+  return parents.map((parent) => withInherited(root, parent, seen)).join('\n') + '\n' + query
 }
 
 async function build(name, catalog, nvim, work) {
@@ -167,21 +202,34 @@ async function main() {
     await Parser.init()
     const failed = []
     const queue = [...names]
-    await Promise.all(Array.from({ length: 4 }, async () => {
-      for (let name = queue.shift(); name; name = queue.shift()) {
-        try {
-          const source = await build(name, catalog, nvim, work)
-          if (!source) { console.log(`${name}: not in nvim-treesitter, left as it is`); continue }
-          sources.grammars[name] = source
-          console.log(name)
-        } catch (error) { failed.push(name); console.error(`${name}: ${error.message}`) }
-      }
-    }))
+    await Promise.all(
+      Array.from({ length: 4 }, async () => {
+        for (let name = queue.shift(); name; name = queue.shift()) {
+          try {
+            const source = await build(name, catalog, nvim, work)
+            if (!source) {
+              console.log(`${name}: not in nvim-treesitter, left as it is`)
+              continue
+            }
+            sources.grammars[name] = source
+            console.log(name)
+          } catch (error) {
+            failed.push(name)
+            console.error(`${name}: ${error.message}`)
+          }
+        }
+      }),
+    )
     sources.queries = { url: NVIM, revision: await run('git', ['rev-parse', 'HEAD'], nvim) }
     sources.grammars = Object.fromEntries(Object.entries(sources.grammars).sort(([a], [b]) => a.localeCompare(b)))
     writeFileSync(file, `${JSON.stringify(sources, null, 2)}\n`)
-    if (failed.length) { console.error(`Left as they were: ${failed.join(', ')}`); process.exitCode = 1 }
-  } finally { rmSync(work, { recursive: true, force: true }) }
+    if (failed.length) {
+      console.error(`Left as they were: ${failed.join(', ')}`)
+      process.exitCode = 1
+    }
+  } finally {
+    rmSync(work, { recursive: true, force: true })
+  }
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) await main()

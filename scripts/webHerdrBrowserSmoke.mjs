@@ -4,12 +4,21 @@ import { chromium } from 'playwright-core'
 
 const base = process.env.BRUMBY_SMOKE_URL ?? 'http://127.0.0.1:34571'
 const chrome = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
-const browser = await chromium.launch({ headless: true, executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE ?? (existsSync(chrome) ? chrome : undefined) })
+const browser = await chromium.launch({
+  headless: true,
+  executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE ?? (existsSync(chrome) ? chrome : undefined),
+})
 const defaultEndpoint = '000000000000000000000001'
 const named = '000000000000000000000002'
 const worktree = '/tmp/herdr-worktree'
-const target = endpoint => ({ endpoint, pane: 'w1:p1', terminal: endpoint })
-const defaultConversation = { provider: 'codex', providerInstanceId: 'codex', sessionId: 'companion-source', instanceLabel: 'Personal', runId: 'companion-existing-team' }
+const target = (endpoint) => ({ endpoint, pane: 'w1:p1', terminal: endpoint })
+const defaultConversation = {
+  provider: 'codex',
+  providerInstanceId: 'codex',
+  sessionId: 'companion-source',
+  instanceLabel: 'Personal',
+  runId: 'companion-existing-team',
+}
 const otherConversation = { ...defaultConversation, providerInstanceId: 'work', instanceLabel: 'Work', runId: undefined }
 
 try {
@@ -20,32 +29,56 @@ try {
     const focus = []
     let pendingPreview
     const errors = []
-    page.on('pageerror', error => errors.push(error.message))
-    await page.route('**/api/plugins/herdr', async route => {
+    page.on('pageerror', (error) => errors.push(error.message))
+    await page.route('**/api/plugins/herdr', async (route) => {
       const input = route.request().postDataJSON()
       let data
       switch (input.action) {
-        case 'sessions': data = [{ endpoint: defaultEndpoint, name: 'default', running: true }, { endpoint: named, name: 'other', running: !offline }]; break
+        case 'sessions':
+          data = [
+            { endpoint: defaultEndpoint, name: 'default', running: true },
+            { endpoint: named, name: 'other', running: !offline },
+          ]
+          break
         case 'agents':
           if (input.endpoint === named && offline) return route.fulfill({ status: 409, json: { error: 'Named session offline.' } })
-          data = [{ ...target(input.endpoint), title: input.endpoint === defaultEndpoint ? 'Needs input' : 'Named agent',
-            state: 'blocked', kind: 'codex', workspace: 'Fixture workspace', cwd: worktree }]; break
+          data = [
+            {
+              ...target(input.endpoint),
+              title: input.endpoint === defaultEndpoint ? 'Needs input' : 'Named agent',
+              state: 'blocked',
+              kind: 'codex',
+              workspace: 'Fixture workspace',
+              cwd: worktree,
+            },
+          ]
+          break
         case 'preview':
           if (input.target.endpoint === defaultEndpoint && pendingPreview === undefined) {
-            await new Promise(resolve => { pendingPreview = resolve })
+            await new Promise((resolve) => {
+              pendingPreview = resolve
+            })
           }
-          data = input.target.endpoint === named ? 'Named terminal output' : 'Original terminal output'; break
-        case 'repository': data = worktree; break
-        case 'detail': data = { cwd: worktree, conversations: [defaultConversation, otherConversation] }; break
-        case 'focus': focus.push(input.target.endpoint); break
-        default: assert.fail(`Unexpected Herdr action ${input.action}`)
+          data = input.target.endpoint === named ? 'Named terminal output' : 'Original terminal output'
+          break
+        case 'repository':
+          data = worktree
+          break
+        case 'detail':
+          data = { cwd: worktree, conversations: [defaultConversation, otherConversation] }
+          break
+        case 'focus':
+          focus.push(input.target.endpoint)
+          break
+        default:
+          assert.fail(`Unexpected Herdr action ${input.action}`)
       }
-      await route.fulfill({ json: { data } }).catch(error => {
+      await route.fulfill({ json: { data } }).catch((error) => {
         if (!/already handled|Target page|Invalid interception/i.test(error.message)) throw error
       })
     })
-    await page.route('**/api/sessions/companion-source/**', route => route.fulfill({ json: {} }))
-    await page.route('**/api/agent-protocol/runs/companion-existing-team', route => route.fulfill({ status: 404, json: { error: 'Fixture team' } }))
+    await page.route('**/api/sessions/companion-source/**', (route) => route.fulfill({ json: {} }))
+    await page.route('**/api/agent-protocol/runs/companion-existing-team', (route) => route.fulfill({ status: 404, json: { error: 'Fixture team' } }))
     await page.goto(base, { waitUntil: 'domcontentloaded' })
     const open = () => page.getByRole('button', { name: 'Open Herdr agents', exact: true }).first().click()
     await open()
@@ -67,7 +100,7 @@ try {
     await page.getByRole('combobox', { name: 'Provider instance' }).selectOption('work')
     await page.getByRole('button', { name: 'Open transcript' }).waitFor()
     if (width < 700) {
-      const viewport = await page.locator('section[aria-label="Herdr agents"]').evaluate(node => ({ scroll: node.scrollWidth, width: node.clientWidth }))
+      const viewport = await page.locator('section[aria-label="Herdr agents"]').evaluate((node) => ({ scroll: node.scrollWidth, width: node.clientWidth }))
       assert.ok(viewport.scroll <= viewport.width + 1, 'narrow Herdr surface should fit its viewport')
     }
     if (width > 700) {
@@ -83,7 +116,9 @@ try {
     assert.deepEqual(errors, [])
     await page.close()
   }
-  console.log('Herdr Web smoke passed (Next.js dashboard, responsive layout, delayed responses, exact focus, stale session, qualified conversation, linked team and workflow setup)')
+  console.log(
+    'Herdr Web smoke passed (Next.js dashboard, responsive layout, delayed responses, exact focus, stale session, qualified conversation, linked team and workflow setup)',
+  )
 } finally {
   await browser.close()
 }

@@ -3,27 +3,34 @@ import { sessionIdentityKey } from '../lib/sessionIdentity'
 import type { Session } from '../lib/types'
 
 const bunTestSpecifier = 'bun:test'
-const { mock } = await import(bunTestSpecifier) as { mock: { module(specifier: string, factory: () => unknown): void } }
+const { mock } = (await import(bunTestSpecifier)) as { mock: { module(specifier: string, factory: () => unknown): void } }
 const instances = [
   { id: 'personal', provider: 'codex' as const },
   { id: 'work', provider: 'codex' as const },
   { id: 'claude', provider: 'claude' as const },
   { id: 'claude-acp', provider: 'claude-acp' as const },
 ]
-const listCalls: string[] = [], queued: string[] = [], steered: string[] = []
+const listCalls: string[] = [],
+  queued: string[] = [],
+  steered: string[] = []
 const providerInstances = await import('../lib/providerInstances')
-mock.module('../lib/providerInstances', () => ({ ...providerInstances,
+mock.module('../lib/providerInstances', () => ({
+  ...providerInstances,
   listProviderInstances: async () => instances,
   withProviderInstance: async (id: string | undefined, provider: string, run: () => Promise<Response>) => {
-    assert.equal(provider, 'codex'); queued.push(id!); return run()
+    assert.equal(provider, 'codex')
+    queued.push(id!)
+    return run()
   },
 }))
 const runtime = await import('../lib/sessionRuntime')
-mock.module('../lib/sessionRuntime', () => ({ ...runtime,
+mock.module('../lib/sessionRuntime', () => ({
+  ...runtime,
   listRunningSessionRefs: () => [{ sessionId: 'same', provider: 'codex', providerInstanceId: 'work' }],
   getRunningSessionInfo: (_id: string, target: Session) => ({ running: target.providerInstanceId === 'work', canSteer: true }),
   steerRunningSessionIdempotent: async (_id: string, _text: string, _attachments: unknown, _request: string, target: Session) => {
-    steered.push(sessionIdentityKey(target)); return { delivered: true }
+    steered.push(sessionIdentityKey(target))
+    return { delivered: true }
   },
 }))
 mock.module('../lib/sessionReads', () => ({
@@ -44,13 +51,16 @@ const { listAddressableSessions, resolveAddressableSession, sendCrossSessionMess
 const sessions = await listAddressableSessions()
 assert.deepEqual([...listCalls].sort(), ['claude', 'personal', 'work'])
 assert.equal(sessions.length, 3, 'discovery preserves colliding native IDs across providers and accounts')
-assert.equal(sessions.filter(session => session.running).length, 1)
-assert.equal(sessions.find(session => session.running)?.providerInstanceId, 'work')
+assert.equal(sessions.filter((session) => session.running).length, 1)
+assert.equal(sessions.find((session) => session.running)?.providerInstanceId, 'work')
 assert.equal(resolveAddressableSession(sessions, 'same'), undefined, 'ambiguous legacy IDs fail closed')
 assert.equal(resolveAddressableSession(sessions, 'codex@work:same')?.providerInstanceId, 'work')
 const excluded = await listAddressableSessions('codex@personal:same')
 assert.equal(excluded.length, 2, 'excluding a sender does not hide another account with the same ID')
-assert.equal(excluded.some(session => session.providerInstanceId === 'work'), true)
+assert.equal(
+  excluded.some((session) => session.providerInstanceId === 'work'),
+  true,
+)
 const delivered = await sendCrossSessionMessage({ fromName: 'Fixture', toName: 'codex@work:same', text: 'Live recipient' })
 assert.equal(delivered.delivered, true)
 assert.equal(delivered.mode, 'steered')
@@ -65,4 +75,6 @@ const ambiguous = await sendCrossSessionMessage({ fromName: 'Fixture', toName: '
 assert.equal(ambiguous.mode, 'not_found')
 assert.equal(steered.length, 1)
 assert.equal(queued.length, 1)
-console.log('Messaging identity integration: PASS (configured-instance discovery, colliding IDs, sender exclusion, targeted steering, idle context and ambiguous address refusal)')
+console.log(
+  'Messaging identity integration: PASS (configured-instance discovery, colliding IDs, sender exclusion, targeted steering, idle context and ambiguous address refusal)',
+)

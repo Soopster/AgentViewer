@@ -102,7 +102,104 @@ import { manifest as piInterview } from '../../plugins/pi-interview/manifest'
 import { manifest as webResults } from '../../plugins/web-results/manifest'
 import type { LocalPluginManifest } from './localManifest'
 
-export const PLUGIN_MANIFESTS = [pstack, mattSkills, specKit, compoundEngineering, instructionsManager, beads, projects, projectMemory, codeGraph, corrections, workflowPacks, webResults, piInterview, skillsManager, adaptiveUi, planReview, proof, modelRuns, secondOpinion, advisor, chestertonsFence, focusMode, openInIde, loadingScreen, toasts, dynamicIsland, omniBar, analytics, git, files, editor, messaging, tasks, bridges, diagnostics, terminal, browser, subagents, pullRequests, timeMachine, checkpoints, fileHistory, coordination, herdr, desk, recaps, github, dailySummary, whatsNew, featureGuide, handoff, bookmarks, schedules, chiefOfStaff, skillPicker, provenance, lineCost, sessionExport, chatImport, sessionRecall, imageSearch, archiveSync, frictionIssues, semanticSearch, sessionTrash, projectMap, sessionFilter, language, about, comprehension, agentBlame, multiplayer, remoteAccess, piActivity, runDashboard, modViews, sessionInsights, didYouKnow, tabManager, sessionAlerts, tamagotchi, composerContext, promptLibrary, composerTools, better, goals, tips, composerStrip, themePicker, viewStudio, worktreeTasks, themesClassic, themesBrand, themesMaterial, themesTerminal, themesWesAnderson] as const satisfies readonly PluginManifest[]
+export const PLUGIN_MANIFESTS = [
+  pstack,
+  mattSkills,
+  specKit,
+  compoundEngineering,
+  instructionsManager,
+  beads,
+  projects,
+  projectMemory,
+  codeGraph,
+  corrections,
+  workflowPacks,
+  webResults,
+  piInterview,
+  skillsManager,
+  adaptiveUi,
+  planReview,
+  proof,
+  modelRuns,
+  secondOpinion,
+  advisor,
+  chestertonsFence,
+  focusMode,
+  openInIde,
+  loadingScreen,
+  toasts,
+  dynamicIsland,
+  omniBar,
+  analytics,
+  git,
+  files,
+  editor,
+  messaging,
+  tasks,
+  bridges,
+  diagnostics,
+  terminal,
+  browser,
+  subagents,
+  pullRequests,
+  timeMachine,
+  checkpoints,
+  fileHistory,
+  coordination,
+  herdr,
+  desk,
+  recaps,
+  github,
+  dailySummary,
+  whatsNew,
+  featureGuide,
+  handoff,
+  bookmarks,
+  schedules,
+  chiefOfStaff,
+  skillPicker,
+  provenance,
+  lineCost,
+  sessionExport,
+  chatImport,
+  sessionRecall,
+  imageSearch,
+  archiveSync,
+  frictionIssues,
+  semanticSearch,
+  sessionTrash,
+  projectMap,
+  sessionFilter,
+  language,
+  about,
+  comprehension,
+  agentBlame,
+  multiplayer,
+  remoteAccess,
+  piActivity,
+  runDashboard,
+  modViews,
+  sessionInsights,
+  didYouKnow,
+  tabManager,
+  sessionAlerts,
+  tamagotchi,
+  composerContext,
+  promptLibrary,
+  composerTools,
+  better,
+  goals,
+  tips,
+  composerStrip,
+  themePicker,
+  viewStudio,
+  worktreeTasks,
+  themesClassic,
+  themesBrand,
+  themesMaterial,
+  themesTerminal,
+  themesWesAnderson,
+] as const satisfies readonly PluginManifest[]
 
 type BundledManifest = (typeof PLUGIN_MANIFESTS)[number]
 export type PluginId = BundledManifest['id']
@@ -111,7 +208,11 @@ export type PluginCommandId = BundledManifest['commands'][number]['id']
 type BundledSurface = BundledManifest['surfaces'][number]
 /** Surfaces that may sit in the side panel: hosts treat these ids as side-panel kinds. */
 export type PluginPanelSurfaceId = BundledSurface extends infer S
-  ? S extends { readonly id: infer I; readonly placements: readonly (infer P)[] } ? ('panel' extends P ? I : never) : never
+  ? S extends { readonly id: infer I; readonly placements: readonly (infer P)[] }
+    ? 'panel' extends P
+      ? I
+      : never
+    : never
   : never
 /** Surfaces that are popover kinds only (overlay and window). */
 export type PluginPopoverSurfaceId = Exclude<PluginSurfaceId, PluginPanelSurfaceId>
@@ -129,13 +230,21 @@ for (const manifest of PLUGIN_MANIFESTS as readonly PluginManifest[]) {
     surfaces.set(surface.id, { ...surface, pluginId: manifest.id as PluginId, stateVersion: manifest.stateVersion })
   }
   for (const command of manifest.commands) {
-    if (command.viewStudio && (command.scope !== 'application' || command.requires !== null || !command.opens
-      || (command.placement ?? 'overlay') !== 'overlay' || command.webReader || command.webDashboard)) {
+    if (
+      command.viewStudio &&
+      (command.scope !== 'application' ||
+        command.requires !== null ||
+        !command.opens ||
+        (command.placement ?? 'overlay') !== 'overlay' ||
+        command.webReader ||
+        command.webDashboard)
+    ) {
       throw new Error(`View Studio command ${command.id} must open an application settings overlay`)
     }
     if (command.composerSlash) {
       const { name, description } = command.composerSlash
-      if (!/^[a-z][a-z0-9-]*$/.test(name) || !description.trim() || !command.handler || command.requires !== 'session' || command.scope !== 'session') throw new Error(`Invalid plugin composer slash command: ${command.id}`)
+      if (!/^[a-z][a-z0-9-]*$/.test(name) || !description.trim() || !command.handler || command.requires !== 'session' || command.scope !== 'session')
+        throw new Error(`Invalid plugin composer slash command: ${command.id}`)
       for (const renderer of command.renderers) {
         const key = `${renderer}:${name}`
         if (composerSlashNames.has(key)) throw new Error(`Duplicate plugin composer slash command: /${name} (${renderer})`)
@@ -146,11 +255,33 @@ for (const manifest of PLUGIN_MANIFESTS as readonly PluginManifest[]) {
     if (command.handler) {
       if (command.opens !== undefined || command.placement !== undefined || !command.handler.trim()) throw new Error(`Invalid plugin action: ${command.id}`)
     } else {
-      if (!manifest.surfaces.some(surface => surface.id === command.opens)) throw new Error(`Plugin command ${command.id} opens an undeclared surface: ${command.opens}`)
-      if (!manifest.surfaces.find(surface => surface.id === command.opens)!.placements.includes(command.webDashboard ? 'window' : command.webReader ? 'panel' : command.placement ?? 'overlay')) throw new Error(`Plugin command ${command.id} opens ${command.opens} where it cannot be placed`)
+      if (!manifest.surfaces.some((surface) => surface.id === command.opens))
+        throw new Error(`Plugin command ${command.id} opens an undeclared surface: ${command.opens}`)
+      if (
+        !manifest.surfaces
+          .find((surface) => surface.id === command.opens)!
+          .placements.includes(command.webDashboard ? 'window' : command.webReader ? 'panel' : (command.placement ?? 'overlay'))
+      )
+        throw new Error(`Plugin command ${command.id} opens ${command.opens} where it cannot be placed`)
     }
-    if (command.webDashboard && (!command.renderers.includes('web') || command.scope !== 'application' || command.requires !== null || !manifest.dashboards?.some(dashboard => dashboard.id === command.webDashboard && dashboard.command === command.id && dashboard.surface === command.opens))) throw new Error(`Invalid plugin dashboard command: ${command.id}`)
-    if (command.webReader && (!command.renderers.includes('web') || command.scope !== 'session' || command.requires !== 'session' || !manifest.reader?.some(spec => spec.id === command.webReader && spec.surface === command.opens))) throw new Error(`Invalid reader command: ${command.id}`)
+    if (
+      command.webDashboard &&
+      (!command.renderers.includes('web') ||
+        command.scope !== 'application' ||
+        command.requires !== null ||
+        !manifest.dashboards?.some(
+          (dashboard) => dashboard.id === command.webDashboard && dashboard.command === command.id && dashboard.surface === command.opens,
+        ))
+    )
+      throw new Error(`Invalid plugin dashboard command: ${command.id}`)
+    if (
+      command.webReader &&
+      (!command.renderers.includes('web') ||
+        command.scope !== 'session' ||
+        command.requires !== 'session' ||
+        !manifest.reader?.some((spec) => spec.id === command.webReader && spec.surface === command.opens))
+    )
+      throw new Error(`Invalid reader command: ${command.id}`)
     commands.set(command.id, { ...command, pluginId: manifest.id as PluginId })
   }
 }
@@ -168,7 +299,11 @@ export function getPluginSurface(id: PluginSurfaceId): ResolvedPluginSurface {
 }
 
 export function listPluginSurfaces(renderer: PluginRenderer): ResolvedPluginSurface[] {
-  return [...surfaces.values()].filter(surface => allPluginManifests().find(m => m.id === surface.pluginId)?.renderers.includes(renderer as never))
+  return [...surfaces.values()].filter((surface) =>
+    allPluginManifests()
+      .find((m) => m.id === surface.pluginId)
+      ?.renderers.includes(renderer as never),
+  )
 }
 
 export function getPluginCommand(id: string): ResolvedPluginCommand | undefined {
@@ -176,7 +311,7 @@ export function getPluginCommand(id: string): ResolvedPluginCommand | undefined 
 }
 
 export function listPluginCommands(renderer: PluginRenderer): ResolvedPluginCommand[] {
-  return [...commands.values()].filter(command => command.renderers.includes(renderer))
+  return [...commands.values()].filter((command) => command.renderers.includes(renderer))
 }
 
 // ── Local plugins ─────────────────────────────────────────────────────────
@@ -199,14 +334,15 @@ export function registerLocalPluginManifests(manifests: readonly LocalPluginMani
     for (const surface of manifest.surfaces) surfaces.delete(surface.id)
   }
   const accepted: LocalPluginManifest[] = []
-  const ids = new Set(PLUGIN_MANIFESTS.map(manifest => manifest.id as string))
+  const ids = new Set(PLUGIN_MANIFESTS.map((manifest) => manifest.id as string))
   for (const manifest of manifests) {
-    const own = new Set(manifest.surfaces.map(surface => surface.id))
+    const own = new Set(manifest.surfaces.map((surface) => surface.id))
     const slashKeys = new Set<string>()
-    const validSlash = manifest.commands.every(command => {
+    const validSlash = manifest.commands.every((command) => {
       if (!command.composerSlash) return true
       const { name, description } = command.composerSlash
-      if (!/^[a-z][a-z0-9-]*$/.test(name) || !description.trim() || !command.handler || command.scope !== 'session' || command.requires !== 'session') return false
+      if (!/^[a-z][a-z0-9-]*$/.test(name) || !description.trim() || !command.handler || command.scope !== 'session' || command.requires !== 'session')
+        return false
       for (const renderer of command.renderers) {
         const key = `${renderer}:${name}`
         if (composerSlashNames.has(key) || slashKeys.has(key)) return false
@@ -214,13 +350,19 @@ export function registerLocalPluginManifests(manifests: readonly LocalPluginMani
       }
       return true
     })
-    if (!validSlash || ids.has(manifest.id)
-      || manifest.surfaces.some(surface => surfaces.has(surface.id))
-      || manifest.commands.some(command => commands.has(command.id) || (command.handler ? command.opens !== undefined : !own.has(command.opens as string)))) continue
+    if (
+      !validSlash ||
+      ids.has(manifest.id) ||
+      manifest.surfaces.some((surface) => surfaces.has(surface.id)) ||
+      manifest.commands.some((command) => commands.has(command.id) || (command.handler ? command.opens !== undefined : !own.has(command.opens as string)))
+    )
+      continue
     ids.add(manifest.id)
-    for (const command of manifest.commands) if (command.composerSlash) for (const renderer of command.renderers) composerSlashNames.set(`${renderer}:${command.composerSlash.name}`, command.id)
+    for (const command of manifest.commands)
+      if (command.composerSlash) for (const renderer of command.renderers) composerSlashNames.set(`${renderer}:${command.composerSlash.name}`, command.id)
     accepted.push(manifest)
-    for (const surface of manifest.surfaces) surfaces.set(surface.id, { ...surface, pluginId: manifest.id as PluginId, stateVersion: manifest.stateVersion } as ResolvedPluginSurface)
+    for (const surface of manifest.surfaces)
+      surfaces.set(surface.id, { ...surface, pluginId: manifest.id as PluginId, stateVersion: manifest.stateVersion } as ResolvedPluginSurface)
     for (const command of manifest.commands) commands.set(command.id, { ...command, pluginId: manifest.id as PluginId })
   }
   localManifests = accepted
@@ -228,11 +370,19 @@ export function registerLocalPluginManifests(manifests: readonly LocalPluginMani
   for (const listener of [...localListeners]) listener()
 }
 
-export function listLocalPluginManifests(): readonly LocalPluginManifest[] { return localManifests }
+export function listLocalPluginManifests(): readonly LocalPluginManifest[] {
+  return localManifests
+}
 /** Bundled and local manifests: what plugin managers list and command hosts load. */
-export function allPluginManifests(): readonly PluginManifest[] { return [...(PLUGIN_MANIFESTS as readonly PluginManifest[]), ...localManifests] }
-export function localPluginsVersion(): number { return localVersion }
+export function allPluginManifests(): readonly PluginManifest[] {
+  return [...(PLUGIN_MANIFESTS as readonly PluginManifest[]), ...localManifests]
+}
+export function localPluginsVersion(): number {
+  return localVersion
+}
 export function subscribeLocalPlugins(listener: () => void): () => void {
   localListeners.add(listener)
-  return () => { localListeners.delete(listener) }
+  return () => {
+    localListeners.delete(listener)
+  }
 }

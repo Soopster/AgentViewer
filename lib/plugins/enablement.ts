@@ -13,9 +13,13 @@ import type { PluginManifest } from './types'
 
 export const PLUGIN_SETTINGS_VERSION = 1
 
-export type PluginSettings = { readonly version: typeof PLUGIN_SETTINGS_VERSION; readonly disabled: readonly string[]; readonly enabledOptIns?: readonly string[] }
+export type PluginSettings = {
+  readonly version: typeof PLUGIN_SETTINGS_VERSION
+  readonly disabled: readonly string[]
+  readonly enabledOptIns?: readonly string[]
+}
 
-const defaultOff = (PLUGIN_MANIFESTS as readonly PluginManifest[]).filter(plugin => plugin.enabledByDefault === false).map(plugin => plugin.id)
+const defaultOff = (PLUGIN_MANIFESTS as readonly PluginManifest[]).filter((plugin) => plugin.enabledByDefault === false).map((plugin) => plugin.id)
 export const DEFAULT_PLUGIN_SETTINGS: PluginSettings = { version: PLUGIN_SETTINGS_VERSION, disabled: defaultOff }
 
 function validIds(value: unknown): string[] {
@@ -66,7 +70,9 @@ export function isPluginEnabled(id: string): boolean {
 
 export function subscribePluginEnablement(listener: () => void): () => void {
   listeners.add(listener)
-  return () => { listeners.delete(listener) }
+  return () => {
+    listeners.delete(listener)
+  }
 }
 
 /** The disabled set itself, for React's external-store hook (useDisabledPlugins.ts). */

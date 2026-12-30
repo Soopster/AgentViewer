@@ -10,7 +10,14 @@ import { queryFileEditsForFile, queryFileEditsForSession } from './session-index
 import { queryPersistedActivity } from './session-index/activity'
 import { queryPromptExchanges, type IndexedPromptExchange } from './session-index/corrections'
 export type { IndexedPromptExchange } from './session-index/corrections'
-import { queryFileEditsForSessions, queryLineCostSignature, querySessionCwds, queryUsageRowsForSessions, type IndexedSessionCwd, type UsageRow } from './session-index/lineCost'
+import {
+  queryFileEditsForSessions,
+  queryLineCostSignature,
+  querySessionCwds,
+  queryUsageRowsForSessions,
+  type IndexedSessionCwd,
+  type UsageRow,
+} from './session-index/lineCost'
 import type { IndexReader, PersistedActivity } from './session-index/types'
 export type { PersistedActivityPrompt, PersistedActivityEdit, PersistedActivity } from './session-index/types'
 import { toFiniteNumber, optionalString, toNullableTimestamp, messageType, timestampMs } from './session-index/rows'
@@ -18,13 +25,27 @@ import { emptyCrossSessionAnalytics, queryCrossSessionAnalytics, type PersistedA
 export type { PersistedAnalyticsFilters, CrossSessionAnalytics } from './session-index/analytics'
 import { configureDatabase, initializeSchema, applySchemaMigrations, getMeta, setMeta, withTransaction, SCHEMA_VERSION } from './session-index/schema'
 import type {
-  PersistedSessionRecord, PersistedMessageRecord, PersistedFileEditRecord, PersistedSearchResponse,
-  PersistedIndexStats, PersistedIndexFilters, PersistedSearchParams, SqliteDatabase, Row,
+  PersistedSessionRecord,
+  PersistedMessageRecord,
+  PersistedFileEditRecord,
+  PersistedSearchResponse,
+  PersistedIndexStats,
+  PersistedIndexFilters,
+  PersistedSearchParams,
+  SqliteDatabase,
+  Row,
 } from './session-index/types'
 export type {
-  PersistedSessionRecord, PersistedMessageRecord, PersistedFileEdit, PersistedFileEditRecord,
-  PersistedSearchMatch, PersistedSearchResult, PersistedSearchResponse, PersistedIndexStats,
-  PersistedIndexFilters, PersistedSearchParams,
+  PersistedSessionRecord,
+  PersistedMessageRecord,
+  PersistedFileEdit,
+  PersistedFileEditRecord,
+  PersistedSearchMatch,
+  PersistedSearchResult,
+  PersistedSearchResponse,
+  PersistedIndexStats,
+  PersistedIndexFilters,
+  PersistedSearchParams,
 } from './session-index/types'
 import { mkdir, readFile, readdir, rm } from 'node:fs/promises'
 import path from 'node:path'
@@ -103,7 +124,7 @@ async function openDatabase(): Promise<SqliteDatabase> {
   // search tool) available in both runtimes without a sidecar server.
   const db = runningInBun
     ? new (await (0, eval)('import("bun:sqlite")')).Database(DB_FILE, { create: true })
-    : new (await (0, eval)('import("node:sqlite")') as typeof import('node:sqlite')).DatabaseSync(DB_FILE)
+    : new ((await (0, eval)('import("node:sqlite")')) as typeof import('node:sqlite')).DatabaseSync(DB_FILE)
   try {
     configureDatabase(db)
     initializeSchema(db, () => messageSignatureCache.clear())
@@ -163,10 +184,7 @@ function encodeJsonField(value: unknown): string | null {
 
 function sessionTitle(session: Session): string {
   return (
-    session.customTitle ??
-    session.summary ??
-    (typeof session.firstPrompt === 'string' ? session.firstPrompt.slice(0, 120) : undefined) ??
-    session.sessionId
+    session.customTitle ?? session.summary ?? (typeof session.firstPrompt === 'string' ? session.firstPrompt.slice(0, 120) : undefined) ?? session.sessionId
   )
 }
 
@@ -251,7 +269,8 @@ function readSessionSignature(db: SqliteDatabase, sessionKey: string): string | 
 }
 
 function upsertSessionRecord(db: SqliteDatabase, record: PersistedSessionRecord, messageSignature: string | null = null): void {
-  db.prepare(`
+  db.prepare(
+    `
     INSERT INTO sessions(
       key,
       provider,
@@ -301,7 +320,8 @@ function upsertSessionRecord(db: SqliteDatabase, record: PersistedSessionRecord,
       last_message_at = excluded.last_message_at,
       indexed_at = excluded.indexed_at,
       message_signature = COALESCE(excluded.message_signature, sessions.message_signature)
-  `).run(
+  `,
+  ).run(
     record.key,
     record.provider,
     record.sessionId,
@@ -351,10 +371,7 @@ async function readLegacySessionStore(): Promise<SessionStore> {
 }
 
 async function cleanupLegacyJsonIndex(): Promise<void> {
-  await Promise.all([
-    rm(SESSIONS_FILE, { force: true }).catch(() => {}),
-    rm(MESSAGE_DIR, { recursive: true, force: true }).catch(() => {}),
-  ])
+  await Promise.all([rm(SESSIONS_FILE, { force: true }).catch(() => {}), rm(MESSAGE_DIR, { recursive: true, force: true }).catch(() => {})])
 }
 
 function normalizeStoredMessage(value: unknown, fallback: { sessionKey: string; provider: AgentProvider; sessionId: string }): PersistedMessageRecord | null {
@@ -365,8 +382,7 @@ function normalizeStoredMessage(value: unknown, fallback: { sessionKey: string; 
   if (!type || !uuid) return null
   const timestamp = optionalString(record.timestamp)
   const toolNames = Array.isArray(record.toolNames)
-    ? [...new Set(record.toolNames.filter((name): name is string => typeof name === 'string' && name.length > 0))]
-      .sort((a, b) => a.localeCompare(b))
+    ? [...new Set(record.toolNames.filter((name): name is string => typeof name === 'string' && name.length > 0))].sort((a, b) => a.localeCompare(b))
     : []
   const sessionKey = optionalString(record.sessionKey) ?? fallback.sessionKey
   return {
@@ -383,8 +399,7 @@ function normalizeStoredMessage(value: unknown, fallback: { sessionKey: string; 
     text: optionalString(record.text) ?? '',
     toolNames,
     errorTools: Array.isArray(record.errorTools)
-      ? [...new Set(record.errorTools.filter((name): name is string => typeof name === 'string' && name.length > 0))]
-        .sort((a, b) => a.localeCompare(b))
+      ? [...new Set(record.errorTools.filter((name): name is string => typeof name === 'string' && name.length > 0))].sort((a, b) => a.localeCompare(b))
       : [],
     inputTokens: toFiniteNumber(record.inputTokens),
     outputTokens: toFiniteNumber(record.outputTokens),
@@ -606,20 +621,12 @@ function replaceMessagesForSession(db: SqliteDatabase, sessionKey: string, messa
 
 // Returns true if the persisted message rows are an exact prefix of `next`,
 // allowing us to append only the new tail instead of rewriting the whole set.
-function tryAppendMessagesForSession(
-  db: SqliteDatabase,
-  sessionKey: string,
-  next: PersistedMessageRecord[],
-): boolean {
-  const countRow = db
-    .prepare('SELECT COUNT(*) AS c FROM messages WHERE session_key = ?')
-    .get(sessionKey) as { c?: number } | undefined
+function tryAppendMessagesForSession(db: SqliteDatabase, sessionKey: string, next: PersistedMessageRecord[]): boolean {
+  const countRow = db.prepare('SELECT COUNT(*) AS c FROM messages WHERE session_key = ?').get(sessionKey) as { c?: number } | undefined
   const existingCount = typeof countRow?.c === 'number' ? countRow.c : 0
   if (existingCount === 0 || existingCount >= next.length) return false
 
-  const lastRow = db
-    .prepare('SELECT key FROM messages WHERE session_key = ? ORDER BY rowid DESC LIMIT 1')
-    .get(sessionKey) as { key?: string } | undefined
+  const lastRow = db.prepare('SELECT key FROM messages WHERE session_key = ? ORDER BY rowid DESC LIMIT 1').get(sessionKey) as { key?: string } | undefined
   const existingLastKey = typeof lastRow?.key === 'string' ? lastRow.key : null
   const expectedLastKey = next[existingCount - 1]?.key
   if (!existingLastKey || !expectedLastKey || existingLastKey !== expectedLastKey) return false
@@ -636,19 +643,11 @@ function tryAppendMessagesForSession(
   return true
 }
 
-export function syncPersistedSessionMessages(
-  provider: AgentProvider,
-  sessionId: string,
-  messages: SessionMessage[],
-): Promise<void> {
+export function syncPersistedSessionMessages(provider: AgentProvider, sessionId: string, messages: SessionMessage[]): Promise<void> {
   return timeAsync('sqlite.syncPersistedSessionMessages', () => syncPersistedSessionMessagesImpl(provider, sessionId, messages))
 }
 
-async function syncPersistedSessionMessagesImpl(
-  provider: AgentProvider,
-  sessionId: string,
-  messages: SessionMessage[],
-): Promise<void> {
+async function syncPersistedSessionMessagesImpl(provider: AgentProvider, sessionId: string, messages: SessionMessage[]): Promise<void> {
   if (persistenceDisabled()) return
   const sessionKey = persistedSessionKey(provider, sessionId, messages[0]?.providerInstanceId)
   const signature = messageSignature(provider, messages)
@@ -697,9 +696,7 @@ export function readPersistedIndexStats(filters: PersistedIndexFilters = {}): Pr
   return timeAsync('sqlite.readPersistedIndexStats', () => readPersistedIndexStatsImpl(filters))
 }
 
-export function readCrossSessionAnalytics(
-  filters: PersistedAnalyticsFilters = {},
-): Promise<CrossSessionAnalytics> {
+export function readCrossSessionAnalytics(filters: PersistedAnalyticsFilters = {}): Promise<CrossSessionAnalytics> {
   return timeAsync('sqlite.readCrossSessionAnalytics', () => readCrossSessionAnalyticsImpl(filters))
 }
 
@@ -710,10 +707,7 @@ async function readCrossSessionAnalyticsImpl(filters: PersistedAnalyticsFilters)
 }
 
 /** Indexed session metadata (cwd, title) without touching the provider backend. */
-export async function readPersistedSessionRecord(
-  provider: AgentProvider,
-  sessionId: string,
-): Promise<PersistedSessionRecord | null> {
+export async function readPersistedSessionRecord(provider: AgentProvider, sessionId: string): Promise<PersistedSessionRecord | null> {
   if (persistenceDisabled()) return null
   const db = await getDatabase()
   return selectSessionByKey(db, persistedSessionKey(provider, sessionId)) ?? null
@@ -750,8 +744,11 @@ export async function readIndexedSessionCwds(): Promise<IndexedSessionCwd[]> {
 /** Folders sessions ran in, latest first. */
 export async function readIndexedProjects(): Promise<string[]> {
   if (persistenceDisabled()) return []
-  const rows = await createIndexReader(await getDatabase())("SELECT cwd FROM sessions WHERE cwd IS NOT NULL AND cwd != '' GROUP BY cwd ORDER BY MAX(COALESCE(last_modified, 0)) DESC LIMIT 300", [])
-  return rows.map(row => String(row.cwd))
+  const rows = await createIndexReader(await getDatabase())(
+    "SELECT cwd FROM sessions WHERE cwd IS NOT NULL AND cwd != '' GROUP BY cwd ORDER BY MAX(COALESCE(last_modified, 0)) DESC LIMIT 300",
+    [],
+  )
+  return rows.map((row) => String(row.cwd))
 }
 
 /** Usage rows of these sessions, in transcript order. */
@@ -794,22 +791,32 @@ function createIndexReader(db: SqliteDatabase): IndexReader {
 }
 
 // Resolve only indexed prompts. A repeated label without a unique match is ambiguous.
-export async function readCheckpointExchange(key:string,requestId:string|undefined,label:string,at:number) {
-  if(persistenceDisabled()) return null
-  const db=await getDatabase()
-  const read=createIndexReader(db)
-  const rows=await read(`SELECT rowid AS n, uuid, turn_id, substr(text,1,8000) AS prompt
+export async function readCheckpointExchange(key: string, requestId: string | undefined, label: string, at: number) {
+  if (persistenceDisabled()) return null
+  const db = await getDatabase()
+  const read = createIndexReader(db)
+  const rows = await read(
+    `SELECT rowid AS n, uuid, turn_id, substr(text,1,8000) AS prompt
     FROM messages WHERE session_key=? AND is_prompt=1
-    AND (uuid=? OR turn_id=? OR timestamp_ms BETWEEN ? AND ?)`,[key,requestId??'',requestId??'',at-60000,at+60000])
-  const exact=rows.filter(r=>requestId && (r.uuid===requestId || r.turn_id===requestId))
-  const candidates=exact.length ? exact : rows.filter(r=>String(r.prompt).trim().split('\n')[0].trim().slice(0,120)===label)
-  if(candidates.length!==1) return null
-  const prompt=candidates[0]
-  const args=[key,Number(prompt.n),key,Number(prompt.n)]
-  const interval='session_key=? AND rowid>? AND rowid<COALESCE((SELECT min(rowid) FROM messages WHERE session_key=? AND is_prompt=1 AND rowid>?),9223372036854775807)'
-  const [answers,files]=await Promise.all([
-    read(`SELECT substr(text,1,8000) AS response FROM messages WHERE ${interval} AND type='assistant' AND trim(text)<>'' ORDER BY rowid DESC LIMIT 1`,args),
-    read(`SELECT DISTINCT file_path FROM file_edits WHERE message_key IN (SELECT key FROM messages WHERE ${interval}) LIMIT 50`,args),
+    AND (uuid=? OR turn_id=? OR timestamp_ms BETWEEN ? AND ?)`,
+    [key, requestId ?? '', requestId ?? '', at - 60000, at + 60000],
+  )
+  const exact = rows.filter((r) => requestId && (r.uuid === requestId || r.turn_id === requestId))
+  const candidates = exact.length ? exact : rows.filter((r) => String(r.prompt).trim().split('\n')[0].trim().slice(0, 120) === label)
+  if (candidates.length !== 1) return null
+  const prompt = candidates[0]
+  const args = [key, Number(prompt.n), key, Number(prompt.n)]
+  const interval =
+    'session_key=? AND rowid>? AND rowid<COALESCE((SELECT min(rowid) FROM messages WHERE session_key=? AND is_prompt=1 AND rowid>?),9223372036854775807)'
+  const [answers, files] = await Promise.all([
+    read(`SELECT substr(text,1,8000) AS response FROM messages WHERE ${interval} AND type='assistant' AND trim(text)<>'' ORDER BY rowid DESC LIMIT 1`, args),
+    read(`SELECT DISTINCT file_path FROM file_edits WHERE message_key IN (SELECT key FROM messages WHERE ${interval}) LIMIT 50`, args),
   ])
-  return {uuid:String(prompt.uuid),prompt:String(prompt.prompt),response:String(answers[0]?.response??''),files:files.map(f=>String(f.file_path)),inferred:!exact.length}
+  return {
+    uuid: String(prompt.uuid),
+    prompt: String(prompt.prompt),
+    response: String(answers[0]?.response ?? ''),
+    files: files.map((f) => String(f.file_path)),
+    inferred: !exact.length,
+  }
 }

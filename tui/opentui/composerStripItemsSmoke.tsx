@@ -19,8 +19,12 @@ const { tuiFocus } = await import('./shell/focusService')
 await tuiFocus.start(45)
 const setup = await testRender(<OpenTuiApp />, { width: 320, height: 40, kittyKeyboard: true })
 const settle = async (ms = 500) => {
-  await act(async () => { await new Promise(resolve => setTimeout(resolve, ms)) })
-  await act(async () => { await setup.flush() })
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, ms))
+  })
+  await act(async () => {
+    await setup.flush()
+  })
 }
 await settle(2500)
 const rowText = () => {
@@ -35,21 +39,31 @@ assert(column >= 0, `the focus reading is not in the strip:\n${drawn}`)
 
 // A click opens the popover; nothing in it runs anything.
 const statusY = (setup.renderer.root.findDescendantById('composer-dock-status') as unknown as { y: number }).y
-await act(async () => { await setup.mockMouse.click(column + 2, statusY) })
+await act(async () => {
+  await setup.mockMouse.click(column + 2, statusY)
+})
 await settle(300)
 let frame = setup.captureCharFrame()
 assert(frame.includes('Time left') && frame.includes('Held'), `the popover did not open:\n${frame}`)
-await act(async () => { await setup.mockMouse.click(column + 2, statusY) })
-act(() => { setup.mockInput.pressEscape() })
+await act(async () => {
+  await setup.mockMouse.click(column + 2, statusY)
+})
+act(() => {
+  setup.mockInput.pressEscape()
+})
 await settle(300)
 frame = setup.captureCharFrame()
 assert(!frame.includes('Time left'), 'Escape did not close the popover')
 
 // The view turns plugin items off without disabling the plugin; disabling the plugin removes them.
-await act(async () => { applyPluginSettings(withPluginEnabled(DEFAULT_PLUGIN_SETTINGS, 'focus-mode', false)) })
+await act(async () => {
+  applyPluginSettings(withPluginEnabled(DEFAULT_PLUGIN_SETTINGS, 'focus-mode', false))
+})
 await settle(800)
 assert(!rowText().includes('focus 4'), 'a disabled plugin still shows its strip item')
-await act(async () => { applyPluginSettings(DEFAULT_PLUGIN_SETTINGS) })
+await act(async () => {
+  applyPluginSettings(DEFAULT_PLUGIN_SETTINGS)
+})
 await settle(1500)
 assert(rowText().includes('focus 4'), 're-enabling did not bring the strip item back')
 await tuiFocus.end()

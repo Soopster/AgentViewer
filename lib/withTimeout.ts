@@ -15,11 +15,10 @@ export function withTimeout<T>(promise: Promise<T>, timeoutMs: number, label: st
       reject(new Error(`${label} timed out after ${timeoutMs}ms`))
     }, timeoutMs)
     if (typeof timer === 'object' && timer && 'unref' in timer) {
-      (timer as { unref: () => void }).unref()
+      ;(timer as { unref: () => void }).unref()
     }
   })
   return Promise.race([promise, timeout]).finally(() => {
     if (timer != null) clearTimeout(timer)
   })
 }
-

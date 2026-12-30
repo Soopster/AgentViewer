@@ -6,7 +6,11 @@
 export function createDeltaPace(flush: () => void, intervalMs: number | (() => number)) {
   let timer: ReturnType<typeof setTimeout> | undefined
   let last = -Infinity
-  const run = () => { timer = undefined; last = performance.now(); flush() }
+  const run = () => {
+    timer = undefined
+    last = performance.now()
+    flush()
+  }
   return {
     /** There is text to pass on. May call `flush` before returning. */
     request() {
@@ -17,6 +21,9 @@ export function createDeltaPace(flush: () => void, intervalMs: number | (() => n
       else timer = setTimeout(run, due)
     },
     /** What was waiting has gone another way, or must not go at all. */
-    cancel() { if (timer !== undefined) clearTimeout(timer); timer = undefined },
+    cancel() {
+      if (timer !== undefined) clearTimeout(timer)
+      timer = undefined
+    },
   }
 }

@@ -12,7 +12,9 @@ const SHELLISH = /^(bash|shell|exec_command|run_terminal_cmd)$/i
 function resultText(content: unknown): string {
   if (typeof content === 'string') return content
   if (!Array.isArray(content)) return ''
-  return content.map(part => part && typeof part === 'object' && typeof (part as { text?: unknown }).text === 'string' ? (part as { text: string }).text : '').join('\n')
+  return content
+    .map((part) => (part && typeof part === 'object' && typeof (part as { text?: unknown }).text === 'string' ? (part as { text: string }).text : ''))
+    .join('\n')
 }
 
 const cache = new WeakMap<ToolThread, SessionPullRequest | null>()
@@ -24,9 +26,10 @@ function createdBy(thread: ToolThread): SessionPullRequest | null {
   const name = SHELLISH.test(thread.toolUse.name) ? 'Bash' : thread.toolUse.name
   const input = thread.toolUse.input as Record<string, unknown>
   const command = typeof input.command === 'string' ? input.command : typeof input.cmd === 'string' ? input.cmd : undefined
-  const activities: GithubActivity[] = name === 'Bash' && !command?.includes('gh ')
-    ? []
-    : detectGithubActivities(name, command === undefined ? input : { ...input, command }, resultText(thread.result.content))
+  const activities: GithubActivity[] =
+    name === 'Bash' && !command?.includes('gh ')
+      ? []
+      : detectGithubActivities(name, command === undefined ? input : { ...input, command }, resultText(thread.result.content))
   let found: SessionPullRequest | null = null
   for (const activity of activities) {
     if (activity.kind !== 'pr-create' || activity.failed || !activity.url) continue

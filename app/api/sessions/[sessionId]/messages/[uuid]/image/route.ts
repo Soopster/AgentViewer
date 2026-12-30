@@ -5,20 +5,18 @@ import { listViewEarlierMessages, listViewSessionMessages } from '@/lib/sessionB
 import { transcriptImage } from '@/lib/web/transcriptImages'
 
 const notFound = () => NextResponse.json({ error: 'Image not found' }, { status: 404 })
-const imageResponse = (bytes: Buffer<ArrayBuffer>, mediaType: string) => new Response(bytes, {
-  headers: {
-    'Content-Type': mediaType,
-    // The address names the bytes, so they never change under it.
-    'Cache-Control': 'private, max-age=31536000, immutable',
-    'X-Content-Type-Options': 'nosniff',
-  },
-})
+const imageResponse = (bytes: Buffer<ArrayBuffer>, mediaType: string) =>
+  new Response(bytes, {
+    headers: {
+      'Content-Type': mediaType,
+      // The address names the bytes, so they never change under it.
+      'Cache-Control': 'private, max-age=31536000, immutable',
+      'X-Content-Type-Options': 'nosniff',
+    },
+  })
 
 /** One image of one message, which the transcript names instead of carrying. */
-export async function GET(
-  request: NextRequest,
-  { params }: { params: Promise<{ sessionId: string; uuid: string }> },
-) {
+export async function GET(request: NextRequest, { params }: { params: Promise<{ sessionId: string; uuid: string }> }) {
   const { sessionId, uuid } = await params
   const { searchParams } = new URL(request.url)
   const providerParam = searchParams.get('provider')
@@ -30,9 +28,12 @@ export async function GET(
     const before = searchParams.get('before')
     if (!key) return notFound()
     const image = await withProviderRequest(request, provider, undefined, () =>
-      transcriptImage(sessionId, uuid, key, before, async () => before
-        ? (await listViewEarlierMessages(sessionId, before, provider)).messages
-        : listViewSessionMessages(sessionId, { limit: 100_000, offset: 0 }, provider)))
+      transcriptImage(sessionId, uuid, key, before, async () =>
+        before
+          ? (await listViewEarlierMessages(sessionId, before, provider)).messages
+          : listViewSessionMessages(sessionId, { limit: 100_000, offset: 0 }, provider),
+      ),
+    )
     return image ? imageResponse(image.bytes, image.mediaType) : notFound()
   } catch (error) {
     return NextResponse.json({ error: error instanceof Error ? error.message : 'Unknown error' }, { status: 500 })

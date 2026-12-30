@@ -20,13 +20,7 @@ import { RGBA, SyntaxStyle, type TextareaRenderable } from '@opentui/core'
 import { testRender, testRenderWithSyntaxStyle, act } from './testRender'
 import { DARK_THEME } from '../theme'
 import { EditorPopover, type EditorKeyEvent } from '../../plugins/editor/tui/EditorPopover'
-import {
-  createEditorJumpList,
-  editorJumpBackward,
-  editorJumpForward,
-  forgetEditorJumpPath,
-  recordEditorJump,
-} from '../../plugins/editor/tui/editorJumpList'
+import { createEditorJumpList, editorJumpBackward, editorJumpForward, forgetEditorJumpPath, recordEditorJump } from '../../plugins/editor/tui/editorJumpList'
 
 // --- the stack itself, before any rendering ---------------------------------
 {
@@ -69,7 +63,9 @@ const BETA = 'const betaOne = 1\nconst betaTwo = 2\nconst betaThree = 3\nconst b
 try {
   // Publishes two diagnostics for whatever file is opened, which is all the
   // problem list needs to exist at all.
-  await writeFile(serverPath, String.raw`#!/usr/bin/env node
+  await writeFile(
+    serverPath,
+    String.raw`#!/usr/bin/env node
 let input = Buffer.alloc(0)
 function send(m) { const b = JSON.stringify(m); process.stdout.write('Content-Length: ' + Buffer.byteLength(b) + '\r\n\r\n' + b) }
 process.stdin.on('data', (chunk) => {
@@ -93,28 +89,42 @@ process.stdin.on('data', (chunk) => {
     }
   }
 })
-`, 'utf8')
+`,
+    'utf8',
+  )
   await chmod(serverPath, 0o755)
   process.env.BRUMBY_TYPESCRIPT_LSP_BIN = serverPath
   await writeFile(alphaPath, ALPHA, 'utf8')
   await writeFile(betaPath, BETA, 'utf8')
 
-  const setup = await testRenderWithSyntaxStyle(syntaxStyleDefinitions, (style) => { syntaxStyle = style; return (<EditorPopover
-      cwd={workspace}
-      initialPath={alphaPath}
-      theme={DARK_THEME}
-      width={110}
-      height={30}
-      syntaxStyle={syntaxStyle}
-      onClose={() => {}}
-      onKeyHandlerReady={(handler) => { handleKey = handler }}
-    />) },
+  const setup = await testRenderWithSyntaxStyle(
+    syntaxStyleDefinitions,
+    (style) => {
+      syntaxStyle = style
+      return (
+        <EditorPopover
+          cwd={workspace}
+          initialPath={alphaPath}
+          theme={DARK_THEME}
+          width={110}
+          height={30}
+          syntaxStyle={syntaxStyle}
+          onClose={() => {}}
+          onKeyHandlerReady={(handler) => {
+            handleKey = handler
+          }}
+        />
+      )
+    },
     { width: 110, height: 30 },
   )
   const settle = async (durationMs: number) => {
     const deadline = performance.now() + durationMs
     while (performance.now() < deadline) {
-      await act(async () => { await setup.flush(); await new Promise((resolve) => setTimeout(resolve, 8)) })
+      await act(async () => {
+        await setup.flush()
+        await new Promise((resolve) => setTimeout(resolve, 8))
+      })
     }
   }
 
@@ -132,13 +142,17 @@ process.stdin.on('data', (chunk) => {
     const activeRow = (): number => activeEditor().logicalCursor.row
     const press = async (key: EditorKeyEvent) => {
       let consumed = false
-      act(() => { consumed = handleKey?.(key) ?? false })
-      if (!consumed) await act(async () => { await setup.mockInput.pressKey(key.sequence ?? '') })
+      act(() => {
+        consumed = handleKey?.(key) ?? false
+      })
+      if (!consumed)
+        await act(async () => {
+          await setup.mockInput.pressKey(key.sequence ?? '')
+        })
       await settle(220)
     }
-    const key = (name: string, extra: Partial<EditorKeyEvent> = {}): EditorKeyEvent => (
-      { name, ctrl: false, shift: false, sequence: '', ...extra } as EditorKeyEvent
-    )
+    const key = (name: string, extra: Partial<EditorKeyEvent> = {}): EditorKeyEvent =>
+      ({ name, ctrl: false, shift: false, sequence: '', ...extra }) as EditorKeyEvent
     const type = async (text: string) => {
       for (const character of text) await press(key(character, { sequence: character }))
     }
@@ -152,7 +166,9 @@ process.stdin.on('data', (chunk) => {
     if (!activeText().startsWith('const alphaOne')) throw new Error('alpha.ts did not open')
 
     // --- back and forward ---------------------------------------------------
-    act(() => { activeEditor().setCursor(3, 6) })
+    act(() => {
+      activeEditor().setCursor(3, 6)
+    })
     await settle(250)
     await openViaQuickOpen('beta')
     if (!activeText().startsWith('const betaOne')) {
@@ -174,11 +190,15 @@ process.stdin.on('data', (chunk) => {
     console.log('Back and forward compose rather than cancelling the history out.')
 
     // --- remembered caret across a tab switch -------------------------------
-    act(() => { activeEditor().setCursor(5, 3) })
+    act(() => {
+      activeEditor().setCursor(5, 3)
+    })
     await settle(250)
     await press(key('tab', { ctrl: true }))
     if (!activeText().startsWith('const betaOne')) throw new Error('Ctrl+Tab did not switch tabs')
-    act(() => { activeEditor().setCursor(2, 4) })
+    act(() => {
+      activeEditor().setCursor(2, 4)
+    })
     await settle(250)
     await press(key('tab', { ctrl: true }))
     if (!activeText().startsWith('const alphaOne')) throw new Error('Ctrl+Tab did not switch back')
@@ -223,7 +243,9 @@ process.stdin.on('data', (chunk) => {
     // --- the problem list ---------------------------------------------------
     const problemDeadline = performance.now() + 8_000
     while (performance.now() < problemDeadline) {
-      act(() => { handleKey?.(key('f7')) })
+      act(() => {
+        handleKey?.(key('f7'))
+      })
       await settle(120)
       if (setup.captureCharFrame().includes('first fake problem')) break
     }

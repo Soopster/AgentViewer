@@ -53,29 +53,44 @@ const SubagentSidebarRow = memo(function SubagentSidebarRow({
       <div style={{ display: 'flex', gap: 8, fontFamily: "'IBM Plex Mono', monospace", fontSize: 10, color: 'var(--text-3)' }}>
         <span>{summary.agentId.slice(-8)}</span>
         <span>{summary.messageCount} msgs</span>
-        <span>{formatCompactTokens(summary.usage.inputTokens)} ctx / {formatCompactTokens(summary.usage.outputTokens)} out</span>
+        <span>
+          {formatCompactTokens(summary.usage.inputTokens)} ctx / {formatCompactTokens(summary.usage.outputTokens)} out
+        </span>
       </div>
     </div>
   )
 })
 
-function SubagentDisclosure({ explorer, expanded, onToggle }: {
-  explorer: boolean
-  expanded: boolean
-  onToggle: (event: MouseEvent) => void
-}) {
+function SubagentDisclosure({ explorer, expanded, onToggle }: { explorer: boolean; expanded: boolean; onToggle: (event: MouseEvent) => void }) {
   const label = expanded ? 'Collapse subagents' : 'Expand subagents'
-  if (explorer) return (
-    <button type="button" aria-label={label} aria-expanded={expanded} title={label} onClick={onToggle}
-      className="brumby-hover-control grid size-4 place-items-center rounded text-[var(--text-3)]">
-      <ChevronRight size={12} aria-hidden="true" className={expanded ? 'rotate-90' : undefined} />
-    </button>
-  )
+  if (explorer)
+    return (
+      <button
+        type="button"
+        aria-label={label}
+        aria-expanded={expanded}
+        title={label}
+        onClick={onToggle}
+        className="brumby-hover-control grid size-4 place-items-center rounded text-[var(--text-3)]"
+      >
+        <ChevronRight size={12} aria-hidden="true" className={expanded ? 'rotate-90' : undefined} />
+      </button>
+    )
   return (
-    <span onClick={onToggle} title={label} style={{
-      position: 'absolute', left: 8, top: 12, fontSize: 11,
-      color: 'var(--text-3)', cursor: 'pointer', zIndex: 1, padding: 4,
-    }}>
+    <span
+      onClick={onToggle}
+      title={label}
+      style={{
+        position: 'absolute',
+        left: 8,
+        top: 12,
+        fontSize: 11,
+        color: 'var(--text-3)',
+        cursor: 'pointer',
+        zIndex: 1,
+        padding: 4,
+      }}
+    >
       {expanded ? '▾' : '▸'}
     </span>
   )
@@ -108,8 +123,14 @@ export const SessionRowGroup = memo(function SessionRowGroup({
   const subagentCount = (summaries?.length ?? 0) + knownChildren.length
   const showDisclosure = subagentCount > 0 || (!explorer && canHaveClaudeSubagents)
   const disclosure = showDisclosure ? (
-    <SubagentDisclosure explorer={explorer} expanded={expanded}
-      onToggle={(event) => { event.stopPropagation(); setExpanded((value) => !value) }} />
+    <SubagentDisclosure
+      explorer={explorer}
+      expanded={expanded}
+      onToggle={(event) => {
+        event.stopPropagation()
+        setExpanded((value) => !value)
+      }}
+    />
   ) : null
 
   return (
@@ -152,9 +173,7 @@ export const SessionRowGroup = memo(function SessionRowGroup({
             </div>
           ))}
           {loadingSubagents && (
-            <div style={{ padding: '6px 16px 6px 44px', fontFamily: "'IBM Plex Mono', monospace", fontSize: 10, color: 'var(--text-3)' }}>
-              Loading…
-            </div>
+            <div style={{ padding: '6px 16px 6px 44px', fontFamily: "'IBM Plex Mono', monospace", fontSize: 10, color: 'var(--text-3)' }}>Loading…</div>
           )}
           {summaries?.map((summary) => (
             <SubagentSidebarRow key={summary.agentId} summary={summary} session={session} onSelect={onSelect} />

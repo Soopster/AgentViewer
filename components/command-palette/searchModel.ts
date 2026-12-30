@@ -12,11 +12,12 @@ export { sessionSelectionKey as sessionTabKey } from '@/components/session-catal
 
 export function getSessionTitle(session: Session): string {
   return (
-    session.customTitle ??
-    session.summary ??
-    (typeof session.firstPrompt === 'string' ? session.firstPrompt.slice(0, 56) : undefined) ??
-    session.sessionId.slice(-8)
-  ) || 'Untitled'
+    (session.customTitle ??
+      session.summary ??
+      (typeof session.firstPrompt === 'string' ? session.firstPrompt.slice(0, 56) : undefined) ??
+      session.sessionId.slice(-8)) ||
+    'Untitled'
+  )
 }
 
 export function getSessionKeywords(session: Session): string[] {
@@ -81,7 +82,7 @@ function scoreFields(fields: string[], query: string, pieces: string[]): number 
 // member, so it never needs a second copy of every prompt and tag.
 export function indexPaletteSessions(sessions: Session[]) {
   const groups = new Map<string, { dir: string; label: string; sessions: Session[] }>()
-  const entries = sessions.map(session => {
+  const entries = sessions.map((session) => {
     const dir = normalizeProjectPath(session.cwd) || '—'
     let group = groups.get(dir)
     if (!group) {
@@ -110,10 +111,12 @@ export function rankPaletteSessions(index: ReturnType<typeof indexPaletteSession
     project.score = Math.max(project.score, score)
     matches.push({ entry, score, label: entry.label })
   }
-  const compare = (a: { score: number; label: string }, b: { score: number; label: string }) =>
-    b.score - a.score || a.label.localeCompare(b.label)
+  const compare = (a: { score: number; label: string }, b: { score: number; label: string }) => b.score - a.score || a.label.localeCompare(b.label)
   return {
-    projects: [...projects.values()].filter(group => !query || group.score >= 0).sort(compare).slice(0, 8),
+    projects: [...projects.values()]
+      .filter((group) => !query || group.score >= 0)
+      .sort(compare)
+      .slice(0, 8),
     sessions: matches.sort(compare).slice(0, 12),
   }
 }
@@ -121,12 +124,7 @@ export function rankPaletteSessions(index: ReturnType<typeof indexPaletteSession
 export function highlightTermsForQuery(query: string): string[] {
   const normalized = query.trim().toLowerCase()
   if (!normalized) return []
-  const terms = [
-    normalized,
-    ...normalized.split(/[^a-z0-9_./-]+/),
-  ]
-    .map((term) => term.trim())
-    .filter((term) => term.length >= 2)
+  const terms = [normalized, ...normalized.split(/[^a-z0-9_./-]+/)].map((term) => term.trim()).filter((term) => term.length >= 2)
 
   return [...new Set(terms)].sort((a, b) => b.length - a.length || a.localeCompare(b))
 }

@@ -23,7 +23,10 @@ const isLoopback = (value: string) => value === '::1' || value.startsWith('127.'
 // Host, so only an IP address or localhost can be this machine's own traffic.
 function isUnreboundHost(host: string | undefined): boolean {
   if (!host) return true // not a browser
-  const name = host.replace(/:\d*$/, '').replace(/^\[|\]$/g, '').toLowerCase()
+  const name = host
+    .replace(/:\d*$/, '')
+    .replace(/^\[|\]$/g, '')
+    .toLowerCase()
   return name === 'localhost' || name.endsWith('.localhost') || isIP(name) !== 0
 }
 
@@ -40,8 +43,12 @@ export function isSameMachinePeer(request: http.IncomingMessage): boolean {
   if (FORWARDER_HEADERS.some((name) => request.headers[name] !== undefined)) return false
   // A local forwarder (tailscale serve, a reverse proxy) names the real client.
   const forwarded = request.headers['x-forwarded-for']
-  return [forwarded ?? []].flat().join(',').split(',')
-    .map(address).every((hop) => !hop || isLoopback(hop))
+  return [forwarded ?? []]
+    .flat()
+    .join(',')
+    .split(',')
+    .map(address)
+    .every((hop) => !hop || isLoopback(hop))
 }
 
 function dropHeader(request: http.IncomingMessage, name: string): void {
@@ -56,8 +63,7 @@ function stamp(request: http.IncomingMessage, token: string): void {
   // Only the local TLS terminator may attest to the outer connection.
   // Classify before Next fills in forwarded headers. A proxy is never local.
   const forwarded = request.headers['x-forwarded-proto']
-  const secure = ('encrypted' in request.socket && request.socket.encrypted === true)
-    || (isLoopback(peer) && forwarded === 'https')
+  const secure = ('encrypted' in request.socket && request.socket.encrypted === true) || (isLoopback(peer) && forwarded === 'https')
   const local = forwarded === undefined && isSameMachinePeer(request)
   const value = `${token} ${local ? 'local' : secure ? 'https' : 'remote'}`
   // Whatever the client sent under this name is replaced.

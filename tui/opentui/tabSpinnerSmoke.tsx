@@ -20,7 +20,7 @@ process.chdir(mkdtempSync(path.join(tmpdir(), 'brumby-tab-spinner-smoke-')))
 delete process.env.BRUMBY_ATTACH
 
 const bunTestSpecifier = 'bun:test'
-const { mock } = await import(bunTestSpecifier) as {
+const { mock } = (await import(bunTestSpecifier)) as {
   mock: { module(specifier: string, factory: () => unknown): void }
 }
 
@@ -91,8 +91,7 @@ const tabLine = (): string => {
   const row = setup.captureCharFrame().split('\n')[box.y] ?? ''
   return row.slice(box.x, box.x + box.width)
 }
-const spinnerGlyph = (line: string): string | null =>
-  TAB_SPINNER_FRAMES.find((frame) => line.includes(`${frame} `)) ?? null
+const spinnerGlyph = (line: string): string | null => TAB_SPINNER_FRAMES.find((frame) => line.includes(`${frame} `)) ?? null
 const waitFor = async (description: string, predicate: () => boolean, timeoutMs = 8000) => {
   const deadline = Date.now() + timeoutMs
   while (!predicate() && Date.now() < deadline) await settle(150)
@@ -102,7 +101,9 @@ const waitFor = async (description: string, predicate: () => boolean, timeoutMs 
 try {
   await settle(2500)
   // Open the session as a tab — the strip only exists once something is in it.
-  act(() => { setup.mockInput.pressEnter() })
+  act(() => {
+    setup.mockInput.pressEnter()
+  })
   await settle(600)
   if (!tabLine().includes(TITLE)) fail('The tab strip never rendered the session')
 
@@ -131,7 +132,9 @@ try {
   if (tabLine().includes(TAB_SPINNER_MARK)) fail('The still mark shows through the spinner')
 
   // ── the turn ends: the glyph goes, the title stays ───────────────────────
-  act(() => { clearRunningSession(SESSION_ID) })
+  act(() => {
+    clearRunningSession(SESSION_ID)
+  })
   await waitFor('The spinner outlived the turn that started it', () => spinnerGlyph(tabLine()) === null)
   if (!tabLine().includes(TITLE)) fail('Clearing the spinner took the tab title with it')
 

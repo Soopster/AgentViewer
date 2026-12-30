@@ -9,10 +9,14 @@ import type { TuiTranscriptCard } from '../format'
 
 export type Page = { threadedMessages: ThreadedMessage[]; transcriptCards: TuiTranscriptCard[] }
 export type Delivery = Page & { rawMessages: SessionMessage[] }
-const codec = (globalThis as unknown as { Bun: {
-  zstdCompressSync(input: ArrayBuffer, options: { level: number }): Uint8Array
-  zstdDecompressSync(input: Uint8Array): Uint8Array
-} }).Bun
+const codec = (
+  globalThis as unknown as {
+    Bun: {
+      zstdCompressSync(input: ArrayBuffer, options: { level: number }): Uint8Array
+      zstdDecompressSync(input: Uint8Array): Uint8Array
+    }
+  }
+).Bun
 const width = 64
 const verify = process.env.PAGE_MODE === 'verify'
 function pack(value: unknown): Uint8Array {
@@ -32,10 +36,12 @@ function snapshot({ rawMessages, threadedMessages, transcriptCards }: Delivery) 
   const prompts: number[] = []
   for (let i = 0; i < rawMessages.length; i += width) source.push(pack(rawMessages.slice(i, i + width)))
   for (let i = 0; i < transcriptCards.length; i += width) {
-    pages.push(pack({
-      threadedMessages: threadedMessages.slice(i, i + width),
-      transcriptCards: transcriptCards.slice(i, i + width),
-    }))
+    pages.push(
+      pack({
+        threadedMessages: threadedMessages.slice(i, i + width),
+        transcriptCards: transcriptCards.slice(i, i + width),
+      }),
+    )
   }
   transcriptCards.forEach((card, index) => {
     if (card.role === 'user' && card.category === 'conversation') prompts.push(index)
@@ -59,7 +65,7 @@ scope.postMessage = (value) => {
   snapshots.set(reply.id, stored)
   send({ id: reply.id, ok: true, index: stored.index, ...unpack(stored.pages.at(-1)!) })
 }
-scope.onmessage = event => {
+scope.onmessage = (event) => {
   const request = event.data
   if (request.kind !== 'page') return handle(event)
   const stored = snapshots.get(request.id)!

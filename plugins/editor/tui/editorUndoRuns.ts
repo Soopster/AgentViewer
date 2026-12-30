@@ -64,10 +64,6 @@ export function undoTypingRun(editor: UndoableEditor, maxSteps = MAX_UNDO_RUN_ST
  * width of the character that was before it. A caret that jumps, changes line,
  * or moves forward ends the run.
  */
-export function continuesTypingRun(
-  previous: { row: number; col: number },
-  current: { row: number; col: number },
-  cells = 1,
-): boolean {
+export function continuesTypingRun(previous: { row: number; col: number }, current: { row: number; col: number }, cells = 1): boolean {
   return current.row === previous.row && cells > 0 && previous.col - current.col === cells
 }

@@ -13,8 +13,10 @@ type AttentionEntry = {
 type TeamAttention = Record<string, NonNullable<ReturnType<typeof teamAttentionMark>>>
 function sameAttention(previous: TeamAttention, next: TeamAttention): boolean {
   const keys = Object.keys(next)
-  return keys.length === Object.keys(previous).length && keys.every(key =>
-    previous[key]?.waiting === next[key].waiting && previous[key]?.finished === next[key].finished)
+  return (
+    keys.length === Object.keys(previous).length &&
+    keys.every((key) => previous[key]?.waiting === next[key].waiting && previous[key]?.finished === next[key].finished)
+  )
 }
 
 export function useTeamAttention(visible: boolean): TeamAttention {
@@ -37,13 +39,19 @@ export function useTeamAttention(visible: boolean): TeamAttention {
           const mark = teamAttentionMark(entry, reviewed)
           if (mark) next[`${entry.provider}:${entry.sessionId}`] = mark
         }
-        setAttention(previous => sameAttention(previous, next) ? previous : next)
+        setAttention((previous) => (sameAttention(previous, next) ? previous : next))
         return Object.keys(next).length > 0
-      } catch { /* retain existing marks across transient failures */ }
-      finally { inFlight = false }
+      } catch {
+        /* retain existing marks across transient failures */
+      } finally {
+        inFlight = false
+      }
     }
     const stop = startPoll(read, 10_000, { maxMs: 40_000 })
-    return () => { abort.abort(); stop() }
+    return () => {
+      abort.abort()
+      stop()
+    }
   }, [visible])
   return attention
 }

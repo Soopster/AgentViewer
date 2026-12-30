@@ -1,7 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server'
 import {
-  getConfiguredTuiHideScratchSessions, getConfiguredTuiShowSettledSessions, getConfiguredTuiSidebarSort,
-  setConfiguredTuiHideScratchSessions, setConfiguredTuiShowSettledSessions, setConfiguredTuiSidebarSort,
+  getConfiguredTuiHideScratchSessions,
+  getConfiguredTuiShowSettledSessions,
+  getConfiguredTuiSidebarSort,
+  setConfiguredTuiHideScratchSessions,
+  setConfiguredTuiShowSettledSessions,
+  setConfiguredTuiSidebarSort,
 } from '@/lib/tuiState'
 import type { SharedSidebarPreferences } from '@/lib/sessionSidebarModel'
 
@@ -11,7 +15,9 @@ import type { SharedSidebarPreferences } from '@/lib/sessionSidebarModel'
 
 async function read(): Promise<SharedSidebarPreferences> {
   const [sort, hideScratch, showSettled] = await Promise.all([
-    getConfiguredTuiSidebarSort(), getConfiguredTuiHideScratchSessions(), getConfiguredTuiShowSettledSessions(),
+    getConfiguredTuiSidebarSort(),
+    getConfiguredTuiHideScratchSessions(),
+    getConfiguredTuiShowSettledSessions(),
   ])
   return { sort, hideScratch, showSettled }
 }
@@ -25,7 +31,7 @@ export async function GET() {
 }
 
 export async function PATCH(request: NextRequest) {
-  const body = await request.json().catch(() => null) as Partial<SharedSidebarPreferences> | null
+  const body = (await request.json().catch(() => null)) as Partial<SharedSidebarPreferences> | null
   if (!body) return NextResponse.json({ error: 'a JSON body is required' }, { status: 400 })
   try {
     if (body.sort === 'project' || body.sort === 'time') await setConfiguredTuiSidebarSort(body.sort)

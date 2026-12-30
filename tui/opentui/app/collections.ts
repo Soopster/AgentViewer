@@ -5,7 +5,7 @@ import { SESSION_CACHE_LIMIT } from './layoutConstants'
 // A reset that keeps an already-empty value, so resetting what is empty
 // renders nothing. Session switches reset a dozen of these at once.
 export function keepEmpty<Value extends { length: number } | { size: number }>(current: Value): Value {
-  return ('length' in current ? current.length : current.size) === 0 ? current : (Array.isArray(current) ? [] : new Set()) as unknown as Value
+  return ('length' in current ? current.length : current.size) === 0 ? current : ((Array.isArray(current) ? [] : new Set()) as unknown as Value)
 }
 
 // A filter that returns the same array when it removes nothing, so a state
@@ -33,11 +33,7 @@ export function pruneSessionCaches(
   pinnedKeys: Set<string>,
   limit = SESSION_CACHE_LIMIT,
 ): void {
-  const orderedKeys = [
-    ...detailCache.keys(),
-    ...usageCache.keys(),
-    ...metadataFetchedAt.keys(),
-  ].filter((key, index, keys) => keys.indexOf(key) === index)
+  const orderedKeys = [...detailCache.keys(), ...usageCache.keys(), ...metadataFetchedAt.keys()].filter((key, index, keys) => keys.indexOf(key) === index)
 
   let evictableCount = orderedKeys.filter((key) => !pinnedKeys.has(key)).length
   if (evictableCount <= limit) return

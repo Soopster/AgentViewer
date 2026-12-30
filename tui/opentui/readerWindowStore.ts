@@ -27,14 +27,18 @@ export function createReaderWindowStore(): ReaderWindowStore {
     get: () => start,
     subscribe: (listener) => {
       listeners.add(listener)
-      return () => { listeners.delete(listener) }
+      return () => {
+        listeners.delete(listener)
+      }
     },
     set: (next) => {
       if (next === start) return
       start = next
       for (const listener of listeners) listener()
     },
-    prime: (next) => { start = next },
+    prime: (next) => {
+      start = next
+    },
   }
 }
 
@@ -42,12 +46,7 @@ export type ReaderWindow = { start: number; end: number }
 
 // The mounted slice for a transcript of `total` cards: all of it when it fits,
 // the tail while following, otherwise `size` cards from the stored start.
-export function deriveReaderWindow(
-  total: number,
-  size: number,
-  followTail: boolean,
-  storedStart: number | null,
-): ReaderWindow {
+export function deriveReaderWindow(total: number, size: number, followTail: boolean, storedStart: number | null): ReaderWindow {
   if (total <= size) return { start: 0, end: total }
   if (followTail || storedStart == null) return { start: total - size, end: total }
   const windowStart = Math.max(0, Math.min(storedStart, total - size))
@@ -64,12 +63,7 @@ export function deriveReaderWindow(
 // following commits, nearest side first. `mounted` null means nothing
 // comparable is on screen (first mount, another session): take the target
 // whole, as before.
-export function stepReaderWindow(
-  mounted: ReaderWindow | null,
-  target: ReaderWindow,
-  focus: number,
-  step: number,
-): ReaderWindow {
+export function stepReaderWindow(mounted: ReaderWindow | null, target: ReaderWindow, focus: number, step: number): ReaderWindow {
   if (!mounted || target.end - target.start <= step) return target
   const focusIndex = Math.max(target.start, Math.min(focus, target.end - 1))
   let start = Math.max(mounted.start, target.start)

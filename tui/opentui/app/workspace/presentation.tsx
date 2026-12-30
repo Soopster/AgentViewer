@@ -45,7 +45,22 @@ import type { Later } from './later'
 
 export type Presentation = ReturnType<typeof usePresentation>
 
-export function usePresentation({ props, shell, selection, interaction, lifecycle, attention, transcript, rail, composer, geometry, reader, sessionActions, position, later }: {
+export function usePresentation({
+  props,
+  shell,
+  selection,
+  interaction,
+  lifecycle,
+  attention,
+  transcript,
+  rail,
+  composer,
+  geometry,
+  reader,
+  sessionActions,
+  position,
+  later,
+}: {
   props: WorkspaceProps
   shell: WorkspaceShell
   selection: SessionSelection
@@ -61,80 +76,178 @@ export function usePresentation({ props, shell, selection, interaction, lifecycl
   position: ReaderPosition
   later: Later
 }) {
+  const { selectedSessionKey, setComposerPaneTargetKey } = props
   const {
-    selectedSessionKey, setComposerPaneTargetKey,
-  } = props
-  const {
-    workspaceContext, setWorkspaceHasSession, spacesMenuOpenCell, writeWorkspaceDraft, renderer, windowPresentation,
-    setWindowPresentation, fullscreenMode, presentationResolverRef, setFullscreenMode, splitPaneCount,
-    setSplitPaneCount, splitPinnedKeys, setSplitPinnedKeys, splitOrientation, setSplitOrientation, splitReaderShare,
-    setSplitReaderShare, splitArrangement, setSplitArrangement, splitReaderLast, setSplitReaderLast,
-    setWindowSplitTree, coordinatorWorkspace, setCoordinatorWorkspace, coordinatorWorkspaceRunId,
-    setCoordinatorWorkspaceRunId, windowPickerOpen, windowSwitcherOpenCell, windowBroadcastOpenCell,
-    setWindowSurfacePeek, windowSurfaces, setWindowSurfaces, windowSurfaceMeta, setWindowSurfaceMeta, popoverTabs,
-    setPopoverTabs, activePopoverTab, setActivePopoverTab, engineeringLayout, windowOrder, setWindowOrder,
-    windowStacks, setWindowStacks, floatingWindow, setFloatingWindow, windowSurfaceKeysRef, windowSurfaceCaptureRef,
-    windowControlMode, windowResizeGroupRef, windowResizeCheckpointRef, setWindowZoom, splitSecondaryShare,
-    setSplitSecondaryShare, splitBottomShare, setSplitBottomShare, splitWeights, setSplitWeights,
-    setSplitChordPending, setCommandChordPending, splitFocusIndex, setSplitFocusIndex,
+    workspaceContext,
+    setWorkspaceHasSession,
+    spacesMenuOpenCell,
+    writeWorkspaceDraft,
+    renderer,
+    windowPresentation,
+    setWindowPresentation,
+    fullscreenMode,
+    presentationResolverRef,
+    setFullscreenMode,
+    splitPaneCount,
+    setSplitPaneCount,
+    splitPinnedKeys,
+    setSplitPinnedKeys,
+    splitOrientation,
+    setSplitOrientation,
+    splitReaderShare,
+    setSplitReaderShare,
+    splitArrangement,
+    setSplitArrangement,
+    splitReaderLast,
+    setSplitReaderLast,
+    setWindowSplitTree,
+    coordinatorWorkspace,
+    setCoordinatorWorkspace,
+    coordinatorWorkspaceRunId,
+    setCoordinatorWorkspaceRunId,
+    windowPickerOpen,
+    windowSwitcherOpenCell,
+    windowBroadcastOpenCell,
+    setWindowSurfacePeek,
+    windowSurfaces,
+    setWindowSurfaces,
+    windowSurfaceMeta,
+    setWindowSurfaceMeta,
+    popoverTabs,
+    setPopoverTabs,
+    activePopoverTab,
+    setActivePopoverTab,
+    engineeringLayout,
+    windowOrder,
+    setWindowOrder,
+    windowStacks,
+    setWindowStacks,
+    floatingWindow,
+    setFloatingWindow,
+    windowSurfaceKeysRef,
+    windowSurfaceCaptureRef,
+    windowControlMode,
+    windowResizeGroupRef,
+    windowResizeCheckpointRef,
+    setWindowZoom,
+    splitSecondaryShare,
+    setSplitSecondaryShare,
+    splitBottomShare,
+    setSplitBottomShare,
+    splitWeights,
+    setSplitWeights,
+    setSplitChordPending,
+    setCommandChordPending,
+    splitFocusIndex,
+    setSplitFocusIndex,
   } = shell
   const {
-    surfacePanelOpen, setSurfacePanelOpen, surfacePanelFocused, setSurfacePanelFocused, setSurfacePanelPlacement,
-    surfacePanel, setSurfacePanel, surfacePluginKeyRef, surfacePluginKeyCaptureRef, surfacePanelPlacement,
-    setSelectedSessionKey, sessionDetail,
+    surfacePanelOpen,
+    setSurfacePanelOpen,
+    surfacePanelFocused,
+    setSurfacePanelFocused,
+    setSurfacePanelPlacement,
+    surfacePanel,
+    setSurfacePanel,
+    surfacePluginKeyRef,
+    surfacePluginKeyCaptureRef,
+    surfacePanelPlacement,
+    setSelectedSessionKey,
+    sessionDetail,
   } = selection
   const {
-    setError, focusedPane, setFocusedPane, setPluginOverlay, setRouteComposerToBridge, setRouteComposerToIde,
-    setSessionSearchMode, readTranscriptCursorKey, bookmarkKeysCell, setBookmarkKeys, pendingBookmarkCursorRef,
-    composerActive, setComposerActive, setComposerWindowOpen, composerHidden, setComposerHidden, composerDraft,
-    setComposerDraft, composerDraftStorageKeyRef, setComposerMention, setComposerMentionResults,
-    setComposerMentionDismissedStart, composerMentionAttachments, setComposerMentionAttachments, composerPromptParts,
-    setComposerPromptParts, composerStashCell, setComposerStash, setComposerStashOpen, composerStashIndex,
-    setComposerStashIndex, setComposerSlashIndex, setComposerSlashDismissed, setComposerHistoryOpen,
-    setComposerHistoryIndex, setAsyncQuestionPrompt, pendingPermissions, questionFocusIndexCell,
-    setQuestionSelections, setQuestionFreeformAnswers, questionFreeformEditingCell, openTabSessions,
-    setOpenTabSessions, composerTextareaRef, composerCursorOffsetRef, terminalSelectionRef, selectedSessionKeyRef,
-    composerActiveRef, teammatesKeyHandlerRef,
+    setError,
+    focusedPane,
+    setFocusedPane,
+    setPluginOverlay,
+    setRouteComposerToBridge,
+    setRouteComposerToIde,
+    setSessionSearchMode,
+    readTranscriptCursorKey,
+    bookmarkKeysCell,
+    setBookmarkKeys,
+    pendingBookmarkCursorRef,
+    composerActive,
+    setComposerActive,
+    setComposerWindowOpen,
+    composerHidden,
+    setComposerHidden,
+    composerDraft,
+    setComposerDraft,
+    composerDraftStorageKeyRef,
+    setComposerMention,
+    setComposerMentionResults,
+    setComposerMentionDismissedStart,
+    composerMentionAttachments,
+    setComposerMentionAttachments,
+    composerPromptParts,
+    setComposerPromptParts,
+    composerStashCell,
+    setComposerStash,
+    setComposerStashOpen,
+    composerStashIndex,
+    setComposerStashIndex,
+    setComposerSlashIndex,
+    setComposerSlashDismissed,
+    setComposerHistoryOpen,
+    setComposerHistoryIndex,
+    setAsyncQuestionPrompt,
+    pendingPermissions,
+    questionFocusIndexCell,
+    setQuestionSelections,
+    setQuestionFreeformAnswers,
+    questionFreeformEditingCell,
+    openTabSessions,
+    setOpenTabSessions,
+    composerTextareaRef,
+    composerCursorOffsetRef,
+    terminalSelectionRef,
+    selectedSessionKeyRef,
+    composerActiveRef,
+    teammatesKeyHandlerRef,
   } = interaction
+  const { setWorkspaceReaderSession, selectedSession } = lifecycle
+  const { selectedSessionTarget, composerTargetSession, canUseChannelBridge, canUseIdeBridge } = attention
+  const { visibleTranscriptCards, transcriptIndexByKey, jumpToTranscriptIndex } = transcript
+  const { readCursorIndex, readerTitle, setSubagentTranscriptSelection, revealInOtherWorkspace } = rail
   const {
-    setWorkspaceReaderSession, selectedSession,
-  } = lifecycle
-  const {
-    selectedSessionTarget, composerTargetSession, canUseChannelBridge, canUseIdeBridge,
-  } = attention
-  const {
-    visibleTranscriptCards, transcriptIndexByKey, jumpToTranscriptIndex,
-  } = transcript
-  const {
-    readCursorIndex, readerTitle, setSubagentTranscriptSelection, revealInOtherWorkspace,
-  } = rail
-  const {
-    engageComposer, ensureComposerPastePartTypeId, makeComposerSnapshot, applyComposerSnapshot,
-    prepareComposerSubmission, orderedWindowKeys, windowZoom,
+    engageComposer,
+    ensureComposerPastePartTypeId,
+    makeComposerSnapshot,
+    applyComposerSnapshot,
+    prepareComposerSubmission,
+    orderedWindowKeys,
+    windowZoom,
   } = composer
   const {
-    reconciledSplitTree, openTabByKey, laidOutWindowKeys, floatingKey, liveWindowStacks, windowStackFor,
-    focusedWindowSurface, focusedWindowSurfaceKind,
+    reconciledSplitTree,
+    openTabByKey,
+    laidOutWindowKeys,
+    floatingKey,
+    liveWindowStacks,
+    windowStackFor,
+    focusedWindowSurface,
+    focusedWindowSurfaceKind,
   } = geometry
-  const {
-    toggleExpansion,
-  } = reader
-  const {
-    selectTabSession,
-  } = sessionActions
-  const {
-    showNotice,
-  } = position
+  const { toggleExpansion } = reader
+  const { selectTabSession } = sessionActions
+  const { showNotice } = position
 
   const openSubagentTranscript = useStableEvent((parent: Session, activity: SubagentActivity) => {
     if (!isPluginEnabled('subagents')) {
       showNotice('info', 'Sub-agents are off · turn them on in Plugins (⌃K palette)')
       return
     }
-    setSubagentTranscriptSelection({ parent, agent: {
-      agentId: activity.threadId, taskDescription: subagentName(activity.path), messageCount: 0,
-      usage: { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0 }, provider: parent.provider ?? 'codex',
-    } })
+    setSubagentTranscriptSelection({
+      parent,
+      agent: {
+        agentId: activity.threadId,
+        taskDescription: subagentName(activity.path),
+        messageCount: 0,
+        usage: { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0 },
+        provider: parent.provider ?? 'codex',
+      },
+    })
     setPluginOverlay('subagents')
   })
   useEffect(() => registerSubagentRowOpener(openSubagentTranscript), [openSubagentTranscript])
@@ -155,8 +268,15 @@ export function usePresentation({ props, shell, selection, interaction, lifecycl
   })
   const openCardAsyncQuestions = useStableEvent((session: Session, card: TuiTranscriptCard) => {
     if (!card.asyncQuestions?.length) return
-    setAsyncQuestionPrompt({ id: `async:${card.key}`, sessionId: session.sessionId,
-      provider: session.provider, providerInstanceId: session.providerInstanceId, asyncQuestion: true, title: 'Follow-up questions', questions: card.asyncQuestions })
+    setAsyncQuestionPrompt({
+      id: `async:${card.key}`,
+      sessionId: session.sessionId,
+      provider: session.provider,
+      providerInstanceId: session.providerInstanceId,
+      asyncQuestion: true,
+      title: 'Follow-up questions',
+      questions: card.asyncQuestions,
+    })
   })
   const openTranscriptLinkAt = useStableEvent((event: MouseEvent, source: Session): boolean => {
     const press = linkPressRef.current
@@ -194,9 +314,15 @@ export function usePresentation({ props, shell, selection, interaction, lifecycl
     const index = cursorKey ? transcriptIndexByKey.get(cursorKey) : undefined
     const card = index == null ? null : visibleTranscriptCards[index]
     if (card?.asyncQuestions?.length && selectedSession) {
-      setAsyncQuestionPrompt({ id: `async:${card.key}`, sessionId: selectedSession.sessionId,
-        provider: selectedSession.provider, providerInstanceId: selectedSession.providerInstanceId,
-        asyncQuestion: true, title: 'Follow-up questions', questions: card.asyncQuestions })
+      setAsyncQuestionPrompt({
+        id: `async:${card.key}`,
+        sessionId: selectedSession.sessionId,
+        provider: selectedSession.provider,
+        providerInstanceId: selectedSession.providerInstanceId,
+        asyncQuestion: true,
+        title: 'Follow-up questions',
+        questions: card.asyncQuestions,
+      })
     } else toggleExpansion('parent')
   })
 
@@ -207,10 +333,19 @@ export function usePresentation({ props, shell, selection, interaction, lifecycl
     if (!engineeringLayout.active) void writeTuiSurfacePanelPlacement(next).catch(() => {})
   })
 
-  useEffect(() => runSurfacePlacementEffect({
-    workspaceContext, setSurfacePanelPlacement, setSplitArrangement, setSplitReaderLast,
-    setSplitSecondaryShare, setSplitBottomShare, setSplitWeights,
-  }), [])
+  useEffect(
+    () =>
+      runSurfacePlacementEffect({
+        workspaceContext,
+        setSurfacePanelPlacement,
+        setSplitArrangement,
+        setSplitReaderLast,
+        setSplitSecondaryShare,
+        setSplitBottomShare,
+        setSplitWeights,
+      }),
+    [],
+  )
 
   const showToggleOutcome = useStableEvent((label: string, outcome: string | boolean) => {
     const state = typeof outcome === 'boolean' ? (outcome ? 'enabled' : 'disabled') : outcome
@@ -228,7 +363,7 @@ export function usePresentation({ props, shell, selection, interaction, lifecycl
       if (previous.key) {
         if (popoverTabs.includes(surfaceIdOfKey(previous.key))) setActivePopoverTab(surfaceIdOfKey(previous.key))
         const stack = windowStackFor(previous.key)
-        const active = stack?.find(key => laidOutWindowKeys.has(key))
+        const active = stack?.find((key) => laidOutWindowKeys.has(key))
         if (active && active !== previous.key) later.commitWindowKeys(replaceWindowKey(later.shownFirstWindowKeys(), active, previous.key))
         const index = previous.key === floatingKey ? FLOATING_PANE_INDEX : orderedWindowKeys.indexOf(active ?? previous.key)
         setSplitFocusIndex(index >= 0 ? index : null)
@@ -243,10 +378,16 @@ export function usePresentation({ props, shell, selection, interaction, lifecycl
     showNotice('info', 'Layout restored')
   })
   const presentWindow = useStableEvent((mode: 'zoom' | 'fullscreen', target = presentationResolverRef.current()) => {
-    if (!target) { showNotice('info', 'Focus a window first'); return }
-    if (!windowPresentation) presentationReturnFocus.current = {
-      key: presentationResolverRef.current(), pane: focusedPane, composer: composerActive,
+    if (!target) {
+      showNotice('info', 'Focus a window first')
+      return
     }
+    if (!windowPresentation)
+      presentationReturnFocus.current = {
+        key: presentationResolverRef.current(),
+        pane: focusedPane,
+        composer: composerActive,
+      }
     setWindowSurfacePeek(null)
     setWindowPresentation({ mode, target })
     setFocusedPane('messages')
@@ -282,34 +423,64 @@ export function usePresentation({ props, shell, selection, interaction, lifecycl
     if (next) setComposerActive(false)
     showToggleOutcome('Composer', next ? 'hidden' : 'shown')
   })
-  const {
-    attachComposerImage, insertCompactPastedText, pasteFilePathToComposer,
-    insertComposerTextAtCursor, voiceStatusCell, setVoiceStatus, voiceJob,
-  } = useInsertComposerPasteMarkerGroup({
-    composerTextareaRef, ensureComposerPastePartTypeId, setComposerDraft,
-    composerDraftStorageKeyRef, writeWorkspaceDraft, setComposerHistoryOpen,
-    setComposerHistoryIndex, composerPromptParts, setComposerMentionAttachments,
-    setComposerPromptParts, showNotice, composerDraft, prepareComposerSubmission,
-    composerMentionAttachments, composerTargetSession, selectedSession,
-  })
-  useEffect(() => () => {
-    voiceJob.current?.controller.abort()
-    voiceJob.current = null
-    setVoiceStatus('')
-  }, [composerTargetSession?.provider, composerTargetSession?.sessionId])
+  const { attachComposerImage, insertCompactPastedText, pasteFilePathToComposer, insertComposerTextAtCursor, voiceStatusCell, setVoiceStatus, voiceJob } =
+    useInsertComposerPasteMarkerGroup({
+      composerTextareaRef,
+      ensureComposerPastePartTypeId,
+      setComposerDraft,
+      composerDraftStorageKeyRef,
+      writeWorkspaceDraft,
+      setComposerHistoryOpen,
+      setComposerHistoryIndex,
+      composerPromptParts,
+      setComposerMentionAttachments,
+      setComposerPromptParts,
+      showNotice,
+      composerDraft,
+      prepareComposerSubmission,
+      composerMentionAttachments,
+      composerTargetSession,
+      selectedSession,
+    })
+  useEffect(
+    () => () => {
+      voiceJob.current?.controller.abort()
+      voiceJob.current = null
+      setVoiceStatus('')
+    },
+    [composerTargetSession?.provider, composerTargetSession?.sessionId],
+  )
   const toggleVoiceGroup = useToggleVoiceGroup({
-    voiceJob, setVoiceStatus, setComposerActive, insertComposerTextAtCursor,
-    pasteFilePathToComposer, insertCompactPastedText, attachComposerImage, showNotice,
-    composerTextareaRef, setComposerDraft, setComposerMentionAttachments, setComposerPromptParts,
-    setComposerMention, setComposerMentionResults, setComposerMentionDismissedStart,
-    setComposerSlashIndex, setComposerSlashDismissed, setComposerHistoryOpen,
-    setComposerHistoryIndex, setComposerStashOpen, setComposerStashIndex,
-    composerDraftStorageKeyRef, writeWorkspaceDraft, setComposerStash, makeComposerSnapshot,
-    composerStashCell, applyComposerSnapshot, composerStashIndex,
+    voiceJob,
+    setVoiceStatus,
+    setComposerActive,
+    insertComposerTextAtCursor,
+    pasteFilePathToComposer,
+    insertCompactPastedText,
+    attachComposerImage,
+    showNotice,
+    composerTextareaRef,
+    setComposerDraft,
+    setComposerMentionAttachments,
+    setComposerPromptParts,
+    setComposerMention,
+    setComposerMentionResults,
+    setComposerMentionDismissedStart,
+    setComposerSlashIndex,
+    setComposerSlashDismissed,
+    setComposerHistoryOpen,
+    setComposerHistoryIndex,
+    setComposerStashOpen,
+    setComposerStashIndex,
+    composerDraftStorageKeyRef,
+    writeWorkspaceDraft,
+    setComposerStash,
+    makeComposerSnapshot,
+    composerStashCell,
+    applyComposerSnapshot,
+    composerStashIndex,
   })
-  const {
-    pasteTextToComposer,
-  } = toggleVoiceGroup
+  const { pasteTextToComposer } = toggleVoiceGroup
 
   useSelectionHandler((selection) => {
     const text = selection.getSelectedText()
@@ -333,7 +504,9 @@ export function usePresentation({ props, shell, selection, interaction, lifecycl
       // The native call can refuse (InvalidPhase while a frame is in flight); that
       // is a failed copy, not a reason to throw out of the mouse handler.
       let copied = false
-      try { copied = renderer.copyToClipboardOSC52(text) } catch {}
+      try {
+        copied = renderer.copyToClipboardOSC52(text)
+      } catch {}
       if (copied || !windowsClipboard) return
     }
     if (destination === 'host' || windowsClipboard) {
@@ -344,20 +517,40 @@ export function usePresentation({ props, shell, selection, interaction, lifecycl
   })
 
   usePaste((event) => {
-    const spacesMenuOpen = spacesMenuOpenCell.get(), windowSwitcherOpen = windowSwitcherOpenCell.get(), windowBroadcastOpen = windowBroadcastOpenCell.get()
-    const questionFreeformEditing = questionFreeformEditingCell.get(), questionFocusIndex = questionFocusIndexCell.get()
-    if (windowControlMode && pendingPermissions.length === 0) { event.preventDefault(); event.stopPropagation(); return }
+    const spacesMenuOpen = spacesMenuOpenCell.get(),
+      windowSwitcherOpen = windowSwitcherOpenCell.get(),
+      windowBroadcastOpen = windowBroadcastOpenCell.get()
+    const questionFreeformEditing = questionFreeformEditingCell.get(),
+      questionFocusIndex = questionFocusIndexCell.get()
+    if (windowControlMode && pendingPermissions.length === 0) {
+      event.preventDefault()
+      event.stopPropagation()
+      return
+    }
     if (spacesMenuOpen || windowPickerOpen || windowSwitcherOpen || windowBroadcastOpen) return // the focused window input owns bracketed paste
     // A shell with the keyboard takes the paste too, bracketed if it asked.
     const pasteKey = { name: 'paste', ctrl: false, shift: false, sequence: Buffer.from(event.bytes).toString('utf8') }
-    if (pendingPermissions.length === 0 && focusedWindowSurface && focusedWindowSurfaceKind && isPluginSurfaceId(focusedWindowSurfaceKind) && windowSurfaceCaptureRef.current.get(focusedWindowSurface) === 'terminal') {
+    if (
+      pendingPermissions.length === 0 &&
+      focusedWindowSurface &&
+      focusedWindowSurfaceKind &&
+      isPluginSurfaceId(focusedWindowSurfaceKind) &&
+      windowSurfaceCaptureRef.current.get(focusedWindowSurface) === 'terminal'
+    ) {
       event.preventDefault()
       event.stopPropagation()
       windowSurfaceKeysRef.current.get(focusedWindowSurface)?.(pasteKey)
       return
     }
     const pastePanelKind = activeSurface(surfacePanel)?.kind
-    if (pendingPermissions.length === 0 && surfacePluginKeyCaptureRef.current === 'terminal' && surfacePanelOpen && surfacePanelFocused && pastePanelKind && isPluginSurfaceId(pastePanelKind)) {
+    if (
+      pendingPermissions.length === 0 &&
+      surfacePluginKeyCaptureRef.current === 'terminal' &&
+      surfacePanelOpen &&
+      surfacePanelFocused &&
+      pastePanelKind &&
+      isPluginSurfaceId(pastePanelKind)
+    ) {
       event.preventDefault()
       event.stopPropagation()
       surfacePluginKeyRef.current?.(pasteKey)
@@ -405,39 +598,121 @@ export function usePresentation({ props, shell, selection, interaction, lifecycl
     void pasteTextToComposer(text)
   })
   const copySelectedMessageGroup = useCopySelectedMessageGroup({
-    terminalSelectionRef, renderer, showNotice, readCursorIndex, visibleTranscriptCards,
-    composerTextareaRef, composerDraft, applyComposerSnapshot, composerMentionAttachments,
-    composerPromptParts, setComposerActive, selectedSessionTarget, bookmarkKeysCell,
-    setBookmarkKeys, readerTitle, jumpToTranscriptIndex,
-    canUseChannelBridge, setRouteComposerToBridge, canUseIdeBridge,
-    setRouteComposerToIde, insertComposerTextAtCursor, selectedSessionKeyRef, transcriptIndexByKey,
-    pendingBookmarkCursorRef, setFocusedPane, selectTabSession, revealInOtherWorkspace, selectedSession, sessionDetail,
-    splitArrangement, splitOrientation, splitReaderLast, splitReaderShare, splitSecondaryShare,
-    splitBottomShare, splitWeights, reconciledSplitTree, splitPaneCount, splitPinnedKeys,
-    windowSurfaces, windowOrder, popoverTabs, activePopoverTab, windowStacks, floatingWindow,
-    windowSurfaceMeta, selectedSessionKey, windowZoom, fullscreenMode, windowPresentation,
-    coordinatorWorkspaceRunId, coordinatorWorkspace, openTabSessions, splitFocusIndex,
-    surfacePanel, surfacePanelOpen, windowResizeGroupRef, windowResizeCheckpointRef,
-    setCoordinatorWorkspace, setCoordinatorWorkspaceRunId, liveWindowStacks, floatingKey,
-    workspaceContext, setWindowSurfacePeek, setOpenTabSessions, setWorkspaceHasSession,
-    setWorkspaceReaderSession, setSelectedSessionKey, setSplitPinnedKeys, setSplitPaneCount,
-    setWindowSplitTree, setSplitArrangement, setSplitOrientation, setSplitReaderLast,
-    setSplitReaderShare, setSplitSecondaryShare, setSplitBottomShare, setSplitWeights,
-    setWindowSurfaces, setWindowOrder, setPopoverTabs, setActivePopoverTab, setWindowStacks,
-    setFloatingWindow, setWindowSurfaceMeta, setWindowZoom, setFullscreenMode, setSplitFocusIndex,
-    setSurfacePanel, setSurfacePanelOpen, setSurfacePanelFocused, setError, setWindowPresentation,
+    terminalSelectionRef,
+    renderer,
+    showNotice,
+    readCursorIndex,
+    visibleTranscriptCards,
+    composerTextareaRef,
+    composerDraft,
+    applyComposerSnapshot,
+    composerMentionAttachments,
+    composerPromptParts,
+    setComposerActive,
+    selectedSessionTarget,
+    bookmarkKeysCell,
+    setBookmarkKeys,
+    readerTitle,
+    jumpToTranscriptIndex,
+    canUseChannelBridge,
+    setRouteComposerToBridge,
+    canUseIdeBridge,
+    setRouteComposerToIde,
+    insertComposerTextAtCursor,
+    selectedSessionKeyRef,
+    transcriptIndexByKey,
+    pendingBookmarkCursorRef,
+    setFocusedPane,
+    selectTabSession,
+    revealInOtherWorkspace,
+    selectedSession,
+    sessionDetail,
+    splitArrangement,
+    splitOrientation,
+    splitReaderLast,
+    splitReaderShare,
+    splitSecondaryShare,
+    splitBottomShare,
+    splitWeights,
+    reconciledSplitTree,
+    splitPaneCount,
+    splitPinnedKeys,
+    windowSurfaces,
+    windowOrder,
+    popoverTabs,
+    activePopoverTab,
+    windowStacks,
+    floatingWindow,
+    windowSurfaceMeta,
+    selectedSessionKey,
+    windowZoom,
+    fullscreenMode,
+    windowPresentation,
+    coordinatorWorkspaceRunId,
+    coordinatorWorkspace,
+    openTabSessions,
+    splitFocusIndex,
+    surfacePanel,
+    surfacePanelOpen,
+    windowResizeGroupRef,
+    windowResizeCheckpointRef,
+    setCoordinatorWorkspace,
+    setCoordinatorWorkspaceRunId,
+    liveWindowStacks,
+    floatingKey,
+    workspaceContext,
+    setWindowSurfacePeek,
+    setOpenTabSessions,
+    setWorkspaceHasSession,
+    setWorkspaceReaderSession,
+    setSelectedSessionKey,
+    setSplitPinnedKeys,
+    setSplitPaneCount,
+    setWindowSplitTree,
+    setSplitArrangement,
+    setSplitOrientation,
+    setSplitReaderLast,
+    setSplitReaderShare,
+    setSplitSecondaryShare,
+    setSplitBottomShare,
+    setSplitWeights,
+    setWindowSurfaces,
+    setWindowOrder,
+    setPopoverTabs,
+    setActivePopoverTab,
+    setWindowStacks,
+    setFloatingWindow,
+    setWindowSurfaceMeta,
+    setWindowZoom,
+    setFullscreenMode,
+    setSplitFocusIndex,
+    setSurfacePanel,
+    setSurfacePanelOpen,
+    setSurfacePanelFocused,
+    setError,
+    setWindowPresentation,
   })
-  const {
-    openSessionAtMessage,
-    checkpointWindowLayout,
-  } = copySelectedMessageGroup
+  const { openSessionAtMessage, checkpointWindowLayout } = copySelectedMessageGroup
   later.checkpointWindowLayout = checkpointWindowLayout
 
   return {
-    ...toggleVoiceGroup, ...copySelectedMessageGroup,
-    noteTranscriptLinkPress, openCardAsyncQuestions, openTranscriptLinkAt, openSelectedAsyncQuestionsOrFold,
-    toggleSurfacePanelPlacement, showToggleOutcome, presentationReturnFocus, restoreWindowPresentation,
-    presentWindow, toggleFullscreenMode, rememberComposerCursor, openComposerWindow, toggleComposerWindow,
-    toggleComposerHidden, insertComposerTextAtCursor, voiceStatusCell,
+    ...toggleVoiceGroup,
+    ...copySelectedMessageGroup,
+    noteTranscriptLinkPress,
+    openCardAsyncQuestions,
+    openTranscriptLinkAt,
+    openSelectedAsyncQuestionsOrFold,
+    toggleSurfacePanelPlacement,
+    showToggleOutcome,
+    presentationReturnFocus,
+    restoreWindowPresentation,
+    presentWindow,
+    toggleFullscreenMode,
+    rememberComposerCursor,
+    openComposerWindow,
+    toggleComposerWindow,
+    toggleComposerHidden,
+    insertComposerTextAtCursor,
+    voiceStatusCell,
   } as const
 }

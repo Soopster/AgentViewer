@@ -16,7 +16,7 @@ mkdirSync(path.join(CWD, '.brumby-data'), { recursive: true })
 writeFileSync(path.join(CWD, '.brumby-data', 'tui.json'), JSON.stringify({ ide: 'cursor' }))
 
 const bunTestSpecifier = 'bun:test'
-const { mock } = await import(bunTestSpecifier) as {
+const { mock } = (await import(bunTestSpecifier)) as {
   mock: { module(specifier: string, factory: () => unknown): void }
 }
 
@@ -99,7 +99,9 @@ let failLaunch = false
 mock.module('../../lib/ide/service', () => ({
   nativeIde: {
     read: async () => ({ detected: [{ id: 'cursor', label: 'Cursor' }], preference: 'cursor', editor: null }),
-    setPreference: async () => { throw new Error('unused') },
+    setPreference: async () => {
+      throw new Error('unused')
+    },
     open: async (input: { path: string; line: number | null; ide?: string }) => {
       ideOpened.push({ path: input.path, line: input.line, ide: input.ide })
       if (failLaunch) throw new Error('Cursor did not start')
@@ -113,7 +115,9 @@ let openedUrl: string | null = null
 const browser = await import('./terminalBrowser')
 mock.module('./terminalBrowser', () => ({
   ...browser,
-  openExternalUrl: async (url: string) => { openedUrl = url },
+  openExternalUrl: async (url: string) => {
+    openedUrl = url
+  },
 }))
 
 const { default: OpenTuiApp } = await import('./App')
@@ -145,13 +149,17 @@ const locate = (needle: string): { x: number; y: number } => {
 }
 
 const click = async (x: number, y: number) => {
-  await act(async () => { await setup.mockMouse.click(x, y) })
+  await act(async () => {
+    await setup.mockMouse.click(x, y)
+  })
   await settle(120)
 }
 
 try {
   await settle(2500)
-  act(() => { setup.mockInput.pressEnter() })
+  act(() => {
+    setup.mockInput.pressEnter()
+  })
   await settle(700)
   const pathHit = locate('lib/permissions.ts:39')
 
@@ -159,7 +167,8 @@ try {
   await click(pathHit.x + 2, pathHit.y)
   await settle(300)
   if (ideOpened.length !== 1) fail(`the chosen editor was asked ${ideOpened.length} times`)
-  if (ideOpened[0]!.path !== `${CWD}/lib/permissions.ts` || ideOpened[0]!.line !== 39 || ideOpened[0]!.ide !== 'cursor') fail(`opened ${JSON.stringify(ideOpened[0])}`)
+  if (ideOpened[0]!.path !== `${CWD}/lib/permissions.ts` || ideOpened[0]!.line !== 39 || ideOpened[0]!.ide !== 'cursor')
+    fail(`opened ${JSON.stringify(ideOpened[0])}`)
   if (editorOpenedWith !== null) fail('the built-in editor opened as well')
   if (!setup.captureCharFrame().includes('Opened lib/permissions.ts:39 in Cursor')) fail('no notice said where the file opened')
 
@@ -173,5 +182,7 @@ try {
 
   console.log('Open in IDE smoke passed (chosen editor at the line, no built-in editor, notice, fallback on failure)')
 } finally {
-  act(() => { setup.renderer.destroy() })
+  act(() => {
+    setup.renderer.destroy()
+  })
 }

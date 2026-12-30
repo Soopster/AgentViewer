@@ -39,15 +39,11 @@ const { slotContributionIds } = await import('./slots')
 const { default: OpenTuiApp, readRootRenderCount } = await import('./App')
 
 if (!slotContributionIds('sidebar_content').includes('coordinator-rail')) {
-  console.error(`the coordinator rail did not register into the sidebar_content slot: ${
-    slotContributionIds('sidebar_content').join(', ') || '(none)'}`)
+  console.error(`the coordinator rail did not register into the sidebar_content slot: ${slotContributionIds('sidebar_content').join(', ') || '(none)'}`)
   process.exit(1)
 }
 
-const setup = await testRender(
-  <OpenTuiApp />,
-  { width: 120, height: 40, kittyKeyboard: true },
-)
+const setup = await testRender(<OpenTuiApp />, { width: 120, height: 40, kittyKeyboard: true })
 const { captureCharFrame } = setup
 
 const settle = async (ms: number) => {
@@ -61,7 +57,9 @@ const settle = async (ms: number) => {
 }
 
 await settle(2500)
-act(() => { setup.mockInput.pressKey('a') })
+act(() => {
+  setup.mockInput.pressKey('a')
+})
 await settle(400)
 
 let frame = captureCharFrame()
@@ -85,7 +83,9 @@ await act(async () => {
   store.setCoordinatorSelectedKey(agentKeys[1]!)
   await setup.flush()
 })
-await act(async () => { await setup.flush() })
+await act(async () => {
+  await setup.flush()
+})
 const rootRendersFromSelection = readRootRenderCount() - before
 
 frame = captureCharFrame()
@@ -95,9 +95,9 @@ if (!frame.includes('▎')) {
 }
 if (rootRendersFromSelection !== 0) {
   console.error(
-    `a coordinator store update re-rendered the root ${rootRendersFromSelection} time(s); `
-    + 'the rail must re-render alone (did its state move back into App.tsx, or did the root '
-    + 'start subscribing to more than the header counts?)',
+    `a coordinator store update re-rendered the root ${rootRendersFromSelection} time(s); ` +
+      'the rail must re-render alone (did its state move back into App.tsx, or did the root ' +
+      'start subscribing to more than the header counts?)',
   )
   process.exit(1)
 }

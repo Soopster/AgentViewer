@@ -12,12 +12,27 @@ const fixtures: Array<[unknown, string | null, string | null, boolean]> = [
   [{ type: 'codex_reasoning_delta', delta: 'thinking' }, null, 'thinking', false],
   [{ type: 'codex_item_completed', item: { type: 'agentMessage', text: 'done' } }, 'done', null, true],
   [{ type: 'stream_event', event: { type: 'content_block_delta', delta: { type: 'text_delta', text: 'hello' } } }, 'hello', null, false],
-  [{ type: 'stream_event', parent_tool_use_id: 'child', event: { type: 'content_block_delta', delta: { type: 'text_delta', text: 'private' } } }, null, null, false],
+  [
+    { type: 'stream_event', parent_tool_use_id: 'child', event: { type: 'content_block_delta', delta: { type: 'text_delta', text: 'private' } } },
+    null,
+    null,
+    false,
+  ],
   [{ type: 'stream_event', event: { type: 'content_block_delta', delta: { type: 'thinking_delta', thinking: 'thinking' } } }, null, 'thinking', false],
   [{ type: 'assistant', message: { content: [{ type: 'text', text: 'done' }] } }, 'done', null, true],
-  [{ type: 'opencode_event', messageRole: 'assistant', event: { type: 'message.part.delta', properties: { field: 'text', delta: 'hello' } } }, 'hello', null, false],
+  [
+    { type: 'opencode_event', messageRole: 'assistant', event: { type: 'message.part.delta', properties: { field: 'text', delta: 'hello' } } },
+    'hello',
+    null,
+    false,
+  ],
   [{ type: 'opencode_event', messageRole: 'user', event: { type: 'message.part.delta', properties: { field: 'text', delta: 'private' } } }, null, null, false],
-  [{ type: 'opencode_event', messageRole: 'assistant', event: { type: 'message.part.updated', properties: { part: { type: 'text', text: 'done' } } } }, 'done', null, true],
+  [
+    { type: 'opencode_event', messageRole: 'assistant', event: { type: 'message.part.updated', properties: { part: { type: 'text', text: 'done' } } } },
+    'done',
+    null,
+    true,
+  ],
   [{ type: 'copilot_event', event: { type: 'assistant.message_delta', data: { deltaContent: 'hello' } } }, 'hello', null, false],
   [{ type: 'copilot_event', event: { type: 'assistant.message', data: { content: 'done' } } }, 'done', null, true],
   [{ type: 'copilot_event', event: { type: 'assistant.reasoning_delta', data: { deltaContent: 'thinking' } } }, null, 'thinking', false],
@@ -37,7 +52,13 @@ for (const decoder of [web, terminal]) {
   for (let split = 0; split <= wire.length; split++) {
     const first = decoder.extractSseFrames(wire.slice(0, split))
     const second = decoder.extractSseFrames(first.remaining + wire.slice(split))
-    assert.deepEqual([...first.frames, ...second.frames], [{ event: 'update', data: 'one\ntwo' }, { event: 'message', data: 'final' }])
+    assert.deepEqual(
+      [...first.frames, ...second.frames],
+      [
+        { event: 'update', data: 'one\ntwo' },
+        { event: 'message', data: 'final' },
+      ],
+    )
     assert.equal(second.remaining, '')
     const reader = createSseFrameReader()
     assert.deepEqual([...reader.push(wire.slice(0, split)), ...reader.push(wire.slice(split)), ...reader.end()], [...first.frames, ...second.frames])
@@ -66,10 +87,22 @@ assert.equal(planComposerRetry(new DOMException('timeout', 'AbortError'), { prod
 assert.equal(planComposerRetry(new Error('invalid agent'), { producedOutput: false, attempts: 0 }), null)
 assert.equal(planComposerRetry(new TransientAwareSendError('rate limit', 429, 'limit-reached'), { producedOutput: false, attempts: 0 }), null)
 for (const provider of ['claude', 'codex', 'opencode', 'copilot', 'pi', 'lmstudio'] as const) {
-  const request = prepareComposerTurnRequest({ sessionId: 'target', provider, isPending: true, cwd: '/workspace' }, { message: 'hello', attachments: [] }, {
-    turnRequestId: 'stable-across-retry', model: '', agent: 'agent', mode: 'mode', contextTier: 'tier',
-    permissionMode: 'default', approvalPolicy: 'on-request', enableWorkflow: true, fastMode: true, taskBudgetTokens: 0,
-  })
+  const request = prepareComposerTurnRequest(
+    { sessionId: 'target', provider, isPending: true, cwd: '/workspace' },
+    { message: 'hello', attachments: [] },
+    {
+      turnRequestId: 'stable-across-retry',
+      model: '',
+      agent: 'agent',
+      mode: 'mode',
+      contextTier: 'tier',
+      permissionMode: 'default',
+      approvalPolicy: 'on-request',
+      enableWorkflow: true,
+      fastMode: true,
+      taskBudgetTokens: 0,
+    },
+  )
   assert.equal(request.agent, provider === 'opencode' ? 'agent' : undefined)
   assert.equal(request.mode, provider === 'copilot' ? 'mode' : undefined)
   assert.equal(request.contextTier, provider === 'copilot' ? 'tier' : undefined)
@@ -84,6 +117,9 @@ for (const provider of ['claude', 'codex', 'opencode', 'copilot', 'pi', 'lmstudi
   assert.equal(request.isPendingSession, true)
 }
 for (const permissionMode of ['plan', 'bypassPermissions']) {
-  assert.equal(prepareComposerTurnRequest({ sessionId: 'target', provider: 'claude' }, { message: 'hello' }, { turnRequestId: 'turn', permissionMode }).manualPermissions, undefined)
+  assert.equal(
+    prepareComposerTurnRequest({ sessionId: 'target', provider: 'claude' }, { message: 'hello' }, { turnRequestId: 'turn', permissionMode }).manualPermissions,
+    undefined,
+  )
 }
 console.log('Composer stream decoding, surface policies, fragmented SSE, submission policy and retry safety passed')

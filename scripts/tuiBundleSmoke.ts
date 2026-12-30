@@ -4,7 +4,17 @@ import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { EDITED_STATUS, isCurrentBundle, noteBundleUse, oldBunWarning, packageRoot, pruneBundles, tuiCommand, tuiEngineEnv, tuiEntrypoint } from '../bin/tui-bundle.mjs'
+import {
+  EDITED_STATUS,
+  isCurrentBundle,
+  noteBundleUse,
+  oldBunWarning,
+  packageRoot,
+  pruneBundles,
+  tuiCommand,
+  tuiEngineEnv,
+  tuiEntrypoint,
+} from '../bin/tui-bundle.mjs'
 import { dropTuiAllocatorEnv, TUI_ENGINE_ENV, withTuiAllocatorEnv } from '../lib/tuiAllocatorEnv.mjs'
 import { buildTuiBundle, tuiWorkerPaths } from './buildTuiBundle'
 
@@ -19,21 +29,41 @@ try {
   const entry = path.join(bundle, `brumby-tui${process.platform === 'win32' ? '.exe' : ''}`)
   assert(existsSync(entry), 'the program was not built, or did not pass its own test')
   assert.equal(entrypointFor({}), entry, 'a current bundle is not the one launched')
-  if (process.platform === 'darwin') assert.match(spawnSync('/usr/bin/xattr', [entry], { encoding: 'utf8' }).stdout, /com\.apple\.ResourceFork/, 'the program has no icon')
+  if (process.platform === 'darwin')
+    assert.match(spawnSync('/usr/bin/xattr', [entry], { encoding: 'utf8' }).stdout, /com\.apple\.ResourceFork/, 'the program has no icon')
   assert.match(entrypointFor({ BRUMBY_TUI_BUNDLE: '0' }), /main\.tsx$/)
-  const engineFile = path.join(bundle, 'engine.json'), builtHere = readFileSync(engineFile, 'utf8')
+  const engineFile = path.join(bundle, 'engine.json'),
+    builtHere = readFileSync(engineFile, 'utf8')
   writeFileSync(engineFile, JSON.stringify({ ...JSON.parse(builtHere), root: '/another/checkout/' }))
-  assert.match(tuiEntrypoint({ command: path.join(scratch, 'no-bun'), args: [] }, {} as NodeJS.ProcessEnv, root), /main\.tsx$/, 'a bundle copied from another checkout runs that one\'s app')
+  assert.match(
+    tuiEntrypoint({ command: path.join(scratch, 'no-bun'), args: [] }, {} as NodeJS.ProcessEnv, root),
+    /main\.tsx$/,
+    "a bundle copied from another checkout runs that one's app",
+  )
   rmSync(path.join(root, 'failed'))
   writeFileSync(engineFile, builtHere)
   assert.match(entrypointFor({ BRUMBY_TUI_REACT_DEV: '1' }), /main\.tsx$/)
   assert.deepEqual(tuiCommand(entry, bun, ['--x']), { command: entry, args: ['--x'] })
-  assert.deepEqual(tuiCommand('/b/1/tui/opentui/main.js', { command: 'bun', args: ['-y'] }, ['--x']), { command: 'bun', args: ['-y', 'run', '/b/1/tui/opentui/main.js', '--x'] })
+  assert.deepEqual(tuiCommand('/b/1/tui/opentui/main.js', { command: 'bun', args: ['-y'] }, ['--x']), {
+    command: 'bun',
+    args: ['-y', 'run', '/b/1/tui/opentui/main.js', '--x'],
+  })
 
   // Everything read has to be watched, or an edit leaves the old app running.
   const inputs = JSON.parse(readFileSync(path.join(bundle, 'inputs.json'), 'utf8')) as [string, number, number][]
-  for (const file of ['tui/opentui/App.tsx', 'tui/format.ts', 'lib/sessionReads.ts', 'plugins/git/manifest.ts', 'plugins/git/tui/GitPopover.tsx', 'lib/adapters/claude.ts', process.execPath]) {
-    assert(inputs.some(([input]) => input === path.resolve(file)), `an edit to ${file} would not be noticed`)
+  for (const file of [
+    'tui/opentui/App.tsx',
+    'tui/format.ts',
+    'lib/sessionReads.ts',
+    'plugins/git/manifest.ts',
+    'plugins/git/tui/GitPopover.tsx',
+    'lib/adapters/claude.ts',
+    process.execPath,
+  ]) {
+    assert(
+      inputs.some(([input]) => input === path.resolve(file)),
+      `an edit to ${file} would not be noticed`,
+    )
   }
   const edited = path.join(scratch, 'edited.ts')
   writeFileSync(edited, 'one')
@@ -63,7 +93,13 @@ try {
 
   // Every worker has to load from the program, and what it starts must be Bun: a compiled program
   // that starts itself instead goes on doing so without end.
-  const test = (workers: string[]) => spawnSync(entry, [], { cwd: scratch, encoding: 'utf8', timeout: 60_000, env: { ...withTuiAllocatorEnv(process.env, engine), BRUMBY_TUI_SELF_TEST: workers.join() } })
+  const test = (workers: string[]) =>
+    spawnSync(entry, [], {
+      cwd: scratch,
+      encoding: 'utf8',
+      timeout: 60_000,
+      env: { ...withTuiAllocatorEnv(process.env, engine), BRUMBY_TUI_SELF_TEST: workers.join() },
+    })
   const run = test(tuiWorkerPaths())
   assert.equal(run.status, 0, run.stderr)
   assert.equal(run.stdout.trim(), process.execPath)
@@ -73,9 +109,20 @@ try {
   // Workers run in one other process of the program (tui/opentui/workerProcess.ts), which ends with the app.
   const answer = await new Promise<{ id: number; data?: { value?: unknown } }>((resolve, reject) => {
     const { NODE_CHANNEL_FD: _, ...clean } = process.env
-    const child = (globalThis as unknown as { Bun: { spawn(command: string[], options: object): { send(value: unknown): void; exited: Promise<number>; disconnect(): void } } }).Bun.spawn([entry], {
-      env: { ...withTuiAllocatorEnv(clean, engine), BRUMBY_TUI_WORKER_PROCESS: '1' }, stdin: 'ignore', stdout: 'ignore', stderr: 'inherit', serialization: 'advanced',
-      ipc: (message: { id: number }) => { child.disconnect(); void child.exited.then(() => resolve(message)) },
+    const child = (
+      globalThis as unknown as {
+        Bun: { spawn(command: string[], options: object): { send(value: unknown): void; exited: Promise<number>; disconnect(): void } }
+      }
+    ).Bun.spawn([entry], {
+      env: { ...withTuiAllocatorEnv(clean, engine), BRUMBY_TUI_WORKER_PROCESS: '1' },
+      stdin: 'ignore',
+      stdout: 'ignore',
+      stderr: 'inherit',
+      serialization: 'advanced',
+      ipc: (message: { id: number }) => {
+        child.disconnect()
+        void child.exited.then(() => resolve(message))
+      },
     })
     setTimeout(() => reject(new Error('the worker process never answered')), 30_000).unref()
     child.send({ id: 7, start: 'tui/opentui/pluginServiceWorker' })
@@ -86,8 +133,12 @@ try {
 
   // Without a current bundle the launch waits for one. A build that fails is not waited for again at
   // the next launch; one that was edited under is tried twice, and is no failure.
-  const calls = path.join(scratch, 'calls'), stub = path.join(scratch, 'stub-bun')
-  const builds = () => readFileSync(calls, 'utf8').split('\n').filter(line => line.includes('buildTuiBundle.ts')).length
+  const calls = path.join(scratch, 'calls'),
+    stub = path.join(scratch, 'stub-bun')
+  const builds = () =>
+    readFileSync(calls, 'utf8')
+      .split('\n')
+      .filter((line) => line.includes('buildTuiBundle.ts')).length
   const launchWith = (status: number, folder: string) => {
     writeFileSync(stub, `#!/bin/sh\necho "$@" >> '${calls}'\n[ "$1" = --version ] && echo 1.5.0 && exit 0\nexit ${status}\n`, { mode: 0o755 })
     return tuiEntrypoint({ command: stub, args: [] }, process.env, path.join(scratch, folder))
@@ -112,7 +163,9 @@ try {
 
   // Replaced bundles go, except one a window is still running from.
   mkdirSync(path.join(root, '970.99999999.tmp'))
-  for (const name of ['900', '950']) { mkdirSync(path.join(root, name, 'tui', 'opentui'), { recursive: true }) }
+  for (const name of ['900', '950']) {
+    mkdirSync(path.join(root, name, 'tui', 'opentui'), { recursive: true })
+  }
   noteBundleUse(path.join(root, '900', 'brumby-tui'), process.pid)
   pruneBundles(root)
   assert.deepEqual(readdirSync(root).sort(), ['1001', '900'], 'pruning kept an unused bundle or removed one in use')

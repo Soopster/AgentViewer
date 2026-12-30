@@ -12,23 +12,62 @@ import { type PaneFocus, type NoticeTone } from '../types'
 import { foldedFiles, unfoldedRows } from '../diffFileFolds'
 import { clamp } from '../util'
 import { cardDiffText } from '../transcriptRows'
-import { type TranscriptDiffNote, transcriptDiffCardNamespace, transcriptDiffSelectionKey, transcriptDiffSelectionLineLabel, transcriptDiffSelectionSpanFromRowRange, nextTranscriptDiffRowIndex } from '../transcriptDiffSelection'
+import {
+  type TranscriptDiffNote,
+  transcriptDiffCardNamespace,
+  transcriptDiffSelectionKey,
+  transcriptDiffSelectionLineLabel,
+  transcriptDiffSelectionSpanFromRowRange,
+  nextTranscriptDiffRowIndex,
+} from '../transcriptDiffSelection'
 
 /** Returns true when one of these branches handled the key. */
 export function handleReaderKeys({
-  effectiveFocus, key, handled, moveAgentToolCursor, moveCursor, velocityScrollStep,
-  jumpToTranscriptIndex, isShifted, jumpToTranscriptTail, transcriptViewportRows, isCtrl,
-  moveViewport, openSelectedAsyncQuestionsOrFold, toggleExpansion, agentGroupKeys,
-  jumpToUnreadBoundary, selectedInteractiveTranscriptCard,
-  selectedInteractiveTranscriptCardDisplay, jumpToResumeMarker, toggleBookmarkForCursor,
-  replySelectedMessage, streamDiff, diffLayout, transcriptDiffHiddenHunkHeaderCardKeys,
-  transcriptDiffRowCursorByCardKey, setTranscriptDiffSelectionAnchorByCardKey,
-  setTranscriptDiffRowCursorForCard, committedSessionKey, transcriptDiffSelectionAnchorByCardKey,
-  transcriptDiffNotes, toggleDiff, showNotice, openTranscriptDiffNote,
-  deleteTranscriptDiffNote, sendTranscriptDiffNoteToComposer, selectedAgentToolCard,
-  selectedAgentToolExpanded, resolvedExpandedKeys, sequence, setSearchMode, setSessionSearchMode,
-  copySelectedMessage, searchMatches,
-  jumpToSearchMatch, jumpToMatchingCard,
+  effectiveFocus,
+  key,
+  handled,
+  moveAgentToolCursor,
+  moveCursor,
+  velocityScrollStep,
+  jumpToTranscriptIndex,
+  isShifted,
+  jumpToTranscriptTail,
+  transcriptViewportRows,
+  isCtrl,
+  moveViewport,
+  openSelectedAsyncQuestionsOrFold,
+  toggleExpansion,
+  agentGroupKeys,
+  jumpToUnreadBoundary,
+  selectedInteractiveTranscriptCard,
+  selectedInteractiveTranscriptCardDisplay,
+  jumpToResumeMarker,
+  toggleBookmarkForCursor,
+  replySelectedMessage,
+  streamDiff,
+  diffLayout,
+  transcriptDiffHiddenHunkHeaderCardKeys,
+  transcriptDiffRowCursorByCardKey,
+  setTranscriptDiffSelectionAnchorByCardKey,
+  setTranscriptDiffRowCursorForCard,
+  committedSessionKey,
+  transcriptDiffSelectionAnchorByCardKey,
+  transcriptDiffNotes,
+  toggleDiff,
+  showNotice,
+  openTranscriptDiffNote,
+  deleteTranscriptDiffNote,
+  sendTranscriptDiffNoteToComposer,
+  selectedAgentToolCard,
+  selectedAgentToolExpanded,
+  resolvedExpandedKeys,
+  sequence,
+  setSearchMode,
+  setSessionSearchMode,
+  copySelectedMessage,
+  searchMatches,
+  jumpToSearchMatch,
+  jumpToMatchingCard,
 }: {
   effectiveFocus: PaneFocus
   key: KeyEvent
@@ -77,326 +116,331 @@ export function handleReaderKeys({
   jumpToSearchMatch: (matchOffset: number) => void
   jumpToMatchingCard: (direction: -1 | 1, predicate: (card: TuiTranscriptCard) => boolean) => void
 }): boolean {
-    // Unshifted only — Shift+j/k (and Shift+↑/↓) are reserved for the diff
-    // card's row range-select block below; without the !key.shift guard these
-    // card-cursor moves would swallow the shifted keys first (same precedence
-    // trap as the resume-marker `m`).
-    // SCROLLBACK has no card cursor: the keys that move it elsewhere move the
-    // text here, by rows, and `e`/Enter fold or unfold the whole transcript.
+  // Unshifted only — Shift+j/k (and Shift+↑/↓) are reserved for the diff
+  // card's row range-select block below; without the !key.shift guard these
+  // card-cursor moves would swallow the shifted keys first (same precedence
+  // trap as the resume-marker `m`).
+  // SCROLLBACK has no card cursor: the keys that move it elsewhere move the
+  // text here, by rows, and `e`/Enter fold or unfold the whole transcript.
 
-    if (effectiveFocus === 'messages' && (key.name === 'j' || key.name === 'down') && !key.shift) {
-      handled(() => {
-        if (!moveAgentToolCursor(1)) moveCursor(velocityScrollStep(1))
-      })
-      return true
-    }
+  if (effectiveFocus === 'messages' && (key.name === 'j' || key.name === 'down') && !key.shift) {
+    handled(() => {
+      if (!moveAgentToolCursor(1)) moveCursor(velocityScrollStep(1))
+    })
+    return true
+  }
 
-    if (effectiveFocus === 'messages' && (key.name === 'k' || key.name === 'up') && !key.shift) {
-      handled(() => {
-        if (!moveAgentToolCursor(-1)) moveCursor(-velocityScrollStep(-1))
-      })
-      return true
-    }
+  if (effectiveFocus === 'messages' && (key.name === 'k' || key.name === 'up') && !key.shift) {
+    handled(() => {
+      if (!moveAgentToolCursor(-1)) moveCursor(-velocityScrollStep(-1))
+    })
+    return true
+  }
 
-    if (effectiveFocus === 'messages' && key.name === 'g' && !key.shift) {
-      handled(() => {
-        jumpToTranscriptIndex(0)
-      })
-      return true
-    }
+  if (effectiveFocus === 'messages' && key.name === 'g' && !key.shift) {
+    handled(() => {
+      jumpToTranscriptIndex(0)
+    })
+    return true
+  }
 
-    if (effectiveFocus === 'messages' && isShifted('G')) {
-      handled(() => {
-        jumpToTranscriptTail()
-      })
-      return true
-    }
+  if (effectiveFocus === 'messages' && isShifted('G')) {
+    handled(() => {
+      jumpToTranscriptTail()
+    })
+    return true
+  }
 
-    if (effectiveFocus === 'messages' && key.name === 'pagedown') {
-      handled(() => {
-        moveCursor(Math.max(Math.floor(transcriptViewportRows * 0.8), 1))
-      })
-      return true
-    }
+  if (effectiveFocus === 'messages' && key.name === 'pagedown') {
+    handled(() => {
+      moveCursor(Math.max(Math.floor(transcriptViewportRows * 0.8), 1))
+    })
+    return true
+  }
 
-    if (effectiveFocus === 'messages' && key.name === 'pageup') {
-      handled(() => {
-        moveCursor(-Math.max(Math.floor(transcriptViewportRows * 0.8), 1))
-      })
-      return true
-    }
+  if (effectiveFocus === 'messages' && key.name === 'pageup') {
+    handled(() => {
+      moveCursor(-Math.max(Math.floor(transcriptViewportRows * 0.8), 1))
+    })
+    return true
+  }
 
-    if (effectiveFocus === 'messages' && isCtrl('d')) {
-      handled(() => {
-        moveViewport(1)
-      })
-      return true
-    }
+  if (effectiveFocus === 'messages' && isCtrl('d')) {
+    handled(() => {
+      moveViewport(1)
+    })
+    return true
+  }
 
-    if (effectiveFocus === 'messages' && isCtrl('u')) {
-      handled(() => {
-        moveViewport(-1)
-      })
-      return true
-    }
+  if (effectiveFocus === 'messages' && isCtrl('u')) {
+    handled(() => {
+      moveViewport(-1)
+    })
+    return true
+  }
 
-    if (effectiveFocus === 'messages' && key.name === 'return') {
-      handled(() => {
-        openSelectedAsyncQuestionsOrFold()
-      })
-      return true
-    }
+  if (effectiveFocus === 'messages' && key.name === 'return') {
+    handled(() => {
+      openSelectedAsyncQuestionsOrFold()
+    })
+    return true
+  }
 
-    if (effectiveFocus === 'messages' && key.name === 'e') {
-      handled(() => {
-        toggleExpansion('selected')
-      })
-      return true
-    }
+  if (effectiveFocus === 'messages' && key.name === 'e') {
+    handled(() => {
+      toggleExpansion('selected')
+    })
+    return true
+  }
 
-    if (effectiveFocus === 'sessions' && agentGroupKeys && key.name === 'e') {
-      handled(() => {
-        toggleExpansion('parent')
-      })
-      return true
-    }
+  if (effectiveFocus === 'sessions' && agentGroupKeys && key.name === 'e') {
+    handled(() => {
+      toggleExpansion('parent')
+    })
+    return true
+  }
 
-    if (effectiveFocus === 'messages' && key.name === 'f') {
-      handled(() => {
-        jumpToTranscriptTail()
-      })
-      return true
-    }
+  if (effectiveFocus === 'messages' && key.name === 'f') {
+    handled(() => {
+      jumpToTranscriptTail()
+    })
+    return true
+  }
 
-    if (effectiveFocus === 'messages' && key.name === 'u') {
-      handled(() => {
-        jumpToUnreadBoundary()
-      })
-      return true
-    }
+  if (effectiveFocus === 'messages' && key.name === 'u') {
+    handled(() => {
+      jumpToUnreadBoundary()
+    })
+    return true
+  }
 
-    // Resume-marker jump yields to the diff card's own `m` (toggle hunk
-    // headers) when the cursor is on an interactive diff — this global handler
-    // sits above the diff key block, so without the guard it would swallow `m`
-    // before the diff block (below) ever sees it, leaving the documented
-    // per-card shortcut dead.
-    if (
-      effectiveFocus === 'messages'
-      && key.name === 'm'
-      && !(selectedInteractiveTranscriptCard?.category === 'diff' && selectedInteractiveTranscriptCardDisplay?.diffView)
-    ) {
-      handled(() => {
-        jumpToResumeMarker()
-      })
-      return true
-    }
+  // Resume-marker jump yields to the diff card's own `m` (toggle hunk
+  // headers) when the cursor is on an interactive diff — this global handler
+  // sits above the diff key block, so without the guard it would swallow `m`
+  // before the diff block (below) ever sees it, leaving the documented
+  // per-card shortcut dead.
+  if (
+    effectiveFocus === 'messages' &&
+    key.name === 'm' &&
+    !(selectedInteractiveTranscriptCard?.category === 'diff' && selectedInteractiveTranscriptCardDisplay?.diffView)
+  ) {
+    handled(() => {
+      jumpToResumeMarker()
+    })
+    return true
+  }
 
-    if (effectiveFocus === 'messages' && key.name === 'b' && !key.shift) {
-      handled(() => {
-        void toggleBookmarkForCursor()
-      })
-      return true
-    }
+  if (effectiveFocus === 'messages' && key.name === 'b' && !key.shift) {
+    handled(() => {
+      void toggleBookmarkForCursor()
+    })
+    return true
+  }
 
-    if (effectiveFocus === 'messages' && isShifted('Q')) {
-      handled(() => {
-        replySelectedMessage()
-      })
-      return true
-    }
+  if (effectiveFocus === 'messages' && isShifted('Q')) {
+    handled(() => {
+      replySelectedMessage()
+    })
+    return true
+  }
 
-    if (
-      effectiveFocus === 'messages'
-      && selectedInteractiveTranscriptCard?.category === 'diff'
-      && selectedInteractiveTranscriptCardDisplay?.diffView
-      && key.shift
-      && (key.name === 'j' || key.name === 'down' || key.name === 'k' || key.name === 'up')
-    ) {
-      const selectedDiffView = selectedInteractiveTranscriptCardDisplay.diffView
-      if (!selectedDiffView) return true
-      handled(() => {
-        const cardKey = selectedInteractiveTranscriptCard.key
-        const currentRows = unfoldedRows(diffLayout === 'split' && selectedDiffView.splitRows.length > 0
-          ? selectedDiffView.splitRows
-          : selectedDiffView.rows, streamDiff ? foldedFiles(transcriptDiffCardNamespace(committedSessionKey ?? 'no-session', cardKey)) : undefined)
-        const visibleRows = currentRows.filter((row) => !transcriptDiffHiddenHunkHeaderCardKeys.has(cardKey) || row.tone !== 'hunk')
-        if (visibleRows.length === 0) return
-        const currentCursor = transcriptDiffRowCursorByCardKey[cardKey] ?? 0
-        const currentIndex = clamp(currentCursor, 0, visibleRows.length - 1)
-        const delta = key.name === 'j' || key.name === 'down' ? 1 : -1
-        const nextIndex = clamp(currentIndex + delta, 0, visibleRows.length - 1)
-        setTranscriptDiffSelectionAnchorByCardKey((prev) => (
-          prev[cardKey] != null ? prev : { ...prev, [cardKey]: currentIndex }
-        ))
-        setTranscriptDiffRowCursorForCard(cardKey, nextIndex, true)
-      })
-      return true
-    }
-
-    if (effectiveFocus === 'messages' && selectedInteractiveTranscriptCard?.category === 'diff' && selectedInteractiveTranscriptCardDisplay?.diffView) {
-      const selectedDiffView = selectedInteractiveTranscriptCardDisplay.diffView
-      if (!selectedDiffView) return true
+  if (
+    effectiveFocus === 'messages' &&
+    selectedInteractiveTranscriptCard?.category === 'diff' &&
+    selectedInteractiveTranscriptCardDisplay?.diffView &&
+    key.shift &&
+    (key.name === 'j' || key.name === 'down' || key.name === 'k' || key.name === 'up')
+  ) {
+    const selectedDiffView = selectedInteractiveTranscriptCardDisplay.diffView
+    if (!selectedDiffView) return true
+    handled(() => {
       const cardKey = selectedInteractiveTranscriptCard.key
-      const currentRows = unfoldedRows(diffLayout === 'split' && selectedDiffView.splitRows.length > 0
-        ? selectedDiffView.splitRows
-        : selectedDiffView.rows, streamDiff ? foldedFiles(transcriptDiffCardNamespace(committedSessionKey ?? 'no-session', cardKey)) : undefined)
+      const currentRows = unfoldedRows(
+        diffLayout === 'split' && selectedDiffView.splitRows.length > 0 ? selectedDiffView.splitRows : selectedDiffView.rows,
+        streamDiff ? foldedFiles(transcriptDiffCardNamespace(committedSessionKey ?? 'no-session', cardKey)) : undefined,
+      )
       const visibleRows = currentRows.filter((row) => !transcriptDiffHiddenHunkHeaderCardKeys.has(cardKey) || row.tone !== 'hunk')
+      if (visibleRows.length === 0) return
       const currentCursor = transcriptDiffRowCursorByCardKey[cardKey] ?? 0
-      const currentIndex = visibleRows.length > 0 ? clamp(currentCursor, 0, visibleRows.length - 1) : 0
-      const currentRow = visibleRows[currentIndex] ?? null
-      const noteAnchorNamespace = transcriptDiffCardNamespace(committedSessionKey ?? 'no-session', cardKey)
-      const selectionAnchorIndex = transcriptDiffSelectionAnchorByCardKey[cardKey] ?? null
-      const currentSelectionSpan = selectionAnchorIndex != null
+      const currentIndex = clamp(currentCursor, 0, visibleRows.length - 1)
+      const delta = key.name === 'j' || key.name === 'down' ? 1 : -1
+      const nextIndex = clamp(currentIndex + delta, 0, visibleRows.length - 1)
+      setTranscriptDiffSelectionAnchorByCardKey((prev) => (prev[cardKey] != null ? prev : { ...prev, [cardKey]: currentIndex }))
+      setTranscriptDiffRowCursorForCard(cardKey, nextIndex, true)
+    })
+    return true
+  }
+
+  if (effectiveFocus === 'messages' && selectedInteractiveTranscriptCard?.category === 'diff' && selectedInteractiveTranscriptCardDisplay?.diffView) {
+    const selectedDiffView = selectedInteractiveTranscriptCardDisplay.diffView
+    if (!selectedDiffView) return true
+    const cardKey = selectedInteractiveTranscriptCard.key
+    const currentRows = unfoldedRows(
+      diffLayout === 'split' && selectedDiffView.splitRows.length > 0 ? selectedDiffView.splitRows : selectedDiffView.rows,
+      streamDiff ? foldedFiles(transcriptDiffCardNamespace(committedSessionKey ?? 'no-session', cardKey)) : undefined,
+    )
+    const visibleRows = currentRows.filter((row) => !transcriptDiffHiddenHunkHeaderCardKeys.has(cardKey) || row.tone !== 'hunk')
+    const currentCursor = transcriptDiffRowCursorByCardKey[cardKey] ?? 0
+    const currentIndex = visibleRows.length > 0 ? clamp(currentCursor, 0, visibleRows.length - 1) : 0
+    const currentRow = visibleRows[currentIndex] ?? null
+    const noteAnchorNamespace = transcriptDiffCardNamespace(committedSessionKey ?? 'no-session', cardKey)
+    const selectionAnchorIndex = transcriptDiffSelectionAnchorByCardKey[cardKey] ?? null
+    const currentSelectionSpan =
+      selectionAnchorIndex != null
         ? transcriptDiffSelectionSpanFromRowRange(noteAnchorNamespace, visibleRows, selectionAnchorIndex, currentIndex)
-        : (currentRow
+        : currentRow
           ? transcriptDiffSelectionSpanFromRowRange(noteAnchorNamespace, visibleRows, currentIndex, currentIndex)
-          : null)
-      const noteSelection = currentSelectionSpan?.selection ?? null
-      const legacyNoteKey = noteSelection ? transcriptDiffSelectionKey(committedSessionKey ?? 'no-session', noteSelection) : null
-      const noteSelectionKey = currentSelectionSpan && transcriptDiffNotes.has(currentSelectionSpan.key)
-        ? currentSelectionSpan.key : legacyNoteKey && transcriptDiffNotes.has(legacyNoteKey) ? legacyNoteKey : currentSelectionSpan?.key ?? null
-      const hunkHeadersVisible = !transcriptDiffHiddenHunkHeaderCardKeys.has(cardKey)
+          : null
+    const noteSelection = currentSelectionSpan?.selection ?? null
+    const legacyNoteKey = noteSelection ? transcriptDiffSelectionKey(committedSessionKey ?? 'no-session', noteSelection) : null
+    const noteSelectionKey =
+      currentSelectionSpan && transcriptDiffNotes.has(currentSelectionSpan.key)
+        ? currentSelectionSpan.key
+        : legacyNoteKey && transcriptDiffNotes.has(legacyNoteKey)
+          ? legacyNoteKey
+          : (currentSelectionSpan?.key ?? null)
+    const hunkHeadersVisible = !transcriptDiffHiddenHunkHeaderCardKeys.has(cardKey)
 
-      const toggle = key.sequence
-      if (toggle === 'v' || toggle === 'n' || toggle === 'm') {
-        handled(() => toggleDiff(toggle, cardKey))
-        return true
-      }
-      if (key.sequence === '{') {
-        handled(() => {
-          const next = nextTranscriptDiffRowIndex(currentRows, currentIndex, -1, hunkHeadersVisible)
-          if (next != null) setTranscriptDiffRowCursorForCard(cardKey, next)
-        })
-        return true
-      }
-      if (key.sequence === '}') {
-        handled(() => {
-          const next = nextTranscriptDiffRowIndex(currentRows, currentIndex, 1, hunkHeadersVisible)
-          if (next != null) setTranscriptDiffRowCursorForCard(cardKey, next)
-        })
-        return true
-      }
-      if (key.sequence === 'a' && !key.shift) {
-        handled(() => {
-          if (!noteSelection) {
-            showNotice('info', 'No diff row selected')
-            return
-          }
-          openTranscriptDiffNote(noteSelection, cardKey)
-        })
-        return true
-      }
-      if (key.sequence === 'x') {
-        handled(() => {
-          if (!noteSelectionKey) {
-            showNotice('info', 'No diff row selected')
-            return
-          }
-          if (!transcriptDiffNotes.has(noteSelectionKey)) {
-            showNotice('info', 'No note on the selected diff row')
-            return
-          }
-          deleteTranscriptDiffNote(noteSelectionKey)
-        })
-        return true
-      }
-      if (isShifted('A')) {
-        handled(() => {
-          if (!noteSelectionKey) {
-            showNotice('info', 'No diff row selected')
-            return
-          }
-          const note = transcriptDiffNotes.get(noteSelectionKey)
-          if (!note) {
-            showNotice('info', 'No note on the selected diff row')
-            return
-          }
-          sendTranscriptDiffNoteToComposer(
+    const toggle = key.sequence
+    if (toggle === 'v' || toggle === 'n' || toggle === 'm') {
+      handled(() => toggleDiff(toggle, cardKey))
+      return true
+    }
+    if (key.sequence === '{') {
+      handled(() => {
+        const next = nextTranscriptDiffRowIndex(currentRows, currentIndex, -1, hunkHeadersVisible)
+        if (next != null) setTranscriptDiffRowCursorForCard(cardKey, next)
+      })
+      return true
+    }
+    if (key.sequence === '}') {
+      handled(() => {
+        const next = nextTranscriptDiffRowIndex(currentRows, currentIndex, 1, hunkHeadersVisible)
+        if (next != null) setTranscriptDiffRowCursorForCard(cardKey, next)
+      })
+      return true
+    }
+    if (key.sequence === 'a' && !key.shift) {
+      handled(() => {
+        if (!noteSelection) {
+          showNotice('info', 'No diff row selected')
+          return
+        }
+        openTranscriptDiffNote(noteSelection, cardKey)
+      })
+      return true
+    }
+    if (key.sequence === 'x') {
+      handled(() => {
+        if (!noteSelectionKey) {
+          showNotice('info', 'No diff row selected')
+          return
+        }
+        if (!transcriptDiffNotes.has(noteSelectionKey)) {
+          showNotice('info', 'No note on the selected diff row')
+          return
+        }
+        deleteTranscriptDiffNote(noteSelectionKey)
+      })
+      return true
+    }
+    if (isShifted('A')) {
+      handled(() => {
+        if (!noteSelectionKey) {
+          showNotice('info', 'No diff row selected')
+          return
+        }
+        const note = transcriptDiffNotes.get(noteSelectionKey)
+        if (!note) {
+          showNotice('info', 'No note on the selected diff row')
+          return
+        }
+        sendTranscriptDiffNoteToComposer(
+          selectedInteractiveTranscriptCard,
+          note,
+          currentSelectionSpan?.label ?? transcriptDiffSelectionLineLabel(note.range),
+          cardDiffText(
             selectedInteractiveTranscriptCard,
-            note,
-            currentSelectionSpan?.label ?? transcriptDiffSelectionLineLabel(note.range),
-            cardDiffText(
-              selectedInteractiveTranscriptCard,
-              selectedAgentToolCard ? selectedAgentToolExpanded : resolvedExpandedKeys.has(selectedInteractiveTranscriptCard.key),
-            ),
-          )
-          showNotice('info', 'Diff comment added to composer')
-        })
-        return true
-      }
-    }
-
-    if (effectiveFocus === 'messages' && sequence === '/') {
-      handled(() => {
-        setSearchMode(true)
+            selectedAgentToolCard ? selectedAgentToolExpanded : resolvedExpandedKeys.has(selectedInteractiveTranscriptCard.key),
+          ),
+        )
+        showNotice('info', 'Diff comment added to composer')
       })
       return true
     }
+  }
 
-    if (effectiveFocus === 'sessions' && sequence === '/') {
+  if (effectiveFocus === 'messages' && sequence === '/') {
+    handled(() => {
+      setSearchMode(true)
+    })
+    return true
+  }
+
+  if (effectiveFocus === 'sessions' && sequence === '/') {
+    handled(() => {
+      setSessionSearchMode(true)
+    })
+    return true
+  }
+
+  if (effectiveFocus === 'messages' && sequence === 'y') {
+    handled(() => {
+      void copySelectedMessage()
+    })
+    return true
+  }
+
+  if (effectiveFocus === 'messages' && sequence === 's') {
+    const selectedCard = selectedInteractiveTranscriptCard
+    if (selectedCard?.category === 'diff') {
       handled(() => {
-        setSessionSearchMode(true)
+        toggleDiff('s', selectedCard.key)
       })
       return true
     }
+  }
 
-    if (effectiveFocus === 'messages' && sequence === 'y') {
-      handled(() => {
-        void copySelectedMessage()
-      })
-      return true
-    }
+  if (effectiveFocus === 'messages' && key.name === 'n' && !key.shift && searchMatches.length > 0) {
+    handled(() => {
+      jumpToSearchMatch(1)
+    })
+    return true
+  }
 
-    if (effectiveFocus === 'messages' && sequence === 's') {
-      const selectedCard = selectedInteractiveTranscriptCard
-      if (selectedCard?.category === 'diff') {
-        handled(() => {
-          toggleDiff('s', selectedCard.key)
-        })
-        return true
-      }
-    }
+  if (effectiveFocus === 'messages' && isShifted('N') && searchMatches.length > 0) {
+    handled(() => {
+      jumpToSearchMatch(-1)
+    })
+    return true
+  }
 
-    if (effectiveFocus === 'messages' && key.name === 'n' && !key.shift && searchMatches.length > 0) {
-      handled(() => {
-        jumpToSearchMatch(1)
-      })
-      return true
-    }
+  if (effectiveFocus === 'messages' && sequence === '(') {
+    handled(() => {
+      jumpToMatchingCard(-1, (card) => card.category === 'conversation')
+    })
+    return true
+  }
 
-    if (effectiveFocus === 'messages' && isShifted('N') && searchMatches.length > 0) {
-      handled(() => {
-        jumpToSearchMatch(-1)
-      })
-      return true
-    }
+  if (effectiveFocus === 'messages' && sequence === ')') {
+    handled(() => {
+      jumpToMatchingCard(1, (card) => card.category === 'conversation')
+    })
+    return true
+  }
 
-    if (effectiveFocus === 'messages' && sequence === '(') {
-      handled(() => {
-        jumpToMatchingCard(-1, (card) => card.category === 'conversation')
-      })
-      return true
-    }
+  if (effectiveFocus === 'messages' && sequence === '{') {
+    handled(() => {
+      jumpToMatchingCard(-1, (card) => card.category !== 'conversation')
+    })
+    return true
+  }
 
-    if (effectiveFocus === 'messages' && sequence === ')') {
-      handled(() => {
-        jumpToMatchingCard(1, (card) => card.category === 'conversation')
-      })
-      return true
-    }
-
-    if (effectiveFocus === 'messages' && sequence === '{') {
-      handled(() => {
-        jumpToMatchingCard(-1, (card) => card.category !== 'conversation')
-      })
-      return true
-    }
-
-    if (effectiveFocus === 'messages' && sequence === '}') {
-      handled(() => {
-        jumpToMatchingCard(1, (card) => card.category !== 'conversation')
-      })
-      return true
-    }
+  if (effectiveFocus === 'messages' && sequence === '}') {
+    handled(() => {
+      jumpToMatchingCard(1, (card) => card.category !== 'conversation')
+    })
+    return true
+  }
   return false
 }

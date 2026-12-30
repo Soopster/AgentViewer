@@ -6,23 +6,23 @@ export type Price = { in: number; out: number; cacheRead?: number; cacheWrite?: 
 // Anthropic list prices per million tokens. A 1-hour cache write is twice the
 // input price and a 5-minute one 1.25x (`cacheWrite`). Most specific first.
 const MODEL_PRICING: { match: RegExp; price: Price }[] = [
-  { match: /(fable|mythos)-5[-.]2/i,           price: { in: 8,     out: 40,   cacheRead: 0.2,  cacheWrite: 10 } },
-  { match: /fable|mythos/i,                    price: { in: 10,    out: 50,   cacheRead: 1,    cacheWrite: 12.5 } },
-  { match: /opus-5[-.]5/i,                     price: { in: 4,     out: 20,   cacheRead: 0.2,  cacheWrite: 5 } },
+  { match: /(fable|mythos)-5[-.]2/i, price: { in: 8, out: 40, cacheRead: 0.2, cacheWrite: 10 } },
+  { match: /fable|mythos/i, price: { in: 10, out: 50, cacheRead: 1, cacheWrite: 12.5 } },
+  { match: /opus-5[-.]5/i, price: { in: 4, out: 20, cacheRead: 0.2, cacheWrite: 5 } },
   // Opus 4.5 and later list at a third of Opus 4 / 4.1; the broader pattern below keeps the older price.
-  { match: /opus-4[-.]?[5-9](?!\d)|opus-[5-9]/i, price: { in: 5,   out: 25,   cacheRead: 0.5,  cacheWrite: 6.25 } },
-  { match: /opus-4|claude-opus-4/i,            price: { in: 15,    out: 75,   cacheRead: 1.5,  cacheWrite: 18.75 } },
-  { match: /claude-3-opus|opus-3/i,            price: { in: 15,    out: 75 } },
-  { match: /sonnet-5[-.]5/i,                   price: { in: 2,     out: 10,   cacheRead: 0.1,  cacheWrite: 2.5 } },
-  { match: /sonnet-[5-9]/i,                    price: { in: 2,     out: 10,   cacheRead: 0.2,  cacheWrite: 2.5 } },
-  { match: /sonnet-4|claude-sonnet-4/i,        price: { in: 3,     out: 15,   cacheRead: 0.3,  cacheWrite: 3.75 } },
-  { match: /sonnet-3\.?5|claude-3-5-sonnet/i,  price: { in: 3,     out: 15,   cacheRead: 0.3,  cacheWrite: 3.75 } },
-  { match: /sonnet/i,                          price: { in: 3,     out: 15 } },
+  { match: /opus-4[-.]?[5-9](?!\d)|opus-[5-9]/i, price: { in: 5, out: 25, cacheRead: 0.5, cacheWrite: 6.25 } },
+  { match: /opus-4|claude-opus-4/i, price: { in: 15, out: 75, cacheRead: 1.5, cacheWrite: 18.75 } },
+  { match: /claude-3-opus|opus-3/i, price: { in: 15, out: 75 } },
+  { match: /sonnet-5[-.]5/i, price: { in: 2, out: 10, cacheRead: 0.1, cacheWrite: 2.5 } },
+  { match: /sonnet-[5-9]/i, price: { in: 2, out: 10, cacheRead: 0.2, cacheWrite: 2.5 } },
+  { match: /sonnet-4|claude-sonnet-4/i, price: { in: 3, out: 15, cacheRead: 0.3, cacheWrite: 3.75 } },
+  { match: /sonnet-3\.?5|claude-3-5-sonnet/i, price: { in: 3, out: 15, cacheRead: 0.3, cacheWrite: 3.75 } },
+  { match: /sonnet/i, price: { in: 3, out: 15 } },
   // Haiku 5.5 prompts over 100K tokens are billed at five times the rate.
-  { match: /haiku-5[-.]5/i,                    price: { in: 0.1,   out: 0.5,  cacheRead: 0.01, cacheWrite: 0.125, longPrompt: { over: 100_000, factor: 5 } } },
-  { match: /haiku-4[-.]?[5-9](?!\d)|haiku-[5-9]/i, price: { in: 1, out: 5,   cacheRead: 0.1,  cacheWrite: 1.25 } },
-  { match: /haiku-4|claude-haiku-4/i,          price: { in: 0.8,   out: 4,    cacheRead: 0.08, cacheWrite: 1 } },
-  { match: /haiku/i,                           price: { in: 0.25,  out: 1.25 } },
+  { match: /haiku-5[-.]5/i, price: { in: 0.1, out: 0.5, cacheRead: 0.01, cacheWrite: 0.125, longPrompt: { over: 100_000, factor: 5 } } },
+  { match: /haiku-4[-.]?[5-9](?!\d)|haiku-[5-9]/i, price: { in: 1, out: 5, cacheRead: 0.1, cacheWrite: 1.25 } },
+  { match: /haiku-4|claude-haiku-4/i, price: { in: 0.8, out: 4, cacheRead: 0.08, cacheWrite: 1 } },
+  { match: /haiku/i, price: { in: 0.25, out: 1.25 } },
   // OpenAI's list prices (developers.openai.com/api/docs/pricing). Most specific first.
   { match: /gpt-6\.2-astra/i, price: { in: 8, out: 40, cacheRead: 0.4, cacheWrite: 10, longPrompt: { over: 272_000, factor: 2, outFactor: 1.5 } } },
   { match: /gpt-6-astra/i, price: { in: 10, out: 50, cacheRead: 1, cacheWrite: 12.5, longPrompt: { over: 272_000, factor: 2, outFactor: 1.5 } } },
@@ -46,13 +46,13 @@ const MODEL_PRICING: { match: RegExp; price: Price }[] = [
   { match: /^(?:[\w-]+\/)?gpt-5(?:\.1)?(?:-codex(?:-max)?|-chat-latest)?(?:-\d{4}.*)?$/i, price: { in: 1.25, out: 10, cacheRead: 0.125 } },
   // Models offered at no charge say so in their name.
   { match: /-free$/i, price: { in: 0, out: 0, cacheRead: 0, cacheWrite: 0 } },
-  { match: /gpt-4o-mini|4o-mini/i,             price: { in: 0.15,  out: 0.6 } },
-  { match: /gpt-4o|4o/i,                       price: { in: 2.5,   out: 10 } },
-  { match: /o1-mini|o3-mini/i,                 price: { in: 1.1,   out: 4.4 } },
-  { match: /o1|o3/i,                           price: { in: 15,    out: 60 } },
-  { match: /codex/i,                           price: { in: 2.5,   out: 10 } },
-  { match: /gemini-2.*pro/i,                   price: { in: 1.25,  out: 5 } },
-  { match: /gemini/i,                          price: { in: 0.3,   out: 2.5 } },
+  { match: /gpt-4o-mini|4o-mini/i, price: { in: 0.15, out: 0.6 } },
+  { match: /gpt-4o|4o/i, price: { in: 2.5, out: 10 } },
+  { match: /o1-mini|o3-mini/i, price: { in: 1.1, out: 4.4 } },
+  { match: /o1|o3/i, price: { in: 15, out: 60 } },
+  { match: /codex/i, price: { in: 2.5, out: 10 } },
+  { match: /gemini-2.*pro/i, price: { in: 1.25, out: 5 } },
+  { match: /gemini/i, price: { in: 0.3, out: 2.5 } },
 ]
 
 export type TokenCounts = { input: number; output: number; cacheRead: number; cacheWrite: number; cacheWrite1h?: number }
@@ -64,9 +64,10 @@ export function usageCost(price: Price, tokens: TokenCounts): { input: number; o
   const factor = (long?.factor ?? 1) / 1_000_000
   const oneHour = Math.min(tokens.cacheWrite1h ?? 0, tokens.cacheWrite)
   const input = tokens.input * price.in * factor
-  const output = tokens.output * price.out * (long?.outFactor ?? long?.factor ?? 1) / 1_000_000
+  const output = (tokens.output * price.out * (long?.outFactor ?? long?.factor ?? 1)) / 1_000_000
   const cacheRead = tokens.cacheRead * (price.cacheRead ?? price.in) * factor
-  const cacheWrite = ((tokens.cacheWrite - oneHour) * (price.cacheWrite ?? price.in) + oneHour * (price.cacheWrite === undefined ? price.in : price.in * 2)) * factor
+  const cacheWrite =
+    ((tokens.cacheWrite - oneHour) * (price.cacheWrite ?? price.in) + oneHour * (price.cacheWrite === undefined ? price.in : price.in * 2)) * factor
   return { input, output, cacheRead, cacheWrite, total: input + output + cacheRead + cacheWrite }
 }
 
@@ -88,22 +89,36 @@ export function priceForModel(model: string | undefined | null): Price {
  * Null when no message reports usage (so a provider that does not say is never shown as free).
  * A Claude message written as several blocks repeats one API message's usage, so it counts once per API id.
  */
-export function estimateSessionCostUsd(
-  messages: ReadonlyArray<{ type?: string; message?: unknown }>,
-  fallbackModel?: string | null,
-): number | null {
+export function estimateSessionCostUsd(messages: ReadonlyArray<{ type?: string; message?: unknown }>, fallbackModel?: string | null): number | null {
   let total = 0
   let any = false
   const seen = new Set<string>()
   for (const entry of messages) {
-    const api = entry.message as { id?: unknown; model?: unknown; usage?: { input_tokens?: number; output_tokens?: number; cache_read_input_tokens?: number | null; cache_creation_input_tokens?: number | null; cache_creation_1h_input_tokens?: number } } | undefined
+    const api = entry.message as
+      | {
+          id?: unknown
+          model?: unknown
+          usage?: {
+            input_tokens?: number
+            output_tokens?: number
+            cache_read_input_tokens?: number | null
+            cache_creation_input_tokens?: number | null
+            cache_creation_1h_input_tokens?: number
+          }
+        }
+      | undefined
     const usage = api?.usage
     if (!usage || entry.type !== 'assistant') continue
-    if (typeof api?.id === 'string') { if (seen.has(api.id)) continue; seen.add(api.id) }
+    if (typeof api?.id === 'string') {
+      if (seen.has(api.id)) continue
+      seen.add(api.id)
+    }
     const price = priceForModel(typeof api?.model === 'string' ? api.model : fallbackModel)
     total += usageCost(price, {
-      input: usage.input_tokens ?? 0, output: usage.output_tokens ?? 0,
-      cacheRead: usage.cache_read_input_tokens ?? 0, cacheWrite: usage.cache_creation_input_tokens ?? 0,
+      input: usage.input_tokens ?? 0,
+      output: usage.output_tokens ?? 0,
+      cacheRead: usage.cache_read_input_tokens ?? 0,
+      cacheWrite: usage.cache_creation_input_tokens ?? 0,
       cacheWrite1h: usage.cache_creation_1h_input_tokens ?? 0,
     }).total
     any = true
@@ -247,14 +262,13 @@ function bashVerb(cmd: string): string {
   return 'bash'
 }
 
-function collectBlocks(
-  blocks: ThreadedBlock[],
-  tools: Map<string, ToolBucket>,
-  ops: FileOps,
-): BlockStats {
+function collectBlocks(blocks: ThreadedBlock[], tools: Map<string, ToolBucket>, ops: FileOps): BlockStats {
   const stats: BlockStats = {
-    thinkingBlocks: 0, thinkingChars: 0, textChars: 0,
-    slashCommands: 0, shellOutputLines: 0,
+    thinkingBlocks: 0,
+    thinkingChars: 0,
+    textChars: 0,
+    slashCommands: 0,
+    shellOutputLines: 0,
     blockTypeCounts: { text: 0, thinking: 0, toolUse: 0, toolResult: 0, other: 0 },
   }
   for (const block of blocks) {
@@ -359,26 +373,63 @@ function median(values: number[]): number | null {
 
 export function computeAnalytics(input: AnalyticsInput | null): Analytics {
   const emptyOps: FileOps = {
-    reads: 0, edits: 0, writes: 0, multiEdits: 0,
-    bashCommands: 0, searches: 0, webFetches: 0,
-    linesAdded: 0, linesRemoved: 0, filesTouched: new Set(),
-    readsByFile: new Map(), editsByFile: new Map(), bashByVerb: new Map(),
+    reads: 0,
+    edits: 0,
+    writes: 0,
+    multiEdits: 0,
+    bashCommands: 0,
+    searches: 0,
+    webFetches: 0,
+    linesAdded: 0,
+    linesRemoved: 0,
+    filesTouched: new Set(),
+    readsByFile: new Map(),
+    editsByFile: new Map(),
+    bashByVerb: new Map(),
   }
   const empty: Analytics = {
-    provider: undefined, compacted: false, model: 'unknown',
-    messages: 0, userMessages: 0, assistantMessages: 0, systemMessages: 0,
-    toolUses: 0, toolErrors: 0,
-    inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0,
-    totalTokens: 0, cost: 0,
-    startTs: null, endTs: null, durationMs: null,
-    tools: [], models: [], timeline: [],
-    thinkingBlocks: 0, thinkingChars: 0, assistantTextChars: 0, userTextChars: 0,
-    turns: 0, avgFirstResponseMs: null, medianFirstResponseMs: null,
-    cacheHitRate: 0, idleMs: 0, activeMs: 0,
+    provider: undefined,
+    compacted: false,
+    model: 'unknown',
+    messages: 0,
+    userMessages: 0,
+    assistantMessages: 0,
+    systemMessages: 0,
+    toolUses: 0,
+    toolErrors: 0,
+    inputTokens: 0,
+    outputTokens: 0,
+    cacheReadTokens: 0,
+    cacheWriteTokens: 0,
+    totalTokens: 0,
+    cost: 0,
+    startTs: null,
+    endTs: null,
+    durationMs: null,
+    tools: [],
+    models: [],
+    timeline: [],
+    thinkingBlocks: 0,
+    thinkingChars: 0,
+    assistantTextChars: 0,
+    userTextChars: 0,
+    turns: 0,
+    avgFirstResponseMs: null,
+    medianFirstResponseMs: null,
+    cacheHitRate: 0,
+    idleMs: 0,
+    activeMs: 0,
     ops: emptyOps,
-    errorRate: 0, costPerTurn: 0, avgOutputPerAssistant: 0, longestIdleMs: 0,
-    cacheSavings: 0, toolsPerTurn: 0, maxOutputInReply: 0, longestAssistantChain: 0,
-    slashCommands: 0, shellOutputLines: 0,
+    errorRate: 0,
+    costPerTurn: 0,
+    avgOutputPerAssistant: 0,
+    longestIdleMs: 0,
+    cacheSavings: 0,
+    toolsPerTurn: 0,
+    maxOutputInReply: 0,
+    longestAssistantChain: 0,
+    slashCommands: 0,
+    shellOutputLines: 0,
     hourActivity: new Array(24).fill(0),
     dayOfWeekActivity: new Array(7).fill(0),
     tokensPerSecond: 0,
@@ -403,20 +454,42 @@ export function computeAnalytics(input: AnalyticsInput | null): Analytics {
   const models = new Map<string, ModelBucket>()
   const timeline: TimelinePoint[] = []
   const ops: FileOps = {
-    reads: 0, edits: 0, writes: 0, multiEdits: 0,
-    bashCommands: 0, searches: 0, webFetches: 0,
-    linesAdded: 0, linesRemoved: 0, filesTouched: new Set(),
-    readsByFile: new Map(), editsByFile: new Map(), bashByVerb: new Map(),
+    reads: 0,
+    edits: 0,
+    writes: 0,
+    multiEdits: 0,
+    bashCommands: 0,
+    searches: 0,
+    webFetches: 0,
+    linesAdded: 0,
+    linesRemoved: 0,
+    filesTouched: new Set(),
+    readsByFile: new Map(),
+    editsByFile: new Map(),
+    bashByVerb: new Map(),
   }
 
-  let userMessages = 0, assistantMessages = 0, systemMessages = 0
-  let inputTokens = 0, outputTokens = 0, cacheReadTokens = 0, cacheWriteTokens = 0
-  let startTs: number | null = null, endTs: number | null = null
-  let thinkingBlocks = 0, thinkingChars = 0, assistantTextChars = 0, userTextChars = 0
-  let turns = 0, lastUserTs: number | null = null, prevTs: number | null = null
-  let slashCommands = 0, shellOutputLines = 0
+  let userMessages = 0,
+    assistantMessages = 0,
+    systemMessages = 0
+  let inputTokens = 0,
+    outputTokens = 0,
+    cacheReadTokens = 0,
+    cacheWriteTokens = 0
+  let startTs: number | null = null,
+    endTs: number | null = null
+  let thinkingBlocks = 0,
+    thinkingChars = 0,
+    assistantTextChars = 0,
+    userTextChars = 0
+  let turns = 0,
+    lastUserTs: number | null = null,
+    prevTs: number | null = null
+  let slashCommands = 0,
+    shellOutputLines = 0
   let maxOutputInReply = 0
-  let currentChain = 0, longestAssistantChain = 0
+  let currentChain = 0,
+    longestAssistantChain = 0
   const hourActivity = new Array<number>(24).fill(0)
   const dayOfWeekActivity = new Array<number>(7).fill(0)
   const blockTypes = { text: 0, thinking: 0, toolUse: 0, toolResult: 0, other: 0 }
@@ -488,21 +561,34 @@ export function computeAnalytics(input: AnalyticsInput | null): Analytics {
     const mOut = u?.output_tokens ?? 0
     const mCr = u?.cache_read_input_tokens ?? 0
     const mCw = u?.cache_creation_input_tokens ?? 0
-    inputTokens += mIn; outputTokens += mOut
-    cacheReadTokens += mCr ?? 0; cacheWriteTokens += mCw ?? 0
+    inputTokens += mIn
+    outputTokens += mOut
+    cacheReadTokens += mCr ?? 0
+    cacheWriteTokens += mCw ?? 0
 
     if (u && (mIn || mOut || mCr || mCw)) {
       const key = api?.model ?? currentModel
       const bucket = models.get(key) ?? {
-        model: key, inputTokens: 0, outputTokens: 0,
-        cacheReadTokens: 0, cacheWriteTokens: 0, messages: 0, cost: 0,
+        model: key,
+        inputTokens: 0,
+        outputTokens: 0,
+        cacheReadTokens: 0,
+        cacheWriteTokens: 0,
+        messages: 0,
+        cost: 0,
       }
       bucket.inputTokens += mIn
       bucket.outputTokens += mOut
       bucket.cacheReadTokens += mCr ?? 0
       bucket.cacheWriteTokens += mCw ?? 0
       bucket.messages += 1
-      const spent = usageCost(priceForModel(key), { input: mIn, output: mOut, cacheRead: mCr ?? 0, cacheWrite: mCw ?? 0, cacheWrite1h: u.cache_creation_1h_input_tokens ?? 0 })
+      const spent = usageCost(priceForModel(key), {
+        input: mIn,
+        output: mOut,
+        cacheRead: mCr ?? 0,
+        cacheWrite: mCw ?? 0,
+        cacheWrite1h: u.cache_creation_1h_input_tokens ?? 0,
+      })
       costByCategory.input += spent.input
       costByCategory.output += spent.output
       costByCategory.cacheRead += spent.cacheRead
@@ -542,20 +628,20 @@ export function computeAnalytics(input: AnalyticsInput | null): Analytics {
   const toolUses = toolList.reduce((a, b) => a + b.count, 0)
   const toolErrors = toolList.reduce((a, b) => a + b.errors, 0)
 
-  const avgFirstResponseMs = firstResponseLatencies.length > 0
-    ? firstResponseLatencies.reduce((a, b) => a + b, 0) / firstResponseLatencies.length
-    : null
+  const avgFirstResponseMs = firstResponseLatencies.length > 0 ? firstResponseLatencies.reduce((a, b) => a + b, 0) / firstResponseLatencies.length : null
   const medianFirstResponseMs = median(firstResponseLatencies)
 
-  const cacheHitRate = (cacheReadTokens + inputTokens) > 0
-    ? cacheReadTokens / (cacheReadTokens + inputTokens)
-    : 0
+  const cacheHitRate = cacheReadTokens + inputTokens > 0 ? cacheReadTokens / (cacheReadTokens + inputTokens) : 0
 
   const IDLE_THRESHOLD = 2 * 60 * 1000
-  let idleMs = 0, activeMs = 0, longestIdleMs = 0
+  let idleMs = 0,
+    activeMs = 0,
+    longestIdleMs = 0
   for (const g of gaps) {
-    if (g > IDLE_THRESHOLD) { idleMs += g; if (g > longestIdleMs) longestIdleMs = g }
-    else activeMs += g
+    if (g > IDLE_THRESHOLD) {
+      idleMs += g
+      if (g > longestIdleMs) longestIdleMs = g
+    } else activeMs += g
   }
 
   const durationMs = startTs !== null && endTs !== null ? endTs - startTs : null
@@ -610,14 +696,13 @@ export function computeAnalytics(input: AnalyticsInput | null): Analytics {
     if (sum > peakTokensPerMin) peakTokensPerMin = sum
   }
 
-  const avgAssistantChain = assistantChains.length > 0
-    ? assistantChains.reduce((a, b) => a + b, 0) / assistantChains.length
-    : 0
+  const avgAssistantChain = assistantChains.length > 0 ? assistantChains.reduce((a, b) => a + b, 0) / assistantChains.length : 0
 
   const compacted = raw.some((entry) => {
     const message = entry.message as { subtype?: string; content?: unknown } | undefined
     if (message?.subtype === 'compact_boundary') return true
-    const content = typeof message?.content === 'string' ? message.content : Array.isArray(message?.content) ? (message.content[0] as { text?: unknown })?.text : ''
+    const content =
+      typeof message?.content === 'string' ? message.content : Array.isArray(message?.content) ? (message.content[0] as { text?: unknown })?.text : ''
     return entry.type === 'user' && typeof content === 'string' && content.startsWith('This session is being continued from a previous conversation')
   })
 
@@ -626,25 +711,45 @@ export function computeAnalytics(input: AnalyticsInput | null): Analytics {
     provider: info?.provider,
     model: info?.currentModel ?? 'unknown',
     messages: threaded.length,
-    userMessages, assistantMessages, systemMessages,
-    toolUses, toolErrors,
-    inputTokens, outputTokens, cacheReadTokens, cacheWriteTokens,
+    userMessages,
+    assistantMessages,
+    systemMessages,
+    toolUses,
+    toolErrors,
+    inputTokens,
+    outputTokens,
+    cacheReadTokens,
+    cacheWriteTokens,
     totalTokens: inputTokens + outputTokens + cacheReadTokens + cacheWriteTokens,
     cost,
-    startTs, endTs,
+    startTs,
+    endTs,
     durationMs,
-    tools: toolList, models: modelList, timeline,
-    thinkingBlocks, thinkingChars, assistantTextChars, userTextChars,
+    tools: toolList,
+    models: modelList,
+    timeline,
+    thinkingBlocks,
+    thinkingChars,
+    assistantTextChars,
+    userTextChars,
     turns,
-    avgFirstResponseMs, medianFirstResponseMs,
+    avgFirstResponseMs,
+    medianFirstResponseMs,
     cacheHitRate,
-    idleMs, activeMs, longestIdleMs,
+    idleMs,
+    activeMs,
+    longestIdleMs,
     ops,
     errorRate: toolUses > 0 ? toolErrors / toolUses : 0,
     costPerTurn: turns > 0 ? cost / turns : 0,
     avgOutputPerAssistant: assistantMessages > 0 ? outputTokens / assistantMessages : 0,
-    cacheSavings, toolsPerTurn, maxOutputInReply, longestAssistantChain,
-    slashCommands, shellOutputLines, hourActivity,
+    cacheSavings,
+    toolsPerTurn,
+    maxOutputInReply,
+    longestAssistantChain,
+    slashCommands,
+    shellOutputLines,
+    hourActivity,
     dayOfWeekActivity,
     tokensPerSecond,
     costByCategory,
@@ -655,7 +760,7 @@ export function computeAnalytics(input: AnalyticsInput | null): Analytics {
     peakTokensPerMin,
     tokensPerToolUse: toolUses > 0 ? outputTokens / toolUses : 0,
     costPerFileTouched: ops.filesTouched.size > 0 ? cost / ops.filesTouched.size : 0,
-    costPerLineChanged: (ops.linesAdded + ops.linesRemoved) > 0 ? cost / (ops.linesAdded + ops.linesRemoved) : 0,
+    costPerLineChanged: ops.linesAdded + ops.linesRemoved > 0 ? cost / (ops.linesAdded + ops.linesRemoved) : 0,
     avgAssistantChain,
   }
 }
@@ -663,25 +768,25 @@ export function computeAnalytics(input: AnalyticsInput | null): Analytics {
 export function fmtNum(n: number): string {
   if (!Number.isFinite(n)) return '0'
   if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(2)}M`
-  if (n >= 10_000)    return `${(n / 1_000).toFixed(1)}k`
-  if (n >= 1_000)     return `${(n / 1_000).toFixed(2)}k`
+  if (n >= 10_000) return `${(n / 1_000).toFixed(1)}k`
+  if (n >= 1_000) return `${(n / 1_000).toFixed(2)}k`
   return String(Math.round(n))
 }
 
 export function fmtCost(n: number): string {
   if (!Number.isFinite(n) || n === 0) return '$0.00'
   if (n < 0.01) return `$${n.toFixed(4)}`
-  if (n < 1)    return `$${n.toFixed(3)}`
+  if (n < 1) return `$${n.toFixed(3)}`
   return `$${n.toFixed(2)}`
 }
 
 export function fmtDuration(ms: number | null): string {
   if (ms === null || ms <= 0) return '—'
   const s = Math.floor(ms / 1000)
-  if (s < 60)    return `${s}s`
+  if (s < 60) return `${s}s`
   const m = Math.floor(s / 60)
-  if (m < 60)    return `${m}m ${s % 60}s`
+  if (m < 60) return `${m}m ${s % 60}s`
   const h = Math.floor(m / 60)
-  if (h < 24)    return `${h}h ${m % 60}m`
+  if (h < 24) return `${h}h ${m % 60}m`
   return `${Math.floor(h / 24)}d ${h % 24}h`
 }

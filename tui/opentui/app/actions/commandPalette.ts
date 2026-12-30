@@ -10,7 +10,22 @@ import { type WindowSurfaceKind } from '../../windowSurfaceNames'
 import { isPopoverWindowKind, type PopoverWindowKind, type SurfaceMeta } from '../../popoverWindows'
 import { formatSessionTitle, type TuiTranscriptCard } from '../../../format'
 import { type TuiDensity } from '../../../theme'
-import { runTuiSessionAction, type WorktreeTask, writeTuiDensity, writeTuiDiffLayout, writeTuiFocusMode, writeTuiStickyHeaders, writeTuiRailVisible, writeTuiShowToolCalls, writeTuiTabsEnabled, writeTuiTabOrientation, writeTuiTranscriptWidth, type TuiDiffLayout, type TuiSidebarSort, type TuiTranscriptWidth } from '../../../../lib/tui/service'
+import {
+  runTuiSessionAction,
+  type WorktreeTask,
+  writeTuiDensity,
+  writeTuiDiffLayout,
+  writeTuiFocusMode,
+  writeTuiStickyHeaders,
+  writeTuiRailVisible,
+  writeTuiShowToolCalls,
+  writeTuiTabsEnabled,
+  writeTuiTabOrientation,
+  writeTuiTranscriptWidth,
+  type TuiDiffLayout,
+  type TuiSidebarSort,
+  type TuiTranscriptWidth,
+} from '../../../../lib/tui/service'
 import { type ProtocolRunSnapshot } from '../../../../lib/agentProtocol'
 import { type ProviderSelection, type Session, type SessionComposerAgentOption } from '../../../../lib/types'
 import { type SplitPaneOrientation } from '../../splitPaneState'
@@ -147,7 +162,7 @@ export type ExecuteCommandPaletteContext = {
   resizeSplitReader: (direction: 1 | -1 | 0) => void
   jumpToNextWindowAttention: () => void
   enterWindowControls: (mode: 'identify' | 'manage') => void
-  openWindowControlMenu: (key: string, point?: { x: number; y: number; }, section?: 'resize' | 'swap' | 'session') => void
+  openWindowControlMenu: (key: string, point?: { x: number; y: number }, section?: 'resize' | 'swap' | 'session') => void
   focusedControlKey: () => string
   setRecentWindowsOnly: React.Dispatch<React.SetStateAction<boolean>>
   setWindowSwitcherOpen: React.Dispatch<React.SetStateAction<boolean>>
@@ -214,43 +229,157 @@ import './palette/sessions'
 import './palette/coordination'
 
 export function runExecuteCommandPalette(ctx: ExecuteCommandPaletteContext, id: string) {
-  const persistPreference = (write: () => Promise<unknown>) => ctx.isolatedView ? Promise.resolve() : write()
+  const persistPreference = (write: () => Promise<unknown>) => (ctx.isolatedView ? Promise.resolve() : write())
   const {
-    focusedWindowItem, composerTargetSession, closeCommandPalette, openPopoverWindow,
-    runPluginCommand, selectedSession, openNewSessionModal, openNewScratchSession, openProviderMenu,
-    setAttentionOpen, jumpToNextAttention, setFocusedPane, setSessionSearchMode, setWorktreeDraft,
-    setWorktreeModalOpen, selectedWorktreeTask, setWorktreeConfirm, showNotice,
-    toggleSurfacePanelPlacement, setWindowPickerOpen,
-    openSurfaceWindow, gitRepoCwd, toggleFloatingFocused, floatNewShell,
-    openSelectedTranscriptInPager, cleanupCompletedCoordinatedRunWorktrees,
-    stopActiveCoordinatedRun, fleetStripEnabled, setFleetStripEnabled, showToggleOutcome,
-    fleetPageCount, setFleetPage, openThemeMenu, toggleLightweightWindows, stickyHeaders,
-    setStickyHeaders, setError, density, setDensity, diffLayout, setDiffLayout, railVisible,
-    setRailVisible, focusedPane, resizeSidebar, focusMode, setFocusMode, toggleFullscreenMode,
-    setShowToolCalls, toggleVelocityScroll, composerAgentOptions, setTuiOpenCodeAgent,
-    setTuiCopilotMode, tuiCodexModeByKey, setCodexCollaborationMode,
-    cycleClaudeComposerPermissionMode, openModelPicker, openTranscriptViewMenu, transcriptWidth,
-    setTranscriptWidth, effectiveFocus, sidebarView, moveCoordinatorSelection, moveSelection,
-    moveAgentToolCursor, moveCursor, jumpToTranscriptIndex, jumpToTranscriptTail, moveViewport,
-    tabFromRail, jumpToUnreadBoundary, jumpToResumeMarker, setSearchMode, searchMatches,
-    jumpToSearchMatch, jumpToMatchingCard, toggleExpansion, openSelectedAsyncQuestionsOrFold,
-    copySelectedMessage, replySelectedMessage, toggleBookmarkForCursor, jumpToBookmark,
-    setTaskPanelOpen, setTaskPanelTab, setTaskPanelExpanded, resizeTaskPanel,
-    setTabOrientation, setTabsEnabled, tabsEnabled, addSplitPane, rotateSplitOrientation,
-    resizeSplitReader, jumpToNextWindowAttention, enterWindowControls, openWindowControlMenu,
-    focusedControlKey, setRecentWindowsOnly, setWindowSwitcherOpen, setWindowBroadcastOpen,
-    coordinatorWorkspaceRunId, checkpointWindowLayout, setCoordinatorWorkspace,
-    setCoordinatorWorkspaceRunId, toggleWorkspaces, openSpaces, redoWindowLayout,
-    reopenClosedWindow, openRecentWindows, focusPreviousWindow, undoWindowLayout, setChordHelp,
-    closeSplitPane, toggleSplitPanes, cycleSplitFocus, focusReaderFromSplit, cycleSplitPaneSession,
-    selectStripIndex, activeStripIndex, tabStripLength, shownPopoverTab, closePopoverTab,
-    closeSessionTab, setComposerHidden, setComposerActive, openComposerWindow,
-    pasteSystemClipboardToComposer, toggleComposerHidden, stashComposerPrompt, popComposerStash,
-    openComposerStashList, setThinkingMode, setComposerEnableWorkflow, setFastMode, setPluginManagerOpen,
-    setRenameSessionKey, setRenameDraft, copyCliCommand,
-    toggleSidebarSort, sidebarSort,
-    toggleHideScratch, toggleLiftAcrossSpaces, toggleSelectedSessionSettled, toggleShowSettled, setSidebarView,
-    refreshSessions, provider, selectedSessionTarget, refreshSelectedSessionDetail, requestExit,
+    focusedWindowItem,
+    composerTargetSession,
+    closeCommandPalette,
+    openPopoverWindow,
+    runPluginCommand,
+    selectedSession,
+    openNewSessionModal,
+    openNewScratchSession,
+    openProviderMenu,
+    setAttentionOpen,
+    jumpToNextAttention,
+    setFocusedPane,
+    setSessionSearchMode,
+    setWorktreeDraft,
+    setWorktreeModalOpen,
+    selectedWorktreeTask,
+    setWorktreeConfirm,
+    showNotice,
+    toggleSurfacePanelPlacement,
+    setWindowPickerOpen,
+    openSurfaceWindow,
+    gitRepoCwd,
+    toggleFloatingFocused,
+    floatNewShell,
+    openSelectedTranscriptInPager,
+    cleanupCompletedCoordinatedRunWorktrees,
+    stopActiveCoordinatedRun,
+    fleetStripEnabled,
+    setFleetStripEnabled,
+    showToggleOutcome,
+    fleetPageCount,
+    setFleetPage,
+    openThemeMenu,
+    toggleLightweightWindows,
+    stickyHeaders,
+    setStickyHeaders,
+    setError,
+    density,
+    setDensity,
+    diffLayout,
+    setDiffLayout,
+    railVisible,
+    setRailVisible,
+    focusedPane,
+    resizeSidebar,
+    focusMode,
+    setFocusMode,
+    toggleFullscreenMode,
+    setShowToolCalls,
+    toggleVelocityScroll,
+    composerAgentOptions,
+    setTuiOpenCodeAgent,
+    setTuiCopilotMode,
+    tuiCodexModeByKey,
+    setCodexCollaborationMode,
+    cycleClaudeComposerPermissionMode,
+    openModelPicker,
+    openTranscriptViewMenu,
+    transcriptWidth,
+    setTranscriptWidth,
+    effectiveFocus,
+    sidebarView,
+    moveCoordinatorSelection,
+    moveSelection,
+    moveAgentToolCursor,
+    moveCursor,
+    jumpToTranscriptIndex,
+    jumpToTranscriptTail,
+    moveViewport,
+    tabFromRail,
+    jumpToUnreadBoundary,
+    jumpToResumeMarker,
+    setSearchMode,
+    searchMatches,
+    jumpToSearchMatch,
+    jumpToMatchingCard,
+    toggleExpansion,
+    openSelectedAsyncQuestionsOrFold,
+    copySelectedMessage,
+    replySelectedMessage,
+    toggleBookmarkForCursor,
+    jumpToBookmark,
+    setTaskPanelOpen,
+    setTaskPanelTab,
+    setTaskPanelExpanded,
+    resizeTaskPanel,
+    setTabOrientation,
+    setTabsEnabled,
+    tabsEnabled,
+    addSplitPane,
+    rotateSplitOrientation,
+    resizeSplitReader,
+    jumpToNextWindowAttention,
+    enterWindowControls,
+    openWindowControlMenu,
+    focusedControlKey,
+    setRecentWindowsOnly,
+    setWindowSwitcherOpen,
+    setWindowBroadcastOpen,
+    coordinatorWorkspaceRunId,
+    checkpointWindowLayout,
+    setCoordinatorWorkspace,
+    setCoordinatorWorkspaceRunId,
+    toggleWorkspaces,
+    openSpaces,
+    redoWindowLayout,
+    reopenClosedWindow,
+    openRecentWindows,
+    focusPreviousWindow,
+    undoWindowLayout,
+    setChordHelp,
+    closeSplitPane,
+    toggleSplitPanes,
+    cycleSplitFocus,
+    focusReaderFromSplit,
+    cycleSplitPaneSession,
+    selectStripIndex,
+    activeStripIndex,
+    tabStripLength,
+    shownPopoverTab,
+    closePopoverTab,
+    closeSessionTab,
+    setComposerHidden,
+    setComposerActive,
+    openComposerWindow,
+    pasteSystemClipboardToComposer,
+    toggleComposerHidden,
+    stashComposerPrompt,
+    popComposerStash,
+    openComposerStashList,
+    setThinkingMode,
+    setComposerEnableWorkflow,
+    setFastMode,
+    setPluginManagerOpen,
+    setRenameSessionKey,
+    setRenameDraft,
+    copyCliCommand,
+    toggleSidebarSort,
+    sidebarSort,
+    toggleHideScratch,
+    toggleLiftAcrossSpaces,
+    toggleSelectedSessionSettled,
+    toggleShowSettled,
+    setSidebarView,
+    refreshSessions,
+    provider,
+    selectedSessionTarget,
+    refreshSelectedSessionDetail,
+    requestExit,
   } = ctx
   const focusedSession = focusedWindowItem?.kind === 'session' ? focusedWindowItem.session : composerTargetSession
   closeCommandPalette()
@@ -263,7 +392,10 @@ export function runExecuteCommandPalette(ctx: ExecuteCommandPaletteContext, id: 
   if (id.startsWith('panelwin:')) {
     const kind = id.slice('panelwin:'.length)
     if (!isPluginSurfaceId(kind)) return
-    if (getPluginSurface(kind).pin === 'cwd' && !gitRepoCwd) { showNotice('info', `${getPluginSurface(kind).title.slice(2)} needs a git repository`); return }
+    if (getPluginSurface(kind).pin === 'cwd' && !gitRepoCwd) {
+      showNotice('info', `${getPluginSurface(kind).title.slice(2)} needs a git repository`)
+      return
+    }
     openSurfaceWindow(kind as never)
     return
   }
@@ -288,7 +420,13 @@ export function runExecuteCommandPalette(ctx: ExecuteCommandPaletteContext, id: 
 export type RunTuiLocalCommandContext = {
   startFreshSession: (targetProvider: AgentProvider, cwd: string) => Promise<void>
   setCodexCollaborationMode: (target: Session, mode: 'plan' | 'default') => void
-  sendComposerMessage: (draftOverride?: string, attachmentsOverride?: SendAttachment[], isRetry?: boolean, promptPartsOverride?: ComposerPromptPart[], retryTurnRequestId?: string) => Promise<void>
+  sendComposerMessage: (
+    draftOverride?: string,
+    attachmentsOverride?: SendAttachment[],
+    isRetry?: boolean,
+    promptPartsOverride?: ComposerPromptPart[],
+    retryTurnRequestId?: string,
+  ) => Promise<void>
   showNotice: (tone: NoticeTone, text: string, durationMs?: number) => void
   setComposerActive: React.Dispatch<React.SetStateAction<boolean>>
   executeCommandPalette: (id: string) => void
@@ -326,15 +464,42 @@ export type RunTuiLocalCommandContext = {
 
 export function runRunTuiLocalCommand(ctx: RunTuiLocalCommandContext, target: Session, text: string) {
   const {
-    startFreshSession, setCodexCollaborationMode, sendComposerMessage, showNotice,
-    setComposerActive, executeCommandPalette, editComposerInExternalEditor, sessionDetailMtimeRef,
-    loader, refreshSelectedSessionDetail, forkIntoNewSession, composerSendState,
-    reattachedRunningRef, sessionDetail, setComposerRewindIndex, setComposerRewindItems,
-    handoffToProvider, composerTextareaRef, setComposerDraft, runPluginCommandId, openDiagnostics,
-    setFocusedPane, setSessionSearchMode, setExitConfirmOpen, renderer, openModelPicker,
-    switchComposerModel, composerCurrentModel, contextUsage, composerPermissionMode,
-    tuiAddedDirsByKey, setTuiAddedDirsByKey, composerLiveSlashCommands, setLocalCommandOutputs,
-    openEditorAt, setFastMode,
+    startFreshSession,
+    setCodexCollaborationMode,
+    sendComposerMessage,
+    showNotice,
+    setComposerActive,
+    executeCommandPalette,
+    editComposerInExternalEditor,
+    sessionDetailMtimeRef,
+    loader,
+    refreshSelectedSessionDetail,
+    forkIntoNewSession,
+    composerSendState,
+    reattachedRunningRef,
+    sessionDetail,
+    setComposerRewindIndex,
+    setComposerRewindItems,
+    handoffToProvider,
+    composerTextareaRef,
+    setComposerDraft,
+    runPluginCommandId,
+    openDiagnostics,
+    setFocusedPane,
+    setSessionSearchMode,
+    setExitConfirmOpen,
+    renderer,
+    openModelPicker,
+    switchComposerModel,
+    composerCurrentModel,
+    contextUsage,
+    composerPermissionMode,
+    tuiAddedDirsByKey,
+    setTuiAddedDirsByKey,
+    composerLiveSlashCommands,
+    setLocalCommandOutputs,
+    openEditorAt,
+    setFastMode,
   } = ctx
   const match = /^\/(\S+)\s*([\s\S]*)$/.exec(text.trim())
   if (!match) return false
@@ -348,7 +513,10 @@ export function runRunTuiLocalCommand(ctx: RunTuiLocalCommandContext, target: Se
   if (command === 'plan' && targetProvider === 'codex') {
     setCodexCollaborationMode(target, 'plan')
     const goal = match[2]!.trim()
-    if (goal) setTimeout(() => { void sendComposerMessage(goal) }, 0)
+    if (goal)
+      setTimeout(() => {
+        void sendComposerMessage(goal)
+      }, 0)
     else showNotice('info', 'Codex is in Plan mode — ⇧Tab returns to Default', 4000)
     return true
   }
@@ -443,9 +611,13 @@ export function runRunTuiLocalCommand(ctx: RunTuiLocalCommandContext, target: Se
     return true
   }
   if (command === 'copy') {
-    const lastReply = [...(sessionDetail?.threadedMessages ?? [])].reverse()
+    const lastReply = [...(sessionDetail?.threadedMessages ?? [])]
+      .reverse()
       .find((message) => message.role === 'assistant' && message.blocks.some((block) => block.type === 'text' && block.text.trim()))
-    const text = lastReply?.blocks.flatMap((block) => (block.type === 'text' ? [block.text] : [])).join('\n\n').trim()
+    const text = lastReply?.blocks
+      .flatMap((block) => (block.type === 'text' ? [block.text] : []))
+      .join('\n\n')
+      .trim()
     if (!text) {
       showNotice('info', 'No reply to copy yet', 3500)
       return true
@@ -464,9 +636,9 @@ export function runRunTuiLocalCommand(ctx: RunTuiLocalCommandContext, target: Se
     const file = match[2]!.trim() || `conversation-${new Date().toISOString().replace(/[:.]/g, '-')}.txt`
     const destination = resolve(target.cwd ?? process.cwd(), file)
     void transcriptText(persisted)
-      .then(text => writeFile(destination, text, 'utf8'))
+      .then((text) => writeFile(destination, text, 'utf8'))
       .then(() => showNotice('info', `Exported the conversation to ${destination}`, 8000))
-      .catch(err => showNotice('error', err instanceof Error ? err.message : 'Export failed'))
+      .catch((err) => showNotice('error', err instanceof Error ? err.message : 'Export failed'))
     return true
   }
   if (command === 'model') {
@@ -485,8 +657,14 @@ export function runRunTuiLocalCommand(ctx: RunTuiLocalCommandContext, target: Se
   if (command === 'status') {
     // The same resolution the composer footer shows.
     const model = composerCurrentModel ?? 'auto'
-    const usage = contextUsage ? ` · Context: ${Math.round(contextUsage.totalTokens / 1000)}k${contextUsage.maxTokens ? `/${Math.round(contextUsage.maxTokens / 1000)}k` : ''}` : ''
-    showNotice('info', `Model: ${model} · Mode: ${composerPermissionMode} · Directory: ${target.cwd ?? process.cwd()} · Session: ${target.sessionId}${usage}`, 12_000)
+    const usage = contextUsage
+      ? ` · Context: ${Math.round(contextUsage.totalTokens / 1000)}k${contextUsage.maxTokens ? `/${Math.round(contextUsage.maxTokens / 1000)}k` : ''}`
+      : ''
+    showNotice(
+      'info',
+      `Model: ${model} · Mode: ${composerPermissionMode} · Directory: ${target.cwd ?? process.cwd()} · Session: ${target.sessionId}${usage}`,
+      12_000,
+    )
     return true
   }
   if (command === 'add-dir') {
@@ -499,7 +677,11 @@ export function runRunTuiLocalCommand(ctx: RunTuiLocalCommandContext, target: Se
     }
     const directory = resolve(target.cwd ?? process.cwd(), requested.replace(/^~(?=$|\/)/, homedir()))
     let isDirectory = false
-    try { isDirectory = statSync(directory).isDirectory() } catch { /* reported below */ }
+    try {
+      isDirectory = statSync(directory).isDirectory()
+    } catch {
+      /* reported below */
+    }
     if (!isDirectory) {
       showNotice('error', `Not a directory: ${directory}`)
       return true
@@ -514,17 +696,20 @@ export function runRunTuiLocalCommand(ctx: RunTuiLocalCommandContext, target: Se
     // Anything Claude Code does not ship itself: skills, and user, project,
     // plugin and MCP commands — what the CLI's /skills lists.
     const skills = composerLiveSlashCommands.filter((entry) => !entry.builtin)
-    const stdout = skills.length === 0
-      ? 'No skills are available in this session.'
-      : ['Skills:', ...skills.map((entry) => `  ${entry.command}${entry.description ? ` — ${entry.description}` : ''}`)].join('\n')
-    setLocalCommandOutputs((prev) => upsertThreadedMessage(prev, {
-      role: 'user',
-      uuid: `live-local-skills:${Date.now()}`,
-      sessionId: target.sessionId,
-      provider: target.provider,
-      timestamp: new Date().toISOString(),
-      blocks: [{ type: 'local_command_stdout', stdout }],
-    }))
+    const stdout =
+      skills.length === 0
+        ? 'No skills are available in this session.'
+        : ['Skills:', ...skills.map((entry) => `  ${entry.command}${entry.description ? ` — ${entry.description}` : ''}`)].join('\n')
+    setLocalCommandOutputs((prev) =>
+      upsertThreadedMessage(prev, {
+        role: 'user',
+        uuid: `live-local-skills:${Date.now()}`,
+        sessionId: target.sessionId,
+        provider: target.provider,
+        timestamp: new Date().toISOString(),
+        blocks: [{ type: 'local_command_stdout', stdout }],
+      }),
+    )
     return true
   }
   if (command === 'hooks' || command === 'permissions') {
@@ -557,21 +742,31 @@ export type RunPluginCommandContext = {
   gitRepoCwd: string
   setEditorInitialPath: React.Dispatch<React.SetStateAction<string | null>>
   setEditorInitialLine: React.Dispatch<React.SetStateAction<number | null>>
-  setCheckpointFocusPrompt: React.Dispatch<React.SetStateAction<{ sessionId: string; text: string; timestamp?: string; } | null>>
+  setCheckpointFocusPrompt: React.Dispatch<React.SetStateAction<{ sessionId: string; text: string; timestamp?: string } | null>>
   setCoordBoardRunId: React.Dispatch<React.SetStateAction<string | null>>
   openTeammatesPanel: () => void
   setSurfacePanelOpen: React.Dispatch<React.SetStateAction<boolean>>
   setSurfacePanelFocused: React.Dispatch<React.SetStateAction<boolean>>
   setSurfacePanel: React.Dispatch<React.SetStateAction<SurfacePanelState>>
-  setPluginOpenRequests: React.Dispatch<React.SetStateAction<Partial<Record<PluginSurfaceId, { count: number; session: Session | null; }>>>>
+  setPluginOpenRequests: React.Dispatch<React.SetStateAction<Partial<Record<PluginSurfaceId, { count: number; session: Session | null }>>>>
   setPluginOverlay: React.Dispatch<React.SetStateAction<PluginSurfaceId | null>>
 }
 
 export function runRunPluginCommand(ctx: RunPluginCommandContext, command: ResolvedPluginCommand, session?: Session | null) {
   const {
-    selectedSession, showNotice, pluginServiceGaps, gitRepoCwd, setEditorInitialPath,
-    setEditorInitialLine, setCheckpointFocusPrompt, setCoordBoardRunId, openTeammatesPanel,
-    setSurfacePanelOpen, setSurfacePanelFocused, setSurfacePanel, setPluginOpenRequests,
+    selectedSession,
+    showNotice,
+    pluginServiceGaps,
+    gitRepoCwd,
+    setEditorInitialPath,
+    setEditorInitialLine,
+    setCheckpointFocusPrompt,
+    setCoordBoardRunId,
+    openTeammatesPanel,
+    setSurfacePanelOpen,
+    setSurfacePanelFocused,
+    setSurfacePanel,
+    setPluginOpenRequests,
     setPluginOverlay,
   } = ctx
   if (session === undefined) session = selectedSession
@@ -581,20 +776,34 @@ export function runRunPluginCommand(ctx: RunPluginCommandContext, command: Resol
     return
   }
   // A service the host cannot offer right now says why, rather than opening an empty view.
-  const gap = getPluginSurface(command.opens).services.map((id) => pluginServiceGaps[id]).find(Boolean)
-  if (gap) { showNotice('error', gap); return }
-  if (command.requires === 'session' && !session) { showNotice('info', `${command.label} needs a session`); return }
+  const gap = getPluginSurface(command.opens)
+    .services.map((id) => pluginServiceGaps[id])
+    .find(Boolean)
+  if (gap) {
+    showNotice('error', gap)
+    return
+  }
+  if (command.requires === 'session' && !session) {
+    showNotice('info', `${command.label} needs a session`)
+    return
+  }
   if (command.requires === 'repository' && !gitRepoCwd) {
     showNotice('info', 'Selected session has no working directory', 3000)
     return
   }
   // A command names no file, so the editor opens where it was; nor a turn.
-  if (command.opens === 'editor') { setEditorInitialPath(null); setEditorInitialLine(null) }
+  if (command.opens === 'editor') {
+    setEditorInitialPath(null)
+    setEditorInitialLine(null)
+  }
   if (command.opens === 'checkpoints') setCheckpointFocusPrompt(null)
   // A command opens the control center on the latest run.
   if (command.opens === 'coordination') setCoordBoardRunId(null)
   // Teammates are the store's: opening them is opening the conversation's team.
-  if (command.opens === 'teammates') { openTeammatesPanel(); return }
+  if (command.opens === 'teammates') {
+    openTeammatesPanel()
+    return
+  }
   if (command.placement === 'panel') {
     // A side-panel tab: the one already open, or a new one. Several may exist
     // (shells); one in a window is its own and stays where it is.
@@ -609,5 +818,5 @@ export function runRunPluginCommand(ctx: RunPluginCommandContext, command: Resol
   }
   const opens = command.opens
   setPluginOpenRequests((current) => ({ ...current, [opens]: { count: (current[opens]?.count ?? 0) + 1, session } }))
-  setPluginOverlay(current => command.toggle && current === opens ? null : opens)
+  setPluginOverlay((current) => (command.toggle && current === opens ? null : opens))
 }

@@ -68,7 +68,11 @@ function uniqueSlug(input: string, taken: Set<string>): string {
 
 function toStringArray(value: unknown): string[] {
   if (Array.isArray(value)) return value.map((entry) => String(entry).trim()).filter(Boolean)
-  if (typeof value === 'string') return value.split(',').map((entry) => entry.trim()).filter(Boolean)
+  if (typeof value === 'string')
+    return value
+      .split(',')
+      .map((entry) => entry.trim())
+      .filter(Boolean)
   return []
 }
 

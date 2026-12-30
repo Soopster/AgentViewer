@@ -4,11 +4,11 @@ import { cn } from '@/lib/utils'
 
 export const providerNativeSelectClassName = cn(
   nativeSelectBaseClassName,
-  'brumby-hover-control h-8 rounded-md border-transparent bg-[var(--surface-2)] bg-none px-3 text-[12px] font-medium shadow-none'
+  'brumby-hover-control h-8 rounded-md border-transparent bg-[var(--surface-2)] bg-none px-3 text-[12px] font-medium shadow-none',
 )
 
 export const sidebarFilterSelectClassName =
-  "brumby-hover-control h-7 min-w-0 rounded-md border-[var(--border)] bg-[var(--surface-2)] px-1.5 py-0 text-xs text-[var(--text)] shadow-none [font-family:inherit]"
+  'brumby-hover-control h-7 min-w-0 rounded-md border-[var(--border)] bg-[var(--surface-2)] px-1.5 py-0 text-xs text-[var(--text)] shadow-none [font-family:inherit]'
 
 const collapsedIconButtonBaseStyle: React.CSSProperties = {
   width: 34,
@@ -76,12 +76,8 @@ export function sidebarHeaderIconActionStyle(options: { active?: boolean; accent
   const accent = options.accent === 'cyan' ? 'var(--cyan)' : 'var(--violet)'
   return {
     ...sidebarHeaderIconActionBaseStyle,
-    border: options.active
-      ? '1px solid transparent'
-      : sidebarHeaderIconActionBaseStyle.border,
-    background: options.active
-      ? 'var(--surface-3)'
-      : sidebarHeaderIconActionBaseStyle.background,
+    border: options.active ? '1px solid transparent' : sidebarHeaderIconActionBaseStyle.border,
+    background: options.active ? 'var(--surface-3)' : sidebarHeaderIconActionBaseStyle.background,
     color: options.disabled ? 'var(--text-4, var(--text-3))' : options.active ? accent : sidebarHeaderIconActionBaseStyle.color,
     cursor: options.disabled ? 'not-allowed' : 'pointer',
     opacity: options.disabled ? 0.45 : 1,

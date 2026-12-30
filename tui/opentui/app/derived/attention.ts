@@ -17,14 +17,11 @@ export type AttentionItemsContext = {
   sessionsByKeyRef: React.RefObject<Map<string, Session>>
   waitingSessions: WaitingSession[]
   brumbyAttentionNotes: BrumbyAttentionNote[]
-  attentionDone: { key: string; sessionId: string; provider: AgentProvider; sessionKey: string; title: string; createdAt: number; }[]
+  attentionDone: { key: string; sessionId: string; provider: AgentProvider; sessionKey: string; title: string; createdAt: number }[]
 }
 
 export function runAttentionItems(ctx: AttentionItemsContext) {
-  const {
-    pendingPermissions, backgroundPrompts, composerTargetSession, sessionsByKeyRef,
-    waitingSessions, brumbyAttentionNotes, attentionDone,
-  } = ctx
+  const { pendingPermissions, backgroundPrompts, composerTargetSession, sessionsByKeyRef, waitingSessions, brumbyAttentionNotes, attentionDone } = ctx
   const items: AttentionItem[] = []
   const seenPromptIds = new Set<string>()
   for (const prompt of [...pendingPermissions, ...backgroundPrompts]) {
@@ -38,11 +35,7 @@ export function runAttentionItems(ctx: AttentionItemsContext) {
     const session = sessionsByKeyRef.current.get(key)
     items.push({
       key: `prompt:${prompt.id}`,
-      kind: prompt.questions && prompt.questions.length > 0
-        ? 'question'
-        : prompt.toolName === 'ExitPlanMode'
-        ? 'plan'
-        : 'permission',
+      kind: prompt.questions && prompt.questions.length > 0 ? 'question' : prompt.toolName === 'ExitPlanMode' ? 'plan' : 'permission',
       sessionId,
       provider: promptProvider,
       sessionKey: key,
@@ -103,5 +96,5 @@ export function runAttentionItems(ctx: AttentionItemsContext) {
     })
   }
   return items
-// eslint-disable-next-line react-hooks/exhaustive-deps
+  // eslint-disable-next-line react-hooks/exhaustive-deps
 }

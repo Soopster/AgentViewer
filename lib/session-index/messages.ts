@@ -168,15 +168,7 @@ export function messagesUsageTally(messages: readonly SessionMessage[]): number 
 export function messageSignature(provider: AgentProvider, messages: SessionMessage[]): string {
   const last = messages.at(-1)
   if (!last) return `${provider}:0`
-  return [
-    provider,
-    messages.length,
-    last.uuid,
-    last.type,
-    last.timestamp ?? '',
-    last.turnId ?? '',
-    messagesUsageTally(messages),
-  ].join(':')
+  return [provider, messages.length, last.uuid, last.type, last.timestamp ?? '', last.turnId ?? '', messagesUsageTally(messages)].join(':')
 }
 
 function modelFromMessage(message: SessionMessage): string | null {

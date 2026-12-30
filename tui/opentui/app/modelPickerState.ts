@@ -20,7 +20,16 @@ export type ModelPickerState = {
 export type ModelPickerCell = Cell<ModelPickerState>
 
 export const EMPTY_MODEL_PICKER: ModelPickerState = {
-  target: null, focus: 'model', models: [], permissions: [], query: '', modelIndex: 0, effortIndex: 0, permissionIndex: 0, loading: false, error: null,
+  target: null,
+  focus: 'model',
+  models: [],
+  permissions: [],
+  query: '',
+  modelIndex: 0,
+  effortIndex: 0,
+  permissionIndex: 0,
+  loading: false,
+  error: null,
 }
 
 /** What the picker offers for its state: the models left by the search, and the highlighted one's effort levels. */

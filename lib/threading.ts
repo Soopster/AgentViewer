@@ -88,7 +88,21 @@ export type CoordinatorBriefBlock = {
   text: string
 }
 
-export type ThreadedBlock = PluginBlock | TextBlock | ThinkingBlock | ImageBlock | ToolThread | TaskNotificationBlock | SystemReminderBlock | SlashCommandBlock | LocalCommandStdoutBlock | BashInputBlock | BashOutputBlock | ClaudeSystemBlock | CoordinatorMailBlock | CoordinatorBriefBlock
+export type ThreadedBlock =
+  | PluginBlock
+  | TextBlock
+  | ThinkingBlock
+  | ImageBlock
+  | ToolThread
+  | TaskNotificationBlock
+  | SystemReminderBlock
+  | SlashCommandBlock
+  | LocalCommandStdoutBlock
+  | BashInputBlock
+  | BashOutputBlock
+  | ClaudeSystemBlock
+  | CoordinatorMailBlock
+  | CoordinatorBriefBlock
 
 export type ThreadedMessage = {
   role: 'user' | 'assistant' | 'system'
@@ -158,15 +172,15 @@ function parseTaskNotification(content: string): TaskNotificationBlock | null {
   return {
     type: 'task_notification',
     taskId,
-    toolUseId:  xmlTag(content, 'tool-use-id'),
+    toolUseId: xmlTag(content, 'tool-use-id'),
     outputFile: xmlTag(content, 'output-file'),
-    status:     xmlTag(content, 'status') || 'completed',
-    summary:    xmlTag(content, 'summary'),
-    result:     xmlTag(content, 'result'),
+    status: xmlTag(content, 'status') || 'completed',
+    summary: xmlTag(content, 'summary'),
+    result: xmlTag(content, 'result'),
     usage: {
-      totalTokens: parseInt(xmlTag(content, 'total_tokens'))  || undefined,
-      toolUses:    parseInt(xmlTag(content, 'tool_uses'))     || undefined,
-      durationMs:  parseInt(xmlTag(content, 'duration_ms'))   || undefined,
+      totalTokens: parseInt(xmlTag(content, 'total_tokens')) || undefined,
+      toolUses: parseInt(xmlTag(content, 'tool_uses')) || undefined,
+      durationMs: parseInt(xmlTag(content, 'duration_ms')) || undefined,
     },
   }
 }
@@ -178,7 +192,7 @@ function parseSlashCommand(text: string): SlashCommandBlock | null {
     type: 'slash_command',
     command: xmlTag(text, 'command-name'),
     message: xmlTag(text, 'command-message'),
-    args:    xmlTag(text, 'command-args'),
+    args: xmlTag(text, 'command-args'),
   }
 }
 
@@ -236,10 +250,10 @@ function findSpecialRegions(text: string): SpecialRegion[] {
   for (const m of text.matchAll(COMMAND_NAME_RE)) {
     const start = m.index!
     // Try to extend to the end of the cluster (command-args or command-message)
-    const argsEnd  = text.indexOf('</command-args>',    start)
-    const msgEnd   = text.indexOf('</command-message>', start)
+    const argsEnd = text.indexOf('</command-args>', start)
+    const msgEnd = text.indexOf('</command-message>', start)
     let end = m.index! + m[0].length
-    if (argsEnd  !== -1) end = argsEnd  + '</command-args>'.length
+    if (argsEnd !== -1) end = argsEnd + '</command-args>'.length
     else if (msgEnd !== -1) end = msgEnd + '</command-message>'.length
     const cluster = text.slice(start, end)
     const block = parseSlashCommand(cluster)
@@ -247,7 +261,8 @@ function findSpecialRegions(text: string): SpecialRegion[] {
   }
 
   regions.push(...findCoordinatorRegions(text))
-  for (const region of findPluginBlockRegions(text)) regions.push({ kind: 'plugin_block', start: region.start, end: region.end, blockKind: region.kind, card: region.card })
+  for (const region of findPluginBlockRegions(text))
+    regions.push({ kind: 'plugin_block', start: region.start, end: region.end, blockKind: region.kind, card: region.card })
 
   regions.sort((a, b) => a.start - b.start)
   return regions
@@ -257,11 +272,33 @@ function findSpecialRegions(text: string): SpecialRegion[] {
  * Splits a text string into typed blocks: TextBlock, SystemReminderBlock,
  * SlashCommandBlock, and LocalCommandStdoutBlock.
  */
-function splitSystemReminders(text: string): Array<PluginBlock | TextBlock | SystemReminderBlock | SlashCommandBlock | LocalCommandStdoutBlock | BashInputBlock | BashOutputBlock | CoordinatorMailBlock | CoordinatorBriefBlock> {
+function splitSystemReminders(
+  text: string,
+): Array<
+  | PluginBlock
+  | TextBlock
+  | SystemReminderBlock
+  | SlashCommandBlock
+  | LocalCommandStdoutBlock
+  | BashInputBlock
+  | BashOutputBlock
+  | CoordinatorMailBlock
+  | CoordinatorBriefBlock
+> {
   const regions = findSpecialRegions(text)
   if (regions.length === 0) return [{ type: 'text', text }]
 
-  const out: Array<PluginBlock | TextBlock | SystemReminderBlock | SlashCommandBlock | LocalCommandStdoutBlock | BashInputBlock | BashOutputBlock | CoordinatorMailBlock | CoordinatorBriefBlock> = []
+  const out: Array<
+    | PluginBlock
+    | TextBlock
+    | SystemReminderBlock
+    | SlashCommandBlock
+    | LocalCommandStdoutBlock
+    | BashInputBlock
+    | BashOutputBlock
+    | CoordinatorMailBlock
+    | CoordinatorBriefBlock
+  > = []
   let cursor = 0
 
   for (const region of regions) {
@@ -269,14 +306,17 @@ function splitSystemReminders(text: string): Array<PluginBlock | TextBlock | Sys
     const before = text.slice(cursor, region.start).trim()
     if (before) out.push({ type: 'text', text: before })
 
-    if (region.kind === 'system_reminder')     out.push({ type: 'system_reminder',      content: region.content })
-    if (region.kind === 'local_command_stdout') out.push({ type: 'local_command_stdout', stdout:  region.stdout  })
-    if (region.kind === 'slash_command')        out.push(region.block)
-    if (region.kind === 'bash_input')           out.push({ type: 'bash_input',  command: region.command })
-    if (region.kind === 'bash_output')          out.push({ type: 'bash_output', stdout: region.stdout, stderr: region.stderr })
-    if (region.kind === 'plugin_block')         out.push({ type: 'plugin_block', kind: region.blockKind, card: region.card, text: text.slice(region.start, region.end) })
-    if (region.kind === 'coordinator_mail')     out.push({ type: 'coordinator_mail', deliveryId: region.deliveryId, notes: region.notes, messages: region.messages })
-    if (region.kind === 'coordinator_brief')    out.push({ type: 'coordinator_brief', role: region.role, agentName: region.agentName, runId: region.runId, text: region.text })
+    if (region.kind === 'system_reminder') out.push({ type: 'system_reminder', content: region.content })
+    if (region.kind === 'local_command_stdout') out.push({ type: 'local_command_stdout', stdout: region.stdout })
+    if (region.kind === 'slash_command') out.push(region.block)
+    if (region.kind === 'bash_input') out.push({ type: 'bash_input', command: region.command })
+    if (region.kind === 'bash_output') out.push({ type: 'bash_output', stdout: region.stdout, stderr: region.stderr })
+    if (region.kind === 'plugin_block')
+      out.push({ type: 'plugin_block', kind: region.blockKind, card: region.card, text: text.slice(region.start, region.end) })
+    if (region.kind === 'coordinator_mail')
+      out.push({ type: 'coordinator_mail', deliveryId: region.deliveryId, notes: region.notes, messages: region.messages })
+    if (region.kind === 'coordinator_brief')
+      out.push({ type: 'coordinator_brief', role: region.role, agentName: region.agentName, runId: region.runId, text: region.text })
 
     cursor = region.end
   }
@@ -315,11 +355,9 @@ function isHiddenPlumbingMessage(payload: SystemMessagePayload): boolean {
   // SessionStart hooks fire on every resume but the CLI only fires them once
   // per process. Suppress them so re-sends don't litter the transcript.
   if (
-    (payload.subtype === 'hook_started'
-      || payload.subtype === 'hook_progress'
-      || payload.subtype === 'hook_response')
-    && typeof payload.hook_event === 'string'
-    && payload.hook_event === 'SessionStart'
+    (payload.subtype === 'hook_started' || payload.subtype === 'hook_progress' || payload.subtype === 'hook_response') &&
+    typeof payload.hook_event === 'string' &&
+    payload.hook_event === 'SessionStart'
   ) {
     return true
   }
@@ -327,9 +365,7 @@ function isHiddenPlumbingMessage(payload: SystemMessagePayload): boolean {
   // `{type:"system"}` with no subtype, which our normalizer fills in as
   // subtype "system". There's nothing to render.
   if (payload.subtype === 'system') {
-    const keys = Object.keys(payload).filter(
-      (k) => k !== 'type' && k !== 'subtype' && payload[k] !== undefined && payload[k] !== null,
-    )
+    const keys = Object.keys(payload).filter((k) => k !== 'type' && k !== 'subtype' && payload[k] !== undefined && payload[k] !== null)
     if (keys.length === 0) return true
   }
   return false
@@ -363,7 +399,7 @@ function messageTranscriptMetadata(msg: SessionMessage): Pick<ThreadedMessage, '
 function isPlumbingTurn(msg: SessionMessage): boolean {
   if (msg.type !== 'user') return false
   const blocks = toBlocks(msg)
-  return blocks.length > 0 && blocks.every(b => b.type === 'tool_result')
+  return blocks.length > 0 && blocks.every((b) => b.type === 'tool_result')
 }
 
 // ── Main export ───────────────────────────────────────────────────────────────
@@ -422,13 +458,16 @@ export function buildThreadedMessages(messages: SessionMessage[]): ThreadedMessa
         sessionId: msg.session_id,
         timestamp: msg.timestamp,
         origin: msg.origin,
-        provider: msg.provider, providerInstanceId: msg.providerInstanceId,
+        provider: msg.provider,
+        providerInstanceId: msg.providerInstanceId,
         providerMessageId: msg.providerMessageId,
-        blocks: [{
-          type: 'claude_system',
-          subtype: systemPayload.subtype,
-          payload: systemPayload,
-        }],
+        blocks: [
+          {
+            type: 'claude_system',
+            subtype: systemPayload.subtype,
+            payload: systemPayload,
+          },
+        ],
       })
       continue
     }
@@ -437,7 +476,17 @@ export function buildThreadedMessages(messages: SessionMessage[]): ThreadedMessa
     if (msg.type === 'user' && typeof msg.message.content === 'string') {
       const notif = parseTaskNotification(msg.message.content)
       if (notif) {
-        out.push({ role: 'user', uuid: msg.uuid, sessionId: msg.session_id, timestamp: msg.timestamp, origin: msg.origin, provider: msg.provider, providerInstanceId: msg.providerInstanceId, providerMessageId: msg.providerMessageId, blocks: [notif] })
+        out.push({
+          role: 'user',
+          uuid: msg.uuid,
+          sessionId: msg.session_id,
+          timestamp: msg.timestamp,
+          origin: msg.origin,
+          provider: msg.provider,
+          providerInstanceId: msg.providerInstanceId,
+          providerMessageId: msg.providerMessageId,
+          blocks: [notif],
+        })
         continue
       }
     }
@@ -485,7 +534,8 @@ export function buildThreadedMessages(messages: SessionMessage[]): ThreadedMessa
         timestamp: msg.timestamp,
         origin: msg.origin,
         usage: messageUsage(msg),
-        provider: msg.provider, providerInstanceId: msg.providerInstanceId,
+        provider: msg.provider,
+        providerInstanceId: msg.providerInstanceId,
         taskDescription: msg.taskDescription,
         requestId: msg.requestId,
         resumeReason: msg.resumeReason,
@@ -520,10 +570,7 @@ export type IncrementalThreadingCache = {
  * Returns null when the incremental path is unsafe, signalling the caller to
  * fall back to a full buildThreadedMessages() call.
  */
-export function buildThreadedMessagesIncremental(
-  messages: SessionMessage[],
-  cache: IncrementalThreadingCache,
-): ThreadedMessage[] | null {
+export function buildThreadedMessagesIncremental(messages: SessionMessage[], cache: IncrementalThreadingCache): ThreadedMessage[] | null {
   if (cache.parserVersion !== blockParsersVersion()) return null
   const { messages: prevMessages, threaded: prevThreaded } = cache
 
@@ -554,9 +601,7 @@ export function buildThreadedMessagesIncremental(
   // Drop the boundary message from the cached threaded output and splice in
   // the freshly-built partial result (which now includes any new tool results)
   const boundaryMsg = prevMessages[reprocessFromIndex]
-  const stablePrefix = prevThreaded.filter(
-    t => !(t.uuid === boundaryMsg.uuid && (t.provider ?? null) === (boundaryMsg.provider ?? null)),
-  )
+  const stablePrefix = prevThreaded.filter((t) => !(t.uuid === boundaryMsg.uuid && (t.provider ?? null) === (boundaryMsg.provider ?? null)))
 
   return [...stablePrefix, ...partialThreaded]
 }

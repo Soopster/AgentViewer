@@ -1,11 +1,7 @@
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { randomUUID } from 'node:crypto'
 import path from 'node:path'
-import {
-  sanitizeChannelBridgeOutbox,
-  type ChannelBridgeOutboxEntry,
-  type ChannelBridgeOutboxStorage,
-} from './channelBridgeOutbox'
+import { sanitizeChannelBridgeOutbox, type ChannelBridgeOutboxEntry, type ChannelBridgeOutboxStorage } from './channelBridgeOutbox'
 import { readJson, updateJson } from './panels/jsonFile'
 import { sessionIdentityKey } from './sessionIdentity'
 import type { AgentProvider } from './types'
@@ -67,12 +63,23 @@ function sanitizeStore(parsed: unknown): BridgeMessageStore {
 // Read from disk each time: the web server and a TUI both append here. A file that cannot be read throws.
 const loadStore = async (): Promise<BridgeMessageStore> => sanitizeStore(await readJson<unknown>(BRIDGE_MESSAGES_FILE, {}))
 
-export async function loadBridgeMessagesForSession(provider: AgentProvider | undefined, sessionId: string, providerInstanceId?: string): Promise<BridgeMessage[]> {
+export async function loadBridgeMessagesForSession(
+  provider: AgentProvider | undefined,
+  sessionId: string,
+  providerInstanceId?: string,
+): Promise<BridgeMessage[]> {
   if (provider && provider !== 'claude') return []
   return (await loadStore())[storeKey(provider, sessionId, providerInstanceId)] ?? []
 }
 
-export async function addBridgeMessage(provider: AgentProvider | undefined, sessionId: string, kind: 'sent' | 'reply', text: string, timestamp?: string, providerInstanceId?: string): Promise<void> {
+export async function addBridgeMessage(
+  provider: AgentProvider | undefined,
+  sessionId: string,
+  kind: 'sent' | 'reply',
+  text: string,
+  timestamp?: string,
+  providerInstanceId?: string,
+): Promise<void> {
   if (provider && provider !== 'claude') {
     throw new Error('The channel bridge is only available for Claude sessions')
   }

@@ -6,5 +6,5 @@ export async function requestDevice(request: Request): Promise<string | null> {
   const verdict = await evaluateRequestTrust(request)
   if (verdict.source !== 'session' || !verdict.sessionId) return null
   const state = await getRemoteAccessState()
-  return state.sessions.find(session => session.id === verdict.sessionId)?.label ?? 'Paired device'
+  return state.sessions.find((session) => session.id === verdict.sessionId)?.label ?? 'Paired device'
 }

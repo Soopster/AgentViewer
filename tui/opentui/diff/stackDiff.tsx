@@ -39,19 +39,56 @@ export type StackDiffModelOptions = {
 export type StackDiffModel = ReturnType<typeof useStackDiffModel>
 
 export function useStackDiffModel(options: StackDiffModelOptions) {
-  const { diffText, documentKey, cwd, width, appearance = 'dark', wrap = true, tabWidth = 4, showLineNumbers = true, trailingColumns = 0, expandable = true, hideFileRows = false } = options
+  const {
+    diffText,
+    documentKey,
+    cwd,
+    width,
+    appearance = 'dark',
+    wrap = true,
+    tabWidth = 4,
+    showLineNumbers = true,
+    trailingColumns = 0,
+    expandable = true,
+    hideFileRows = false,
+  } = options
   const { expansions, change } = useDiffContext(cwd, documentKey)
-  const base = useMemo(() => diffText ? buildPierreDiffView(diffText, documentKey, null, appearance, false, expandable) : null, [diffText, documentKey, appearance, expandable])
-  const view = useMemo(() => base && expandable ? applyDiffContext(base, expansions) : base, [base, expandable, expansions])
-  const rows = useMemo(() => (view?.rows ?? []).filter(row => !(hideFileRows && row.tone === 'file')), [view, hideFileRows])
+  const base = useMemo(
+    () => (diffText ? buildPierreDiffView(diffText, documentKey, null, appearance, false, expandable) : null),
+    [diffText, documentKey, appearance, expandable],
+  )
+  const view = useMemo(() => (base && expandable ? applyDiffContext(base, expansions) : base), [base, expandable, expansions])
+  const rows = useMemo(() => (view?.rows ?? []).filter((row) => !(hideFileRows && row.tone === 'file')), [view, hideFileRows])
   const gutterDigits = useMemo(() => diffGutterDigits(rows), [rows])
   const textColumns = diffStackTextColumns(width, gutterDigits, showLineNumbers, trailingColumns)
-  const heights = useMemo(() => rows.map(row => diffStackRowHeight(row, textColumns, tabWidth, wrap)), [rows, textColumns, tabWidth, wrap])
-  const geometry: DiffGeometry = useMemo(() => buildDiffGeometry(rows.length, index => heights[index]!, index => diffRowKeys(rows[index]!)), [rows, heights])
-  const hunkRows = useMemo(() => rows.flatMap((row, index) => row.tone === 'hunk' ? [index] : []), [rows])
+  const heights = useMemo(() => rows.map((row) => diffStackRowHeight(row, textColumns, tabWidth, wrap)), [rows, textColumns, tabWidth, wrap])
+  const geometry: DiffGeometry = useMemo(
+    () =>
+      buildDiffGeometry(
+        rows.length,
+        (index) => heights[index]!,
+        (index) => diffRowKeys(rows[index]!),
+      ),
+    [rows, heights],
+  )
+  const hunkRows = useMemo(() => rows.flatMap((row, index) => (row.tone === 'hunk' ? [index] : [])), [rows])
   return {
-    files: base?.files, rows, heights, geometry, hunkRows, gutterDigits, textColumns, tabWidth, wrap, showLineNumbers, width, documentKey, appearance, cwd,
-    expansions, changeContext: change as (gap: DiffContextGap, collapse?: boolean) => void,
+    files: base?.files,
+    rows,
+    heights,
+    geometry,
+    hunkRows,
+    gutterDigits,
+    textColumns,
+    tabWidth,
+    wrap,
+    showLineNumbers,
+    width,
+    documentKey,
+    appearance,
+    cwd,
+    expansions,
+    changeContext: change as (gap: DiffContextGap, collapse?: boolean) => void,
   }
 }
 
@@ -62,15 +99,22 @@ export function stackDiffHunks(model: Pick<StackDiffModel, 'rows' | 'hunkRows'>)
   return model.hunkRows.map((start, index) => {
     const end = model.hunkRows[index + 1] ?? model.rows.length
     const lines = [model.rows[start]!.text]
-    let newStart = Infinity, newEnd = 0
+    let newStart = Infinity,
+      newEnd = 0
     for (let at = start + 1; at < end; at++) {
       const row = model.rows[at]!
       if (row.tone === 'file') break
       if (row.contextGap || !(row.tone === 'context' || row.tone === 'addition' || row.tone === 'deletion')) continue
       lines.push(`${row.tone === 'addition' ? '+' : row.tone === 'deletion' ? '-' : ' '}${row.text}`)
-      if (row.newLine != null) { newStart = Math.min(newStart, row.newLine); newEnd = Math.max(newEnd, row.newLine) }
+      if (row.newLine != null) {
+        newStart = Math.min(newStart, row.newLine)
+        newEnd = Math.max(newEnd, row.newLine)
+      }
     }
-    if (!Number.isFinite(newStart)) { newStart = 1; newEnd = 1 }
+    if (!Number.isFinite(newStart)) {
+      newStart = 1
+      newEnd = 1
+    }
     return { row: start, newStart, newEnd, text: lines.join('\n') }
   })
 }
@@ -78,12 +122,29 @@ export function stackDiffHunks(model: Pick<StackDiffModel, 'rows' | 'hunkRows'>)
 /** The row a host should treat as "the hunk the cursor is in" for a row index. */
 export function stackDiffHunkAt(model: Pick<StackDiffModel, 'hunkRows'>, rowIndex: number): number {
   let hunk = -1
-  for (const [index, row] of model.hunkRows.entries()) { if (row <= rowIndex) hunk = index; else break }
+  for (const [index, row] of model.hunkRows.entries()) {
+    if (row <= rowIndex) hunk = index
+    else break
+  }
   return hunk
 }
 
-export function StackDiffView({ model, theme, height, id, cursor = null, jumpKey, jumpRevision = 0, scrollRef, highlight = true, ready = true,
-  rowBackground, trailing, onRowPress, emptyText = 'No textual diff.' }: {
+export function StackDiffView({
+  model,
+  theme,
+  height,
+  id,
+  cursor = null,
+  jumpKey,
+  jumpRevision = 0,
+  scrollRef,
+  highlight = true,
+  ready = true,
+  rowBackground,
+  trailing,
+  onRowPress,
+  emptyText = 'No textual diff.',
+}: {
   model: StackDiffModel
   theme: TuiThemePalette
   /** Viewport rows; the view mounts only these plus overscan. */
@@ -107,21 +168,58 @@ export function StackDiffView({ model, theme, height, id, cursor = null, jumpKey
   const window = useDiffViewport(ref, model.geometry, model.documentKey, ready, height, jumpKey, undefined, jumpRevision)
   const highlights = useDiffHighlights(model.files, model.rows, window.start, window.end, model.appearance, highlight)
   useDiffSeen(model.rows, model.geometry, window.top, height, model.cwd, ready)
-  return <scrollbox ref={ref} id={id} height={height} flexShrink={0}>
-    {window.before > 0 ? <box height={window.before} flexShrink={0} /> : null}
-    {!model.rows.length ? <text fg={theme.dim}>{` ${emptyText}`}</text> : null}
-    {model.rows.slice(window.start, window.end).map((row, local) => {
-      const index = window.start + local
-      if (row.contextGap) return <DiffContextGapRow key={row.key} row={row} theme={theme} width={model.width} cursor={cursor === index}
-        onPress={collapse => { onRowPress?.(index); model.changeContext(row.contextGap!, collapse) }} />
-      const file = highlights.get(row.filePath ?? '')
-      const spans = row.newLine != null ? file?.new.get(row.newLine) : row.oldLine != null ? file?.old.get(row.oldLine) : undefined
-      return <DiffStackRow key={row.key} row={row} theme={theme} width={model.width} height={model.heights[index]!}
-        gutterDigits={model.gutterDigits} showLineNumbers={model.showLineNumbers} textColumns={model.textColumns}
-        tabWidth={model.tabWidth} wrap={model.wrap} spans={spans} cursor={cursor === index}
-        background={rowBackground?.(row, index)} trailing={trailing?.(row, index)}
-        onMouseUp={onRowPress ? event => { if (event.button === 0) { event.stopPropagation(); onRowPress(index) } } : undefined} />
-    })}
-    {window.after > 0 ? <box height={window.after} flexShrink={0} /> : null}
-  </scrollbox>
+  return (
+    <scrollbox ref={ref} id={id} height={height} flexShrink={0}>
+      {window.before > 0 ? <box height={window.before} flexShrink={0} /> : null}
+      {!model.rows.length ? <text fg={theme.dim}>{` ${emptyText}`}</text> : null}
+      {model.rows.slice(window.start, window.end).map((row, local) => {
+        const index = window.start + local
+        if (row.contextGap)
+          return (
+            <DiffContextGapRow
+              key={row.key}
+              row={row}
+              theme={theme}
+              width={model.width}
+              cursor={cursor === index}
+              onPress={(collapse) => {
+                onRowPress?.(index)
+                model.changeContext(row.contextGap!, collapse)
+              }}
+            />
+          )
+        const file = highlights.get(row.filePath ?? '')
+        const spans = row.newLine != null ? file?.new.get(row.newLine) : row.oldLine != null ? file?.old.get(row.oldLine) : undefined
+        return (
+          <DiffStackRow
+            key={row.key}
+            row={row}
+            theme={theme}
+            width={model.width}
+            height={model.heights[index]!}
+            gutterDigits={model.gutterDigits}
+            showLineNumbers={model.showLineNumbers}
+            textColumns={model.textColumns}
+            tabWidth={model.tabWidth}
+            wrap={model.wrap}
+            spans={spans}
+            cursor={cursor === index}
+            background={rowBackground?.(row, index)}
+            trailing={trailing?.(row, index)}
+            onMouseUp={
+              onRowPress
+                ? (event) => {
+                    if (event.button === 0) {
+                      event.stopPropagation()
+                      onRowPress(index)
+                    }
+                  }
+                : undefined
+            }
+          />
+        )
+      })}
+      {window.after > 0 ? <box height={window.after} flexShrink={0} /> : null}
+    </scrollbox>
+  )
 }

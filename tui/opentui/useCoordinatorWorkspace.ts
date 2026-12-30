@@ -20,13 +20,24 @@ export function useCoordinatorWorkspace(initial: ProtocolRunSnapshot | null, res
         const next = await readTuiProtocolRun(runId)
         if (disposed || !next || next.run.id !== runId) return
         const nextSignature = JSON.stringify(next)
-        if (nextSignature !== signature) { signature = nextSignature; setObserved(next) }
-      } catch { /* Keep the last confirmed gates on transient read failures. */ }
-      finally { pending = false }
+        if (nextSignature !== signature) {
+          signature = nextSignature
+          setObserved(next)
+        }
+      } catch {
+        /* Keep the last confirmed gates on transient read failures. */
+      } finally {
+        pending = false
+      }
     }
     void refresh()
-    const timer = setInterval(() => { void refresh() }, 5000)
-    return () => { disposed = true; clearInterval(timer) }
+    const timer = setInterval(() => {
+      void refresh()
+    }, 5000)
+    return () => {
+      disposed = true
+      clearInterval(timer)
+    }
   }, [initial, runId])
   return observed?.run.id === runId ? observed : initial?.run.id === runId ? initial : null
 }

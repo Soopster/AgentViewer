@@ -47,11 +47,13 @@ for (let round = 0; round < 400; round += 1) {
   // Index → cells, at every grapheme boundary, against the buffer's own width
   // of that prefix.
   for (const index of boundaries(line)) {
-    assert.equal(cellColumnAt(line, index, measure), cellsOf(line.slice(0, index)),
-      `cells before index ${index} of ${JSON.stringify(line)}`)
+    assert.equal(cellColumnAt(line, index, measure), cellsOf(line.slice(0, index)), `cells before index ${index} of ${JSON.stringify(line)}`)
     // And back: the column of a boundary is that boundary.
-    assert.equal(indexAtCellColumn(line, cellsOf(line.slice(0, index)), measure), index,
-      `index at the cell column of boundary ${index} of ${JSON.stringify(line)}`)
+    assert.equal(
+      indexAtCellColumn(line, cellsOf(line.slice(0, index)), measure),
+      index,
+      `index at the cell column of boundary ${index} of ${JSON.stringify(line)}`,
+    )
     checked += 1
   }
   // Cells → index for every column. The result must be the grapheme the
@@ -68,8 +70,10 @@ for (let round = 0; round < 400; round += 1) {
     assert.ok(ends.includes(index), `column ${column} of ${JSON.stringify(line)} gave ${index}, not a grapheme boundary`)
     const at = cellsOf(line.slice(0, index))
     const next = ends.find((end) => end > index)
-    assert.ok(at <= cursor && (next === undefined || cellsOf(line.slice(0, next)) > cursor || at === cursor),
-      `column ${cursor} of ${JSON.stringify(line)} gave index ${index} at column ${at}`)
+    assert.ok(
+      at <= cursor && (next === undefined || cellsOf(line.slice(0, next)) > cursor || at === cursor),
+      `column ${cursor} of ${JSON.stringify(line)} gave index ${index} at column ${at}`,
+    )
     checked += 1
   }
 }
@@ -86,10 +90,16 @@ for (let round = 0; round < 60; round += 1) {
       const column = cellsOf(lines[line]!.slice(0, index))
       truth.setText(content)
       const expected = truth.positionToOffset(line, column)
-      assert.equal(displayOffsetAt(content, stringOffset, lineStarts, measure), expected,
-        `display offset of index ${stringOffset} in ${JSON.stringify(content)}`)
-      assert.equal(indexAtDisplayOffset(content, expected, lineStarts, measure), stringOffset,
-        `index at display offset ${expected} in ${JSON.stringify(content)}`)
+      assert.equal(
+        displayOffsetAt(content, stringOffset, lineStarts, measure),
+        expected,
+        `display offset of index ${stringOffset} in ${JSON.stringify(content)}`,
+      )
+      assert.equal(
+        indexAtDisplayOffset(content, expected, lineStarts, measure),
+        stringOffset,
+        `index at display offset ${expected} in ${JSON.stringify(content)}`,
+      )
       checked += 1
     }
   }
@@ -105,4 +115,6 @@ const native = typeof (core as unknown as { measureEditText?: unknown }).measure
 assert.equal(displayOffsetAt('abc\ndef', 5, [0, 4], measure), 5)
 assert.equal(indexAtDisplayOffset('abc\ndef', 5, [0, 4], measure), 5)
 
-console.log(`editor cells smoke passed (${checked} positions agree with the edit buffer; widths from ${native ? 'measureEditText' : 'a scratch buffer'}, both readers checked)`)
+console.log(
+  `editor cells smoke passed (${checked} positions agree with the edit buffer; widths from ${native ? 'measureEditText' : 'a scratch buffer'}, both readers checked)`,
+)

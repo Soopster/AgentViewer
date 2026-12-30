@@ -18,7 +18,13 @@ import { claudePermissionModeFromFrame } from '../lib/claudePermissionMode'
 import { effortToSdk } from '../lib/claudePool'
 import { formatClaudeRuntimeCounts, formatClaudeRuntimeDetailLines } from '../lib/claudeSdkFeatures'
 import { classifyClaudeUsageMessage, isClaudeUsageLimitError } from '../lib/claudeUsageLimits'
-import { defaultPermissionOptionIndex, extractClaudePermission, extractCopilotPermission, permissionMcpServerLabel, permissionOptionsFor } from '../lib/permissions'
+import {
+  defaultPermissionOptionIndex,
+  extractClaudePermission,
+  extractCopilotPermission,
+  permissionMcpServerLabel,
+  permissionOptionsFor,
+} from '../lib/permissions'
 import { isTransientSendError } from '../lib/transientError'
 import { rewindSkippedText } from '../lib/claudeSystemNotices'
 import { apiRetryStatus, liveTurnStatusText } from '../lib/liveTurnStatus'
@@ -59,11 +65,7 @@ assert.equal(
   false,
   'a usage limit delivered as HTTP 429 must not be auto-retried',
 )
-assert.equal(
-  isTransientSendError('Claude API error (HTTP 429): overloaded_error', 429, null),
-  true,
-  'a genuine overload must still be auto-retried',
-)
+assert.equal(isTransientSendError('Claude API error (HTTP 429): overloaded_error', 429, null), true, 'a genuine overload must still be auto-retried')
 
 // --- message mapping -------------------------------------------------------
 const RAW = [
@@ -76,7 +78,15 @@ const RAW = [
     session_id: 's',
   },
   { type: 'system', subtype: 'worker_shutting_down', reason: 'remote_control_disabled', uuid: 'u2', session_id: 's' },
-  { type: 'conversation_reset', new_conversation_id: 'abcdef12-0000-0000-0000-000000000000', trigger: 'clear', user_message_uuid: 'clear-1', timestamp: '2026-09-25T00:00:00Z', uuid: 'u3', session_id: 's' },
+  {
+    type: 'conversation_reset',
+    new_conversation_id: 'abcdef12-0000-0000-0000-000000000000',
+    trigger: 'clear',
+    user_message_uuid: 'clear-1',
+    timestamp: '2026-09-25T00:00:00Z',
+    uuid: 'u3',
+    session_id: 's',
+  },
 ] as ReadonlyArray<Record<string, unknown>>
 
 const EXPECTED: Record<string, { needle: string; level: string }> = {
@@ -91,10 +101,7 @@ for (const raw of RAW) {
   const block = threaded.blocks[0] as { subtype: string; payload: SystemMessagePayload }
   const expected = EXPECTED[block.subtype]
   assert.ok(expected, `unexpected mapped subtype ${block.subtype}`)
-  assert.ok(
-    typeof block.payload.content === 'string' && block.payload.content.length > 0,
-    `${block.subtype} mapped without renderable content`,
-  )
+  assert.ok(typeof block.payload.content === 'string' && block.payload.content.length > 0, `${block.subtype} mapped without renderable content`)
   assert.equal(block.payload.level, expected.level, `${block.subtype} mapped at the wrong severity`)
 
   // Both TUI formatters must recognize the subtype rather than falling through
@@ -118,10 +125,7 @@ for (const message of history) {
   const payload = message.message as SystemMessagePayload
   const expected = EXPECTED[payload.subtype]
   assert.ok(expected, `unexpected history subtype ${payload.subtype}`)
-  assert.ok(
-    typeof payload.content === 'string' && payload.content.length > 0,
-    `${payload.subtype} lost its content on the history path`,
-  )
+  assert.ok(typeof payload.content === 'string' && payload.content.length > 0, `${payload.subtype} lost its content on the history path`)
 }
 
 // SDK 0.3.247+ identifies housekeeping tasks that should stay out of the
@@ -134,14 +138,14 @@ const backgroundTasks = {
   ],
 } as unknown as SystemMessagePayload
 assert.deepEqual(formatClaudeRuntimeCounts(backgroundTasks), ['1 background task'])
-assert.deepEqual(formatClaudeRuntimeDetailLines(backgroundTasks), [
-  'Background tasks:',
-  '- 1. local_workflow running: Index the repository',
-])
-assert.deepEqual(formatClaudeRuntimeCounts({
-  subtype: 'background_tasks_changed',
-  tasks: [{ task_id: 'task-ambient', task_type: 'watcher', description: 'Watch for updates', ambient: true }],
-} as unknown as SystemMessagePayload), [])
+assert.deepEqual(formatClaudeRuntimeDetailLines(backgroundTasks), ['Background tasks:', '- 1. local_workflow running: Index the repository'])
+assert.deepEqual(
+  formatClaudeRuntimeCounts({
+    subtype: 'background_tasks_changed',
+    tasks: [{ task_id: 'task-ambient', task_type: 'watcher', description: 'Watch for updates', ambient: true }],
+  } as unknown as SystemMessagePayload),
+  [],
+)
 
 // --- warm-pool effort changes ---------------------------------------------
 // applyFlagSettings({effortLevel}) applies a named-level change in place, so
@@ -149,14 +153,23 @@ assert.deepEqual(formatClaudeRuntimeCounts({
 // `thinking` config, which has no live control method — those must still
 // respawn, or a warm entry would silently keep thinking enabled after the user
 // turned it off. This mirrors the exact predicate ClaudePool.compatible() uses.
-const liveApplicable = (from: string | undefined, to: string | undefined) =>
-  Boolean(effortToSdk(from as never).effort && effortToSdk(to as never).effort)
+const liveApplicable = (from: string | undefined, to: string | undefined) => Boolean(effortToSdk(from as never).effort && effortToSdk(to as never).effort)
 
-for (const [from, to] of [['high', 'low'], ['low', 'max'], ['minimal', 'high']] as const) {
+for (const [from, to] of [
+  ['high', 'low'],
+  ['low', 'max'],
+  ['minimal', 'high'],
+] as const) {
   const want = from !== 'minimal'
   assert.equal(liveApplicable(from, to), want, `effort ${from} -> ${to} live-applicability regressed`)
 }
-for (const [from, to] of [['high', 'off'], ['off', 'high'], ['high', 'minimal'], ['high', undefined], [undefined, 'high']] as const) {
+for (const [from, to] of [
+  ['high', 'off'],
+  ['off', 'high'],
+  ['high', 'minimal'],
+  ['high', undefined],
+  [undefined, 'high'],
+] as const) {
   assert.equal(liveApplicable(from, to), false, `effort ${from} -> ${to} must force a respawn`)
 }
 
@@ -166,10 +179,11 @@ for (const [from, to] of [['high', 'off'], ['off', 'high'], ['high', 'minimal'],
 // invisible in a screenshot: the card looks exactly like a correct one, and the
 // only symptom is that the user can approve something with one keystroke that
 // the CLI said needed a deliberate choice.
-const claudeAsk = (data: Record<string, unknown>) => extractClaudePermission({
-  type: 'claude_permission',
-  event: { type: 'permission.requested', data: { requestId: 'req-1', sessionId: 's1', toolName: 'Bash', input: { command: 'rm -rf build' }, ...data } },
-})
+const claudeAsk = (data: Record<string, unknown>) =>
+  extractClaudePermission({
+    type: 'claude_permission',
+    event: { type: 'permission.requested', data: { requestId: 'req-1', sessionId: 's1', toolName: 'Bash', input: { command: 'rm -rf build' }, ...data } },
+  })
 
 // suppressAlwaysAllowRule outranks having suggestions to offer: the rule the
 // affordance would write grants more than this ask's own action, so it must not
@@ -185,8 +199,14 @@ assert.equal(claudeAsk({ defaultToNo: true })?.defaultToDeny, true)
 
 const denyFirst = claudeAsk({ defaultToNo: true, suggestions: [{ type: 'addRules' }] })!
 const denyFirstOptions = permissionOptionsFor(denyFirst)
-assert.equal(defaultPermissionOptionIndex(denyFirst, denyFirstOptions), denyFirstOptions.findIndex((o) => o.response === 'reject'))
-assert.ok(denyFirstOptions.some((o) => o.response === 'once'), 'approve must still be offered on a defaultToNo ask')
+assert.equal(
+  defaultPermissionOptionIndex(denyFirst, denyFirstOptions),
+  denyFirstOptions.findIndex((o) => o.response === 'reject'),
+)
+assert.ok(
+  denyFirstOptions.some((o) => o.response === 'once'),
+  'approve must still be offered on a defaultToNo ask',
+)
 // An ordinary ask is unchanged — this must not become "every card opens on Reject".
 assert.equal(defaultPermissionOptionIndex(claudeAsk({})!, permissionOptionsFor(claudeAsk({})!)), 0)
 
@@ -204,7 +224,13 @@ assert.equal(claudeAsk({})?.reason, undefined)
 assert.equal(limitPercent(99.6), 99)
 assert.equal(limitPercent(100), 100)
 assert.equal(limitPercent(41.5), 42)
-assert.equal(summarizeClaudePlanLimits({ rate_limits_available: true, rate_limits: { five_hour: { utilization: 100, utilization_precise: 99.6, resets_at: null } } } as never)?.windows[0]?.utilization, 99.6)
+assert.equal(
+  summarizeClaudePlanLimits({
+    rate_limits_available: true,
+    rate_limits: { five_hour: { utilization: 100, utilization_precise: 99.6, resets_at: null } },
+  } as never)?.windows[0]?.utilization,
+  99.6,
+)
 
 // Cancelling a queued message answers from the CLI, never assumes: false once it
 // has started, and a runtime without the control says so.
@@ -236,10 +262,7 @@ const rerunHistory = normalizeClaudeHistoryMessages([rerunFrame()])
 assert.equal(rerunHistory.length, 1)
 assert.equal(rerunHistory[0]!.resumeReason, 'host_draining', 'history path dropped resume_reason')
 // An ordinary turn carries nothing, or every card would claim to be a re-run.
-assert.equal(
-  normalizeClaudeHistoryMessages([{ ...rerunFrame(), resume_reason: undefined }])[0]!.resumeReason,
-  undefined,
-)
+assert.equal(normalizeClaudeHistoryMessages([{ ...rerunFrame(), resume_reason: undefined }])[0]!.resumeReason, undefined)
 
 // It has to survive threading to reach either renderer, and then the TUI card —
 // the badge and the header meta are both derived from it, not re-read.
@@ -260,10 +283,11 @@ assert.ok(
 // that server is one this host registered or a project config that chose the
 // same name. The card must key its label on `source`, and a configured name is
 // untrusted text: an invisible character must be shown, not rendered.
-const mcpAsk = (mcpServer: unknown) => extractClaudePermission({
-  type: 'claude_permission',
-  event: { type: 'permission.requested', data: { requestId: 'req-mcp', sessionId: 's1', toolName: 'mcp__coord__claim', input: {}, mcpServer } },
-})!
+const mcpAsk = (mcpServer: unknown) =>
+  extractClaudePermission({
+    type: 'claude_permission',
+    event: { type: 'permission.requested', data: { requestId: 'req-mcp', sessionId: 's1', toolName: 'mcp__coord__claim', input: {}, mcpServer } },
+  })!
 assert.equal(permissionMcpServerLabel(mcpAsk({ name: 'brumby', source: 'sdk' })), 'MCP · brumby · brumby (built-in)')
 assert.equal(permissionMcpServerLabel(mcpAsk({ name: 'brumby', source: 'project' })), 'MCP · brumby · configured · project')
 // An unrecognized source is configuration, never promoted to built-in.
@@ -294,7 +318,9 @@ for (const [label, content] of [
 ] as const) {
   assert.ok(content.includes('working directory was deleted'), `${label} path dropped the startup failure hint`)
 }
-const startupCardText = JSON.stringify(formatTranscriptCards(buildThreadedMessages(historyStartup)).flatMap((card) => (card.expandedLines ?? card.lines).map((cardLine) => cardLine.text)))
+const startupCardText = JSON.stringify(
+  formatTranscriptCards(buildThreadedMessages(historyStartup)).flatMap((card) => (card.expandedLines ?? card.lines).map((cardLine) => cardLine.text)),
+)
 assert.ok(startupCardText.includes('fix: '), 'TUI result card does not show the startup failure fix')
 // SDK 0.3.314 adds a distinct failure when a required sandbox cannot run.
 const sandboxFailure = { ...startupFailure, errors: ['Sandbox unavailable'], startup_failure_reason: 'sandbox_required_unavailable' }
@@ -311,37 +337,50 @@ assert.equal(
 // --- task stopped by a worker restart (SDK 0.3.274) ------------------------
 // Its status is a plain 'stopped', which reads as someone having stopped it —
 // the one explanation it is not.
-const orphanedTask = normalizeClaudeHistoryMessages([{
-  type: 'system',
-  uuid: 'task-orphan',
-  session_id: 's',
-  message: {
-    subtype: 'task_notification',
-    task_id: 'task-1',
-    status: 'stopped',
-    reason: 'worker_restart',
-    output_file: '/tmp/out',
-    summary: 'Index the repository',
+const orphanedTask = normalizeClaudeHistoryMessages([
+  {
+    type: 'system',
+    uuid: 'task-orphan',
+    session_id: 's',
+    message: {
+      subtype: 'task_notification',
+      task_id: 'task-1',
+      status: 'stopped',
+      reason: 'worker_restart',
+      output_file: '/tmp/out',
+      summary: 'Index the repository',
+    },
   },
-}])
+])
 const orphanedCards = JSON.stringify(formatTranscriptCards(buildThreadedMessages(orphanedTask)))
 assert.ok(orphanedCards.includes('worker restart'), 'TUI task card does not say the worker restart stopped it')
 
 const rewrittenResult = {
-  type: 'user', uuid: 'rewrite-reply', session_id: 's',
-  message: { role: 'user', content: [
-    { type: 'tool_result', tool_use_id: 'rewritten', content: 'edited output' },
-    { type: 'tool_result', tool_use_id: 'plain', content: 'ordinary output' },
-  ] },
-  tool_result_meta: [{ id: 'plain', call_ended: true }, { id: 'rewritten', rewritten_by_plugin: true }],
+  type: 'user',
+  uuid: 'rewrite-reply',
+  session_id: 's',
+  message: {
+    role: 'user',
+    content: [
+      { type: 'tool_result', tool_use_id: 'rewritten', content: 'edited output' },
+      { type: 'tool_result', tool_use_id: 'plain', content: 'ordinary output' },
+    ],
+  },
+  tool_result_meta: [
+    { id: 'plain', call_ended: true },
+    { id: 'rewritten', rewritten_by_plugin: true },
+  ],
 }
 const liveResults = extractClaudeStreamToolResults(rewrittenResult)
 assert.equal(liveResults[0]?.tool_result_meta?.rewritten_by_plugin, true)
 assert.equal(liveResults[1]?.tool_result_meta?.rewritten_by_plugin, undefined)
 const [historyResult] = normalizeClaudeHistoryMessages([rewrittenResult])
-assert.deepEqual('content' in historyResult.message && Array.isArray(historyResult.message.content)
-  && historyResult.message.content.map(block => block.type === 'tool_result' ? block.tool_result_meta : null),
-liveResults.map(block => block.tool_result_meta))
+assert.deepEqual(
+  'content' in historyResult.message &&
+    Array.isArray(historyResult.message.content) &&
+    historyResult.message.content.map((block) => (block.type === 'tool_result' ? block.tool_result_meta : null)),
+  liveResults.map((block) => block.tool_result_meta),
+)
 assert.equal(claudePermissionModeFromFrame({ type: 'system', subtype: 'init', permissionMode: 'dontAsk' }), 'dontAsk')
 assert.equal(claudePermissionModeFromFrame({ type: 'system', subtype: 'status', permissionMode: 'auto' }), 'auto')
 assert.equal(claudePermissionModeFromFrame({ type: 'assistant', subtype: 'status', permissionMode: 'auto' }), undefined)
@@ -353,10 +392,19 @@ const cardText = (payload: Record<string, unknown>) => {
   assert.equal(threaded.length, 1, `${String(payload.subtype)} produced no row`)
   const live = normalizeClaudeStreamThreadedMessage(systemRow(payload))
   assert.ok(live, `${String(payload.subtype)} is dropped while streaming`)
-  assert.deepEqual(formatTranscriptCards([live]).map(card => card.lines), formatTranscriptCards(threaded).map(card => card.lines), 'live and reloaded cards differ')
+  assert.deepEqual(
+    formatTranscriptCards([live]).map((card) => card.lines),
+    formatTranscriptCards(threaded).map((card) => card.lines),
+    'live and reloaded cards differ',
+  )
   const block = threaded[0]!.blocks[0] as { subtype: string; payload: SystemMessagePayload }
   const web = describeClaudeSystem(block.subtype, block.payload)
-  return { tui: JSON.stringify(formatTranscriptCards(threaded)), expanded: JSON.stringify(formatMessageExpanded(threaded, threaded[0]!.uuid!)), web: `${web.detailPreview}\n${web.body}`, tone: web.tone }
+  return {
+    tui: JSON.stringify(formatTranscriptCards(threaded)),
+    expanded: JSON.stringify(formatMessageExpanded(threaded, threaded[0]!.uuid!)),
+    web: `${web.detailPreview}\n${web.body}`,
+    tone: web.tone,
+  }
 }
 const lost = cardText({ subtype: 'session_writes_lost', error_code: 'ENOSPC', lost: ['transcript', 'global_config'], transcript_session_ids: ['s'] })
 for (const text of [lost.tui, lost.expanded, lost.web]) {
@@ -364,7 +412,10 @@ for (const text of [lost.tui, lost.expanded, lost.web]) {
 }
 assert.match(lost.web, /disk was full/)
 assert.equal(lost.tone, 'var(--red)')
-const compacted = cardText({ subtype: 'compact_boundary', compact_metadata: { trigger: 'auto', pre_tokens: 180_000, post_tokens: 24_300, duration_ms: 12_340 } })
+const compacted = cardText({
+  subtype: 'compact_boundary',
+  compact_metadata: { trigger: 'auto', pre_tokens: 180_000, post_tokens: 24_300, duration_ms: 12_340 },
+})
 for (const text of [compacted.tui, compacted.expanded, compacted.web]) assert.match(text, /180k → 24\.3k tokens · 12\.3s · auto/)
 // CLIs from before post_tokens still say what they know.
 assert.match(cardText({ subtype: 'compact_boundary', compact_metadata: { trigger: 'manual', pre_tokens: 900 } }).web, /from 900 tokens · manual/)
@@ -387,7 +438,10 @@ assert.match(gaps, /1 file had no usable backup/)
 
 assert.equal(fastModeShortfall({ type: 'result', fast_mode_state: 'on' }), null)
 assert.equal(fastModeShortfall({ type: 'result' }), null, 'an older CLI that says nothing is not a shortfall')
-assert.match(fastModeShortfall({ type: 'result', fast_mode_state: 'off', fast_mode_disabled_reason: 'extra_usage_disabled' }) ?? '', /extra usage is not enabled/)
+assert.match(
+  fastModeShortfall({ type: 'result', fast_mode_state: 'off', fast_mode_disabled_reason: 'extra_usage_disabled' }) ?? '',
+  /extra usage is not enabled/,
+)
 assert.match(fastModeShortfall({ type: 'result', fast_mode_state: 'cooldown' }) ?? '', /rate limit/)
 const fastModels = [
   { value: 'default', displayName: 'Default', description: '', resolvedModel: 'claude-a' },
@@ -404,12 +458,27 @@ const codexModels = mapCodexModelsToSessionModels([
   { model: 'a', displayName: 'A', description: '', supportedReasoningEfforts: ['low', 'max', 'ultra'], serviceTiers: [{ id: 'priority' }] },
   { model: 'b', displayName: 'B', description: '', serviceTiers: [] },
 ])
-assert.deepEqual(codexModels.map(model => model.supportsFastMode), [true, false])
-assert.deepEqual(effortPickerOptions('codex', codexModels[0] as never).map(option => option.value), ['auto', 'low', 'max'])
+assert.deepEqual(
+  codexModels.map((model) => model.supportsFastMode),
+  [true, false],
+)
+assert.deepEqual(
+  effortPickerOptions('codex', codexModels[0] as never).map((option) => option.value),
+  ['auto', 'low', 'max'],
+)
 
-const copilotAsk = (commandSummary?: string) => extractCopilotPermission({ type: 'copilot_event', event: { type: 'permission.requested', data: {
-  requestId: 'r', permissionRequest: { kind: 'shell', fullCommandText: 'rm -rf build', intention: 'Clean up' }, ...(commandSummary ? { commandSummary } : {}),
-} } })
+const copilotAsk = (commandSummary?: string) =>
+  extractCopilotPermission({
+    type: 'copilot_event',
+    event: {
+      type: 'permission.requested',
+      data: {
+        requestId: 'r',
+        permissionRequest: { kind: 'shell', fullCommandText: 'rm -rf build', intention: 'Clean up' },
+        ...(commandSummary ? { commandSummary } : {}),
+      },
+    },
+  })
 assert.equal(copilotAsk()?.reason, 'Clean up')
 assert.equal(copilotAsk('Deletes the\nbuild folder')?.reason, 'Clean up · Copilot says this command: Deletes the build folder')
 assert.equal(copilotAsk('Deletes nothing')?.command, 'rm -rf build', 'the summary never replaces the command')

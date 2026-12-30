@@ -33,14 +33,19 @@ try {
 
   const refreshed = await refreshReview({ cwd, source: 'working', viewId: 'tui-view', requestId: 'reload-1' })
   assert.notEqual(refreshed.document.revision, before.document.revision, 'reload fetches the latest Git patch')
-  assert.equal(refreshed.views.find(view => view.id === 'tui-view')?.surface, 'tui', 'reload preserves the selected open view')
+  assert.equal(refreshed.views.find((view) => view.id === 'tui-view')?.surface, 'tui', 'reload preserves the selected open view')
   assert.equal(refreshed.document.files[0], 'a.ts')
-  assert.equal((await refreshReview({ cwd, source: 'working', viewId: 'tui-view', requestId: 'reload-1' })).sequence, refreshed.sequence, 'stable request ID is idempotent')
+  assert.equal(
+    (await refreshReview({ cwd, source: 'working', viewId: 'tui-view', requestId: 'reload-1' })).sequence,
+    refreshed.sequence,
+    'stable request ID is idempotent',
+  )
 
   await writeFile(join(cwd, 'a.ts'), 'export const value = 4\n')
   const cliEntry = fileURLToPath(new URL('../bin/brumby-review.ts', import.meta.url))
   const cli = await exec('bun', [cliEntry, 'reload', '--source', 'working', '--view-id', 'tui-view', '--request-id', 'reload-cli'], {
-    cwd, env: { ...process.env, BRUMBY_REVIEW_DIR: reviewDir },
+    cwd,
+    env: { ...process.env, BRUMBY_REVIEW_DIR: reviewDir },
   })
   const cliResult = JSON.parse(cli.stdout)
   assert.notEqual(cliResult.document.revision, refreshed.document.revision, 'terminal command refreshes the open view')

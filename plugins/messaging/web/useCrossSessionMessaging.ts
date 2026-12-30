@@ -7,10 +7,22 @@ import { addressableSessionKey, resolveAddressableSession, type AddressableSessi
 import type { MessagingFeedback, MessagingWorkspaceModel } from './types'
 import { useDocumentVisible } from '@/components/shell/useDocumentVisible'
 
-export type MessagingOptions = { service: PluginMessagingService; initialRecipient?: string; onRecipientChange?: (sessionId: string) => void; useState?: WebPluginViewProps['useState'] }
-function useLocalState<T>(_name: string, initial: T) { return useState(initial) }
+export type MessagingOptions = {
+  service: PluginMessagingService
+  initialRecipient?: string
+  onRecipientChange?: (sessionId: string) => void
+  useState?: WebPluginViewProps['useState']
+}
+function useLocalState<T>(_name: string, initial: T) {
+  return useState(initial)
+}
 
-export function useCrossSessionMessaging({ service, initialRecipient, onRecipientChange, useState: useScopedState = useLocalState }: MessagingOptions): MessagingWorkspaceModel {
+export function useCrossSessionMessaging({
+  service,
+  initialRecipient,
+  onRecipientChange,
+  useState: useScopedState = useLocalState,
+}: MessagingOptions): MessagingWorkspaceModel {
   const [sessions, setSessions] = useState<AddressableSession[]>([])
   const [selectedSessionId, setSelectedSessionId] = useScopedState('recipient', '')
   const [message, updateMessage] = useScopedState('draft', '')
@@ -27,21 +39,30 @@ export function useCrossSessionMessaging({ service, initialRecipient, onRecipien
   const readRef = useRef<{ abort: AbortController; promise: Promise<void> } | null>(null)
   const sendRef = useRef<AbortController | null>(null)
 
-  const setMessage = useCallback((text: string) => {
-    draftRef.current = { text, version: draftRef.current.version + 1 }
-    updateMessage(text)
-  }, [updateMessage])
-  const select = useCallback((sessionId: string) => {
-    if (selectedRef.current !== sessionId) selectionVersionRef.current++
-    selectedRef.current = sessionId
-    setSelectedSessionId(sessionId)
-    setDeliveryFeedback(null)
-  }, [setSelectedSessionId])
-  const selectSession = useCallback((sessionId: string) => {
-    select(sessionId)
-    setDiscoveryError(null)
-    onRecipientChange?.(sessionId)
-  }, [select, onRecipientChange])
+  const setMessage = useCallback(
+    (text: string) => {
+      draftRef.current = { text, version: draftRef.current.version + 1 }
+      updateMessage(text)
+    },
+    [updateMessage],
+  )
+  const select = useCallback(
+    (sessionId: string) => {
+      if (selectedRef.current !== sessionId) selectionVersionRef.current++
+      selectedRef.current = sessionId
+      setSelectedSessionId(sessionId)
+      setDeliveryFeedback(null)
+    },
+    [setSelectedSessionId],
+  )
+  const selectSession = useCallback(
+    (sessionId: string) => {
+      select(sessionId)
+      setDiscoveryError(null)
+      onRecipientChange?.(sessionId)
+    },
+    [select, onRecipientChange],
+  )
 
   useEffect(() => {
     mountedRef.current = true
@@ -56,38 +77,41 @@ export function useCrossSessionMessaging({ service, initialRecipient, onRecipien
     return () => scope.dispose()
   }, [])
 
-  const refresh = useCallback((foreground = true): Promise<void> => {
-    if (!mountedRef.current) return Promise.resolve()
-    if (foreground) setLoading(true)
-    if (readRef.current) return readRef.current.promise
-    const request = { abort: new AbortController(), promise: Promise.resolve() }
-    readRef.current = request
-    request.promise = (async () => {
-      try {
-        const next = await service.list(undefined, request.abort.signal)
-        if (request.abort.signal.aborted || readRef.current !== request) return
-        setSessions(next)
-        setDiscoveryError(null)
-        if (!next.some(session => addressableSessionKey(session) === selectedRef.current)) {
-          const requestedAddress = initialRecipientRef.current
-          const requested = requestedAddress ? resolveAddressableSession(next, requestedAddress) : next[0]
-          select(requested ? addressableSessionKey(requested) : '')
-          if (requestedAddress && !requested) setDiscoveryError('Choose a recipient: the requested address is missing or ambiguous.')
+  const refresh = useCallback(
+    (foreground = true): Promise<void> => {
+      if (!mountedRef.current) return Promise.resolve()
+      if (foreground) setLoading(true)
+      if (readRef.current) return readRef.current.promise
+      const request = { abort: new AbortController(), promise: Promise.resolve() }
+      readRef.current = request
+      request.promise = (async () => {
+        try {
+          const next = await service.list(undefined, request.abort.signal)
+          if (request.abort.signal.aborted || readRef.current !== request) return
+          setSessions(next)
+          setDiscoveryError(null)
+          if (!next.some((session) => addressableSessionKey(session) === selectedRef.current)) {
+            const requestedAddress = initialRecipientRef.current
+            const requested = requestedAddress ? resolveAddressableSession(next, requestedAddress) : next[0]
+            select(requested ? addressableSessionKey(requested) : '')
+            if (requestedAddress && !requested) setDiscoveryError('Choose a recipient: the requested address is missing or ambiguous.')
+          }
+        } catch (cause) {
+          if (!request.abort.signal.aborted && readRef.current === request) {
+            setDiscoveryError(cause instanceof Error ? cause.message : 'Session discovery failed.')
+          }
+        } finally {
+          if (readRef.current === request) {
+            readRef.current = null
+            // eslint-disable-next-line react-doctor/no-loading-flag-reset-outside-finally -- inside finally; obsolete requests cannot finish a newer refresh
+            setLoading(false)
+          }
         }
-      } catch (cause) {
-        if (!request.abort.signal.aborted && readRef.current === request) {
-          setDiscoveryError(cause instanceof Error ? cause.message : 'Session discovery failed.')
-        }
-      } finally {
-        if (readRef.current === request) {
-          readRef.current = null
-          // eslint-disable-next-line react-doctor/no-loading-flag-reset-outside-finally -- inside finally; obsolete requests cannot finish a newer refresh
-          setLoading(false)
-        }
-      }
-    })()
-    return request.promise
-  }, [select, service])
+      })()
+      return request.promise
+    },
+    [select, service],
+  )
 
   useEffect(() => {
     if (!visible) return
@@ -123,9 +147,13 @@ export function useCrossSessionMessaging({ service, initialRecipient, onRecipien
       if (abort.signal.aborted) return
       if (selectionVersion === selectionVersionRef.current) {
         if (draftVersion === draftRef.current.version) setMessage('')
-        setDeliveryFeedback({ kind: 'success', text: result.mode === 'steered'
-          ? `Delivered to ${result.targetName ?? 'the running session'}.`
-          : `Started a new turn for ${result.targetName ?? 'the session'}.` })
+        setDeliveryFeedback({
+          kind: 'success',
+          text:
+            result.mode === 'steered'
+              ? `Delivered to ${result.targetName ?? 'the running session'}.`
+              : `Started a new turn for ${result.targetName ?? 'the session'}.`,
+        })
       }
       if (document.visibilityState !== 'hidden') void refresh(false)
     } catch (cause) {
@@ -141,7 +169,16 @@ export function useCrossSessionMessaging({ service, initialRecipient, onRecipien
     }
   }, [refresh, setMessage, service])
 
-  return { sessions, selectedSessionId, message, setMessage, loading, sending,
+  return {
+    sessions,
+    selectedSessionId,
+    message,
+    setMessage,
+    loading,
+    sending,
     feedback: deliveryFeedback ?? (discoveryError ? { kind: 'error' as const, text: discoveryError } : null),
-    refresh, selectSession, sendMessage }
+    refresh,
+    selectSession,
+    sendMessage,
+  }
 }

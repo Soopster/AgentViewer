@@ -14,24 +14,13 @@ function preview(text: string) {
   if (text.includes('\0')) return 'Binary file · preview unavailable'
   return text.length > limit ? text.slice(0, limit) + '\n… preview truncated' : text
 }
-async function run(
-  cwd: string,
-  action: keyof HistoryRequest,
-  input: HistoryRequest[keyof HistoryRequest],
-  signal?: AbortSignal,
-) {
+async function run(cwd: string, action: keyof HistoryRequest, input: HistoryRequest[keyof HistoryRequest], signal?: AbortSignal) {
   if (!isAbsolute(cwd)) throw new Error('An absolute repository path is required')
   const git = async (args: string[], dir = cwd, abort = signal) =>
-    (await exec('git', args, { cwd: dir, signal: abort, encoding: 'utf8', maxBuffer: 32 * 1024 * 1024, timeout: 30000 }))
-      .stdout
+    (await exec('git', args, { cwd: dir, signal: abort, encoding: 'utf8', maxBuffer: 32 * 1024 * 1024, timeout: 30000 })).stdout
   const root = await realpath((await git(['rev-parse', '--show-toplevel'])).trimEnd())
   async function page(dir: string, head: string | undefined, skip: number, count: number) {
-    const log = head
-      ? await git(
-          ['log', '--first-parent', '--format=%H%x00%P%x00%ct%x00%s', '--skip=' + skip, '-n', String(count + 1), head],
-          dir,
-        )
-      : ''
+    const log = head ? await git(['log', '--first-parent', '--format=%H%x00%P%x00%ct%x00%s', '--skip=' + skip, '-n', String(count + 1), head], dir) : ''
     const commits = log.trimEnd().split('\n').filter(Boolean)
     const moments: Moment[] = commits.slice(0, count).map((line) => {
       const [sha, parents, time, label] = line.split('\0')
@@ -94,12 +83,7 @@ async function run(
       const t = turns.find((t) => t.ref === (input as HistoryRequest['context']).ref)
       if (!t?.sessionId || !t.providerInstanceId || !isAgentProvider(t.provider)) return null
       const { readCheckpointExchange, persistedSessionKey } = await import('./sessionPersistence')
-      return readCheckpointExchange(
-        persistedSessionKey(t.provider, t.sessionId, t.providerInstanceId),
-        t.turnRequestId,
-        t.label,
-        t.createdAt,
-      )
+      return readCheckpointExchange(persistedSessionKey(t.provider, t.sessionId, t.providerInstanceId), t.turnRequestId, t.label, t.createdAt)
     }
     const { id } = input as HistoryRequest['branch']
     const turn = turns.find((t) => t.ref === id)
@@ -114,9 +98,7 @@ async function run(
         ).trim()
       : sha
     if (action === 'previewBranch') {
-      const files = turn
-        ? (await git(['diff', '--name-only', '-z', base, sha, ...SNAPSHOT_PATHSPEC], root)).split('\0').filter(Boolean)
-        : []
+      const files = turn ? (await git(['diff', '--name-only', '-z', base, sha, ...SNAPSHOT_PATHSPEC], root)).split('\0').filter(Boolean) : []
       return {
         base,
         files,
@@ -147,10 +129,7 @@ async function run(
   const diff = ['diff', '--no-ext-diff', '--no-textconv', '--no-renames', '--no-color']
   if (action === 'changes') {
     const args = ['-z', from, to, ...SNAPSHOT_PATHSPEC]
-    const [names, stats] = await Promise.all([
-      git([...diff, '--name-status', ...args], root),
-      git([...diff, '--numstat', ...args], root),
-    ])
+    const [names, stats] = await Promise.all([git([...diff, '--name-status', ...args], root), git([...diff, '--numstat', ...args], root)])
     const statuses = names.split('\0')
     return stats
       .split('\0')
@@ -167,8 +146,7 @@ async function run(
       })
   }
   const { path, view } = input as HistoryRequest['file']
-  if (!path || path.split('/').some((s) => !s || s === '..' || s === '.' || s === '.brumby-data'))
-    throw new Error('Invalid snapshot path')
+  if (!path || path.split('/').some((s) => !s || s === '..' || s === '.' || s === '.brumby-data')) throw new Error('Invalid snapshot path')
   try {
     if (view === 'diff') return preview(await git([...diff, from, to, '--', ':(literal)' + path], root))
     const rev = view === 'before' ? from : to
@@ -178,15 +156,10 @@ async function run(
     if (type.trim() !== 'blob') return 'Submodule or directory'
     return preview(await git(['cat-file', 'blob', blob], root))
   } catch (e) {
-    if ((e as NodeJS.ErrnoException).code === 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER')
-      return 'Preview truncated · exceeds 32 MiB'
+    if ((e as NodeJS.ErrnoException).code === 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER') return 'Preview truncated · exceeds 32 MiB'
     throw e
   }
 }
 
-export const timeMachine: TimeMachineService = <K extends keyof HistoryRequest>(
-  cwd: string,
-  action: K,
-  input: HistoryRequest[K],
-  signal?: AbortSignal,
-) => run(cwd, action, input, signal) as Promise<HistoryResults[K]>
+export const timeMachine: TimeMachineService = <K extends keyof HistoryRequest>(cwd: string, action: K, input: HistoryRequest[K], signal?: AbortSignal) =>
+  run(cwd, action, input, signal) as Promise<HistoryResults[K]>

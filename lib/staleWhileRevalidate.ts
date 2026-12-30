@@ -17,10 +17,12 @@ export function createStaleWhileRevalidate<T>(options: { freshMs: number; maxSta
   const refresh = (key: string, read: () => Promise<T>): Promise<T> => {
     let pending = reads.get(key)
     if (pending) return pending
-    pending = read().then(value => {
-      if (!options.isEmpty(value)) keep(key, value)
-      return value
-    }).finally(() => reads.delete(key))
+    pending = read()
+      .then((value) => {
+        if (!options.isEmpty(value)) keep(key, value)
+        return value
+      })
+      .finally(() => reads.delete(key))
     reads.set(key, pending)
     return pending
   }

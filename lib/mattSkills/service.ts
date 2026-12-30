@@ -6,7 +6,11 @@ import { skillPackLibrary } from '../skillPacks/library'
 
 export const mattLibrary = skillPackLibrary('matt-skills', 'BRUMBY_MATT_SKILLS_DIR')
 
-export interface MattSkill { name: string; description: string; userInvoked: boolean }
+export interface MattSkill {
+  name: string
+  description: string
+  userInvoked: boolean
+}
 export interface MattSkillsState {
   version: string
   skills: MattSkill[]
@@ -25,7 +29,7 @@ function checkoutRoot(cwd: string): string {
 
 export function mattSetup(cwd: string): MattSkillsState['setup'] {
   const root = checkoutRoot(cwd)
-  const files = SETUP_FILES.map(file => ({ path: file, exists: existsSync(/* turbopackIgnore: true */ path.join(/* turbopackIgnore: true */ root, file)) }))
+  const files = SETUP_FILES.map((file) => ({ path: file, exists: existsSync(/* turbopackIgnore: true */ path.join(/* turbopackIgnore: true */ root, file)) }))
   return { root, configured: files[0]!.exists, files }
 }
 
@@ -38,7 +42,9 @@ export function parseMattSkill(name: string, source: string): MattSkill {
 
 export async function readMattSkills(cwd: string): Promise<MattSkillsState> {
   let version = 'missing'
-  try { version = String((JSON.parse(await readFile(path.join(mattLibrary.libraryDir(), 'VENDOR.json'), 'utf8')) as { version?: string }).version ?? 'unknown') } catch {}
-  const skills = await Promise.all(mattLibrary.list().map(async name => parseMattSkill(name, await readFile(mattLibrary.skillFile(name), 'utf8'))))
+  try {
+    version = String((JSON.parse(await readFile(path.join(mattLibrary.libraryDir(), 'VENDOR.json'), 'utf8')) as { version?: string }).version ?? 'unknown')
+  } catch {}
+  const skills = await Promise.all(mattLibrary.list().map(async (name) => parseMattSkill(name, await readFile(mattLibrary.skillFile(name), 'utf8'))))
   return { version, skills, setup: mattSetup(cwd) }
 }

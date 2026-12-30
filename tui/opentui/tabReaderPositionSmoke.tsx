@@ -13,54 +13,74 @@ import { testRender, act } from './testRender'
 process.chdir(mkdtempSync(path.join(tmpdir(), 'brumby-tab-position-')))
 const count = Number(process.env.TUI_TAB_POSITION_MESSAGES ?? 600)
 const sessions: Session[] = ['a', 'b'].map((id, i) => ({
-  sessionId: `tab-position-${id}`, provider: 'codex', cwd: process.cwd(),
-  summary: `Position ${id}`, lastModified: 1700000000000 - i,
+  sessionId: `tab-position-${id}`,
+  provider: 'codex',
+  cwd: process.cwd(),
+  summary: `Position ${id}`,
+  lastModified: 1700000000000 - i,
 }))
 const details = sessions.map((session) => {
   const rawMessages: SessionMessage[] = Array.from({ length: count }, (_, i) => ({
-    type: i % 2 ? 'assistant' : 'user', uuid: `${session.sessionId}-${i}`,
-    session_id: session.sessionId, parent_tool_use_id: null,
+    type: i % 2 ? 'assistant' : 'user',
+    uuid: `${session.sessionId}-${i}`,
+    session_id: session.sessionId,
+    parent_tool_use_id: null,
     message: { role: i % 2 ? 'assistant' : 'user', content: `Message ${i}\n${'A line of transcript text.\n'.repeat(6)}` },
   }))
   const threadedMessages = buildThreadedMessages(rawMessages)
-  return { info: session, rawMessages, threadedMessages, transcriptCards: formatTranscriptCards(threadedMessages),
-    transcriptCardsDensity: 'balanced' as const, transcriptCardsShowToolCalls: true, contextUsage: null }
+  return {
+    info: session,
+    rawMessages,
+    threadedMessages,
+    transcriptCards: formatTranscriptCards(threadedMessages),
+    transcriptCardsDensity: 'balanced' as const,
+    transcriptCardsShowToolCalls: true,
+    contextUsage: null,
+  }
 })
 const detailFor = (session: Session) => details[sessions.findIndex((candidate) => candidate.sessionId === session.sessionId)]
 const specifier = 'bun:test'
-const { mock } = await import(specifier) as { mock: { module: (name: string, factory: () => unknown) => void } }
+const { mock } = (await import(specifier)) as { mock: { module: (name: string, factory: () => unknown) => void } }
 const client = await import('./sessionDetailWorkerClient')
-mock.module('./sessionDetailWorkerClient', () => ({ ...client,
+mock.module('./sessionDetailWorkerClient', () => ({
+  ...client,
   readTuiSessionsAsync: async () => sessions,
   readTuiSessionDetailAsync: async (session: Session) => detailFor(session),
   warmTranscriptAsync: async () => {},
 }))
 const metadata = await import('./metadataWorkerClient')
-mock.module('./metadataWorkerClient', () => ({ ...metadata,
-  readTuiSessionMetadataAsync: async () => ({ currentModel: null, contextUsage: null }),
-}))
+mock.module('./metadataWorkerClient', () => ({ ...metadata, readTuiSessionMetadataAsync: async () => ({ currentModel: null, contextUsage: null }) }))
 const service = await import('../../lib/tui/service')
-mock.module('../../lib/tui/service', () => ({ ...service,
-  readTuiProvider: async () => 'codex', readTuiTranscriptView: async () => 'conversation',
-  readTuiSessions: async () => sessions, readTuiSessionDetail: async (session: Session) => detailFor(session),
+mock.module('../../lib/tui/service', () => ({
+  ...service,
+  readTuiProvider: async () => 'codex',
+  readTuiTranscriptView: async () => 'conversation',
+  readTuiSessions: async () => sessions,
+  readTuiSessionDetail: async (session: Session) => detailFor(session),
   readTuiSessionMetadata: async () => ({ models: [], currentModel: null, contextUsage: null }),
   readTuiRuntimeActivity: async () => ({ running: [], waiting: [], attention: [] }),
-  listTuiRunningSessions: async () => [], prewarmTuiSession: async () => {},
-  readTuiSlashCommands: async () => [], readTuiComposerOptions: async () => ({ agents: [], models: [] }),
+  listTuiRunningSessions: async () => [],
+  prewarmTuiSession: async () => {},
+  readTuiSlashCommands: async () => [],
+  readTuiComposerOptions: async () => ({ agents: [], models: [] }),
   // Deliberately unavailable durable state: returning to a tab must not rely
   // on its debounced write finishing, or replace its snapshot with stale disk.
-  readTuiSessionReaderState: async () => null, writeTuiSessionReaderState: async () => {},
+  readTuiSessionReaderState: async () => null,
+  writeTuiSessionReaderState: async () => {},
 }))
 const { default: App, readRootRenderCount } = await import('./App')
 const setup = await testRender(<App />, { width: 140, height: 44, kittyKeyboard: true })
 const settle = async (ms = 160) => {
   const until = performance.now() + ms
   while (performance.now() < until) {
-    await act(async () => { await setup.flush(); await new Promise((resolve) => setTimeout(resolve, 16)) })
+    await act(async () => {
+      await setup.flush()
+      await new Promise((resolve) => setTimeout(resolve, 16))
+    })
   }
 }
 const key = async (name: string, ms = 160) => {
-  act(() => name === 'tab' ? setup.mockInput.pressTab() : setup.mockInput.pressKey(name))
+  act(() => (name === 'tab' ? setup.mockInput.pressTab() : setup.mockInput.pressKey(name)))
   await settle(ms)
 }
 const scroll = () => {
@@ -108,7 +128,9 @@ try {
   await key('ARROW_LEFT', 600)
   assert.deepEqual(location(0), a, 'Switching back while another tab loads does not overwrite the snapshot')
   const viewport = scroll().viewport
-  await act(async () => { await setup.mockMouse.scroll(viewport.x + 5, viewport.y + 3, 'down') })
+  await act(async () => {
+    await setup.mockMouse.scroll(viewport.x + 5, viewport.y + 3, 'down')
+  })
   await settle(60)
   const wheeled = location(0)
   assert.notDeepEqual(wheeled, a, 'The real mouse wheel moved the viewport')

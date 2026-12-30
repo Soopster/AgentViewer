@@ -1,6 +1,14 @@
 /** @jsxImportSource @opentui/react */
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { PopoverDetachButton, popoverFrameCells, popoverRootProps, type TuiPluginKeyEvent, type TuiThemePalette, KeyHints, rowMouse } from '../../../../tui/opentui/shell/sdk'
+import {
+  PopoverDetachButton,
+  popoverFrameCells,
+  popoverRootProps,
+  type TuiPluginKeyEvent,
+  type TuiThemePalette,
+  KeyHints,
+  rowMouse,
+} from '../../../../tui/opentui/shell/sdk'
 import type { TuiTranscriptCard } from '../../../../tui/format'
 import type { PluginSessionInsightsService } from '../../../../lib/plugins/sessionInsights'
 import type { Session } from '../../../../lib/types'
@@ -28,7 +36,20 @@ const kept = (row: Extract<TouchedRow, { kind: 'file' }>) =>
 
 const isFile = (row: TouchedRow | undefined): row is Extract<TouchedRow, { kind: 'file' }> => row?.kind === 'file'
 
-export function ChangedFilesPopover({ theme, width, height, cards, session, insights, loading, onOpenFile, onClose, onDetach, onKeyHandlerReady, docked = false }: Props) {
+export function ChangedFilesPopover({
+  theme,
+  width,
+  height,
+  cards,
+  session,
+  insights,
+  loading,
+  onOpenFile,
+  onClose,
+  onDetach,
+  onKeyHandlerReady,
+  docked = false,
+}: Props) {
   const cwd = typeof session?.cwd === 'string' ? session.cwd : undefined
   // The provenance index is the source: it records each edit with the prompt that led to it and can say how
   // many lines still survive. A session it has not indexed yet falls back to the transcript's own edit stats.
@@ -36,15 +57,23 @@ export function ChangedFilesPopover({ theme, width, height, cards, session, insi
   const sessionKey = session?.provider && session.sessionId ? `${session.provider}:${session.sessionId}` : null
   useEffect(() => {
     setIndexed(null)
-    if (!session?.provider || !session.sessionId || !insights) { setIndexed([]); return }
+    if (!session?.provider || !session.sessionId || !insights) {
+      setIndexed([])
+      return
+    }
     let cancelled = false
-    void insights.provenance({ provider: session.provider, sessionId: session.sessionId })
+    void insights
+      .provenance({ provider: session.provider, sessionId: session.sessionId })
       .then(({ summary, edits }) => {
         if (cancelled) return
         setIndexed(edits.length > 0 ? touchedTurnsFromProvenance(edits, summary) : [])
       })
-      .catch(() => { if (!cancelled) setIndexed([]) })
-    return () => { cancelled = true }
+      .catch(() => {
+        if (!cancelled) setIndexed([])
+      })
+    return () => {
+      cancelled = true
+    }
   }, [sessionKey])
   const fromIndex = indexed !== null && indexed.length > 0
   const turns = useMemo(() => (fromIndex ? indexed! : cards ? touchedTurns(cards) : []), [fromIndex, indexed, cards])
@@ -55,15 +84,26 @@ export function ChangedFilesPopover({ theme, width, height, cards, session, insi
   const selectedRow = rows[fileIndexes[at] ?? -1]
 
   const move = useCallback((delta: number) => setCursor((value) => Math.max(0, Math.min(value + delta, fileIndexes.length - 1))), [fileIndexes.length])
-  const handleKey = useCallback((key: TuiPluginKeyEvent) => {
-    if (key.name === 'escape') { onClose(); return }
-    if (key.name === 'down' || key.sequence === 'j') move(1)
-    else if (key.name === 'up' || key.sequence === 'k') move(-1)
-    else if (key.sequence === 'g') setCursor(0)
-    else if (key.sequence === 'G') setCursor(fileIndexes.length - 1)
-    else if (key.name === 'return' && isFile(selectedRow) && onOpenFile) { onOpenFile(selectedRow.path); onClose() }
-  }, [fileIndexes.length, move, onClose, onOpenFile, selectedRow])
-  useEffect(() => { onKeyHandlerReady(handleKey) }, [handleKey, onKeyHandlerReady])
+  const handleKey = useCallback(
+    (key: TuiPluginKeyEvent) => {
+      if (key.name === 'escape') {
+        onClose()
+        return
+      }
+      if (key.name === 'down' || key.sequence === 'j') move(1)
+      else if (key.name === 'up' || key.sequence === 'k') move(-1)
+      else if (key.sequence === 'g') setCursor(0)
+      else if (key.sequence === 'G') setCursor(fileIndexes.length - 1)
+      else if (key.name === 'return' && isFile(selectedRow) && onOpenFile) {
+        onOpenFile(selectedRow.path)
+        onClose()
+      }
+    },
+    [fileIndexes.length, move, onClose, onOpenFile, selectedRow],
+  )
+  useEffect(() => {
+    onKeyHandlerReady(handleKey)
+  }, [handleKey, onKeyHandlerReady])
 
   const frame = popoverFrameCells(docked)
   const popW = docked ? width : Math.min(width - 4, 100)
@@ -94,18 +134,48 @@ export function ChangedFilesPopover({ theme, width, height, cards, session, insi
     >
       {!docked && onDetach ? <PopoverDetachButton theme={theme} onPress={onDetach} /> : null}
       <text fg={theme.muted} wrapMode="none">
-        {clip((loading && !cards) || (indexed === null && !cards) ? 'Reading…' : rows.length === 0 ? 'No files edited in this session' : `${distinct} file${distinct === 1 ? '' : 's'} · +${totalAdded} −${totalRemoved} · ${turns.length} turn${turns.length === 1 ? '' : 's'}`)}
+        {clip(
+          (loading && !cards) || (indexed === null && !cards)
+            ? 'Reading…'
+            : rows.length === 0
+              ? 'No files edited in this session'
+              : `${distinct} file${distinct === 1 ? '' : 's'} · +${totalAdded} −${totalRemoved} · ${turns.length} turn${turns.length === 1 ? '' : 's'}`,
+        )}
       </text>
-      <box flexDirection="column" height={listRows} onMouseScroll={(event: { scroll?: { direction?: string } }) => move(event.scroll?.direction === 'up' ? -1 : 1)}>
-        {visible.map((row) => row.kind === 'turn' ? (
-          <text key={row.key} fg={theme.cyan} wrapMode="none">
-            {clip(`${row.title}  ·  ${row.fileCount} file${row.fileCount === 1 ? '' : 's'}  +${row.added} −${row.removed}`)}
-          </text>
-        ) : (
-          <text key={row.key} fg={row === selectedRow ? theme.text : theme.muted} bg={row === selectedRow ? theme.surface3 : undefined} wrapMode="none" {...rowMouse({ index: fileIndexes.indexOf(rows.indexOf(row)), selected: row === selectedRow, select: setCursor, activate: () => { if (onOpenFile) { onOpenFile(row.path); onClose() } } })}>
-            {clip(`${row === selectedRow ? '▎' : ' '} +${String(row.added).padEnd(4)} ${fromIndex ? kept(row) : `−${String(row.removed).padEnd(4)} `}${relativeTo(cwd, row.path)}`)}
-          </text>
-        ))}
+      <box
+        flexDirection="column"
+        height={listRows}
+        onMouseScroll={(event: { scroll?: { direction?: string } }) => move(event.scroll?.direction === 'up' ? -1 : 1)}
+      >
+        {visible.map((row) =>
+          row.kind === 'turn' ? (
+            <text key={row.key} fg={theme.cyan} wrapMode="none">
+              {clip(`${row.title}  ·  ${row.fileCount} file${row.fileCount === 1 ? '' : 's'}  +${row.added} −${row.removed}`)}
+            </text>
+          ) : (
+            <text
+              key={row.key}
+              fg={row === selectedRow ? theme.text : theme.muted}
+              bg={row === selectedRow ? theme.surface3 : undefined}
+              wrapMode="none"
+              {...rowMouse({
+                index: fileIndexes.indexOf(rows.indexOf(row)),
+                selected: row === selectedRow,
+                select: setCursor,
+                activate: () => {
+                  if (onOpenFile) {
+                    onOpenFile(row.path)
+                    onClose()
+                  }
+                },
+              })}
+            >
+              {clip(
+                `${row === selectedRow ? '▎' : ' '} +${String(row.added).padEnd(4)} ${fromIndex ? kept(row) : `−${String(row.removed).padEnd(4)} `}${relativeTo(cwd, row.path)}`,
+              )}
+            </text>
+          ),
+        )}
       </box>
       <box flexGrow={1} />
       <KeyHints hint={`j/k move · g/G ends · enter open in editor · esc close`} theme={theme} fg={theme.dim} />

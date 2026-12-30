@@ -87,12 +87,22 @@ export function paintReaderHover(node: Renderable, color: string) {
   if (node instanceof TextRenderable) {
     const previous = node.bg
     node.bg = color
-    return { node, restore() { if (!node.isDestroyed) node.bg = previous } }
+    return {
+      node,
+      restore() {
+        if (!node.isDestroyed) node.bg = previous
+      },
+    }
   }
   if (node instanceof BoxRenderable) {
     const previous = node.backgroundColor
     node.backgroundColor = color
-    return { node, restore() { if (!node.isDestroyed) node.backgroundColor = previous } }
+    return {
+      node,
+      restore() {
+        if (!node.isDestroyed) node.backgroundColor = previous
+      },
+    }
   }
   return null
 }

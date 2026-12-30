@@ -47,9 +47,7 @@ function rustcHostTriple() {
 
 function main() {
   if (!existsSync(standaloneDir)) {
-    throw new Error(
-      `${standaloneDir} not found — run \`npm run build\` first (requires output: 'standalone' in next.config.ts).`,
-    )
+    throw new Error(`${standaloneDir} not found — run \`npm run build\` first (requires output: 'standalone' in next.config.ts).`)
   }
 
   console.log('[prepare-desktop] assembling Next.js standalone resources...')

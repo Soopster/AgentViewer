@@ -43,11 +43,18 @@ async function setup() {
   // checkout often lives: the host is bundled into the archive folder instead.
   const script = path.join(directory, 'host.js')
   await run(process.execPath, ['build', fileURLToPath(import.meta.url), '--target=bun', `--outfile=${script}`])
-  await writeFile(wrapper, windows
-    ? `@echo off\r\n${archive ? `set "BRUMBY_ARCHIVE_DIR=${archive}"\r\n` : ''}"${process.execPath}" "${script}" host\r\n`
-    : `#!/bin/sh\n${archive ? `export BRUMBY_ARCHIVE_DIR=${quote(archive)}\n` : ''}exec ${quote(process.execPath)} ${quote(script)} host\n`)
+  await writeFile(
+    wrapper,
+    windows
+      ? `@echo off\r\n${archive ? `set "BRUMBY_ARCHIVE_DIR=${archive}"\r\n` : ''}"${process.execPath}" "${script}" host\r\n`
+      : `#!/bin/sh\n${archive ? `export BRUMBY_ARCHIVE_DIR=${quote(archive)}\n` : ''}exec ${quote(process.execPath)} ${quote(script)} host\n`,
+  )
   await chmod(wrapper, 0o755)
-  const manifest = JSON.stringify({ name: HOST_NAME, description: 'Brumby chat sync', path: wrapper, type: 'stdio', allowed_origins: [`chrome-extension://${await extensionId()}/`] }, null, 2)
+  const manifest = JSON.stringify(
+    { name: HOST_NAME, description: 'Brumby chat sync', path: wrapper, type: 'stdio', allowed_origins: [`chrome-extension://${await extensionId()}/`] },
+    null,
+    2,
+  )
   for (const target of hostDirectories()) {
     await mkdir(target, { recursive: true })
     await writeFile(path.join(target, `${HOST_NAME}.json`), manifest)
@@ -67,7 +74,9 @@ Synced conversations appear under "Imported chats".`)
 
 const [command] = process.argv.slice(2)
 if (command === 'host') {
-  await serveSync(process.stdin, (frame) => { process.stdout.write(frame) })
+  await serveSync(process.stdin, (frame) => {
+    process.stdout.write(frame)
+  })
 } else if (command === 'setup') {
   await setup()
 } else {

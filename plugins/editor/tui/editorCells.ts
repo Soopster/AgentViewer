@@ -44,7 +44,10 @@ export function graphemeWidthReader(widthMethod: WidthMethod, options: { viaBuff
     scratch.setCursor(0, 0)
     return scratch.getEOL().col
   }
-  read.dispose = () => { scratch?.destroy(); scratch = null }
+  read.dispose = () => {
+    scratch?.destroy()
+    scratch = null
+  }
   return read
 }
 
@@ -61,7 +64,10 @@ export function bufferCellMeasure(widthMethod: WidthMethod): CellMeasure {
     cache.set(grapheme, width)
     return width
   }
-  measure.dispose = () => { cache.clear(); read.dispose?.() }
+  measure.dispose = () => {
+    cache.clear()
+    read.dispose?.()
+  }
   measures.set(widthMethod, measure)
   return measure
 }

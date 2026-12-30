@@ -26,7 +26,6 @@ import {
   type DeskTableInput,
 } from '../../plugins/desk/tui/deskModel'
 
-
 const fail = (message: string): never => {
   console.error(message)
   process.exit(1)
@@ -44,7 +43,11 @@ assert.deepEqual(parseDeskCommand(''), { kind: 'none' })
 
 // Every layout tiles its area exactly — no overlap, no gap at the right or bottom.
 for (const layout of DESK_LAYOUTS) {
-  for (const [w, h] of [[120, 37], [173, 41], [81, 23]] as const) {
+  for (const [w, h] of [
+    [120, 37],
+    [173, 41],
+    [81, 23],
+  ] as const) {
     const rects = deskPanelRects(layout, w, h)
     assert.equal(rects.length, Number(layout))
     const covered = new Uint8Array(w * h)
@@ -56,7 +59,10 @@ for (const layout of DESK_LAYOUTS) {
         }
       }
     }
-    assert.ok(covered.every((cell) => cell === 1), `layout ${layout} leaves a gap at ${w}x${h}`)
+    assert.ok(
+      covered.every((cell) => cell === 1),
+      `layout ${layout} leaves a gap at ${w}x${h}`,
+    )
   }
 }
 
@@ -65,7 +71,17 @@ assert.equal(deskFit('ab', 5), 'ab   ')
 assert.equal(deskFit('ab', 5, 'right'), '   ab')
 assert.equal(deskFit('🚀 launch', 6), '🚀 la…')
 assert.equal(deskFit('漢字テスト', 5), '漢字…')
-assert.equal(deskColumnWidths([{ title: 'A', width: 3 }, { title: 'B', width: 'flex' }, { title: 'C', width: 4 }], 40).reduce((a, b) => a + b, 0) + 2, 40)
+assert.equal(
+  deskColumnWidths(
+    [
+      { title: 'A', width: 3 },
+      { title: 'B', width: 'flex' },
+      { title: 'C', width: 4 },
+    ],
+    40,
+  ).reduce((a, b) => a + b, 0) + 2,
+  40,
+)
 
 const now = Date.UTC(2026, 9, 18, 3, 0, 0)
 const minute = 60_000
@@ -75,14 +91,30 @@ const sessions: Session[] = [
   { sessionId: 'cccc-3333-old', provider: 'claude', summary: 'Write the release notes', lastModified: now - 30 * 60 * minute, cwd: '/src/alpha' },
   { sessionId: 'dddd-4444-pi', provider: 'pi', summary: '🚀 Rocket launch checklist', lastModified: now - 5 * 60 * minute, cwd: '/src/gamma' },
 ]
-const activity = new Map<string, DeskActivity>([['claude:aaaa-1111-run', 'running'], ['codex:bbbb-2222-ask', 'needs-input']])
+const activity = new Map<string, DeskActivity>([
+  ['claude:aaaa-1111-run', 'running'],
+  ['codex:bbbb-2222-ask', 'needs-input'],
+])
 const baseInput: DeskTableInput = {
-  sessions, activity, upticks: new Set(['claude:aaaa-1111-run']), now, alerts: [], loaded: null,
-  loadedCards: null, loadedContext: null, loadedModel: null, loadedMessageCount: null, chartWidth: 60, chartHeight: 8,
+  sessions,
+  activity,
+  upticks: new Set(['claude:aaaa-1111-run']),
+  now,
+  alerts: [],
+  loaded: null,
+  loadedCards: null,
+  loadedContext: null,
+  loadedModel: null,
+  loadedMessageCount: null,
+  chartWidth: 60,
+  chartHeight: 8,
 }
 const monitor = buildMonitorTable(baseInput)
 assert.equal(monitor.rows.length, 4)
-assert.deepEqual(monitor.rows.map((row) => row.cells[3].text), ['RUN', 'ASK', '—', '—'])
+assert.deepEqual(
+  monitor.rows.map((row) => row.cells[3].text),
+  ['RUN', 'ASK', '—', '—'],
+)
 assert.equal(monitor.rows[0].cells[5].text, '▲', 'an uptick marks CHG')
 const indices = buildIndicesTable(baseInput)
 const claudeIndex = indices.rows.find((row) => row.key === 'wei:claude')!
@@ -107,7 +139,17 @@ function Harness() {
     <DeskView
       sessions={sessions}
       activity={activity}
-      alerts={[{ key: 'p1', sessionKey: 'codex:bbbb-2222-ask', provider: 'codex', sessionTitle: 'Refactor billing service', title: 'Bash: rm -rf build', needsInput: true, createdAt: now }]}
+      alerts={[
+        {
+          key: 'p1',
+          sessionKey: 'codex:bbbb-2222-ask',
+          provider: 'codex',
+          sessionTitle: 'Refactor billing service',
+          title: 'Bash: rm -rf build',
+          needsInput: true,
+          createdAt: now,
+        },
+      ]}
       loaded={loaded}
       loadedCards={null}
       loadedContext={null}
@@ -116,23 +158,40 @@ function Harness() {
       themeActive={false}
       width={140}
       height={40}
-      onLoadSession={(session) => { loads.push(session.sessionId); setLoaded(session) }}
-      onOpenSession={(session) => { opened.push(session.sessionId) }}
+      onLoadSession={(session) => {
+        loads.push(session.sessionId)
+        setLoaded(session)
+      }}
+      onOpenSession={(session) => {
+        opened.push(session.sessionId)
+      }}
       onOpenAlert={() => {}}
-      onApplyTheme={() => { themed += 1 }}
-      onClose={() => { closed += 1 }}
-      onKeyHandlerReady={(handler) => { keyHandler = handler }}
+      onApplyTheme={() => {
+        themed += 1
+      }}
+      onClose={() => {
+        closed += 1
+      }}
+      onKeyHandlerReady={(handler) => {
+        keyHandler = handler
+      }}
     />
   )
 }
 
 const setup = await testRender(<Harness />, { width: 140, height: 40 })
 const settle = async (ms = 60) => {
-  await act(async () => { await new Promise((resolve) => setTimeout(resolve, ms)) })
-  await act(async () => { await setup.flush() })
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, ms))
+  })
+  await act(async () => {
+    await setup.flush()
+  })
 }
 const press = async (name: string, extra: Partial<{ ctrl: boolean; shift: boolean; sequence: string }> = {}) => {
-  act(() => { keyHandler?.({ name, ctrl: false, shift: false, sequence: name.length === 1 ? name : '', ...extra }) })
+  act(() => {
+    keyHandler?.({ name, ctrl: false, shift: false, sequence: name.length === 1 ? name : '', ...extra })
+  })
   await settle()
 }
 const type = async (text: string) => {
@@ -207,19 +266,25 @@ if (!frame.includes('2) TOP') || !frame.includes('LAYOUT 2')) fail(`⌃L did not
 // Tab moves focus; the focused panel's chip goes yellow.
 await press('tab')
 // Row 1 is the command line, which names the focused panel too; the chip is below the tape.
-const panelTwoRow = setup.captureCharFrame().split('\n').findIndex((line, row) => row > 2 && line.includes('2) TOP'))
+const panelTwoRow = setup
+  .captureCharFrame()
+  .split('\n')
+  .findIndex((line, row) => row > 2 && line.includes('2) TOP'))
 if (!setup.captureCharFrame().split('\n')[1].includes('2) TOP')) fail('the command line does not name the focused panel')
 const panelTwoCol = setup.captureCharFrame().split('\n')[panelTwoRow].indexOf('2) TOP')
-if (hex(spanAt(panelTwoRow, panelTwoCol).bg) !== DESK_COLORS.yellow) fail(`Tab did not focus panel 2: ${hex(spanAt(panelTwoRow, panelTwoCol).bg)} at ${panelTwoRow},${panelTwoCol}\n${setup.captureCharFrame()}`)
+if (hex(spanAt(panelTwoRow, panelTwoCol).bg) !== DESK_COLORS.yellow)
+  fail(`Tab did not focus panel 2: ${hex(spanAt(panelTwoRow, panelTwoCol).bg)} at ${panelTwoRow},${panelTwoCol}\n${setup.captureCharFrame()}`)
 
 // The clock and the tape move on their own cells.
 const moving = await watchCells(setup, 2300)
 if (moving.frames !== 0) fail(`The desk drew ${moving.frames} frames for its clock and tape`)
 const deskRows = setup.captureCharFrame().split('\n')
 const clocks = moving.runs.filter((run) => /^\d\d:\d\d:\d\d$/.test(run.text))
-if (clocks.length < 2 || clocks.some((run) => !/^\d\d:\d\d:\d\d$/.test(deskRows[run.y]!.slice(run.x, run.x + 8)))) fail(`The clock did not tick in place: ${JSON.stringify(clocks)}`)
+if (clocks.length < 2 || clocks.some((run) => !/^\d\d:\d\d:\d\d$/.test(deskRows[run.y]!.slice(run.x, run.x + 8))))
+  fail(`The clock did not tick in place: ${JSON.stringify(clocks)}`)
 const tape = moving.runs.filter((run) => run.text.length === 140).map((run) => run.text)
-if (tape.length < 6 || tape.some((text, i) => i > 0 && !text.startsWith(tape[i - 1]!.slice(1, 120)))) fail(`The tape did not move one cell a step: ${JSON.stringify(tape.slice(0, 2))}`)
+if (tape.length < 6 || tape.some((text, i) => i > 0 && !text.startsWith(tape[i - 1]!.slice(1, 120))))
+  fail(`The tape did not move one cell a step: ${JSON.stringify(tape.slice(0, 2))}`)
 await press('t', { ctrl: true })
 if ((await watchCells(setup, 800)).runs.some((run) => run.text.length === 140)) fail('⌃T did not hold the tape')
 await press('t', { ctrl: true })
@@ -254,7 +319,9 @@ assert.equal(BLOOMBERG_THEME.violet, '#fb8b1e')
 assert.equal(BLOOMBERG_LIGHT_THEME.bg, '#fbfaf7')
 const { default: OpenTuiApp } = await import('./App')
 const app = await testRender(<OpenTuiApp />, { width: 120, height: 40, kittyKeyboard: true })
-await act(async () => { await new Promise((resolve) => setTimeout(resolve, 2500)) })
+await act(async () => {
+  await new Promise((resolve) => setTimeout(resolve, 2500))
+})
 {
   const backgrounds = new Map<string, number>()
   for (const line of app.captureSpans().lines) {
@@ -268,27 +335,53 @@ await act(async () => { await new Promise((resolve) => setTimeout(resolve, 2500)
   const raised = (backgrounds.get(BLOOMBERG_LIGHT_THEME.surface2) ?? 0) + (backgrounds.get(BLOOMBERG_LIGHT_THEME.surface3) ?? 0)
   if (raised === 0) fail(`bloomberg-light did not paint the app: ${JSON.stringify([...backgrounds.entries()].sort((a, b) => b[1] - a[1]).slice(0, 4))}`)
 }
-act(() => { app.mockInput.pressKey('k', { ctrl: true }) })
-await act(async () => { await app.flush() })
-act(() => { app.mockInput.pressKey('b') })
-await act(async () => { await new Promise((resolve) => setTimeout(resolve, 400)) })
-await act(async () => { await app.flush() })
+act(() => {
+  app.mockInput.pressKey('k', { ctrl: true })
+})
+await act(async () => {
+  await app.flush()
+})
+act(() => {
+  app.mockInput.pressKey('b')
+})
+await act(async () => {
+  await new Promise((resolve) => setTimeout(resolve, 400))
+})
+await act(async () => {
+  await app.flush()
+})
 let appFrame = app.captureCharFrame()
 if (!appFrame.includes('BRUMBY ▸ DESK')) fail(`⌃K b did not open the desk:\n${appFrame}`)
 // Letters belong to the desk's command line, not the app's shortcuts.
-act(() => { app.mockInput.pressKey('t') })
-await act(async () => { await app.flush() })
+act(() => {
+  app.mockInput.pressKey('t')
+})
+await act(async () => {
+  await app.flush()
+})
 appFrame = app.captureCharFrame()
 if (!/1\) MON\s+T█/.test(appFrame.replace(/\n/g, ' '))) fail(`a letter did not reach the desk's command line:\n${appFrame}`)
-act(() => { app.mockInput.pressEscape() })
-await act(async () => { await app.flush() })
-act(() => { app.mockInput.pressEscape() })
-await act(async () => { await new Promise((resolve) => setTimeout(resolve, 200)) })
-await act(async () => { await app.flush() })
+act(() => {
+  app.mockInput.pressEscape()
+})
+await act(async () => {
+  await app.flush()
+})
+act(() => {
+  app.mockInput.pressEscape()
+})
+await act(async () => {
+  await new Promise((resolve) => setTimeout(resolve, 200))
+})
+await act(async () => {
+  await app.flush()
+})
 appFrame = app.captureCharFrame()
 if (appFrame.includes('BRUMBY ▸ DESK')) fail(`Escape did not close the desk:\n${appFrame}`)
 if (!appFrame.includes('To:')) fail(`the app did not come back after the desk:\n${appFrame}`)
 app.renderer.destroy()
 
-console.log('Desk smoke passed (commands, layouts tile, cell-aware columns, tables, autocomplete, MENU, row <GO>, search, layout, focus, theme, CANCEL, colours, both themes, ⌃K b in the App)')
+console.log(
+  'Desk smoke passed (commands, layouts tile, cell-aware columns, tables, autocomplete, MENU, row <GO>, search, layout, focus, theme, CANCEL, colours, both themes, ⌃K b in the App)',
+)
 process.exit(0)

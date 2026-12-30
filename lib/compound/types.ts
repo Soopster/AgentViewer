@@ -11,7 +11,13 @@ export const STAGE_INFO: Readonly<Record<CeStage, { label: string; skill: string
   compound: { label: 'Compound', skill: 'ce-compound', summary: 'Keep the lesson so the next change is easier' },
 }
 
-export interface CePlanUnit { id: string; title: string; dependsOn: string[]; files: string[]; line: number }
+export interface CePlanUnit {
+  id: string
+  title: string
+  dependsOn: string[]
+  files: string[]
+  line: number
+}
 export interface CePlan {
   path: string
   title: string
@@ -26,12 +32,40 @@ export interface CePlan {
   /** Product Contract only until it has implementation units. */
   ready: boolean
 }
-export interface CeSolution { path: string; title: string; date: string; problemType: string; component: string; module: string; severity: string; tags: string[]; issues: string[] }
-export interface CeDocument { path: string; title: string; date: string; kind: 'brainstorm' | 'ideation' | 'strategy' | 'concepts' | 'standards' }
-export interface CeSkill { name: string; description: string }
+export interface CeSolution {
+  path: string
+  title: string
+  date: string
+  problemType: string
+  component: string
+  module: string
+  severity: string
+  tags: string[]
+  issues: string[]
+}
+export interface CeDocument {
+  path: string
+  title: string
+  date: string
+  kind: 'brainstorm' | 'ideation' | 'strategy' | 'concepts' | 'standards'
+}
+export interface CeSkill {
+  name: string
+  description: string
+}
 
-export interface CeFinding { severity: string; title: string; file: string; line: string }
-export interface CeReview { status: string; verdict: string; findings: number; actionable: CeFinding[] }
+export interface CeFinding {
+  severity: string
+  title: string
+  file: string
+  line: string
+}
+export interface CeReview {
+  status: string
+  verdict: string
+  findings: number
+  actionable: CeFinding[]
+}
 
 export type CePipelineStatus = 'running' | 'gate' | 'paused' | 'done' | 'stopped'
 export type CeGate = 'brainstorm' | 'plan'
@@ -71,12 +105,13 @@ export interface CeState {
   pipeline: CePipeline | null
 }
 
-export interface CeArtifact { path: string; content: string; sha256: string }
+export interface CeArtifact {
+  path: string
+  content: string
+  sha256: string
+}
 
-export type CeAction =
-  | { action: 'init' }
-  | { action: 'save'; path: string; content: string; sha256: string }
-  | { action: 'stop'; pipeline: string }
+export type CeAction = { action: 'init' } | { action: 'save'; path: string; content: string; sha256: string } | { action: 'stop'; pipeline: string }
 
 export function ceSessionKey(session: { provider?: string; providerInstanceId?: string; sessionId: string }): string {
   const provider = session.provider ?? 'claude'

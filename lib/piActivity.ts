@@ -58,13 +58,10 @@ function createState(): PiActivityState {
   }
 }
 
-const state = globalThis.__brumbyPiActivityState
-  ?? (globalThis.__brumbyPiActivityState = createState())
+const state = globalThis.__brumbyPiActivityState ?? (globalThis.__brumbyPiActivityState = createState())
 
 function publish(patch: Partial<Omit<PiActivitySnapshot, 'revision' | 'updatedAt'>>, event?: Omit<PiActivityEvent, 'id' | 'timestamp'>): void {
-  const events = event
-    ? [...state.snapshot.events, { ...event, id: state.nextEventId++, timestamp: Date.now() }].slice(-MAX_EVENTS)
-    : state.snapshot.events
+  const events = event ? [...state.snapshot.events, { ...event, id: state.nextEventId++, timestamp: Date.now() }].slice(-MAX_EVENTS) : state.snapshot.events
   state.snapshot = {
     ...state.snapshot,
     ...patch,
@@ -82,10 +79,7 @@ function newestOperation(): PiActivityOperation | undefined {
 export function beginPiActivity(sessionId: string | undefined, headline: string): string {
   const token = `pi-${Date.now()}-${state.nextOperationId++}`
   state.operations.set(token, { token, sessionId, stage: 'loading-sdk', headline })
-  publish(
-    { active: true, stage: 'loading-sdk', headline, sessionId },
-    { tone: 'info', message: headline },
-  )
+  publish({ active: true, stage: 'loading-sdk', headline, sessionId }, { tone: 'info', message: headline })
   return token
 }
 
@@ -94,21 +88,21 @@ export function updatePiActivity(token: string, stage: PiActivityStage, headline
   if (!operation) return
   operation.stage = stage
   operation.headline = headline
-  publish(
-    { active: true, stage, headline, sessionId: operation.sessionId },
-    { tone: 'info', message: headline },
-  )
+  publish({ active: true, stage, headline, sessionId: operation.sessionId }, { tone: 'info', message: headline })
 }
 
 export function appendPiActivity(token: string, message: string, tone: PiActivityTone = 'info'): void {
   const operation = state.operations.get(token)
   if (!operation) return
-  publish({
-    active: true,
-    stage: operation.stage,
-    headline: operation.headline,
-    sessionId: operation.sessionId,
-  }, { tone, message })
+  publish(
+    {
+      active: true,
+      stage: operation.stage,
+      headline: operation.headline,
+      sessionId: operation.sessionId,
+    },
+    { tone, message },
+  )
 }
 
 export function completePiActivity(token: string): void {
@@ -125,10 +119,7 @@ export function completePiActivity(token: string): void {
     })
     return
   }
-  publish(
-    { active: false, stage: 'ready', headline: 'Pi is ready', sessionId: operation.sessionId },
-    { tone: 'success', message: 'Pi session is ready' },
-  )
+  publish({ active: false, stage: 'ready', headline: 'Pi is ready', sessionId: operation.sessionId }, { tone: 'success', message: 'Pi session is ready' })
 }
 
 export function failPiActivity(token: string, error: unknown): void {

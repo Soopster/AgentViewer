@@ -50,7 +50,8 @@ export default function BookmarksPanel({ open, service, onClose, onSelect }: Pro
   const load = useCallback(() => {
     setLoading(true)
     setError(null)
-    service.list()
+    service
+      .list()
       .then(setBookmarks)
       .catch((err) => setError(err instanceof Error ? err.message : 'Failed to load bookmarks'))
       .finally(() => setLoading(false))
@@ -62,15 +63,23 @@ export default function BookmarksPanel({ open, service, onClose, onSelect }: Pro
     load()
   }, [open, load])
 
-  const handleSelect = useCallback((bookmark: MessageBookmark) => {
-    onSelect({ sessionId: bookmark.sessionId, provider: bookmark.provider, uuid: bookmark.uuid })
-    onClose()
-  }, [onSelect, onClose])
+  const handleSelect = useCallback(
+    (bookmark: MessageBookmark) => {
+      onSelect({ sessionId: bookmark.sessionId, provider: bookmark.provider, uuid: bookmark.uuid })
+      onClose()
+    },
+    [onSelect, onClose],
+  )
 
-  const handleRemove = useCallback((bookmark: MessageBookmark) => {
-    setBookmarks((prev) => prev.filter((entry) => !(entry.uuid === bookmark.uuid && entry.sessionId === bookmark.sessionId && entry.provider === bookmark.provider)))
-    service.remove(bookmark).catch(() => load())
-  }, [load, service])
+  const handleRemove = useCallback(
+    (bookmark: MessageBookmark) => {
+      setBookmarks((prev) =>
+        prev.filter((entry) => !(entry.uuid === bookmark.uuid && entry.sessionId === bookmark.sessionId && entry.provider === bookmark.provider)),
+      )
+      service.remove(bookmark).catch(() => load())
+    },
+    [load, service],
+  )
 
   useEffect(() => {
     if (!open) return
@@ -157,20 +166,12 @@ export default function BookmarksPanel({ open, service, onClose, onSelect }: Pro
             <Bookmark size={18} />
           </div>
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontFamily: "'Oxanium', sans-serif", fontSize: 15, fontWeight: 600, color: 'var(--text)' }}>
-              Bookmarks
-            </div>
+            <div style={{ fontFamily: "'Oxanium', sans-serif", fontSize: 15, fontWeight: 600, color: 'var(--text)' }}>Bookmarks</div>
             <div style={{ fontFamily: "'IBM Plex Mono', monospace", fontSize: 11, color: 'var(--text-3)' }}>
               {bookmarks.length} saved {bookmarks.length === 1 ? 'message' : 'messages'} across all sessions
             </div>
           </div>
-          <button
-            type="button"
-            className="brumby-hover-control"
-            onClick={load}
-            title="Refresh"
-            style={iconButtonStyle}
-          >
+          <button type="button" className="brumby-hover-control" onClick={load} title="Refresh" style={iconButtonStyle}>
             <RefreshCw size={15} className={loading ? 'brumby-spin' : undefined} />
           </button>
           <button type="button" className="brumby-hover-control" onClick={onClose} title="Close" style={iconButtonStyle}>
@@ -179,11 +180,7 @@ export default function BookmarksPanel({ open, service, onClose, onSelect }: Pro
         </div>
 
         <div style={{ overflowY: 'auto', padding: 8 }}>
-          {error && (
-            <div style={{ padding: '12px 14px', color: 'var(--red, #f87171)', fontFamily: "'IBM Plex Mono', monospace", fontSize: 12 }}>
-              {error}
-            </div>
-          )}
+          {error && <div style={{ padding: '12px 14px', color: 'var(--red, #f87171)', fontFamily: "'IBM Plex Mono', monospace", fontSize: 12 }}>{error}</div>}
           {!error && bookmarks.length === 0 && (
             <div style={{ padding: '40px 16px', textAlign: 'center', color: 'var(--text-3)' }}>
               <Bookmark size={28} style={{ opacity: 0.5, marginBottom: 10 }} />
@@ -191,9 +188,7 @@ export default function BookmarksPanel({ open, service, onClose, onSelect }: Pro
                 {loading ? 'Loading bookmarks…' : 'No bookmarks yet'}
               </div>
               {!loading && (
-                <div style={{ fontFamily: "'IBM Plex Mono', monospace", fontSize: 11, marginTop: 6 }}>
-                  Hover a message and hit ☆ Bookmark to save it here.
-                </div>
+                <div style={{ fontFamily: "'IBM Plex Mono', monospace", fontSize: 11, marginTop: 6 }}>Hover a message and hit ☆ Bookmark to save it here.</div>
               )}
             </div>
           )}
@@ -253,9 +248,7 @@ export default function BookmarksPanel({ open, service, onClose, onSelect }: Pro
                         {bookmark.role}
                       </span>
                     )}
-                    <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                      {bookmark.sessionTitle || 'Untitled session'}
-                    </span>
+                    <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{bookmark.sessionTitle || 'Untitled session'}</span>
                   </div>
                   <div
                     style={{
@@ -272,13 +265,25 @@ export default function BookmarksPanel({ open, service, onClose, onSelect }: Pro
                     {bookmark.preview || '(no preview)'}
                   </div>
                 </div>
-                <span style={{ flexShrink: 0, fontFamily: "'IBM Plex Mono', monospace", fontSize: 10, color: 'var(--text-3)', alignSelf: 'flex-start', marginTop: 2 }}>
+                <span
+                  style={{
+                    flexShrink: 0,
+                    fontFamily: "'IBM Plex Mono', monospace",
+                    fontSize: 10,
+                    color: 'var(--text-3)',
+                    alignSelf: 'flex-start',
+                    marginTop: 2,
+                  }}
+                >
                   {timeAgo(bookmark.createdAt)}
                 </span>
                 <button
                   type="button"
                   title="Remove bookmark"
-                  onClick={(event) => { event.stopPropagation(); handleRemove(bookmark) }}
+                  onClick={(event) => {
+                    event.stopPropagation()
+                    handleRemove(bookmark)
+                  }}
                   className="brumby-bookmark-remove brumby-hover-control"
                   style={{ ...iconButtonStyle, width: 26, height: 26, alignSelf: 'center' }}
                 >

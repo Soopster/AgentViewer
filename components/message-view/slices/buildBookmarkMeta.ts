@@ -25,28 +25,48 @@ export type UseBuildBookmarkMetaGroupContext = {
 
 export function useBuildBookmarkMetaGroup(ctx: UseBuildBookmarkMetaGroupContext) {
   const {
-    timelineRowsRef, sessionInfo, session, bookmarkIdsRef, setBookmarkIds, setModelsLoading,
-    setAvailableModels, setSelectedCopilotContextTier, setSelectedModel,
+    timelineRowsRef,
+    sessionInfo,
+    session,
+    bookmarkIdsRef,
+    setBookmarkIds,
+    setModelsLoading,
+    setAvailableModels,
+    setSelectedCopilotContextTier,
+    setSelectedModel,
   } = ctx
 
   // Build the metadata stored alongside a bookmark so the global browser can
   // render a useful row (title, snippet, role) without re-reading the session.
-  const buildBookmarkMeta = useCallback((uuid: string) => {
-    const row = timelineRowsRef.current.find((candidate) => candidate.message.uuid === uuid)
-    const preview = row ? messageToCopyText(row.message).replace(/\s+/g, ' ').trim().slice(0, 200) : ''
-    const sessionTitle = sessionInfo?.customTitle || sessionInfo?.summary || session?.customTitle || session?.summary || session?.firstPrompt
-    return {
-      role: row?.message.role,
-      label: row?.message.role === 'user' ? 'user' : 'assistant',
-      preview: preview || undefined,
-      sessionTitle: sessionTitle || undefined,
-      messageTimestamp: row?.message.timestamp,
-    }
-  }, [session?.customTitle, session?.summary, session?.firstPrompt, sessionInfo?.customTitle, sessionInfo?.summary])
+  const buildBookmarkMeta = useCallback(
+    (uuid: string) => {
+      const row = timelineRowsRef.current.find((candidate) => candidate.message.uuid === uuid)
+      const preview = row ? messageToCopyText(row.message).replace(/\s+/g, ' ').trim().slice(0, 200) : ''
+      const sessionTitle = sessionInfo?.customTitle || sessionInfo?.summary || session?.customTitle || session?.summary || session?.firstPrompt
+      return {
+        role: row?.message.role,
+        label: row?.message.role === 'user' ? 'user' : 'assistant',
+        preview: preview || undefined,
+        sessionTitle: sessionTitle || undefined,
+        messageTimestamp: row?.message.timestamp,
+      }
+    },
+    [session?.customTitle, session?.summary, session?.firstPrompt, sessionInfo?.customTitle, sessionInfo?.summary],
+  )
 
-  const toggleBookmark = useCallback((uuid: string) => runToggleBookmark({
-    session, bookmarkIdsRef, setBookmarkIds, buildBookmarkMeta,
-  }, uuid), [session, buildBookmarkMeta])
+  const toggleBookmark = useCallback(
+    (uuid: string) =>
+      runToggleBookmark(
+        {
+          session,
+          bookmarkIdsRef,
+          setBookmarkIds,
+          buildBookmarkMeta,
+        },
+        uuid,
+      ),
+    [session, buildBookmarkMeta],
+  )
 
   // Fetches the live model list + current model from the active provider.
   // Used both on session change and after each turn — `/model X` slashes
@@ -54,34 +74,49 @@ export function useBuildBookmarkMetaGroup(ctx: UseBuildBookmarkMetaGroupContext)
   const modelSessionId = session?.sessionId
   const modelSessionProvider = session?.provider
   const modelSessionProviderInstanceId = session?.providerInstanceId
-  const refreshSessionModels = useCallback(({ preserveSelection }: { preserveSelection: boolean }) => {
-    if (!modelSessionId) return
-    setModelsLoading(true)
-    readJson<any>(withProviderQuery(`/api/sessions/${modelSessionId}/models`, modelSessionProvider, modelSessionProviderInstanceId), 'Models could not be read')
-      .then(data => {
-        if (data.error) return
-        const nextModels = Array.isArray(data.models) ? data.models.filter((model: SessionModelInfo) => normalizeSelectValue(model.value)) : []
-        setAvailableModels(nextModels)
-        const live = normalizeSelectValue(data.currentModel)
-        // Only a reported tier is a known tier; anything else leaves whatever
-        // the user (or an earlier warm read) already established.
-        if (data.currentContextTier === 'long_context' || data.currentContextTier === 'default') {
-          setSelectedCopilotContextTier(data.currentContextTier)
-        }
-        setSelectedModel((prev) => {
-          if (preserveSelection && prev && nextModels.some((m: SessionModelInfo) => normalizeSelectValue(m.value) === normalizeSelectValue(prev))) {
-            // Keep user's pick if it is still valid; otherwise fall back.
-            if (live && live !== normalizeSelectValue(prev)) return live
-            return prev
+  const refreshSessionModels = useCallback(
+    ({ preserveSelection }: { preserveSelection: boolean }) => {
+      if (!modelSessionId) return
+      setModelsLoading(true)
+      readJson<any>(
+        withProviderQuery(`/api/sessions/${modelSessionId}/models`, modelSessionProvider, modelSessionProviderInstanceId),
+        'Models could not be read',
+      )
+        .then((data) => {
+          if (data.error) return
+          const nextModels = Array.isArray(data.models) ? data.models.filter((model: SessionModelInfo) => normalizeSelectValue(model.value)) : []
+          setAvailableModels(nextModels)
+          const live = normalizeSelectValue(data.currentModel)
+          // Only a reported tier is a known tier; anything else leaves whatever
+          // the user (or an earlier warm read) already established.
+          if (data.currentContextTier === 'long_context' || data.currentContextTier === 'default') {
+            setSelectedCopilotContextTier(data.currentContextTier)
           }
-          return live ?? normalizeSelectValue(nextModels[0]?.value) ?? ''
+          setSelectedModel((prev) => {
+            if (preserveSelection && prev && nextModels.some((m: SessionModelInfo) => normalizeSelectValue(m.value) === normalizeSelectValue(prev))) {
+              // Keep user's pick if it is still valid; otherwise fall back.
+              if (live && live !== normalizeSelectValue(prev)) return live
+              return prev
+            }
+            return live ?? normalizeSelectValue(nextModels[0]?.value) ?? ''
+          })
         })
-      })
-      .catch(() => {})
-      .finally(() => setModelsLoading(false))
-  }, [modelSessionId, modelSessionProvider, modelSessionProviderInstanceId, setAvailableModels, setModelsLoading, setSelectedModel, setSelectedCopilotContextTier])
+        .catch(() => {})
+        .finally(() => setModelsLoading(false))
+    },
+    [
+      modelSessionId,
+      modelSessionProvider,
+      modelSessionProviderInstanceId,
+      setAvailableModels,
+      setModelsLoading,
+      setSelectedModel,
+      setSelectedCopilotContextTier,
+    ],
+  )
 
   return {
-    toggleBookmark, refreshSessionModels,
+    toggleBookmark,
+    refreshSessionModels,
   }
 }

@@ -11,8 +11,12 @@ export type SessionCatalogQuery = {
 }
 
 export function sessionCatalogQueryKey(query: SessionCatalogQuery): string {
-  return JSON.stringify([query.provider, query.provider === 'all' ? null : query.providerInstanceId,
-    query.projectDir, query.projectDir ? query.includeWorktrees : null])
+  return JSON.stringify([
+    query.provider,
+    query.provider === 'all' ? null : query.providerInstanceId,
+    query.projectDir,
+    query.projectDir ? query.includeWorktrees : null,
+  ])
 }
 
 export async function fetchSessionCatalog(query: SessionCatalogQuery, signal: AbortSignal): Promise<Session[]> {

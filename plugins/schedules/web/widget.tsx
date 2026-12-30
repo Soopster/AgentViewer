@@ -17,16 +17,28 @@ function NextRunWidget({ services }: WebPluginWidgetProps) {
   useEffect(() => {
     if (!service) return
     const controller = new AbortController()
-    const load = () => service.list(controller.signal)
-      .then(all => { if (!controller.signal.aborted) { setSchedules(all); setNow(Date.now()) } })
-      .catch(() => {})
+    const load = () =>
+      service
+        .list(controller.signal)
+        .then((all) => {
+          if (!controller.signal.aborted) {
+            setSchedules(all)
+            setNow(Date.now())
+          }
+        })
+        .catch(() => {})
     const stop = startPoll(load, POLL_MS)
-    return () => { controller.abort(); stop() }
+    return () => {
+      controller.abort()
+      stop()
+    }
   }, [service])
   const next = nextScheduledRun(schedules)
   if (!next) return null
   return (
-    <div style={{ background: 'var(--surface)', border: '1px solid var(--border-2)', borderRadius: 8, padding: '6px 10px', fontSize: 12, color: 'var(--text-2)' }}>
+    <div
+      style={{ background: 'var(--surface)', border: '1px solid var(--border-2)', borderRadius: 8, padding: '6px 10px', fontSize: 12, color: 'var(--text-2)' }}
+    >
       ⏱ {nextRunLine(next, now)}
     </div>
   )

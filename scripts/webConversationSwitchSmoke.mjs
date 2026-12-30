@@ -3,7 +3,8 @@ import { build } from 'esbuild'
 import { chromium } from 'playwright-core'
 
 const { outputFiles } = await build({
-  stdin: { contents: `
+  stdin: {
+    contents: `
     import { createRoot } from 'react-dom/client'
     import { SwitchProvider } from './plugins/handoff/web/SwitchProvider'
     window.closedCount = 0
@@ -17,8 +18,14 @@ const { outputFiles } = await build({
       }},
       'session-navigation': { open: target => window.opened = target },
     }}/>)
-  `, resolveDir: process.cwd(), loader: 'tsx' },
-  bundle: true, write: false, jsx: 'automatic', define: { 'process.env.NODE_ENV': '"production"' },
+  `,
+    resolveDir: process.cwd(),
+    loader: 'tsx',
+  },
+  bundle: true,
+  write: false,
+  jsx: 'automatic',
+  define: { 'process.env.NODE_ENV': '"production"' },
 })
 const browser = await chromium.launch({ channel: 'chrome', chromiumSandbox: true })
 try {
@@ -29,7 +36,7 @@ try {
   await page.getByText('Review context').click()
   await page.getByText('Prior discussion').waitFor()
   await page.getByLabel('Destination account').selectOption({ index: 1 })
-  await page.getByRole('button', { name:'Continue with Work' }).click()
+  await page.getByRole('button', { name: 'Continue with Work' }).click()
   await page.waitForFunction(() => window.opened)
   assert.deepEqual(await page.evaluate(() => [window.opened.providerInstanceId, window.opened.createdSession.isPending, window.closedCount]), ['work', true, 1])
   console.log('Web conversation switch passed')

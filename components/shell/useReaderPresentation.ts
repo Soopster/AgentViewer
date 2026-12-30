@@ -12,21 +12,27 @@ export function useReaderPresentation(canMaximize: boolean) {
   const isMaximized = maximized && canMaximize
 
   useEffect(() => {
-    try { setPaneCollapsed(window.localStorage.getItem(COLLAPSED_PANE_KEY) === '1') }
-    catch { /* restricted storage keeps the expanded default */ }
+    try {
+      setPaneCollapsed(window.localStorage.getItem(COLLAPSED_PANE_KEY) === '1')
+    } catch {
+      /* restricted storage keeps the expanded default */
+    }
   }, [])
 
   const togglePane = useCallback(() => {
     const next = !paneCollapsed
     setPaneCollapsed(next)
-    try { window.localStorage.setItem(COLLAPSED_PANE_KEY, next ? '1' : '0') }
-    catch { /* presentation still works without storage */ }
+    try {
+      window.localStorage.setItem(COLLAPSED_PANE_KEY, next ? '1' : '0')
+    } catch {
+      /* presentation still works without storage */
+    }
   }, [paneCollapsed])
 
   const toggleMaximized = useCallback(() => {
     if (!canMaximize) return
     if (maximized && document.fullscreenElement) void document.exitFullscreen().catch(() => {})
-    setMaximized(current => !current)
+    setMaximized((current) => !current)
     setPaneCollapsed(false)
   }, [maximized, canMaximize])
 

@@ -38,7 +38,9 @@ function createWindowChromeStore(): WindowChromeStore {
     },
     subscribe: (listener) => {
       listeners.add(listener)
-      return () => { listeners.delete(listener) }
+      return () => {
+        listeners.delete(listener)
+      }
     },
   }
 }
@@ -57,7 +59,13 @@ export function useTranscriptWindowChrome() {
  * to this workspace's stores, so a previous workspace cannot clear new chrome. */
 export function useTranscriptWindowChromeHost(header: WindowChrome, footer: WindowChrome) {
   const stores = useTranscriptWindowChrome()
-  useLayoutEffect(() => () => { stores.header.set(null); stores.footer.set(null) }, [stores])
+  useLayoutEffect(
+    () => () => {
+      stores.header.set(null)
+      stores.footer.set(null)
+    },
+    [stores],
+  )
   useLayoutEffect(() => {
     stores.header.set(header.rows > 0 ? header : null)
     stores.footer.set(footer.rows > 0 ? footer : null)

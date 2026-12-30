@@ -12,9 +12,16 @@ export function usePluginSettingsSync(): void {
   useEffect(() => {
     let live = true
     void startup.read('/api/plugins', 1000).then(
-      (result) => { if (live && result.ok) { applyWebLocalPlugins(result.body); applyPluginSettings(decodePluginSettings(result.body)) } },
+      (result) => {
+        if (live && result.ok) {
+          applyWebLocalPlugins(result.body)
+          applyPluginSettings(decodePluginSettings(result.body))
+        }
+      },
       () => {},
     )
-    return () => { live = false }
+    return () => {
+      live = false
+    }
   }, [startup])
 }

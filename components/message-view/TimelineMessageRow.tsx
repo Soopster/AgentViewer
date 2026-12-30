@@ -44,12 +44,21 @@ export const TimelineMessageRow = memo(function TimelineMessageRow({
 }) {
   const row = useLiveRow(given)
   const { turnBoundaries } = useWebViewStyle()
-  const turnLabel = (hint: string) => turnBoundaries === 'varied-line' && row.streamCompletedAt != null
-    ? hint.replace(/^Worked/, completionVerb(row.streamCompletedAt)) : hint
-  const completedTime = row.streamCompletedAt == null ? ''
-    : turnBoundaries === 'varied-line' ? ' · done ' + new Date(row.streamCompletedAt).toLocaleDateString(undefined, { weekday: 'long' }) + ' ' + new Date(row.streamCompletedAt).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }).toLowerCase()
-    : turnBoundaries === 'summary-line' ? ' · done ' + new Date(row.streamCompletedAt).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
-    : turnBoundaries === 'timed-line' ? ' • ' + new Date(row.streamCompletedAt).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) : ''
+  const turnLabel = (hint: string) =>
+    turnBoundaries === 'varied-line' && row.streamCompletedAt != null ? hint.replace(/^Worked/, completionVerb(row.streamCompletedAt)) : hint
+  const completedTime =
+    row.streamCompletedAt == null
+      ? ''
+      : turnBoundaries === 'varied-line'
+        ? ' · done ' +
+          new Date(row.streamCompletedAt).toLocaleDateString(undefined, { weekday: 'long' }) +
+          ' ' +
+          new Date(row.streamCompletedAt).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }).toLowerCase()
+        : turnBoundaries === 'summary-line'
+          ? ' · done ' + new Date(row.streamCompletedAt).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
+          : turnBoundaries === 'timed-line'
+            ? ' • ' + new Date(row.streamCompletedAt).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
+            : ''
   const [copied, setCopied] = useState(false)
   // 'missing' is an ordinary outcome, not an error: raw frames are retained
   // only for recently mapped sessions (see lib/rawFrames.ts).
@@ -65,7 +74,8 @@ export const TimelineMessageRow = memo(function TimelineMessageRow({
   const canBookmark = !row.message.uuid.startsWith('live-')
   // The provider's own frame for this message, when the server still holds it.
   const canCopyRaw = canBookmark && !!row.message.sessionId
-  const showActions = canCopy || canReuse || canQuote || canReply || canEdit || canBookmark || canCopyRaw || (row.showForkControls && (row.allowFork || row.allowResume))
+  const showActions =
+    canCopy || canReuse || canQuote || canReply || canEdit || canBookmark || canCopyRaw || (row.showForkControls && (row.allowFork || row.allowResume))
   const canRewindFiles = Boolean(onRewindFiles) && canReuse && canBookmark && !copyText.trimStart().startsWith('<task-notification>')
   const handleBookmark = useCallback(() => {
     if (!canBookmark) return
@@ -77,21 +87,32 @@ export const TimelineMessageRow = memo(function TimelineMessageRow({
     const url = `/api/sessions/${encodeURIComponent(sessionId)}/messages/${encodeURIComponent(row.message.uuid)}/raw`
     void fetch(url)
       .then(async (res) => {
-        if (res.status === 404) { setRawState('missing'); return }
-        if (!res.ok) { setRawState('denied'); return }
+        if (res.status === 404) {
+          setRawState('missing')
+          return
+        }
+        if (!res.ok) {
+          setRawState('denied')
+          return
+        }
         const frame = await res.json()
         await navigator.clipboard.writeText(JSON.stringify(frame, null, 2))
         setRawState('copied')
       })
       .catch(() => setRawState('denied'))
-      .finally(() => { window.setTimeout(() => setRawState('idle'), 1600) })
+      .finally(() => {
+        window.setTimeout(() => setRawState('idle'), 1600)
+      })
   }, [canCopyRaw, row.message.sessionId, row.message.uuid])
   const handleCopy = useCallback(() => {
     if (!canCopy) return
-    void navigator.clipboard.writeText(copyText).then(() => {
-      setCopied(true)
-      window.setTimeout(() => setCopied(false), 1200)
-    }).catch(() => {})
+    void navigator.clipboard
+      .writeText(copyText)
+      .then(() => {
+        setCopied(true)
+        window.setTimeout(() => setCopied(false), 1200)
+      })
+      .catch(() => {})
   }, [canCopy, copyText])
   const handleReuse = useCallback(() => {
     if (!canReuse) return
@@ -145,11 +166,13 @@ export const TimelineMessageRow = memo(function TimelineMessageRow({
               : bookmarked
                 ? '0 0 0 1.5px color-mix(in srgb, var(--t-bookmark) 60%, transparent), 0 0 22px color-mix(in srgb, var(--t-bookmark) 14%, transparent)'
                 : 'none',
-        background: streamMode ? 'transparent' : highlighted
-          ? 'rgba(56,217,245,0.06)'
-          : bookmarked
-            ? 'color-mix(in srgb, var(--t-bookmark) 7%, transparent)'
-            : 'transparent',
+        background: streamMode
+          ? 'transparent'
+          : highlighted
+            ? 'rgba(56,217,245,0.06)'
+            : bookmarked
+              ? 'color-mix(in srgb, var(--t-bookmark) 7%, transparent)'
+              : 'transparent',
         // Only transition compositor-friendly properties (box-shadow, background).
         // Animating padding would be layout-affecting and re-trigger the per-row
         // ResizeObserver the virtual scroll relies on for measurement — let
@@ -158,68 +181,81 @@ export const TimelineMessageRow = memo(function TimelineMessageRow({
       }}
     >
       {bookmarked && !streamMode && (
-        <span
-          className="timeline-row-bookmark-flag"
-          aria-hidden
-          title="Bookmarked"
-        >
+        <span className="timeline-row-bookmark-flag" aria-hidden title="Bookmarked">
           ★
         </span>
       )}
       {row.previewBadge && !streamMode && (
-        <div style={{
-          display: 'flex',
-          justifyContent: 'flex-end',
-          alignItems: 'center',
-          gap: 8,
-          margin: '0 0 8px 0',
-          fontFamily: "'IBM Plex Mono', monospace",
-          fontSize: 10,
-          letterSpacing: '0.05em',
-        }}>
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'flex-end',
+            alignItems: 'center',
+            gap: 8,
+            margin: '0 0 8px 0',
+            fontFamily: "'IBM Plex Mono', monospace",
+            fontSize: 10,
+            letterSpacing: '0.05em',
+          }}
+        >
           {row.activityDetail && (
-            <span style={{
-              color: 'var(--text-3)',
-              minWidth: 0,
-              overflow: 'hidden',
-              textOverflow: 'ellipsis',
-              whiteSpace: 'nowrap',
-            }}>
+            <span
+              style={{
+                color: 'var(--text-3)',
+                minWidth: 0,
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap',
+              }}
+            >
               {row.activityDetail}
             </span>
           )}
-          <span style={{
-            height: 20,
-            padding: '0 8px',
-            borderRadius: 999,
-            border: row.activityTone === 'syncing' ? '1px solid rgba(234,170,64,0.28)' : '1px solid rgba(56,217,245,0.25)',
-            background: row.activityTone === 'syncing' ? 'rgba(234,170,64,0.09)' : 'rgba(56,217,245,0.08)',
-            color: row.activityTone === 'syncing' ? 'var(--amber, #eaaa40)' : 'var(--cyan)',
-            letterSpacing: '0.06em',
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: 6,
-          }}>
-            <span style={{
-              width: 6,
-              height: 6,
-              borderRadius: '50%',
-              background: row.activityTone === 'syncing' ? 'var(--amber, #eaaa40)' : 'var(--cyan)',
-              boxShadow: flatTimeline ? 'none' : row.activityTone === 'syncing' ? '0 0 6px rgba(234,170,64,0.45)' : '0 0 6px var(--cyan-glow)',
-              animation: row.activityTone === 'syncing' ? undefined : 'pulse 1.2s ease-in-out infinite',
-            }} />
+          <span
+            style={{
+              height: 20,
+              padding: '0 8px',
+              borderRadius: 999,
+              border: row.activityTone === 'syncing' ? '1px solid rgba(234,170,64,0.28)' : '1px solid rgba(56,217,245,0.25)',
+              background: row.activityTone === 'syncing' ? 'rgba(234,170,64,0.09)' : 'rgba(56,217,245,0.08)',
+              color: row.activityTone === 'syncing' ? 'var(--amber, #eaaa40)' : 'var(--cyan)',
+              letterSpacing: '0.06em',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 6,
+            }}
+          >
+            <span
+              style={{
+                width: 6,
+                height: 6,
+                borderRadius: '50%',
+                background: row.activityTone === 'syncing' ? 'var(--amber, #eaaa40)' : 'var(--cyan)',
+                boxShadow: flatTimeline ? 'none' : row.activityTone === 'syncing' ? '0 0 6px rgba(234,170,64,0.45)' : '0 0 6px var(--cyan-glow)',
+                animation: row.activityTone === 'syncing' ? undefined : 'pulse 1.2s ease-in-out infinite',
+              }}
+            />
             {row.previewBadge}
           </span>
           {row.onCancelQueued && (
-            <button type="button" className="brumby-hover-control" onClick={row.onCancelQueued} title="Cancel this queued message" aria-label="Cancel this queued message"
-              style={{ border: 'none', background: 'transparent', color: 'var(--text-3)', cursor: 'pointer', padding: '0 4px', fontSize: 12, lineHeight: 1 }}>
+            <button
+              type="button"
+              className="brumby-hover-control"
+              onClick={row.onCancelQueued}
+              title="Cancel this queued message"
+              aria-label="Cancel this queued message"
+              style={{ border: 'none', background: 'transparent', color: 'var(--text-3)', cursor: 'pointer', padding: '0 4px', fontSize: 12, lineHeight: 1 }}
+            >
               ×
             </button>
           )}
         </div>
       )}
       {streamMode && row.streamTurnHint !== undefined ? (
-        <div className="brumby-stream-turn-rule">{turnLabel(row.streamTurnHint)}{row.streamTurnHint && completedTime}</div>
+        <div className="brumby-stream-turn-rule">
+          {turnLabel(row.streamTurnHint)}
+          {row.streamTurnHint && completedTime}
+        </div>
       ) : null}
       {showActions && (
         <div className="timeline-row-actions">
@@ -319,17 +355,17 @@ export const TimelineMessageRow = memo(function TimelineMessageRow({
               onClick={handleCopyRaw}
               title="Copy the provider's original frame for this message"
             >
-              {rawState === 'copied' ? 'Copied'
-                : rawState === 'missing' ? 'No frame'
-                  : rawState === 'denied' ? 'Denied'
-                    : 'Raw'}
+              {rawState === 'copied' ? 'Copied' : rawState === 'missing' ? 'No frame' : rawState === 'denied' ? 'Denied' : 'Raw'}
             </button>
           )}
         </div>
       )}
       <MessageItem message={row.message} showSession={row.showSession} />
       {streamMode && row.streamTurnFooterHint ? (
-        <div className="brumby-stream-turn-footer">{turnLabel(row.streamTurnFooterHint)}{completedTime}</div>
+        <div className="brumby-stream-turn-footer">
+          {turnLabel(row.streamTurnFooterHint)}
+          {completedTime}
+        </div>
       ) : null}
     </div>
   )

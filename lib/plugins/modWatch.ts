@@ -26,26 +26,47 @@ export function modTreeSignature(root: string): string {
   const walk = (dir: string, depth: number) => {
     if (depth > 12 || entries.length >= MAX_FILES) return
     let names: import('node:fs').Dirent[]
-    try { names = readdirSync(dir, { withFileTypes: true }) } catch { return }
+    try {
+      names = readdirSync(dir, { withFileTypes: true })
+    } catch {
+      return
+    }
     for (const entry of names) {
       if (entries.length >= MAX_FILES) return
       if (IGNORED.has(entry.name) || entry.isSymbolicLink()) continue
       const full = path.join(dir, entry.name)
       if (entry.isDirectory()) walk(full, depth + 1)
-      else if (entry.isFile() && SOURCE.test(entry.name)) { try { const s = statSync(full); entries.push(`${path.relative(root, full)}:${s.size}:${Math.floor(s.mtimeMs)}`) } catch { /* removed while scanning */ } }
+      else if (entry.isFile() && SOURCE.test(entry.name)) {
+        try {
+          const s = statSync(full)
+          entries.push(`${path.relative(root, full)}:${s.size}:${Math.floor(s.mtimeMs)}`)
+        } catch {
+          /* removed while scanning */
+        }
+      }
     }
   }
   walk(root, 0)
   return entries.sort().join('|')
 }
 
-type Watching = { retry: boolean; roots: string[]; watchers: FSWatcher[]; signatures: Map<string, string>; timer: ReturnType<typeof setTimeout> | null; poll: ReturnType<typeof setInterval>; lastReload: number }
+type Watching = {
+  retry: boolean
+  roots: string[]
+  watchers: FSWatcher[]
+  signatures: Map<string, string>
+  timer: ReturnType<typeof setTimeout> | null
+  poll: ReturnType<typeof setInterval>
+  lastReload: number
+}
 declare global {
   // eslint-disable-next-line no-var
   var __brumbyModWatch: Watching | undefined
 }
 
-export function modWatchEnabled(env: Record<string, string | undefined> = process.env): boolean { return env.BRUMBY_MODS_WATCH !== '0' }
+export function modWatchEnabled(env: Record<string, string | undefined> = process.env): boolean {
+  return env.BRUMBY_MODS_WATCH !== '0'
+}
 
 /**
  * Start watching (once per process) the user's mods directory and every explicit
@@ -59,7 +80,12 @@ export function ensureModWatcher(roots: () => readonly string[]): void {
   // drop them. Periodically check signatures even when watch() succeeded.
   let ticks = 0
   const state: Watching = {
-    retry: false, roots: [], watchers: [], signatures: new Map(), timer: null, lastReload: 0,
+    retry: false,
+    roots: [],
+    watchers: [],
+    signatures: new Map(),
+    timer: null,
+    lastReload: 0,
     poll: setInterval(() => {
       sync()
       const healthy = !state.retry && state.watchers.length === state.roots.length
@@ -71,33 +97,63 @@ export function ensureModWatcher(roots: () => readonly string[]): void {
   const fire = () => {
     state.timer = null
     const wait = state.lastReload + MIN_INTERVAL_MS - Date.now()
-    if (wait > 0) { state.timer = setTimeout(fire, wait); state.timer.unref?.(); return }
+    if (wait > 0) {
+      state.timer = setTimeout(fire, wait)
+      state.timer.unref?.()
+      return
+    }
     let changed = false
     for (const root of state.roots) {
       const signature = modTreeSignature(root)
-      if (state.signatures.get(root) !== signature) { state.signatures.set(root, signature); changed = true }
+      if (state.signatures.get(root) !== signature) {
+        state.signatures.set(root, signature)
+        changed = true
+      }
     }
     if (!changed) return
     state.lastReload = Date.now()
-    try { requestModReload(readModReloadRequest().developmentDirs) } catch (error) { console.error('Mod auto-reload failed:', error) }
+    try {
+      requestModReload(readModReloadRequest().developmentDirs)
+    } catch (error) {
+      console.error('Mod auto-reload failed:', error)
+    }
   }
-  const schedule = () => { if (state.timer) clearTimeout(state.timer); state.timer = setTimeout(fire, DEBOUNCE_MS); state.timer.unref?.() }
+  const schedule = () => {
+    if (state.timer) clearTimeout(state.timer)
+    state.timer = setTimeout(fire, DEBOUNCE_MS)
+    state.timer.unref?.()
+  }
   function sync() {
-    const wanted = [...new Set(roots().map(root => path.resolve(root)))]
+    const wanted = [...new Set(roots().map((root) => path.resolve(root)))]
     if (!state.retry && wanted.length === state.roots.length && wanted.every((root, i) => root === state.roots[i])) return
     for (const watcher of state.watchers) watcher.close()
-    state.watchers = []; state.roots = wanted; state.retry = false
+    state.watchers = []
+    state.roots = wanted
+    state.retry = false
     for (const root of state.signatures.keys()) {
       if (!wanted.includes(root)) state.signatures.delete(root)
     }
     for (const root of wanted) {
       if (!state.signatures.has(root)) state.signatures.set(root, modTreeSignature(root))
       try {
-        const watcher = watch(root, { recursive: true }, (_event, name) => { if (!name || (!String(name).split(path.sep).some(part => IGNORED.has(part)) && SOURCE.test(String(name)))) schedule() })
-        watcher.on('error', () => { /* the directory went away; the next roots poll re-establishes it */ state.retry = true })
+        const watcher = watch(root, { recursive: true }, (_event, name) => {
+          if (
+            !name ||
+            (!String(name)
+              .split(path.sep)
+              .some((part) => IGNORED.has(part)) &&
+              SOURCE.test(String(name)))
+          )
+            schedule()
+        })
+        watcher.on('error', () => {
+          /* the directory went away; the next roots poll re-establishes it */ state.retry = true
+        })
         watcher.unref?.()
         state.watchers.push(watcher)
-      } catch { state.retry = true /* not watchable yet (missing, or recursive watching unsupported): the next roots poll retries, and an explicit reload still works */ }
+      } catch {
+        state.retry = true /* not watchable yet (missing, or recursive watching unsupported): the next roots poll retries, and an explicit reload still works */
+      }
     }
   }
   sync()
@@ -107,7 +163,8 @@ export function ensureModWatcher(roots: () => readonly string[]): void {
 export function stopModWatcher(): void {
   const state = globalThis.__brumbyModWatch
   if (!state) return
-  clearInterval(state.poll); if (state.timer) clearTimeout(state.timer)
+  clearInterval(state.poll)
+  if (state.timer) clearTimeout(state.timer)
   for (const watcher of state.watchers) watcher.close()
   globalThis.__brumbyModWatch = undefined
 }

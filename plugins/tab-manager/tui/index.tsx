@@ -6,7 +6,7 @@ import { TabManagerPopover } from './TabManagerPopover'
 
 function TabManagerSurface({ services, theme, width, height, placement, registerKeys, close, detach }: TuiPluginViewProps) {
   const tabs = services['session-tabs']!
-  if (tabs.row === undefined || !tabs.toggleRow) return <text fg={theme.dim}>  Tabs are not available here.</text>
+  if (tabs.row === undefined || !tabs.toggleRow) return <text fg={theme.dim}>{'  Tabs are not available here.'}</text>
   return (
     <TabManagerPopover
       docked={placement !== 'overlay'}
@@ -14,7 +14,10 @@ function TabManagerSurface({ services, theme, width, height, placement, register
       width={width}
       height={height}
       tabs={{ ...tabs, row: tabs.row, toggleRow: tabs.toggleRow }}
-      onSelect={(session) => { if (placement === 'overlay') close(); tabs.select(session) }}
+      onSelect={(session) => {
+        if (placement === 'overlay') close()
+        tabs.select(session)
+      }}
       onClose={close}
       onDetach={detach}
       onKeyHandlerReady={registerKeys}

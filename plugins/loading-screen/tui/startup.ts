@@ -18,7 +18,11 @@ function chooseVariation(): Variation {
   const directory = join(process.env.XDG_CONFIG_HOME || join(homedir(), '.config'), 'brumby')
   const file = join(directory, 'loading-screen-last')
   let previous: string | undefined
-  try { previous = readFileSync(file, 'utf8').trim() } catch { /* First launch. */ }
+  try {
+    previous = readFileSync(file, 'utf8').trim()
+  } catch {
+    /* First launch. */
+  }
   const candidates = VARIATIONS.filter((variation) => variation !== previous)
   const selected = candidates[Math.floor(Math.random() * candidates.length)]!
   const temporary = `${file}.${process.pid}.tmp`
@@ -28,7 +32,11 @@ function chooseVariation(): Variation {
     renameSync(temporary, file)
   } catch {
     // A read-only configuration directory still gets a randomly chosen screen.
-    try { rmSync(temporary, { force: true }) } catch { /* Best effort. */ }
+    try {
+      rmSync(temporary, { force: true })
+    } catch {
+      /* Best effort. */
+    }
   }
   return selected
 }
@@ -39,7 +47,11 @@ class StartupCanvas extends FrameBufferRenderable {
   private field: StartupField | null = null
   private readonly theme: TuiThemePalette
 
-  constructor(renderer: CliRenderer, theme: TuiThemePalette, private readonly variation: Variation) {
+  constructor(
+    renderer: CliRenderer,
+    theme: TuiThemePalette,
+    private readonly variation: Variation,
+  ) {
     super(renderer, {
       id: 'startup-animation',
       width: Math.max(1, renderer.width),
@@ -142,7 +154,7 @@ export const startupScreen = {
     // at its own full rate between the frames that actually change.
     const timer = setInterval(() => {
       const elapsed = performance.now() - started
-      canvas.paint(elapsed % PERIOD / PERIOD, Math.min(1, elapsed / REVEAL_MS))
+      canvas.paint((elapsed % PERIOD) / PERIOD, Math.min(1, elapsed / REVEAL_MS))
       stayOnTop()
     }, 1000 / FRAMES_PER_SECOND)
 

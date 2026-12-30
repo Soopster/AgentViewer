@@ -31,7 +31,6 @@ export class TranscriptSoak {
     const baselineBytes = median(this.first)
     const finalBytes = median(this.last)
     const growthBytes = finalBytes - baselineBytes
-    return { ...common, baselineBytes, finalBytes, growthBytes,
-      status: growthBytes > this.limitMiB * 1024 ** 2 ? 'regressed' as const : 'passed' as const }
+    return { ...common, baselineBytes, finalBytes, growthBytes, status: growthBytes > this.limitMiB * 1024 ** 2 ? ('regressed' as const) : ('passed' as const) }
   }
 }

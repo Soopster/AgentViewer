@@ -19,12 +19,24 @@ type Entry = { density: TuiDensity; timestamp: string | undefined; activeForms: 
  */
 export function createLiveCardFormatter(keyOf: (message: ThreadedMessage) => string = (message) => message.uuid) {
   const formatted = new WeakMap<ThreadedMessage, Entry>()
-  return (message: ThreadedMessage, density: TuiDensity, options: { timestamp?: string; activeForms?: FormatArguments[2]; taskRegistry?: FormatArguments[3] } = {}): TuiTranscriptCard => {
+  return (
+    message: ThreadedMessage,
+    density: TuiDensity,
+    options: { timestamp?: string; activeForms?: FormatArguments[2]; taskRegistry?: FormatArguments[3] } = {},
+  ): TuiTranscriptCard => {
     const { activeForms, taskRegistry } = options
     const timestamp = message.timestamp || options.timestamp
     const held = formatted.get(message)
-    if (held && held.density === density && held.timestamp === timestamp && held.activeForms === activeForms && held.taskRegistry === taskRegistry) return held.card
-    const card = formatTranscriptCard(message.timestamp === timestamp ? message : { ...message, timestamp }, density, activeForms, taskRegistry, undefined, true)
+    if (held && held.density === density && held.timestamp === timestamp && held.activeForms === activeForms && held.taskRegistry === taskRegistry)
+      return held.card
+    const card = formatTranscriptCard(
+      message.timestamp === timestamp ? message : { ...message, timestamp },
+      density,
+      activeForms,
+      taskRegistry,
+      undefined,
+      true,
+    )
     card.key = keyOf(message)
     // A growing reply is drawn by the saved reply's own view, told that more is coming.
     if (isLiveAssistantTextMessage(message)) card.streaming = true
@@ -41,8 +53,12 @@ export function createLiveCardFormatter(keyOf: (message: ThreadedMessage) => str
  * otherwise drawn below everything newer. `order` is every live row's uuid as streamed, those hidden
  * because they are saved included. `savedKey` is the key a live card's saved card has.
  */
-export function mergeLiveCards(base: TuiTranscriptCard[], live: TuiTranscriptCard[], order: readonly string[],
-  savedKey: (card: TuiTranscriptCard, index: number) => string = card => card.key): TuiTranscriptCard[] {
+export function mergeLiveCards(
+  base: TuiTranscriptCard[],
+  live: TuiTranscriptCard[],
+  order: readonly string[],
+  savedKey: (card: TuiTranscriptCard, index: number) => string = (card) => card.key,
+): TuiTranscriptCard[] {
   const above = new Map<string, number>()
   let next = -1
   for (let at = order.length - 1; at >= 0; at--) {
@@ -58,7 +74,10 @@ export function mergeLiveCards(base: TuiTranscriptCard[], live: TuiTranscriptCar
     const key = savedKey(card, at)
     const saved = firstCardIndex(base, key)
     const index = saved >= 0 ? saved : above.get(key)
-    if (index === undefined) { added.push(card); continue }
+    if (index === undefined) {
+      added.push(card)
+      continue
+    }
     if (saved >= 0) overrides.set(key, card)
     else if (inserted.has(index)) inserted.get(index)!.push(card)
     else inserted.set(index, [card])

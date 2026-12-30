@@ -5,12 +5,22 @@ import { listLocalPluginManifests, localPluginsVersion, subscribeLocalPlugins } 
 import { isPluginEnabled, subscribePluginEnablement } from './enablement'
 import { readLocalModDiagnostics, readModDiagnostics, subscribeModDiagnostics } from './modDiagnostics'
 
-type Publication = { revision: number; app: ModAppSnapshot; mods: { id: string; title: string; enabled: boolean }[]; diagnostics: ReturnType<typeof readModDiagnostics> }
+type Publication = {
+  revision: number
+  app: ModAppSnapshot
+  mods: { id: string; title: string; enabled: boolean }[]
+  diagnostics: ReturnType<typeof readModDiagnostics>
+}
 /** Readers outside the app take a snapshot up to 15s old, and each one is encoded and written on the thread that draws. */
 const PUBLISH_EVERY_MS = 2_000
 let publisher: ((value: Publication) => void | Promise<void>) | null = null
-export function setModInspectionPublisher(next: NonNullable<typeof publisher>): void { publisher = next }
-export function useModAppHost(value: Omit<ModAppSnapshot, 'version' | 'instanceId' | 'commands'>, actions: Parameters<typeof modAppStore.bind>[0] & { readFocus?: () => boolean | null }): void {
+export function setModInspectionPublisher(next: NonNullable<typeof publisher>): void {
+  publisher = next
+}
+export function useModAppHost(
+  value: Omit<ModAppSnapshot, 'version' | 'instanceId' | 'commands'>,
+  actions: Parameters<typeof modAppStore.bind>[0] & { readFocus?: () => boolean | null },
+): void {
   const instance = useRef<string>('')
   const revision = useRef(0)
   const latest = useRef({ value, readFocus: actions.readFocus })
@@ -27,12 +37,25 @@ export function useModAppHost(value: Omit<ModAppSnapshot, 'version' | 'instanceI
     let sentAt = -Infinity
     const publish = async (heartbeat = false) => {
       if (stopped) return
-      if (pending) { dirty = true; return }
+      if (pending) {
+        dirty = true
+        return
+      }
       pending = true
       const { value: current, readFocus } = latest.current
-      modAppStore.publish({ ...current, focused: readFocus ? readFocus() : current.focused, version: 1, instanceId: instance.current, commands: modAppCommands(current.renderer, current.cwd, current.selectedKey) })
+      modAppStore.publish({
+        ...current,
+        focused: readFocus ? readFocus() : current.focused,
+        version: 1,
+        instanceId: instance.current,
+        commands: modAppCommands(current.renderer, current.cwd, current.selectedKey),
+      })
       try {
-        const body = { app: modAppStore.getSnapshot(), mods: listLocalPluginManifests().map(mod => ({ id: mod.id, title: mod.title, enabled: isPluginEnabled(mod.id) })), diagnostics: readLocalModDiagnostics() }
+        const body = {
+          app: modAppStore.getSnapshot(),
+          mods: listLocalPluginManifests().map((mod) => ({ id: mod.id, title: mod.title, enabled: isPluginEnabled(mod.id) })),
+          diagnostics: readLocalModDiagnostics(),
+        }
         // A render that changed nothing sends nothing; the heartbeat keeps the file fresh.
         // The store preserves snapshot identity until its public data changes.
         const signature = JSON.stringify([localPluginsVersion(), body.mods, body.diagnostics])
@@ -41,13 +64,28 @@ export function useModAppHost(value: Omit<ModAppSnapshot, 'version' | 'instanceI
           sent = { app: body.app, signature }
           sentAt = performance.now()
         }
-      } catch { /* inspection failures never interrupt the app */ }
-      finally { pending = false; if (dirty) { dirty = false; queueMicrotask(() => { void publish() }) } }
+      } catch {
+        /* inspection failures never interrupt the app */
+      } finally {
+        pending = false
+        if (dirty) {
+          dirty = false
+          queueMicrotask(() => {
+            void publish()
+          })
+        }
+      }
     }
     let debounce: ReturnType<typeof setTimeout> | undefined
     soon.current = () => {
       if (debounce !== undefined || stopped) return
-      debounce = setTimeout(() => { debounce = undefined; void publish() }, Math.max(250, sentAt + PUBLISH_EVERY_MS - performance.now()))
+      debounce = setTimeout(
+        () => {
+          debounce = undefined
+          void publish()
+        },
+        Math.max(250, sentAt + PUBLISH_EVERY_MS - performance.now()),
+      )
     }
     // A selection just before a tick must not suppress that tick. Waiting for
     // the next one could leave the file stale for up to nine seconds.
@@ -55,11 +93,25 @@ export function useModAppHost(value: Omit<ModAppSnapshot, 'version' | 'instanceI
     const offMods = subscribeLocalPlugins(() => soon.current())
     const offEnabled = subscribePluginEnablement(() => soon.current())
     const offErrors = subscribeModDiagnostics(() => soon.current())
-    return () => { stopped = true; soon.current = () => {}; clearTimeout(debounce); stopHeartbeat(); offMods(); offEnabled(); offErrors() }
+    return () => {
+      stopped = true
+      soon.current = () => {}
+      clearTimeout(debounce)
+      stopHeartbeat()
+      offMods()
+      offEnabled()
+      offErrors()
+    }
   }, [value.renderer])
   useEffect(() => {
     if (!instance.current) return
-    modAppStore.publish({ ...value, focused: actions.readFocus ? actions.readFocus() : value.focused, version: 1, instanceId: instance.current, commands: modAppCommands(value.renderer, value.cwd, value.selectedKey) })
+    modAppStore.publish({
+      ...value,
+      focused: actions.readFocus ? actions.readFocus() : value.focused,
+      version: 1,
+      instanceId: instance.current,
+      commands: modAppCommands(value.renderer, value.cwd, value.selectedKey),
+    })
     soon.current()
   }, [value, actions])
 }

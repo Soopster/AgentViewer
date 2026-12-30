@@ -56,7 +56,13 @@ export function lineHash(line: string): string {
  * i, or -1 (written by a person, or before the index); `seen` holds the hashes
  * of lines a person has had on screen in this file.
  */
-export function fileComprehension(path: string, lines: string[], owners: number[], ownerInfo: (index: number) => { timestampMs: number | null; provider: string }, seen: ReadonlySet<string>): FileComprehension {
+export function fileComprehension(
+  path: string,
+  lines: string[],
+  owners: number[],
+  ownerInfo: (index: number) => { timestampMs: number | null; provider: string },
+  seen: ReadonlySet<string>,
+): FileComprehension {
   let agentLines = 0
   let unseenLines = 0
   let newest: number | null = null
@@ -66,16 +72,25 @@ export function fileComprehension(path: string, lines: string[], owners: number[
   // them; blank and untracked agent lines inside it neither break nor end it.
   let runStart = -1
   let runEnd = -1
-  const closeRun = () => { if (runStart >= 0) runs.push({ start: runStart, end: runEnd }); runStart = -1 }
+  const closeRun = () => {
+    if (runStart >= 0) runs.push({ start: runStart, end: runEnd })
+    runStart = -1
+  }
   for (let i = 0; i < lines.length; i++) {
     const owner = owners[i] ?? -1
-    if (owner < 0) { closeRun(); continue }
+    if (owner < 0) {
+      closeRun()
+      continue
+    }
     if (!isTrackedLine(lines[i])) continue
     agentLines++
     const info = ownerInfo(owner)
     if (info.timestampMs !== null && (newest === null || info.timestampMs > newest)) newest = info.timestampMs
     providers.set(info.provider, (providers.get(info.provider) ?? 0) + 1)
-    if (seen.has(lineHash(lines[i]))) { closeRun(); continue }
+    if (seen.has(lineHash(lines[i]))) {
+      closeRun()
+      continue
+    }
     unseenLines++
     if (runStart < 0) runStart = i
     runEnd = i
@@ -83,12 +98,16 @@ export function fileComprehension(path: string, lines: string[], owners: number[
   closeRun()
   let topProvider: string | null = null
   let best = -1
-  for (const [provider, count] of providers) if (count > best) { best = count; topProvider = provider }
+  for (const [provider, count] of providers)
+    if (count > best) {
+      best = count
+      topProvider = provider
+    }
   return {
     path,
     agentLines,
     unseenLines,
-    unseenRuns: runs.sort((a, b) => (b.end - b.start) - (a.end - a.start) || a.start - b.start).slice(0, RUNS_KEPT),
+    unseenRuns: runs.sort((a, b) => b.end - b.start - (a.end - a.start) || a.start - b.start).slice(0, RUNS_KEPT),
     newestAgentEditAt: newest,
     topProvider,
   }

@@ -19,10 +19,22 @@ import { isCoordinatorRejection } from '../../lib/coordinatorRejection'
 import { randomUUID } from 'node:crypto'
 import type { AgentProvider } from '../../lib/types'
 import type { CoordinatorInteractiveState } from '../../lib/coordinatorInteractiveState'
-import { COORDINATOR_NOTIFICATION_DELAY_MS, coordinatorAttentionPriority, coordinatorSignals, newCoordinatorSignals, type CoordinatorSignal } from '../../lib/coordinatorSignals'
+import {
+  COORDINATOR_NOTIFICATION_DELAY_MS,
+  coordinatorAttentionPriority,
+  coordinatorSignals,
+  newCoordinatorSignals,
+  type CoordinatorSignal,
+} from '../../lib/coordinatorSignals'
 import { readCoordinatorReviewed, writeCoordinatorReviewed } from '../../lib/tui/coordinatorReviewed'
 import { getConfiguredTuiTeammateNotifications, setConfiguredTuiTeammateNotifications, type TuiTeammateNotifications } from '../../lib/tuiState'
-import { clearCoordinatorRequest, coordinatorRequestScope, PendingCoordinatorRequestError, readPendingCoordinatorRequest, reserveCoordinatorRequest } from '../../lib/tui/coordinatorRequests'
+import {
+  clearCoordinatorRequest,
+  coordinatorRequestScope,
+  PendingCoordinatorRequestError,
+  readPendingCoordinatorRequest,
+  reserveCoordinatorRequest,
+} from '../../lib/tui/coordinatorRequests'
 import {
   readTuiInteractiveTeardown,
   readTuiSessionCoordinator,
@@ -62,7 +74,17 @@ export type InteractiveCoordinatorState = {
 const RECONCILE_MS = 5_000
 
 const IDLE: InteractiveCoordinatorState = {
-  open: false, session: null, data: null, loading: false, busy: false, error: null, pending: null, reviewed: [], observationUnavailable: false, requestStorageError: null, notifications: 'desktop',
+  open: false,
+  session: null,
+  data: null,
+  loading: false,
+  busy: false,
+  error: null,
+  pending: null,
+  reviewed: [],
+  observationUnavailable: false,
+  requestStorageError: null,
+  notifications: 'desktop',
 }
 
 let state: InteractiveCoordinatorState = IDLE
@@ -86,7 +108,10 @@ function updateSession(session: InteractiveCoordinatorSession, next: Partial<Int
   // The reconciling poll usually reads what is already shown; only a difference is published.
   if (before?.data && next.data && sameData(before.data, next.data)) next = { ...next, data: before.data }
   const updated = { ...(before ?? { ...IDLE, session }), ...next }
-  if (before && Object.keys(next).every(name => Object.is(before[name as keyof InteractiveCoordinatorState], updated[name as keyof InteractiveCoordinatorState]))) {
+  if (
+    before &&
+    Object.keys(next).every((name) => Object.is(before[name as keyof InteractiveCoordinatorState], updated[name as keyof InteractiveCoordinatorState]))
+  ) {
     if (next.data) emitSignals(session, updated)
     return
   }
@@ -113,7 +138,9 @@ const notificationListeners = new Set<(event: InteractiveCoordinatorNotification
  */
 export function subscribeInteractiveCoordinatorNotifications(listener: (event: InteractiveCoordinatorNotification) => void): () => void {
   notificationListeners.add(listener)
-  return () => { notificationListeners.delete(listener) }
+  return () => {
+    notificationListeners.delete(listener)
+  }
 }
 
 /**
@@ -129,7 +156,7 @@ function emitSignals(session: InteractiveCoordinatorSession, entry: InteractiveC
   const key = sessionKey(session)
   const signals = coordinatorSignals(entry.data, entry.reviewed)
   const fresh = newCoordinatorSignals(signalBaselines.get(key) ?? null, signals)
-  signalBaselines.set(key, new Set(signals.map(signal => signal.id)))
+  signalBaselines.set(key, new Set(signals.map((signal) => signal.id)))
   for (const signal of fresh) {
     // Delivered only if the signal is still current when the delay elapses,
     // and `viewing` is judged then, not when it was first seen.
@@ -154,7 +181,12 @@ let notificationsChosen = false
 /** Loaded once, on first use — reading preferences must not be a boot cost. */
 function loadNotificationPreference(): void {
   notificationsLoaded ??= getConfiguredTuiTeammateNotifications()
-    .then((mode) => { if (!notificationsChosen) { notifications = mode; commit({}) } })
+    .then((mode) => {
+      if (!notificationsChosen) {
+        notifications = mode
+        commit({})
+      }
+    })
     .catch(() => {})
 }
 
@@ -184,7 +216,9 @@ export function getInteractiveCoordinatorState(): InteractiveCoordinatorState {
 
 export function subscribeInteractiveCoordinator(listener: () => void): () => void {
   listeners.add(listener)
-  return () => { listeners.delete(listener) }
+  return () => {
+    listeners.delete(listener)
+  }
 }
 
 /** Imperative read for the root's key dispatcher, which must not subscribe. */
@@ -225,9 +259,18 @@ function releaseUnneededFeed(session: InteractiveCoordinatorSession): void {
   const saved = retained.get(key)
   const run = saved?.data?.snapshot?.run
   const activeTeam = saved?.data?.interactive.enabled || (run && !['completed', 'failed', 'stopped'].includes(run.status))
-  if (observers.has(key) || (state.open && state.session && sessionKey(state.session) === key)
-    || saved?.loading || saved?.observationUnavailable || saved?.requestStorageError
-    || saved?.busy || saved?.pending || activeTeam || coordinatorAttentionCount(saved?.data ?? null, saved?.reviewed) > 0) return
+  if (
+    observers.has(key) ||
+    (state.open && state.session && sessionKey(state.session) === key) ||
+    saved?.loading ||
+    saved?.observationUnavailable ||
+    saved?.requestStorageError ||
+    saved?.busy ||
+    saved?.pending ||
+    activeTeam ||
+    coordinatorAttentionCount(saved?.data ?? null, saved?.reviewed) > 0
+  )
+    return
   feeds.get(key)?.()
   feeds.delete(key)
   refreshers.delete(key)
@@ -262,13 +305,19 @@ export function openInteractiveCoordinator(session: InteractiveCoordinatorSessio
   // Compared against the retained session, not a live one: a close keeps both
   // the session and its last read so reopening the same conversation paints
   // its roster immediately and refreshes underneath, rather than flashing empty.
-  const sameSession = state.session?.sessionId === session.sessionId
-    && state.session.provider === session.provider
+  const sameSession = state.session?.sessionId === session.sessionId && state.session.provider === session.provider
   if (state.open && sameSession) return
   // A different conversation's roster must never show under this session's
   // heading, so a switch drops the previous read rather than reusing it.
   const saved = retained.get(sessionKey(session))
-  state = { ...(saved ?? { ...IDLE, reviewed: readCoordinatorReviewed(sessionKey(session)) }), ...(!saved?.busy ? restorePending(session) : {}), open: true, session, loading: !saved?.data, notifications }
+  state = {
+    ...(saved ?? { ...IDLE, reviewed: readCoordinatorReviewed(sessionKey(session)) }),
+    ...(!saved?.busy ? restorePending(session) : {}),
+    open: true,
+    session,
+    loading: !saved?.data,
+    notifications,
+  }
   retained.set(sessionKey(session), state)
   for (const listener of listeners) listener()
   ensureFeed(session)
@@ -287,14 +336,16 @@ function startFeed(session: InteractiveCoordinatorSession): () => void {
 
   const refresh = async () => {
     if (cancelled) return
-    if (inFlight) { queued = true; return }
+    if (inFlight) {
+      queued = true
+      return
+    }
     inFlight = true
     try {
       do {
         queued = false
         const revision = revisions.get(sessionKey(session)) ?? 0
-        const data = await readTuiSessionCoordinator(session.sessionId, session.provider)
-          .catch(() => null)
+        const data = await readTuiSessionCoordinator(session.sessionId, session.provider).catch(() => null)
         if (cancelled) return
         // A failed read leaves the last observation on screen: a blank roster
         // and an unreachable one must not look alike.
@@ -302,7 +353,12 @@ function startFeed(session: InteractiveCoordinatorSession): () => void {
         const saved = retained.get(sessionKey(session))
         const requestError = saved?.requestStorageError ?? (saved?.pending ? saved.error : null)
         if (data) updateSession(session, { data, loading: false, observationUnavailable: false, error: requestError })
-        else updateSession(session, { loading: false, observationUnavailable: true, error: requestError ?? 'Could not refresh teammate state; showing the last observation.' })
+        else
+          updateSession(session, {
+            loading: false,
+            observationUnavailable: true,
+            error: requestError ?? 'Could not refresh teammate state; showing the last observation.',
+          })
         releaseUnneededFeed(session)
       } while (queued && !cancelled)
     } finally {
@@ -310,12 +366,18 @@ function startFeed(session: InteractiveCoordinatorSession): () => void {
     }
   }
 
-  refreshers.set(sessionKey(session), () => { void refresh() })
+  refreshers.set(sessionKey(session), () => {
+    void refresh()
+  })
   void refresh()
-  const unsubscribe = subscribeTuiProtocolRunChanges(() => { void refresh() })
+  const unsubscribe = subscribeTuiProtocolRunChanges(() => {
+    void refresh()
+  })
   // Pushed run changes cover the ledger; the poll also catches the live-turn
   // registry and delivery state, which publish no run change of their own.
-  const timer = setInterval(() => { void refresh() }, RECONCILE_MS)
+  const timer = setInterval(() => {
+    void refresh()
+  }, RECONCILE_MS)
   return () => {
     cancelled = true
     unsubscribe?.()
@@ -329,12 +391,15 @@ function startFeed(session: InteractiveCoordinatorSession): () => void {
  * explicitly discarded, no new action may start — a second mutation while the
  * first is unresolved is the one thing the key cannot protect against.
  */
-export async function runInteractiveCoordinatorAction(
-  request: Omit<TuiSessionCoordinationRequest, 'requestId'>,
-): Promise<boolean> {
+export async function runInteractiveCoordinatorAction(request: Omit<TuiSessionCoordinationRequest, 'requestId'>): Promise<boolean> {
   const session = state.session
   if (!state.open || !session || state.busy || state.pending) return false
-  const next: TuiSessionCoordinationRequest = { ...request, expectedRunId: request.expectedRunId ?? (request.action === 'start-workflow' || request.action === 'settings' ? state.data?.snapshot?.run.id : undefined), cwd: request.cwd ?? session.cwd, requestId: randomUUID() }
+  const next: TuiSessionCoordinationRequest = {
+    ...request,
+    expectedRunId: request.expectedRunId ?? (request.action === 'start-workflow' || request.action === 'settings' ? state.data?.snapshot?.run.id : undefined),
+    cwd: request.cwd ?? session.cwd,
+    requestId: randomUUID(),
+  }
   return submit(session, next)
 }
 
@@ -352,8 +417,8 @@ export function reviewInteractiveCoordinatorResult(id: string): void {
 
 /** Batch form, for reading a teammate's transcript: every result it holds is reviewed. */
 export function reviewInteractiveCoordinatorResults(ids: readonly string[]): void {
-  if (!ids.length || ids.every(id => state.reviewed.includes(id))) return
-  const reviewed = [...state.reviewed.filter(entry => !ids.includes(entry)), ...ids].slice(-500)
+  if (!ids.length || ids.every((id) => state.reviewed.includes(id))) return
+  const reviewed = [...state.reviewed.filter((entry) => !ids.includes(entry)), ...ids].slice(-500)
   commit({ reviewed: state.session ? writeCoordinatorReviewed(sessionKey(state.session), reviewed) : reviewed })
 }
 
@@ -368,10 +433,7 @@ export function discardInteractiveCoordinatorAction(): void {
   }
 }
 
-async function submit(
-  session: InteractiveCoordinatorSession,
-  request: TuiSessionCoordinationRequest,
-): Promise<boolean> {
+async function submit(session: InteractiveCoordinatorSession, request: TuiSessionCoordinationRequest): Promise<boolean> {
   advanceRevision(session)
   updateSession(session, { busy: true, pending: request, error: null })
   try {
@@ -388,11 +450,19 @@ async function submit(
     // to confirm: report why and release the panel instead of locking it
     // behind a retry that can only be refused again.
     if (isCoordinatorRejection(error)) {
-      try { clearCoordinatorRequest(sessionKey(session), request.requestId) } catch { /* the lock below still reports it */ }
+      try {
+        clearCoordinatorRequest(sessionKey(session), request.requestId)
+      } catch {
+        /* the lock below still reports it */
+      }
       updateSession(session, { busy: false, pending: null, ...restorePending(session), error: (error as Error).message })
       return false
     }
-    updateSession(session, { busy: false, ...(error instanceof PendingCoordinatorRequestError ? { pending: error.request } : {}), error: error instanceof Error ? error.message : 'Request could not be confirmed' })
+    updateSession(session, {
+      busy: false,
+      ...(error instanceof PendingCoordinatorRequestError ? { pending: error.request } : {}),
+      error: error instanceof Error ? error.message : 'Request could not be confirmed',
+    })
     return false
   }
 }
@@ -423,7 +493,7 @@ export function getInteractiveCoordinatorAttention(): string {
   let finished = 0
   for (const entry of retained.values()) {
     total += coordinatorAttentionCount(entry.data, entry.reviewed) + Number(Boolean(entry.pending && !entry.busy))
-    finished += coordinatorSignals(entry.data, entry.reviewed).filter(signal => signal.kind === 'finished').length
+    finished += coordinatorSignals(entry.data, entry.reviewed).filter((signal) => signal.kind === 'finished').length
   }
   const waiting = total - finished
   if (waiting > 0) return `! Teammates: ${waiting} need attention${finished ? ` · ${finished} finished` : ''}`
@@ -438,7 +508,10 @@ export function openInteractiveCoordinatorAttention(): void {
     // Attention the signals do not name (an unconfirmed lead delivery) still waits on the user.
     const unnamed = coordinatorAttentionCount(entry.data, entry.reviewed) > signals.length
     const priority = coordinatorAttentionPriority(signals, Boolean(entry.pending) || unnamed)
-    if (priority > best) { best = priority; target = entry }
+    if (priority > best) {
+      best = priority
+      target = entry
+    }
   }
   if (target?.session) openInteractiveCoordinator(target.session)
 }

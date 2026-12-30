@@ -12,13 +12,7 @@ import { copilotSubagentEvents, copilotSubagentSummaries } from '../extensions/p
 // Copilot also cannot rename or tag its own sessions, so title and tag are
 // local overrides in lib/copilotMetadata.ts.
 
-import {
-  acquireCopilotSession,
-  copilotIntegrationDiagnostics,
-  evictCopilotSession,
-  getCopilotClient,
-  peekCopilotSession,
-} from '../copilotClient'
+import { acquireCopilotSession, copilotIntegrationDiagnostics, evictCopilotSession, getCopilotClient, peekCopilotSession } from '../copilotClient'
 import {
   deriveCopilotState,
   mapCopilotDiagnosticsToSections,
@@ -27,12 +21,7 @@ import {
   mapCopilotSessionToInfo,
   mapCopilotSessionToSession,
 } from '../copilotMapper'
-import {
-  getCopilotStoredMetadata,
-  getCopilotStoredMetadataForSessions,
-  setCopilotStoredTag,
-  setCopilotStoredTitle,
-} from '../copilotMetadata'
+import { getCopilotStoredMetadata, getCopilotStoredMetadataForSessions, setCopilotStoredTag, setCopilotStoredTitle } from '../copilotMetadata'
 import {
   copilotLiveTranscriptSignature,
   filterCopilotLiveEvents,
@@ -57,8 +46,7 @@ import type { SessionAdapter } from './types'
 function isCopilotCatalogModel(value: unknown): value is CopilotModel {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false
   const model = value as Partial<CopilotModel>
-  return typeof model.id === 'string' && typeof model.name === 'string'
-    && Boolean(model.capabilities && typeof model.capabilities === 'object')
+  return typeof model.id === 'string' && typeof model.name === 'string' && Boolean(model.capabilities && typeof model.capabilities === 'object')
 }
 
 /** Copilot's metadata endpoint doesn't know about every session the list
@@ -94,11 +82,7 @@ type CopilotPersistedEventPage = {
 
 type CopilotPersistedEventReader = {
   sessions?: {
-    readPersistedEvents?: (params: {
-      sessionId: string
-      cursor?: string
-      max?: number
-    }) => Promise<CopilotPersistedEventPage>
+    readPersistedEvents?: (params: { sessionId: string; cursor?: string; max?: number }) => Promise<CopilotPersistedEventPage>
   }
 }
 
@@ -161,9 +145,7 @@ export const copilotAdapter: SessionAdapter = {
 
   async listSessions({ limit, offset, dir, includeWorktrees }) {
     const client = await getCopilotClient()
-    const response = dir && !includeWorktrees
-      ? await client.listSessions({ workingDirectory: dir })
-      : await client.listSessions()
+    const response = dir && !includeWorktrees ? await client.listSessions({ workingDirectory: dir }) : await client.listSessions()
 
     const filtered = dir
       ? response.filter((session) => {
@@ -185,15 +167,14 @@ export const copilotAdapter: SessionAdapter = {
     // and the model badge is derived from the `session.model_change` and
     // `session.start` events that record it — the live RPC is asked only when
     // a runtime is already up for some other reason.
-    const [metadata, stored, events] = await Promise.all([
-      findSessionMetadata(sessionId),
-      getCopilotStoredMetadata(sessionId),
-      readSessionEvents(sessionId),
-    ])
+    const [metadata, stored, events] = await Promise.all([findSessionMetadata(sessionId), getCopilotStoredMetadata(sessionId), readSessionEvents(sessionId)])
 
     const warm = peekCopilotSession(sessionId)
     const currentModel = warm
-      ? await warm.rpc.model.getCurrent().then((model) => model.modelId).catch(() => undefined)
+      ? await warm.rpc.model
+          .getCurrent()
+          .then((model) => model.modelId)
+          .catch(() => undefined)
       : undefined
 
     return mapCopilotSessionToInfo(sessionId, events, stored, metadata, currentModel)
@@ -225,10 +206,7 @@ export const copilotAdapter: SessionAdapter = {
     const signature = `${events.length}:${last?.id ?? ''}:${last?.type ?? ''}:${copilotLiveTranscriptSignature(filteredLiveEvents)}`
     const cached = readMappedMessagesCache(`copilot:${sessionId}`, signature)
     if (cached) return { messages: cached }
-    const messages = markLiveSessionMessages(
-      sortMessagesChronologically(mapCopilotEventsToSessionMessages(sessionId, events)),
-      liveKeys,
-    )
+    const messages = markLiveSessionMessages(sortMessagesChronologically(mapCopilotEventsToSessionMessages(sessionId, events)), liveKeys)
     return { messages: writeMappedMessagesCache(`copilot:${sessionId}`, signature, messages) }
   },
 
@@ -245,26 +223,27 @@ export const copilotAdapter: SessionAdapter = {
     const warm = peekCopilotSession(sessionId)
     const [models, current] = await Promise.all([
       warm
-        ? warm.rpc.model.list()
-          .then(({ list }) => {
-            const entries: unknown[] = list
-            const models = entries.filter(isCopilotCatalogModel)
-            return models.length === entries.length ? models : null
-          })
-          .catch(() => null)
-          .then(models => models ?? client.listModels())
+        ? warm.rpc.model
+            .list()
+            .then(({ list }) => {
+              const entries: unknown[] = list
+              const models = entries.filter(isCopilotCatalogModel)
+              return models.length === entries.length ? models : null
+            })
+            .catch(() => null)
+            .then((models) => models ?? client.listModels())
         : client.listModels(),
       warm
         ? warm.rpc.model.getCurrent().catch(() => ({ modelId: undefined, contextTier: undefined }))
         : readSessionEvents(sessionId)
-          .then((events) => ({
-            modelId: deriveCopilotState(events).currentModel,
-            // The context tier is session runtime state, not something the
-            // event journal records; a cold read reports none rather than
-            // guessing one.
-            contextTier: undefined,
-          }))
-          .catch(() => ({ modelId: undefined, contextTier: undefined })),
+            .then((events) => ({
+              modelId: deriveCopilotState(events).currentModel,
+              // The context tier is session runtime state, not something the
+              // event journal records; a cold read reports none rather than
+              // guessing one.
+              contextTier: undefined,
+            }))
+            .catch(() => ({ modelId: undefined, contextTier: undefined })),
     ])
     return {
       models: mapCopilotModelsToSessionModels(models),
@@ -293,21 +272,19 @@ export const copilotAdapter: SessionAdapter = {
       const session = await acquireCopilotSession(sessionId)
       // commands.list is newer than the SDK version floor this app supports,
       // so probe for it rather than assuming it exists.
-      const commandsRpc = (session.rpc as typeof session.rpc & {
-        commands?: {
-          list?: (params?: {
-            includeBuiltins?: boolean
-            includeSkills?: boolean
-            includeClientCommands?: boolean
-          }) => Promise<{
-            commands: Array<{
-              name: string
-              description?: string
-              input?: { hint?: string }
+      const commandsRpc = (
+        session.rpc as typeof session.rpc & {
+          commands?: {
+            list?: (params?: { includeBuiltins?: boolean; includeSkills?: boolean; includeClientCommands?: boolean }) => Promise<{
+              commands: Array<{
+                name: string
+                description?: string
+                input?: { hint?: string }
+              }>
             }>
-          }>
+          }
         }
-      }).commands
+      ).commands
       if (!commandsRpc?.list) return []
       const response = await commandsRpc.list({
         includeBuiltins: true,
@@ -330,10 +307,13 @@ export const copilotAdapter: SessionAdapter = {
       findSessionMetadata(sessionId),
       acquireCopilotSession(sessionId),
       client.getStatus().catch(() => ({ version: 'unknown', protocolVersion: 0 }) as CopilotGetStatusResponse),
-      client.getAuthStatus().catch(() => ({
-        isAuthenticated: false,
-        statusMessage: 'Authentication status unavailable',
-      }) as CopilotGetAuthStatusResponse),
+      client.getAuthStatus().catch(
+        () =>
+          ({
+            isAuthenticated: false,
+            statusMessage: 'Authentication status unavailable',
+          }) as CopilotGetAuthStatusResponse,
+      ),
     ])
 
     const [events, currentModel, mode, tools, currentTools, quota] = await Promise.all([
@@ -342,14 +322,19 @@ export const copilotAdapter: SessionAdapter = {
       session.rpc.mode.get().catch(() => ({ mode: undefined })),
       client.rpc.tools.list({ model: undefined }).catch(() => ({ tools: [] as Array<{ name: string; description?: string }> })),
       session.rpc.tools.getCurrentMetadata().catch(() => ({ tools: null })),
-      client.rpc.account.getQuota({}).catch(() => ({ quotaSnapshots: {} as Record<string, {
-        entitlementRequests: number
-        usedRequests: number
-        remainingPercentage: number
-        overage: number
-        overageAllowedWithExhaustedQuota: boolean
-        resetDate?: string
-      }> })),
+      client.rpc.account.getQuota({}).catch(() => ({
+        quotaSnapshots: {} as Record<
+          string,
+          {
+            entitlementRequests: number
+            usedRequests: number
+            remainingPercentage: number
+            overage: number
+            overageAllowedWithExhaustedQuota: boolean
+            resetDate?: string
+          }
+        >,
+      })),
     ])
 
     const quotaItems = Object.entries(quota.quotaSnapshots).flatMap(([name, snapshot]) => {
@@ -366,7 +351,7 @@ export const copilotAdapter: SessionAdapter = {
         status,
         auth,
         currentModel: currentModel.modelId ?? null,
-        mode: typeof mode === 'string' ? mode : mode.mode ?? null,
+        mode: typeof mode === 'string' ? mode : (mode.mode ?? null),
         tools: tools.tools,
         currentTools: currentTools.tools ?? [],
         quotaItems,

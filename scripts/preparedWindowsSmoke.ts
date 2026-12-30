@@ -13,10 +13,17 @@ const { KEPT_TAIL_MESSAGES, enablePreparedWindows, forgetKeptTail, keepTail, rea
 const { windowForParams, windowFromTail } = await import('../lib/sessionReads')
 const { forgetPreparedTranscripts } = await import('../lib/preparedTranscripts')
 
-const row = (i: number) => ({ type: 'user', uuid: `m${i}`, session_id: 's', message: { role: 'user', content: `text ${i}` }, parent_tool_use_id: null }) as unknown as SessionMessage
-const files = () => { try { return readdirSync('.brumby-data/prepared-transcripts') } catch { return [] } }
+const row = (i: number) =>
+  ({ type: 'user', uuid: `m${i}`, session_id: 's', message: { role: 'user', content: `text ${i}` }, parent_tool_use_id: null }) as unknown as SessionMessage
+const files = () => {
+  try {
+    return readdirSync('.brumby-data/prepared-transcripts')
+  } catch {
+    return []
+  }
+}
 async function until(ready: () => boolean) {
-  for (let i = 0; i < 200 && !ready(); i++) await new Promise(resolve => setTimeout(resolve, 50))
+  for (let i = 0; i < 200 && !ready(); i++) await new Promise((resolve) => setTimeout(resolve, 50))
   assert.ok(ready(), 'the kept end was never written')
 }
 
@@ -27,7 +34,9 @@ try {
     const all = Array.from({ length: random(30) }, (_, n) => row(n))
     const tail = { total: all.length, messages: all.slice(-1 - random(30)) }
     const params = {
-      offset: random(35) - 2, limit: 1 + random(35), tail: random(3) === 0,
+      offset: random(35) - 2,
+      limit: 1 + random(35),
+      tail: random(3) === 0,
       ...(random(2) ? { expectUuid: `m${random(32)}` } : {}),
     }
     const page = windowFromTail(tail, params)

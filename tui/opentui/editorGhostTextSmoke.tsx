@@ -92,7 +92,9 @@ const syntaxStyleDefinitions = {
 let syntaxStyle!: SyntaxStyle
 
 try {
-  await writeFile(serverPath, String.raw`#!/usr/bin/env node
+  await writeFile(
+    serverPath,
+    String.raw`#!/usr/bin/env node
 let input = Buffer.alloc(0)
 let documentText = ''
 function send(message) {
@@ -121,27 +123,41 @@ process.stdin.on('data', (chunk) => {
     }
   }
 })
-`, 'utf8')
+`,
+    'utf8',
+  )
   await chmod(serverPath, 0o755)
   process.env.BRUMBY_TYPESCRIPT_LSP_BIN = serverPath
   await writeFile(sourcePath, 'const seed = 0\n', 'utf8')
 
-  const setup = await testRenderWithSyntaxStyle(syntaxStyleDefinitions, (style) => { syntaxStyle = style; return (<EditorPopover
-      cwd={workspace}
-      initialPath={sourcePath}
-      theme={DARK_THEME}
-      width={110}
-      height={30}
-      syntaxStyle={syntaxStyle}
-      onClose={() => {}}
-      onKeyHandlerReady={(handler) => { handleKey = handler }}
-    />) },
+  const setup = await testRenderWithSyntaxStyle(
+    syntaxStyleDefinitions,
+    (style) => {
+      syntaxStyle = style
+      return (
+        <EditorPopover
+          cwd={workspace}
+          initialPath={sourcePath}
+          theme={DARK_THEME}
+          width={110}
+          height={30}
+          syntaxStyle={syntaxStyle}
+          onClose={() => {}}
+          onKeyHandlerReady={(handler) => {
+            handleKey = handler
+          }}
+        />
+      )
+    },
     { width: 110, height: 30 },
   )
   const settle = async (durationMs: number) => {
     const deadline = performance.now() + durationMs
     while (performance.now() < deadline) {
-      await act(async () => { await setup.flush(); await new Promise((resolve) => setTimeout(resolve, 8)) })
+      await act(async () => {
+        await setup.flush()
+        await new Promise((resolve) => setTimeout(resolve, 8))
+      })
     }
   }
 
@@ -178,9 +194,14 @@ process.stdin.on('data', (chunk) => {
     const editor = setup.renderer.root.findDescendantById('project-editor-textarea') as TextareaRenderable | null
     if (!editor || !handleKey) throw new Error('Ghost smoke did not mount the editor')
 
-    act(() => { editor.focus(); editor.gotoBufferEnd() })
+    act(() => {
+      editor.focus()
+      editor.gotoBufferEnd()
+    })
     await settle(120)
-    await act(async () => { await setup.mockInput.typeText('bo') })
+    await act(async () => {
+      await setup.mockInput.typeText('bo')
+    })
 
     const deadline = performance.now() + 8_000
     while (performance.now() < deadline && !findGhost('dyweight')) await settle(40)
@@ -198,11 +219,11 @@ process.stdin.on('data', (chunk) => {
     }
     if (ghost.column !== typed.column + 2) {
       throw new Error(
-        `Ghost text starts at column ${ghost.column}; the caret sits at ${typed.column + 2}.`
-        + ` The overlay's left offset does not match the editor's content origin.`,
+        `Ghost text starts at column ${ghost.column}; the caret sits at ${typed.column + 2}.` +
+          ` The overlay's left offset does not match the editor's content origin.`,
       )
     }
-    console.log('Ghost text is drawn dim, on the caret\'s row, at the caret\'s column.')
+    console.log("Ghost text is drawn dim, on the caret's row, at the caret's column.")
 
     // The whole point: it is painted over the terminal, not typed into the file.
     if (editor.plainText.includes('dyweight') || editor.plainText.includes('bodyweight')) {
@@ -214,7 +235,9 @@ process.stdin.on('data', (chunk) => {
     console.log('The ghost is an overlay: the document still holds only what was typed.')
 
     // Moving the selection re-ghosts against the newly selected suggestion.
-    act(() => { handleKey?.({ name: 'down', ctrl: false, shift: false, sequence: '[B' }) })
+    act(() => {
+      handleKey?.({ name: 'down', ctrl: false, shift: false, sequence: '[B' })
+    })
     const selectionDeadline = performance.now() + 5_000
     while (performance.now() < selectionDeadline && !findGhost('dySize')) await settle(40)
     if (!findGhost('dySize')) {
@@ -223,31 +246,38 @@ process.stdin.on('data', (chunk) => {
     console.log('Moving through the list re-ghosts against the selected suggestion.')
 
     // Back to the first suggestion, so the run below types through `bodyweight`.
-    act(() => { handleKey?.({ name: 'up', ctrl: false, shift: false, sequence: '[A' }) })
+    act(() => {
+      handleKey?.({ name: 'up', ctrl: false, shift: false, sequence: '[A' })
+    })
     const backDeadline = performance.now() + 5_000
     while (performance.now() < backDeadline && !findGhost('dyweight')) await settle(40)
-    if (!findGhost('dyweight')) throw new Error('Moving back up the list did not restore the first suggestion\'s ghost')
+    if (!findGhost('dyweight')) throw new Error("Moving back up the list did not restore the first suggestion's ghost")
 
     // The reliability property. The completion list is cleared on every
     // keystroke and a new one costs a debounce plus a round trip, so a ghost
     // derived from the list alone blinks out for ~120ms per character — at
     // typing speed it is only ever visible to someone who has stopped. Typing
     // through the word must leave the hint standing at every step.
-    for (const [typed, expected] of [['d', 'yweight'], ['y', 'weight'], ['w', 'eight']] as const) {
-      await act(async () => { await setup.mockInput.typeText(typed) })
+    for (const [typed, expected] of [
+      ['d', 'yweight'],
+      ['y', 'weight'],
+      ['w', 'eight'],
+    ] as const) {
+      await act(async () => {
+        await setup.mockInput.typeText(typed)
+      })
       await settle(24)
       const standing = findGhost(expected)
       if (!standing) {
-        throw new Error(
-          `The ghost blinked out while typing: after '${typed}' there was no dim '${expected}'.\n`
-          + setup.captureCharFrame(),
-        )
+        throw new Error(`The ghost blinked out while typing: after '${typed}' there was no dim '${expected}'.\n` + setup.captureCharFrame())
       }
     }
     console.log('The ghost holds still while a word is typed, rather than blinking once per character.')
 
     // ...and goes away as soon as the word stops matching it.
-    await act(async () => { await setup.mockInput.typeText('q') })
+    await act(async () => {
+      await setup.mockInput.typeText('q')
+    })
     await settle(24)
     if (findGhost('ight') || findGhost('ght')) {
       throw new Error(`The ghost survived a keystroke that no longer matches it:\n${setup.captureCharFrame()}`)
@@ -257,24 +287,31 @@ process.stdin.on('data', (chunk) => {
     // A visible hint has to be actionable. Immediately after a keystroke the
     // list is cleared and has not come back, so Tab would otherwise indent
     // while a suggestion sits on screen.
-    act(() => { handleKey?.({ name: 'backspace', ctrl: false, shift: false, sequence: '' }) })
+    act(() => {
+      handleKey?.({ name: 'backspace', ctrl: false, shift: false, sequence: '' })
+    })
     await settle(400)
-    await act(async () => { await setup.mockInput.typeText('e') })
+    await act(async () => {
+      await setup.mockInput.typeText('e')
+    })
     // No settling: this is the window where the list is empty by construction.
     if (findGhost('ight') == null) {
       throw new Error(`No ghost was standing in the window before the list returns:\n${setup.captureCharFrame()}`)
     }
-    act(() => { handleKey?.({ name: 'tab', ctrl: false, shift: false, sequence: '\t' }) })
+    act(() => {
+      handleKey?.({ name: 'tab', ctrl: false, shift: false, sequence: '\t' })
+    })
     await settle(120)
     if (!editor.plainText.endsWith('bodyweight')) {
-      throw new Error(
-        `Tab did not accept the standing ghost before the list returned: ${JSON.stringify(editor.plainText.slice(-40))}`,
-      )
+      throw new Error(`Tab did not accept the standing ghost before the list returned: ${JSON.stringify(editor.plainText.slice(-40))}`)
     }
     console.log('Tab accepts a standing ghost even before the completion list comes back.')
 
     // Reset for the acceptance-through-the-list check below.
-    act(() => { editor.replaceText('const seed = 0\nbo'); editor.gotoBufferEnd() })
+    act(() => {
+      editor.replaceText('const seed = 0\nbo')
+      editor.gotoBufferEnd()
+    })
     await settle(500)
 
     // Accepting through an open list inserts the real text and retires the hint.
@@ -283,7 +320,9 @@ process.stdin.on('data', (chunk) => {
     if (!findGhost('dyweight')) {
       throw new Error(`The reopened list did not ghost its selection:\n${setup.captureCharFrame()}`)
     }
-    act(() => { handleKey?.({ name: 'tab', ctrl: false, shift: false, sequence: '\t' }) })
+    act(() => {
+      handleKey?.({ name: 'tab', ctrl: false, shift: false, sequence: '\t' })
+    })
     const acceptDeadline = performance.now() + 5_000
     while (performance.now() < acceptDeadline && !editor.plainText.endsWith('bodyweight')) await settle(40)
     if (!editor.plainText.endsWith('bodyweight')) {
@@ -296,11 +335,16 @@ process.stdin.on('data', (chunk) => {
     // Escape refuses the suggestion, and the hint outlives the list by design —
     // so it has to be retired explicitly or it would describe something the
     // user has just declined.
-    act(() => { editor.replaceText('const seed = 0\nbo'); editor.gotoBufferEnd() })
+    act(() => {
+      editor.replaceText('const seed = 0\nbo')
+      editor.gotoBufferEnd()
+    })
     const escDeadline = performance.now() + 8_000
     while (performance.now() < escDeadline && !findGhost('dyweight')) await settle(40)
     if (!findGhost('dyweight')) throw new Error('No ghost to dismiss')
-    act(() => { handleKey?.({ name: 'escape', ctrl: false, shift: false, sequence: '\u001b' }) })
+    act(() => {
+      handleKey?.({ name: 'escape', ctrl: false, shift: false, sequence: '\u001b' })
+    })
     await settle(300)
     if (findGhost('dyweight')) {
       throw new Error(`The ghost survived an Escape that dismissed its suggestion:\n${setup.captureCharFrame()}`)
@@ -313,7 +357,9 @@ process.stdin.on('data', (chunk) => {
       editor.setCursor(1, 2)
     })
     await settle(400)
-    await act(async () => { await setup.mockInput.typeText('') })
+    await act(async () => {
+      await setup.mockInput.typeText('')
+    })
     await settle(600)
     if (findGhost('dyweight') || findGhost('dySize')) {
       throw new Error(`Ghost text was drawn over code following the caret:\n${setup.captureCharFrame()}`)

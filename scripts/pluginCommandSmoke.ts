@@ -7,13 +7,24 @@ import { commands } from '../plugins/composer-tools/commands'
 import { manifest } from '../plugins/composer-tools/manifest'
 import type { ThreadedMessage } from '../lib/threading'
 
-const target = (instance = 'personal'): PluginCommandTarget => ({ session: { sessionId: 'same', provider: 'codex', providerInstanceId: instance }, cwd: '/fixture' })
+const target = (instance = 'personal'): PluginCommandTarget => ({
+  session: { sessionId: 'same', provider: 'codex', providerInstanceId: instance },
+  cwd: '/fixture',
+})
 const user = (text: string): ThreadedMessage => ({ role: 'user', uuid: text, blocks: [{ type: 'text', text }] })
 const written: string[] = []
-const services: PluginCommandServices = { transcript: { read: async () => [user('first'), { role: 'assistant', uuid: 'assistant', blocks: [{ type: 'text', text: 'ignore' }] }, user('last')] }, composer: { replaceText: text => written.push(text), insertText: text => written.push(text) } }
+const services: PluginCommandServices = {
+  transcript: { read: async () => [user('first'), { role: 'assistant', uuid: 'assistant', blocks: [{ type: 'text', text: 'ignore' }] }, user('last')] },
+  composer: { replaceText: (text) => written.push(text), insertText: (text) => written.push(text) },
+}
 applyPluginSettings(DEFAULT_PLUGIN_SETTINGS)
 let loads = 0
-const host = createPluginCommandHost('web', [manifest], { 'composer-tools': async () => { loads++; return commands } })
+const host = createPluginCommandHost('web', [manifest], {
+  'composer-tools': async () => {
+    loads++
+    return commands
+  },
+})
 assert.equal(loads, 0)
 await host.run('reuse', { target: target(), services })
 assert.deepEqual(written, ['last'])
@@ -27,18 +38,32 @@ await host.run('reuse', { target: target(), services })
 assert.equal(loads, 2)
 host.dispose()
 
-const scopedManifest: PluginManifest = { ...manifest, id: 'scoped', commands: [
-  { ...manifest.commands[0], id: 'app', handler: 'app', scope: 'application', requires: null, services: ['notices'] },
-  { ...manifest.commands[0], id: 'repo', handler: 'repo', scope: 'repository', requires: 'repository', services: ['notices'] },
-] }
+const scopedManifest: PluginManifest = {
+  ...manifest,
+  id: 'scoped',
+  commands: [
+    { ...manifest.commands[0], id: 'app', handler: 'app', scope: 'application', requires: null, services: ['notices'] },
+    { ...manifest.commands[0], id: 'repo', handler: 'repo', scope: 'repository', requires: 'repository', services: ['notices'] },
+  ],
+}
 const scopedNotices: string[] = []
-const scoped = createPluginCommandHost('web', [scopedManifest], { scoped: async () => ({
-  apiVersion: PLUGIN_API_VERSION, pluginId: 'scoped', handlers: {
-    app: context => context.services.notices!.show('info', context.target.session ? 'wrong' : 'application'),
-    repo: context => context.services.notices!.show('info', context.target.cwd!),
+const scoped = createPluginCommandHost('web', [scopedManifest], {
+  scoped: async () => ({
+    apiVersion: PLUGIN_API_VERSION,
+    pluginId: 'scoped',
+    handlers: {
+      app: (context) => context.services.notices!.show('info', context.target.session ? 'wrong' : 'application'),
+      repo: (context) => context.services.notices!.show('info', context.target.cwd!),
+    },
+  }),
+})
+const notices = {
+  notices: {
+    show: (_kind: 'info' | 'error', text: string) => {
+      scopedNotices.push(text)
+    },
   },
-}) })
-const notices = { notices: { show: (_kind: 'info' | 'error', text: string) => { scopedNotices.push(text) } } }
+}
 await scoped.run('app', { target: { session: null, cwd: null }, services: notices })
 await assert.rejects(scoped.run('repo', { target: { session: null, cwd: null }, services: notices }), /needs a repository/)
 await scoped.run('repo', { target: { session: null, cwd: '/repository' }, services: notices })
@@ -48,28 +73,52 @@ scoped.dispose()
 const fixture: PluginManifest = { ...manifest, id: 'fixture', commands: [{ ...manifest.commands[0], id: 'act', handler: 'act' }] }
 let deferred = 0
 let lateWrite: (() => void) | undefined
-const concurrent = createPluginCommandHost('tui', [fixture], { fixture: async () => ({
-  apiVersion: PLUGIN_API_VERSION, pluginId: 'fixture', handlers: {
-    async act(context) {
-      context.defer(() => { deferred++ })
-      assert.equal(Object.isFrozen(context.target.session), true)
-      assert.equal('summary' in context.target.session!, false, 'target contains identity only')
-      assert.equal(context.services.notices, undefined, 'undeclared capabilities are absent')
-      const messages = await context.services.transcript!.read(context.signal)
-      const text = messages[0].blocks[0]
-      if (text.type === 'text') context.services.composer!.replaceText(`${context.target.session!.providerInstanceId}:${text.text}`)
-      lateWrite = () => context.services.composer!.replaceText('late')
+const concurrent = createPluginCommandHost('tui', [fixture], {
+  fixture: async () => ({
+    apiVersion: PLUGIN_API_VERSION,
+    pluginId: 'fixture',
+    handlers: {
+      async act(context) {
+        context.defer(() => {
+          deferred++
+        })
+        assert.equal(Object.isFrozen(context.target.session), true)
+        assert.equal('summary' in context.target.session!, false, 'target contains identity only')
+        assert.equal(context.services.notices, undefined, 'undeclared capabilities are absent')
+        const messages = await context.services.transcript!.read(context.signal)
+        const text = messages[0].blocks[0]
+        if (text.type === 'text') context.services.composer!.replaceText(`${context.target.session!.providerInstanceId}:${text.text}`)
+        lateWrite = () => context.services.composer!.replaceText('late')
+      },
     },
-  },
-}) })
+  }),
+})
 const a = new AbortController()
 let releaseA!: (messages: ThreadedMessage[]) => void
 let started!: () => void
-const ready = new Promise<void>(resolve => { started = resolve })
-const pendingA = concurrent.run('act', { target: { ...target(), session: { ...target().session!, summary: 'private state' } as never }, signal: a.signal, services: {
-  ...services, notices: { show() { throw new Error('undeclared') } },
-  transcript: { read: () => { started(); return new Promise(resolve => { releaseA = resolve }) } },
-} })
+const ready = new Promise<void>((resolve) => {
+  started = resolve
+})
+const pendingA = concurrent.run('act', {
+  target: { ...target(), session: { ...target().session!, summary: 'private state' } as never },
+  signal: a.signal,
+  services: {
+    ...services,
+    notices: {
+      show() {
+        throw new Error('undeclared')
+      },
+    },
+    transcript: {
+      read: () => {
+        started()
+        return new Promise((resolve) => {
+          releaseA = resolve
+        })
+      },
+    },
+  },
+})
 await ready
 a.abort()
 await assert.rejects(pendingA, (error: Error) => error.name === 'AbortError')
@@ -94,9 +143,16 @@ for (const module of [
 }
 let began!: () => void
 let resolveLoad!: (module: PluginCommandModule) => void
-const importing = new Promise<void>(resolve => { began = resolve })
+const importing = new Promise<void>((resolve) => {
+  began = resolve
+})
 const pendingHost = createPluginCommandHost('web', [manifest], {
-  'composer-tools': () => { began(); return new Promise(resolve => { resolveLoad = resolve }) },
+  'composer-tools': () => {
+    began()
+    return new Promise((resolve) => {
+      resolveLoad = resolve
+    })
+  },
 })
 const pending = pendingHost.run('reuse', { target: target(), services })
 await importing
@@ -107,4 +163,6 @@ await Promise.resolve()
 assert.equal(pendingHost.isLoaded('composer-tools'), false)
 pendingHost.dispose()
 applyPluginSettings(DEFAULT_PLUGIN_SETTINGS)
-console.log('Plugin executable commands: PASS (lazy reuse, target capture, capability filtering, concurrent account isolation, cancellation, late-write suppression, validation and disable races)')
+console.log(
+  'Plugin executable commands: PASS (lazy reuse, target capture, capability filtering, concurrent account isolation, cancellation, late-write suppression, validation and disable races)',
+)

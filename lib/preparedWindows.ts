@@ -20,7 +20,9 @@ export type KeptTail = { revision: string; total: number; messages: SessionMessa
 type State = { build: string | null; tails: Map<string, KeptTail>; writes: Map<string, { timer: ReturnType<typeof setTimeout>; tail: KeptTail }> }
 // Next gives the startup hook and each route their own copy of this module.
 const state = ((globalThis as { __brumbyPreparedWindows?: State }).__brumbyPreparedWindows ??= {
-  build: null, tails: new Map(), writes: new Map(),
+  build: null,
+  tails: new Map(),
+  writes: new Map(),
 })
 
 export function enablePreparedWindows(build: string | null): void {
@@ -63,7 +65,9 @@ export async function readKeptTail(sessionId: string, revision: string): Promise
     if (!Array.isArray(tail.messages) || tail.messages.length > tail.total) return null
     remember(sessionId, tail)
     return tail
-  } catch { return null }
+  } catch {
+    return null
+  }
 }
 
 /** `all` is what a whole read returned under `revision`. */
@@ -78,8 +82,7 @@ export function keepTail(sessionId: string, revision: string, all: SessionMessag
   const timer = setTimeout(() => {
     state.writes.delete(sessionId)
     const { revision: _, ...kept } = tail
-    void writePreparedTranscript({ sessionId, variant: variant() },
-      Buffer.from(`${JSON.stringify(revision)}\n${JSON.stringify(kept)}`))
+    void writePreparedTranscript({ sessionId, variant: variant() }, Buffer.from(`${JSON.stringify(revision)}\n${JSON.stringify(kept)}`))
   }, WRITE_AFTER_MS)
   timer.unref?.()
   state.writes.set(sessionId, { timer, tail })

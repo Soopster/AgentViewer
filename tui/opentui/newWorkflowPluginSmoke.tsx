@@ -27,10 +27,13 @@ let changeAccount: (value: string) => void = () => {}
 let show: (value: boolean) => void = () => {}
 let lists = 0
 let detachRequests = 0
-const result = (id: string): StartProtocolRunResult => ({ snapshot: { run: { id, status: 'running' }, agents: [] }, sessions: [] } as unknown as StartProtocolRunResult)
+const result = (id: string): StartProtocolRunResult =>
+  ({ snapshot: { run: { id, status: 'running' }, agents: [] }, sessions: [] }) as unknown as StartProtocolRunResult
 const start = async (params: StartProtocolRunParams) => {
   submissions.push(params)
-  return new Promise<StartProtocolRunResult>(resolve => { finish = resolve })
+  return new Promise<StartProtocolRunResult>((resolve) => {
+    finish = resolve
+  })
 }
 function Fixture() {
   const [placement, setPlacement] = useState<'window' | 'overlay'>('overlay')
@@ -39,34 +42,130 @@ function Fixture() {
   changePlacement = setPlacement
   changeAccount = setAccount
   show = setShown
-  const session = { sessionId: 'same-id', provider: 'claude' as const, providerInstanceId: account, cwd, firstPrompt: 'Captured prompt', summary: account, lastModified: 1 }
-  const launch = createTuiRunLaunchService(start, value => { accepted.push(value.snapshot.run.id) }, {
-    provider: 'claude', providerInstanceId: account, model: `model-${account}`, effort: 'high', prompt: 'Captured prompt',
-  })
-  const host = shown ? <PluginSurfaceHost surfaceId="new-workflow" placement={placement} session={session} sessionKey={`claude@${account}:same-id`} cwd={cwd}
-    theme={theme} width={width} height={height} focused store={store} onClose={() => setShown(false)} onDetach={() => { detachRequests++ }} onKeyHandlerReady={value => { keys = value }}
-    provided={{ 'run-launch': launch, playbooks: {
-      list: async () => { lists++; return { playbooks: [{ name: 'fixture-playbook', path: '/fixture/playbook.json', phaseCount: 1, taskCount: 1, expectsArgs: false }], invalid: [] } },
-      read: async () => ({ name: 'fixture-playbook', phases: [{ title: 'Work', tasks: [{ key: 'work', title: 'Work', detail: 'Do work', role: 'teammate' }] }] }),
-      write: async (_cwd, playbook) => ({ playbook, path: '/fixture/playbook.json' }), remove: async () => {},
-    }, coordination: { initialRunId: null, openAgentSession: () => {}, watchAgentSessions: () => {}, watchRun: () => {}, copyJoinCommand: () => {}, revealRun: value => { revealed.push(value.run.id) } },
-    notices: { show: (_kind, text) => { notices.push(text) } } }} /> : <text>FORM CLOSED</text>
+  const session = {
+    sessionId: 'same-id',
+    provider: 'claude' as const,
+    providerInstanceId: account,
+    cwd,
+    firstPrompt: 'Captured prompt',
+    summary: account,
+    lastModified: 1,
+  }
+  const launch = createTuiRunLaunchService(
+    start,
+    (value) => {
+      accepted.push(value.snapshot.run.id)
+    },
+    {
+      provider: 'claude',
+      providerInstanceId: account,
+      model: `model-${account}`,
+      effort: 'high',
+      prompt: 'Captured prompt',
+    },
+  )
+  const host = shown ? (
+    <PluginSurfaceHost
+      surfaceId="new-workflow"
+      placement={placement}
+      session={session}
+      sessionKey={`claude@${account}:same-id`}
+      cwd={cwd}
+      theme={theme}
+      width={width}
+      height={height}
+      focused
+      store={store}
+      onClose={() => setShown(false)}
+      onDetach={() => {
+        detachRequests++
+      }}
+      onKeyHandlerReady={(value) => {
+        keys = value
+      }}
+      provided={{
+        'run-launch': launch,
+        playbooks: {
+          list: async () => {
+            lists++
+            return { playbooks: [{ name: 'fixture-playbook', path: '/fixture/playbook.json', phaseCount: 1, taskCount: 1, expectsArgs: false }], invalid: [] }
+          },
+          read: async () => ({
+            name: 'fixture-playbook',
+            phases: [{ title: 'Work', tasks: [{ key: 'work', title: 'Work', detail: 'Do work', role: 'teammate' }] }],
+          }),
+          write: async (_cwd, playbook) => ({ playbook, path: '/fixture/playbook.json' }),
+          remove: async () => {},
+        },
+        coordination: {
+          initialRunId: null,
+          openAgentSession: () => {},
+          watchAgentSessions: () => {},
+          watchRun: () => {},
+          copyJoinCommand: () => {},
+          revealRun: (value) => {
+            revealed.push(value.run.id)
+          },
+        },
+        notices: {
+          show: (_kind, text) => {
+            notices.push(text)
+          },
+        },
+      }}
+    />
+  ) : (
+    <text>FORM CLOSED</text>
+  )
   // Changing the enclosing key forces a real unmount/remount during relocation.
-  return <box key={placement} width={width} height={height}>{host}</box>
+  return (
+    <box key={placement} width={width} height={height}>
+      {host}
+    </box>
+  )
 }
 const setup = await testRender(<Fixture />, { width, height, kittyKeyboard: true })
 const screen = () => setup.captureCharFrame()
-const settle = async () => { await act(async () => { await new Promise(resolve => setTimeout(resolve, 40)) }) }
+const settle = async () => {
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 40))
+  })
+}
 const waitFor = async (label: string, test: () => boolean) => {
-  for (let i = 0; i < 80; i++) { if (test()) return; await settle() }
+  for (let i = 0; i < 80; i++) {
+    if (test()) return
+    await settle()
+  }
   throw new Error(`${label}\n${screen()}`)
 }
-const press = async (name: string, ctrl = false) => { await act(async () => { keys({ name, sequence: name, ctrl, shift: false }) }); await settle() }
-const type = async (value: string) => { await act(async () => { await setup.mockInput.typeText(value) }); await settle() }
-const launchForm = async () => { await act(async () => { setup.mockInput.pressEnter() }); await settle() }
-const reopen = async () => { await act(async () => { show(true) }); await waitFor('form reopened', () => screen().includes('LAUNCH A WORKFLOW')) }
+const press = async (name: string, ctrl = false) => {
+  await act(async () => {
+    keys({ name, sequence: name, ctrl, shift: false })
+  })
+  await settle()
+}
+const type = async (value: string) => {
+  await act(async () => {
+    await setup.mockInput.typeText(value)
+  })
+  await settle()
+}
+const launchForm = async () => {
+  await act(async () => {
+    setup.mockInput.pressEnter()
+  })
+  await settle()
+}
+const reopen = async () => {
+  await act(async () => {
+    show(true)
+  })
+  await waitFor('form reopened', () => screen().includes('LAUNCH A WORKFLOW'))
+}
 const checkWindowButton = async (title: string) => {
-  const row = screen().split('\n').findIndex(line => line.includes(title) && line.includes('⧉ window'))
+  const row = screen()
+    .split('\n')
+    .findIndex((line) => line.includes(title) && line.includes('⧉ window'))
   const button = setup.renderer.root.findDescendantById(DETACH_BUTTON_ID)
   assert(button && row >= 0 && button.y === row, `${title} has a window button on its top border\n${screen()}`)
   const before = detachRequests
@@ -84,9 +183,11 @@ assert(screen().includes('LAUNCH WORKFLOW') && screen().includes('Ready to launc
 await checkWindowButton('NEW WORKFLOW')
 if (width >= 150 && height >= 38) {
   const lines = screen().split('\n')
-  const row = lines.findIndex(line => line.includes('+ Add acceptance checks'))
+  const row = lines.findIndex((line) => line.includes('+ Add acceptance checks'))
   assert(row >= 0 && !screen().includes('Not configured'), 'empty summary offers one shortcut')
-  await act(async () => { await setup.mockMouse.click(lines[row].indexOf('+ Add acceptance checks') + 3, row) })
+  await act(async () => {
+    await setup.mockMouse.click(lines[row].indexOf('+ Add acceptance checks') + 3, row)
+  })
   await settle()
   await type('Verify output')
   assert.equal(screen().split('Verify output').length, 3, 'editing a check from the summary updates both columns')
@@ -100,12 +201,18 @@ await press('f3')
 assert(screen().includes('Playbook') && screen().includes('LAUNCH WORKFLOW'), 'setup is reachable with the launch action pinned')
 await press('f2')
 assert(screen().includes('NATIVE-DRAFT'), 'brief shortcut returns to the draft')
-await act(async () => { changeAccount('personal') })
+await act(async () => {
+  changeAccount('personal')
+})
 assert.ok(screen().includes('@work') && !screen().includes('@personal'), 'open form must retain its captured configured account')
-await act(async () => { changePlacement('window') })
+await act(async () => {
+  changePlacement('window')
+})
 await waitFor('draft moved into window', () => screen().includes('NATIVE-DRAFT') && screen().includes('@work'))
 assert(!setup.renderer.root.findDescendantById(DETACH_BUTTON_ID), 'the docked form uses window chrome')
-await act(async () => { changePlacement('overlay') })
+await act(async () => {
+  changePlacement('overlay')
+})
 await waitFor('draft moved back to overlay', () => screen().includes('NATIVE-DRAFT') && screen().includes('@work'))
 // The nested manager returns to the same form instance, and reloads its listing.
 for (let i = 0; i < 5; i++) await press('tab')
@@ -122,7 +229,10 @@ await reopen()
 assert.ok(screen().includes('@personal') && !screen().includes('NATIVE-DRAFT'), 'new explicit launch at the same cwd must capture the new account')
 
 // Start twice in one native event batch; only one backend request is accepted.
-await act(async () => { setup.mockInput.pressEnter(); setup.mockInput.pressEnter() })
+await act(async () => {
+  setup.mockInput.pressEnter()
+  setup.mockInput.pressEnter()
+})
 await waitFor('launch pending', () => submissions.length === 1)
 assert.equal(submissions[0].providerInstanceId, 'personal')
 assert.equal(submissions[0].model, 'model-personal')
@@ -130,7 +240,9 @@ assert.equal(submissions[0].effort, 'high')
 assert.equal(submissions[0].baseCwd, cwd)
 await press('escape')
 await waitFor('pending form closed', () => screen().includes('FORM CLOSED'))
-await act(async () => { finish!(result('accepted-after-close')) })
+await act(async () => {
+  finish!(result('accepted-after-close'))
+})
 await settle()
 assert.deepEqual(accepted, ['accepted-after-close'], 'host registers accepted work after the form closes')
 assert.equal(revealed.length, 0, 'closed presentation must not reopen the control center')
@@ -149,14 +261,20 @@ assert.equal(submissions[1].provider, 'codex')
 assert.equal(submissions[1].providerInstanceId, undefined)
 assert.equal(submissions[1].model, undefined)
 assert.equal(submissions[1].effort, undefined)
-await act(async () => { applyPluginSettings(withPluginEnabled(DEFAULT_PLUGIN_SETTINGS, 'coordination', false)) })
+await act(async () => {
+  applyPluginSettings(withPluginEnabled(DEFAULT_PLUGIN_SETTINGS, 'coordination', false))
+})
 await waitFor('disabled launch form', () => !screen().includes('LAUNCH A WORKFLOW'))
-await act(async () => { finish!(result('accepted-after-disable')) })
+await act(async () => {
+  finish!(result('accepted-after-disable'))
+})
 await settle()
 assert.deepEqual(accepted, ['accepted-after-close', 'accepted-after-disable'])
 assert.equal(revealed.length, 0)
 assert.equal(notices.length, 0)
 setup.renderer.destroy()
 applyPluginSettings(DEFAULT_PLUGIN_SETTINGS)
-console.log('Native workflow plugin: PASS (scoped draft/window moves, captured and reopened account defaults, provider switch, nested Manage, duplicate submit, accepted work after close/disable without stale presentation)')
+console.log(
+  'Native workflow plugin: PASS (scoped draft/window moves, captured and reopened account defaults, provider switch, nested Manage, duplicate submit, accepted work after close/disable without stale presentation)',
+)
 process.exit(0)

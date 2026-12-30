@@ -9,7 +9,7 @@ import { turnDigest } from './turnDigest'
 export type TurnOutlineRow = { key: string; number: number; prompt: string; detail: string; failed: boolean }
 
 export function turnOutlineRows(cards: readonly TuiTranscriptCard[], preview: (card: TuiTranscriptCard) => string): TurnOutlineRow[] {
-  const prompts = cards.flatMap((card, index) => card.role === 'user' ? [index] : [])
+  const prompts = cards.flatMap((card, index) => (card.role === 'user' ? [index] : []))
   return prompts.map((index, at) => {
     const end = prompts[at + 1] ?? cards.length
     const started = cards[index]!.timestampMs
@@ -19,7 +19,9 @@ export function turnOutlineRows(cards: readonly TuiTranscriptCard[], preview: (c
       digest.elapsedMs != null && digest.elapsedMs >= 1000 ? formatElapsedClock(digest.elapsedMs) : null,
       digest.failures ? `× ${digest.failures}` : null,
       digest.edits.length ? `± ${digest.edits.length} file${digest.edits.length === 1 ? '' : 's'}` : null,
-    ].filter(Boolean).join(' · ')
+    ]
+      .filter(Boolean)
+      .join(' · ')
     return { key: cards[index]!.key, number: at + 1, prompt: preview(cards[index]!), detail, failed: digest.failures > 0 }
   })
 }
@@ -40,10 +42,14 @@ function set(next: TurnOutlineState | null): void {
 }
 const subscribe = (listener: () => void) => {
   listeners.add(listener)
-  return () => { listeners.delete(listener) }
+  return () => {
+    listeners.delete(listener)
+  }
 }
 
-export function openTurnOutline(next: TurnOutlineState): void { set(next) }
+export function openTurnOutline(next: TurnOutlineState): void {
+  set(next)
+}
 export function closeTurnOutline(owner?: string): void {
   if (state && (!owner || state.owner === owner)) set(null)
 }
@@ -56,7 +62,7 @@ export function chooseTurnOutlineRow(index: number): void {
 }
 /** The outline of one window, or null; other windows do not re-render for it. */
 export function useTurnOutline(owner: string): TurnOutlineState | null {
-  return useSyncExternalStore(subscribe, () => state?.owner === owner ? state : null)
+  return useSyncExternalStore(subscribe, () => (state?.owner === owner ? state : null))
 }
 /** While open the outline owns every key. */
 export function handleTurnOutlineKey(key: { name: string; ctrl?: boolean }): boolean {

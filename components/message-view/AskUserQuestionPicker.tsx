@@ -16,9 +16,7 @@ export function AskUserQuestionPicker(props: {
 }) {
   // Codex's requestUserInput gets the CLI's tabbed questionnaire (one tab per
   // question plus Submit). Every other provider keeps the stacked picker.
-  return isTabbedQuestionnaire(props.permission)
-    ? <TabbedQuestionnairePicker {...props} />
-    : <StackedQuestionPicker {...props} />
+  return isTabbedQuestionnaire(props.permission) ? <TabbedQuestionnairePicker {...props} /> : <StackedQuestionPicker {...props} />
 }
 
 type PickerProps = {
@@ -42,7 +40,7 @@ function StackedQuestionPicker({ permission, busy, onSubmit, onCancel }: PickerP
 
   const toggle = (qi: number, multiSelect: boolean, label: string) => {
     if (!multiSelect) {
-      setFreeformAnswers((freeform) => freeform[qi] ? { ...freeform, [qi]: '' } : freeform)
+      setFreeformAnswers((freeform) => (freeform[qi] ? { ...freeform, [qi]: '' } : freeform))
     }
     setSelections((prev) => {
       const current = prev[qi] ?? []
@@ -95,25 +93,46 @@ function StackedQuestionPicker({ permission, busy, onSubmit, onCancel }: PickerP
         const selected = selections[qi] ?? []
         return (
           <div key={qi} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontFamily: "'IBM Plex Sans', sans-serif", fontSize: 13, fontWeight: 500, color: 'var(--text)' }}>
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 8,
+                fontFamily: "'IBM Plex Sans', sans-serif",
+                fontSize: 13,
+                fontWeight: 500,
+                color: 'var(--text)',
+              }}
+            >
               {q.header && (
-                <span style={{
-                  fontFamily: "'IBM Plex Mono', monospace",
-                  fontSize: 10, fontWeight: 600, letterSpacing: '0.06em',
-                  color: 'var(--text-3)',
-                  background: 'var(--surface-3)',
-                  border: '1px solid var(--border)',
-                  borderRadius: 3,
-                  padding: '1px 5px',
-                  flexShrink: 0,
-                }}>
+                <span
+                  style={{
+                    fontFamily: "'IBM Plex Mono', monospace",
+                    fontSize: 10,
+                    fontWeight: 600,
+                    letterSpacing: '0.06em',
+                    color: 'var(--text-3)',
+                    background: 'var(--surface-3)',
+                    border: '1px solid var(--border)',
+                    borderRadius: 3,
+                    padding: '1px 5px',
+                    flexShrink: 0,
+                  }}
+                >
                   {q.header}
                 </span>
               )}
-              <span>{q.question}{q.multiSelect ? <span style={{ marginLeft: 6, fontSize: 10, color: 'var(--text-3)', fontWeight: 400 }}>(select all that apply)</span> : null}</span>
+              <span>
+                {q.question}
+                {q.multiSelect ? <span style={{ marginLeft: 6, fontSize: 10, color: 'var(--text-3)', fontWeight: 400 }}>(select all that apply)</span> : null}
+              </span>
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-              {q.externalUrl ? <a href={q.externalUrl} target="_blank" rel="noopener noreferrer">Open form in browser ↗</a> : null}
+              {q.externalUrl ? (
+                <a href={q.externalUrl} target="_blank" rel="noopener noreferrer">
+                  Open form in browser ↗
+                </a>
+              ) : null}
               {q.options.map((opt, oi) => {
                 const optionValue = opt.value ?? opt.label
                 const isSelected = selected.includes(optionValue)
@@ -130,7 +149,9 @@ function StackedQuestionPicker({ permission, busy, onSubmit, onCancel }: PickerP
                         style={{
                           flex: 1,
                           textAlign: 'left',
-                          display: 'flex', alignItems: 'flex-start', gap: 8,
+                          display: 'flex',
+                          alignItems: 'flex-start',
+                          gap: 8,
                           padding: '6px 10px',
                           borderRadius: 4,
                           border: `1px solid ${isSelected ? 'rgba(139,128,240,0.55)' : 'var(--border)'}`,
@@ -143,33 +164,47 @@ function StackedQuestionPicker({ permission, busy, onSubmit, onCancel }: PickerP
                           transition: 'border-color 0.14s ease, background 0.14s ease',
                         }}
                       >
-                        <span style={{
-                          width: 14, height: 14,
-                          borderRadius: q.multiSelect ? 3 : '50%',
-                          border: `1.5px solid ${isSelected ? 'var(--violet)' : 'var(--border-2)'}`,
-                          background: isSelected ? 'var(--violet)' : 'transparent',
-                          flexShrink: 0,
-                          marginTop: 2,
-                          display: 'flex', alignItems: 'center', justifyContent: 'center',
-                        }}>
+                        <span
+                          style={{
+                            width: 14,
+                            height: 14,
+                            borderRadius: q.multiSelect ? 3 : '50%',
+                            border: `1.5px solid ${isSelected ? 'var(--violet)' : 'var(--border-2)'}`,
+                            background: isSelected ? 'var(--violet)' : 'transparent',
+                            flexShrink: 0,
+                            marginTop: 2,
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                          }}
+                        >
                           {isSelected && <span style={{ fontSize: 10, color: 'var(--bg)', lineHeight: 1, fontWeight: 700 }}>✓</span>}
                         </span>
                         <span style={{ flex: 1, minWidth: 0 }}>
-                          <span style={{
-                            display: 'flex', alignItems: 'center', gap: 6,
-                            fontFamily: "'IBM Plex Sans', sans-serif",
-                            fontSize: 13, fontWeight: isSelected ? 600 : 400,
-                            color: isSelected ? 'var(--text)' : 'var(--text-2)',
-                          }}>
+                          <span
+                            style={{
+                              display: 'flex',
+                              alignItems: 'center',
+                              gap: 6,
+                              fontFamily: "'IBM Plex Sans', sans-serif",
+                              fontSize: 13,
+                              fontWeight: isSelected ? 600 : 400,
+                              color: isSelected ? 'var(--text)' : 'var(--text-2)',
+                            }}
+                          >
                             {opt.label}
                           </span>
                           {opt.description && (
-                            <span style={{
-                              display: 'block',
-                              fontFamily: "'IBM Plex Sans', sans-serif",
-                              fontSize: 11, color: 'var(--text-3)',
-                              marginTop: 2, lineHeight: 1.5,
-                            }}>
+                            <span
+                              style={{
+                                display: 'block',
+                                fontFamily: "'IBM Plex Sans', sans-serif",
+                                fontSize: 11,
+                                color: 'var(--text-3)',
+                                marginTop: 2,
+                                lineHeight: 1.5,
+                              }}
+                            >
                               {opt.description}
                             </span>
                           )}
@@ -199,19 +234,22 @@ function StackedQuestionPicker({ permission, busy, onSubmit, onCancel }: PickerP
                       )}
                     </div>
                     {opt.preview && previewOpen && (
-                      <pre style={{
-                        margin: '2px 0 0',
-                        padding: '8px 12px',
-                        fontFamily: "'IBM Plex Mono', monospace",
-                        fontSize: 11, lineHeight: 1.6,
-                        color: 'var(--text-2)',
-                        background: 'var(--bg)',
-                        border: '1px solid var(--border)',
-                        borderTop: 'none',
-                        borderRadius: '0 0 4px 4px',
-                        overflowX: 'auto',
-                        whiteSpace: 'pre',
-                      }}>
+                      <pre
+                        style={{
+                          margin: '2px 0 0',
+                          padding: '8px 12px',
+                          fontFamily: "'IBM Plex Mono', monospace",
+                          fontSize: 11,
+                          lineHeight: 1.6,
+                          color: 'var(--text-2)',
+                          background: 'var(--bg)',
+                          border: '1px solid var(--border)',
+                          borderTop: 'none',
+                          borderRadius: '0 0 4px 4px',
+                          overflowX: 'auto',
+                          whiteSpace: 'pre',
+                        }}
+                      >
                         {opt.preview}
                       </pre>
                     )}
@@ -239,40 +277,64 @@ function StackedQuestionPicker({ permission, busy, onSubmit, onCancel }: PickerP
                     background: 'var(--surface)',
                     fontFamily: q.secret ? "'IBM Plex Mono', monospace" : "'IBM Plex Sans', sans-serif",
                     fontSize: 12,
-                  }} />
+                  }}
+                />
               )}
             </div>
           </div>
         )
       })}
       {permission.supportsQuestionOutcomes && chatReply !== null ? (
-        <form onSubmit={(event) => {
-          event.preventDefault()
-          if (chatReply.trim() && !busy) onSubmit({}, { unanswered: 'replied_in_chat', response: chatReply.trim() })
-        }} style={{ display: 'flex', gap: 6 }}>
-          <Input autoFocus value={chatReply} onChange={(event) => setChatReply(event.target.value)} disabled={busy}
-            aria-label="Reply to Claude" placeholder="Reply in your own words…" />
-          <Button type="submit" size="sm" disabled={busy || !chatReply.trim()}>Send reply</Button>
-          <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => setChatReply(null)}>Back</Button>
+        <form
+          onSubmit={(event) => {
+            event.preventDefault()
+            if (chatReply.trim() && !busy) onSubmit({}, { unanswered: 'replied_in_chat', response: chatReply.trim() })
+          }}
+          style={{ display: 'flex', gap: 6 }}
+        >
+          <Input
+            autoFocus
+            value={chatReply}
+            onChange={(event) => setChatReply(event.target.value)}
+            disabled={busy}
+            aria-label="Reply to Claude"
+            placeholder="Reply in your own words…"
+          />
+          <Button type="submit" size="sm" disabled={busy || !chatReply.trim()}>
+            Send reply
+          </Button>
+          <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => setChatReply(null)}>
+            Back
+          </Button>
         </form>
       ) : null}
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, justifyContent: 'flex-end' }}>
-        {permission.supportsQuestionOutcomes ? <>
-          <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => setChatReply('')}>Reply in chat</Button>
-          <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => onSubmit({}, { unanswered: 'dismissed' })}>Dismiss</Button>
-        </> : null}
+        {permission.supportsQuestionOutcomes ? (
+          <>
+            <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => setChatReply('')}>
+              Reply in chat
+            </Button>
+            <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => onSubmit({}, { unanswered: 'dismissed' })}>
+              Dismiss
+            </Button>
+          </>
+        ) : null}
         <Button
           type="button"
-          onClick={() => permission.supportsQuestionOutcomes ? onSubmit({}, { unanswered: 'skipped' }) : onCancel()}
+          onClick={() => (permission.supportsQuestionOutcomes ? onSubmit({}, { unanswered: 'skipped' }) : onCancel())}
           disabled={busy}
           variant="outline"
           size="sm"
           style={{
-            height: 26, padding: '0 10px', borderRadius: 4,
+            height: 26,
+            padding: '0 10px',
+            borderRadius: 4,
             border: '1px solid rgba(248,113,113,0.24)',
             background: 'rgba(248,113,113,0.08)',
             color: 'var(--red, #f87171)',
-            fontFamily: "'IBM Plex Mono', monospace", fontSize: 11, letterSpacing: '0.06em',
+            fontFamily: "'IBM Plex Mono', monospace",
+            fontSize: 11,
+            letterSpacing: '0.06em',
             cursor: busy ? 'not-allowed' : 'pointer',
           }}
         >
@@ -285,13 +347,17 @@ function StackedQuestionPicker({ permission, busy, onSubmit, onCancel }: PickerP
           variant="outline"
           size="sm"
           style={{
-            height: 26, padding: '0 12px', borderRadius: 4,
+            height: 26,
+            padding: '0 12px',
+            borderRadius: 4,
             border: '1px solid rgba(139,128,240,0.40)',
             background: 'rgba(139,128,240,0.14)',
             color: 'var(--violet)',
-            fontFamily: "'IBM Plex Mono', monospace", fontSize: 11, letterSpacing: '0.06em',
-            cursor: (!allAnswered || busy) ? 'not-allowed' : 'pointer',
-            opacity: (!allAnswered || busy) ? 0.55 : 1,
+            fontFamily: "'IBM Plex Mono', monospace",
+            fontSize: 11,
+            letterSpacing: '0.06em',
+            cursor: !allAnswered || busy ? 'not-allowed' : 'pointer',
+            opacity: !allAnswered || busy ? 0.55 : 1,
           }}
         >
           {busy ? 'SENDING…' : 'SUBMIT'}
@@ -317,7 +383,7 @@ function TabbedQuestionnairePicker({ permission, busy, onSubmit, onCancel }: Pic
 
   const toggle = (qi: number, multiSelect: boolean, label: string) => {
     if (!multiSelect) {
-      setFreeformAnswers((freeform) => freeform[qi] ? { ...freeform, [qi]: '' } : freeform)
+      setFreeformAnswers((freeform) => (freeform[qi] ? { ...freeform, [qi]: '' } : freeform))
     }
     setSelections((prev) => {
       const current = prev[qi] ?? []
@@ -337,8 +403,7 @@ function TabbedQuestionnairePicker({ permission, busy, onSubmit, onCancel }: Pic
     const question = questions[qi]
     return !!question && questionIsAnswered(question, selections[qi], freeformAnswers[qi])
   }
-  const allAnswered = questions.length > 0
-    && questions.every((q, qi) => q.required === false || answeredFor(qi))
+  const allAnswered = questions.length > 0 && questions.every((q, qi) => q.required === false || answeredFor(qi))
 
   const submit = () => {
     if (!allAnswered || busy) return
@@ -363,9 +428,11 @@ function TabbedQuestionnairePicker({ permission, busy, onSubmit, onCancel }: Pic
       }}
     >
       <div style={{ fontFamily: "'IBM Plex Mono', monospace", fontSize: 10, color: 'var(--violet)', letterSpacing: '0.06em' }}>
-        {permission.provider === 'pi' && permission.title ? permission.title : questions.length === 1
-          ? `${getAssistantDisplayName(permission.provider ?? 'claude')} asks`
-          : `${getAssistantDisplayName(permission.provider ?? 'claude')} asks · ${questions.length} questions`}
+        {permission.provider === 'pi' && permission.title
+          ? permission.title
+          : questions.length === 1
+            ? `${getAssistantDisplayName(permission.provider ?? 'claude')} asks`
+            : `${getAssistantDisplayName(permission.provider ?? 'claude')} asks · ${questions.length} questions`}
       </div>
       <div role="tablist" aria-label="Questions" style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
         {questions.map((q, qi) => {
@@ -381,15 +448,19 @@ function TabbedQuestionnairePicker({ permission, busy, onSubmit, onCancel }: Pic
               onClick={() => setTabIndex(qi)}
               disabled={busy}
               style={{
-                fontFamily: "'IBM Plex Mono', monospace", fontSize: 10, letterSpacing: '0.04em',
-                padding: '2px 7px', borderRadius: 3,
+                fontFamily: "'IBM Plex Mono', monospace",
+                fontSize: 10,
+                letterSpacing: '0.04em',
+                padding: '2px 7px',
+                borderRadius: 3,
                 border: `1px solid ${active ? 'rgba(139,128,240,0.55)' : 'var(--border)'}`,
                 background: active ? 'rgba(139,128,240,0.18)' : 'var(--surface)',
                 color: active ? 'var(--violet)' : answered ? 'var(--green)' : 'var(--text-3)',
                 cursor: busy ? 'not-allowed' : 'pointer',
               }}
             >
-              {label}{answered ? ' ✓' : ''}
+              {label}
+              {answered ? ' ✓' : ''}
             </button>
           )
         })}
@@ -400,8 +471,11 @@ function TabbedQuestionnairePicker({ permission, busy, onSubmit, onCancel }: Pic
           onClick={() => setTabIndex(submitIndex)}
           disabled={busy}
           style={{
-            fontFamily: "'IBM Plex Mono', monospace", fontSize: 10, letterSpacing: '0.04em',
-            padding: '2px 7px', borderRadius: 3,
+            fontFamily: "'IBM Plex Mono', monospace",
+            fontSize: 10,
+            letterSpacing: '0.04em',
+            padding: '2px 7px',
+            borderRadius: 3,
             border: `1px solid ${submitTab ? 'rgba(139,128,240,0.55)' : 'var(--border)'}`,
             background: submitTab ? 'rgba(139,128,240,0.18)' : 'var(--surface)',
             color: submitTab ? 'var(--violet)' : allAnswered ? 'var(--green)' : 'var(--text-3)',
@@ -419,37 +493,55 @@ function TabbedQuestionnairePicker({ permission, busy, onSubmit, onCancel }: Pic
             return (
               <div key={qi} style={{ display: 'flex', gap: 8, fontFamily: "'IBM Plex Sans', sans-serif", fontSize: 13 }}>
                 <span style={{ fontFamily: "'IBM Plex Mono', monospace", fontSize: 10, color: 'var(--text-3)', paddingTop: 2 }}>{label}</span>
-                <span style={{ color: values.length > 0 ? 'var(--text)' : 'var(--text-3)' }}>
-                  {values.length > 0 ? values.join(', ') : 'Unanswered'}
-                </span>
+                <span style={{ color: values.length > 0 ? 'var(--text)' : 'var(--text-3)' }}>{values.length > 0 ? values.join(', ') : 'Unanswered'}</span>
               </div>
             )
           })}
         </div>
       ) : activeQuestion ? (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontFamily: "'IBM Plex Sans', sans-serif", fontSize: 13, fontWeight: 500, color: 'var(--text)' }}>
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 8,
+              fontFamily: "'IBM Plex Sans', sans-serif",
+              fontSize: 13,
+              fontWeight: 500,
+              color: 'var(--text)',
+            }}
+          >
             {activeQuestion.header && (
-              <span style={{
-                fontFamily: "'IBM Plex Mono', monospace",
-                fontSize: 10, fontWeight: 600, letterSpacing: '0.06em',
-                color: 'var(--text-3)',
-                background: 'var(--surface-3)',
-                border: '1px solid var(--border)',
-                borderRadius: 3,
-                padding: '1px 5px',
-                flexShrink: 0,
-              }}>
+              <span
+                style={{
+                  fontFamily: "'IBM Plex Mono', monospace",
+                  fontSize: 10,
+                  fontWeight: 600,
+                  letterSpacing: '0.06em',
+                  color: 'var(--text-3)',
+                  background: 'var(--surface-3)',
+                  border: '1px solid var(--border)',
+                  borderRadius: 3,
+                  padding: '1px 5px',
+                  flexShrink: 0,
+                }}
+              >
                 {activeQuestion.header}
               </span>
             )}
             <span>
               {activeQuestion.question}
-              {activeQuestion.multiSelect ? <span style={{ marginLeft: 6, fontSize: 10, color: 'var(--text-3)', fontWeight: 400 }}>(select all that apply)</span> : null}
+              {activeQuestion.multiSelect ? (
+                <span style={{ marginLeft: 6, fontSize: 10, color: 'var(--text-3)', fontWeight: 400 }}>(select all that apply)</span>
+              ) : null}
             </span>
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-            {activeQuestion.externalUrl ? <a href={activeQuestion.externalUrl} target="_blank" rel="noopener noreferrer">Open form in browser ↗</a> : null}
+            {activeQuestion.externalUrl ? (
+              <a href={activeQuestion.externalUrl} target="_blank" rel="noopener noreferrer">
+                Open form in browser ↗
+              </a>
+            ) : null}
             {activeQuestion.options.map((opt, oi) => {
               const optionValue = opt.value ?? opt.label
               const selected = selections[activeIndex] ?? []
@@ -467,7 +559,9 @@ function TabbedQuestionnairePicker({ permission, busy, onSubmit, onCancel }: Pic
                       style={{
                         flex: 1,
                         textAlign: 'left',
-                        display: 'flex', alignItems: 'flex-start', gap: 8,
+                        display: 'flex',
+                        alignItems: 'flex-start',
+                        gap: 8,
                         padding: '6px 10px',
                         borderRadius: 4,
                         border: `1px solid ${isSelected ? 'rgba(139,128,240,0.55)' : 'var(--border)'}`,
@@ -480,33 +574,47 @@ function TabbedQuestionnairePicker({ permission, busy, onSubmit, onCancel }: Pic
                         transition: 'border-color 0.14s ease, background 0.14s ease',
                       }}
                     >
-                      <span style={{
-                        width: 14, height: 14,
-                        borderRadius: activeQuestion.multiSelect ? 3 : '50%',
-                        border: `1.5px solid ${isSelected ? 'var(--violet)' : 'var(--border-2)'}`,
-                        background: isSelected ? 'var(--violet)' : 'transparent',
-                        flexShrink: 0,
-                        marginTop: 2,
-                        display: 'flex', alignItems: 'center', justifyContent: 'center',
-                      }}>
+                      <span
+                        style={{
+                          width: 14,
+                          height: 14,
+                          borderRadius: activeQuestion.multiSelect ? 3 : '50%',
+                          border: `1.5px solid ${isSelected ? 'var(--violet)' : 'var(--border-2)'}`,
+                          background: isSelected ? 'var(--violet)' : 'transparent',
+                          flexShrink: 0,
+                          marginTop: 2,
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                        }}
+                      >
                         {isSelected && <span style={{ fontSize: 10, color: 'var(--bg)', lineHeight: 1, fontWeight: 700 }}>✓</span>}
                       </span>
                       <span style={{ flex: 1, minWidth: 0 }}>
-                        <span style={{
-                          display: 'flex', alignItems: 'center', gap: 6,
-                          fontFamily: "'IBM Plex Sans', sans-serif",
-                          fontSize: 13, fontWeight: isSelected ? 600 : 400,
-                          color: isSelected ? 'var(--text)' : 'var(--text-2)',
-                        }}>
+                        <span
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: 6,
+                            fontFamily: "'IBM Plex Sans', sans-serif",
+                            fontSize: 13,
+                            fontWeight: isSelected ? 600 : 400,
+                            color: isSelected ? 'var(--text)' : 'var(--text-2)',
+                          }}
+                        >
                           {opt.label}
                         </span>
                         {opt.description && (
-                          <span style={{
-                            display: 'block',
-                            fontFamily: "'IBM Plex Sans', sans-serif",
-                            fontSize: 11, color: 'var(--text-3)',
-                            marginTop: 2, lineHeight: 1.5,
-                          }}>
+                          <span
+                            style={{
+                              display: 'block',
+                              fontFamily: "'IBM Plex Sans', sans-serif",
+                              fontSize: 11,
+                              color: 'var(--text-3)',
+                              marginTop: 2,
+                              lineHeight: 1.5,
+                            }}
+                          >
                             {opt.description}
                           </span>
                         )}
@@ -536,19 +644,22 @@ function TabbedQuestionnairePicker({ permission, busy, onSubmit, onCancel }: Pic
                     )}
                   </div>
                   {opt.preview && previewOpen && (
-                    <pre style={{
-                      margin: '2px 0 0',
-                      padding: '8px 12px',
-                      fontFamily: "'IBM Plex Mono', monospace",
-                      fontSize: 11, lineHeight: 1.6,
-                      color: 'var(--text-2)',
-                      background: 'var(--bg)',
-                      border: '1px solid var(--border)',
-                      borderTop: 'none',
-                      borderRadius: '0 0 4px 4px',
-                      overflowX: 'auto',
-                      whiteSpace: 'pre',
-                    }}>
+                    <pre
+                      style={{
+                        margin: '2px 0 0',
+                        padding: '8px 12px',
+                        fontFamily: "'IBM Plex Mono', monospace",
+                        fontSize: 11,
+                        lineHeight: 1.6,
+                        color: 'var(--text-2)',
+                        background: 'var(--bg)',
+                        border: '1px solid var(--border)',
+                        borderTop: 'none',
+                        borderRadius: '0 0 4px 4px',
+                        overflowX: 'auto',
+                        whiteSpace: 'pre',
+                      }}
+                    >
                       {opt.preview}
                     </pre>
                   )}
@@ -579,7 +690,8 @@ function TabbedQuestionnairePicker({ permission, busy, onSubmit, onCancel }: Pic
                   background: 'var(--surface)',
                   fontFamily: activeQuestion.secret ? "'IBM Plex Mono', monospace" : "'IBM Plex Sans', sans-serif",
                   fontSize: 12,
-                }} />
+                }}
+              />
             )}
           </div>
         </div>
@@ -601,11 +713,15 @@ function TabbedQuestionnairePicker({ permission, busy, onSubmit, onCancel }: Pic
           variant="outline"
           size="sm"
           style={{
-            height: 26, padding: '0 10px', borderRadius: 4,
+            height: 26,
+            padding: '0 10px',
+            borderRadius: 4,
             border: '1px solid rgba(248,113,113,0.24)',
             background: 'rgba(248,113,113,0.08)',
             color: 'var(--red, #f87171)',
-            fontFamily: "'IBM Plex Mono', monospace", fontSize: 11, letterSpacing: '0.06em',
+            fontFamily: "'IBM Plex Mono', monospace",
+            fontSize: 11,
+            letterSpacing: '0.06em',
             cursor: busy ? 'not-allowed' : 'pointer',
           }}
         >
@@ -619,13 +735,17 @@ function TabbedQuestionnairePicker({ permission, busy, onSubmit, onCancel }: Pic
             variant="outline"
             size="sm"
             style={{
-              height: 26, padding: '0 12px', borderRadius: 4,
+              height: 26,
+              padding: '0 12px',
+              borderRadius: 4,
               border: '1px solid rgba(139,128,240,0.40)',
               background: 'rgba(139,128,240,0.14)',
               color: 'var(--violet)',
-              fontFamily: "'IBM Plex Mono', monospace", fontSize: 11, letterSpacing: '0.06em',
-              cursor: (!allAnswered || busy) ? 'not-allowed' : 'pointer',
-              opacity: (!allAnswered || busy) ? 0.55 : 1,
+              fontFamily: "'IBM Plex Mono', monospace",
+              fontSize: 11,
+              letterSpacing: '0.06em',
+              cursor: !allAnswered || busy ? 'not-allowed' : 'pointer',
+              opacity: !allAnswered || busy ? 0.55 : 1,
             }}
           >
             {busy ? 'SENDING…' : 'SUBMIT'}
@@ -638,11 +758,15 @@ function TabbedQuestionnairePicker({ permission, busy, onSubmit, onCancel }: Pic
             variant="outline"
             size="sm"
             style={{
-              height: 26, padding: '0 12px', borderRadius: 4,
+              height: 26,
+              padding: '0 12px',
+              borderRadius: 4,
               border: '1px solid rgba(139,128,240,0.40)',
               background: 'rgba(139,128,240,0.14)',
               color: 'var(--violet)',
-              fontFamily: "'IBM Plex Mono', monospace", fontSize: 11, letterSpacing: '0.06em',
+              fontFamily: "'IBM Plex Mono', monospace",
+              fontSize: 11,
+              letterSpacing: '0.06em',
               cursor: busy ? 'not-allowed' : 'pointer',
             }}
           >

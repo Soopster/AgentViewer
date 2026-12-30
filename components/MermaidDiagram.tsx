@@ -34,17 +34,19 @@ export const MermaidDiagram = memo(function MermaidDiagram({ codeString }: { cod
   if (rendered.error) {
     return (
       <div>
-        <div style={{
-          margin: '10px 0 0',
-          padding: '8px 10px',
-          border: '1px solid rgba(248,113,113,0.26)',
-          borderRadius: '6px 6px 0 0',
-          background: 'rgba(248,113,113,0.08)',
-          color: 'var(--red, #f87171)',
-          fontFamily: "'IBM Plex Mono', monospace",
-          fontSize: 11,
-          lineHeight: 1.5,
-        }}>
+        <div
+          style={{
+            margin: '10px 0 0',
+            padding: '8px 10px',
+            border: '1px solid rgba(248,113,113,0.26)',
+            borderRadius: '6px 6px 0 0',
+            background: 'rgba(248,113,113,0.08)',
+            color: 'var(--red, #f87171)',
+            fontFamily: "'IBM Plex Mono', monospace",
+            fontSize: 11,
+            lineHeight: 1.5,
+          }}
+        >
           Mermaid render failed: {rendered.error}
         </div>
         <FencedCodeBlock language="mermaid" codeString={codeString} />
@@ -63,27 +65,27 @@ export const MermaidDiagram = memo(function MermaidDiagram({ codeString }: { cod
           overflowX: 'auto',
         }}
       >
-        <div
-          className="brumby-mermaid"
-          style={{ minWidth: 0 }}
-          dangerouslySetInnerHTML={{ __html: rendered.svg }}
-        />
+        <div className="brumby-mermaid" style={{ minWidth: 0 }} dangerouslySetInnerHTML={{ __html: rendered.svg }} />
       </div>
-      <details style={{
-        marginTop: 6,
-        borderRadius: 6,
-        border: '1px solid var(--border)',
-        background: 'var(--surface-2)',
-      }}>
-        <summary style={{
-          cursor: 'pointer',
-          padding: '6px 10px',
-          color: 'var(--text-3)',
-          fontFamily: "'IBM Plex Mono', monospace",
-          fontSize: 11,
-          letterSpacing: '0.05em',
-          userSelect: 'none',
-        }}>
+      <details
+        style={{
+          marginTop: 6,
+          borderRadius: 6,
+          border: '1px solid var(--border)',
+          background: 'var(--surface-2)',
+        }}
+      >
+        <summary
+          style={{
+            cursor: 'pointer',
+            padding: '6px 10px',
+            color: 'var(--text-3)',
+            fontFamily: "'IBM Plex Mono', monospace",
+            fontSize: 11,
+            letterSpacing: '0.05em',
+            userSelect: 'none',
+          }}
+        >
           Mermaid source
         </summary>
         <div style={{ borderTop: '1px solid var(--border)' }}>

@@ -22,7 +22,7 @@ export function visibleTranscriptContent(card: TuiTranscriptCard, view: import('
 
 export function isThinkingOnlyCard(card: TuiTranscriptCard): boolean {
   if (card.contentKind) return card.contentKind === 'thinking'
-  return Boolean(card.thinkingTranscript) || (card.lines.length > 0 && card.lines.every(line => line.tone === 'thinking'))
+  return Boolean(card.thinkingTranscript) || (card.lines.length > 0 && card.lines.every((line) => line.tone === 'thinking'))
 }
 
 export function streamGroupKey(first: string, last: string, count: number) {

@@ -16,13 +16,8 @@ export type SidebarSessionActivityContext = {
 }
 
 export function runSidebarSessionActivity(ctx: SidebarSessionActivityContext) {
-  const {
-    attentionItems, runningSessions, waitingSessions, brumbyAttentionNotes,
-    sidebarSessionActivityRef,
-  } = ctx
-  const needsInputKeys = new Set(
-    attentionItems.filter(attentionItemNeedsInput).map((item) => item.sessionKey),
-  )
+  const { attentionItems, runningSessions, waitingSessions, brumbyAttentionNotes, sidebarSessionActivityRef } = ctx
+  const needsInputKeys = new Set(attentionItems.filter(attentionItemNeedsInput).map((item) => item.sessionKey))
   const activity = new Map<string, 'needs-input' | 'running' | 'waiting'>()
   for (const running of runningSessions) {
     const key = sessionKey(running)

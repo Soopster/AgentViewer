@@ -20,7 +20,10 @@ execFileSync('git', ['init', '-q'])
 // One configured ACP agent, and no command for the default one: `p` must offer
 // the first by its name and not offer the second at all.
 mkdirSync('.brumby-data', { recursive: true })
-writeFileSync('.brumby-data/provider-instances.json', JSON.stringify({ version: 1, instances: [{ id: 'gemini', provider: 'acp', displayName: 'Gemini', executable: 'gemini --experimental-acp' }] }))
+writeFileSync(
+  '.brumby-data/provider-instances.json',
+  JSON.stringify({ version: 1, instances: [{ id: 'gemini', provider: 'acp', displayName: 'Gemini', executable: 'gemini --experimental-acp' }] }),
+)
 delete process.env.BRUMBY_ACP_COMMAND
 writeFileSync('README.md', 'fixture\n')
 execFileSync('git', ['add', '.'])
@@ -35,7 +38,14 @@ const { MODAL_SCRIM_Z_INDEX } = await import('./layers')
 
 const SESSION_ID = 'teammates-smoke-chat'
 const PROVIDER = 'codex' as const
-await coordination.createExternalProtocolRun({ runId: `chat-${createHash('sha256').update(`${PROVIDER}:${SESSION_ID}`).digest('hex').slice(0, 40)}`, prompt: 'Interactive fixture', provider: PROVIDER, baseCwd: smokeRoot, participantName: 'lead', requirePlanApproval: true })
+await coordination.createExternalProtocolRun({
+  runId: `chat-${createHash('sha256').update(`${PROVIDER}:${SESSION_ID}`).digest('hex').slice(0, 40)}`,
+  prompt: 'Interactive fixture',
+  provider: PROVIDER,
+  baseCwd: smokeRoot,
+  participantName: 'lead',
+  requirePlanApproval: true,
+})
 
 let keyHandler: ((key: { name: string; ctrl: boolean; shift: boolean; sequence: string }) => void) | null = null
 const opened: string[] = []
@@ -48,25 +58,40 @@ const notices: string[] = []
 const [SMOKE_WIDTH, SMOKE_HEIGHT] = (process.env.TEAMMATES_SMOKE_SIZE ?? '110x34').split('x').map(Number) as [number, number]
 const setup = await testRender(
   <>
-  <TeammatesAttention theme={LIGHT_THEME} width={SMOKE_WIDTH} />
-  <TeammatesPopover
-    theme={LIGHT_THEME}
-    width={SMOKE_WIDTH}
-    height={SMOKE_HEIGHT}
-    onOpenSession={(agent) => { opened.push(agent.name) }}
-    onWatchSessions={(agents) => { watched.push(agents.map(agent => agent.name)) }}
-    onWatchRun={(snapshot) => { watchedRuns.push(snapshot.agents.map(agent => agent.name)) }}
-    onNotice={(_tone, text) => { notices.push(text) }}
-    onKeyHandlerReady={(handler) => { keyHandler = handler }}
-  /></>,
+    <TeammatesAttention theme={LIGHT_THEME} width={SMOKE_WIDTH} />
+    <TeammatesPopover
+      theme={LIGHT_THEME}
+      width={SMOKE_WIDTH}
+      height={SMOKE_HEIGHT}
+      onOpenSession={(agent) => {
+        opened.push(agent.name)
+      }}
+      onWatchSessions={(agents) => {
+        watched.push(agents.map((agent) => agent.name))
+      }}
+      onWatchRun={(snapshot) => {
+        watchedRuns.push(snapshot.agents.map((agent) => agent.name))
+      }}
+      onNotice={(_tone, text) => {
+        notices.push(text)
+      }}
+      onKeyHandlerReady={(handler) => {
+        keyHandler = handler
+      }}
+    />
+  </>,
   { width: SMOKE_WIDTH, height: SMOKE_HEIGHT, kittyKeyboard: true },
 )
 const { captureCharFrame } = setup
 // Prose wraps on a narrow terminal, so text assertions read the frame as one
 // line of words with the box drawing removed. Layout assertions keep using the
 // raw frame.
-const readable = () => captureCharFrame().split('\n')
-  .map(line => line.replace(/[│┌┐└┘├┤─█▀▄▏]/g, ' ').trim()).join(' ').replace(/\s+/g, ' ')
+const readable = () =>
+  captureCharFrame()
+    .split('\n')
+    .map((line) => line.replace(/[│┌┐└┘├┤─█▀▄▏]/g, ' ').trim())
+    .join(' ')
+    .replace(/\s+/g, ' ')
 
 const settle = async (ms: number) => {
   const until = Date.now() + ms
@@ -78,12 +103,16 @@ const settle = async (ms: number) => {
   }
 }
 const press = async (name: string, sequence = name) => {
-  await act(async () => { keyHandler?.({ name, ctrl: false, shift: false, sequence }) })
+  await act(async () => {
+    keyHandler?.({ name, ctrl: false, shift: false, sequence })
+  })
   await settle(120)
 }
 const type = async (text: string) => {
   for (const char of text) {
-    await act(async () => { keyHandler?.({ name: char, ctrl: false, shift: false, sequence: char }) })
+    await act(async () => {
+      keyHandler?.({ name: char, ctrl: false, shift: false, sequence: char })
+    })
   }
   await settle(60)
 }
@@ -102,7 +131,10 @@ const waitFor = async (label: string, predicate: () => boolean) => {
 
 act(() => {
   store.openInteractiveCoordinator({
-    sessionId: SESSION_ID, provider: PROVIDER, cwd: smokeRoot, title: 'Smoke chat',
+    sessionId: SESSION_ID,
+    provider: PROVIDER,
+    cwd: smokeRoot,
+    title: 'Smoke chat',
   })
 })
 await settle(600)
@@ -119,7 +151,7 @@ if (!captureCharFrame().includes('Coordination is off')) {
 // border — visible only in a frame, never in a type.
 {
   const rows = captureCharFrame().split('\n')
-  const top = rows.findIndex(line => line.includes('─ Teammates ─'))
+  const top = rows.findIndex((line) => line.includes('─ Teammates ─'))
   const bottom = rows.findIndex((line, index) => index > top && line.includes('└'))
   const footer = rows.findIndex((line, index) => index > top && line.includes('esc close'))
   if (top < 0 || bottom < 0) fail('the Teammates panel is not on screen')
@@ -152,7 +184,10 @@ if ((store.getInteractiveCoordinatorState().data?.snapshot?.tasks.length ?? -1) 
 
 // ── the roster shows what each teammate is actually doing ──────────────────
 const nova = await coordination.joinExternalProtocolRun({
-  runId: runId!, provider: 'claude', cwd: smokeRoot, participantName: 'nova',
+  runId: runId!,
+  provider: 'claude',
+  cwd: smokeRoot,
+  participantName: 'nova',
 })
 await waitFor('nova to appear in the roster', () => captureCharFrame().includes('nova'))
 let frame = captureCharFrame()
@@ -171,23 +206,37 @@ if (!captureCharFrame().includes('▸ ◆')) fail(`k from the first teammate did
 await press('m')
 if (captureCharFrame().includes('Message ')) fail('m on the lead row composed a message to someone')
 await press('return')
-if (!notices.some(text => text.includes('conversation you are in'))) fail('⏎ on the lead of this conversation must say so rather than reopening it')
+if (!notices.some((text) => text.includes('conversation you are in'))) fail('⏎ on the lead of this conversation must say so rather than reopening it')
 if (!captureCharFrame().includes('─ Teammates ─')) fail('⏎ on the lead of this conversation closed the panel')
 await press('j')
-if (captureCharFrame().includes('▸ ◆') || !/▸ . nova/.test(captureCharFrame())) fail(`j from the lead did not return to the first teammate:\n${captureCharFrame()}`)
+if (captureCharFrame().includes('▸ ◆') || !/▸ . nova/.test(captureCharFrame()))
+  fail(`j from the lead did not return to the first teammate:\n${captureCharFrame()}`)
 // `p` walks the provider instances a new teammate may be staffed from, then
 // back to "same". A configured agent goes by its own name.
 const staffingNotices: string[] = []
-for (let i = 0; i < 7; i++) { await press('p'); staffingNotices.push(notices.at(-1) ?? '') }
-if (staffingNotices.join('|') !== ['CLAUDE', 'CODEX', 'OPENCODE', 'COPILOT', 'PI', 'GEMINI'].map(label => `New teammates use ${label}`).concat("New teammates use this conversation's provider").join('|')) {
+for (let i = 0; i < 7; i++) {
+  await press('p')
+  staffingNotices.push(notices.at(-1) ?? '')
+}
+if (
+  staffingNotices.join('|') !==
+  ['CLAUDE', 'CODEX', 'OPENCODE', 'COPILOT', 'PI', 'GEMINI']
+    .map((label) => `New teammates use ${label}`)
+    .concat("New teammates use this conversation's provider")
+    .join('|')
+) {
   fail(`p did not walk the staffing choices by name: ${staffingNotices.join(' | ')}`)
 }
 // Herdr keeps an agent "working" while background work will bring it back; the
 // TUI read assembles that from the runtime's waiting registry.
 const runtime = await import('../../lib/sessionRuntime')
-const novaSessionId = store.getInteractiveCoordinatorState().data!.snapshot!.agents.find(agent => agent.name === 'nova')!.sessionId
-runtime.setWaitingSession({ sessionId: novaSessionId, provider: 'claude',
-  backgroundTasks: [{ id: 'bg', type: 'subagent', status: 'running', description: 'search' }], sessionCrons: [] })
+const novaSessionId = store.getInteractiveCoordinatorState().data!.snapshot!.agents.find((agent) => agent.name === 'nova')!.sessionId
+runtime.setWaitingSession({
+  sessionId: novaSessionId,
+  provider: 'claude',
+  backgroundTasks: [{ id: 'bg', type: 'subagent', status: 'running', description: 'search' }],
+  sessionCrons: [],
+})
 await waitFor('background work in the roster', () => readable().includes('In background · 1 task'))
 // The background work finishes: a fresh observation with nothing in it. Merely
 // clearing the marker is not proof of completion, and the completion gate
@@ -206,7 +255,10 @@ if (store.getInteractiveCoordinatorState().open) {
 }
 act(() => {
   store.openInteractiveCoordinator({
-    sessionId: SESSION_ID, provider: PROVIDER, cwd: smokeRoot, title: 'Smoke chat',
+    sessionId: SESSION_ID,
+    provider: PROVIDER,
+    cwd: smokeRoot,
+    title: 'Smoke chat',
   })
 })
 // Reopening the same conversation keeps its last read, so the roster is on
@@ -219,7 +271,8 @@ await press('l')
 if (store.getInteractiveCoordinatorNotifications() !== 'in-app') fail('l did not move teammate alerts to in-app')
 await settle(60)
 if (!captureCharFrame().includes('alerts in-app')) fail(`the panel does not show a non-default alert delivery:\n${captureCharFrame()}`)
-await press('l'); await press('l')
+await press('l')
+await press('l')
 if (store.getInteractiveCoordinatorNotifications() !== 'desktop') fail('l did not cycle back to desktop')
 
 // ── c toggles automatic continuation ───────────────────────────────────────
@@ -252,7 +305,9 @@ await waitFor('worktrees to turn back on', () => runWorktrees() === true)
 // ── the footer never truncates away its own escape hatch ───────────────────
 // It drops whole entries from the middle rather than cutting the line, because
 // the last one is how to leave. Same rule the ⌃B/⌃K chord hint follows.
-const footerLine = captureCharFrame().split('\n').findLast((line) => line.includes('esc close'))
+const footerLine = captureCharFrame()
+  .split('\n')
+  .findLast((line) => line.includes('esc close'))
 if (!footerLine) fail('the footer lost "esc close" while listing the other keys')
 if (footerLine?.includes('…')) fail('the footer cut a hint mid-word instead of dropping whole entries')
 
@@ -277,23 +332,42 @@ await type('😀')
 await press('backspace')
 await press('paste', 'Review café\r\nand report findings')
 await press('return')
-await waitFor('pasted message delivery', () => Boolean(store.getInteractiveCoordinatorState().data?.snapshot?.messages.some(message => message.body === 'Review café\nand report findings')))
+await waitFor('pasted message delivery', () =>
+  Boolean(store.getInteractiveCoordinatorState().data?.snapshot?.messages.some((message) => message.body === 'Review café\nand report findings')),
+)
 if (store.getInteractiveCoordinatorState().pending) fail('paste submission was not confirmed')
 
 // Shared attention is actionable from the interactive panel, not just a task count.
 await press('c') // Leave provider continuation off during human-gated fixture work.
 const leadIdentity = await coordination.sessionCoordinatorIdentity(SESSION_ID, PROVIDER)
-const planned = await coordination.createExternalProtocolTask(leadIdentity, { assignTo: nova.participant.agentId, title: 'Inspect parser', detail: 'Read parser only' })
-await coordination.submitExternalProtocolPlan(nova.participant, { taskId: planned.task!.id, summary: 'Read-only plan', detail: 'Inspect parser.ts without editing files' })
+const planned = await coordination.createExternalProtocolTask(leadIdentity, {
+  assignTo: nova.participant.agentId,
+  title: 'Inspect parser',
+  detail: 'Read parser only',
+})
+await coordination.submitExternalProtocolPlan(nova.participant, {
+  taskId: planned.task!.id,
+  summary: 'Read-only plan',
+  detail: 'Inspect parser.ts without editing files',
+})
 await waitFor('plan attention', () => captureCharFrame().includes('approve plan'))
-if (store.getInteractiveCoordinatorState().data?.snapshot?.messages.some(message => message.body.includes('plan is ready for approval') && message.kind !== 'status')) fail('human plan request must not wake the lead')
+if (
+  store
+    .getInteractiveCoordinatorState()
+    .data?.snapshot?.messages.some((message) => message.body.includes('plan is ready for approval') && message.kind !== 'status')
+)
+  fail('human plan request must not wake the lead')
 if (!readable().includes('Inspect parser.ts without editing files')) fail('attention lost the actual submitted plan')
 await press('v')
-await waitFor('plan rejection', () => Boolean(store.getInteractiveCoordinatorState().data?.snapshot?.events.some(event => event.type === 'plan.rejected')))
-await coordination.submitExternalProtocolPlan(nova.participant, { taskId: planned.task!.id, summary: 'Revised plan', detail: 'Inspect parser.ts and its tests' })
+await waitFor('plan rejection', () => Boolean(store.getInteractiveCoordinatorState().data?.snapshot?.events.some((event) => event.type === 'plan.rejected')))
+await coordination.submitExternalProtocolPlan(nova.participant, {
+  taskId: planned.task!.id,
+  summary: 'Revised plan',
+  detail: 'Inspect parser.ts and its tests',
+})
 await waitFor('revised plan', () => readable().includes('Inspect parser.ts and its tests'))
 await press('a')
-await waitFor('plan approval', () => Boolean(store.getInteractiveCoordinatorState().data?.snapshot?.events.some(event => event.type === 'plan.approved')))
+await waitFor('plan approval', () => Boolean(store.getInteractiveCoordinatorState().data?.snapshot?.events.some((event) => event.type === 'plan.approved')))
 await coordination.sendExternalProtocolMessage(nova.participant, { to: 'lead', body: 'Which parser should I inspect?', replyRequired: true })
 await waitFor('reply attention', () => readable().includes('Which parser should I inspect?'))
 await press('escape')
@@ -304,17 +378,48 @@ await settle(120)
 await press('b')
 await press('paste', 'Use the TypeScript parser')
 await press('return')
-await waitFor('resolved reply', () => Boolean(store.getInteractiveCoordinatorState().data?.snapshot?.messages.some(message => message.body === 'Which parser should I inspect?' && message.resolvedAt)))
-await coordination.completeExternalProtocolTask(nova.participant, { taskId: planned.task!.id, summary: 'Need parser choice', needsDecision: [{ id: 'parser-choice', question: 'Use strict parser mode?', options: ['Strict', 'Compatible'], impactIfWrong: 'Changes accepted syntax', status: 'open' }] })
-await waitFor('decision in ledger', () => Boolean(store.getInteractiveCoordinatorState().data?.snapshot?.tasks.find(task => task.id === planned.task!.id)?.receipt?.needsDecision.some(decision => decision.id === 'parser-choice')))
+await waitFor('resolved reply', () =>
+  Boolean(
+    store.getInteractiveCoordinatorState().data?.snapshot?.messages.some((message) => message.body === 'Which parser should I inspect?' && message.resolvedAt),
+  ),
+)
+await coordination.completeExternalProtocolTask(nova.participant, {
+  taskId: planned.task!.id,
+  summary: 'Need parser choice',
+  needsDecision: [
+    { id: 'parser-choice', question: 'Use strict parser mode?', options: ['Strict', 'Compatible'], impactIfWrong: 'Changes accepted syntax', status: 'open' },
+  ],
+})
+await waitFor('decision in ledger', () =>
+  Boolean(
+    store
+      .getInteractiveCoordinatorState()
+      .data?.snapshot?.tasks.find((task) => task.id === planned.task!.id)
+      ?.receipt?.needsDecision.some((decision) => decision.id === 'parser-choice'),
+  ),
+)
 // The blocker and its decision are separate attention items; navigate to the decision.
 for (let i = 0; i < 5 && !readable().includes('Use strict parser mode?'); i++) await press(']')
 if (!readable().includes('Use strict parser mode?')) fail('decision is not navigable in attention')
 await press('b')
 await press('paste', 'Use strict mode')
 await press('return')
-await waitFor('decision answered', () => Boolean(store.getInteractiveCoordinatorState().data?.snapshot?.tasks.find(task => task.id === planned.task!.id)?.receipt?.needsDecision.some(decision => decision.id === 'parser-choice' && decision.status === 'answered' && decision.answer === 'Use strict mode')))
-await coordination.appendProtocolEvent({ version: '1.0', runId: runId!, agentId: nova.participant.agentId, taskId: planned.task!.id, type: 'task.failed', summary: 'Parser fixture result: missing grammar' })
+await waitFor('decision answered', () =>
+  Boolean(
+    store
+      .getInteractiveCoordinatorState()
+      .data?.snapshot?.tasks.find((task) => task.id === planned.task!.id)
+      ?.receipt?.needsDecision.some((decision) => decision.id === 'parser-choice' && decision.status === 'answered' && decision.answer === 'Use strict mode'),
+  ),
+)
+await coordination.appendProtocolEvent({
+  version: '1.0',
+  runId: runId!,
+  agentId: nova.participant.agentId,
+  taskId: planned.task!.id,
+  type: 'task.failed',
+  summary: 'Parser fixture result: missing grammar',
+})
 await waitFor('result summary', () => readable().includes('Parser fixture result: missing grammar'))
 // The attention card already carries the sentence; the roster quoting it too
 // put the same fact on screen twice, which reads as two things happening.
@@ -340,7 +445,7 @@ if (captureCharFrame().includes('ATTENTION')) fail('reviewed result stayed in at
 // the border, which is why this asserts both bounds.
 {
   const frameRows = captureCharFrame().split('\n')
-  const top = frameRows.findIndex(line => line.includes('─ Teammates ─'))
+  const top = frameRows.findIndex((line) => line.includes('─ Teammates ─'))
   const bottom = frameRows.findIndex((line, index) => index > top && line.includes('└'))
   const panelHeight = bottom - top + 1
   if (top < 0 || bottom < 0) fail('the Teammates panel is not on screen')
@@ -360,7 +465,8 @@ await waitFor("nova's own words in the roster", () => readable().includes('“Re
 
 // ── i interrupts only a teammate that is actually running ──────────────────
 await press('i')
-if (!notices.some(text => text.includes('has no turn running'))) fail(`i on an idle teammate must say so rather than sending a request: ${notices.join(' | ')}`)
+if (!notices.some((text) => text.includes('has no turn running')))
+  fail(`i on an idle teammate must say so rather than sending a request: ${notices.join(' | ')}`)
 if (store.getInteractiveCoordinatorState().pending) fail('an idle teammate interrupt must not reach the server')
 
 // ── the run summary reports progress and spend at a glance ─────────────────
@@ -371,10 +477,14 @@ await waitFor('the run summary', () => readable().includes('RUN') && /\d+\/\d+ d
 // confirms, and any key but y/⏎ keeps the task.
 {
   // The earlier task has already ended; cancelling needs one that is still open.
-  const open = await coordination.createExternalProtocolTask(leadIdentity, { assignTo: nova.participant.agentId, title: 'Cancel me', detail: 'A task the lead will take back' })
+  const open = await coordination.createExternalProtocolTask(leadIdentity, {
+    assignTo: nova.participant.agentId,
+    title: 'Cancel me',
+    detail: 'A task the lead will take back',
+  })
   const taskId = open.task!.id
-  const novaTaskStatus = () => store.getInteractiveCoordinatorState().data!.snapshot!.tasks.find(task => task.id === taskId)!.status
-  await waitFor('the open task on the board', () => store.getInteractiveCoordinatorState().data?.snapshot?.tasks.some(task => task.id === taskId) === true)
+  const novaTaskStatus = () => store.getInteractiveCoordinatorState().data!.snapshot!.tasks.find((task) => task.id === taskId)!.status
+  await waitFor('the open task on the board', () => store.getInteractiveCoordinatorState().data?.snapshot?.tasks.some((task) => task.id === taskId) === true)
   await press('X')
   await waitFor('the cancel confirmation', () => readable().includes(`Cancel ${taskId}`) && readable().includes('dependents fail'))
   await press('n')
@@ -390,8 +500,15 @@ await waitFor('the run summary', () => readable().includes('RUN') && /\d+\/\d+ d
 // retarget `m` to whoever moved into that row, so selection is by id.
 const orion = await coordination.joinExternalProtocolRun({ runId: runId!, provider: 'claude', cwd: smokeRoot, participantName: 'orion' })
 await waitFor('orion to appear in the roster', () => captureCharFrame().includes('orion'))
-const rosterOrder = () => store.getInteractiveCoordinatorState().data!.snapshot!.agents.filter(agent => agent.role === 'teammate').map(agent => agent.name)
-const rowOf = (name: string) => captureCharFrame().split('\n').findIndex(line => new RegExp(`\\b${name}\\b`).test(line) && !line.includes('Message'))
+const rosterOrder = () =>
+  store
+    .getInteractiveCoordinatorState()
+    .data!.snapshot!.agents.filter((agent) => agent.role === 'teammate')
+    .map((agent) => agent.name)
+const rowOf = (name: string) =>
+  captureCharFrame()
+    .split('\n')
+    .findIndex((line) => new RegExp(`\\b${name}\\b`).test(line) && !line.includes('Message'))
 if (!(rowOf('nova') < rowOf('orion'))) fail(`expected nova above orion before orion asks anything (${rosterOrder().join(', ')})`)
 await press('j')
 await coordination.sendExternalProtocolMessage(orion.participant, { to: 'lead', body: 'Need a decision from you', replyRequired: true })
@@ -401,19 +518,32 @@ if (!captureCharFrame().includes('Message orion')) fail('reordering the roster r
 await press('escape')
 
 // ── reading a teammate's transcript reviews its results ────────────────────
-const orionTask = await coordination.createExternalProtocolTask(leadIdentity, { assignTo: orion.participant.agentId, title: 'Orion lane', detail: 'Fixture result' })
-await coordination.appendProtocolEvent({ version: '1.0', runId: runId!, agentId: orion.participant.agentId, taskId: orionTask.task!.id, type: 'task.failed', summary: 'Orion fixture result' })
+const orionTask = await coordination.createExternalProtocolTask(leadIdentity, {
+  assignTo: orion.participant.agentId,
+  title: 'Orion lane',
+  detail: 'Fixture result',
+})
+await coordination.appendProtocolEvent({
+  version: '1.0',
+  runId: runId!,
+  agentId: orion.participant.agentId,
+  taskId: orionTask.task!.id,
+  type: 'task.failed',
+  summary: 'Orion fixture result',
+})
 await waitFor('orion result in attention', () => captureCharFrame().includes('Orion fixture result'))
 const orionResults = () => {
   const snap = store.getInteractiveCoordinatorState().data!.snapshot!
-  const task = snap.tasks.find(entry => entry.id === orionTask.task!.id)!
+  const task = snap.tasks.find((entry) => entry.id === orionTask.task!.id)!
   return `result:${task.id}:${task.updatedAt}`
 }
 const openedBefore = opened.length
 await press('return')
 if (opened[openedBefore] !== 'orion') fail(`⏎ opened ${opened[openedBefore] ?? '(none)'} instead of the selected teammate`)
 if (!store.getInteractiveCoordinatorState().reviewed.includes(orionResults())) fail('opening a teammate transcript did not review its result')
-act(() => { store.openInteractiveCoordinator({ sessionId: SESSION_ID, provider: PROVIDER, cwd: smokeRoot, title: 'Smoke chat' }) })
+act(() => {
+  store.openInteractiveCoordinator({ sessionId: SESSION_ID, provider: PROVIDER, cwd: smokeRoot, title: 'Smoke chat' })
+})
 await settle(200)
 
 // ── watching teammates beside the reader (herdr's every-agent-on-screen) ──
@@ -421,14 +551,20 @@ await settle(200)
 // of the attention order of the roster.
 await press('o')
 if (JSON.stringify(watched.at(-1)) !== JSON.stringify(['orion'])) fail(`o did not watch the selected teammate: ${JSON.stringify(watched.at(-1))}`)
-act(() => { store.openInteractiveCoordinator({ sessionId: SESSION_ID, provider: PROVIDER, cwd: smokeRoot, title: 'Smoke chat' }) })
+act(() => {
+  store.openInteractiveCoordinator({ sessionId: SESSION_ID, provider: PROVIDER, cwd: smokeRoot, title: 'Smoke chat' })
+})
 await settle(200)
-await act(async () => { keyHandler?.({ name: 'o', ctrl: false, shift: true, sequence: 'O' }) })
+await act(async () => {
+  keyHandler?.({ name: 'o', ctrl: false, shift: true, sequence: 'O' })
+})
 await settle(120)
-if (!['orion', 'nova'].every(name => watchedRuns.at(-1)?.includes(name))) {
+if (!['orion', 'nova'].every((name) => watchedRuns.at(-1)?.includes(name))) {
   fail(`O did not watch the full run: ${JSON.stringify(watchedRuns.at(-1))}`)
 }
-act(() => { store.openInteractiveCoordinator({ sessionId: SESSION_ID, provider: PROVIDER, cwd: smokeRoot, title: 'Smoke chat' }) })
+act(() => {
+  store.openInteractiveCoordinator({ sessionId: SESSION_ID, provider: PROVIDER, cwd: smokeRoot, title: 'Smoke chat' })
+})
 await settle(200)
 
 // ── an unconfirmed request gates the panel ─────────────────────────────────
@@ -438,7 +574,9 @@ await settle(200)
 // `locked` rule, which is easy to lose in a port.
 const before = store.getInteractiveCoordinatorState().data
 const refused = await store.runInteractiveCoordinatorAction({
-  action: 'resume-agent', to: 'nobody', detail: 'resume a teammate that needs nothing',
+  action: 'resume-agent',
+  to: 'nobody',
+  detail: 'resume a teammate that needs nothing',
 })
 if (refused) fail('resuming a teammate that needs no recovery should not report success')
 // A refusal the Coordinator certified wrote nothing: it says why and leaves the panel free.
@@ -447,7 +585,10 @@ if (!store.getInteractiveCoordinatorState().error) fail('a rejection must explai
 // A failure the Coordinator did not certify has an unknown outcome. A stale run id is refused by the
 // service as a plain error (not a certified rejection), which is the shape of a lost reply.
 const unconfirmed = await store.runInteractiveCoordinatorAction({
-  action: 'resume-agent', to: 'nobody', detail: 'resume a teammate that needs nothing', expectedRunId: 'a-run-that-is-gone',
+  action: 'resume-agent',
+  to: 'nobody',
+  detail: 'resume a teammate that needs nothing',
+  expectedRunId: 'a-run-that-is-gone',
 })
 if (unconfirmed) fail('a request for a run that is gone should not report success')
 const pending = store.getInteractiveCoordinatorState().pending
@@ -458,8 +599,7 @@ if (!captureCharFrame().includes('unconfirmed')) fail('the panel did not surface
 
 // A second, different action must not start while that one is unresolved.
 await press('c')
-if (store.getInteractiveCoordinatorState().data?.interactive.autoContinue
-    !== before?.interactive.autoContinue) {
+if (store.getInteractiveCoordinatorState().data?.interactive.autoContinue !== before?.interactive.autoContinue) {
   fail('a keystroke started a new mutation while an earlier one was unconfirmed')
 }
 // A retry replays the SAME request id, so the server reconciles rather than
@@ -497,9 +637,13 @@ if (opened.length !== inspectedBefore + 1) fail('ended-run teammate history cann
 await act(async () => store.openInteractiveCoordinator({ sessionId: SESSION_ID, provider: PROVIDER, cwd: smokeRoot, title: 'Smoke chat' }))
 await settle(120)
 await press('e')
-await waitFor('fresh team in same chat', () => Boolean(store.getInteractiveCoordinatorState().data?.interactive.enabled && store.getInteractiveCoordinatorState().data?.snapshot?.run.id !== runId))
+await waitFor('fresh team in same chat', () =>
+  Boolean(store.getInteractiveCoordinatorState().data?.interactive.enabled && store.getInteractiveCoordinatorState().data?.snapshot?.run.id !== runId),
+)
 if (store.getInteractiveCoordinatorState().data?.snapshot?.tasks.length) fail('new team inherited old tasks')
 await coordination.stopProtocolRun(store.getInteractiveCoordinatorState().data!.snapshot!.run.id)
 
-console.log('Teammates popover smoke passed (enable, roster activity, background work, teammate notes, content-fit height, alert delivery, interrupt gating, run summary, cancel task, inspect, priority order with id selection, review on open, drafts, continuation, worktrees, unconfirmed gate, turn off)')
+console.log(
+  'Teammates popover smoke passed (enable, roster activity, background work, teammate notes, content-fit height, alert delivery, interrupt gating, run summary, cancel task, inspect, priority order with id selection, review on open, drafts, continuation, worktrees, unconfirmed gate, turn off)',
+)
 process.exit(0)

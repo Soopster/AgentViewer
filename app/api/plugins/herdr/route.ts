@@ -22,13 +22,27 @@ export async function POST(request: Request) {
     const service = createHerdrService()
     let data: unknown
     switch (input.action) {
-      case 'sessions': data = await service.sessions(request.signal); break
-      case 'agents': data = await service.agents(input.endpoint, request.signal); break
-      case 'repository': data = await service.repository(input.target, request.signal); break
-      case 'detail': data = await service.detail(input.target, request.signal); break
-      case 'preview': data = await service.preview(input.target, request.signal); break
-      case 'focus': await service.focus(input.target); break
-      case 'launch': data = await service.launch(input.launch); break
+      case 'sessions':
+        data = await service.sessions(request.signal)
+        break
+      case 'agents':
+        data = await service.agents(input.endpoint, request.signal)
+        break
+      case 'repository':
+        data = await service.repository(input.target, request.signal)
+        break
+      case 'detail':
+        data = await service.detail(input.target, request.signal)
+        break
+      case 'preview':
+        data = await service.preview(input.target, request.signal)
+        break
+      case 'focus':
+        await service.focus(input.target)
+        break
+      case 'launch':
+        data = await service.launch(input.launch)
+        break
     }
     return Response.json({ data: data ?? null }, { headers })
   } catch (error) {

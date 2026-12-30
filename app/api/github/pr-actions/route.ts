@@ -16,7 +16,7 @@ export async function GET(request: NextRequest) {
 
 /** POST { cwd, request: GithubPrAction } → { url }. Merge re-checks readiness server-side. */
 export async function POST(request: NextRequest) {
-  const body = await request.json().catch(() => ({})) as { cwd?: unknown; request?: GithubPrAction }
+  const body = (await request.json().catch(() => ({}))) as { cwd?: unknown; request?: GithubPrAction }
   const cwd = readGithubCwd(body.cwd)
   if (!cwd || !body.request || typeof body.request.action !== 'string') return NextResponse.json({ error: 'Invalid request.' }, { status: 400 })
   try {

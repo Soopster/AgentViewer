@@ -19,9 +19,17 @@ function TaskTargetSurface({ services, instanceId, theme, width, height, placeme
   const targetSession = services.session?.session ?? null
   const persisted = transcript?.detail?.threadedMessages ?? NO_MESSAGES
   const messages = useMemo(() => mergeTaskMessages(persisted, live), [persisted, live])
-  const registry = useMemo(() => buildPluginTaskRegistry({ persisted: messages, todos: liveContext?.todos, plan: liveContext?.plan }), [messages, liveContext?.todos, liveContext?.plan])
-  const identity = useMemo(() => targetSession ? Object.freeze({ sessionId: targetSession.sessionId, provider: targetSession.provider, providerInstanceId: targetSession.providerInstanceId }) : null,
-    [targetSession?.sessionId, targetSession?.provider, targetSession?.providerInstanceId])
+  const registry = useMemo(
+    () => buildPluginTaskRegistry({ persisted: messages, todos: liveContext?.todos, plan: liveContext?.plan }),
+    [messages, liveContext?.todos, liveContext?.plan],
+  )
+  const identity = useMemo(
+    () =>
+      targetSession
+        ? Object.freeze({ sessionId: targetSession.sessionId, provider: targetSession.provider, providerInstanceId: targetSession.providerInstanceId })
+        : null,
+    [targetSession?.sessionId, targetSession?.provider, targetSession?.providerInstanceId],
+  )
   const owner = identity ? sessionIdentityKey(identity) : null
   const lifetime = useRef<{ owner: string | null; instanceId: string; signal: AbortSignal } | null>(null)
   const stopping = useRef(false)
@@ -32,34 +40,52 @@ function TaskTargetSurface({ services, instanceId, theme, width, height, placeme
     stopping.current = false
     return () => scope.dispose()
   }, [owner, instanceId])
-  const onStopTask = useCallback((taskId: string) => {
-    const current = lifetime.current
-    if (!control?.stop || !identity || !current || current.signal.aborted || current.owner !== owner || current.instanceId !== instanceId || stopping.current) return
-    const signal = current.signal
-    stopping.current = true
-    setControlError(null)
-    void (async () => {
-      try { await control.stop!(identity, taskId, signal) }
-      catch (cause) { if (!signal.aborted) setControlError(cause instanceof Error ? cause.message : 'Could not stop the task') }
-      finally { if (!signal.aborted) stopping.current = false }
-    })()
-  }, [control, identity, owner, instanceId])
-  const onReadTaskOutput = useCallback(async (taskId: string) => {
-    const current = lifetime.current
-    if (!current || current.signal.aborted || current.owner !== owner || current.instanceId !== instanceId) throw new DOMException('Task view changed', 'AbortError')
-    if (!control?.readOutput || !identity) return { available: false, output: '', totalBytes: 0, truncated: false }
-    const output = await control.readOutput(identity, taskId, current.signal)
-    current.signal.throwIfAborted()
-    return output
-  }, [control, identity, owner, instanceId])
-  const jumpToTask = useCallback((uuid: string) => {
-    const current = lifetime.current
-    if (!control || !current || current.signal.aborted || current.owner !== owner || current.instanceId !== instanceId) return
-    try { control.jumpTo(uuid) }
-    catch (cause) { setControlError(cause instanceof Error ? cause.message : 'Could not jump to the task') }
-  }, [control, owner, instanceId])
+  const onStopTask = useCallback(
+    (taskId: string) => {
+      const current = lifetime.current
+      if (!control?.stop || !identity || !current || current.signal.aborted || current.owner !== owner || current.instanceId !== instanceId || stopping.current)
+        return
+      const signal = current.signal
+      stopping.current = true
+      setControlError(null)
+      void (async () => {
+        try {
+          await control.stop!(identity, taskId, signal)
+        } catch (cause) {
+          if (!signal.aborted) setControlError(cause instanceof Error ? cause.message : 'Could not stop the task')
+        } finally {
+          if (!signal.aborted) stopping.current = false
+        }
+      })()
+    },
+    [control, identity, owner, instanceId],
+  )
+  const onReadTaskOutput = useCallback(
+    async (taskId: string) => {
+      const current = lifetime.current
+      if (!current || current.signal.aborted || current.owner !== owner || current.instanceId !== instanceId)
+        throw new DOMException('Task view changed', 'AbortError')
+      if (!control?.readOutput || !identity) return { available: false, output: '', totalBytes: 0, truncated: false }
+      const output = await control.readOutput(identity, taskId, current.signal)
+      current.signal.throwIfAborted()
+      return output
+    },
+    [control, identity, owner, instanceId],
+  )
+  const jumpToTask = useCallback(
+    (uuid: string) => {
+      const current = lifetime.current
+      if (!control || !current || current.signal.aborted || current.owner !== owner || current.instanceId !== instanceId) return
+      try {
+        control.jumpTo(uuid)
+      } catch (cause) {
+        setControlError(cause instanceof Error ? cause.message : 'Could not jump to the task')
+      }
+    },
+    [control, owner, instanceId],
+  )
   const overlay = placement === 'overlay'
-  if (!overlay && transcript?.status === 'gone') return <text fg={theme.dim}>  That session is no longer available.</text>
+  if (!overlay && transcript?.status === 'gone') return <text fg={theme.dim}>{'  That session is no longer available.'}</text>
   if (!overlay && !transcript?.detail) return <text fg={theme.dim}>{transcript?.status === 'error' ? '  Could not read the session.' : '  Loading…'}</text>
   return (
     <TaskPanelPopover

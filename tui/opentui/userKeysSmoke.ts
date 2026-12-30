@@ -5,10 +5,15 @@ import { chordEntries, chordHintText, COMMAND_CHORD_MAP } from './chordHelp'
 import { portableChordCommand, portableCommandChord } from './shortcutKeys'
 import { installUserKeys, parseUserKeyConfig, resolveChords, shellQuoteArgv, userCommandForChordId, userKeyProblems, userKeysPath } from './userKeys'
 
-const known = new Map([['coord-board', 'Agent Operations'], ['desk', 'Bloomberg-style desk'], ['daily-summary', 'Daily summary']])
+const known = new Map([
+  ['coord-board', 'Agent Operations'],
+  ['desk', 'Bloomberg-style desk'],
+  ['daily-summary', 'Daily summary'],
+])
 
 // Defaults are untouched until something is installed.
-assert.equal(portableCommandChord('a'), 'a'); assert.equal(portableChordCommand('a'), 'coord-board')
+assert.equal(portableCommandChord('a'), 'a')
+assert.equal(portableChordCommand('a'), 'coord-board')
 
 const config = parseUserKeyConfig(`{
   // comments and trailing commas are what people write
@@ -27,7 +32,8 @@ installUserKeys(resolved)
 assert.equal(portableChordCommand('x'), 'daily-summary', 'a rebound key runs its new command')
 assert.equal(portableCommandChord('b'), null, 'null unbinds a built-in')
 assert.equal(portableChordCommand('a'), 'coord-board', 'untouched built-ins stay')
-assert.equal(portableChordCommand('g'), 'user:g'); assert.equal(userCommandForChordId('user:g')?.name, 'lazygit')
+assert.equal(portableChordCommand('g'), 'user:g')
+assert.equal(userCommandForChordId('user:g')?.name, 'lazygit')
 assert.equal(portableChordCommand('t'), 'user:t', 'a custom command displaces a built-in on the same key')
 assert.equal(userCommandForChordId('user:G'), null)
 

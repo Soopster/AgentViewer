@@ -52,7 +52,11 @@ export class StartupField implements Field {
   private readonly fgScratch = RGBA.fromInts(0, 0, 0)
   private readonly bgScratch = RGBA.fromInts(0, 0, 0)
 
-  constructor(readonly width: number, readonly height: number, theme: TuiThemePalette) {
+  constructor(
+    readonly width: number,
+    readonly height: number,
+    theme: TuiThemePalette,
+  ) {
     this.artHeight = height
     this.bg = rgb(theme.bg)
     this.accents = [rgb(theme.cyan), rgb(theme.violet), rgb(theme.green), rgb(theme.text)]
@@ -191,7 +195,7 @@ export class StartupField implements Field {
           }
           if (bits) char = String.fromCharCode(0x2800 + bits)
         }
-        const ink = char === ' ' ? 0 : 0.18 + Math.ceil(Math.min(1, peak) * INK_STEPS) / INK_STEPS * 0.82
+        const ink = char === ' ' ? 0 : 0.18 + (Math.ceil(Math.min(1, peak) * INK_STEPS) / INK_STEPS) * 0.82
         const fg = this.mix(this.fgScratch, this.bg, this.cellBg, cell * 3, accent, ink)
         buffer.setCell(x, y, char, fg, this.background(x, y))
       }
@@ -228,7 +232,7 @@ export class StartupField implements Field {
         this.text(buffer, left + x, y, '─', this.faint)
         continue
       }
-      const pulse = Math.max(0, 1 - Math.abs(along - ((phase * 3) % 1.4 - 0.2)) * 9)
+      const pulse = Math.max(0, 1 - Math.abs(along - (((phase * 3) % 1.4) - 0.2)) * 9)
       this.paintAccent(buffer, left + x, y, '━', CYAN, VIOLET, along, pulse)
     }
   }

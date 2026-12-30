@@ -13,7 +13,7 @@ process.chdir(mkdtempSync(path.join(tmpdir(), 'brumby-stream-batch-')))
 // `bun:test` isn't in @types/node (no bun-types dependency here), so the module
 // mocker is resolved at runtime and typed locally.
 const bunTestSpecifier = 'bun:test'
-const { mock } = await import(bunTestSpecifier) as {
+const { mock } = (await import(bunTestSpecifier)) as {
   mock: { module(specifier: string, factory: () => unknown): void }
 }
 
@@ -42,8 +42,7 @@ let streamClosed = false
 const streamBody = new ReadableStream<Uint8Array>({
   start(controller) {
     pushFrame = (payload) => controller.enqueue(encoder.encode(`data: ${JSON.stringify(payload)}\n\n`))
-    pushEvent = (event, payload) =>
-      controller.enqueue(encoder.encode(`event: ${event}\ndata: ${JSON.stringify(payload)}\n\n`))
+    pushEvent = (event, payload) => controller.enqueue(encoder.encode(`event: ${event}\ndata: ${JSON.stringify(payload)}\n\n`))
     closeStream = () => controller.close()
   },
 })
@@ -74,30 +73,40 @@ mock.module('../../lib/tui/service', () => ({
   prewarmTuiSession: async () => {},
   readTuiSlashCommands: async () => [],
   readTuiComposerOptions: async () => ({ agents: [], models: [] }),
-  streamTuiSessionTurn: async () => new Response(streamBody, {
-    headers: { 'Content-Type': 'text/event-stream' },
-  }),
-  runTuiSessionAction: async (target: Parameters<typeof service.runTuiSessionAction>[0], body: Parameters<typeof service.runTuiSessionAction>[1]) => body.action === 'steer'
-    ? { delivered: true, messageUuid: 'claude-steered-prompt' }
-    : service.runTuiSessionAction(target, body),
+  streamTuiSessionTurn: async () =>
+    new Response(streamBody, {
+      headers: { 'Content-Type': 'text/event-stream' },
+    }),
+  runTuiSessionAction: async (target: Parameters<typeof service.runTuiSessionAction>[0], body: Parameters<typeof service.runTuiSessionAction>[1]) =>
+    body.action === 'steer' ? { delivered: true, messageUuid: 'claude-steered-prompt' } : service.runTuiSessionAction(target, body),
 }))
 
 const { default: OpenTuiApp, readRootRenderCount } = await import('./App')
 const setup = await testRender(<OpenTuiApp />, { width: 180, height: 44, kittyKeyboard: true })
-const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 const settle = async (ms: number) => {
-  await act(async () => { await wait(ms); await setup.flush() })
+  await act(async () => {
+    await wait(ms)
+    await setup.flush()
+  })
 }
-const delta = (text: string, index = 0) => pushFrame({
-  type: 'stream_event',
-  event: { type: 'content_block_delta', index, delta: { type: 'text_delta', text } },
-})
+const delta = (text: string, index = 0) =>
+  pushFrame({
+    type: 'stream_event',
+    event: { type: 'content_block_delta', index, delta: { type: 'text_delta', text } },
+  })
 try {
   await settle(2500)
-  act(() => { setup.mockInput.pressKey('c') })
+  act(() => {
+    setup.mockInput.pressKey('c')
+  })
   await settle(200)
-  await act(async () => { await setup.mockInput.typeText('stream a reply') })
-  act(() => { setup.mockInput.pressEnter() })
+  await act(async () => {
+    await setup.mockInput.typeText('stream a reply')
+  })
+  act(() => {
+    setup.mockInput.pressEnter()
+  })
   await settle(400)
   ;(globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = false
   const before = readRootRenderCount()

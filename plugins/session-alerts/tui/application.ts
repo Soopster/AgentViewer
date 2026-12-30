@@ -4,9 +4,10 @@ import { createAlertObserver } from '../domain/observer'
 import { hasLoadedSessionAlertMode, loadSessionAlertMode, readSessionAlertMode } from './modeStore'
 
 export const application: PluginApplicationModule = {
-  apiVersion: PLUGIN_API_VERSION, pluginId: 'session-alerts',
+  apiVersion: PLUGIN_API_VERSION,
+  pluginId: 'session-alerts',
   activate(context) {
     loadSessionAlertMode()
-    return createAlertObserver(context, () => hasLoadedSessionAlertMode() ? readSessionAlertMode() : 'off')
+    return createAlertObserver(context, () => (hasLoadedSessionAlertMode() ? readSessionAlertMode() : 'off'))
   },
 }

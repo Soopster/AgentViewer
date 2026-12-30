@@ -6,7 +6,14 @@ import { isIdeId, type IdeId } from './ideCatalog'
 
 const isStoredTheme = (value: unknown): value is string => VALID_TUI_THEMES.includes(value)
 import type { TuiDensity, TuiThemeMode, TuiTranscriptView } from '../tui/theme'
-import { TRANSCRIPT_VIEWS, isPluginViewId, normalizeBuiltinViewOverrides, normalizeCustomViews, type BuiltinViewOverrides, type CustomView } from '../tui/viewSpec'
+import {
+  TRANSCRIPT_VIEWS,
+  isPluginViewId,
+  normalizeBuiltinViewOverrides,
+  normalizeCustomViews,
+  type BuiltinViewOverrides,
+  type CustomView,
+} from '../tui/viewSpec'
 
 const TUI_STATE_FILE = path.join(/* turbopackIgnore: true */ process.cwd(), '.brumby-data', 'tui.json')
 // Any theme id: the host's own, or one a plugin registers (plugins/themes-*). An id nothing
@@ -81,14 +88,9 @@ export type TuiSessionReaderState = {
 function normalizeSessionReaderState(value: unknown): TuiSessionReaderState | null {
   if (!value || typeof value !== 'object') return null
   const record = value as Record<string, unknown>
-  const normalizeKey = (entry: unknown): string | null => (
-    typeof entry === 'string' && entry.trim().length > 0 ? entry : null
-  )
-  const normalizeKeyList = (entry: unknown): string[] => (
-    Array.isArray(entry)
-      ? entry.filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
-      : []
-  )
+  const normalizeKey = (entry: unknown): string | null => (typeof entry === 'string' && entry.trim().length > 0 ? entry : null)
+  const normalizeKeyList = (entry: unknown): string[] =>
+    Array.isArray(entry) ? entry.filter((item): item is string => typeof item === 'string' && item.trim().length > 0) : []
 
   return {
     followTail: record.followTail === true,
@@ -106,7 +108,9 @@ function readTuiState(): Promise<TuiState> {
   if (batch) return batch
   const current = loadTuiState()
   batch = current
-  queueMicrotask(() => { if (batch === current) batch = undefined })
+  queueMicrotask(() => {
+    if (batch === current) batch = undefined
+  })
   return current
 }
 
@@ -151,7 +155,11 @@ function mergeTuiStateSync(update: Partial<TuiState> | ((current: TuiState) => P
     renameSync(temporary, TUI_STATE_FILE)
     batch = undefined
   } catch (error) {
-    try { unlinkSync(temporary) } catch { /* nothing was written */ }
+    try {
+      unlinkSync(temporary)
+    } catch {
+      /* nothing was written */
+    }
     throw error
   }
 }
@@ -184,13 +192,11 @@ export type TuiThemeFollow = {
 
 export async function getConfiguredTuiThemeFollow(): Promise<TuiThemeFollow> {
   const parsed = await readTuiState()
-  const themeOrNull = (value: unknown) => isStoredTheme(value) ? value : null
+  const themeOrNull = (value: unknown) => (isStoredTheme(value) ? value : null)
   return {
     // Nobody has chosen a theme yet, so match the terminal rather than assume
     // light. A stored theme with no flag is a choice made before this existed.
-    follow: typeof parsed.themeFollowsTerminal === 'boolean'
-      ? parsed.themeFollowsTerminal
-      : parsed.theme === undefined,
+    follow: typeof parsed.themeFollowsTerminal === 'boolean' ? parsed.themeFollowsTerminal : parsed.theme === undefined,
     light: themeOrNull(parsed.themeLight),
     dark: themeOrNull(parsed.themeDark),
   }
@@ -224,9 +230,7 @@ export async function setConfiguredTuiBorders(borders: boolean): Promise<void> {
 
 export async function getConfiguredTuiSidebarWidth(): Promise<number> {
   const parsed = await readTuiState()
-  return typeof parsed.sidebarWidth === 'number' && Number.isFinite(parsed.sidebarWidth)
-    ? Math.max(28, Math.round(parsed.sidebarWidth))
-    : 40
+  return typeof parsed.sidebarWidth === 'number' && Number.isFinite(parsed.sidebarWidth) ? Math.max(28, Math.round(parsed.sidebarWidth)) : 40
 }
 
 export async function setConfiguredTuiSidebarWidth(sidebarWidth: number): Promise<void> {
@@ -288,9 +292,7 @@ export async function getConfiguredTuiTranscriptView(): Promise<TuiTranscriptVie
   // A chain of ternaries per view does not survive a seventh: the list is the
   // validation, and an unknown value falls back rather than being trusted.
   const stored = parsed.transcriptView
-  return VALID_TUI_TRANSCRIPT_VIEWS.includes(stored as TuiTranscriptView)
-    ? stored as TuiTranscriptView
-    : 'conversation'
+  return VALID_TUI_TRANSCRIPT_VIEWS.includes(stored as TuiTranscriptView) ? (stored as TuiTranscriptView) : 'conversation'
 }
 
 export async function setConfiguredTuiTranscriptView(transcriptView: TuiTranscriptView): Promise<void> {
@@ -308,7 +310,10 @@ export async function getConfiguredTuiCustomViews(): Promise<TuiCustomViewState>
   const parsed = await readTuiState()
   const views = normalizeCustomViews(parsed.customViews)
   // A plugin view's id (<plugin>.<view>) is kept before its plugin has registered; the lookup falls back until then.
-  const activeId = typeof parsed.customViewId === 'string' && (views.some((view) => view.id === parsed.customViewId) || isPluginViewId(parsed.customViewId)) ? parsed.customViewId : null
+  const activeId =
+    typeof parsed.customViewId === 'string' && (views.some((view) => view.id === parsed.customViewId) || isPluginViewId(parsed.customViewId))
+      ? parsed.customViewId
+      : null
   return { views, activeId, builtins: normalizeBuiltinViewOverrides(parsed.builtinViewEdits) }
 }
 
@@ -322,9 +327,7 @@ export async function setConfiguredTuiCustomViews(state: Partial<TuiCustomViewSt
 
 export async function getConfiguredTuiTranscriptWidth(): Promise<TuiTranscriptWidth> {
   const parsed = await readTuiState()
-  return parsed.transcriptWidth === 'full' || parsed.transcriptWidth === 'centered'
-    ? parsed.transcriptWidth
-    : 'readable'
+  return parsed.transcriptWidth === 'full' || parsed.transcriptWidth === 'centered' ? parsed.transcriptWidth : 'readable'
 }
 
 export async function setConfiguredTuiTranscriptWidth(transcriptWidth: TuiTranscriptWidth): Promise<void> {
@@ -444,9 +447,7 @@ export async function getConfiguredTuiSplitReaderShare(): Promise<number> {
 }
 
 export async function setConfiguredTuiSplitReaderShare(splitReaderShare: number): Promise<void> {
-  const clamped = splitReaderShare <= 0
-    ? 0
-    : Math.min(Math.max(splitReaderShare, MIN_TUI_SPLIT_READER_SHARE), MAX_TUI_SPLIT_READER_SHARE)
+  const clamped = splitReaderShare <= 0 ? 0 : Math.min(Math.max(splitReaderShare, MIN_TUI_SPLIT_READER_SHARE), MAX_TUI_SPLIT_READER_SHARE)
   await writeTuiState({ splitReaderShare: clamped })
 }
 
@@ -496,13 +497,16 @@ function readWindowWeights(value: unknown): Record<string, number[]> {
 export async function getConfiguredTuiWindowArrangement(): Promise<TuiWindowArrangementState> {
   const parsed = await readTuiState()
   const arrangement = parsed.splitArrangement === 'main-stack' || parsed.splitArrangement === 'grid' ? parsed.splitArrangement : 'split'
-  const share = typeof parsed.splitSecondaryShare === 'number' && parsed.splitSecondaryShare >= 0.2 && parsed.splitSecondaryShare <= 0.8
-    ? parsed.splitSecondaryShare
-    : 0
-  const bottom = typeof parsed.splitBottomShare === 'number' && parsed.splitBottomShare >= 0.2 && parsed.splitBottomShare <= 0.8
-    ? parsed.splitBottomShare
-    : 0
-  return { arrangement, readerLast: parsed.splitReaderLast === true, secondaryShare: share, bottomShare: bottom, weights: readWindowWeights(parsed.splitWeights) }
+  const share =
+    typeof parsed.splitSecondaryShare === 'number' && parsed.splitSecondaryShare >= 0.2 && parsed.splitSecondaryShare <= 0.8 ? parsed.splitSecondaryShare : 0
+  const bottom = typeof parsed.splitBottomShare === 'number' && parsed.splitBottomShare >= 0.2 && parsed.splitBottomShare <= 0.8 ? parsed.splitBottomShare : 0
+  return {
+    arrangement,
+    readerLast: parsed.splitReaderLast === true,
+    secondaryShare: share,
+    bottomShare: bottom,
+    weights: readWindowWeights(parsed.splitWeights),
+  }
 }
 
 export async function setConfiguredTuiWindowArrangement(state: TuiWindowArrangementState): Promise<void> {
@@ -563,11 +567,7 @@ export const MAX_TUI_SESSION_READER_STATES = 200
 
 /** Following the tail with nothing folded restores exactly like no entry. */
 function isDefaultSessionReaderState(state: TuiSessionReaderState): boolean {
-  return state.followTail
-    && !state.cursorKey
-    && !state.topKey
-    && state.expandedKeys.length === 0
-    && state.collapsedKeys.length === 0
+  return state.followTail && !state.cursorKey && !state.topKey && state.expandedKeys.length === 0 && state.collapsedKeys.length === 0
 }
 
 /**
@@ -580,14 +580,9 @@ function isDefaultSessionReaderState(state: TuiSessionReaderState): boolean {
  * the merge happens inside the synchronous read-modify-write — reading first
  * and merging later let a save for one session erase a concurrent other's.
  */
-export async function setConfiguredTuiSessionReaderState(
-  sessionKey: string,
-  sessionReaderState: TuiSessionReaderState,
-): Promise<void> {
+export async function setConfiguredTuiSessionReaderState(sessionKey: string, sessionReaderState: TuiSessionReaderState): Promise<void> {
   mergeTuiStateSync((parsed) => {
-    const current = parsed.sessionReaderState && typeof parsed.sessionReaderState === 'object'
-      ? parsed.sessionReaderState as Record<string, unknown>
-      : {}
+    const current = parsed.sessionReaderState && typeof parsed.sessionReaderState === 'object' ? (parsed.sessionReaderState as Record<string, unknown>) : {}
     // An ordinary visit at the tail has nothing to save or clear. Avoid
     // rewriting the whole preferences file after each navigation pause.
     if (isDefaultSessionReaderState(sessionReaderState) && !Object.hasOwn(current, sessionKey)) return null
