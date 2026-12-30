@@ -3,6 +3,7 @@
 import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { cpSync, existsSync, lstatSync, readdirSync, readlinkSync, realpathSync, rmSync } from 'node:fs'
+import { WEB_PROGRAM, WEB_PROGRAM_SETTINGS } from '../bin/web-program.mjs'
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 
 const privateNames = new Set([
@@ -37,6 +38,8 @@ const runtimeRoots = new Set([
   '.next',
   'node_modules',
   'server.js',
+  WEB_PROGRAM,
+  WEB_PROGRAM_SETTINGS,
   'package.json',
   'public',
   'app',

@@ -18,6 +18,8 @@ try {
   mkdirSync(dirname(script))
   copyFileSync(new URL('./finishStandaloneBuild.mjs', import.meta.url), script)
   copyFileSync(new URL('./packageSafety.mjs', import.meta.url), join(root, 'scripts/packageSafety.mjs'))
+  mkdirSync(join(root, 'bin'))
+  copyFileSync(new URL('../bin/web-program.mjs', import.meta.url), join(root, 'bin/web-program.mjs'))
   const excluded = [
     '.git/config',
     '.claude/settings.json',

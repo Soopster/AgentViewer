@@ -42,7 +42,7 @@ export async function discoverInstructions(
   let project = cwd
   for (let dir = cwd; ; dir = path.dirname(dir)) {
     try {
-      await lstat(path.join(dir, '.git'))
+      await lstat(path.join(/* turbopackIgnore: true */ dir, '.git'))
       project = dir
       break
     } catch {}

@@ -72,7 +72,7 @@ export function resetIdeDetectionCache() {
 export function workspaceFor(file: string): string | null {
   let dir = path.dirname(file)
   for (;;) {
-    if (existsSync(path.join(dir, '.git'))) return dir
+    if (existsSync(path.join(/* turbopackIgnore: true */ dir, '.git'))) return dir
     const parent = path.dirname(dir)
     if (parent === dir) return null
     dir = parent

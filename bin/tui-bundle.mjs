@@ -82,6 +82,23 @@ export function tuiEngineEnv(entrypoint, bunLauncher) {
   }
 }
 
+/** The engine settings a Bun starts with. It refuses to run at all with one it does not know. */
+export function workingEngineEnv({ command, args = [] }) {
+  const pick = (names) => Object.fromEntries(names.map((name) => [name, TUI_ENGINE_ENV[name]]))
+  const starts = (names) => {
+    const run = spawnSync(command, [...args, '-e', 'process.stdout.write("ok")'], {
+      encoding: 'utf8',
+      timeout: 10_000,
+      env: { ...process.env, ...pick(names) },
+    })
+    return run.status === 0 && run.stdout === 'ok'
+  }
+  const all = Object.keys(TUI_ENGINE_ENV)
+  if (starts(all)) return pick(all)
+  const known = all.filter((name) => starts([name]))
+  return starts(known) ? pick(known) : {}
+}
+
 /** Removes replaced bundles. One a window is still running keeps its files: it loads parts of itself on demand. */
 export function pruneBundles(root = TUI_BUNDLES, keep = 1) {
   // What a build that was interrupted left.

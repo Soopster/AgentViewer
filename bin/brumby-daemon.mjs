@@ -41,7 +41,8 @@ export async function probeDaemon(port) {
     return { state: 'foreign' }
   } catch (error) {
     // A refused connection is a free port; a timeout is a listener that is not ours or not ready.
-    const code = error?.cause?.code
+    // Node puts the reason in `cause`, Bun on the error itself.
+    const code = error?.cause?.code ?? error?.code
     return { state: code === 'ECONNREFUSED' ? 'absent' : 'unresponsive' }
   }
 }

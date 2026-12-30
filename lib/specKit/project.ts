@@ -24,7 +24,7 @@ export function readText(file: string): string | null {
 export function specKitRoot(cwd: string): string {
   const start = path.resolve(cwd)
   for (let dir = start; ; dir = path.dirname(dir)) {
-    if (existsSync(path.join(dir, '.specify')) || existsSync(path.join(dir, '.git'))) {
+    if (existsSync(path.join(/* turbopackIgnore: true */ dir, '.specify')) || existsSync(path.join(/* turbopackIgnore: true */ dir, '.git'))) {
       try {
         return realpathSync(dir)
       } catch {

@@ -1,13 +1,14 @@
 #!/usr/bin/env node
 
 import { killProcessTree } from '../lib/processTree.mjs'
-import { spawn } from 'node:child_process'
+import { spawn, spawnSync } from 'node:child_process'
 import { accessSync, constants as fsConstants, existsSync, statSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { CALLER_PROVIDER_ENV, callerAgentProvider, scrubInheritedAgentIdentity } from '../lib/inheritedIdentityEnv.mjs'
-import { WEB_NODE_ARGS, withTuiAllocatorEnv, withWebAllocatorEnv } from '../lib/tuiAllocatorEnv.mjs'
-import { noteBundleUse, tuiCommand, tuiEngineEnv, tuiEntrypoint } from './tui-bundle.mjs'
+import { withTuiAllocatorEnv } from '../lib/tuiAllocatorEnv.mjs'
+import { noteBundleUse, tuiCommand, tuiEngineEnv, tuiEntrypoint, workingEngineEnv } from './tui-bundle.mjs'
+import { webProgram } from './web-program.mjs'
 
 // Mirrors COORD_CLI_VERBS in brumby-coord-cli.mjs (coordCliSmoke pins it):
 // importing that module here would load the tool contract on every launch.
@@ -441,8 +442,17 @@ function become(command, commandArgs, env) {
   }
 }
 
+/** What to say when this Bun cannot run the web server, which reads its databases through `node:sqlite`. */
+function oldWebBun({ command, args }) {
+  const { stdout } = spawnSync(command, [...args, '--version'], { encoding: 'utf8', timeout: 10_000 })
+  const [major, minor] = (stdout ?? '').trim().split('.').map(Number)
+  return major > 1 || (major === 1 && minor >= 5)
+    ? undefined
+    : `The web app needs Bun 1.5 or later, and this is ${stdout?.trim() || 'not one that runs'}. Run: bun upgrade`
+}
+
 function failMissingBun() {
-  console.error('OpenTUI requires Bun on PATH. Install Bun, then rerun `npx @soopster/brumby`.')
+  console.error('Brumby runs on Bun, which is not on PATH. Install it from https://bun.sh, then try again.')
   if (process.platform === 'win32') {
     console.error(
       'If Bun is already installed, make sure the terminal session inherited the updated PATH and that either `bun.exe` or a PowerShell shim like `bun.ps1` is reachable.',
@@ -973,23 +983,27 @@ Run \`brumby coord <subcommand> --help\` for subcommand-specific options.`)
     const standaloneServer = fileURLToPath(new URL('../.next/standalone/server.js', import.meta.url))
     const webPort = String(port || process.env.PORT || 3000)
     const hostname = resolveWebHostname(host)
-    const env = withWebAllocatorEnv(process.env)
-    let nodeArgs
+    const bunLauncher = resolveBunLauncher()
+    const outdated = bunLauncher.command ? oldWebBun(bunLauncher) : undefined
+    if (!bunLauncher.command || outdated) {
+      if (outdated) console.error(outdated)
+      else failMissingBun()
+      process.exit(1)
+    }
+    const program = production ? webProgram(path.dirname(standaloneServer)) : null
+    // Compiling pages is what the development server does, and the engine settings are for doing little of that.
+    const env = withTuiAllocatorEnv(process.env, program ? program.engine : production ? workingEngineEnv(bunLauncher) : {})
+    let serverArgs
 
     if (production && existsSync(standaloneServer)) {
-      nodeArgs = [...WEB_NODE_ARGS, standaloneServer, ...forwarded]
+      serverArgs = [standaloneServer, ...forwarded]
       Object.assign(env, { PORT: webPort, HOSTNAME: hostname })
     } else {
       const nextBin = fileURLToPath(new URL('../node_modules/next/dist/bin/next', import.meta.url))
-      nodeArgs = [...(production ? WEB_NODE_ARGS : []), nextBin, production ? 'start' : 'dev', '--hostname', hostname, '--port', webPort, ...forwarded]
+      serverArgs = [nextBin, production ? 'start' : 'dev', '--hostname', hostname, '--port', webPort, ...forwarded]
     }
 
     if (!noAhp && process.env.BRUMBY_COORD_TRANSPORT?.trim().toLowerCase() !== 'http') {
-      const bunLauncher = resolveBunLauncher()
-      if (!bunLauncher.command) {
-        failMissingBun()
-        process.exit(1)
-      }
       const resolvedAhpPort = Number(ahpPort || process.env.BRUMBY_AHP_PORT || Number(webPort) + 1)
       if (!Number.isSafeInteger(resolvedAhpPort) || resolvedAhpPort < 1 || resolvedAhpPort > 65535) {
         throw new Error(`Invalid AHP port: ${ahpPort || process.env.BRUMBY_AHP_PORT}`)
@@ -1003,8 +1017,11 @@ Run \`brumby coord <subcommand> --help\` for subcommand-specific options.`)
       })
     }
 
-    become(process.execPath, nodeArgs, env)
-    const child = spawn(process.execPath, nodeArgs, { stdio: 'inherit', env })
+    // The program finds Bun by itself where it takes a shell to run it.
+    if (program && !bunLauncher.args.length) env.BRUMBY_BUN = bunLauncher.command
+    const [webCommand, webArgs] = program ? [program.command, forwarded] : [bunLauncher.command, [...bunLauncher.args, ...serverArgs]]
+    become(webCommand, webArgs, env)
+    const child = spawn(webCommand, webArgs, { stdio: 'inherit', env })
     child.on('error', (error) => {
       throw error
     })

@@ -98,7 +98,7 @@ fn common_runtime_dirs() -> Vec<PathBuf> {
         // nvm doesn't symlink a stable "current" path, so use the newest version.
         if let Ok(entries) = std::fs::read_dir(home.join(".nvm/versions/node")) {
             let mut versions: Vec<_> = entries.filter_map(|e| e.ok()).map(|e| e.path()).collect();
-            versions.sort_by_key(|path| node_version(&path.file_name().unwrap_or_default().to_string_lossy()));
+            versions.sort_by_key(|path| version(&path.file_name().unwrap_or_default().to_string_lossy()));
             if let Some(latest) = versions.last() {
                 dirs.push(latest.join("bin"));
             }
@@ -143,29 +143,27 @@ fn fix_path_env() {
 #[cfg(not(unix))]
 fn fix_path_env() {}
 
-/// `v22.5.1` as numbers, so v9 sorts before v22. Text that is no version sorts first.
-fn node_version(text: &str) -> (u32, u32) {
+/// `1.5.0` as numbers. Text that is no version sorts first.
+fn version(text: &str) -> (u32, u32) {
     let mut parts = text.trim().trim_start_matches('v').split('.').map(|part| part.parse().unwrap_or(0));
     (parts.next().unwrap_or(0), parts.next().unwrap_or(0))
 }
 
-/// Whether PATH has a Node that can run the web server, which needs `node:sqlite`.
-fn node_present() -> bool {
-    std::process::Command::new("node")
+/// Whether PATH has a Bun that can run the web server, which needs `node:sqlite`.
+fn bun_present() -> bool {
+    std::process::Command::new("bun")
         .arg("--version")
         .output()
-        .is_ok_and(|output| output.status.success() && node_version(&String::from_utf8_lossy(&output.stdout)) >= (22, 5))
+        .is_ok_and(|output| output.status.success() && version(&String::from_utf8_lossy(&output.stdout)) >= (1, 5))
 }
 
-/// Whether `name --version` runs successfully, i.e. `name` resolves on PATH.
-/// Mirrors the presence check `bin/brumby.mjs`'s `resolveBunLauncher`/
-/// `failMissingBun` already do for the CLI.
-fn runtime_present(name: &str) -> bool {
-    std::process::Command::new(name)
-        .arg("--version")
-        .output()
-        .map(|output| output.status.success())
-        .unwrap_or(false)
+/// The web server compiled ahead of time, and the engine settings its build
+/// tried it with (bin/web-program.mjs). None where the build made none: Bun
+/// then runs the same server from its files.
+fn web_program(folder: &std::path::Path) -> Option<(PathBuf, std::collections::HashMap<String, String>)> {
+    let program = folder.join(if cfg!(windows) { "brumby-web.exe" } else { "brumby-web" });
+    let settings = std::fs::read_to_string(folder.join("brumby-web.json")).ok()?;
+    program.is_file().then_some((program, serde_json::from_str(&settings).ok()?))
 }
 
 /// Escapes a string for embedding inside a single-quoted JS string literal in
@@ -316,7 +314,7 @@ fn server_folder(app_handle: &tauri::AppHandle, resources: &std::path::Path) -> 
     let link_all = || -> Result<PathBuf, Box<dyn std::error::Error>> {
         let folder = app_handle.path().app_data_dir()?.join("server");
         std::fs::create_dir_all(&folder)?;
-        // The app may have moved or been replaced since the last launch. Only links are removed.
+        // The app may have moved or been replaced since the last launch. Only links are removed, and server.js is copied anew.
         for entry in std::fs::read_dir(&folder)? {
             let entry = entry?;
             if entry.file_type()?.is_symlink() {
@@ -326,6 +324,11 @@ fn server_folder(app_handle: &tauri::AppHandle, resources: &std::path::Path) -> 
         for entry in std::fs::read_dir(resources)? {
             let entry = entry?;
             let link = folder.join(entry.file_name());
+            // The server moves to the folder its own file is in, which for a link is the app's.
+            if entry.file_name() == "server.js" {
+                std::fs::copy(entry.path(), link)?;
+                continue;
+            }
             if link.symlink_metadata().is_err() {
                 std::os::unix::fs::symlink(entry.path(), link)?;
             }
@@ -341,21 +344,10 @@ fn server_folder(_: &tauri::AppHandle, resources: &std::path::Path) -> Result<Pa
     Ok(resources.to_path_buf())
 }
 
-/// How bin/brumby.mjs starts the same server: WEB_NODE_ARGS in
-/// lib/tuiAllocatorEnv.mjs says why. scripts/tuiWorkerEntrypointsSmoke.ts
-/// fails when they differ. The last keeps the server in `server_folder`,
-/// which it would otherwise leave for the place its link points to.
-const WEB_NODE_ARGS: [&str; 4] = [
-    "--max-semi-space-size=8",
-    "--initial-old-space-size=128",
-    "--single-threaded-gc",
-    "--preserve-symlinks-main",
-];
-
 /// Spawns the backend against a bundled packaged build: the traced
-/// `next-standalone/server.js` run directly with system Node. The terminal app
+/// `next-standalone/server.js` or the program compiled from it. The terminal app
 /// and the AHP host are one program (bin/brumby-desktop.ts), so packaged
-/// installs need only Node on PATH, not Bun. The web server starts either when
+/// installs need only Bun on PATH, not Node. The web server starts either when
 /// it is first used.
 fn spawn_packaged_backend(
     app_handle: &tauri::AppHandle,
@@ -376,11 +368,18 @@ fn spawn_packaged_backend(
     // instance died unexpectedly and left its children reparented under
     // launchd with nothing left to signal them.
     envs.push(("BRUMBY_PARENT_PID".to_string(), own_pid));
-    // macOS keeps freed large blocks mapped otherwise: withWebAllocatorEnv, beside WEB_NODE_ARGS.
-    if std::env::var_os("MallocLargeCache").is_none() {
-        envs.push(("MallocLargeCache".to_string(), "0".to_string()));
-        envs.push(("BRUMBY_TUI_ALLOCATOR_ENV".to_string(), "MallocLargeCache".to_string()));
+    // How bin/brumby.mjs starts the same server: withTuiAllocatorEnv.
+    let allocator = [("MIMALLOC_PURGE_DELAY", "0"), ("MallocLargeCache", "0"), ("UV_THREADPOOL_SIZE", "2")];
+    let program = web_program(&folder);
+    let engine = program.iter().flat_map(|(_, settings)| settings.iter().map(|(name, value)| (name.as_str(), value.as_str())));
+    let mut added = Vec::new();
+    for (name, value) in allocator.into_iter().chain(engine) {
+        if std::env::var_os(name).is_none() {
+            envs.push((name.to_string(), value.to_string()));
+            added.push(name);
+        }
     }
+    envs.push(("BRUMBY_TUI_ALLOCATOR_ENV".to_string(), added.join(",")));
     let node_os = match std::env::consts::OS { "macos" => "darwin", "windows" => "win32", other => other };
     let node_arch = if cfg!(target_arch = "aarch64") { "arm64" } else { "x64" };
     let typescript_lsp_bin = resources
@@ -391,8 +390,7 @@ fn spawn_packaged_backend(
         typescript_lsp_bin.to_string_lossy().to_string(),
     ));
     // Point the embedded-terminal route (lib/terminalSession.ts) at the TUI
-    // binary bundled as a sidecar, so packaged installs need only Node (no
-    // Bun) to run the OpenTUI terminal inside the app.
+    // binary bundled as a sidecar, which has its own Bun and settings.
     if let Ok(tui_cmd) = app_handle.shell().sidecar("brumby-tui") {
         // Extract the resolved sidecar path without spawning it — the web
         // server (not Rust) owns the terminal process lifecycle. The std
@@ -407,11 +405,13 @@ fn spawn_packaged_backend(
         log::warn!("embedded-terminal TUI sidecar not found; terminal page will fall back to Bun");
     }
 
-    let (web_rx, web_child) = app_handle
-        .shell()
-        .command("node")
-        .args(WEB_NODE_ARGS)
-        .arg(&server_js)
+    let shell = app_handle.shell();
+    let web = match &program {
+        // Its own folder is the app's, through a link.
+        Some((program, _)) => shell.command(program).env("BRUMBY_WEB_ROOT", &folder),
+        None => shell.command("bun").arg(&server_js),
+    };
+    let (web_rx, web_child) = web
         .current_dir(&folder)
         .envs(envs)
         .env("PORT", port.to_string())
@@ -439,11 +439,11 @@ fn spawn_dev_backend(app_handle: &tauri::AppHandle, port: u16, ahp_port: u16) ->
 
     let (rx, child) = app_handle
         .shell()
-        .command("node")
+        .command("bun")
         .args(args)
         .current_dir(repo_root())
         // GUI-launched processes don't reliably inherit a login shell's PATH
-        // (e.g. nvm-managed node); pass it through explicitly so the "node"
+        // (e.g. a Bun in ~/.bun); pass it through explicitly so the "bun"
         // lookup succeeds.
         .envs(std::env::vars())
         // bin/brumby.mjs doesn't strip env when it spawns `next dev`
@@ -471,7 +471,7 @@ pub fn run() {
                 )?;
             }
 
-            // Must run before any runtime_present()/spawn call below.
+            // Must run before anything below looks for Bun or starts it.
             fix_path_env();
 
             let app_handle = app.handle().clone();
@@ -482,14 +482,8 @@ pub fn run() {
             show_splash_progress(&app_handle, 10.0);
 
             let mut missing_runtimes = Vec::new();
-            if !node_present() {
-                missing_runtimes.push("Node.js (>=22.5) — https://nodejs.org");
-            }
-            // Packaged installs run the AHP Coordinator from the precompiled
-            // program (see spawn_packaged_backend) — only dev mode
-            // still needs Bun on PATH to run bin/brumby-ahp.ts directly.
-            if !is_packaged && !runtime_present("bun") {
-                missing_runtimes.push("Bun — https://bun.sh");
+            if !bun_present() {
+                missing_runtimes.push("Bun (>=1.5) — https://bun.sh");
             }
             if !missing_runtimes.is_empty() {
                 log::error!("missing required runtime(s): {missing_runtimes:?}");

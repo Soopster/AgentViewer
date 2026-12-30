@@ -376,7 +376,14 @@ async function logs() {
     const directory = path.dirname(file)
     const activeName = path.basename(file)
     const rotatedName = path.basename(rotatedFile)
-    for await (const event of watch(directory, { signal: controller.signal })) {
+    const events = watch(directory, { signal: controller.signal })[Symbol.asyncIterator]()
+    let next = events.next()
+    // What was written between the first read and the watch raises no event.
+    await printTail(false)
+    while (true) {
+      const { value: event, done } = await next
+      if (done) break
+      next = events.next()
       if (event.filename === activeName || event.filename === rotatedName) await printTail(false)
     }
   } catch (error) {

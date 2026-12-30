@@ -19,7 +19,7 @@ const CSS_BUDGET = 57
 const dist = resolve(process.argv[2] ?? '.next')
 const app = join(dist, 'server/app')
 if (!existsSync(join(dist, 'BUILD_ID')) || !existsSync(app)) {
-  console.error(`No production build in ${dist}. Run \`npx next build\` first.`)
+  console.error(`No production build in ${dist}. Run \`npm run build\` first.`)
   process.exit(1)
 }
 

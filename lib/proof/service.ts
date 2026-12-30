@@ -9,7 +9,7 @@ function invoke<T>(action: string, payload: object, signal?: AbortSignal): Promi
     const source = path.join(path.dirname(fileURLToPath(import.meta.url)), 'rpc.mjs')
     const worker = !compiled && existsSync(source) ? source : path.join(/* turbopackIgnore: true */ process.cwd(), 'lib/proof/rpc.mjs')
     const child = execFile(
-      compiled ? 'node' : process.execPath,
+      compiled ? 'bun' : process.execPath,
       [worker, action],
       { maxBuffer: 16 * 1024 * 1024, signal, timeout: 120_000 },
       (error, stdout) => {

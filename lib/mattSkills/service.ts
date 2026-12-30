@@ -22,7 +22,7 @@ const SETUP_FILES = ['docs/agents/issue-tracker.md', 'docs/agents/domain.md', 'd
 /** The checkout `cwd` is in, so a subdirectory reads the same setup as the root. */
 function checkoutRoot(cwd: string): string {
   for (let dir = path.resolve(cwd); ; dir = path.dirname(dir)) {
-    if (existsSync(path.join(dir, '.git'))) return dir
+    if (existsSync(path.join(/* turbopackIgnore: true */ dir, '.git'))) return dir
     if (path.dirname(dir) === dir) return path.resolve(cwd)
   }
 }

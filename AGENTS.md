@@ -21,7 +21,7 @@ npm run build                  # production Next.js build
 npm run start                  # serve production build
 npm run tui                    # primary OpenTUI terminal app (requires Bun on PATH)
 npm run tui:dev                # OpenTUI with --watch
-npm run tui:check              # type-check OpenTUI surface (tsc --noEmit via tsconfig.opentui.json)
+npm run tui:check              # type-check OpenTUI surface (`bun check` with tsconfig.opentui.json)
 npm run tui:ink                # legacy Ink TUI
 ```
 
@@ -29,7 +29,7 @@ Three lockfiles coexist: `package-lock.json` (npm, primary), `bun.lock` (Bun, us
 
 There is no test runner and no lint script. Type-checking is the verification step:
 
-- Web/Next.js: `npx tsc --noEmit` (uses `tsconfig.json`)
+- Web/Next.js: `npm run check` (uses `tsconfig.json`)
 - OpenTUI: `npm run tui:check` (uses `tsconfig.opentui.json` with `jsxImportSource: "@opentui/react"`)
 - Legacy Ink TUI: `tsconfig.tui.json` covers `tui/**` + `lib/**`
 
@@ -227,7 +227,7 @@ Concrete recipes for typical asks. Each lists every file you usually need to tou
 - **Touch persistent search behavior** → `lib/sessionPersistence.ts` (SQL + aggregation), then the routes under `app/api/session-index/`. Don't import `node:sqlite` statically — use the existing `(0, eval)('import("node:sqlite")')` indirection.
 - **Add an OpenTUI feature keybinding or modal** → its plugin manifest and TUI surface adapter. Core input precedence stays in `tui/opentui/App.tsx`; heavy work stays in workers, outside the render thread.
 
-Verification after a change: `npx tsc --noEmit` (web) and/or `npm run tui:check` (OpenTUI). There is no test runner.
+Verification after a change: `npm run check` (web) and/or `npm run tui:check` (OpenTUI). There is no test runner.
 
 <!-- BEGIN:nextjs-agent-upgrade -->
 

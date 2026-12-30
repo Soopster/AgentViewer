@@ -6,7 +6,8 @@ import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { AHP_ON_DEMAND } from '../lib/ahpSidecar'
-import { WEB_NODE_ARGS } from '../lib/tuiAllocatorEnv.mjs'
+import { WEB_PROGRAM_SETTINGS } from '../bin/web-program.mjs'
+import { TUI_ALLOCATOR_ENV } from '../lib/tuiAllocatorEnv.mjs'
 import { tuiWorkerPaths } from './buildTuiBundle'
 import { tuiWorkerUrl } from '../tui/opentui/workerUrl'
 
@@ -20,7 +21,9 @@ assert.match(build, /root: '\.'/, 'the desktop build no longer pins its root')
 
 // The desktop shell starts the web server itself, with what bin/brumby.mjs gives it.
 const shell = readFileSync(path.join(root, 'src-tauri/src/lib.rs'), 'utf8')
-for (const arg of WEB_NODE_ARGS) assert.ok(shell.includes(`"${arg}"`), `the desktop app starts its server without ${arg}`)
+for (const [name, value] of Object.entries(TUI_ALLOCATOR_ENV))
+  assert.ok(shell.includes(`("${name}", "${value}")`), `the desktop app starts its server without ${name}=${value}`)
+assert.ok(shell.includes(`"${WEB_PROGRAM_SETTINGS}"`) && shell.includes('"brumby-web"'), 'the desktop app does not find the compiled web server')
 assert.ok(shell.includes(`"${AHP_ON_DEMAND}"`), 'the desktop app no longer says how to start the AHP host')
 
 assert.equal(tuiWorkerUrl('plugins/a/tui/w', 'file:///$bunfs/root/brumby-tui'), 'file:///$bunfs/root/plugins/a/tui/w.js')

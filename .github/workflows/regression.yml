@@ -45,8 +45,11 @@ jobs:
         with:
           node-version: 26
           cache: npm
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.5.0
       - run: npm ci
-      - run: npx next build
+      - run: bun --bun next build
       - run: npm run startup:budget
 
   macos-capture:

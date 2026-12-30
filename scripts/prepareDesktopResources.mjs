@@ -4,9 +4,8 @@
 //     `output: 'standalone'`, plus the static/public assets it doesn't
 //     trace but still needs to serve)
 //   - one native program with the terminal app and the AHP host
-//     (scripts/buildDesktopBinary.ts), so packaged installs need only the
-//     Node.js the web server runs on, and not Bun. The app's embedded
-//     terminal page runs it.
+//     (scripts/buildDesktopBinary.ts). Packaged installs need only the Bun
+//     the web server runs on. The app's embedded terminal page runs it.
 //
 // Run via `npm run desktop:prepare` (also wired into `desktop:build`).
 // Idempotent: safe to re-run, always rebuilds from the current .next output.

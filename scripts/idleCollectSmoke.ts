@@ -1,7 +1,6 @@
 // The web server's heap is collected once it goes quiet, and not while it works or when there is nothing to gain.
 import assert from 'node:assert/strict'
 import { createIdleCollect } from '../lib/web/idleCollect'
-import { WEB_NODE_ARGS } from '../lib/tuiAllocatorEnv.mjs'
 
 let held = 100e6,
   cpu = 0,
@@ -25,6 +24,4 @@ held += 20e6
 cpu += 20
 assert.equal(look(), true)
 assert.equal(collected, 2)
-// Without the idle collection this much room is simply kept.
-assert.ok(WEB_NODE_ARGS.some((arg) => arg.startsWith('--initial-old-space-size=')))
 console.log('idle collect smoke passed')

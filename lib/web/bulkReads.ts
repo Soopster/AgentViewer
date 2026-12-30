@@ -1,20 +1,21 @@
-// Reads the longest Claude transcripts for the web server in a process that then ends: V8 grew by up to 800MB
-// for one session of 270MB, however little of it was sent, and gave it back only once the server was quiet.
+// Reads the longest Claude transcripts for the web server in a process that then ends: a server grew by up to 800MB
+// for one session of 270MB, however little of it was sent, and gave it back only once it was quiet.
 import { Worker } from 'node:worker_threads'
 import type { ChildProcess } from 'node:child_process'
 import { createBulkReadQueue } from '../bulkReadQueue'
 import type { BulkReadReply, BulkReadRequest } from '../bulkReadServer'
 import { installClaudeBulkRunner } from '../claudeBulkRunner'
 import { killProcessTree } from '../processTree.mjs'
+import { withTuiAllocatorEnv } from '../tuiAllocatorEnv.mjs'
 import { createProcessEntry } from './processEntry'
 
 /** Starting the process takes ~150ms, which a shorter transcript does not need. */
 const FROM_BYTES = 12_000_000
 
-// V8 lets the garbage of a pass over a long file pile up: 300MB for one of 270MB, and 140 when it collects sooner, for a tenth of a second.
+// Not the server's engine settings: somebody waits for this one read, which they made four times as long.
 const startProcess = createProcessEntry(
   () => new Worker(new URL('./bulkReadWorker.ts', import.meta.url)),
-  ['--max-semi-space-size=2', '--heap-growing-percent=10', '--expose-gc'],
+  () => withTuiAllocatorEnv({}) as Record<string, string>,
 )
 const queue = createBulkReadQueue<{ name: string; input: unknown }>(
   ({ reply, exit }) => {

@@ -25,7 +25,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## Commands
 
 ```bash
-npm install                    # install dependencies (uses both npm and bun.lock; bun is required for the OpenTUI runtime)
+npm install                    # install dependencies (uses both npm and bun.lock; Bun 1.5 or later runs both the web server and the terminal app)
 npm run dev                    # Next.js dev server (http://localhost:3000)
 npm run build                  # production Next.js build
 npm run start                  # serve production build

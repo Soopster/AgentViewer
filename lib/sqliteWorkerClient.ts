@@ -38,7 +38,8 @@ function state(): WorkerState {
 }
 
 const WORKER_TIMEOUT_MS = 10_000
-const WORKER_DISABLED = process.env.BRUMBY_DISABLE_SQLITE_WORKER === '1' || Boolean((process.versions as Record<string, string | undefined>).bun)
+// Only the web server answers other requests on the thread a search would hold.
+const WORKER_DISABLED = process.env.BRUMBY_DISABLE_SQLITE_WORKER === '1' || process.env.NEXT_RUNTIME !== 'nodejs'
 
 async function ensureWorker(dbFile: string): Promise<NodeWorker | null> {
   const s = state()

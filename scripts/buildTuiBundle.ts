@@ -14,8 +14,7 @@ import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { isDeepStrictEqual } from 'node:util'
 import { SERVER_STYLED_THEME_CSS } from '../lib/themes'
-import { bunIdentity, EDITED_STATUS, packageRoot, pruneBundles, TUI_BUNDLES } from '../bin/tui-bundle.mjs'
-import { TUI_ENGINE_ENV } from '../lib/tuiAllocatorEnv.mjs'
+import { bunIdentity, EDITED_STATUS, packageRoot, pruneBundles, TUI_BUNDLES, workingEngineEnv } from '../bin/tui-bundle.mjs'
 
 type LoadResult = { contents: string; loader: 'js' | 'ts' | 'tsx' } | undefined
 type Build = {
@@ -181,22 +180,6 @@ const plugin = {
   },
 }
 
-/** The engine settings this Bun starts with. It refuses to run at all with one it does not know. */
-function supportedEngineSettings(): string[] {
-  const starts = (settings: string[]) => {
-    const run = spawnSync(process.execPath, ['-e', 'process.stdout.write("ok")'], {
-      encoding: 'utf8',
-      timeout: 10_000,
-      env: { ...process.env, ...Object.fromEntries(settings.map((name) => [name, TUI_ENGINE_ENV[name as keyof typeof TUI_ENGINE_ENV]])) },
-    })
-    return run.status === 0 && run.stdout === 'ok'
-  }
-  const all = Object.keys(TUI_ENGINE_ENV)
-  if (starts(all)) return all
-  const known = all.filter((name) => starts([name]))
-  return starts(known) ? known : []
-}
-
 const ICONS = { darwin: 'app/icon.png', win32: 'app/favicon.ico' } as Record<string, string | undefined>
 const SET_ICON = `ObjC.import('AppKit')
 function run([icon, program]) {
@@ -277,7 +260,7 @@ export async function buildTuiBundle(outdir: string): Promise<void> {
       sourcemap: 'linked',
       define: { BRUMBY_TUI_BUILD: JSON.stringify(path.basename(outdir)) },
     }
-    const settings = supportedEngineSettings()
+    const settings = Object.keys(workingEngineEnv({ command: process.execPath }))
     const executable = `brumby-tui${process.platform === 'win32' ? '.exe' : ''}`
     let result =
       (await buildExecutable(path.join(partial, executable), options, workers, true)) ??

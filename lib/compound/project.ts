@@ -19,7 +19,7 @@ const MAX_FILES = 300,
 /** The checkout `cwd` is in, so a subdirectory reads the same documents as the root. */
 export function compoundRoot(cwd: string): string {
   for (let dir = path.resolve(cwd); ; dir = path.dirname(dir)) {
-    if (existsSync(path.join(dir, '.git'))) return dir
+    if (existsSync(path.join(/* turbopackIgnore: true */ dir, '.git'))) return dir
     if (path.dirname(dir) === dir) return path.resolve(cwd)
   }
 }

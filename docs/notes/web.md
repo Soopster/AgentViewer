@@ -118,9 +118,22 @@ Both now run as `brumby report scan|index` and end with what they started; sessi
 Where the process cannot run, the server does the work itself. The server clears the index, never the child: clearing deletes the file, and the
 other process would go on writing to the deleted one. `archiveSmoke.ts`.
 
-**CPU above elapsed time in a read is V8 collecting, not the SDK reading.** Half of a first visit's CPU was whole-heap collections on helper
-threads. The production server collects on one thread (`--single-threaded-gc`), starts with a 128MB old generation (`WEB_NODE_ARGS`) and collects once when it goes quiet
-(`lib/web/idleCollect.ts`), so the room is not kept. Change neither alone. `idleCollectSmoke.ts`.
+**The web server runs in Bun (1.5 or later, for `node:sqlite`), like the terminal app.** `bin/brumby.mjs` and `src-tauri/src/lib.rs` start it, in production with
+the terminal app's engine settings (`TUI_ENGINE_ENV`), which are tried on that Bun first: it does not start at all with one it does not know. `next dev` gets only the
+allocator settings. `lib/web/idleCollect.ts` collects once the server goes quiet. Traps already hit:
+- A helper started from the server's own code (`lib/web/processEntry.ts`) must take its file from `process.argv[1]` in the thread. `import.meta.url` is the source file, and
+  a part of the source is in the standalone build, so the wrong program started and the read fell back to the server without a word.
+- The engine settings made one long transcript read four times as long. The helper that does those gets only the allocator settings.
+- Bun runs a linked main file from where the link points, so the desktop app copies `server.js` into its server folder and links the rest.
+
+**A production build also compiles that server ahead of time** (`scripts/buildWebProgram.ts`, run last by `npm run build`; `.next/standalone/brumby-web`, 244MB). Over 24 first
+visits: 0.4s of CPU against 0.9, 47MB against 61, ready in 0.1s against 0.5. Next loads its page files by path, which no compiler can follow, so they are all listed in the
+entry and five of Next's files are changed to look there first. `BRUMBY_WEB_PROGRAM=0` runs `server.js` instead, and so does everything when there is no program.
+- **The build starts the program and keeps it only if it answers rightly**: a page, a local request, a refusal to another site and to a stranger, and an answer from a helper.
+  Next goes on *without* `proxy.ts` when it cannot find it, so never drop the refusals. After a Next update, read the build's last line: it says when no program was made.
+- Pages and routes each have their own copy of the page loader. With only one changed, every route worked and every page failed.
+- It is compiled from a copy that is then deleted: Bun does not start a worker from a file on disk that was also compiled in.
+- `process.execPath` is set to Bun first thing, or each script the server or an SDK starts would be a second web server.
 
 **A browser on this machine is sent uncompressed responses** (`lib/peerGuard.ts` drops its `Accept-Encoding`): gzip there costs CPU and saves nothing.
 Remote and forwarded callers still get it; a plain SSH port forward looks local, so use `ssh -C`.
@@ -230,7 +243,7 @@ Playwright 1.64+, `--enable-features=WebMCP`). Answers are cut at 16,000 charact
 
 ## Startup size budget
 
-`npm run startup:budget` (after `npx next build`; CI job `startup-size`) fails when a page's startup JavaScript, script count or CSS passes its budget in `scripts/startupBudget.mjs`. It reads each page's client reference manifest, so it counts what the HTML names and not what a `dynamic()` import fetches later. The home page was 630 KB gzipped in 26 files on 2026-12-28. When it fails, look for a static import that only one view needs before raising the number.
+`npm run startup:budget` (after `npm run build`; CI job `startup-size`) fails when a page's startup JavaScript, script count or CSS passes its budget in `scripts/startupBudget.mjs`. It reads each page's client reference manifest, so it counts what the HTML names and not what a `dynamic()` import fetches later. The home page was 630 KB gzipped in 26 files on 2026-12-28. When it fails, look for a static import that only one view needs before raising the number.
 
 ## Colours in the web editor
 

@@ -1,9 +1,5 @@
-// Gives back what a burst of reads left in the web server's heap once it goes quiet.
-//
-// The heap starts large enough (WEB_NODE_ARGS) that reading a long transcript does not collect it
-// whole, several times over and on every core. V8 then sees no reason to collect at all while idle.
-import { setFlagsFromString } from 'node:v8'
-import { runInNewContext } from 'node:vm'
+// Gives back what a burst of reads left in the web server's heap once it goes quiet: the engine collects as it
+// allocates, so what the last read left stays until the next one.
 
 const LOOK_EVERY_MS = 2_000
 /** Work done between two looks that still counts as quiet: polls, not reads. */
@@ -26,16 +22,12 @@ export function createIdleCollect(collect: () => void, held: () => number, cpuMs
 }
 
 export function startIdleCollect(): void {
-  setFlagsFromString('--expose-gc')
-  const run = runInNewContext('gc') as (options?: object) => void
-  // An ordinary collection keeps the emptied pages; this one gives them back.
-  const gc = () => run({ type: 'major', execution: 'sync', flavor: 'last-resort' })
+  const { Bun } = globalThis as { Bun?: { gc(sync: boolean): void } }
+  if (!Bun) return
   const look = createIdleCollect(
-    gc,
-    () => {
-      const { heapUsed, external } = process.memoryUsage()
-      return heapUsed + external
-    },
+    () => Bun.gc(true),
+    // What a collection does not free is the allocator's to give back, and it does (MIMALLOC_PURGE_DELAY).
+    () => process.memoryUsage.rss(),
     () => {
       const { user, system } = process.cpuUsage()
       return (user + system) / 1000

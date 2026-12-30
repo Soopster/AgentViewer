@@ -13,9 +13,11 @@ They all share the same backend. Sessions are always read and driven through eac
 
 ## Quick start
 
+Needs [Bun](https://bun.sh) 1.5 or later, which runs both apps, and Node 22.5 or later for `npm` and some commands.
+
 ```bash
 npm install
-npm run tui        # terminal app (needs Bun on PATH)
+npm run tui        # terminal app
 npm run dev        # web app on http://localhost:3000
 ```
 
