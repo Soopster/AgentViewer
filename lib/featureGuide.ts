@@ -31,6 +31,22 @@ export type FeatureGuideEntry = {
 
 export const FEATURE_GUIDE: readonly FeatureGuideEntry[] = [
   {
+    id: 'workspace-overview',
+    added: '2026-12-30',
+    title: 'Every workspace at a glance',
+    area: 'Workspace',
+    command: 'window-switcher',
+    summary: 'The workspace overview shows each workspace as a tile with what is open in it, and is now on the Web too.',
+    tui: [
+      '⌃B p opens it. Each tile draws its windows where they are on the screen, and lists the hidden ones below.',
+      '←→ goes between workspaces, ↑↓ through the windows of one, Enter opens the choice.',
+    ],
+    web: [
+      'Alt+Shift+↑, or the button beside SPACES in the sidebar. Click a tile to go to that workspace, or a session to open it there.',
+      'Type to find a session in any workspace.',
+    ],
+  },
+  {
     id: 'phone-app',
     added: '2026-12-28',
     title: 'Brumby on your phone',

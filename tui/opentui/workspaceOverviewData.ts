@@ -10,10 +10,23 @@ import { spaceLabels } from '../../lib/spaces/labels'
 import { WINDOW_PLACES } from './windowPlaces'
 import type { ShelvedWindow } from './workspaceWindowShelf'
 
-export type OverviewWindow = { key: string; title: string; detail: string; hidden: boolean; badge?: string; tabs?: OverviewWindow[] }
+export type OverviewWindow = {
+  key: string
+  title: string
+  detail: string
+  hidden: boolean
+  badge?: string
+  /** The session it shows: who runs it, and what it was first asked. */
+  session?: Pick<Session, 'provider' | 'providerInstanceId' | 'providerDisplayName' | 'firstPrompt'>
+  tabs?: OverviewWindow[]
+}
 export type OverviewNode = {
   id: string
   title: string
+  /** A workspace's own name, and the mark on it; `title` holds both. A window's mark. */
+  name?: string
+  badge?: string
+  session?: OverviewWindow['session']
   detail: string
   spaceId: string
   workspaceId?: string
@@ -36,6 +49,7 @@ const OVERVIEW_FIELDS = [
   'splitPaneCount',
   'windowSurfaces',
   'windowOrder',
+  'windowSplitTree',
   'windowStacks',
   'floatingWindow',
   'popoverTabs',
@@ -113,6 +127,7 @@ export function workspaceWindowOverview(runtime: WorkspaceRuntime): OverviewWind
     title: title(key),
     hidden,
     badge: badge(key),
+    session: sessionByKey.get(key),
     detail:
       cached.get(key)?.detail.replace(/\s*·\s*hidden\b/g, '') ??
       `${kind}${isSurfaceWindowKey(key) && meta[surfaceIdOfKey(key)]?.cwd ? ` · ${meta[surfaceIdOfKey(key)]!.cwd}` : ''}`,
@@ -143,6 +158,8 @@ export function workspaceOverview(controller: SpacesController): OverviewNode[] 
         title: `${window.badge ? `${window.badge} ` : ''}${window.title}`,
         detail: window.hidden && !window.detail.startsWith('hidden') ? `hidden · ${window.detail}` : window.detail,
         hidden: window.hidden,
+        badge: window.badge,
+        session: window.session,
         spaceId: space.id,
         workspaceId: workspace.id,
         target: window.key,
@@ -171,6 +188,7 @@ export function workspaceOverview(controller: SpacesController): OverviewNode[] 
         id: `workspace:${workspace.id}`,
         current: workspace.id === controller.activeWorkspace()?.id,
         title: `${controller.getAttention(workspace.id) || ''} ${workspace.name}`.trim(),
+        name: workspace.name,
         detail: `${windows.length ? `${windows.length} window${windows.length === 1 ? '' : 's'}` : 'empty'}${shelvedKeys.length ? ` · ${shelvedKeys.length} shelved` : ''}`,
         spaceId: space.id,
         workspaceId: workspace.id,

@@ -5,6 +5,8 @@ import { initialBrumbyNavigation, brumbyNavigationReducer, brumbySessionKey } fr
 import { useSpaces } from '../components/spaces/useSpaces'
 import { useWorkspaceNavigation } from '../components/spaces/useWorkspaceNavigation'
 import { SidebarSpaces, SpacesManager, WorkspaceBar, useSpacesShortcuts, type SpacesManagerRequest } from '../components/spaces/SpacesUi'
+import { WorkspaceOverview } from '../components/spaces/WorkspaceOverview'
+import type { WebWorkspaceTab } from '../lib/spaces/web'
 import { WebViewStudio } from '../components/message-view/WebViewStudio'
 import { useWebViews } from '../components/message-view/useWebViews'
 import { publishWebViewStyle, webViewStyleOf } from '../components/message-view/webViewStyle'
@@ -30,6 +32,10 @@ function Fixture() {
     setScope,
   })
   const [manager, setManager] = useState<SpacesManagerRequest | null>(null)
+  const open = (tab: WebWorkspaceTab, workspaceId: string) => {
+    const show = () => dispatch({ type: 'session', session: tab as Session, target: null })
+    if (!reveal(tab, show, workspaceId)) show()
+  }
   const [studio, setStudio] = useState(false)
   const library = useWebViews()
   useSpacesShortcuts(spaces, setManager)
@@ -74,17 +80,23 @@ function Fixture() {
             Go to {id}
           </button>
         ))}
-        {manager ? (
+        {manager?.overview ? (
+          <WorkspaceOverview
+            spaces={spaces}
+            activeTabs={navigation.tabs}
+            activeKey={navigation.location.kind === 'session' ? navigation.location.key : null}
+            onOpenSession={open}
+            onManage={setManager}
+            onClose={() => setManager(null)}
+          />
+        ) : manager ? (
           <SpacesManager
             spaces={spaces}
             request={manager}
             projectDirs={[]}
             badges={badges}
             activeTabs={navigation.tabs}
-            onOpenSession={(tab, workspaceId) => {
-              const show = () => dispatch({ type: 'session', session: tab as Session, target: null })
-              if (!reveal(tab, show, workspaceId)) show()
-            }}
+            onOpenSession={open}
             onClose={() => setManager(null)}
           />
         ) : null}

@@ -22,3 +22,34 @@ export function cardStep(rows: readonly Row[], columns: number, index: number, d
   if (!line) return index
   return line[Math.min(lines[at]!.indexOf(index), line.length - 1)]!
 }
+
+/** Columns that suit an overview of `count` workspaces, before the room there is cuts them down. */
+export const overviewColumns = (count: number): number => (count <= 3 ? Math.max(1, count) : count === 4 ? 2 : count <= 9 ? 3 : 4)
+
+/**
+ * An arrow key in the overview. Each tile is a workspace and then its windows: `sizes` says how many stops each has.
+ * Up and down go through a workspace's windows and on to the tile above or below; left and right go to its neighbours.
+ */
+export function overviewStep(sizes: readonly number[], columns: number, index: number, direction: CardDirection): number {
+  const starts = sizes.map((_, tile) => sizes.slice(0, tile).reduce((sum, size) => sum + size, 0))
+  const at = Math.max(
+    0,
+    starts.findLastIndex((start) => start <= index),
+  )
+  const last = sizes.length - 1
+  if (last < 0) return 0
+  if (direction === 'left' || direction === 'right') return starts[Math.max(0, Math.min(last, at + (direction === 'left' ? -1 : 1)))]!
+  if (direction === 'up') {
+    if (index > starts[at]!) return index - 1
+    return at >= columns ? starts[at - columns]! + sizes[at - columns]! - 1 : index
+  }
+  if (index < starts[at]! + sizes[at]! - 1) return index + 1
+  // A short last line is reached from any column.
+  return Math.floor(at / columns) < Math.floor(last / columns) ? starts[Math.min(last, at + columns)]! : index
+}
+
+/** The part of `items` that fits `room` lines and holds the one at `at`. */
+export function shownAround<Item>(items: readonly Item[], room: number, at: number): readonly Item[] {
+  const top = Math.max(0, Math.min(at - room + 1, items.length - room))
+  return items.slice(top, top + Math.max(0, room))
+}

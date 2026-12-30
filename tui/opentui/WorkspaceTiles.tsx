@@ -1,0 +1,369 @@
+/** @jsxImportSource @opentui/react */
+import { memo, useEffect, useRef, type ReactNode } from 'react'
+import { TextAttributes, type MouseEvent, type ScrollBoxRenderable } from '@opentui/core'
+import type { TuiThemePalette } from '../theme'
+import { sessionProviderLabel } from './app/pickers'
+import { sidebarQuietColor } from './app/SidebarChrome'
+import { overviewColumns, shownAround } from '../../lib/spaces/cards'
+import { mixHexColor } from './app/transcriptStyle'
+import type { SpacesController } from './spacesStore'
+import { fitText } from './textLayout'
+import { windowPlaces, type WindowPlace } from './windowPlaces'
+import type { OverviewNode, OverviewRow } from './workspaceOverviewData'
+
+const GAP = 2
+const MIN_TILE = 38
+const MAX_TILE = 72
+/** Lines a tile gives to windows that are not on the screen: hidden, too many to fit, or shelved. */
+const LISTED = 4
+/** A tile's own lines: its border and its name. */
+const FRAME = 3
+const SMALLEST_MAP = 5
+const EMPTY = 5
+
+/** One workspace of the overview. `rows` are its windows a search left, the first at `from + 1` of all rows. */
+export type Tile = {
+  id: string
+  node: OverviewNode
+  space: string
+  /** Its space has others, so its own name matters. */
+  named: boolean
+  from: number
+  rows: OverviewRow[]
+  places: WindowPlace[]
+  /** Those of `rows` no window on the map holds. */
+  listed: OverviewRow[]
+}
+
+export const overviewSelectionKey = (node: OverviewNode) => `${node.workspaceId ?? ''}\u0000${node.target ?? ''}`
+/** Who runs a window's session. */
+export const windowAbout = (node: OverviewNode): string => (node.session ? sessionProviderLabel(node.session) : '')
+
+/** What a session was first asked, as one plain paragraph; '' where its title already says so. */
+function asked(node: OverviewNode): string {
+  const text = (node.session?.firstPrompt ?? '')
+    .slice(0, 600)
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/[\p{Cc}\s]+/gu, ' ')
+    .trim()
+  return node.title.replace(/…$/, '').endsWith(text.slice(0, 24)) || (text.startsWith(node.title.replace(/…$/, '')) && text.length < node.title.length + 8)
+    ? ''
+    : text
+}
+
+/** The workspaces `rows` name; `null` is all of them. */
+export function tilesOf(controller: SpacesController, nodes: readonly OverviewNode[], rows: readonly OverviewRow[] | null): Tile[] {
+  const spaces = controller.getSnapshot().spaces
+  return nodes.flatMap((space) =>
+    space.children.flatMap((node) => {
+      const from = rows ? rows.findIndex((row) => row.id === node.id) : 0
+      const workspace = spaces.find((entry) => entry.id === node.spaceId)?.workspaces.find((entry) => entry.id === node.workspaceId)
+      if (from < 0 || !workspace) return []
+      const windows = node.children.filter((child) => child.target)
+      const places = windowPlaces(
+        controller.runtime(workspace),
+        windows.map((window) => ({ key: window.target!, title: window.title, detail: window.detail, hidden: window.hidden ?? false })),
+      )
+      const drawn = new Set(windows.filter((window) => places.some((place) => place.key === window.target)).map((window) => window.id))
+      const own = rows
+        ? rows.filter((row) => row.workspaceId === node.workspaceId && row.id !== node.id)
+        : node.children.flatMap((child) => (child.target ? [child, ...child.children] : child.children)).map((child) => ({ ...child, depth: 0, matched: true }))
+      const held = new Set(windows.filter((window) => drawn.has(window.id)).flatMap((window) => window.children.map((tab) => tab.id)))
+      return [
+        {
+          id: node.workspaceId!,
+          node,
+          space: space.title,
+          named: space.children.length > 1 || !/^\d+$/.test(node.name ?? ''),
+          from,
+          rows: own,
+          places,
+          listed: own.filter((row) => !drawn.has(row.id) && !held.has(row.id)),
+        },
+      ]
+    }),
+  )
+}
+
+export function tileColumns(count: number, room: number): number {
+  return Math.max(1, Math.min(overviewColumns(count), Math.floor((room + GAP) / (MIN_TILE + GAP))))
+}
+/** The width of a tile, and of the grid: no wider than its tiles, and a column for the scroll bar where it scrolls. */
+export function tileWidths(columns: number, room: number, scrolls: boolean): { tile: number; total: number } {
+  const bar = scrolls ? 1 : 0
+  const tile = Math.min(MAX_TILE, Math.floor((room - bar - GAP * (columns - 1)) / columns))
+  return { tile, total: tile * columns + GAP * (columns - 1) + bar }
+}
+const linesOf = (tiles: readonly Tile[], columns: number) =>
+  Array.from({ length: Math.ceil(tiles.length / columns) }, (_, at) => tiles.slice(at * columns, (at + 1) * columns))
+/** A line of workspaces with nothing open needs only their names. */
+const lineHeight = (line: readonly Tile[], tile: number) => (line.some((entry) => entry.node.children.length) ? tile : EMPTY)
+/** Maps keep a screen's proportions, or less where that lets more rows of tiles show at once. */
+export function tileHeights(tiles: readonly Tile[], columns: number, width: number, room: number): { tile: number; total: number; scrolls: boolean } {
+  const lines = linesOf(tiles, columns)
+  const full = Math.max(1, lines.filter((line) => lineHeight(line, 0) === 0).length)
+  const listed = Math.min(LISTED, Math.max(0, ...tiles.map((tile) => tile.listed.length)))
+  const best = FRAME + listed + Math.max(SMALLEST_MAP + 1, Math.min(14, Math.round(width * 0.24)))
+  const share = Math.floor((room - (lines.length - full) * EMPTY) / full)
+  const tile = Math.max(FRAME + listed + SMALLEST_MAP, Math.min(best, share))
+  const total = lines.reduce((sum, line) => sum + lineHeight(line, tile), 0)
+  return { tile, total, scrolls: total > room }
+}
+
+type Press = (row: OverviewNode, event: MouseEvent) => void
+const markColor = (mark: string, theme: TuiThemePalette) => (mark === '!' ? theme.red : mark === '?' ? theme.amber : theme.green)
+
+function Line({
+  id,
+  theme,
+  width,
+  on,
+  marked,
+  mark,
+  title,
+  about = '',
+  color,
+  background,
+  onMouseDown,
+}: {
+  id?: string
+  theme: TuiThemePalette
+  width: number
+  on: boolean
+  marked: boolean
+  mark?: string
+  title: string
+  about?: string
+  color: string
+  background?: string
+  onMouseDown?: (event: MouseEvent) => void
+}) {
+  const sign = marked ? '✓ ' : mark ? `${mark} ` : ''
+  // What it is goes at the end of the line, where the title leaves room.
+  const note = about && title.length + sign.length + about.length + 4 <= width ? about : ''
+  return (
+    <box
+      id={id}
+      height={1}
+      width={width}
+      flexShrink={0}
+      flexDirection="row"
+      paddingX={1}
+      backgroundColor={on ? theme.cyan : background}
+      onMouseDown={onMouseDown}
+    >
+      {sign ? (
+        <text fg={on ? theme.bg : marked ? theme.amber : markColor(mark!, theme)} wrapMode="none" selectable={false}>
+          {sign}
+        </text>
+      ) : null}
+      <text fg={on ? theme.bg : color} attributes={on ? TextAttributes.BOLD : TextAttributes.NONE} wrapMode="none" selectable={false}>
+        {fitText(title, width - 2 - sign.length - note.length)}
+      </text>
+      {note ? (
+        <text fg={on ? theme.bg : sidebarQuietColor(theme)} wrapMode="none" selectable={false}>
+          {note}
+        </text>
+      ) : null}
+    </box>
+  )
+}
+/** The mark has a place of its own on a line, so it is taken off the title. */
+const plainTitle = (node: OverviewNode) => (node.badge && node.title.startsWith(`${node.badge} `) ? node.title.slice(node.badge.length + 1) : node.title)
+
+const WorkspaceTile = memo(function WorkspaceTile({
+  theme,
+  tile,
+  width,
+  height,
+  chosen,
+  marked,
+  onPress,
+}: {
+  theme: TuiThemePalette
+  tile: Tile
+  width: number
+  height: number
+  /** The row chosen, when it is in this workspace. */
+  chosen?: OverviewNode
+  marked: ReadonlySet<string>
+  onPress: Press
+}) {
+  const { node, places, listed } = tile
+  const quiet = sidebarQuietColor(theme)
+  const inner = width - 4
+  const listLines = Math.min(LISTED, listed.length)
+  const mapHeight = height - FRAME - listLines
+  const matched = new Set(tile.rows.map((row) => row.id))
+  const line = (row: OverviewNode, lineWidth: number, extra: Partial<Parameters<typeof Line>[0]> = {}): ReactNode => (
+    <Line
+      key={row.id}
+      id={`overview-node:${row.id}`}
+      theme={theme}
+      width={lineWidth}
+      on={row.id === chosen?.id}
+      marked={marked.has(overviewSelectionKey(row))}
+      mark={row.badge}
+      title={plainTitle(row)}
+      color={row.hidden || row.shelved || !matched.has(row.id) ? quiet : theme.text}
+      onMouseDown={(event) => onPress(row, event)}
+      {...extra}
+    />
+  )
+  const chosenListed = listed.findIndex((row) => row.id === chosen?.id)
+  const over = listed.length > LISTED
+  const mark = node.title.slice(0, Math.max(0, node.title.length - (node.name?.length ?? 0))).trim()
+  const state = node.current ? 'here' : mark === '?' ? 'needs you' : mark === '●' ? 'new reply' : ''
+  const space = fitText(tile.space, Math.max(4, Math.floor((inner - state.length - 2) * (tile.named ? 0.6 : 1)))).trimEnd()
+  const name = tile.named ? fitText(node.name ?? '', Math.max(3, inner - space.length - state.length - 5)).trimEnd() : ''
+  return (
+    <box
+      id={`overview-node:${node.id}`}
+      width={width}
+      height={height}
+      flexShrink={0}
+      flexDirection="column"
+      overflow="hidden"
+      paddingX={1}
+      border
+      borderStyle={chosen ? 'heavy' : 'rounded'}
+      borderColor={chosen ? theme.cyan : (mixHexColor(theme.text, theme.surface, 0.25) ?? theme.border)}
+      onMouseDown={(event) => onPress(node, event)}
+    >
+      <box height={1} flexShrink={0} flexDirection="row">
+        <text fg={tile.named ? theme.muted : theme.text} attributes={tile.named ? TextAttributes.NONE : TextAttributes.BOLD} wrapMode="none" selectable={false}>
+          {space}
+        </text>
+        {name ? (
+          <>
+            <text fg={quiet} wrapMode="none" selectable={false}>
+              {' / '}
+            </text>
+            <text fg={theme.text} attributes={TextAttributes.BOLD} wrapMode="none" selectable={false}>
+              {name}
+            </text>
+          </>
+        ) : null}
+        <box flexGrow={1} />
+        <text fg={node.current ? theme.cyan : markColor(mark, theme)} wrapMode="none" selectable={false}>
+          {state}
+        </text>
+      </box>
+      <box id={`overview-map:${tile.id}`} width={inner} height={mapHeight} flexShrink={0}>
+        {places.length === 0 ? (
+          <box width={inner} height={mapHeight} alignItems="center" justifyContent="center">
+            <text fg={quiet} wrapMode="none" selectable={false}>
+              {listed.length ? 'No window on the screen' : 'Nothing open'}
+            </text>
+          </box>
+        ) : null}
+        {places.map((place) => {
+          const window = node.children.find((child) => child.target === place.key)
+          if (!window) return null
+          // Both edges are rounded, so neighbours meet; a column and a line are left between them.
+          const left = Math.round(place.left * inner)
+          const top = Math.round(place.top * mapHeight)
+          const wide = Math.max(6, Math.round(place.right * inner) - left - (place.right < 0.99 ? 1 : 0))
+          const tall = Math.max(1, Math.round(place.bottom * mapHeight) - top - (place.bottom < 0.99 ? 1 : 0))
+          const inside = chosen?.id === window.id || window.children.some((tab) => tab.id === chosen?.id)
+          const tabs = window.children
+          const about = [windowAbout(window), tabs.length ? `${tabs.length} tabs` : ''].filter(Boolean).join(' · ')
+          const room = tall - 1 - (about && tall > 1 + tabs.length ? 1 : 0)
+          const spare = room - tabs.length
+          const question = asked(window)
+          return (
+            <box
+              key={place.key}
+              position="absolute"
+              left={left}
+              top={top}
+              width={wide}
+              height={tall}
+              flexDirection="column"
+              overflow="hidden"
+              backgroundColor={inside ? theme.surface3 : theme.surface2}
+              onMouseDown={(event) => onPress(window, event)}
+            >
+              {line(window, wide, { background: inside ? theme.border : theme.surface3 })}
+              {about && tall > 1 + tabs.length ? (
+                <text fg={quiet} height={1} flexShrink={0} wrapMode="none" selectable={false}>
+                  {` ${fitText(about, wide - 1)}`}
+                </text>
+              ) : null}
+              {question && spare > 1 ? (
+                <box height={spare - 1} flexShrink={0} marginTop={1} paddingX={1} overflow="hidden">
+                  <text fg={theme.muted} wrapMode="word" selectable={false}>
+                    {question}
+                  </text>
+                </box>
+              ) : null}
+              {shownAround(
+                tabs,
+                room,
+                tabs.findIndex((tab) => tab.id === chosen?.id),
+              ).map((tab) => line(tab, wide, { about: 'tab' }))}
+            </box>
+          )
+        })}
+      </box>
+      {shownAround(listed, over ? LISTED - 1 : LISTED, chosenListed).map((row) =>
+        line(row, inner, { about: row.shelved ? 'shelved' : [windowAbout(row), row.hidden ? 'hidden' : ''].filter(Boolean).join(' · ') }),
+      )}
+      {over ? (
+        <text fg={quiet} height={1} flexShrink={0} wrapMode="none" selectable={false}>
+          {` +${listed.length - LISTED + 1} more`}
+        </text>
+      ) : null}
+    </box>
+  )
+})
+
+/** Every workspace drawn small: its windows where they are, and those not on the screen in a list below. */
+export function WorkspaceTiles({
+  theme,
+  tiles,
+  columns,
+  width,
+  height,
+  chosen,
+  marked,
+  onPress,
+}: {
+  theme: TuiThemePalette
+  tiles: readonly Tile[]
+  columns: number
+  /** Of one tile, as is `height`. */
+  width: number
+  height: number
+  chosen?: OverviewNode
+  marked: ReadonlySet<string>
+  onPress: Press
+}) {
+  const scroll = useRef<ScrollBoxRenderable | null>(null)
+  useEffect(() => {
+    if (!chosen) return
+    // Its size is known once this has been laid out.
+    const timer = setTimeout(() => scroll.current?.scrollChildIntoView(`overview-node:workspace:${chosen.workspaceId}`), 0)
+    return () => clearTimeout(timer)
+  }, [chosen?.workspaceId, tiles, columns, height])
+  return (
+    <scrollbox id="overview-list" ref={scroll} flexGrow={1} flexShrink={1} flexBasis={0} scrollY>
+      {linesOf(tiles, columns).map((line) => (
+        <box key={line[0]!.id} height={lineHeight(line, height)} flexShrink={0} flexDirection="row" gap={GAP}>
+          {line.map((tile) => (
+            <WorkspaceTile
+              key={tile.id}
+              theme={theme}
+              tile={tile}
+              width={width}
+              height={lineHeight(line, height)}
+              chosen={tile.id === chosen?.workspaceId ? chosen : undefined}
+              marked={marked}
+              onPress={onPress}
+            />
+          ))}
+        </box>
+      ))}
+    </scrollbox>
+  )
+}

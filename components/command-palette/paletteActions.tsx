@@ -256,6 +256,14 @@ export function usePaletteActions(input: PaletteActionsInput, index: PaletteInde
       ...(spacesCommands
         ? [
             {
+              id: 'workspace-overview',
+              label: 'Workspace overview',
+              description: 'See every workspace at once and what is open in each',
+              shortcut: 'Alt+Shift+↑',
+              keywords: ['overview', 'workspaces', 'spaces', 'sessions', 'windows', 'all', 'map'],
+              run: spacesCommands.openOverview,
+            },
+            {
               id: 'spaces-switcher',
               label: 'Spaces and workspaces',
               description: 'Switch, add, rename, reorder or close spaces and workspaces',

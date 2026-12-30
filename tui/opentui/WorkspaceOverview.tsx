@@ -4,75 +4,18 @@ import type { TuiThemePalette } from '../theme'
 import { useAppState } from './workspaceContext'
 import type { SpacesController } from './spacesStore'
 import { overviewRows, workspaceOverview, subscribeWorkspaceOverview, type OverviewNode } from './workspaceOverviewData'
+import { overviewStep } from '../../lib/spaces/cards'
 import { ScrollRows } from './ScrollRows'
-import { fitPath, spacesCount } from '../../lib/spaces/list'
-import { WorkspaceMap } from './WorkspaceMap'
-import { WINDOW_PLACES, type WindowPlace } from './windowPlaces'
+import { shortPath, spacesCount } from '../../lib/spaces/list'
+import { WorkspaceTiles, overviewSelectionKey, tileColumns, tileHeights, tilesOf, tileWidths, windowAbout } from './WorkspaceTiles'
 import { sidebarQuietColor } from './app/SidebarChrome'
-import { TextAttributes } from '@opentui/core'
+import { TextAttributes, type MouseEvent } from '@opentui/core'
+import { useStableEvent } from './useStableEvent'
 import { MODAL_CONTENT_Z_INDEX } from './layers'
 import { fitText } from './textLayout'
 import { KeyHints } from './mouseKeys'
 
 type Key = { name: string; sequence: string; ctrl: boolean; shift: boolean }
-/** The workspace the choice is in: its name, where its windows are, and what is said about the one chosen. */
-function OverviewPreview({
-  controller,
-  theme,
-  nodes,
-  row,
-  width,
-  height,
-}: {
-  controller: SpacesController
-  theme: TuiThemePalette
-  nodes: OverviewNode[]
-  row?: OverviewNode
-  width: number
-  height: number
-}) {
-  const space = nodes.find((node) => node.spaceId === row?.spaceId)
-  const workspaceNode =
-    space?.children.find((node) => node.workspaceId === row?.workspaceId) ?? space?.children.find((node) => node.current) ?? space?.children[0]
-  const workspace = controller
-    .getSnapshot()
-    .spaces.find((entry) => entry.id === space?.spaceId)
-    ?.workspaces.find((entry) => entry.id === workspaceNode?.workspaceId)
-  if (!space || !workspaceNode || !workspace) return null
-  const windows = workspaceNode.children.filter((node) => node.target)
-  const titles = new Map(windows.map((node) => [node.target!, node.title]))
-  const places = ((controller.runtime(workspace).values.get(WINDOW_PLACES) ?? []) as WindowPlace[]).filter((place) => titles.has(place.key))
-  // A tab is drawn as the window that holds it.
-  const holder = windows.find((node) => node.target === row?.target || node.children.some((tab) => tab.target === row?.target))
-  const mapHeight = Math.max(6, Math.min(height - 4, Math.round(width * 0.36)))
-  const quiet = sidebarQuietColor(theme)
-  return (
-    <box id="overview-preview" width={width} flexShrink={0} flexDirection="column" overflow="hidden">
-      <text fg={theme.cyan} attributes={TextAttributes.BOLD} height={1} wrapMode="none" selectable={false}>
-        {fitText(`${space.title} / ${workspaceNode.title}`, width)}
-      </text>
-      <text fg={quiet} height={1} wrapMode="none" selectable={false}>
-        {fitText(`${workspaceNode.current ? 'You are here · ' : ''}${workspaceNode.detail}`, width)}
-      </text>
-      {places.length ? (
-        <WorkspaceMap theme={theme} places={places} titles={titles} selected={holder?.target} width={width} height={mapHeight} />
-      ) : (
-        <box height={mapHeight} flexShrink={0} border borderStyle="rounded" borderColor={theme.border} alignItems="center" justifyContent="center">
-          <text fg={quiet} wrapMode="none" selectable={false}>
-            {windows.length ? 'Its layout is shown once you have been there' : 'Nothing open here yet'}
-          </text>
-        </box>
-      )}
-      {row?.target ? (
-        <text fg={theme.muted} wrapMode="word" selectable={false}>
-          {`${row.title} · ${row.detail}`}
-        </text>
-      ) : null}
-    </box>
-  )
-}
-
-const overviewSelectionKey = (node: OverviewNode) => `${node.workspaceId ?? ''}\u0000${node.target ?? ''}`
 export function WorkspaceOverview({
   controller,
   theme,
@@ -113,7 +56,6 @@ export function WorkspaceOverview({
   useEffect(() => subscribeWorkspaceOverview(controller, () => setRevision((value) => value + 1)), [controller, state])
   const [query, setQuery] = useState('')
   const [searchFocused, setSearchFocused] = useState(false)
-  const [collapsed, setCollapsed] = useState<Set<string>>(new Set())
   // Unmoved, it is on the workspace you are in, however far down the list that is.
   const [cursor, setCursor] = useState<number | null>(null)
   const [selectedTargets, setSelectedTargets] = useState<Set<string>>(new Set())
@@ -124,7 +66,8 @@ export function WorkspaceOverview({
   const [destinationWorkspaceId, setDestinationWorkspaceId] = useState<string | undefined>()
   const nodes = useMemo(() => workspaceOverview(controller), [controller, state, revision, attention])
   const rows = useMemo(() => {
-    if (!recent) return overviewRows(nodes, collapsed, query)
+    // A space names its workspaces' tiles, and the shelf is part of its workspace: neither is a place to stop.
+    if (!recent) return overviewRows(nodes, new Set(), query).filter((row) => row.workspaceId && !row.id.startsWith('shelf:'))
     const all = overviewRows(nodes, new Set(), '')
     const visits = recent.flatMap((visit) => {
       const node = all.find((row) => row.workspaceId === visit.workspaceId && row.target === visit.target)
@@ -133,7 +76,7 @@ export function WorkspaceOverview({
     })
     const terms = query.toLowerCase().trim().split(/\s+/)
     return visits.filter((row) => terms.every((term) => `${row.title} ${row.detail}`.toLowerCase().includes(term)))
-  }, [nodes, collapsed, query, recent])
+  }, [nodes, query, recent])
   const allTargets = useMemo(() => {
     const found = new Map<string, OverviewNode>()
     const visit = (items: OverviewNode[]) =>
@@ -149,28 +92,29 @@ export function WorkspaceOverview({
   const actions = ['tab', 'float', 'close', 'move'] as const
   const workspaces = nodes.flatMap((space) => space.children)
   const destinations = workspaces.filter((workspace) => workspace.id !== `workspace:${selectedNodes[0]?.workspaceId}`)
-  const index = Math.min(cursor ?? Math.max(0, recent || query ? 0 : rows.findIndex((row) => row.current)), Math.max(0, rows.length - 1))
+  // Unmoved, a search is on the first window it found, and otherwise the choice is where you are.
+  const found = query && !recent ? rows.findIndex((row) => row.target && row.matched) : recent ? 0 : rows.findIndex((row) => row.current)
+  const index = Math.min(cursor ?? Math.max(0, found), Math.max(0, rows.length - 1))
   const live = useRef({ rows, index })
   useLayoutEffect(() => {
     live.current = { rows, index }
   }, [rows, index])
-  const popWidth = Math.max(16, Math.min(width - 2, 120))
-  const popHeight = Math.max(6, Math.min(height - 2, 38, Math.max(rows.length + 6, popWidth >= 96 ? 26 : 14)))
-  const capacity = Math.max(1, popHeight - 5)
+  const tiles = useMemo(() => tilesOf(controller, nodes, rows), [controller, nodes, rows])
+  // Every workspace as a tile where there is room for one, else a list.
+  const tiled = !recent && menuStep === 'closed' && width >= 46 && height >= 18
+  const columns = tileColumns(workspaces.length, width - 6)
+  const chrome = 7
+  const heights = tileHeights(tilesOf(controller, nodes, null), columns, tileWidths(columns, width - 6, false).tile, height - 2 - chrome)
+  const widths = tileWidths(columns, width - 6, heights.scrolls)
+  const popWidth = Math.max(16, tiled ? widths.total + 4 : Math.min(width - 2, 110))
   const inner = popWidth - 4
-  // With room for it, a map of the workspace the choice is in stands beside the list.
-  const mapped = inner >= 92 && menuStep === 'closed'
-  const listWidth = mapped ? Math.floor(inner * 0.5) : inner
-  // Names in one column and what they are in another, so either can be read down the list.
-  const titleWidth = Math.floor(listWidth * (listWidth < 70 ? 0.62 : 0.45))
+  // Sized for every workspace, so it stays where it is while a search narrows them.
+  const popHeight = Math.max(6, tiled ? Math.min(height - 2, heights.total + chrome) : Math.min(height - 2, 38, Math.max(rows.length + 6, 14)))
+  const capacity = Math.max(1, popHeight - 5)
+  const titleWidth = Math.floor(inner * 0.6)
   const quiet = sidebarQuietColor(theme)
-  const toggle = (id: string, close: boolean) =>
-    setCollapsed((previous) => {
-      const next = new Set(previous)
-      if (close) next.add(id)
-      else next.delete(id)
-      return next
-    })
+  const chosen = rows[index]
+  const chosenSpace = state.spaces.find((space) => space.id === chosen?.spaceId)
   const handleKey = useCallback(
     (key: Key) => {
       const { rows, index } = live.current
@@ -202,12 +146,12 @@ export function WorkspaceOverview({
         }
         if (key.name === 'backspace' || key.name === 'delete') {
           setQuery((value) => value.slice(0, -1))
-          setCursor(0)
+          setCursor(null)
           return true
         }
         if (!key.ctrl && key.sequence.length === 1 && key.sequence >= ' ') {
           setQuery((value) => value + key.sequence)
-          setCursor(0)
+          setCursor(null)
           return true
         }
         return true
@@ -313,12 +257,26 @@ export function WorkspaceOverview({
           return true
         }
       }
-      if (key.name === 'up' || key.name === 'down' || key.name === 'tab') {
+      if (key.name === 'tab' || (!tiled && (key.name === 'up' || key.name === 'down'))) {
         setCursor(Math.max(0, Math.min(rows.length - 1, index + (key.name === 'up' || key.shift ? -1 : 1))))
         return true
       }
+      if ((key.name === 'up' || key.name === 'down' || key.name === 'left' || key.name === 'right') && !recent) {
+        setCursor(
+          overviewStep(
+            tiles.map((tile) => tile.rows.length + 1),
+            tiled ? columns : 1,
+            index,
+            key.name,
+          ),
+        )
+        return true
+      }
       if (key.name === 'pageup' || key.name === 'pagedown') {
-        setCursor(Math.max(0, Math.min(rows.length - 1, index + (key.name === 'pageup' ? -10 : 10))))
+        const step = key.name === 'pageup' ? -1 : 1
+        const at = tiles.findIndex((tile) => tile.id === row?.workspaceId)
+        const next = tiled ? tiles[Math.max(0, Math.min(tiles.length - 1, at + step * columns))]!.from : index + step * 10
+        setCursor(Math.max(0, Math.min(rows.length - 1, next)))
         return true
       }
       if (key.name === 'home' || key.name === 'end') {
@@ -327,24 +285,6 @@ export function WorkspaceOverview({
       }
       if (sequence === 'n' && !key.ctrl && onCreate) {
         onCreate(key.shift || key.sequence === 'N' ? null : (row?.spaceId ?? null))
-        return true
-      }
-      if (key.name === 'right') {
-        if (row?.children.length) {
-          if (!query && collapsed.has(row.id)) toggle(row.id, false)
-          else if (rows[index + 1]?.parent === row.id) setCursor(index + 1)
-        }
-        return true
-      }
-      if (key.name === 'left') {
-        if (!query && row?.children.length && !collapsed.has(row.id)) toggle(row.id, true)
-        else if (row?.parent)
-          setCursor(
-            Math.max(
-              0,
-              rows.findIndex((node) => node.id === row.parent),
-            ),
-          )
         return true
       }
       if (key.name === 'return') {
@@ -358,7 +298,10 @@ export function WorkspaceOverview({
       return false
     },
     [
-      collapsed,
+      tiles,
+      tiled,
+      columns,
+      recent,
       onCreate,
       onClose,
       onPick,
@@ -381,6 +324,12 @@ export function WorkspaceOverview({
       onBatchAction,
     ],
   )
+  const press = useStableEvent((row: OverviewNode, event: MouseEvent) => {
+    if (event.button === 2 && row.target && !row.shelved) onMove?.(row)
+    else if (event.button === 0 || row.shelved) onPick(row)
+    else return
+    event.stopPropagation()
+  })
   useEffect(() => {
     onKeyHandlerReady(handleKey)
   }, [handleKey, onKeyHandlerReady])
@@ -410,83 +359,92 @@ export function WorkspaceOverview({
             {selectedTargets.size ? `${selectedTargets.size} marked` : spacesCount(state.spaces)}
           </text>
         ) : null}
+        {tiled && onCreate ? (
+          <box
+            id="overview-new"
+            marginLeft={3}
+            onMouseDown={(event) => {
+              if (event.button !== 0) return
+              event.stopPropagation()
+              onCreate(chosen?.spaceId ?? null)
+            }}
+          >
+            <text fg={theme.cyan} wrapMode="none" selectable={false}>
+              {'+ New'}
+            </text>
+          </box>
+        ) : null}
       </box>
-      <text id="window-switcher:query" fg={searchFocused ? theme.cyan : theme.dim} wrapMode="none">
+      <text id="window-switcher:query" fg={searchFocused ? theme.cyan : quiet} wrapMode="none">
         {fitText(
-          searchFocused
-            ? `Search: ${query}▏`
-            : query
-              ? `Search: ${query} · press / to edit`
-              : 'Press / to search workspaces, windows, tabs, providers, or projects',
+          searchFocused ? `Search: ${query}▏` : query ? `Search: ${query} · press / to edit` : 'Press / to search workspaces, windows and projects',
           inner,
         )}
       </text>
       {menuStep === 'closed' ? (
         rows.length === 0 ? (
-          <text flexGrow={1} fg={theme.dim}>
+          <text flexGrow={1} fg={quiet}>
             No matching windows
           </text>
-        ) : (
-          <box flexGrow={1} flexShrink={1} flexBasis={0} flexDirection="row" gap={2} overflow="hidden">
-            <ScrollRows
-              id="overview-list"
+        ) : tiled ? (
+          <>
+            <WorkspaceTiles
               theme={theme}
-              count={rows.length}
-              index={index}
-              room={capacity}
-              follow={query}
-              renderRow={(position, taken) => {
-                const row = rows[position]!
-                const marked = selectedTargets.has(overviewSelectionKey(row)),
-                  on = position === index
-                const isSpace = !row.workspaceId,
-                  isWorkspace = Boolean(row.workspaceId) && row.id === `workspace:${row.workspaceId}`
-                const chevron = row.children.length ? (!query && collapsed.has(row.id) ? '▸' : '▾') : isWorkspace || isSpace ? ' ' : '·'
-                return (
-                  <box
-                    key={row.id}
-                    id={`overview-node:${row.id}`}
-                    height={1}
-                    flexShrink={0}
-                    flexDirection="row"
-                    backgroundColor={on ? theme.surface3 : undefined}
-                    onMouseDown={(event) => {
-                      if (event.button === 2 && row.target) {
-                        event.stopPropagation()
-                        if (row.shelved) onPick(row)
-                        else onMove?.(row)
-                        return
-                      }
-                      if (event.button !== 0) return
-                      event.stopPropagation()
-                      if (row.children.length && event.x < Math.floor((width - popWidth) / 2) + 7 + row.depth * 2) toggle(row.id, !collapsed.has(row.id))
-                      else onPick(row)
-                    }}
-                  >
-                    <text
-                      fg={marked ? theme.amber : on || isSpace || row.current ? theme.cyan : row.hidden ? quiet : theme.text}
-                      attributes={isSpace || row.current ? TextAttributes.BOLD : TextAttributes.NONE}
-                      wrapMode="none"
-                      selectable={false}
-                    >
-                      {fitText(`${marked ? '[x]' : '   '}${'  '.repeat(row.depth)}${chevron} ${row.title}`, titleWidth)}
-                    </text>
-                    <text fg={on ? theme.muted : quiet} wrapMode="none" selectable={false}>
-                      {fitText(
-                        mapped && row.detail === 'window'
-                          ? ''
-                          : ` ${row.current ? (mapped ? 'here · ' : 'you are here · ') : ''}${isSpace ? fitPath(row.detail, listWidth - titleWidth - taken - 1) : row.detail}`,
-                        listWidth - titleWidth - taken,
-                      )}
-                    </text>
-                  </box>
-                )
-              }}
+              tiles={tiles}
+              columns={columns}
+              width={widths.tile}
+              height={heights.tile}
+              chosen={chosen}
+              marked={selectedTargets}
+              onPress={press}
             />
-            {mapped ? (
-              <OverviewPreview controller={controller} theme={theme} nodes={nodes} row={rows[index]} width={inner - listWidth - 2} height={popHeight - 6} />
-            ) : null}
-          </box>
+            <text id="overview-chosen" height={1} flexShrink={0} fg={theme.muted} wrapMode="none" selectable={false}>
+              {fitText(
+                chosen?.target
+                  ? `${chosen.title} · ${[windowAbout(chosen), chosen.detail === 'window' ? '' : chosen.detail].filter(Boolean).join(' · ')}`
+                  : `${shortPath(chosenSpace?.cwd ?? '')} · ${chosen?.detail ?? ''}`,
+                inner,
+              )}
+            </text>
+          </>
+        ) : (
+          <ScrollRows
+            id="overview-list"
+            theme={theme}
+            count={rows.length}
+            index={index}
+            room={capacity}
+            follow={query}
+            renderRow={(position, taken) => {
+              const row = rows[position]!
+              const marked = selectedTargets.has(overviewSelectionKey(row)),
+                on = position === index
+              const space = row.target ? '' : `${nodes.find((node) => node.spaceId === row.spaceId)?.title ?? ''} / `
+              return (
+                <box
+                  key={row.id}
+                  id={`overview-node:${row.id}`}
+                  height={1}
+                  flexShrink={0}
+                  flexDirection="row"
+                  backgroundColor={on ? theme.surface3 : undefined}
+                  onMouseDown={(event) => press(row, event)}
+                >
+                  <text
+                    fg={marked ? theme.amber : on || row.current ? theme.cyan : row.hidden ? quiet : theme.text}
+                    attributes={row.target ? TextAttributes.NONE : TextAttributes.BOLD}
+                    wrapMode="none"
+                    selectable={false}
+                  >
+                    {fitText(`${marked ? '✓ ' : ''}${'  '.repeat(recent ? 0 : row.depth - 1)}${space}${row.title}`, titleWidth)}
+                  </text>
+                  <text fg={on ? theme.muted : quiet} wrapMode="none" selectable={false}>
+                    {fitText(` ${row.current ? 'here · ' : ''}${windowAbout(row) || row.detail}`, inner - titleWidth - taken)}
+                  </text>
+                </box>
+              )
+            }}
+          />
         )
       ) : (
         <box flexGrow={1} flexDirection="column" paddingY={1}>
@@ -538,7 +496,11 @@ export function WorkspaceOverview({
       <KeyHints
         hint={
           menuStep === 'closed'
-            ? `↑↓ select · ${onCreate && !recent ? 'N new workspace · Shift+N new space · ' : ''}Space mark · A actions · S shelf · U restore · / search · Enter open · Ctrl+W move · Esc close`
+            ? chosen?.shelved
+              ? 'Enter restore · ←→ workspace · ↑↓ window · / search · Esc close'
+              : chosen?.target
+                ? 'Enter open · Space mark · A actions · S shelf · Ctrl+W move · ←→ workspace · ↑↓ window · / search · Esc close'
+                : `Enter open · ←→ workspace · ↑↓ window · ${onCreate ? 'N new workspace · Shift+N new space · ' : ''}A actions · S shelf · U restore · / search · Esc close`
             : '↑↓ choose · Enter preview/apply · Esc back'
         }
         theme={theme}

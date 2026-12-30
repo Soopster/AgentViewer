@@ -18,7 +18,7 @@ import {
   type MouseEvent as ReactMouseEvent,
   type RefObject,
 } from 'react'
-import { LayoutGrid, MoreHorizontal, Pencil, Plus, X } from 'lucide-react'
+import { LayoutGrid, MoreHorizontal, PanelsTopLeft, Pencil, Plus, X } from 'lucide-react'
 import type { Session } from '@/lib/types'
 import { liveStateKey, liveStatesFromRegistry, type SidebarLiveState } from '@/lib/sessionSidebarModel'
 import { SPACES_MANAGER_HINT, spaceLabels } from '@/lib/spaces/labels'
@@ -47,7 +47,14 @@ import type { SpacesModel } from './useSpaces'
 import { useWebViewStyle } from '../message-view/webViewStyle'
 
 export { NEW_SPACE_ID }
-export type SpacesManagerRequest = { initialId?: string; rename?: boolean; closeId?: string; quickSwitch?: boolean }
+export type SpacesManagerRequest = {
+  /** The overview of every workspace instead of the manager. */
+  overview?: boolean
+  initialId?: string
+  rename?: boolean
+  closeId?: string
+  quickSwitch?: boolean
+}
 
 const MONO = "'IBM Plex Mono', ui-monospace, monospace"
 
@@ -84,7 +91,7 @@ const spaceBadge = (space: WebSpace, badges: Map<string, string>) => {
   const marks = space.workspaces.map((workspace) => badges.get(workspace.id) ?? '')
   return marks.includes('?') ? '?' : marks.includes('●') ? '●' : ''
 }
-const badgeColor = (badge: string) => (badge === '?' ? 'var(--amber)' : badge === '!' ? 'var(--red)' : 'var(--green)')
+export const badgeColor = (badge: string) => (badge === '?' ? 'var(--amber)' : badge === '!' ? 'var(--red)' : 'var(--green)')
 
 const iconButton: CSSProperties = {
   display: 'inline-flex',
@@ -121,6 +128,16 @@ export function SidebarSpaces({
         SPACES{spaces.spaces.length > 6 ? ` ${spaces.spaces.length}` : ''}
       </span>
       <span style={{ flex: 1, height: 1, background: 'var(--border)' }} />
+      <button
+        type="button"
+        aria-label="Workspace overview"
+        title="Workspace overview (Alt+Shift+↑)"
+        data-testid="spaces-overview"
+        style={iconButton}
+        onClick={() => onManage({ overview: true })}
+      >
+        <PanelsTopLeft size={12} />
+      </button>
       <button
         type="button"
         aria-label="New space"
@@ -313,6 +330,16 @@ export function WorkspaceBar({
       </button>
       <button
         type="button"
+        data-testid="workspace-overview"
+        className="brumby-hover-control"
+        title="Workspace overview (Alt+Shift+↑)"
+        onClick={() => onManage({ overview: true })}
+        style={{ ...iconButton, width: 'auto', height: 'auto', marginLeft: 'auto', padding: '0 10px', gap: 4, fontFamily: MONO, fontSize: 12 }}
+      >
+        <PanelsTopLeft size={12} /> overview
+      </button>
+      <button
+        type="button"
         data-testid="workspace-menu"
         className="brumby-hover-control"
         onClick={() => onManage({})}
@@ -326,7 +353,7 @@ export function WorkspaceBar({
 
 type Row = SpacesRow<WebSpace>
 type Edit = { kind: 'space' | 'workspace' | 'rename'; id?: string; text: string; name?: string }
-const titleOf = (tab: WebWorkspaceTab) => tab.customTitle || tab.summary || tab.firstPrompt || 'Untitled session'
+export const titleOf = (tab: WebWorkspaceTab) => tab.customTitle || tab.summary || tab.firstPrompt || 'Untitled session'
 /** Sessions a row names before it says how many more there are. */
 const SHOWN_SESSIONS = 4
 
@@ -797,11 +824,18 @@ function RowActions({ name, kind, onRename, onClose }: { name: string; kind: 'sp
   )
 }
 
-function SessionLine({ tab, state, onOpen }: { tab: WebWorkspaceTab; state?: SidebarLiveState; onOpen?: () => void }) {
+export function SessionLine({ tab, state, onOpen, chosen }: { tab: WebWorkspaceTab; state?: SidebarLiveState; onOpen?: () => void; chosen?: boolean }) {
   const provider = tab.provider ?? LEGACY_SESSION_PROVIDER
   const said = state === 'needs-input' ? 'Needs you' : state === 'running' ? 'Running' : ''
   return (
-    <button type="button" className="spaces-session" title={said ? `${titleOf(tab)} · ${said}` : titleOf(tab)} disabled={!onOpen} onClick={onOpen}>
+    <button
+      type="button"
+      className="spaces-session"
+      data-chosen={chosen || undefined}
+      title={said ? `${titleOf(tab)} · ${said}` : titleOf(tab)}
+      disabled={!onOpen}
+      onClick={onOpen}
+    >
       <span aria-hidden className="spaces-provider" style={{ color: providerChipStyle(provider).color }}>
         {providerBadge(provider)}
       </span>
@@ -961,6 +995,11 @@ export function useSpacesShortcuts(spaces: SpacesModel, openManager: (request: S
       if (event.ctrlKey && event.shiftKey && !event.altKey && event.key.toLowerCase() === 's') {
         event.preventDefault()
         openManager({})
+        return
+      }
+      if (event.altKey && event.shiftKey && event.key === 'ArrowUp') {
+        event.preventDefault()
+        openManager({ overview: true })
         return
       }
       if (event.altKey && event.shiftKey && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {

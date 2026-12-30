@@ -40,6 +40,7 @@ export type CommandPaletteProps = {
   onOpenPlugins: () => void
   /** Spaces and workspaces, shared with the terminal app. */
   spacesCommands?: {
+    openOverview: () => void
     openManager: () => void
     newWorkspace: () => void
     newSpace: () => void

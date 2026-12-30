@@ -409,11 +409,9 @@ await act(async () => {
 })
 await settle(80)
 // Search includes its ancestors; navigate to the matching tab row explicitly.
-const nodes = (await import('./workspaceOverviewData')).overviewRows(
-  (await import('./workspaceOverviewData')).workspaceOverview(controller!),
-  new Set(),
-  `Win ${movingName}`,
-)
+const nodes = (await import('./workspaceOverviewData'))
+  .overviewRows((await import('./workspaceOverviewData')).workspaceOverview(controller!), new Set(), `Win ${movingName}`)
+  .filter((node) => node.workspaceId)
 const tabIndex = nodes.findIndex((node) => (node.id.includes(':tab:') || node.id.includes(':window:')) && node.title.includes(movingName))
 check(tabIndex >= 0, 'moved tab missing from overview')
 for (let i = 0; i < nodes.length + 1; i++) await key('up')

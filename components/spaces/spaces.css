@@ -419,3 +419,121 @@ input + .spaces-footer {
     max-width: none;
   }
 }
+
+/* The overview: every workspace at once, so it takes the window. */
+.spaces-backdrop[data-size='overview'] {
+  padding-top: clamp(12px, 5vh, 56px);
+}
+.spaces-dialog[data-size='overview'] {
+  width: min(calc(max(2, var(--overview-columns)) * 460px + 40px), calc(100vw - 32px));
+  max-height: calc(100dvh - clamp(12px, 5vh, 56px) - 24px);
+}
+.spaces-dialog[data-size='overview'] .spaces-search {
+  flex: 1;
+  min-width: 90px;
+  max-width: 340px;
+  margin: 0 0 0 auto;
+}
+.spaces-dialog[data-size='overview'] .spaces-list {
+  padding-top: 2px;
+}
+.overview-grid {
+  display: grid;
+  gap: 14px;
+  /* No more columns than suit the number of workspaces, and fewer where a tile would be narrower than 260px. */
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, max(260px, calc((100% - (var(--overview-columns) - 1) * 14px) / var(--overview-columns)))), 1fr));
+}
+.overview-tile {
+  gap: 2px;
+  min-height: 150px;
+  padding: 9px 12px 10px;
+}
+.overview-tile .spaces-name[data-quiet] {
+  flex-shrink: 1;
+  font-weight: 400;
+  color: var(--text-3);
+}
+.overview-tile .spaces-name[data-quiet]::after {
+  content: ' /';
+}
+.overview-front {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 112px;
+  margin-bottom: 4px;
+  padding: 0;
+  overflow: hidden;
+  text-align: left;
+  color: var(--text);
+  cursor: pointer;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.overview-front:hover {
+  border-color: var(--border-2);
+}
+.overview-front-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  font-size: 12.5px;
+  font-weight: 600;
+  background: var(--surface-3);
+}
+.overview-front-title > span:first-child {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.overview-front-body {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 7px 10px 9px;
+}
+.overview-provider {
+  font-size: 11px;
+  font-weight: 600;
+}
+.overview-asked {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text-2);
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+}
+.overview-empty {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  min-height: 72px;
+  font-size: 12.5px;
+  color: var(--text-3);
+}
+.spaces-session[data-chosen],
+.overview-front[data-chosen] .overview-front-title {
+  color: var(--bg);
+  background: var(--cyan);
+}
+.spaces-session[data-chosen] .spaces-provider {
+  color: inherit !important;
+}
+@media (max-width: 640px) {
+  .spaces-dialog[data-size='overview'] .spaces-header {
+    flex-wrap: wrap;
+  }
+  .spaces-dialog[data-size='overview'] .spaces-search {
+    order: 1;
+    flex-basis: 100%;
+    max-width: none;
+  }
+}

@@ -180,7 +180,28 @@ try {
       40,
     )
     print('a few, overview', map.screen())
-    assert(map.find('overview-map'), 'the overview draws where the windows are')
+    const [left, right, below] = [0, 1, 2].map((index) => map.find(`overview-node:${busy.id}:window:claude:few-${index}`)!)
+    assert(left!.x < right!.x && left!.y === right!.y && below!.x === right!.x && below!.y > right!.y, 'windows are drawn where they are')
+    assert(map.find(`overview-node:${busy.id}:window:claude:few-4`)!.y > below!.y, 'one that is not on the screen is listed under them')
+    assert(map.find(`overview-node:workspace:${second!.workspaces[0]!.id}`), 'every workspace has a tile')
+    // Down goes through a workspace's windows and on to the workspace below, left and right to its neighbours.
+    const said = () =>
+      map
+        .screen()
+        .split('\n')
+        .find((line) => / · (CLAUDE|empty|\d+ windows?)/.test(line) && !line.includes('┃')) ?? ''
+    await map.key('down')
+    assert.match(said(), /Fix the login page/)
+    for (let press = 0; press < 4; press++) await map.key('down')
+    assert.match(said(), /Upgrade packages/)
+    await map.key('left')
+    assert.match(said(), /empty/)
+    await map.key('right')
+    assert.match(said(), /5 windows/)
+    await map.key('/', { sequence: '/' })
+    for (const letter of 'greet') await map.key(letter, { sequence: letter })
+    assert.match(said(), /Greeting/, 'a search is on the window it found')
+    assert(!map.find(`overview-node:workspace:${second!.workspaces[0]!.id}`), 'and leaves the other workspaces out')
     map.done()
   }
   {
@@ -264,9 +285,9 @@ try {
     )
     print('overview', view.screen())
     assert(view.find(`overview-node:workspace:${review.id}`), 'the overview opens on the workspace you are in')
-    assert.match(view.screen(), /You are here/)
+    assert.match(view.screen(), /Review +here/)
     await view.wheel('overview-list', 'up', 120)
-    assert(view.find(`overview-node:space:${spaces[0]!.id}`), 'the wheel reaches the first space')
+    assert(view.find(`overview-node:workspace:${spaces[0]!.workspaces[0]!.id}`)!.y > 0, 'the wheel reaches the first workspace')
     await view.key('end')
     assert.match(view.screen(), /new-web/, 'End reaches the last')
     await view.key('home')

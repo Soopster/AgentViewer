@@ -12,6 +12,7 @@ import {
   workspaceBadges,
   type SpacesManagerRequest,
 } from '@/components/spaces/SpacesUi'
+import { WorkspaceOverview } from '@/components/spaces/WorkspaceOverview'
 import { LEGACY_SESSION_PROVIDER } from '@/lib/extensions/providers/catalog'
 import { usePluginDashboards, usePluginDashboardCommands } from '@/components/shell/usePluginDashboards'
 import type { PluginDashboardId } from '@/lib/plugins/dashboard'
@@ -194,6 +195,7 @@ function Brumby() {
   const spaceProjectDirs = useMemo(() => [...new Set(sessions.map((session) => session.cwd).filter((cwd): cwd is string => !!cwd))].sort(), [sessions])
   const spacesCommands = useMemo(
     () => ({
+      openOverview: () => setSpacesManager({ overview: true }),
       openManager: () => setSpacesManager({}),
       newSpace: () => setSpacesManager({ initialId: NEW_SPACE_ID }),
       newWorkspace: () => {
@@ -918,7 +920,17 @@ function Brumby() {
                   />
                 )}
               </ViewTransition>
-              {spacesManager ? (
+              {spacesManager?.overview ? (
+                <WorkspaceOverview
+                  spaces={spaces}
+                  live={liveSessionStates}
+                  activeTabs={openTabSessions}
+                  activeKey={selectedTabKey}
+                  onOpenSession={openWorkspaceSession}
+                  onManage={openSpacesManager}
+                  onClose={() => setSpacesManager(null)}
+                />
+              ) : spacesManager ? (
                 <SpacesManager
                   spaces={spaces}
                   request={spacesManager}
