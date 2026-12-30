@@ -65,7 +65,7 @@ fn repo_root() -> PathBuf {
 fn packaged_resources(app: &tauri::AppHandle) -> Option<PathBuf> {
     let resource_dir = app.path().resource_dir().ok()?;
     let standalone_dir = resource_dir.join("next-standalone");
-    standalone_dir.join("server.js").exists().then_some(standalone_dir)
+    standalone_dir.join("brumby-web.aot").exists().then_some(standalone_dir)
 }
 
 /// macOS (and Linux desktop) GUI apps launched via Finder/`open`/a dock icon
@@ -157,13 +157,11 @@ fn bun_present() -> bool {
         .is_ok_and(|output| output.status.success() && version(&String::from_utf8_lossy(&output.stdout)) >= (1, 5))
 }
 
-/// The web server compiled ahead of time, and the engine settings its build
-/// tried it with (bin/web-program.mjs). None where the build made none: Bun
-/// then runs the same server from its files.
-fn web_program(folder: &std::path::Path) -> Option<(PathBuf, std::collections::HashMap<String, String>)> {
-    let program = folder.join(if cfg!(windows) { "brumby-web.exe" } else { "brumby-web" });
-    let settings = std::fs::read_to_string(folder.join("brumby-web.json")).ok()?;
-    program.is_file().then_some((program, serde_json::from_str(&settings).ok()?))
+/// The engine settings the web server's build tried it with (`buildDesktopWeb`
+/// in scripts/buildWebProgram.ts).
+fn web_settings(folder: &std::path::Path) -> Result<std::collections::HashMap<String, String>, String> {
+    let text = std::fs::read_to_string(folder.join("brumby-web.json")).map_err(|err| format!("the app has no web server: {err}"))?;
+    serde_json::from_str(&text).map_err(|err| format!("the web server's settings cannot be read: {err}"))
 }
 
 /// Escapes a string for embedding inside a single-quoted JS string literal in
@@ -314,7 +312,7 @@ fn server_folder(app_handle: &tauri::AppHandle, resources: &std::path::Path) -> 
     let link_all = || -> Result<PathBuf, Box<dyn std::error::Error>> {
         let folder = app_handle.path().app_data_dir()?.join("server");
         std::fs::create_dir_all(&folder)?;
-        // The app may have moved or been replaced since the last launch. Only links are removed, and server.js is copied anew.
+        // The app may have moved or been replaced since the last launch. Only links are removed.
         for entry in std::fs::read_dir(&folder)? {
             let entry = entry?;
             if entry.file_type()?.is_symlink() {
@@ -324,11 +322,6 @@ fn server_folder(app_handle: &tauri::AppHandle, resources: &std::path::Path) -> 
         for entry in std::fs::read_dir(resources)? {
             let entry = entry?;
             let link = folder.join(entry.file_name());
-            // The server moves to the folder its own file is in, which for a link is the app's.
-            if entry.file_name() == "server.js" {
-                std::fs::copy(entry.path(), link)?;
-                continue;
-            }
             if link.symlink_metadata().is_err() {
                 std::os::unix::fs::symlink(entry.path(), link)?;
             }
@@ -344,11 +337,10 @@ fn server_folder(_: &tauri::AppHandle, resources: &std::path::Path) -> Result<Pa
     Ok(resources.to_path_buf())
 }
 
-/// Spawns the backend against a bundled packaged build: the traced
-/// `next-standalone/server.js` or the program compiled from it. The terminal app
-/// and the AHP host are one program (bin/brumby-desktop.ts), so packaged
-/// installs need only Bun on PATH, not Node. The web server starts either when
-/// it is first used.
+/// Spawns the backend of a packaged build. The terminal app and the AHP host
+/// are one program (bin/brumby-desktop.ts), and the web server, which starts
+/// either when it is first used, runs on the Bun inside it. The processes the
+/// server starts from its own files need the Bun on PATH.
 fn spawn_packaged_backend(
     app_handle: &tauri::AppHandle,
     resources: &std::path::Path,
@@ -356,7 +348,6 @@ fn spawn_packaged_backend(
     ahp_port: u16,
 ) -> Result<Vec<CommandChild>, String> {
     let folder = server_folder(app_handle, resources)?;
-    let server_js = folder.join("server.js");
     let own_pid = std::process::id().to_string();
 
     // Everything the child spawns inherits these, so build the env once.
@@ -370,8 +361,8 @@ fn spawn_packaged_backend(
     envs.push(("BRUMBY_PARENT_PID".to_string(), own_pid));
     // How bin/brumby.mjs starts the same server: withTuiAllocatorEnv.
     let allocator = [("MIMALLOC_PURGE_DELAY", "0"), ("MallocLargeCache", "0"), ("UV_THREADPOOL_SIZE", "2")];
-    let program = web_program(&folder);
-    let engine = program.iter().flat_map(|(_, settings)| settings.iter().map(|(name, value)| (name.as_str(), value.as_str())));
+    let settings = web_settings(&folder)?;
+    let engine = settings.iter().map(|(name, value)| (name.as_str(), value.as_str()));
     let mut added = Vec::new();
     for (name, value) in allocator.into_iter().chain(engine) {
         if std::env::var_os(name).is_none() {
@@ -389,31 +380,29 @@ fn spawn_packaged_backend(
         "BRUMBY_TYPESCRIPT_LSP_BIN".to_string(),
         typescript_lsp_bin.to_string_lossy().to_string(),
     ));
-    // Point the embedded-terminal route (lib/terminalSession.ts) at the TUI
-    // binary bundled as a sidecar, which has its own Bun and settings.
-    if let Ok(tui_cmd) = app_handle.shell().sidecar("brumby-tui") {
-        // Extract the resolved sidecar path without spawning it — the web
-        // server (not Rust) owns the terminal process lifecycle. The std
-        // Command -> OsStr conversion is the plugin's only public path to it.
-        let program: std::process::Command = tui_cmd.into();
-        let program = program.get_program().to_string_lossy().to_string();
-        // The server opens this port and starts the host for its first client (lib/ahpSidecar.ts).
-        let ahp = serde_json::json!({ "command": program, "args": ["ahp"], "cwd": folder, "port": ahp_port });
-        envs.push(("BRUMBY_AHP_ON_DEMAND".to_string(), ahp.to_string()));
-        envs.push(("BRUMBY_TUI_BIN".to_string(), program));
-    } else {
-        log::warn!("embedded-terminal TUI sidecar not found; terminal page will fall back to Bun");
-    }
+    // The app does not carry Claude Code (lib/claudeProcessSpawner.ts).
+    envs.push(("BRUMBY_INSTALLED_CLAUDE".to_string(), "1".to_string()));
+    // The program bundled as a sidecar. The Command -> OsStr conversion is the
+    // plugin's only public path to it.
+    let sidecar = app_handle.shell().sidecar("brumby-tui").map_err(|err| format!("the app's program was not found: {err}"))?;
+    let program: std::process::Command = sidecar.into();
+    let program = program.get_program().to_string_lossy().to_string();
+    // The server opens this port and starts the host for its first client (lib/ahpSidecar.ts).
+    let ahp = serde_json::json!({ "command": program, "args": ["ahp"], "cwd": folder, "port": ahp_port });
+    envs.push(("BRUMBY_AHP_ON_DEMAND".to_string(), ahp.to_string()));
+    // For the embedded terminal (lib/terminalSession.ts).
+    envs.push(("BRUMBY_TUI_BIN".to_string(), program.clone()));
 
-    let shell = app_handle.shell();
-    let web = match &program {
-        // Its own folder is the app's, through a link.
-        Some((program, _)) => shell.command(program).env("BRUMBY_WEB_ROOT", &folder),
-        None => shell.command("bun").arg(&server_js),
-    };
-    let (web_rx, web_child) = web
+    let (web_rx, web_child) = app_handle
+        .shell()
+        .command(program)
+        .arg("--aot-program-file")
+        .arg(folder.join("brumby-web.aot"))
         .current_dir(&folder)
         .envs(envs)
+        // Has the program be the Bun inside it. The server takes this out again first thing.
+        .env("BUN_BE_BUN", "1")
+        .env("BRUMBY_WEB_ROOT", &folder)
         .env("PORT", port.to_string())
         .env("HOSTNAME", "127.0.0.1")
         .spawn()

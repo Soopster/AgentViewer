@@ -11,7 +11,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { workingEngineEnv } from '../bin/tui-bundle.mjs'
-import { WEB_PROGRAM, WEB_PROGRAM_SETTINGS } from '../bin/web-program.mjs'
+import { DESKTOP_WEB, WEB_PROGRAM, WEB_PROGRAM_SETTINGS } from '../bin/web-program.mjs'
 import { killProcessTree } from '../lib/processTree.mjs'
 import { withTuiAllocatorEnv } from '../lib/tuiAllocatorEnv.mjs'
 
@@ -77,6 +77,8 @@ const { createRequire } = require('node:module')
 const { pathToFileURL } = require('node:url')
 // Everything the server starts from its own code is a script, and this program is not what runs those.
 const bun = process.env.BRUMBY_BUN || Bun.which('bun')
+// The desktop app runs this with the Bun inside its terminal app. Another compiled program must not take that for itself.
+delete process.env.BUN_BE_BUN
 const dir = path.resolve(process.env.BRUMBY_WEB_ROOT || path.dirname(process.execPath))
 if (bun) process.execPath = bun
 delete process.env.BRUMBY_BUN
@@ -118,7 +120,7 @@ startServer({
 `
 }
 
-const plugin = {
+const WEB_PLUGIN = {
   name: 'brumby-web',
   setup(build: Build) {
     build.onResolve({ filter: ON_DISK }, ({ path: id }) => ({ path: id, namespace: 'on-disk' }))
@@ -157,13 +159,13 @@ const freePort = () =>
     })
   })
 
-/** Starts the program in a folder of links, as the desktop app does, and asks it what a server that is wrong would get wrong. */
-async function check(program: string, settings: Record<string, string>): Promise<void> {
+/** Starts the program in a folder of links to `files`, as the desktop app does, and asks it what a server that is wrong would get wrong. */
+async function check(program: string, settings: Record<string, string>, args: string[] = [], files = standalone): Promise<void> {
   const folder = mkdtempSync(path.join(tmpdir(), 'brumby-web-'))
-  for (const name of readdirSync(standalone)) if (!name.startsWith('.brumby')) symlinkSync(path.join(standalone, name), path.join(folder, name))
+  for (const name of readdirSync(files)) if (!name.startsWith('.brumby')) symlinkSync(path.join(files, name), path.join(folder, name))
   const port = await freePort()
   let said = ''
-  const child = spawn(program, [], {
+  const child = spawn(program, args, {
     cwd: folder,
     detached: process.platform !== 'win32',
     stdio: ['ignore', 'pipe', 'pipe'],
@@ -212,28 +214,43 @@ async function check(program: string, settings: Record<string, string>): Promise
   }
 }
 
+type WebSources = { entry: string; folder: string; plugin: typeof WEB_PLUGIN }
+
+/** Compiles with `compile`, which is given the server's entry and what to load its files with. */
+async function compileWebSources(compile: (sources: WebSources) => Promise<{ success: boolean; logs: unknown[] }>): Promise<void> {
+  rmSync(work, { recursive: true, force: true })
+  changed.clear()
+  try {
+    cpSync(standalone, work, { recursive: true, verbatimSymlinks: true, mode: constants.COPYFILE_FICLONE })
+    const entry = path.join(work, 'entry.cjs')
+    writeFileSync(entry, entrySource())
+    const result = await compile({ entry, folder: work, plugin: WEB_PLUGIN })
+    if (!result.success) throw new Error(result.logs.map(String).join('\n').slice(0, 4000))
+    const missed = Object.keys(CHANGES).filter((file) => !changed.has(file))
+    if (missed.length) throw new Error(`Next no longer uses ${missed.join(', ')}`)
+  } finally {
+    rmSync(work, { recursive: true, force: true })
+  }
+}
+
 export async function buildWebProgram(): Promise<boolean> {
   const program = path.join(standalone, WEB_PROGRAM)
   const settingsFile = path.join(standalone, WEB_PROGRAM_SETTINGS)
   rmSync(program, { force: true })
   rmSync(settingsFile, { force: true })
-  rmSync(work, { recursive: true, force: true })
   try {
     const started = performance.now()
-    cpSync(standalone, work, { recursive: true, verbatimSymlinks: true, mode: constants.COPYFILE_FICLONE })
-    const entry = path.join(work, 'entry.cjs')
-    writeFileSync(entry, entrySource())
-    const result = await bun.build({
-      entrypoints: [entry],
-      target: 'bun',
-      // Next's development server, which is not in the standalone build, is asked for but never reached.
-      throw: false,
-      compile: { outfile: program, aot: true, allowCodeFromDisk: true, ...(process.platform === 'win32' ? { windows: { title: 'Brumby' } } : {}) },
-      plugins: [plugin],
-    })
-    if (!result.success || !existsSync(program)) throw new Error(result.logs.map(String).join('\n').slice(0, 4000))
-    const missed = Object.keys(CHANGES).filter((file) => !changed.has(file))
-    if (missed.length) throw new Error(`Next no longer uses ${missed.join(', ')}`)
+    await compileWebSources(({ entry, plugin }) =>
+      bun.build({
+        entrypoints: [entry],
+        target: 'bun',
+        // Next's development server, which is not in the standalone build, is asked for but never reached.
+        throw: false,
+        compile: { outfile: program, aot: true, allowCodeFromDisk: true, ...(process.platform === 'win32' ? { windows: { title: 'Brumby' } } : {}) },
+        plugins: [plugin],
+      }),
+    )
+    if (!existsSync(program)) throw new Error('the compiler wrote nothing')
     const settings = workingEngineEnv({ command: process.execPath })
     await check(program, settings)
     chmodSync(program, 0o755)
@@ -246,9 +263,28 @@ export async function buildWebProgram(): Promise<boolean> {
     rmSync(settingsFile, { force: true })
     console.warn(`The web server was not compiled ahead of time, and runs from its files instead: ${error instanceof Error ? error.message : error}`)
     return false
-  } finally {
-    rmSync(work, { recursive: true, force: true })
   }
+}
+
+/**
+ * For the desktop app: the same program without a Bun of its own (139MB), into `resources`. `runtime` is a program that
+ * `bun build --compile` made, which holds a whole one. It has to be the Bun that runs this.
+ */
+export async function buildDesktopWeb(resources: string, runtime: string): Promise<void> {
+  const program = path.join(resources, DESKTOP_WEB)
+  await compileWebSources(({ entry, plugin }) =>
+    bun.build({
+      entrypoints: [entry],
+      target: 'bun',
+      throw: false,
+      // Without the source of each function it is 137MB instead of 192MB. Nothing in the server reads those.
+      compile: { outfile: program, aot: true, runtime: false, functionSource: false, aotAllowCodeFromDisk: true },
+      plugins: [plugin],
+    }),
+  )
+  const settings = workingEngineEnv({ command: process.execPath })
+  await check(runtime, { ...settings, BUN_BE_BUN: '1' }, ['--aot-program-file', program], resources)
+  writeFileSync(path.join(resources, WEB_PROGRAM_SETTINGS), JSON.stringify(settings))
 }
 
 if (import.meta.main) {

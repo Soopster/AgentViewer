@@ -3,6 +3,8 @@ import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 
 export const WEB_PROGRAM = `brumby-web${process.platform === 'win32' ? '.exe' : ''}`
+/** The desktop app's: the same without Bun, which its terminal app's program has. src-tauri/src/lib.rs starts it. */
+export const DESKTOP_WEB = 'brumby-web.aot'
 /** Beside it: the engine settings its own Bun was tried with. src-tauri/src/lib.rs reads it too. */
 export const WEB_PROGRAM_SETTINGS = 'brumby-web.json'
 

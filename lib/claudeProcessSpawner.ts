@@ -1,6 +1,8 @@
 import type { Options, SpawnedProcess, SpawnOptions } from '@anthropic-ai/claude-agent-sdk'
 import { spawn } from 'node:child_process'
 import path from 'node:path'
+import { findOnPath } from './ide/launch'
+import { currentProviderExecutable } from './providerInstances'
 
 export type ClaudeProcessSpawner = (options: SpawnOptions) => SpawnedProcess
 
@@ -199,9 +201,20 @@ export function registerClaudeProcessSpawner(spawner: ClaudeProcessSpawner): () 
   }
 }
 
-export function claudeProcessSpawnOptions(): Pick<Options, 'spawnClaudeCodeProcess'> {
+/**
+ * The desktop app has no Claude Code of its own (324MB), and says so with BRUMBY_INSTALLED_CLAUDE: there the SDK is given
+ * the user's. That one may be older than the SDK, so it gets its MCP servers as it always has (claudePool.ts).
+ */
+function installedClaude(): Pick<Options, 'pathToClaudeCodeExecutable' | 'mcpServersDelivery'> {
+  if (process.env.BRUMBY_INSTALLED_CLAUDE !== '1' || currentProviderExecutable('')) return {}
+  const found = findOnPath('claude')
+  if (!found) throw new Error('Claude Code is not installed. Install it from https://claude.com/claude-code, then open Brumby again.')
+  return { pathToClaudeCodeExecutable: found, mcpServersDelivery: 'argv' }
+}
+
+export function claudeProcessSpawnOptions(): Pick<Options, 'spawnClaudeCodeProcess' | 'pathToClaudeCodeExecutable' | 'mcpServersDelivery'> {
   const spawner = registry().spawner ?? (sshConfigFromEnv() ? createClaudeSshProcessSpawner(sshConfigFromEnv()!) : null)
-  if (!spawner) return {}
+  if (!spawner) return installedClaude()
   return {
     spawnClaudeCodeProcess: (options) => assertSpawnedProcess(spawner(options)),
   }

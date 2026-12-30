@@ -16,7 +16,7 @@ import { isDeepStrictEqual } from 'node:util'
 import { SERVER_STYLED_THEME_CSS } from '../lib/themes'
 import { bunIdentity, EDITED_STATUS, packageRoot, pruneBundles, TUI_BUNDLES, workingEngineEnv } from '../bin/tui-bundle.mjs'
 
-type LoadResult = { contents: string; loader: 'js' | 'ts' | 'tsx' } | undefined
+type LoadResult = { contents: string; loader: 'js' | 'ts' | 'tsx' | 'file' } | undefined
 type Build = {
   onResolve(options: { filter: RegExp }, resolve: (args: { path: string }) => { path: string; external?: boolean } | undefined): void
   onLoad(options: { filter: RegExp }, load: (args: { path: string }) => LoadResult | Promise<LoadResult>): void
@@ -163,6 +163,16 @@ export const portablePlugin = {
       },
       ({ path: file }) => replacement(file),
     )
+    build.onLoad({ filter: /[\\/]@opentui[\\/]core[\\/]parser\.worker\.js$/ }, ({ path: file }) => {
+      const source = readFileSync(file, 'utf8')
+      const load = 'await Language.load(normalizedPath)'
+      if (source.split(load).length !== 2) throw new Error('OpenTUI loads its parsers in another way now: see scripts/desktopResources.ts')
+      // Put in the program as a file, which a worker is started from.
+      return {
+        loader: 'file',
+        contents: source.replace(load, "await Language.load(normalizedPath.endsWith('.zst') ? Bun.zstdDecompressSync(result.content) : normalizedPath)"),
+      }
+    })
   },
 }
 

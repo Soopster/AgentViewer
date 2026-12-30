@@ -1,3 +1,4 @@
+import path from 'node:path'
 import { hasResearchToolPolicy, RESEARCH_FILE_TOOLS } from './sessionResearchPolicy'
 import { registerProviderDiagnostics } from './providerDiagnostics'
 import {
@@ -14,6 +15,7 @@ import {
   type AutoTier,
 } from '@microsoft/copilot-sdk'
 import { getCoordinatorCopilotTools } from './coordinatorCopilotTools'
+import { unpackedPackage } from './packedPackage'
 import { selectIdleProviderPoolEvictions } from './providerPoolPolicy'
 import { clearWaitingSession, getRunningSession, setWaitingSession } from './sessionRuntime'
 
@@ -76,7 +78,14 @@ function readCopilotAutoTier(): AutoTier | undefined {
   return undefined
 }
 
-function createClientOptions(): CopilotClientOptions {
+/** The desktop app's copy of the runtime the SDK otherwise finds itself. */
+async function packagedRuntime(): Promise<string | undefined> {
+  const platform = `${process.platform}-${process.arch}`
+  const folder = await unpackedPackage(`@microsoft/copilot-sdk-${platform}`)
+  return folder ? path.join(folder, 'prebuilds', platform, `copilot-runtime${process.platform === 'win32' ? '.exe' : ''}`) : undefined
+}
+
+async function createClientOptions(): Promise<CopilotClientOptions> {
   const cliUrl = normalizedEnv(process.env.COPILOT_CLI_URL)
   const cliPath = normalizedEnv(process.env.COPILOT_CLI_PATH)
   let runtime: RuntimeConnection
@@ -98,7 +107,8 @@ function createClientOptions(): CopilotClientOptions {
     }
     runtime = RuntimeConnection.forTcp(endpoint.hostname.replace(/^\[(.*)\]$/, '$1'), port)
   } else {
-    runtime = RuntimeConnection.forSpawnedStdio(cliPath ? { path: cliPath } : undefined)
+    const command = cliPath ?? (await packagedRuntime())
+    runtime = RuntimeConnection.forSpawnedStdio(command ? { path: command } : undefined)
   }
   return { mode: 'coding-agent', runtime, observability: { logLevel: 'error', telemetry: readCopilotTelemetry() } }
 }
@@ -273,7 +283,7 @@ export async function steerCopilotSession(session: Pick<CopilotSession, 'send'>,
 async function createClient(): Promise<CopilotClient> {
   let client: CopilotClient
   try {
-    client = new CopilotClient(createClientOptions())
+    client = new CopilotClient(await createClientOptions())
   } catch (error) {
     throw wrapCopilotError(error)
   }

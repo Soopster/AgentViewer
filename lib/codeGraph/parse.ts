@@ -1,7 +1,8 @@
 // Grammar loading. Loaded on first parse, never at boot: web-tree-sitter and the wasm are only
 // pulled in once an index is built or synced.
-import { existsSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
+import zlib from 'node:zlib'
 import { fileURLToPath } from 'node:url'
 import type { CodeGraphLanguage } from './types'
 
@@ -65,7 +66,12 @@ async function parserFor(language: CodeGraphLanguage): Promise<TsParser> {
   if (!pending) {
     pending = loadModule().then(async ({ Parser, Language }) => {
       const parser = new Parser()
-      parser.setLanguage(await Language.load(path.join(/* turbopackIgnore: true */ assetsDirectory(), GRAMMARS[language])))
+      const file = path.join(/* turbopackIgnore: true */ assetsDirectory(), GRAMMARS[language])
+      // The desktop app has them compressed.
+      const packed = `${file}.zst`
+      parser.setLanguage(
+        await Language.load(existsSync(/* turbopackIgnore: true */ file) ? file : zlib.zstdDecompressSync(readFileSync(/* turbopackIgnore: true */ packed))),
+      )
       return parser
     })
     parsers.set(language, pending)

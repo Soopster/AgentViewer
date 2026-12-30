@@ -80,6 +80,7 @@
     "start": "bun ./bin/brumby.mjs web --production",
     "desktop:dev": "tauri dev",
     "desktop:prepare": "bun ./scripts/prepareDesktopResources.mjs",
+    "desktop:smoke": "bun scripts/packedPackageSmoke.ts",
     "desktop:build": "npm run build && npm run desktop:prepare && tauri build",
     "tui": "bun ./bin/brumby.mjs",
     "tui:dev": "bun --watch ./tui/opentui/main.tsx",

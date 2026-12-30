@@ -30,8 +30,8 @@ const INFO_STRINGS = Object.fromEntries(
 
 function assetPath(dir: string, filename: string): string {
   // The desktop app's compiled program has no files beside it. It runs in the web server's folder,
-  // where scripts/prepareDesktopResources.mjs puts them.
-  if (/\$bunfs|~BUN/.test(import.meta.url)) return join(process.cwd(), 'tui/tree-sitter-assets', dir, filename)
+  // where scripts/desktopResources.ts puts them, the parsers compressed.
+  if (/\$bunfs|~BUN/.test(import.meta.url)) return join(process.cwd(), 'tui/tree-sitter-assets', dir, filename.endsWith('.wasm') ? `${filename}.zst` : filename)
   return fileURLToPath(new URL(`../tree-sitter-assets/${dir}/${filename}`, import.meta.url))
 }
 

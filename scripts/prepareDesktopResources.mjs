@@ -4,16 +4,22 @@
 //     `output: 'standalone'`, plus the static/public assets it doesn't
 //     trace but still needs to serve)
 //   - one native program with the terminal app and the AHP host
-//     (scripts/buildDesktopBinary.ts). Packaged installs need only the Bun
-//     the web server runs on. The app's embedded terminal page runs it.
+//     (scripts/buildDesktopBinary.ts), which the app's embedded terminal page runs
+//   - the web server compiled ahead of time (scripts/buildWebProgram.ts), which
+//     runs on the Bun inside that program
+//
+// scripts/desktopResources.ts keeps all of it small.
 //
 // Run via `npm run desktop:prepare` (also wired into `desktop:build`).
 // Idempotent: safe to re-run, always rebuilds from the current .next output.
 
+import { WEB_PROGRAM, WEB_PROGRAM_SETTINGS } from '../bin/web-program.mjs'
 import { copyTree } from './packageSafety.mjs'
 import { existsSync, mkdirSync, rmSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { buildDesktopWeb } from './buildWebProgram.ts'
+import { shrinkResources } from './desktopResources.ts'
 import { spawnSync } from 'node:child_process'
 
 const repoRoot = fileURLToPath(new URL('..', import.meta.url))
@@ -44,7 +50,7 @@ function rustcHostTriple() {
   return match[1]
 }
 
-function main() {
+async function main() {
   if (!existsSync(standaloneDir)) {
     throw new Error(`${standaloneDir} not found — run \`npm run build\` first (requires output: 'standalone' in next.config.ts).`)
   }
@@ -58,17 +64,23 @@ function main() {
   // Next includes only the parsers the server uses; the terminal app colours every language.
   copyTree(path.join(repoRoot, 'tui', 'tree-sitter-assets'), resourcesDir, 'tui/tree-sitter-assets')
   if (!existsSync(path.join(resourcesDir, TYPESCRIPT_LSP))) throw new Error(`The build did not include ${TYPESCRIPT_LSP}`)
-  run(process.execPath, ['scripts/checkPackage.mjs', 'desktop'], { cwd: repoRoot })
+  // The one compiled for `brumby web` holds a Bun of its own.
+  for (const name of [WEB_PROGRAM, WEB_PROGRAM_SETTINGS]) rmSync(path.join(resourcesDir, name), { force: true })
+  await shrinkResources(resourcesDir)
 
   console.log('[prepare-desktop] compiling the terminal app and AHP host...')
   // What an earlier build left here would otherwise stay for good.
   rmSync(binariesDir, { recursive: true, force: true })
   mkdirSync(binariesDir, { recursive: true })
   const program = path.join(binariesDir, `brumby-tui-${rustcHostTriple()}${process.platform === 'win32' ? '.exe' : ''}`)
-  run('bun', ['scripts/buildDesktopBinary.ts', program], { cwd: repoRoot })
+  run('bun', ['scripts/buildDesktopBinary.ts', program, resourcesDir], { cwd: repoRoot })
+
+  console.log('[prepare-desktop] compiling the web server...')
+  await buildDesktopWeb(resourcesDir, program)
+  run(process.execPath, ['scripts/checkPackage.mjs', 'desktop'], { cwd: repoRoot })
 
   console.log(`[prepare-desktop] done. resources: ${resourcesDir}`)
   console.log(`[prepare-desktop] done. program:   ${program}`)
 }
 
-main()
+await main()
