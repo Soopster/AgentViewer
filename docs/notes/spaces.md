@@ -25,6 +25,12 @@
   never moves the other.
 - **Each app keeps its own per-workspace state in `values`**; the Web's keys start with `web:`
   (tabs, pins, location, scope — `lib/spaces/web.ts`) and the route refuses any other key.
+- **Going to a session means the workspace that has it open**, this Space's first; only one open nowhere becomes a tab here.
+  Terminal: `goToSession` (`copySelectedMessage.ts`), behind `session-navigation`, the activity island and the attention inbox,
+  asks `revealInOtherWorkspace` (`rail.tsx`). Each workspace is its own root, so what was asked for on arrival (a message, a draft,
+  a command) travels in `pendingOverviewOpen` and the destination finishes it; done by the root being left, it lands in the wrong
+  composer. Web: `useWorkspaceNavigation` returns `reveal`, which waits for the other workspace's tabs before selecting. Pinned by
+  `equalPanesSmoke.tsx` and `webSpacesBrowserSmoke.ts`. The Web's sidebar and palette still open a session where you are.
 - A workspace the Web closes while it is active in a TUI moves that TUI to its neighbour and stops
   the workspace's terminals.
 

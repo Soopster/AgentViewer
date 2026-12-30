@@ -22,7 +22,7 @@ function Fixture() {
   const spaces = useSpaces(true)
   const [navigation, dispatch] = useReducer(brumbyNavigationReducer, undefined, initialBrumbyNavigation)
   const [scope, setScope] = useState<'all' | 'project'>('all')
-  useWorkspaceNavigation({ spaces, navigation, restore: (tabs, pinned, location) => dispatch({ type: 'restore', tabs, pinned, location }), scope, setScope })
+  const reveal = useWorkspaceNavigation({ spaces, navigation, restore: (tabs, pinned, location) => dispatch({ type: 'restore', tabs, pinned, location }), scope, setScope })
   const [manager, setManager] = useState<SpacesManagerRequest | null>(null)
   const [studio, setStudio] = useState(false)
   const library = useWebViews()
@@ -43,6 +43,7 @@ function Fixture() {
       <div aria-label="Session tabs">{navigation.tabs.map(tab => <span key={brumbySessionKey(tab)} data-testid="session-tab">{tab.sessionId}</span>)}</div>
       <div data-testid="selected">{navigation.location.kind === 'session' ? navigation.location.key : 'none'}</div>
       {['s1', 's2', 's3'].map(id => <button key={id} onClick={() => dispatch({ type: 'session', session: session(id), target: null })}>Open {id}</button>)}
+      {['s1', 's2', 's4'].map(id => <button key={id} onClick={() => { const show = () => dispatch({ type: 'session', session: session(id), target: null }); if (!reveal(session(id), show)) show() }}>Go to {id}</button>)}
       {manager ? <SpacesManager spaces={spaces} request={manager} projectDirs={[]} onClose={() => setManager(null)} /> : null}
       {studio ? <WebViewStudio library={library} apply={(spec, base) => publishWebViewStyle(webViewStyleOf(spec, base))} onClose={() => setStudio(false)} /> : null}
     </main>

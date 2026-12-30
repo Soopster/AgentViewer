@@ -335,8 +335,8 @@ export const FEATURE_GUIDE: readonly FeatureGuideEntry[] = [
   {
     id: 'activity-island-across-sessions', title: 'The activity island keeps track of every session you have going', added: '2026-12-03', area: 'Workspace', plugin: 'dynamic-island', command: 'activity-island',
     summary: 'A turn that ends in a session you are not looking at stays in the island as "to review" until you open it. Each row says which project and agent it is, how long it has run, and what a paused session is waiting on. The capsule shows the two most urgent counts, such as "1 needs input · 2 running".',
-    tui: ['Click the island, or Palette → "Toggle activity island".', '↑↓ picks a row and ⏎ opens that session, in whichever workspace you are in. m replies, v reviews its changes, d dismisses the selected item and D dismisses all visible items.'],
-    web: ['Click the capsule in the header, then use a row\'s buttons. Use Dismiss all to clear the visible items.'],
+    tui: ['Click the island, or Palette → "Toggle activity island".', '↑↓ picks a row and ⏎ goes to that session in the workspace that has it open, or opens it here if none does. m replies, v reviews its changes, d dismisses the selected item and D dismisses all visible items.'],
+    web: ['Click the capsule in the header, then use a row\'s buttons. A session open in another workspace is shown there. Use Dismiss all to clear the visible items.'],
     notes: ['"Turn ended" does not claim the turn succeeded.', 'Background commands show only for sessions that are running or waiting.'],
   },
   {

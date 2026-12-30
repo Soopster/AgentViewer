@@ -14,8 +14,10 @@ export function workspaceOpenSessions(runtime: ReturnType<SpacesController['runt
   return (shown && sessionKey(shown) === runtime.values.get('selectedSessionKey') ? [...tabs, shown] : tabs).filter(session => !session.isPending)
 }
 
-/** A session the Omni bar is reopening in the workspace it was seen in; that workspace takes it once shown. */
-export const pendingOverviewOpen: { current: { workspaceId: string; session: Session } | null } = { current: null }
+/** What to do with a session once it is on screen. */
+export type SessionArrival = { messageUuid?: string; next?: { draft: string } | { command: string } }
+/** A session being shown in the workspace that has it open; that workspace takes it once shown. */
+export const pendingOverviewOpen: { current: ({ workspaceId: string; session: Session } & SessionArrival) | null } = { current: null }
 
 export function scopeComposerHistory(
   all: ComposerDraftSnapshot[],

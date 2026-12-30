@@ -85,7 +85,7 @@
     "tui:dev": "bun --watch ./tui/opentui/main.tsx",
     "tui:spaces:smoke": "bun run ./tui/opentui/spacesSmoke.ts && bun run ./tui/opentui/spacesBackgroundSmoke.ts && bun run ./tui/opentui/spacesRenderSmoke.tsx && bun run ./tui/opentui/spacesFloatSmoke.tsx",
     "icons:smoke": "bun run ./tui/opentui/iconSetSmoke.tsx",
-    "spaces:smoke": "bun run ./scripts/spacesSharedSmoke.ts && bun run ./scripts/webSpacesBrowserSmoke.ts",
+    "spaces:smoke": "bun run ./scripts/spacesSharedSmoke.ts && bun run ./scripts/webSpacesBrowserSmoke.ts && node ./scripts/webActivityIslandBrowserSmoke.mjs",
     "check": "bun check --no-script",
     "tui:check": "bun check --no-script -p tsconfig.opentui.json",
     "goals:smoke": "bun run ./scripts/sessionGoalRouteSmoke.ts && bun run ./scripts/sessionLocalDataSmoke.ts",

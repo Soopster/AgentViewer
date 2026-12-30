@@ -1,6 +1,6 @@
 /** @jsxImportSource @opentui/react */
 // The session rail's rows: sections, sorting, filters, folds, and moving through them.
-import { NO_SESSIONS, workspaceOpenSessions, pendingOverviewOpen } from './shared'
+import { NO_SESSIONS, workspaceOpenSessions, pendingOverviewOpen, type SessionArrival } from './shared'
 import { useStableEvent } from '../../useStableEvent'
 import type { Session } from '../../../../lib/types'
 import { runSelectSidebarSession } from '../actions/interaction'
@@ -78,7 +78,7 @@ export function useRailModel({ props, shell, selection, interaction, lifecycle, 
 
   // A transcript another workspace has open is shown there rather than opened a second time here.
   // A tab, floating window or window tab here wins; a preview left by browsing the rail does not.
-  const revealInOtherWorkspace = useStableEvent((session: Session): boolean => {
+  const revealInOtherWorkspace = useStableEvent((session: Session, arrival?: SessionArrival): boolean => {
     const controller = workspaceContext?.controller
     const key = sessionKey(session)
     if (!workspacesEnabled || !controller || openTabSessions.some(tab => sessionKey(tab) === key) || later.floatingKey === key || later.windowStackFor(key)) return false
@@ -86,7 +86,7 @@ export function useRailModel({ props, shell, selection, interaction, lifecycle, 
     const spaces = [...controller.getSnapshot().spaces].sort((a, b) => Number(b.id === workspaceContext.space.id) - Number(a.id === workspaceContext.space.id))
     for (const space of spaces) for (const workspace of space.workspaces) {
       if (workspace.id === workspaceId || !workspaceOpenSessions(controller.runtime(workspace)).some(open => sessionKey(open) === key)) continue
-      pendingOverviewOpen.current = { workspaceId: workspace.id, session }
+      pendingOverviewOpen.current = { ...arrival, workspaceId: workspace.id, session }
       controller.activate(space.id, workspace.id)
       return true
     }

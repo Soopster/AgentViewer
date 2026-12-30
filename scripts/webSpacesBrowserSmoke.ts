@@ -78,6 +78,20 @@ try {
   assert.equal(await page.getByTestId('selected').textContent(), 'claude:s3')
   assert.equal(await bar.getByRole('tab', { selected: true }).textContent().then(text => text?.replace('×', '')), '2')
 
+  // A session another workspace has as a tab is shown there, not opened again here.
+  const shows = (tabs: string, selected: string) => page.waitForFunction(([tabs, selected]) => [...document.querySelectorAll('[data-testid="session-tab"]')].map(node => node.textContent).join() === tabs
+    && document.querySelector('[data-testid="selected"]')?.textContent === selected, [tabs, selected])
+  await page.getByRole('button', { name: 'Go to s1' }).click()
+  await shows('s1', 'claude:s1')
+  await settle()
+  await page.getByRole('button', { name: 'Go to s2' }).click()
+  await shows('s2,s3', 'claude:s2')
+  await page.getByRole('button', { name: 'Go to s4' }).click()
+  await shows('s2,s3,s4', 'claude:s4') // open nowhere: a tab here
+  await settle()
+  await page.reload()
+  await shows('s2,s3,s4', 'claude:s4')
+
   // The manager: rename with Ctrl+R, reorder with Ctrl+←.
   await page.keyboard.press('Control+Shift+S')
   const manager = page.getByTestId('spaces-manager')
@@ -144,7 +158,7 @@ try {
   // What the terminal app reads: the shared file holds the Web's tabs under web: keys.
   const stored = JSON.parse(readFileSync(path.join(project, '.brumby-data', 'spaces.json'), 'utf8'))
   const review = stored.spaces[0].workspaces.find((workspace: { name: string }) => workspace.name === 'Review')
-  assert.deepEqual(review.values['web:tabs'].map((tab: { sessionId: string }) => tab.sessionId), ['s2', 's3'])
+  assert.deepEqual(review.values['web:tabs'].map((tab: { sessionId: string }) => tab.sessionId), ['s2', 's3', 's4'])
   assert.equal(stored.spaces.length, 2)
   assert.deepEqual(errors, [])
   console.log('webSpacesBrowserSmoke: PASS (workspace tabs, reload and shortcuts, management, quick switch, View Studio visibility)')

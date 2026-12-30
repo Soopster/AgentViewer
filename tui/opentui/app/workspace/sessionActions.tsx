@@ -32,6 +32,7 @@ import type { InteractionState } from './interaction'
 import type { WorkspaceLifecycle } from './lifecycle'
 import type { AttentionState } from './attention'
 import type { TranscriptModel } from './transcript'
+import type { RailModel } from './rail'
 import type { ComposerModel } from './composer'
 import type { WindowGeometry } from './geometry'
 import type { ReaderGeometry } from './reader'
@@ -39,7 +40,7 @@ import type { Later } from './later'
 
 export type SessionActions = ReturnType<typeof useSessionActions>
 
-export function useSessionActions({ props, shell, selection, interaction, lifecycle, attention, transcript, composer, geometry, reader, later }: {
+export function useSessionActions({ props, shell, selection, interaction, lifecycle, attention, transcript, rail, composer, geometry, reader, later }: {
   props: WorkspaceProps
   shell: WorkspaceShell
   selection: SessionSelection
@@ -47,6 +48,7 @@ export function useSessionActions({ props, shell, selection, interaction, lifecy
   lifecycle: WorkspaceLifecycle
   attention: AttentionState
   transcript: TranscriptModel
+  rail: RailModel
   composer: ComposerModel
   geometry: WindowGeometry
   reader: ReaderGeometry
@@ -371,6 +373,7 @@ export function useSessionActions({ props, shell, selection, interaction, lifecy
     }
     const session = sessionsByKeyRef.current.get(item.sessionKey)
       ?? ({ sessionId: item.sessionId, provider: item.provider } as Session)
+    if (rail.revealInOtherWorkspace(session)) return
     selectTabSession(session)
     setFocusedPane('messages')
   })

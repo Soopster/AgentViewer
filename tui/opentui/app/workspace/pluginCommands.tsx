@@ -121,7 +121,7 @@ export function usePluginHost({ props, shell, selection, interaction, lifecycle,
   } = position
   const {
     showToggleOutcome, rememberComposerCursor, insertComposerTextAtCursor, toggleComposerBridgeRoute,
-    toggleComposerIdeRoute, openSessionAtMessage,
+    toggleComposerIdeRoute, openSessionAtMessage, goToSession,
   } = presentation
   const {
     openSessionMenuDialog, runDeferredSessionCommand,
@@ -228,8 +228,8 @@ export function usePluginHost({ props, shell, selection, interaction, lifecycle,
     if (HOST_PALETTE_COMMAND_IDS.has(id)) { later.executeCommandPalette(id); return true }
     return false
   })
-  const activityControl = useActivityControl({
-    sessions, openTabSessions, selectedSessionKeyRef, openSession: openSessionAtMessage, runCommand: runPluginCommandId,
+  const { control: activityControl, resume: resumeActivity } = useActivityControl({
+    sessions, openTabSessions, selectedSessionKeyRef, goToSession, runCommand: runPluginCommandId,
     composerTargetSession, composerTargetSessionIdentity, composerTextareaRef, composerDraftRef, applyComposerSnapshot,
     setComposerActive, showNotice,
   })
@@ -305,7 +305,7 @@ export function usePluginHost({ props, shell, selection, interaction, lifecycle,
 
   return {
     accessoryTurn, composerAccessoryServices, runPluginCommand, runPluginCommandId, runComposerWindowWidgetCommand,
-    sessionPr, runCommandForPlugin, activityControl, modAppActions, modSessionsCell, modAppSnapshot,
+    sessionPr, runCommandForPlugin, activityControl, resumeActivity, modAppActions, modSessionsCell, modAppSnapshot,
     toggleVelocityScroll, registerAcceptedRun, revealAcceptedRun, runLaunchService, choosePluginTheme,
     readPluginDailySummary, readPluginWhatsNew,
   } as const

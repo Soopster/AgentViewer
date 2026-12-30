@@ -26,6 +26,7 @@ import { type SplitPaneOrientation } from '../../splitPaneState'
 import { type ComposerPromptPart, type ComposerDraftSnapshot, type PaneFocus, type NoticeTone } from '../types'
 import { writeClipboard } from '../clipboard'
 import { sessionKey } from '../sessionList'
+import type { SessionArrival } from '../workspace/shared'
 import { runRestoreWindowSnapshot } from '../actions/windows'
 import { runToggleBookmarkForCursor, runCopySelectedMessage, runReplySelectedMessage } from '../actions/interaction'
 
@@ -59,6 +60,7 @@ export type UseCopySelectedMessageGroupContext = {
   insertComposerTextAtCursor: (textToInsert: string) => void
   selectedSessionKeyRef: React.RefObject<string | null>
   transcriptIndexByKey: TranscriptIndexLookup
+  revealInOtherWorkspace: (session: Session, arrival?: SessionArrival) => boolean
   pendingBookmarkCursorRef: React.RefObject<{ sessionKey: string; uuid: string; } | null>
   setFocusedPane: React.Dispatch<React.SetStateAction<PaneFocus>>
   selectTabSession: (session: Session) => void
@@ -138,7 +140,7 @@ export function useCopySelectedMessageGroup(ctx: UseCopySelectedMessageGroupCont
     setBookmarkKeys, readerTitle, jumpToTranscriptIndex,
     canUseChannelBridge, setRouteComposerToBridge, canUseIdeBridge,
     setRouteComposerToIde, insertComposerTextAtCursor, selectedSessionKeyRef, transcriptIndexByKey,
-    pendingBookmarkCursorRef, setFocusedPane, selectTabSession, selectedSession, sessionDetail,
+    pendingBookmarkCursorRef, setFocusedPane, selectTabSession, revealInOtherWorkspace, selectedSession, sessionDetail,
     splitArrangement, splitOrientation, splitReaderLast, splitReaderShare, splitSecondaryShare,
     splitBottomShare, splitWeights, reconciledSplitTree, splitPaneCount, splitPinnedKeys,
     windowSurfaces, windowOrder, popoverTabs, activePopoverTab, windowStacks, floatingWindow,
@@ -224,27 +226,30 @@ export function useCopySelectedMessageGroup(ctx: UseCopySelectedMessageGroupCont
     setComposerActive(true)
   })
 
-  // Open a session in the reader — switching session (and provider) when
-  // needed — and land on a message once it has loaded. Plugins reach it as
-  // the `session-navigation` service.
-  const openSessionAtMessage = useStableEvent((ref: PluginSessionRef, uuid?: string) => {
+  /** Put the cursor on a message of a session: now if it is on screen and loaded, else once it is. */
+  const landOnMessage = useStableEvent((targetKey: string, uuid: string) => {
+    const idx = targetKey === selectedSessionKeyRef.current ? transcriptIndexByKey.get(uuid) : undefined
+    if (idx !== undefined && idx >= 0) jumpToTranscriptIndex(idx)
+    else pendingBookmarkCursorRef.current = { sessionKey: targetKey, uuid }
+  })
+
+  // Show a session where it is open: here, or in the workspace that has it. One open nowhere
+  // becomes a tab here. False when another workspace took it, which then finishes `arrival`.
+  const goToSession = useStableEvent((ref: PluginSessionRef, arrival: SessionArrival = {}): boolean => {
     const targetSession = { ...ref.createdSession, sessionId: ref.sessionId, provider: ref.provider, ...(ref.providerInstanceId ? { providerInstanceId: ref.providerInstanceId } : {}) } as Session
     const targetKey = sessionKey(targetSession)
-    if (targetKey === selectedSessionKeyRef.current) {
-      if (uuid) {
-        const idx = transcriptIndexByKey.get(uuid)
-        if (idx !== undefined && idx >= 0) jumpToTranscriptIndex(idx)
-        else pendingBookmarkCursorRef.current = { sessionKey: targetKey, uuid }
-      }
-      setFocusedPane('messages')
-      return
-    }
-    if (uuid) pendingBookmarkCursorRef.current = { sessionKey: targetKey, uuid }
+    const selected = targetKey === selectedSessionKeyRef.current
+    if (!selected && revealInOtherWorkspace(targetSession, arrival)) return false
+    if (arrival.messageUuid) landOnMessage(targetKey, arrival.messageUuid)
+    if (selected) { setFocusedPane('messages'); return true }
     setOpenTabSessions(current => current.some(tab => sessionKey(tab) === targetKey)
       ? current : [...current, targetSession])
     selectTabSession(targetSession)
     setFocusedPane('messages')
+    return true
   })
+  // Plugins reach it as the `session-navigation` service.
+  const openSessionAtMessage = useStableEvent((ref: PluginSessionRef, uuid?: string) => { goToSession(ref, { messageUuid: uuid }) })
 
   const copyCliCommand = useStableEvent(async () => {
     const session = selectedSession
@@ -310,7 +315,7 @@ export function useCopySelectedMessageGroup(ctx: UseCopySelectedMessageGroupCont
   return {
     copySelectedMessage, replySelectedMessage, toggleBookmarkForCursor, jumpToBookmark,
     toggleComposerBridgeRoute,
-    toggleComposerIdeRoute, insertComposerPromptText, openSessionAtMessage, copyCliCommand,
+    toggleComposerIdeRoute, insertComposerPromptText, openSessionAtMessage, goToSession, landOnMessage, copyCliCommand,
     captureWindowLayout, windowHistoryCell, checkpointWindowLayout, restoreWindowSnapshot,
   }
 }

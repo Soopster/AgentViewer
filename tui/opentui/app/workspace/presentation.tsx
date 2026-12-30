@@ -106,7 +106,7 @@ export function usePresentation({ props, shell, selection, interaction, lifecycl
     visibleTranscriptCards, transcriptIndexByKey, jumpToTranscriptIndex,
   } = transcript
   const {
-    readCursorIndex, readerTitle, setSubagentTranscriptSelection,
+    readCursorIndex, readerTitle, setSubagentTranscriptSelection, revealInOtherWorkspace,
   } = rail
   const {
     engageComposer, ensureComposerPastePartTypeId, makeComposerSnapshot, applyComposerSnapshot,
@@ -411,7 +411,7 @@ export function usePresentation({ props, shell, selection, interaction, lifecycl
     setBookmarkKeys, readerTitle, jumpToTranscriptIndex,
     canUseChannelBridge, setRouteComposerToBridge, canUseIdeBridge,
     setRouteComposerToIde, insertComposerTextAtCursor, selectedSessionKeyRef, transcriptIndexByKey,
-    pendingBookmarkCursorRef, setFocusedPane, selectTabSession, selectedSession, sessionDetail,
+    pendingBookmarkCursorRef, setFocusedPane, selectTabSession, revealInOtherWorkspace, selectedSession, sessionDetail,
     splitArrangement, splitOrientation, splitReaderLast, splitReaderShare, splitSecondaryShare,
     splitBottomShare, splitWeights, reconciledSplitTree, splitPaneCount, splitPinnedKeys,
     windowSurfaces, windowOrder, popoverTabs, activePopoverTab, windowStacks, floatingWindow,

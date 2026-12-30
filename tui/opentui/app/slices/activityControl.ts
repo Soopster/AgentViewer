@@ -6,6 +6,7 @@ import type { PluginActivityControl } from '../../../../lib/plugins/activityCont
 import { interruptTuiSessionTurn, runTuiSessionAction } from '../../../../lib/tui/service'
 import { sessionIdentityKey as sessionKey } from '../../../../lib/sessionIdentity'
 import { useStableEvent } from '../../useStableEvent'
+import type { SessionArrival } from '../workspace/shared'
 import type { ComposerDraftSnapshot, NoticeTone } from '../types'
 
 /** How long a drafted prompt waits for its session's composer before giving up. */
@@ -15,7 +16,8 @@ export type ActivityControlContext = {
   sessions: readonly Session[]
   openTabSessions: readonly Session[]
   selectedSessionKeyRef: { readonly current: string | null }
-  openSession: (ref: PluginSessionRef) => void
+  /** False when the session is open in another workspace, which finishes `next` once it is shown. */
+  goToSession: (ref: PluginSessionRef, arrival: SessionArrival) => boolean
   runCommand: (id: string, session?: Session | null) => void
   composerTargetSession: Session | null | undefined
   composerTargetSessionIdentity: unknown
@@ -27,7 +29,7 @@ export type ActivityControlContext = {
 }
 
 /** The `activity-control` service: what the Activity list may do to the app. */
-export function useActivityControl(ctx: ActivityControlContext): PluginActivityControl {
+export function useActivityControl(ctx: ActivityControlContext) {
   const [pending, setPending] = useDistinctState<{ key: string | null; text: string } | null>(null)
   const sessionFor = (ref: PluginSessionRef): Session => {
     const wanted = { sessionId: ref.sessionId, provider: ref.provider, providerInstanceId: ref.providerInstanceId } as Session
@@ -43,12 +45,17 @@ export function useActivityControl(ctx: ActivityControlContext): PluginActivityC
     await (await import('../../shell/proofService')).tuiProof.start(cwd, [...ids], version)
   })
   const draft = useStableEvent((target: PluginSessionRef | undefined, text: string) => {
-    if (target) ctx.openSession(target)
+    if (target && !ctx.goToSession(target, { next: { draft: text } })) return
     setPending({ key: target ? sessionKey(sessionFor(target)) : null, text })
   })
   const open = useStableEvent((commandId: string, target: PluginSessionRef | undefined) => {
-    if (target) ctx.openSession(target)
+    if (target && !ctx.goToSession(target, { next: { command: commandId } })) return
     ctx.runCommand(commandId, target ? sessionFor(target) : undefined)
+  })
+  // The rest of `draft` or `open`, begun in another workspace, now that this one shows the session.
+  const resume = useStableEvent((session: Session, next: NonNullable<SessionArrival['next']>) => {
+    if ('draft' in next) setPending({ key: sessionKey(session), text: next.draft })
+    else ctx.runCommand(next.command, session)
   })
   // The text waits until the composer is that session's, so it can never land in another's draft.
   // This effect is declared after the draft restore, which has then already loaded the session's own draft.
@@ -70,5 +77,6 @@ export function useActivityControl(ctx: ActivityControlContext): PluginActivityC
     const timer = setTimeout(() => { setPending(null); ctx.showNotice('error', 'Could not open that session’s composer') }, DRAFT_WAIT_MS)
     return () => clearTimeout(timer)
   }, [pending])
-  return useMemo(() => ({ interrupt, stopTask, rerunChecks, draft, open }), [interrupt, stopTask, rerunChecks, draft, open])
+  const control = useMemo<PluginActivityControl>(() => ({ interrupt, stopTask, rerunChecks, draft, open }), [interrupt, stopTask, rerunChecks, draft, open])
+  return { control, resume }
 }

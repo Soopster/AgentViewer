@@ -364,6 +364,45 @@ await waitFor('keyboard collapses child list', () => !frame(childId))
 await act(async () => { setup.mockInput.pressArrow('right') })
 await waitFor('keyboard expands child list', () => !!frame(childId))
 
+// The activity island goes to the workspace that has the session open, and what was asked follows it there.
+const { tuiActivityFeed } = await import('../../lib/plugins/activityFeed')
+tuiActivityFeed.claimPresentation() // the feed empties itself while no island is on screen, as during a switch
+const home = controller!.activeWorkspace()!, homeSpace = controller!.activeSpace()!
+const away = homeSpace.workspaces.find((workspace) => workspace.id !== home.id)!
+const tabsOf = (workspace: typeof home) => controller!.runtime(workspace).get<Session[]>('openTabSessions', [], true)
+const withoutEcho = (tabs: Session[]) => tabs.filter((session) => session.sessionId !== 'win-echo')
+const echo = SESSIONS.find((session) => session.sessionId === 'win-echo')!
+await act(async () => {
+  for (const workspace of homeSpace.workspaces) controller!.runtime(workspace).set('openTabSessions', withoutEcho(tabsOf(workspace)))
+  controller!.runtime(away).set('openTabSessions', [...withoutEcho(tabsOf(away)), echo])
+  tuiActivityFeed.replaceSource('smoke', [{ id: 'smoke:echo', source: 'smoke', status: 'needs-input', title: 'ECHO ACTIVITY',
+    target: { sessionId: 'win-echo', provider: 'claude' }, context: { turn: 'ended' } }])
+}); await settle(200)
+const pressInIsland = async (press: () => void) => {
+  await waitFor('activity island', () => !!frame('activity-island-compact'))
+  const island = frame('activity-island-compact')!; await click(island.x + 1, island.y)
+  await waitFor('island row', () => !!frame('activity-island-expanded') && setup.captureCharFrame().includes('ECHO ACTIVITY'))
+  await act(async () => { press() }); await settle(300)
+}
+const echoShownAway = () => controller!.activeWorkspace()!.id === away.id && controller!.runtime(away).values.get('selectedSessionKey') === 'claude:win-echo'
+  && panes().some((_, index) => paneHas(index, marker('win-echo')))
+const goHome = async () => { await act(async () => { controller!.activate(homeSpace.id, home.id) }); await settle(400) }
+await pressInIsland(() => setup.mockInput.pressEnter())
+await waitFor('session shown in the workspace that has it open', echoShownAway)
+check(!tabsOf(home).some((session) => session.sessionId === 'win-echo'), 'the session was opened a second time in the workspace being left')
+check(tabsOf(away).filter((session) => session.sessionId === 'win-echo').length === 1, 'the session has two tabs in its own workspace')
+await goHome()
+await pressInIsland(() => setup.mockInput.pressKey('m'))
+await waitFor('reply opens the session’s own composer', () => echoShownAway() && controller!.runtime(away).values.get('composerActive') === true)
+check(!tabsOf(home).some((session) => session.sessionId === 'win-echo'), 'replying opened the session a second time')
+await act(async () => { setup.mockInput.pressEscape() }); await settle(200)
+await goHome()
+check(controller!.runtime(home).values.get('composerActive') !== true, 'replying opened a composer in the workspace being left')
+await act(async () => { controller!.runtime(away).set('openTabSessions', withoutEcho(tabsOf(away))); controller!.runtime(away).set('selectedSessionKey', 'claude:win-alpha') }); await settle(200)
+await pressInIsland(() => setup.mockInput.pressEnter())
+await waitFor('a session open nowhere opens here', () => controller!.activeWorkspace()!.id === home.id && controller!.runtime(home).values.get('selectedSessionKey') === 'claude:win-echo')
+await act(async () => { tuiActivityFeed.replaceSource('smoke', []) })
+
 console.log('Subagent rail expansion, collapse persistence and captured transcript viewing passed')
 console.log('Equal panes rendered smoke passed (close last, empty workspace, reopen, original session float/dock, split without reader, stable composer target, focused layout placement, saved generic layout, menus, tabs)')
 act(() => setup.renderer.destroy())

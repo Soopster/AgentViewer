@@ -137,7 +137,7 @@ function OpenTuiWorkspace(props: WorkspaceProps) {
   const geometry = useWindowGeometry({ props, shell, selection, interaction, lifecycle, attention, transcript, rail, composer, later })
   const reader = useReaderGeometry({ props, shell, selection, interaction, lifecycle, attention, transcript, rail, composer, geometry, later })
   const views = useViewSettings({ shell, selection, interaction, lifecycle, attention, reader, later })
-  const sessionActions = useSessionActions({ props, shell, selection, interaction, lifecycle, attention, transcript, composer, geometry, reader, later })
+  const sessionActions = useSessionActions({ props, shell, selection, interaction, lifecycle, attention, transcript, rail, composer, geometry, reader, later })
   const creation = useSessionCreation({ props, shell, selection, interaction, lifecycle, attention, rail, composer, geometry, reader, views, sessionActions, later })
   const sidebarRows = useSidebarRows({ shell, selection, interaction, lifecycle, attention, rail, reader, later })
   const sending = useComposerSending({ props, shell, selection, interaction, lifecycle, attention, composer, reader, views, sessionActions, creation, later })

@@ -1,7 +1,8 @@
 'use client'
 
-import { useEffect, useRef } from 'react'
+import { useCallback, useEffect, useRef } from 'react'
 import type { Session } from '@/lib/types'
+import { sessionIdentityKey, type SessionIdentity } from '@/lib/sessionIdentity'
 import { pathBasename } from '@/lib/projectPaths'
 import { brumbySessionKey, type BrumbyLocation, type BrumbyNavigationState } from '@/components/brumby-navigation/model'
 import type { WebWorkspaceLocation, WebWorkspaceState, WebWorkspaceTab } from '@/lib/spaces/web'
@@ -39,6 +40,9 @@ function brumbyLocation(location: WebWorkspaceLocation): BrumbyLocation {
  * switching restores the workspace's own, and changes are saved to it (debounced). A save
  * is addressed to the workspace it was made in, so one landing after a switch cannot
  * write into the next workspace.
+ *
+ * Returns `reveal`: a session another workspace has as a tab is shown there. True when it was
+ * found, and then `arrive` runs once that workspace's own tabs are back.
  */
 export function useWorkspaceNavigation({ spaces, navigation, restore, scope, setScope }: {
   spaces: SpacesModel
@@ -54,6 +58,9 @@ export function useWorkspaceNavigation({ spaces, navigation, restore, scope, set
   const staleNavigation = useRef<BrumbyNavigationState | null>(null)
   const lastSaved = useRef(new Map<string, string>())
   const pending = useRef<{ id: string; web: WebWorkspaceState; timer: ReturnType<typeof setTimeout> } | null>(null)
+  const arrival = useRef<{ id: string; arrive: () => void } | null>(null)
+  const latest = useRef({ spaces, navigation })
+  latest.current = { spaces, navigation }
   const { saveWeb } = spaces
 
   const flush = useRef(() => {})
@@ -76,6 +83,9 @@ export function useWorkspaceNavigation({ spaces, navigation, restore, scope, set
     lastSaved.current.set(workspace.id, JSON.stringify(web))
     restore(web.tabs as Session[], web.pinned, brumbyLocation(web.location))
     if (web.scope) setScope(web.scope)
+    const arrived = arrival.current
+    arrival.current = null
+    if (arrived?.id === workspace.id) arrived.arrive()
     // Only the identity of the workspace decides a restore; a poll of the same one does not.
   }, [workspaceId]) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -93,5 +103,21 @@ export function useWorkspaceNavigation({ spaces, navigation, restore, scope, set
     const leave = () => flush.current()
     window.addEventListener('pagehide', leave)
     return () => { window.removeEventListener('pagehide', leave); leave() }
+  }, [])
+
+  return useCallback((session: SessionIdentity, arrive: () => void): boolean => {
+    const { spaces: { spaces: all, activeSpace, activeWorkspace, workspacesEnabled, activate }, navigation: { tabs } } = latest.current
+    const key = sessionIdentityKey(session)
+    const open = (sessions: readonly SessionIdentity[]) => sessions.some(tab => sessionIdentityKey(tab) === key)
+    if (!workspacesEnabled || open(tabs)) return false
+    // This Space's workspaces first.
+    for (const space of [...all].sort((a, b) => Number(b.id === activeSpace?.id) - Number(a.id === activeSpace?.id))) {
+      const holder = space.workspaces.find(workspace => workspace.id !== activeWorkspace?.id && open(workspace.web.tabs))
+      if (!holder) continue
+      arrival.current = { id: holder.id, arrive }
+      activate(space.id, holder.id)
+      return true
+    }
+    return false
   }, [])
 }

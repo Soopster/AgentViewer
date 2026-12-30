@@ -118,7 +118,7 @@ function Brumby() {
   const documentVisible = useDocumentVisible()
   // Spaces and workspaces, shared with the terminal app: each workspace keeps its own tabs and selection.
   const spaces = useSpaces(documentVisible)
-  useWorkspaceNavigation({ spaces, navigation: navigationState, restore: restoreNavigation, scope: sessionScope, setScope: setSessionScope })
+  const revealInOtherWorkspace = useWorkspaceNavigation({ spaces, navigation: navigationState, restore: restoreNavigation, scope: sessionScope, setScope: setSessionScope })
   const [spacesManager, setSpacesManager] = useState<SpacesManagerRequest | null>(null)
   const openSpacesManager = useCallback((request: SpacesManagerRequest) => setSpacesManager(request), [])
   useSpacesShortcuts(spaces, openSpacesManager)
@@ -314,8 +314,10 @@ function Brumby() {
 
   // The `session-navigation` service: plugins name a session, the page selects it.
   const openSessionFromPlugin = useCallback((ref: PluginSessionRef, messageUuid?: string) => {
-    selectCommandPaletteSession({ ...ref.createdSession, sessionId: ref.sessionId, provider: ref.provider, ...(ref.providerInstanceId ? { providerInstanceId: ref.providerInstanceId } : {}) } as Session, messageUuid)
-  }, [selectCommandPaletteSession])
+    const session = { ...ref.createdSession, sessionId: ref.sessionId, provider: ref.provider, ...(ref.providerInstanceId ? { providerInstanceId: ref.providerInstanceId } : {}) } as Session
+    const show = () => selectCommandPaletteSession(session, messageUuid)
+    if (!revealInOtherWorkspace(session, show)) show()
+  }, [selectCommandPaletteSession, revealInOtherWorkspace])
 
   const closeTab = useCallback((sessionKey: string) => {
     const { wasActive, adjacent } = closeNavigationTab(sessionKey)

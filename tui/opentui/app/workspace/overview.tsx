@@ -103,10 +103,10 @@ export function useShellOverview({ props, shell, selection, interaction, lifecyc
     showNotice,
   } = position
   const {
-    insertComposerTextAtCursor,
+    insertComposerTextAtCursor, landOnMessage,
   } = presentation
   const {
-    runPluginCommandId, sessionPr,
+    runPluginCommandId, sessionPr, resumeActivity,
   } = pluginCommands
 
   const jumpToTaskCard = useStableEvent((uuid: string) => {
@@ -154,9 +154,11 @@ export function useShellOverview({ props, shell, selection, interaction, lifecyc
   })
   useEffect(() => {
     if (!pendingOverviewOpen.current || pendingOverviewOpen.current.workspaceId !== workspaceId) return
-    const { session } = pendingOverviewOpen.current
+    const { session, messageUuid, next } = pendingOverviewOpen.current
     pendingOverviewOpen.current = null
+    if (messageUuid) landOnMessage(sessionKey(session), messageUuid)
     showOverviewSession(session)
+    if (next) resumeActivity(session, next)
   }, [workspaceId, showOverviewSession])
   const stopOverviewTurn = useStableEvent(() => {
     if (!selectedSession) return
