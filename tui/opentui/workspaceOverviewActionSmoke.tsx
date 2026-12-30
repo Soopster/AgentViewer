@@ -40,7 +40,7 @@ const key = async (name: string, sequence = '') => {
 }
 try {
   await setup.flush()
-  await key('down'); await key('down') // first window
+  await key('down') // it opens on the current workspace, so this is its first window
   await key('s', 's')
   assert.equal(shelved.current?.target, 'claude:overview-a', 'S runs the shelf shortcut while list focus is active')
   assert.ok(setup.captureCharFrame().includes('Press / to search'), 'shortcut characters do not enter the search field')

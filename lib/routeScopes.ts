@@ -133,6 +133,8 @@ export const ROUTE_SCOPES: Record<string, Partial<Record<HttpMethod, RouteScope>
   '/api/web/batch': { POST: 'read' },
   '/api/sidebar-preferences': { GET: 'read', PATCH: 'write' },
   '/api/spaces': { GET: 'read', POST: 'write' },
+  // Folder names anywhere on the computer, for a form only a full device can submit.
+  '/api/spaces/folders': { GET: 'write' },
   '/api/provider/instances': { GET: 'read' },
 
   // --- Files and source control ------------------------------------------

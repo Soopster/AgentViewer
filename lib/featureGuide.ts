@@ -533,6 +533,13 @@ export const FEATURE_GUIDE: readonly FeatureGuideEntry[] = [
     notes: ['The terminal only. It works with both rail styles.'],
   },
   {
+    id: 'spaces-lists', title: 'Spaces that scroll, and an easier way to make one', added: '2026-12-30', area: 'Workspace', command: 'spaces-switcher',
+    summary: 'The spaces manager, the workspace overview and the sidebar list scroll however many entries there are, open where you are, and show what each workspace holds. A new space is picked from your projects, and a new workspace can be named as you make it.',
+    tui: ['⌃B S opens the manager: + Workspace and + Space, or Ctrl+N and Ctrl+A.', 'New space: type part of a project\'s name, or a path; ↑↓ choose, Ctrl+→ looks inside a folder.', 'In the workspace overview, N makes a workspace in the space selected and Shift+N a space.'],
+    web: ['Ctrl+Shift+S opens the manager. Click a session in it to open that session in its workspace.', 'New space: type part of a project\'s name, or a path; Tab goes into a folder.', 'Double-click a workspace in the bar to rename it.'],
+    notes: ['Leave a workspace\'s name empty to get the next number.'],
+  },
+  {
     id: 'web-spaces', title: 'Spaces and workspaces on the Web', added: '2026-11-29', area: 'Workspace', command: 'spaces-switcher',
     summary: 'The Web now has the terminal app\'s Spaces and workspaces: one Space per project, each with numbered workspaces that keep their own tabs. The list is shared, so a space made in either app appears in both.',
     tui: ['Palette → "Spaces and workspaces" (or ⌃B S); Shift+←/→ steps through workspaces.', 'A space or workspace made on the Web shows up within a second.'],

@@ -172,10 +172,10 @@ export class SpacesController {
     const space = addSpaceTo(this.state, path.resolve(this.launchCwd, cwd), name)
     this.state.activeSpaceId = space.id; this.publish(); return space
   }
-  addWorkspace(spaceId: string): Workspace | null {
+  addWorkspace(spaceId: string, name?: string): Workspace | null {
     if (!this.state.spaces.some(space => space.id === spaceId)) return null
+    const workspace = addWorkspaceTo(this.state, spaceId, name)!
     this.leave()
-    const workspace = addWorkspaceTo(this.state, spaceId)!
     const space = this.state.spaces.find(space => space.id === spaceId)!
     space.activeWorkspaceId = workspace.id; this.state.activeSpaceId = space.id; this.publish(); return workspace
   }

@@ -25,7 +25,7 @@ export type WebSpacesSnapshot = { spaces: WebSpace[]; workspacesEnabled: boolean
 
 export type SpacesAction =
   | { action: 'add-space'; cwd: string; name?: string }
-  | { action: 'add-workspace'; spaceId: string }
+  | { action: 'add-workspace'; spaceId: string; name?: string }
   | { action: 'rename'; id: string; name: string }
   | { action: 'move'; id: string; delta: -1 | 1 }
   | { action: 'close'; id: string }

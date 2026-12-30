@@ -59,7 +59,7 @@ export async function POST(request: NextRequest) {
           return { spaceId: space.id, workspaceId: space.workspaces[0]!.id }
         }
         case 'add-workspace': {
-          const workspace = addWorkspaceTo(state, String(body.spaceId))
+          const workspace = addWorkspaceTo(state, String(body.spaceId), typeof body.name === 'string' ? body.name : undefined)
           if (!workspace) throw new Error('That space no longer exists')
           return { spaceId: body.spaceId, workspaceId: workspace.id }
         }

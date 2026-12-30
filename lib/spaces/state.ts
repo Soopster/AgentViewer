@@ -14,6 +14,7 @@ import { existsSync, mkdirSync, readFileSync, realpathSync, renameSync, statSync
 import path from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { withFileLock, withFileLockSync } from '../fileLock'
+import { nextWorkspaceName } from './list'
 
 export type SpaceId = string
 export type WorkspaceId = string
@@ -132,12 +133,10 @@ export function addSpaceTo(state: SpacesState, cwd: string, name?: string): Spac
   return space
 }
 
-export function addWorkspaceTo(state: SpacesState, spaceId: string): Workspace | null {
+export function addWorkspaceTo(state: SpacesState, spaceId: string, name = ''): Workspace | null {
   const space = state.spaces.find(entry => entry.id === spaceId)
   if (!space) return null
-  let number = 1
-  while (space.workspaces.some(workspace => workspace.name === String(number))) number++
-  const workspace = createWorkspace(String(number))
+  const workspace = createWorkspace(name.trim() ? cleanSpaceName(name) : nextWorkspaceName(space))
   space.workspaces.push(workspace)
   return workspace
 }

@@ -319,6 +319,11 @@ function Brumby() {
     if (!revealInOtherWorkspace(session, show)) show()
   }, [selectCommandPaletteSession, revealInOtherWorkspace])
 
+  const openWorkspaceSession = useCallback((session: Session, workspaceId: string) => {
+    const show = () => selectCommandPaletteSession(session)
+    if (!revealInOtherWorkspace(session, show, workspaceId)) show()
+  }, [selectCommandPaletteSession, revealInOtherWorkspace])
+
   const closeTab = useCallback((sessionKey: string) => {
     const { wasActive, adjacent } = closeNavigationTab(sessionKey)
     if (!wasActive) return
@@ -643,7 +648,7 @@ function Brumby() {
                   />
                 )}
               </ViewTransition>
-              {spacesManager ? <SpacesManager spaces={spaces} request={spacesManager} projectDirs={spaceProjectDirs} onClose={() => setSpacesManager(null)} /> : null}
+              {spacesManager ? <SpacesManager spaces={spaces} request={spacesManager} projectDirs={spaceProjectDirs} badges={workspaceBadgeMarks} activeTabs={openTabSessions} onOpenSession={openWorkspaceSession} onClose={() => setSpacesManager(null)} /> : null}
               <PaletteActionsPublisher {...paletteActionProps} />
               {commandPaletteOpen ? (
                 <CommandPalette

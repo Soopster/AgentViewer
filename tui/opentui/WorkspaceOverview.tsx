@@ -4,13 +4,19 @@ import type { TuiThemePalette } from '../theme'
 import { useAppState } from './workspaceContext'
 import type { SpacesController } from './spacesStore'
 import { overviewRows, workspaceOverview, subscribeWorkspaceOverview, type OverviewNode } from './workspaceOverviewData'
+import { ScrollRows } from './ScrollRows'
+import { fitPath, spacesCount } from '../../lib/spaces/list'
+import { sidebarQuietColor } from './app/SidebarChrome'
+import { TextAttributes } from '@opentui/core'
 import { MODAL_CONTENT_Z_INDEX } from './layers'
 import { fitText } from './textLayout'
 import { KeyHints } from './mouseKeys'
 
 type Key = { name: string; sequence: string; ctrl: boolean; shift: boolean }
 const overviewSelectionKey = (node: OverviewNode) => `${node.workspaceId ?? ''}\u0000${node.target ?? ''}`
-export function WorkspaceOverview({ controller, theme, width, height, onClose, onPick, onMove, onShelf, onShelfMany, onRestoreMany, onBatchAction, recentOnly, onKeyHandlerReady }: {
+export function WorkspaceOverview({ controller, theme, width, height, onClose, onPick, onMove, onShelf, onShelfMany, onRestoreMany, onBatchAction, recentOnly, onCreate, onKeyHandlerReady }: {
+  /** N: name a new workspace in this space. Shift+N: a new space. */
+  onCreate?: (spaceId: string | null) => void
   recentOnly?: boolean; controller: SpacesController; theme: TuiThemePalette; width: number; height: number
   onMove?: (node: OverviewNode) => void; onShelf?: (node: OverviewNode) => void; onShelfMany?: (nodes: OverviewNode[]) => void
   onRestoreMany?: (nodes: OverviewNode[]) => void
@@ -26,7 +32,8 @@ export function WorkspaceOverview({ controller, theme, width, height, onClose, o
   const [query, setQuery] = useState('')
   const [searchFocused, setSearchFocused] = useState(false)
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set())
-  const [cursor, setCursor] = useState(0)
+  // Unmoved, it is on the workspace you are in, however far down the list that is.
+  const [cursor, setCursor] = useState<number | null>(null)
   const [selectedTargets, setSelectedTargets] = useState<Set<string>>(new Set())
   const [menuStep, setMenuStep] = useState<'closed' | 'actions' | 'destination' | 'review'>('closed')
   const [actionCursor, setActionCursor] = useState(0)
@@ -56,13 +63,16 @@ export function WorkspaceOverview({ controller, theme, width, height, onClose, o
   const actions = ['tab', 'float', 'close', 'move'] as const
   const workspaces = nodes.flatMap(space => space.children)
   const destinations = workspaces.filter(workspace => workspace.id !== `workspace:${selectedNodes[0]?.workspaceId}`)
-  const index = Math.min(cursor, Math.max(0, rows.length - 1))
+  const index = Math.min(cursor ?? Math.max(0, recent || query ? 0 : rows.findIndex(row => row.current)), Math.max(0, rows.length - 1))
   const live = useRef({ rows, index })
   useLayoutEffect(() => { live.current = { rows, index } }, [rows, index])
-  const popWidth = Math.max(16, Math.min(width - 2, 110))
-  const popHeight = Math.max(6, Math.min(height - 2, 30))
+  const popWidth = Math.max(16, Math.min(width - 2, 120))
+  const popHeight = Math.max(6, Math.min(height - 2, 38))
   const capacity = Math.max(1, popHeight - 5)
-  const start = Math.max(0, index - capacity + 1)
+  const inner = popWidth - 4
+  // Names in one column and what they are in another, so either can be read down the list.
+  const titleWidth = Math.floor(inner * (inner < 70 ? 0.6 : 0.45))
+  const quiet = sidebarQuietColor(theme)
   const toggle = (id: string, close: boolean) => setCollapsed(previous => { const next = new Set(previous); if (close) next.add(id); else next.delete(id); return next })
   const handleKey = useCallback((key: Key) => {
     const { rows, index } = live.current
@@ -146,6 +156,9 @@ export function WorkspaceOverview({ controller, theme, width, height, onClose, o
     if (key.name === 'up' || key.name === 'down' || key.name === 'tab') {
       setCursor(Math.max(0, Math.min(rows.length - 1, index + (key.name === 'up' || key.shift ? -1 : 1)))); return true
     }
+    if (key.name === 'pageup' || key.name === 'pagedown') { setCursor(Math.max(0, Math.min(rows.length - 1, index + (key.name === 'pageup' ? -10 : 10)))); return true }
+    if (key.name === 'home' || key.name === 'end') { setCursor(key.name === 'home' ? 0 : Math.max(0, rows.length - 1)); return true }
+    if (sequence === 'n' && !key.ctrl && onCreate) { onCreate(key.shift || key.sequence === 'N' ? null : row?.spaceId ?? null); return true }
     if (key.name === 'right') {
       if (row?.children.length) { if (!query && collapsed.has(row.id)) toggle(row.id, false); else if (rows[index + 1]?.parent === row.id) setCursor(index + 1) }
       return true
@@ -162,20 +175,32 @@ export function WorkspaceOverview({ controller, theme, width, height, onClose, o
       return true
     }
     return false
-  }, [collapsed, onClose, onPick, onMove, onShelf, onShelfMany, onRestoreMany, query, searchFocused, menuStep, chosenAction, actionCursor, actions, destinations, destinationCursor, selectedTargets, selectedNodes, sameWorkspace, destinationWorkspaceId, onBatchAction])
+  }, [collapsed, onCreate, onClose, onPick, onMove, onShelf, onShelfMany, onRestoreMany, query, searchFocused, menuStep, chosenAction, actionCursor, actions, destinations, destinationCursor, selectedTargets, selectedNodes, sameWorkspace, destinationWorkspaceId, onBatchAction])
   useEffect(() => { onKeyHandlerReady(handleKey) }, [handleKey, onKeyHandlerReady])
   return <box id="window-switcher" position="absolute" left={Math.max(0, Math.floor((width - popWidth) / 2))} top={Math.max(0, Math.floor((height - popHeight) / 2))}
     width={popWidth} height={popHeight} border borderStyle="rounded" borderColor={theme.cyan} backgroundColor={theme.surface} zIndex={MODAL_CONTENT_Z_INDEX} paddingX={1} flexDirection="column">
-    <text fg={theme.cyan} wrapMode="none">{menuStep === 'closed' ? (recent ? 'Recent windows' : 'Workspace overview') : 'Window actions · preview'}</text>
-    <text id="window-switcher:query" fg={searchFocused ? theme.cyan : theme.dim} wrapMode="none">{fitText(searchFocused ? `Search: ${query}▏` : query ? `Search: ${query} · press / to edit` : 'Press / to search workspaces, windows, tabs, providers, or projects', popWidth - 4)}</text>
-    {menuStep === 'closed' ? <box flexGrow={1} overflow="hidden" flexDirection="column" onMouseScroll={event => { event.stopPropagation(); setCursor(Math.max(0, Math.min(rows.length - 1, index + (event.scroll?.direction === 'up' ? -1 : 1)))) }}>
-      {rows.length === 0 ? <text fg={theme.dim}>No matching windows</text> : rows.slice(start, start + capacity).map((row, offset) => <box key={row.id} id={`overview-node:${row.id}`} height={1} flexShrink={0} flexDirection="row" backgroundColor={index === start + offset ? theme.surface3 : undefined}
-        onMouseDown={event => { if (event.button === 2 && row.target) { event.stopPropagation(); if (row.shelved) onPick(row); else onMove?.(row); return } if (event.button !== 0) return; event.stopPropagation(); if (row.children.length && event.x < Math.floor((width - popWidth) / 2) + 5 + row.depth * 2) toggle(row.id, !collapsed.has(row.id)); else onPick(row) }}>
-        <text fg={selectedTargets.has(overviewSelectionKey(row)) ? theme.amber : index === start + offset ? theme.cyan : theme.text} wrapMode="none" selectable={false}>{fitText(`${selectedTargets.has(overviewSelectionKey(row)) ? '[x]' : '   '}${'  '.repeat(row.depth)}${row.children.length ? (!query && collapsed.has(row.id) ? '▸' : '▾') : '·'} ${row.title} · ${row.detail}`, popWidth - 4)}</text>
-      </box>)}
-    </box> : <box flexGrow={1} flexDirection="column" paddingY={1}>
+    <box height={1} flexShrink={0} flexDirection="row">
+      <text fg={theme.cyan} wrapMode="none">{menuStep === 'closed' ? (recent ? 'Recent windows' : 'Workspace overview') : 'Window actions · preview'}</text>
+      <box flexGrow={1} />
+      {menuStep === 'closed' && !recent && inner >= 60 ? <text fg={quiet} wrapMode="none">{selectedTargets.size ? `${selectedTargets.size} marked` : spacesCount(state.spaces)}</text> : null}
+    </box>
+    <text id="window-switcher:query" fg={searchFocused ? theme.cyan : theme.dim} wrapMode="none">{fitText(searchFocused ? `Search: ${query}▏` : query ? `Search: ${query} · press / to edit` : 'Press / to search workspaces, windows, tabs, providers, or projects', inner)}</text>
+    {menuStep === 'closed' ? rows.length === 0 ? <text flexGrow={1} fg={theme.dim}>No matching windows</text> : <ScrollRows id="overview-list" theme={theme} count={rows.length} index={index} room={capacity} follow={query} renderRow={(position, taken) => {
+      const row = rows[position]!
+      const marked = selectedTargets.has(overviewSelectionKey(row)), on = position === index
+      const isSpace = !row.workspaceId, isWorkspace = Boolean(row.workspaceId) && row.id === `workspace:${row.workspaceId}`
+      const chevron = row.children.length ? (!query && collapsed.has(row.id) ? '▸' : '▾') : isWorkspace || isSpace ? ' ' : '·'
+      return <box key={row.id} id={`overview-node:${row.id}`} height={1} flexShrink={0} flexDirection="row" backgroundColor={on ? theme.surface3 : undefined}
+        onMouseDown={event => { if (event.button === 2 && row.target) { event.stopPropagation(); if (row.shelved) onPick(row); else onMove?.(row); return } if (event.button !== 0) return; event.stopPropagation(); if (row.children.length && event.x < Math.floor((width - popWidth) / 2) + 7 + row.depth * 2) toggle(row.id, !collapsed.has(row.id)); else onPick(row) }}>
+        <text fg={marked ? theme.amber : on || isSpace || row.current ? theme.cyan : row.hidden ? quiet : theme.text} attributes={isSpace || row.current ? TextAttributes.BOLD : TextAttributes.NONE} wrapMode="none" selectable={false}>{fitText(`${marked ? '[x]' : '   '}${'  '.repeat(row.depth)}${chevron} ${row.title}`, titleWidth)}</text>
+        <text fg={on ? theme.muted : quiet} wrapMode="none" selectable={false}>{fitText(` ${row.current ? 'you are here · ' : ''}${isSpace ? fitPath(row.detail, inner - titleWidth - taken - 1) : row.detail}`, inner - titleWidth - taken)}</text>
+      </box>
+    }} /> : <box flexGrow={1} flexDirection="column" paddingY={1}>
       {menuStep === 'actions' ? actions.map((action, i) => <text key={action} fg={i === actionCursor ? theme.cyan : theme.text}>{`${i === actionCursor ? '›' : ' '} ${action}`}</text>) : null}
-      {menuStep === 'destination' ? destinations.map((workspace, i) => <text key={workspace.id} fg={i === destinationCursor ? theme.cyan : theme.text}>{`${i === destinationCursor ? '›' : ' '} ${workspace.title}`}</text>) : null}
+      {menuStep === 'destination' ? <ScrollRows id="overview-destinations" theme={theme} count={destinations.length} index={destinationCursor} room={capacity - 2} renderRow={i => {
+        const workspace = destinations[i]!
+        return <text key={workspace.id} height={1} flexShrink={0} wrapMode="none" fg={i === destinationCursor ? theme.cyan : theme.text}>{`${i === destinationCursor ? '›' : ' '} ${nodes.find(space => space.spaceId === workspace.spaceId)?.title ?? ''} / ${workspace.title}`}</text>
+      }} /> : null}
       {menuStep === 'review' ? <>
         <text fg={theme.text} wrapMode="word">{`Preview: ${chosenAction === 'float' ? `float 1 of ${selectedNodes.length} selected windows` : `${selectedNodes.length} windows · ${chosenAction}`}${chosenAction === 'move' ? ` to ${destinations.find(item => item.workspaceId === destinationWorkspaceId)?.title ?? 'workspace'}` : ''}`}</text>
         {(chosenAction === 'float' ? selectedNodes.slice(0, 1) : selectedNodes).slice(0, Math.max(1, capacity - 5)).map(node => <text key={node.target} fg={theme.dim} wrapMode="none">{`  · ${node.title}`}</text>)}
@@ -183,6 +208,6 @@ export function WorkspaceOverview({ controller, theme, width, height, onClose, o
         {!sameWorkspace ? <text fg={theme.red}>Select windows from one workspace to continue.</text> : <KeyHints hint={'Enter apply · Esc back'} theme={theme} fg={theme.amber} />}
       </> : null}
     </box>}
-    <KeyHints hint={menuStep === 'closed' ? '↑↓ select · Space mark · A actions · S shelf · U restore · / search · Enter open · Ctrl+W move · Esc close' : '↑↓ choose · Enter preview/apply · Esc back'} theme={theme} fg={theme.dim} width={popWidth - 4} />
+    <KeyHints hint={menuStep === 'closed' ? `↑↓ select · ${onCreate && !recent ? 'N new workspace · Shift+N new space · ' : ''}Space mark · A actions · S shelf · U restore · / search · Enter open · Ctrl+W move · Esc close` : '↑↓ choose · Enter preview/apply · Esc back'} theme={theme} fg={theme.dim} width={inner} wrap={popHeight >= 20} />
   </box>
 }

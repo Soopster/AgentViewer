@@ -19,6 +19,7 @@ import { writeClipboard } from '../clipboard'
 import { PluginSurfaceHost } from '../../shell/PluginSurfaceHost'
 import { Drawn, markRootRender } from '../../cell'
 import { SpacesManager, WorkspaceTabs } from '../../SpacesNavigation'
+import { NEW_SPACE_ID, newWorkspaceIn } from '../../../../lib/spaces/list'
 import { StripItemsFeed } from '../overlays/StripItemsFeed'
 import { ModAppPublisher } from '../overlays/ModAppPublisher'
 import { FloatingWindowLayer } from '../overlays/FloatingWindowLayer'
@@ -102,6 +103,9 @@ const NO_PANEL_CARDS: TuiTranscriptCard[] = []
 const NO_PANEL_MESSAGES: ThreadedMessage[] = []
 /** What a plugin's strip item may read, shared with the Omni bar's items. */
 const STRIP_ITEM_SERVICES = { beads: tuiBeads, schedules: tuiSchedules, 'focus-mode': tuiFocus, projects: tuiProjects } as const
+
+// Asked for only when a new space is being made: it opens the search index.
+const knownProjectFolders = async () => (await import('../../../../lib/spaces/projects')).knownProjects()
 
 export function useWorkspaceLayout({ props, shell, selection, interaction, lifecycle, attention, transcript, rail, composer, geometry, reader, views, sessionActions, creation, sidebarRows, sending, position, presentation, layouts, surfaces, pluginCommands, overview, services, arrangement, focus, keys, windowOverview, rendering }: {
   props: WorkspaceProps
@@ -349,7 +353,7 @@ export function useWorkspaceLayout({ props, shell, selection, interaction, lifec
         return spacesMenuOpen ? <Drawn from={[spacesMenuSelectionCell, spacesCloseIdCell, spacesQuickSwitchCell, spacesPickedFolderCell]}>{() => {
         const spacesMenuSelection = spacesMenuSelectionCell.get(), spacesCloseId = spacesCloseIdCell.get(), spacesQuickSwitch = spacesQuickSwitchCell.get(), spacesPickedFolder = spacesPickedFolderCell.get()
         return <SpacesManager controller={workspaceContext.controller} theme={theme} width={width} height={height} initialId={spacesMenuSelection} closeId={spacesCloseId} quickSwitch={spacesQuickSwitch} onClose={() => { setSpacesMenuOpen(false); setSpacesPickedFolder(undefined) }} onKeyHandlerReady={handler => { spacesKeyRef.current = handler }}
-        initialFolder={spacesPickedFolder} onBrowseFolder={browseFolderForSpace} />
+        loadProjects={knownProjectFolders} initialFolder={spacesPickedFolder} onBrowseFolder={browseFolderForSpace} />
       }}</Drawn> : null
       }}</Drawn>
       {workspaceSwitcherVisible ? <WorkspaceTabs theme={theme} width={width} onManage={openSpaces} under={fullScreenPopoverOpen}
@@ -1175,6 +1179,7 @@ export function useWorkspaceLayout({ props, shell, selection, interaction, lifec
           onShelf={shelfOverviewWindow}
           onShelfMany={shelfOverviewWindows}
           onRestoreMany={restoreOverviewWindows}
+          onCreate={workspacesEnabled ? spaceId => { setWindowSwitcherOpen(false); openSpaces(spaceId ? newWorkspaceIn(spaceId) : NEW_SPACE_ID) } : undefined}
           onBatchAction={applyOverviewWindowAction}
           onPick={pickOverviewNode} onClose={() => setWindowSwitcherOpen(false)}
           onKeyHandlerReady={(handler) => { windowSwitcherKeyRef.current = handler }} />

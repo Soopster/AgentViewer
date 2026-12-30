@@ -44,7 +44,8 @@ function Fixture() {
       <div data-testid="selected">{navigation.location.kind === 'session' ? navigation.location.key : 'none'}</div>
       {['s1', 's2', 's3'].map(id => <button key={id} onClick={() => dispatch({ type: 'session', session: session(id), target: null })}>Open {id}</button>)}
       {['s1', 's2', 's4'].map(id => <button key={id} onClick={() => { const show = () => dispatch({ type: 'session', session: session(id), target: null }); if (!reveal(session(id), show)) show() }}>Go to {id}</button>)}
-      {manager ? <SpacesManager spaces={spaces} request={manager} projectDirs={[]} onClose={() => setManager(null)} /> : null}
+      {manager ? <SpacesManager spaces={spaces} request={manager} projectDirs={[]} badges={badges} activeTabs={navigation.tabs}
+        onOpenSession={(tab, workspaceId) => { const show = () => dispatch({ type: 'session', session: tab as Session, target: null }); if (!reveal(tab, show, workspaceId)) show() }} onClose={() => setManager(null)} /> : null}
       {studio ? <WebViewStudio library={library} apply={(spec, base) => publishWebViewStyle(webViewStyleOf(spec, base))} onClose={() => setStudio(false)} /> : null}
     </main>
   </div>

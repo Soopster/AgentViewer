@@ -1,0 +1,145 @@
+/** @jsxImportSource @opentui/react */
+// Many spaces: the manager, the overview and the rail scroll to every one, by key and by wheel, and
+// making a space or workspace says what it will do before it does it.
+import React from 'react'
+import assert from 'node:assert/strict'
+import { mkdirSync, mkdtempSync, realpathSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+import { DARK_THEME } from '../theme'
+import { testRender, act } from './testRender'
+import { SpacesController } from './spacesStore'
+import { NEW_SPACE_ID, SpacesManager, SpacesRail } from './SpacesNavigation'
+import { WorkspaceOverview } from './WorkspaceOverview'
+import { WorkspaceContext } from './workspaceContext'
+import { firstMatch, folderChoices, newWorkspaceIn, shortPath, spacesRows } from '../../lib/spaces/list'
+
+const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'brumby-spaces-list-')))
+const folder = (name: string) => { const made = path.join(root, name); mkdirSync(made, { recursive: true }); return made }
+const controller = new SpacesController(folder('home'))
+const names = Array.from({ length: 30 }, (_, index) => `project-${String(index + 1).padStart(2, '0')}`)
+for (const name of names) controller.addSpace(folder(name))
+const target = controller.getSnapshot().spaces.find(space => space.name === 'project-20')!
+const review = controller.addWorkspace(target.id, 'Review')!
+assert.equal(review.name, 'Review', 'a workspace takes the name it was given')
+assert.equal(controller.addWorkspace(target.id, '  ')!.name, '2', 'without one it takes the next number')
+assert.throws(() => controller.addWorkspace(target.id, 'x'.repeat(61)), /60 characters/)
+const runtime = controller.runtime(review)
+runtime.persistent.add('openTabSessions')
+runtime.set('openTabSessions', [{ sessionId: 'a', provider: 'claude', cwd: root, summary: 'Fix the login page' }])
+
+// The list both apps draw.
+const spaces = controller.getSnapshot().spaces
+assert.deepEqual(spacesRows(spaces, 'review').map(row => row.workspace?.name ?? row.space.name), ['project-20', 'Review'], 'a workspace found keeps its space above it')
+assert.equal(firstMatch(spacesRows(spaces, 'review'), 'review'), 1, 'the search lands on the workspace')
+assert.equal(firstMatch(spacesRows(spaces, 'project-07'), 'project-07'), 0)
+assert.equal(shortPath('/Users/someone/work/app'), '~/work/app'); assert.equal(shortPath('/Users'), '/Users')
+assert.deepEqual(folderChoices('api', ['/w/web', '/w/api', '/api/docs', '/x/api'], [], [{ id: 's', name: 'api', cwd: '/w/api', workspaces: [] }]).map(choice => [choice.path, choice.note]),
+  [['/x/api', 'project'], ['/api/docs', 'project'], ['/w/api', 'has a space']], 'a project by name first, one that already has a space last')
+
+type Handler = (key: { name: string; sequence: string; ctrl: boolean; shift: boolean }) => boolean
+let handler: Handler = () => false
+let closed = 0, created: string | null | undefined
+const show = async (node: React.ReactNode, width = 110, height = 30) => {
+  const setup = await testRender(node, { width, height })
+  const settle = async (ms = 40) => { await act(async () => { await setup.flush(); await new Promise(resolve => setTimeout(resolve, ms)); await setup.flush() }) }
+  await settle()
+  return { setup, settle, screen: () => setup.captureCharFrame(),
+    key: async (name: string, extra: { sequence?: string; ctrl?: boolean; shift?: boolean } = {}) => { await act(async () => { handler({ name, sequence: extra.sequence ?? '', ctrl: !!extra.ctrl, shift: !!extra.shift }) }); await settle() },
+    find: (id: string) => setup.renderer.root.findDescendantById(id) as unknown as { x: number; y: number; width: number; height: number; value?: string } | undefined,
+    wheel: async (id: string, direction: 'up' | 'down', times: number) => {
+      const box = setup.renderer.root.findDescendantById(id)!
+      for (let turn = 0; turn < times; turn++) await act(async () => { await setup.mockMouse.scroll(box.x + 2, box.y + 1, direction) })
+      await settle()
+    },
+    type: async (text: string) => { await act(async () => { await setup.mockInput.typeText(text) }); await settle(120) },
+    done: () => act(() => setup.renderer.destroy()) }
+}
+const print = (label: string, frame: string) => { if (process.env.SHOW) console.log(`\n== ${label}\n${frame}`) }
+const manager = (extra: Partial<React.ComponentProps<typeof SpacesManager>> = {}, width = 110, height = 30) => <SpacesManager controller={controller} theme={DARK_THEME} width={width} height={height}
+  onClose={() => { closed++ }} onKeyHandlerReady={next => { handler = next as Handler }} {...extra} />
+try {
+  {
+    controller.activate(target.id, review.id)
+    const view = await show(manager())
+    print('manager', view.screen())
+    assert.match(view.screen(), /31 spaces · 33 workspaces/)
+    assert(view.find(`spaces-manager:row:${review.id}`), 'it opens showing the workspace you are in, wherever that is in the list')
+    assert.match(view.screen(), /▸ Review.*Fix the login page/, 'a workspace says what it has open')
+    assert(!view.find(`spaces-manager:row:${spaces[0]!.id}`), 'only the rows that fit are drawn')
+    await view.wheel('spaces-manager:list', 'up', 60)
+    assert(view.find(`spaces-manager:row:${spaces[0]!.id}`), 'the wheel reaches the first space')
+    await view.wheel('spaces-manager:list', 'down', 90)
+    print('manager, bottom', view.screen())
+    assert(view.find(`spaces-manager:row:${spaces.at(-1)!.workspaces[0]!.id}`), 'and the last')
+    await view.key('down')
+    assert(view.find(`spaces-manager:row:${target.workspaces[2]!.id}`), 'a key brings the choice back into view')
+    await view.type('login')
+    assert.match(view.screen(), /project-20/); assert(!view.screen().includes('project-21'), 'search looks at what is open')
+    await view.key('return')
+    assert.equal(controller.activeWorkspace()!.id, review.id)
+    view.done()
+  }
+  {
+    const view = await show(manager({ initialId: newWorkspaceIn(target.id) }))
+    print('new workspace', view.screen())
+    assert.match(view.screen(), /New workspace in project-20/); assert.match(view.screen(), /leave empty for 3/)
+    await view.type('Spike')
+    closed = 0
+    await view.key('return')
+    assert.equal(controller.activeWorkspace()!.name, 'Spike'); assert.equal(closed, 1)
+    view.done()
+  }
+  {
+    const outside = folder('work/new-api'); folder('work/new-web')
+    const view = await show(manager({ initialId: NEW_SPACE_ID, loadProjects: async () => [outside, path.join(root, 'project-03')], onBrowseFolder: () => {} }))
+    print('new space', view.screen())
+    assert.match(view.screen(), /New space · project directory/); assert.match(view.screen(), /new-api/); assert.match(view.screen(), /has a space/)
+    await view.type('api')
+    assert.match(view.screen(), /Enter makes “new-api”/, 'it says what Enter will do')
+    await act(async () => { view.find('spaces-manager:edit')!.value = `${root}/work/new-w` }); await view.settle(150)
+    print('typing a path', view.screen())
+    assert.match(view.screen(), /No such folder yet/); assert(view.find('spaces-manager:folder:0'), 'folders that begin that way are offered')
+    const before = controller.getSnapshot().spaces.length
+    await view.key('return')
+    assert.match(view.screen(), /existing project directory/, 'a folder that is not there is refused')
+    assert.equal(controller.getSnapshot().spaces.length, before)
+    await view.key('down'); await view.key('return')
+    assert.equal(controller.activeSpace()!.cwd, path.join(root, 'work/new-web'))
+    view.done()
+  }
+  {
+    controller.activate(target.id, review.id)
+    const view = await show(<WorkspaceOverview controller={controller} theme={DARK_THEME} width={110} height={30} onPick={() => {}} onClose={() => {}} onCreate={id => { created = id }} onKeyHandlerReady={next => { handler = next }} />)
+    print('overview', view.screen())
+    assert(view.find(`overview-node:workspace:${review.id}`), 'the overview opens on the workspace you are in')
+    assert.match(view.screen(), /you are here/)
+    await view.wheel('overview-list', 'up', 120)
+    assert(view.find(`overview-node:space:${spaces[0]!.id}`), 'the wheel reaches the first space')
+    await view.key('end')
+    assert.match(view.screen(), /new-web/, 'End reaches the last')
+    await view.key('home'); await view.key('n', { sequence: 'n' })
+    assert.equal(created, spaces[0]!.id, 'N makes a workspace in the space chosen')
+    await view.key('n', { sequence: 'N', shift: true })
+    assert.equal(created, null)
+    view.done()
+  }
+  for (const expanded of [false, true]) {
+    const space = controller.activeSpace()!
+    const view = await show(<WorkspaceContext.Provider value={{ controller, space, runtime: controller.runtime(controller.activeWorkspace()!) }}><box width={40} height={16} flexDirection="column">
+      <SpacesRail theme={DARK_THEME} width={40} onManage={() => {}} expanded={expanded} /></box></WorkspaceContext.Provider>, 60, 20)
+    print(`rail ${expanded}`, view.screen())
+    assert(view.find(`space:${space.id}`) || view.find(`rail-workspace:${space.activeWorkspaceId}`), 'the rail shows the space you are in')
+    await view.wheel('spaces-list', 'down', 120)
+    assert(view.find(expanded ? `rail-workspace:${controller.getSnapshot().spaces.at(-1)!.workspaces[0]!.id}` : `space:${controller.getSnapshot().spaces.at(-1)!.id}`), 'the wheel reaches the last space')
+    view.done()
+  }
+  {
+    const view = await show(manager({ initialId: review.id }, 40, 14), 40, 14)
+    print('narrow', view.screen())
+    assert(view.find(`spaces-manager:row:${review.id}`))
+    view.done()
+  }
+  console.log('Spaces lists smoke passed (scrolling, search, new workspace, new space, overview, rail, narrow)')
+} finally { rmSync(root, { recursive: true, force: true }) }
+process.exit(0)

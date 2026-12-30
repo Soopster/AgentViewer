@@ -747,6 +747,13 @@ export async function readIndexedSessionCwds(): Promise<IndexedSessionCwd[]> {
   return querySessionCwds(createIndexReader(await getDatabase()))
 }
 
+/** Folders sessions ran in, latest first. */
+export async function readIndexedProjects(): Promise<string[]> {
+  if (persistenceDisabled()) return []
+  const rows = await createIndexReader(await getDatabase())("SELECT cwd FROM sessions WHERE cwd IS NOT NULL AND cwd != '' GROUP BY cwd ORDER BY MAX(COALESCE(last_modified, 0)) DESC LIMIT 300", [])
+  return rows.map(row => String(row.cwd))
+}
+
 /** Usage rows of these sessions, in transcript order. */
 export async function readUsageRowsForSessions(sessionKeys: string[]): Promise<UsageRow[]> {
   if (persistenceDisabled() || sessionKeys.length === 0) return []

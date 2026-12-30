@@ -37,3 +37,15 @@
 `npm run spaces:smoke`: `scripts/spacesSharedSmoke.ts` (a real controller and the route on one
 directory; dropping either merge, the value merge, or `checkDisk` was verified to fail it) and
 `scripts/webSpacesBrowserSmoke.ts` (Chrome over the real route; dropping the restore fails it).
+
+## Lists of spaces, and making one
+
+`lib/spaces/list.ts` decides what the manager lists in both apps (search, the space heading kept above a matching workspace, the row a search lands on, the next workspace number, the order of folder suggestions). Change it there, not in one app.
+
+- **Terminal lists use `ScrollRows.tsx`**: one-line rows, only the visible ones mounted. The wheel moves the view and leaves the choice; a key brings the choice back into view. One step off the edge scrolls one row, a jump lands with rows on both sides.
+- **Suggested projects come from the search index** (`lib/spaces/projects.ts`), not from the loaded session list, which can be scoped to one project. It is read only when "New space" opens, because it opens the index. Temporary folders and folders that are gone are left out.
+- **`GET /api/spaces/folders`** completes a path. It has the `write` scope: a read-only device must not list the disk, and `/api/web/batch` refuses it for the same reason.
+- `useWorkspaceNavigation`'s `reveal(session, arrive, within)`: `within` is the workspace whose chip was clicked. Without it, a session open in two workspaces would show in the wrong one.
+- The Web's workspace bar has `contain: inline-size`. Without it many tabs widen the column, and `+` goes off the screen.
+
+Pinned by `tui/opentui/spacesListSmoke.tsx` (`SHOW=1` prints the screens) and `scripts/webSpacesBrowserSmoke.ts` (`SHOTS=<folder>` saves pictures).

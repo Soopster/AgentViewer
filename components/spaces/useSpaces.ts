@@ -92,7 +92,7 @@ export function useSpaces(visible: boolean) {
   const actions = useMemo(() => ({
     activate,
     addSpace: async (cwd: string, name?: string) => { const result = await send({ action: 'add-space', cwd, name }); if (result?.spaceId) activate(result.spaceId, result.workspaceId) },
-    addWorkspace: async (spaceId: string) => { const result = await send({ action: 'add-workspace', spaceId }); if (result?.workspaceId) activate(spaceId, result.workspaceId) },
+    addWorkspace: async (spaceId: string, name?: string) => { const result = await send({ action: 'add-workspace', spaceId, name }); if (result?.workspaceId) activate(spaceId, result.workspaceId) },
     rename: (id: string, name: string) => send({ action: 'rename', id, name }),
     move: (id: string, delta: -1 | 1) => send({ action: 'move', id, delta }),
     close: (id: string) => send({ action: 'close', id }),

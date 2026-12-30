@@ -42,7 +42,7 @@ function brumbyLocation(location: WebWorkspaceLocation): BrumbyLocation {
  * write into the next workspace.
  *
  * Returns `reveal`: a session another workspace has as a tab is shown there. True when it was
- * found, and then `arrive` runs once that workspace's own tabs are back.
+ * found, and then `arrive` runs once that workspace's own tabs are back. `within` names the workspace to show it in.
  */
 export function useWorkspaceNavigation({ spaces, navigation, restore, scope, setScope }: {
   spaces: SpacesModel
@@ -105,14 +105,14 @@ export function useWorkspaceNavigation({ spaces, navigation, restore, scope, set
     return () => { window.removeEventListener('pagehide', leave); leave() }
   }, [])
 
-  return useCallback((session: SessionIdentity, arrive: () => void): boolean => {
+  return useCallback((session: SessionIdentity, arrive: () => void, within?: string): boolean => {
     const { spaces: { spaces: all, activeSpace, activeWorkspace, workspacesEnabled, activate }, navigation: { tabs } } = latest.current
     const key = sessionIdentityKey(session)
     const open = (sessions: readonly SessionIdentity[]) => sessions.some(tab => sessionIdentityKey(tab) === key)
-    if (!workspacesEnabled || open(tabs)) return false
+    if (within ? within === activeWorkspace?.id : !workspacesEnabled || open(tabs)) return false
     // This Space's workspaces first.
     for (const space of [...all].sort((a, b) => Number(b.id === activeSpace?.id) - Number(a.id === activeSpace?.id))) {
-      const holder = space.workspaces.find(workspace => workspace.id !== activeWorkspace?.id && open(workspace.web.tabs))
+      const holder = space.workspaces.find(workspace => within ? workspace.id === within : workspace.id !== activeWorkspace?.id && open(workspace.web.tabs))
       if (!holder) continue
       arrival.current = { id: holder.id, arrive }
       activate(space.id, holder.id)

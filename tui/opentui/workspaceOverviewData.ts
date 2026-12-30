@@ -5,10 +5,11 @@ import { orderWindows, isSurfaceWindowKey, surfaceIdOfKey } from './windowOrder'
 import { surfaceTitle, surfaceKindOf, WINDOW_SURFACE_TITLES } from './windowSurfaceNames'
 import { liveStacks } from './windowTabs'
 import type { WorkspaceRuntime, SpacesController } from './spacesStore'
+import { shortPath } from '../../lib/spaces/list'
 import type { ShelvedWindow } from './workspaceWindowShelf'
 
 export type OverviewWindow = { key: string; title: string; detail: string; hidden: boolean; badge?: string; tabs?: OverviewWindow[] }
-export type OverviewNode = { id: string; title: string; detail: string; spaceId: string; workspaceId?: string; target?: string; shelved?: boolean; children: OverviewNode[] }
+export type OverviewNode = { id: string; title: string; detail: string; spaceId: string; workspaceId?: string; target?: string; shelved?: boolean; hidden?: boolean; current?: boolean; children: OverviewNode[] }
 export type OverviewRow = OverviewNode & { depth: number; parent?: string; matched: boolean }
 
 const OVERVIEW_FIELDS = ['windowOverviewWindows', 'windowAttention', 'windowSurfaceMeta', 'openTabSessions', 'readerSession', 'splitPinnedKeys', 'splitPaneCount', 'windowSurfaces', 'windowOrder', 'windowStacks', 'floatingWindow', 'popoverTabs', 'activePopoverTab', 'selectedSessionKey', 'workspaceHasSession', 'windowZoom', 'shelvedWindowKeys'] as const
@@ -73,24 +74,24 @@ export function workspaceWindowOverview(runtime: WorkspaceRuntime): OverviewWind
 
 export function workspaceOverview(controller: SpacesController): OverviewNode[] {
   return controller.getSnapshot().spaces.map(space => ({
-    id: `space:${space.id}`, title: space.name, detail: space.cwd, spaceId: space.id,
+    id: `space:${space.id}`, title: space.name, detail: shortPath(space.cwd), spaceId: space.id,
     children: space.workspaces.map(workspace => {
       const runtime = controller.runtime(workspace)
       const windows = workspaceWindowOverview(runtime)
       const shelvedKeys = [...new Map((runtime.get('shelvedWindowKeys', [] as ShelvedWindow[], true) as ShelvedWindow[]).map(item => [item.key, item])).values()]
       const node = (window: OverviewWindow, tab = false): OverviewNode => ({
         id: `${workspace.id}:${tab ? 'tab' : 'window'}:${window.key}`, title: `${window.badge ? `${window.badge} ` : ''}${window.title}`,
-        detail: `${window.detail}${window.hidden ? ' · hidden' : ''}`, spaceId: space.id, workspaceId: workspace.id, target: window.key,
+        detail: window.hidden && !window.detail.startsWith('hidden') ? `hidden · ${window.detail}` : window.detail, hidden: window.hidden, spaceId: space.id, workspaceId: workspace.id, target: window.key,
         children: tab ? [] : (window.tabs ?? []).map(tab => node(tab, true)),
       })
       const shelf: OverviewNode | null = shelvedKeys.length ? {
-        id: `shelf:${workspace.id}`, title: 'Shelf', detail: `${shelvedKeys.length} parked windows`, spaceId: space.id, workspaceId: workspace.id,
+        id: `shelf:${workspace.id}`, title: 'Shelf', detail: `${shelvedKeys.length} parked`, spaceId: space.id, workspaceId: workspace.id,
         children: shelvedKeys.map(item => ({
           id: `${workspace.id}:shelf:${item.key}`, title: `↥ ${item.key.startsWith('surface:') ? surfaceTitle(surfaceIdOfKey(item.key)) : sessionByShelfTitle(runtime, item.key)}`,
           detail: 'shelved · Enter to restore', spaceId: space.id, workspaceId: workspace.id, target: item.key, shelved: true, children: [],
         })),
       } : null
-      return { id: `workspace:${workspace.id}`, title: `${controller.getAttention(workspace.id) || ''} ${workspace.name}`, detail: `${windows.length} windows${shelvedKeys.length ? ` · ${shelvedKeys.length} shelved` : ''}`, spaceId: space.id, workspaceId: workspace.id, children: [...windows.map(window => node(window)), ...(shelf ? [shelf] : [])] }
+      return { id: `workspace:${workspace.id}`, current: workspace.id === controller.activeWorkspace()?.id, title: `${controller.getAttention(workspace.id) || ''} ${workspace.name}`.trim(), detail: `${windows.length ? `${windows.length} window${windows.length === 1 ? '' : 's'}` : 'empty'}${shelvedKeys.length ? ` · ${shelvedKeys.length} shelved` : ''}`, spaceId: space.id, workspaceId: workspace.id, children: [...windows.map(window => node(window)), ...(shelf ? [shelf] : [])] }
     }),
   }))
 }
