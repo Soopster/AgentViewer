@@ -15,6 +15,7 @@
 // state. Keep adapter modules stateless for that reason — any warm resource
 // belongs in the existing per-instance pools (claudePool, acpClientPool, …).
 
+import type { EarlierHistory } from '../earlierHistory'
 import type { StoredSubagent } from '../subagentActivity'
 import type { ContextTier as CopilotContextTier } from '@microsoft/copilot-sdk'
 import type {
@@ -159,9 +160,9 @@ export interface SessionAdapter {
    *  ask. Omitted, or `null` → the provider cannot tell, so the transcript is read. */
   readTranscriptRevision?(sessionId: string): Promise<string | null>
 
-  /** The conversation including what compaction replaced. Omitted → empty
+  /** The conversation from `back` compactions before the newest one on. Omitted → empty
    *  list: for the other providers readAllMessages is already all of it. */
-  readEarlierMessages?(sessionId: string): Promise<SessionMessage[]>
+  readEarlierMessages?(sessionId: string, back: number): Promise<EarlierHistory>
 
   /** Transcript of one spawned subagent. Omitted → empty list: a provider
    *  without subagents has none, which is a real answer. */

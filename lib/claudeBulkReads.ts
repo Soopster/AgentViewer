@@ -45,6 +45,25 @@ function shownPart(entry: Entry): Entry | null {
   return rest
 }
 
+/** A session's rows from `back` compactions before the newest one on, as they go by: a long session has dozens, and all of them at once are 85MB. */
+export function compactionsBack(back: number) {
+  const parts: Entry[][] = [[]]
+  let more = false
+  return {
+    add(whole: Entry) {
+      const entry = shownPart(whole)
+      if (!entry) return
+      if (entry.type === 'system' && entry.subtype === 'compact_boundary' && !entry.isSidechain) {
+        parts.push([])
+        if (parts.length > back + 1) { parts.shift(); more = true }
+      }
+      parts.at(-1)!.push(entry)
+    },
+    rows: () => joinCompactions(parts.flat()),
+    more: () => more,
+  }
+}
+
 type Compaction = { preservedMessages?: { uuids?: unknown }; preservedSegment?: unknown }
 
 /** Keeps what the SDK shows of a session as its rows go by: from the newest compaction on, and what that one carried over. */
@@ -117,14 +136,14 @@ export const CLAUDE_BULK_READS = {
     return reports
   },
 
-  async earlier(target: Target) {
-    const entries: Entry[] = []
+  async earlier({ back, ...target }: Target & { back: number }) {
+    const kept = compactionsBack(back)
     await importSessionToStore(target.sessionId, {
-      append: async (key, batch) => { if (!key.subpath) for (const entry of batch) { const part = shownPart(entry as unknown as Entry); if (part) entries.push(part) } },
+      append: async (key, batch) => { if (!key.subpath) for (const entry of batch) kept.add(entry as unknown as Entry) },
       load: async () => null,
     }, { includeSubagents: false, ...at(target) })
-    const store: SessionStore = { append: async () => {}, load: async () => entries.length ? joinCompactions(entries) as never : null }
-    return getSessionMessages(target.sessionId, { sessionStore: store })
+    const store: SessionStore = { append: async () => {}, load: async () => kept.rows() as never }
+    return { messages: await getSessionMessages(target.sessionId, { sessionStore: store }), more: kept.more() }
   },
 
   async agentCalls(target: Target) { return agentCallsOf(await sessionMessages(target) as Row[]) },
@@ -155,6 +174,6 @@ type Output<K extends BulkReadName> = Awaited<ReturnType<Reads[K]>>
 /** `bytes`: the transcript's size where it is known. Not for a session kept in a configured store. */
 export async function claudeBulkRead<K extends BulkReadName>(name: K, input: Omit<Input<K>, 'dir'>, bytes = Infinity): Promise<Output<K>> {
   const whole = { ...input, dir: claudeSessionOptions(input.sessionId).dir } as Input<K>
-  const answer = claudeBulkReadsHandedOver(bytes) ? await runClaudeBulkRead(name, whole) : undefined
+  const answer = claudeBulkReadsHandedOver(bytes) ? await runClaudeBulkRead(name, whole, bytes) : undefined
   return (answer ? answer.value : await (CLAUDE_BULK_READS[name] as (input: Input<K>) => unknown)(whole)) as Output<K>
 }

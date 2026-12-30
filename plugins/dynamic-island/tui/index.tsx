@@ -8,9 +8,8 @@ import type { ActivityInput, ActivityStatus } from '../../../lib/plugins/activit
 import { retainTaskActivities, subscribeActiveSessions } from '../retained'
 import { useActivityActions } from '../useActivityActions'
 import { shortenScratchPaths, summarizeActivities } from '../summary'
-import { createIdleStop, startWorker, type TuiWorker } from '../../../tui/opentui/shell/sdk'
 import { getLoadingProviders, getServerLoadingProviders, providerLoadingLabel, subscribeLoadingProviders } from '../../../lib/providerLoading'
-import { hasBackgroundWork, sendTaskSnapshot } from './taskTransfer'
+import { taskActivities } from '../taskActivities'
 import { tuiNotifications } from '../../../lib/plugins/notifications'
 import { useActivitySource } from '../../../lib/plugins/useActivityFeed'
 import { useExpandedActivity } from '../../../lib/plugins/useActivityFeed'
@@ -57,73 +56,25 @@ function IslandWidget({ theme, width, runCommand }: TuiPluginWidgetProps) {
   const notices = useSyncExternalStore(tuiNotifications.subscribe, tuiNotifications.getSnapshot, tuiNotifications.getServerSnapshot)
   useActivitySource(feed, 'notifications', notices.map(item => ({ ...item, id: `notification:${item.id}`, source: 'notifications' })))
   useEffect(() => {
-    let worker: TuiWorker | undefined
-    let busy = false
-    let stopped = false
-    let sent: readonly ObservedTranscript[] = []
-    let workerHas = sent
-    let pending = sent
-    let answered: readonly ActivityInput[] = []
-    let dirty = false
+    // Under a millisecond for the longest transcripts, so it is done here: a worker for it kept a 22MB process awake.
+    let observed: readonly ObservedTranscript[] = []
+    let summary: readonly ActivityInput[] = []
     let timer: ReturnType<typeof setTimeout> | undefined
-    // Its copy of the transcripts goes with it: the next summary sends them again.
-    const idleStop = createIdleStop(() => {
-      if (busy || !worker) return
-      worker.onmessage = null
-      worker.onerror = null
-      worker.terminate()
-      worker = undefined
-      workerHas = []
-    })
-    const send = () => {
-      if (busy) { dirty = true; return }
-      pending = transcripts.read()
-      if (!worker) {
-        // Switching workspaces remounts the widget. Skip worker startup for
-        // empty workspaces and visits shorter than the initial debounce.
-        if (!hasBackgroundWork(pending)) {
-          feed.replaceSource('background-tasks', retainTaskActivities([], []))
-          return
-        }
-        try { worker = startWorker('plugins/dynamic-island/tui/taskWorker') }
-        catch (error) { console.error('Activity task worker unavailable:', error); return }
-        worker.onmessage = receive
-        worker.onerror = event => { busy = false; console.error('Activity task worker failed:', event) }
-      }
-      const activeWorker = worker
-      busy = true
-      idleStop.busy()
-      dirty = false
-      void sendTaskSnapshot(pending, workerHas, message => activeWorker.postMessage(message), () => stopped).catch(error => {
-        busy = false
-        console.error('Activity task transfer failed:', error)
-        if (dirty && !stopped) request()
-      })
+    const publish = () => feed.replaceSource('background-tasks', retainTaskActivities(observed, summary))
+    const summarize = () => {
+      timer = undefined
+      observed = transcripts.read()
+      summary = taskActivities(observed.map(entry => ({ ...entry, persisted: entry.taskSnapshot ?? entry.persisted })))
+      publish()
     }
-    const request = () => { if (!timer) timer = setTimeout(() => { timer = undefined; send() }, TASK_SUMMARY_MS) }
-    const receive = (event: MessageEvent<{ items?: ActivityInput[]; error?: string }>) => {
-      busy = false
-      if (event.data.items) {
-        sent = workerHas = pending
-        answered = event.data.items
-        feed.replaceSource('background-tasks', retainTaskActivities(sent, answered))
-      }
-      if (event.data.error) console.error('Activity task summary failed:', event.data.error)
-      if (dirty && !stopped) request()
-      idleStop.idle()
-    }
-    const transcripts = observeTranscripts('tui', request)
-    timer = setTimeout(() => { timer = undefined; send() }, 200)
+    const transcripts = observeTranscripts('tui', () => { timer ??= setTimeout(summarize, TASK_SUMMARY_MS) })
+    timer = setTimeout(summarize, 200)
     // A session that stops running gives up the rows kept for it.
-    const unsubscribe = subscribeActiveSessions(() => feed.replaceSource('background-tasks', retainTaskActivities(sent, answered)))
+    const unsubscribe = subscribeActiveSessions(publish)
     return () => {
-      stopped = true
       unsubscribe()
       transcripts.unsubscribe()
-      pending = sent = workerHas = []
       clearTimeout(timer)
-      idleStop.busy()
-      if (worker) { worker.onmessage = null; worker.onerror = null; worker.terminate() }
     }
   }, [])
   const providers = useSyncExternalStore(subscribeLoadingProviders, getLoadingProviders, getServerLoadingProviders)

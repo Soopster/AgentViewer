@@ -11,14 +11,17 @@ import type { TuiTranscriptCard } from '../format'
 const sizes = [[80, 40], [120, 40], [200, 40], [100, 24]] as const
 const childSize = process.env.ENGINEERING_VIEW_CHILD_SIZE
 if (!childSize) {
-  const { spawnSync } = await import('node:child_process')
+  const { execFile } = await import('node:child_process')
   const { fileURLToPath } = await import('node:url')
-  for (const [width, height] of sizes) {
-    const run = spawnSync(process.execPath, [fileURLToPath(import.meta.url)], {
-      env: { ...process.env, ENGINEERING_VIEW_CHILD_SIZE: `${width}x${height}` }, encoding: 'utf8',
+  // Side by side: one after another they take over two minutes, most of it waiting for the screen to settle.
+  await Promise.all(sizes.map(([width, height]) => new Promise<void>(resolve => {
+    execFile(process.execPath, [fileURLToPath(import.meta.url)], {
+      env: { ...process.env, ENGINEERING_VIEW_CHILD_SIZE: `${width}x${height}` }, maxBuffer: 64 * 1024 ** 2,
+    }, (error, stdout, stderr) => {
+      if (error) { process.stderr.write(`${width}x${height}\n${stdout}${stderr}`); process.exit(1) }
+      resolve()
     })
-    if (run.status !== 0) { process.stderr.write(run.stdout + run.stderr); process.exit(run.status ?? 1) }
-  }
+  })))
   console.log('Engineering view smoke passed at 80, 120, 200 columns and 100x24')
   process.exit(0)
 }

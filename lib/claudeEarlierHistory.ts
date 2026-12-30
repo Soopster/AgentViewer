@@ -5,26 +5,29 @@
 // back as one conversation. SessionStore is an alpha SDK API.
 import { getSessionMessages, type SessionStore } from '@anthropic-ai/claude-agent-sdk'
 import { claudeArtifactStore } from './claudeArtifactStore'
-import { claudeBulkRead, joinCompactions } from './claudeBulkReads'
+import { claudeBulkRead, compactionsBack } from './claudeBulkReads'
 import { hydrateClaudeShellEdits } from './claudeShellEdits'
 import { normalizeClaudeHistoryMessages } from './claudeMapper'
 import { claudeSessionStoreOptions } from './claudeSessionStore'
 import { sortMessagesChronologically } from './adapters/shared'
-import type { SessionMessage } from './types'
+import type { EarlierHistory } from './earlierHistory'
 
 type Entry = Record<string, unknown>
 
-export async function readClaudeEarlierHistory(sessionId: string): Promise<SessionMessage[]> {
+export async function readClaudeEarlierHistory(sessionId: string, back: number): Promise<EarlierHistory> {
   const configured = claudeSessionStoreOptions().sessionStore
+  const kept = compactionsBack(back)
   const store: SessionStore | undefined = configured && {
     append: async () => {},
     load: async key => {
       const entries = await configured.load(key) as Entry[] | null
-      return entries && joinCompactions(entries) as never
+      entries?.forEach(kept.add)
+      return entries && kept.rows() as never
     },
   }
-  const raw = store ? await getSessionMessages(sessionId, { sessionStore: store }) : await claudeBulkRead('earlier', { sessionId })
-  return hydrateClaudeShellEdits(sessionId, sortMessagesChronologically(
+  const { messages: raw, more } = store ? { messages: await getSessionMessages(sessionId, { sessionStore: store }), more: kept.more() } : await claudeBulkRead('earlier', { sessionId, back })
+  const messages = await hydrateClaudeShellEdits(sessionId, sortMessagesChronologically(
     await claudeArtifactStore.hydrate(sessionId, normalizeClaudeHistoryMessages(raw as unknown[])),
   ))
+  return { messages, more }
 }

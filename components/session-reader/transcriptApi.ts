@@ -28,14 +28,14 @@ export async function fetchSessionTranscript(session: Session, targetMessageId: 
   }
 }
 
-export async function fetchEarlierTranscript(session: Session, signal: AbortSignal) {
+export async function fetchEarlierTranscript(session: Session, back: number, signal: AbortSignal) {
   const response = await fetch(withProviderQuery(
     `/api/sessions/${encodeURIComponent(session.sessionId)}/messages/earlier`,
     session.provider, session.providerInstanceId,
-  ) + (session.provider || session.providerInstanceId ? '&' : '?') + 'media=ref', { signal })
+  ) + (session.provider || session.providerInstanceId ? '&' : '?') + `media=ref&back=${back}`, { signal })
   const data = await readJsonResponse(response)
   if (data.error) throw new Error(data.error)
-  return (data.messages ?? []) as SessionMessage[]
+  return { messages: (data.messages ?? []) as SessionMessage[], more: data.more === true }
 }
 
 export async function pollSessionTranscript(session: Session, offset: number, expectUuid: string | undefined, signal: AbortSignal) {

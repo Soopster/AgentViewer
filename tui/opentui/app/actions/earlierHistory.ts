@@ -15,13 +15,13 @@ export async function loadEarlierHistory(ctx: {
 }, session: Session): Promise<void> {
   const { loader, selectedSession, sessionDetailMtimeRef, refreshSelectedSessionDetail, showNotice } = ctx
   try {
-    const added = await loadTuiEarlierHistoryAsync(session)
+    const { added, more } = await loadTuiEarlierHistoryAsync(session)
     if (added === 0) { showNotice('info', 'Nothing earlier: this conversation has not been compacted'); return }
     // Without both, the cached detail is shown again and nothing changes.
     sessionDetailMtimeRef.current.delete(sessionKey(session))
     loader.invalidate(session)
     if (selectedSession && sessionKey(selectedSession) === sessionKey(session)) await refreshSelectedSessionDetail(session, true)
-    showNotice('info', `Loaded ${added} earlier messages`)
+    showNotice('info', `Showing ${added} earlier messages${more ? '; there are more' : ''}`)
   } catch (error) {
     showNotice('error', error instanceof Error ? error.message : 'Could not load earlier history')
   }

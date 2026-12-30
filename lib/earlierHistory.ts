@@ -1,5 +1,8 @@
 import type { SessionMessage } from './types'
 
+/** What came before the newest compaction, as far back as was asked for. `more`: an older compaction was left out. */
+export type EarlierHistory = { messages: SessionMessage[]; more: boolean }
+
 const COMPACTION_SUMMARY = 'This session is being continued from a previous conversation'
 
 /** The summary Claude writes at a compaction: what came before it is not loaded. */

@@ -173,14 +173,26 @@ function supportedEngineSettings(): string[] {
   return starts(known) ? known : []
 }
 
+const ICONS = { darwin: 'app/icon.png', win32: 'app/favicon.ico' } as Record<string, string | undefined>
+const SET_ICON = `ObjC.import('AppKit')
+function run([icon, program]) {
+  return $.NSWorkspace.sharedWorkspace.setIconForFileOptions($.NSImage.alloc.initWithContentsOfFile(icon), program, 0)
+}`
+/** Shows Brumby's icon for the program in Finder. macOS keeps it beside the file's contents, so the signature the system runs it by stays good. Without a desktop session there is none. */
+function giveIcon(program: string) {
+  if (process.platform !== 'darwin') return
+  spawnSync('/usr/bin/osascript', ['-l', 'JavaScript', '-e', SET_ICON, path.join(root, ICONS.darwin!), program], { stdio: 'ignore', timeout: 10_000 })
+}
+
 /** The app as one program, or null where that cannot be built or does not start. */
 async function buildExecutable(outfile: string, options: Record<string, unknown>, workers: string[], ahead: boolean): Promise<BuildResult | null> {
+  const windows = process.platform === 'win32' ? { windows: { icon: path.join(root, ICONS.win32!), title: 'Brumby' } } : {}
   try {
     const result = await bun.build({
       ...options,
       // Compiled ahead of time the app needs a quarter less memory and half the CPU (docs/notes/tui-memory.md, "The
       // ceiling"). Type errors stop such a build, and so may anything else: it is still experimental in Bun.
-      ...ahead ? { compile: { outfile, aot: true, allowCodeFromDisk: true } } : { compile: { outfile }, bytecode: true },
+      ...ahead ? { compile: { outfile, aot: true, allowCodeFromDisk: true, ...windows } } : { compile: { outfile, ...windows }, bytecode: true },
       define: { ...options.define as object, 'process.execPath': JSON.stringify(process.execPath) },
       // Only this platform's renderer is installed; the others stay unresolved behind their own checks.
       external: ['chromium-bidi/*', ...RENDERERS.filter(name => { try { bun.resolveSync(name, OPENTUI); return false } catch { return true } })],
@@ -190,7 +202,7 @@ async function buildExecutable(outfile: string, options: Record<string, unknown>
     const run = result.success && spawnSync(outfile, [], {
       cwd: tmpdir(), encoding: 'utf8', timeout: 60_000, env: { ...process.env, BRUMBY_TUI_SELF_TEST: workers.join() },
     })
-    if (run && run.status === 0) return result
+    if (run && run.status === 0) { giveIcon(outfile); return result }
     console.error(run ? run.stderr || run.error : result.logs)
   } catch (error) { console.error(error) }
   rmSync(outfile, { force: true })

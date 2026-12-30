@@ -37,9 +37,11 @@ export async function register() {
     if (process.env.NODE_ENV === 'production') {
       const { startIdleCollect } = await import('./lib/web/idleCollect')
       startIdleCollect()
+      const { installWebBulkReads } = await import('./lib/web/bulkReads')
+      installWebBulkReads()
     }
   } catch (err) {
-    console.warn('[instrumentation] idle collection is off:', err)
+    console.warn('[instrumentation] the memory savings are off:', err)
   }
   try {
     const { startPreparedWindows } = await import('./lib/preparedWindows')

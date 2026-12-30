@@ -49,6 +49,7 @@ mock.module('../../lib/tui/reads', () => ({
   readTuiSubagentMessages: async () => [],
   wantTuiEarlierHistory: () => {},
   hasUnloadedEarlierHistory: () => false,
+  wantedTuiEarlierHistory: () => undefined,
   readTuiSlashCommands: async () => [],
   readTuiComposerOptions: async () => ({}),
 }))

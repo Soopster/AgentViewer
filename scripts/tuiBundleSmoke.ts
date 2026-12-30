@@ -19,6 +19,7 @@ try {
   const entry = path.join(bundle, `brumby-tui${process.platform === 'win32' ? '.exe' : ''}`)
   assert(existsSync(entry), 'the program was not built, or did not pass its own test')
   assert.equal(entrypointFor({}), entry, 'a current bundle is not the one launched')
+  if (process.platform === 'darwin') assert.match(spawnSync('/usr/bin/xattr', [entry], { encoding: 'utf8' }).stdout, /com\.apple\.ResourceFork/, 'the program has no icon')
   assert.match(entrypointFor({ BRUMBY_TUI_BUNDLE: '0' }), /main\.tsx$/)
   const engineFile = path.join(bundle, 'engine.json'), builtHere = readFileSync(engineFile, 'utf8')
   writeFileSync(engineFile, JSON.stringify({ ...JSON.parse(builtHere), root: '/another/checkout/' }))

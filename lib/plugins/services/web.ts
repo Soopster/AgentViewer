@@ -1,22 +1,13 @@
 // Plugin services in the web server: in a process that ends when nothing has asked for 15 seconds, and
 // takes everything it parsed and cached with it. A thread does not do: Node keeps what one used, and
 // the server settled 75MB higher than when it did the work itself.
-import { fork, type ChildProcess } from 'node:child_process'
-import { existsSync } from 'node:fs'
+import type { ChildProcess } from 'node:child_process'
 import { Worker } from 'node:worker_threads'
 import { killProcessTree } from '../../processTree.mjs'
+import { createProcessEntry } from '../../web/processEntry'
 import { createPluginServices, type ServiceWorker } from './client'
 
-/** The bundler knows a second entry file only as a worker, and gives it a name of its own. */
-let entry: string | undefined
-function findEntry(): Promise<string> {
-  if (entry && process.env.NODE_ENV === 'production' && existsSync(/* turbopackIgnore: true */ entry)) return Promise.resolve(entry)
-  return new Promise((resolve, reject) => {
-    const thread = new Worker(new URL('./nodeWorker.ts', import.meta.url))
-    thread.once('message', (file: string) => { entry = file; resolve(file); void thread.terminate() })
-    thread.once('error', reject)
-  })
-}
+const startProcess = createProcessEntry(() => new Worker(new URL('./nodeWorker.ts', import.meta.url)))
 
 function start(): ServiceWorker {
   let child: ChildProcess | undefined
@@ -34,12 +25,9 @@ function start(): ServiceWorker {
     ended = true
     worker.onerror?.({ message, preventDefault() {} } as ErrorEvent)
   }
-  void findEntry().then(file => {
-    if (ended) return
-    child = fork(/* turbopackIgnore: true */ file, [], { serialization: 'advanced', stdio: ['ignore', 'ignore', 'inherit', 'ipc'], windowsHide: true })
-    child.unref()
-    // Bun's has none.
-    child.channel?.unref?.()
+  void startProcess().then(started => {
+    child = started
+    if (ended) { killProcessTree(child, 'SIGTERM'); return }
     child.on('message', data => worker.onmessage?.({ data } as MessageEvent))
     child.once('error', error => fail(error.message))
     child.once('exit', () => fail('The plugin process ended'))

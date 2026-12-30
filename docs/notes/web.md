@@ -167,6 +167,9 @@ request carries no mark and was refused with 403 (5 of 8 starts, asking at once 
 **No ahead-of-time compile.** Node has none. Its compile cache (`NODE_COMPILE_CACHE`) opens the first page in 350ms instead of 425 and holds 6-7MB more, so it is off;
 the built server under Bun was slower and larger (445ms, 135MB against 98).
 
+**What is added above the reader is accounted for once**, by the anchor in `MessageView.tsx` (`shownTranscriptRef`). `TimelineBody` also moved the scroll itself after "Load earlier history",
+so it went twice as far and ended at the newest message. In a browser test scroll with real wheel events: the view follows the newest message until the reader scrolls, and a scroll from a script does not count.
+
 ## Streaming markdown renders a block at a time
 
 `lib/markdownStream.ts` splits a document into top-level blocks so a streaming

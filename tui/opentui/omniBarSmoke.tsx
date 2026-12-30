@@ -96,7 +96,8 @@ try {
   assert.equal(ticking.frames, 0, 'the running time does not redraw the screen')
   assert.ok(ticking.runs.length >= 2 && ticking.runs.every(run => /^2m \ds$/.test(run.text) && screen().split('\n')[run.y]!.slice(run.x).startsWith('2m ')), JSON.stringify(ticking.runs))
   await act(async () => { update('/new-project', 160) })
-  await settle()
+  // The bar reads Git once the selection stays (lib/plugins/backgroundRead.ts).
+  await settle(500)
   assert(screen().includes('fresh-branch') && screen().includes('3 changed'))
   await act(async () => { resolveOld({ branch: 'stale-branch', modified: 99, untracked: 0, stashes: 0 }) })
   await settle()

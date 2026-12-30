@@ -32,8 +32,8 @@ export type BackgroundReadOptions<T> = {
   place: string
   /** What else it depends on, such as the session. */
   key?: string
-  /** How long until the next read, given the last answer (null when it failed). */
-  every: (value: T | null) => number
+  /** How long until the next read, given the last answer (null when it failed) and how many before it in a row were the same: wait longer for what does not change. */
+  every: (value: T | null, same: number) => number
   /** Whether that place uses the plugin at all. One that does not is asked later and need not be asked often. */
   uses?: (value: T) => boolean
   /** Whether it can be seen. Nothing is read while it cannot. */
@@ -60,16 +60,19 @@ export function useBackgroundRead<T>(read: (signal: AbortSignal) => Promise<T>, 
     if (!enabled || !place || signal?.aborted) return undefined
     const controller = new AbortController()
     let timer: ReturnType<typeof setTimeout>
+    let last: { value: T } | null = null, same = 0
     const once = async () => {
       let value: T | null = null
       try {
         const next = value = await latest.current.read(controller.signal)
         if (controller.signal.aborted) return
+        same = last && sameData(last.value, next) ? same + 1 : 0
+        last = { value: next }
         keep(id, next)
         noteUse(where, latest.current.options.uses?.(next) ?? true)
         setState(previous => previous.id === id && sameData(previous.value, next) ? previous : { id, value: next })
       } catch { /* The last answer stays. */ }
-      if (!controller.signal.aborted) wait(latest.current.options.every(value))
+      if (!controller.signal.aborted) wait(latest.current.options.every(value, same))
     }
     const wait = (ms: number) => { timer = setTimeout(() => { void once() }, ms) }
     const wanted = now || asked !== answered.current

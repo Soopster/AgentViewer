@@ -41,12 +41,20 @@ The build finds workers by their `startWorker('…')` and `tuiWorkerUrl('…')` 
 pass its own checks. For a conversation of 269MB that was 413-548MB in the helper, every few seconds while it was being followed.
 
 - `sessionMessages` (`lib/claudeBulkReads.ts`) is the one place that asks the SDK for messages. The helper watches its own memory during that call; past 48MB of
-  growth it answers `heavy` and ends, and `bulkReadClient.ts` asks another one with `streamed`: the SDK hands over one batch of rows at a time and
+  growth it answers `heavy` and ends, and `bulkReadQueue.ts` asks another one with `streamed`: the SDK hands over one batch of rows at a time and
   `sinceCompaction` keeps what is shown. 33MB, and 0.8s of CPU instead of 0.4s, so the ordinary read is tried again after ten.
-- The web server has no helper and cannot end, so there one costly read is found out by its size and the next ones stream (`claudeTranscriptPass.ts`).
+- **The web server has a helper of its own** (`lib/web/bulkReads.ts`, production only, from 12MB up, ends after 1.5s): both kinds share `lib/bulkReadQueue.ts` (asks) and
+  `lib/bulkReadServer.ts` (answers). Opening the 8 longest sessions here took the server to 551MB, and earlier history to 956MB; with it 160MB. A first open of one costs ~150ms more, for starting it.
+  The runner is on `globalThis`, because Next gives instrumentation and each route their own copy of a module. Without a helper (the Ink app) one costly read is found out by its size and the next ones stream (`claudeTranscriptPass.ts`).
 - The two reads gave the same messages in 263 of 272 cuts over 44 real sessions; in 8 of the others the SDK's own whole read adds a false "Tool call interrupted".
-- "Load earlier history" is opt-in and holds every message of the conversation: 84MB of JSON for that one. It leaves out `toolUseResult` and rows never shown (half the memory).
+- "Load earlier history" goes back **one compaction at a time** (`compactionsBack`, `EarlierHistory.more`). It read them all: 85MB of messages for a conversation with 43 of them,
+  against 1.7MB for one. Each press asks for one more and the button stays while there are more; the web route takes `back`. Eight presses into the 269MB session: app 46MB, transcript process 44MB.
 - Measured opening the 12 longest transcripts here (269, 122, 87, 62MB...): app 44MB at most, helper 63MB.
+
+### The program's icon
+
+`giveIcon` in `scripts/buildTuiBundle.ts` sets `app/icon.png` on the built program for Finder, after it has passed its own test; Windows gets it from the compiler. macOS keeps it in the file's resource
+fork, so `codesign --strict` complains while the check made at launch does not: never do this to the desktop app's program, which is signed and notarised inside a bundle that has its own icon.
 
 ### 9MB that the next Bun gives back
 

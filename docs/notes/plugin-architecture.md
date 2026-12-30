@@ -55,8 +55,10 @@ the wait when the person asks (typing the plugin's command). Both never overlap 
 
 - `pluginBrowseSmoke.tsx` walks 30 sessions with **every** composer strip in the catalog mounted, and fails if one asks at a step nobody stopped at.
 - `pluginBoundarySmoke.ts` refuses a timer of a plugin's own in React code, `setInterval` or a timeout that reads again. `OWN_TIMERS` is what was there before.
-- **Look before waking the process.** The activity island copied whole transcripts to a worker to learn that they held no background task; it now
-  looks for a report of one first (`hasBackgroundWork`).
+- **Time the work before giving it a worker.** The activity island copied transcripts to a worker of its own, every second or so while someone browsed. The
+  summary takes under 1ms for the longest session here (274MB), and the worker kept a 22MB process awake. It is done in place now. A worker is for work that would hold up a frame (~8ms).
+- **`npm run tui:surfaces:smoke` holds the total** (`scripts/pluginBudgetSmoke.ts`, macOS): the built program with every plugin on beside one with every plugin off, walked
+  down 20 sessions and left alone. Plugins may add 6MB to the app and 10MB to the whole process tree at rest, and none may keep the plugin process awake. Measured: 0, 1 and never.
 
 ## Screens (terminal)
 

@@ -62,9 +62,9 @@ mock.module('./threadingWorkerClient', () => ({ ...threading,
     asked.push(target.sessionId)
     if (failing) throw new Error('store unreadable')
     await new Promise(resolve => setTimeout(resolve, 400))
-    wantTuiEarlierHistory(target)
+    wantTuiEarlierHistory(target, { back: 1, more: false })
     loaded = true
-    return earlier.length
+    return { added: earlier.length, more: false }
   },
 }))
 const metadata = await import('./metadataWorkerClient')

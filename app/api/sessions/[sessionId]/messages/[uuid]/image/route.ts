@@ -18,8 +18,12 @@ export async function GET(
   try {
     const messages = await withProviderRequest(request, provider, undefined, async () => {
       const current = await listViewSessionMessages(sessionId, { limit: 100_000, offset: 0 }, provider)
-      // An image from before a compaction is only in the full history.
-      return current.some(message => message.uuid === uuid) ? current : listViewEarlierMessages(sessionId, provider)
+      if (current.some(message => message.uuid === uuid)) return current
+      // One from before a compaction, usually not long before.
+      for (let back = 1; ; back *= 4) {
+        const { messages, more } = await listViewEarlierMessages(sessionId, back, provider)
+        if (!more || messages.some(message => message.uuid === uuid)) return messages
+      }
     })
     for (const message of messages) {
       if (message.uuid !== uuid) continue

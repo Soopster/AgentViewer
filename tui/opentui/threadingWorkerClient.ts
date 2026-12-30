@@ -14,7 +14,7 @@ import type { AgentProvider, ContextUsage, Session, SessionInfo, SessionMessage,
 import { isRemoteAttached } from '../../lib/tui/remote'
 import { subagentsOfExternalSession } from '../../lib/liveSubagents'
 import type { LiveSubagent, StoredSubagent } from '../../lib/subagentActivity'
-import { readRemoteWorkingSubagents, readTuiComposerOptions, readTuiSessionMetadata, readTuiSlashCommands, wantTuiEarlierHistory } from '../../lib/tui/reads'
+import { readRemoteWorkingSubagents, readTuiComposerOptions, readTuiSessionMetadata, readTuiSlashCommands, wantTuiEarlierHistory, wantedTuiEarlierHistory, type EarlierWanted } from '../../lib/tui/reads'
 import { createKeyedWorkerQueue } from './latestWorkerQueue'
 import { sameThreadedMessage } from './messageFingerprint'
 import { takeTranscriptWorker, type TranscriptWorker } from './transcriptWorkerProcess'
@@ -106,7 +106,7 @@ type Pending =
       resolve: (subagents: SubagentSummary[]) => void
       reject: (error: Error) => void
     }
-  | { kind: 'earlier'; resolve: (count: number) => void; reject: (error: Error) => void }
+  | { kind: 'earlier'; resolve: (loaded: { added: number; more: boolean }) => void; reject: (error: Error) => void }
   | { kind: 'session-window'; resolve: (window: SessionMessageWindow) => void; reject: (error: Error) => void }
   | { kind: 'session-info'; resolve: (info: SessionInfo | null) => void; reject: (error: Error) => void }
 
@@ -160,7 +160,7 @@ type WorkerResponse = (
   | { id: number; ok: true; affordances: TuiComposerAffordances }
   | { id: number; ok: true; workingSubagents: StoredSubagent[] }
   | { id: number; ok: true; subagents: SubagentSummary[] }
-  | { id: number; ok: true; earlierCount: number }
+  | { id: number; ok: true; earlierCount: number; more: boolean }
   | { id: number; ok: false; error: string }
 ) & { estimatedRetainedBytes?: number }
 
@@ -579,7 +579,7 @@ function ensureWorker(): TranscriptWorker {
     } else if (entry.kind === 'subagents' && 'subagents' in data) {
       entry.resolve(data.subagents)
     } else if (entry.kind === 'earlier' && 'earlierCount' in data) {
-      entry.resolve(data.earlierCount)
+      entry.resolve({ added: data.earlierCount, more: data.more })
     } else if (entry.kind === 'session-window' && 'sessionWindow' in data) {
       entry.resolve(data.sessionWindow)
     } else if (entry.kind === 'session-info' && 'sessionInfo' in data) {
@@ -647,18 +647,19 @@ function readTuiSessionMetadataInWorker(session: Session): Promise<TuiSessionMet
 }
 
 /**
- * Show a session with the conversation from before its compactions. Both
- * isolates are told, and the worker reads it now so the caller learns how many
- * messages that added (0: this conversation has not been compacted).
+ * Show a session from one compaction further back. Both isolates are told, and
+ * the worker reads it now so the caller learns how many messages come before the
+ * newest compaction (0: this conversation has not been compacted), and if there are more.
  */
-export function loadTuiEarlierHistoryAsync(session: Session): Promise<number> {
+export function loadTuiEarlierHistoryAsync(session: Session): Promise<{ added: number; more: boolean }> {
   forgetDisplayRanges(cacheKey(session))
-  wantTuiEarlierHistory(session)
+  const shown = wantedTuiEarlierHistory(session), wanted: EarlierWanted = { back: (shown?.back ?? 0) + (shown?.more === false ? 0 : 1) }
+  wantTuiEarlierHistory(session, wanted)
   const id = ++requestCounter
   const w = ensureWorker()
-  return new Promise<number>((resolve, reject) => {
-    pending.set(id, { kind: 'earlier', resolve, reject: error => { wantTuiEarlierHistory(session, false); reject(error) } })
-    w.postMessage({ kind: 'earlier', id, session })
+  return new Promise((resolve, reject) => {
+    pending.set(id, { kind: 'earlier', resolve: loaded => { wanted.more = loaded.more; resolve(loaded) }, reject: error => { wantTuiEarlierHistory(session, shown); reject(error) } })
+    w.postMessage({ kind: 'earlier', id, session, back: wanted.back })
   })
 }
 

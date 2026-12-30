@@ -2,7 +2,7 @@ import { WaitingForAgents } from './SubagentRoster'
 import { GithubRepoProvider } from '../github/repoContext'
 import type { Session } from '../../lib/types'
 import { findStickyPromptIndex, getVirtualTimelineWindow, resolveTimelineRenderedHeight, type TimelineRowLayout } from '@/lib/timelineVirtualizer'
-import { useCallback, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from 'react'
+import { useCallback, useLayoutEffect, useMemo, useSyncExternalStore } from 'react'
 import type { Dispatch } from 'react'
 import type { SetStateAction } from 'react'
 import type { SessionMessage } from '../../lib/types'
@@ -129,13 +129,6 @@ export function TimelineBody(props: TimelineBodyProps) {
   })
   const timelineRowElements = useMemo(() => renderTimelineRows(startIndex, endIndex), [renderTimelineRows, startIndex, endIndex])
   useLayoutEffect(alignTimelineTarget, [alignTimelineTarget, scrollTop, startIndex, endIndex])
-  const fromBottomRef = useRef<number | null>(null)
-  useLayoutEffect(() => {
-    const timeline = timelineRef.current
-    if (earlierHistory || fromBottomRef.current === null || !timeline) return
-    timeline.scrollTop = timeline.scrollHeight - fromBottomRef.current
-    fromBottomRef.current = null
-  }, [earlierHistory, timelineRef, timelineRenderedHeight])
   const { workingAnimation, centeredWidth, compactHeader, messageLayout, scrollbar, hideIdleStatus } = useWebViewStyle()
   const showRunningStatus = workingAnimation && ['flash', 'pulse', 'steady', 'status-text'].includes(workingAnimation) && Boolean(runningTurnLabel)
   return (
@@ -453,12 +446,7 @@ export function TimelineBody(props: TimelineBodyProps) {
         )}
         {!loading && hasTranscriptTimeline && earlierHistory && (
           <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 10, marginBottom: 16, fontSize: 12 }}>
-            <Button variant="outline" size="sm" disabled={earlierHistory.loading} onClick={() => {
-              const timeline = timelineRef.current
-              // Keep the reader's place: what loads goes above it.
-              if (timeline) fromBottomRef.current = timeline.scrollHeight - timeline.scrollTop
-              earlierHistory.load()
-            }}>
+            <Button variant="outline" size="sm" disabled={earlierHistory.loading} onClick={earlierHistory.load}>
               {earlierHistory.loading ? 'Loading earlier history…' : 'Load earlier history'}
             </Button>
             {earlierHistory.error && <span role="alert" style={{ color: 'var(--red)' }}>{earlierHistory.error}</span>}

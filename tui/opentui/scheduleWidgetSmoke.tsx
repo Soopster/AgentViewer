@@ -23,7 +23,7 @@ let list: Schedule[] = []
 const services = { schedules: { list: async () => list } }
 const render = async () => {
   const setup = await testRender(<Widget services={services} theme={DARK_THEME} width={50} height={10} slot="corner" />, { width: 50, height: 5 })
-  await act(async () => { await new Promise(r => setTimeout(r, 80)); await setup.flush() })
+  await act(async () => { await new Promise(r => setTimeout(r, 500)); await setup.flush() })
   await setup.renderOnce()
   const screen = setup.captureCharFrame()
   setup.renderer.destroy?.()

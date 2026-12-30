@@ -18,7 +18,7 @@
 
 import type { LiveSubagent } from '../subagentActivity'
 import type { SessionMessageWindow } from '../adapters/types'
-import { compactionSummary, withEarlierHistory } from '../earlierHistory'
+import { compactionSummary, withEarlierHistory, type EarlierHistory } from '../earlierHistory'
 import {
   getClaudeSubagentSummaries,
   listViewEarlierMessages,
@@ -91,47 +91,54 @@ export function noteTuiSessionInstance(session: Pick<Session, 'sessionId' | 'pro
 // Sessions whose transcript is shown with what compaction replaced. Each isolate
 // that reads a transcript asks for it separately, so the main isolate's
 // reconcile against persisted rows counts the same messages the reader shows.
-const earlierHistoryWanted = new Set<string>()
-const earlierHistoryRead = new Map<string, { summary: string; messages: SessionMessage[] }>()
+// `back`: how many compactions before the newest one. `more`: whether an older one was left out, once that is known.
+export type EarlierWanted = { back: number; more?: boolean }
+const earlierHistoryWanted = new Map<string, EarlierWanted>()
+const earlierHistoryRead = new Map<string, EarlierHistory & { summary: string; back: number }>()
 const EARLIER_HISTORY_KEPT = 4
 const earlierKey = (session: Pick<Session, 'sessionId' | 'provider' | 'providerInstanceId'>) =>
   `${session.provider ?? 'claude'}:${session.providerInstanceId ?? ''}:${session.sessionId}`
 
-export function wantTuiEarlierHistory(session: Session, wanted = true): void {
-  if (wanted) earlierHistoryWanted.add(earlierKey(session))
+export const wantedTuiEarlierHistory = (session: Session): EarlierWanted | undefined => earlierHistoryWanted.get(earlierKey(session))
+export function wantTuiEarlierHistory(session: Session, wanted: EarlierWanted | undefined): void {
+  if (wanted) earlierHistoryWanted.set(earlierKey(session), wanted)
   else { earlierHistoryWanted.delete(earlierKey(session)); earlierHistoryRead.delete(earlierKey(session)) }
 }
 
-/** The transcript starts at a compaction, and what came before it has not been asked for. `compacted` is asked last: it may have to read the transcript. */
+/** The transcript starts at a compaction. `compacted` is asked last: it may have to read the transcript. */
 export function hasUnloadedEarlierHistory(session: Session, compacted: () => boolean): boolean {
-  return (session.provider ?? 'claude') === 'claude' && !earlierHistoryWanted.has(earlierKey(session)) && compacted()
+  if ((session.provider ?? 'claude') !== 'claude') return false
+  const wanted = wantedTuiEarlierHistory(session)
+  return wanted ? wanted.more === true : compacted()
 }
 
-async function readEarlierMessages(session: Session): Promise<SessionMessage[]> {
+async function readEarlierMessages(session: Session, back: number): Promise<EarlierHistory> {
   if (isRemoteAttached()) {
-    const target = new URLSearchParams()
+    const target = new URLSearchParams({ back: String(back) })
     if (session.provider) target.set('provider', session.provider)
     if (session.providerInstanceId) target.set('providerInstanceId', session.providerInstanceId)
-    return (await remoteJson<{ messages: SessionMessage[] }>(encodeSessionPath(session.sessionId, `/messages/earlier?${target}`))).messages
+    return remoteJson<EarlierHistory>(encodeSessionPath(session.sessionId, `/messages/earlier?${target}`))
   }
   noteTuiSessionInstance(session)
-  return listViewEarlierMessages(session.sessionId, session.provider)
+  return listViewEarlierMessages(session.sessionId, back, session.provider)
 }
 
 /** The tail with everything before the newest compaction put in front of it. */
 async function withTuiEarlierHistory(session: Session, tail: SessionMessage[]): Promise<{ messages: SessionMessage[]; earlierCount: number }> {
   const key = earlierKey(session)
   const summary = compactionSummary(tail)?.uuid
-  if (!summary || !earlierHistoryWanted.has(key)) return { messages: tail, earlierCount: 0 }
+  const wanted = earlierHistoryWanted.get(key)
+  if (!summary || !wanted) return { messages: tail, earlierCount: 0 }
   // What came before a compaction does not change, so it is read once per
   // compaction; the poll that follows only re-reads the tail.
   let read = earlierHistoryRead.get(key)
-  if (read?.summary !== summary) {
-    read = { summary, messages: await readEarlierMessages(session) }
+  if (read?.summary !== summary || read.back !== wanted.back) {
+    read = { summary, back: wanted.back, ...await readEarlierMessages(session, wanted.back) }
     earlierHistoryRead.delete(key)
     earlierHistoryRead.set(key, read)
     while (earlierHistoryRead.size > EARLIER_HISTORY_KEPT) earlierHistoryRead.delete(earlierHistoryRead.keys().next().value!)
   }
+  wanted.more = read.more === true
   const messages = withEarlierHistory(read.messages, tail)
   return { messages, earlierCount: messages.length - tail.length }
 }

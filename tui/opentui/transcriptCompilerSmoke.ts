@@ -50,10 +50,10 @@ try {
     assert.equal(reads, held.length)
   } else {
     const cancel = new AbortController()
-    const pending = compileColdDisplay(query, cancel.signal, false)
+    const pending = compileColdDisplay(query, cancel.signal, undefined)
     cancel.abort()
     await assert.rejects(pending, { name: 'AbortError' })
-    const compiled = await compileColdDisplay(query, new AbortController().signal, false)
+    const compiled = await compileColdDisplay(query, new AbortController().signal, undefined)
     assert.ok(compiled?.parts.size, 'compiler did not return pages')
     const cache = new TranscriptPages()
     const expected = new TranscriptPages()

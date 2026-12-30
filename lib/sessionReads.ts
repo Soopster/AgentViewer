@@ -20,6 +20,7 @@
 // process materializes only the providers it actually talks to. sessionBackend
 // re-exports everything below, so its own callers are unaffected.
 
+import type { EarlierHistory } from './earlierHistory'
 import type { StoredSubagent } from './subagentActivity'
 import { type Part, foldedSessionCount, conversationList, conversationSession, latest, partFor, segments } from './conversations/store'
 import { transcriptPrefix, withoutHistory } from './conversations/history'
@@ -597,13 +598,13 @@ export async function listViewSessionMessages(sessionId: string, params: Message
   return messages
 }
 
-export async function listViewEarlierMessages(sessionId: string, providerOverride?: AgentProvider): Promise<SessionMessage[]> {
+export async function listViewEarlierMessages(sessionId: string, back: number, providerOverride?: AgentProvider): Promise<EarlierHistory> {
   const provider = await resolveProvider(providerOverride)
   return withSessionInstance(provider, sessionId, async () => {
     const adapter = await getSessionAdapter(provider)
-    const messages = await adapter.readEarlierMessages?.(sessionId) ?? []
+    const { messages, more } = await adapter.readEarlierMessages?.(sessionId, back) ?? { messages: [], more: false }
     const instanceId = currentProviderInstanceId(provider)
-    return messages.map(message => messageForProviderInstance(message, instanceId))
+    return { messages: messages.map(message => messageForProviderInstance(message, instanceId)), more }
   })
 }
 

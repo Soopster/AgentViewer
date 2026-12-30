@@ -45,6 +45,7 @@ import {
   readTuiSessionInfo,
   readTuiTranscriptRevision,
   wantTuiEarlierHistory,
+  wantedTuiEarlierHistory,
   readTuiSessionMetadata,
   readTuiSessions,
   readTuiSlashCommands,
@@ -155,7 +156,7 @@ type SubagentsRequest = {
 }
 type RetainRequest = { kind: 'retain'; id: number; session: Session; retain: boolean }
 type SubagentTranscriptRequest = { kind: 'subagent-transcript'; id: number; session: Session; agentId: string; density: TuiDensity }
-type EarlierRequest = { kind: 'earlier'; id: number; session: Session }
+type EarlierRequest = { kind: 'earlier'; id: number; session: Session; back: number }
 type SessionWindowRequest = { kind: 'session-window'; id: number; sessionId: string; params: MessageListParams; provider: AgentProvider; providerInstanceId?: string }
 type SessionInfoRequest = { kind: 'session-info'; id: number; sessionId: string; provider: AgentProvider; providerInstanceId?: string }
 type WorkerRequest = { kind: 'release-code' } | { kind: 'collect' } | { kind: 'cache-headroom'; bytes: number } | { kind: 'cancel-page'; id: number } | ({ kind: 'page'; id: number } & PageQuery) | EarlierRequest | { kind: 'plugin-settings'; settings: PluginSettings } | { kind: 'shell-edit'; note: ShellEditNote } | SubagentTranscriptRequest | RetainRequest | DetailRequest | FormatRequest | SessionsRequest | WarmRequest | MetadataRequest | AffordancesRequest | WorkingSubagentsRequest | SubagentsRequest | SessionWindowRequest | SessionInfoRequest
@@ -212,7 +213,7 @@ type WorkerResponse = (
   | { id: number; ok: true; subagentCards: TuiTranscriptCard[] }
   | { id: number; ok: true; workingSubagents: StoredSubagent[] }
   | { id: number; ok: true; subagents: Awaited<ReturnType<typeof readTuiSubagentSummaries>> }
-  | { id: number; ok: true; earlierCount: number }
+  | { id: number; ok: true; earlierCount: number; more: boolean }
   | { id: number; ok: true; sessionWindow: SessionMessageWindow }
   | { id: number; ok: true; sessionInfo: SessionInfo | null }
   | { id: number; ok: true; affordances: {
@@ -751,7 +752,6 @@ function settlePageBuilds() {
 const pages = new TranscriptPages()
 // Soon after the last answer: a read leaves the parsed transcript behind, which is most of this heap.
 const collector = createIdleCollector(400, { laterMs: 3_000, soonBytes: 32 * 1024 * 1024 })
-const earlierRequested = new Set<string>()
 // A long session is first shown without the diffs of its shell commands, which take a second pass
 // over it, and a poll brings them once it has been on screen a moment: one that is only passed on
 // the way to another needs none, however often it is asked for meanwhile.
@@ -773,7 +773,7 @@ function collectIfCrowded() { if ((footprint?.() ?? 0) >= CROWDED_BYTES) collect
 
 /** A Claude revision names the transcript's size first (claudeTranscriptToken). The other providers' reads need a server that this isolate already runs. */
 const worthPreparingElsewhere = (session: Session, revision: string) => (session.provider ?? 'claude') === 'claude'
-  && !isRemoteAttached() && !earlierRequested.has(cacheKey(session)) && Number(/^\["claude","(\d+):/.exec(revision)?.[1]) >= WORTH_HANDING_OVER
+  && !isRemoteAttached() && !wantedTuiEarlierHistory(session) && Number(/^\["claude","(\d+):/.exec(revision)?.[1]) >= WORTH_HANDING_OVER
 
 self.onmessage = async (event) => {
   const data = event.data
@@ -828,7 +828,7 @@ self.onmessage = async (event) => {
       let rebuilt = false
       const page = await pages.read(key, data, async () => {
         rebuilt = true
-        const compiled = await compileColdDisplay(data, controller.signal, earlierRequested.has(cacheKey(data.session)))
+        const compiled = await compileColdDisplay(data, controller.signal, wantedTuiEarlierHistory(data.session))
         if (compiled) return compiled
         leases.beforePageBuild(cacheKey(data.session))
         const { rawMessages } = await readTuiSessionDetailSource(data.session)
@@ -889,15 +889,14 @@ self.onmessage = async (event) => {
     }
     if (data.kind === 'earlier') {
       pages.clear()
-      earlierRequested.add(cacheKey(data.session))
-      wantTuiEarlierHistory(data.session)
+      const shown = wantedTuiEarlierHistory(data.session)
+      wantTuiEarlierHistory(data.session, { back: data.back })
       const { earlierCount } = await readTuiSessionDetailSource(data.session).catch(error => {
         // Left wanted, every later read of this session would fail with it.
-        earlierRequested.delete(cacheKey(data.session))
-        wantTuiEarlierHistory(data.session, false)
+        wantTuiEarlierHistory(data.session, shown)
         throw error
       })
-      self.postMessage({ id: data.id, ok: true, earlierCount: earlierCount ?? 0 })
+      self.postMessage({ id: data.id, ok: true, earlierCount: earlierCount ?? 0, more: wantedTuiEarlierHistory(data.session)?.more === true })
       return
     }
     if (data.kind === 'working-subagents') {

@@ -173,7 +173,7 @@ export function useSessionTranscript({ session, visible }: { session: Session | 
 
   // Kept apart from the live window, whose offsets count from the last
   // compaction. Another compaction changes the summary and drops it.
-  const [earlier, setEarlier] = useState<{ key: string; summary: string; messages?: SessionMessage[]; error?: string } | null>(null)
+  const [earlier, setEarlier] = useState<{ key: string; summary: string; back: number; loading: boolean; more?: boolean; messages?: SessionMessage[]; error?: string } | null>(null)
   const claude = (session?.provider ?? 'claude') === 'claude'
   const summary = useMemo(
     () => ownsSelection && claude ? compactionSummary(window.messages)?.uuid : undefined,
@@ -186,18 +186,21 @@ export function useSessionTranscript({ session, visible }: { session: Session | 
   const loadEarlier = useCallback(async () => {
     if (!session || !selectedKey || !summary) return
     const key = selectedKey
-    setEarlier({ key, summary })
+    // One compaction further back each time.
+    const shown = current ?? { key, summary, back: 0 }, back = shown.back + 1
+    setEarlier({ ...shown, loading: true, error: undefined })
+    const settle = (next: { back: number; more?: boolean; messages?: SessionMessage[]; error?: string }) =>
+      setEarlier(entry => entry?.key === key && entry.summary === summary ? { ...entry, ...next, loading: false } : entry)
     try {
-      const loaded = await fetchEarlierTranscript(session, new AbortController().signal)
-      setEarlier(entry => entry?.key === key ? { key, summary, messages: loaded } : entry)
+      settle({ back, ...await fetchEarlierTranscript(session, back, new AbortController().signal) })
     } catch (error) {
-      setEarlier(entry => entry?.key === key ? { key, summary, error: error instanceof Error ? error.message : String(error) } : entry)
+      settle({ back: back - 1, error: error instanceof Error ? error.message : String(error) })
     }
-  }, [session, selectedKey, summary])
+  }, [session, selectedKey, summary, current])
 
   return {
-    earlierHistory: summary && !current?.messages
-      ? { load: loadEarlier, loading: Boolean(current && !current.error), error: current?.error }
+    earlierHistory: summary && (!current?.messages || current.more)
+      ? { load: loadEarlier, loading: current?.loading ?? false, error: current?.error }
       : undefined,
     messages,
     loading: Boolean(selectedKey) && (!ownsSelection || loading),

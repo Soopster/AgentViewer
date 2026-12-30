@@ -1,5 +1,6 @@
 /** @jsxImportSource @opentui/react */
 import { SpanText } from '../../../tui/opentui/shell/sdk'
+import { useBackgroundRead } from '../../../lib/plugins/backgroundRead'
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { ClockCells, useBeatValue, useTuiIcons, useWindowVisible, KeyHints, wheelKeys } from '../../../tui/opentui/shell/sdk'
 import { mixHexColor, railFillColor } from '../../../tui/opentui/shell/sdkViews'
@@ -27,29 +28,12 @@ export function OmniBar({ services, theme, width, height }: TuiPluginWidgetProps
   const stopArm = useStopArm(overview?.snapshot.sessionKey ?? null, overview?.snapshot.running ?? false)
   const cwd = overview?.snapshot.cwd ?? ''
   const readGit = overview?.readGit
-  const [gitState, setGit] = useState<{ cwd: string; summary: GitSummary | null } | null>(null)
   const [hovered, setHovered] = useState<string | null>(null)
   const running = overview?.snapshot.running ?? false
   const startedAt = overview?.snapshot.startedAt ?? null
-  useEffect(() => {
-    if (!cwd || !readGit) return
-    let live = true
-    let timer: ReturnType<typeof setTimeout> | undefined
-    // A git process a read (shared with the composer through the cache): back off while the answer does not change, as the composer does.
-    let delay = 5_000, last: string | null = null
-    const refresh = async () => {
-      try {
-        const summary = await readGit(cwd)
-        const next = JSON.stringify(summary)
-        delay = next === last ? Math.min(delay * 2, 30_000) : 5_000
-        last = next
-        if (live) setGit(previous => previous?.cwd === cwd && JSON.stringify(previous.summary) === next ? previous : { cwd, summary })
-      } catch { delay = 30_000 /* A directory without Git still has workspace context. */ }
-      finally { if (live) timer = setTimeout(() => { void refresh() }, delay) }
-    }
-    void refresh()
-    return () => { live = false; clearTimeout(timer) }
-  }, [cwd, readGit])
+  // A git process a read (shared with the composer through the cache): less often while the answer does not change, as the composer does.
+  const { value: gitSummary } = useBackgroundRead(() => readGit!(cwd), { plugin: 'omni-bar', place: cwd, enabled: Boolean(cwd && readGit),
+    every: (summary, same) => summary ? Math.min(5_000 * 2 ** same, 30_000) : 30_000 })
   // The bar is laid out again only when the running time takes more or fewer cells; the seconds move by themselves.
   const windowVisible = useWindowVisible()
   const elapsed = () => running ? elapsedLabel(startedAt, Date.now()) : ''
@@ -60,7 +44,7 @@ export function OmniBar({ services, theme, width, height }: TuiPluginWidgetProps
   const caps = appearance.separators ? iconSetSegmentCaps(overview.terminalIconSet) : null
   const fill = appearance.fill === 'default' ? theme.surface2 : railFillColor(theme, appearance.fill)
   const raised = appearance.fill === 'default' ? theme.surface3 : mixHexColor(theme.surface3, fill, 0.4) ?? theme.surface3
-  const segments = overviewSegments(overview.snapshot, gitState?.cwd === cwd ? gitState.summary : null, width, Date.now(), overview.commands?.ids, layout,
+  const segments = overviewSegments(overview.snapshot, gitSummary, width, Date.now(), overview.commands?.ids, layout,
     id => tuiIcon(overview.terminalIconSet, (ICON_IDS[id] ?? id) as Parameters<typeof tuiIcon>[1], omniGlyph(id)), nav,
     { ...live, stop: overview.stop && overview.snapshot.running ? stopArm.armed ? 'armed' : 'ready' : undefined })
   // Keep attention and command access intact; the repository/activity share the rest.
