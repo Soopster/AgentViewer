@@ -1,6 +1,7 @@
 /** @jsxImportSource @opentui/react */
 import type { RefObject } from 'react'
 import type { ScrollBoxRenderable } from '@opentui/core'
+import { KeyHints } from '../mouseKeys'
 import type { TuiThemePalette } from '../../theme'
 
 export type ShortcutHelpGroup = { title: string; rows: readonly (readonly [string, string])[] }
@@ -23,8 +24,8 @@ export function ShortcutHelp({
   scrollRef: RefObject<ScrollBoxRenderable | null>
   onClose: () => void
 }) {
-  const w = Math.max(1, Math.min(76, width - 4)),
-    h = Math.max(1, Math.min(23, height - 4))
+  const w = Math.max(1, Math.min(76, width)),
+    h = Math.max(1, Math.min(23, height))
   return (
     <box
       position="absolute"
@@ -52,15 +53,17 @@ export function ShortcutHelp({
         onMouseDown={(event) => event.stopPropagation()}
       >
         <box flexShrink={0} height={1} paddingX={1} backgroundColor={theme.surface2} onMouseDown={onClose}>
-          <text fg={theme.cyan}>? / Esc close help</text>
+          <text fg={theme.cyan} wrapMode="none">
+            {w >= 22 ? '? / Esc close help' : 'Esc close'}
+          </text>
         </box>
         <scrollbox ref={scrollRef} flexGrow={1} minHeight={0} paddingX={1}>
           {groups.map((group) => (
-            <box key={group.title} flexDirection="column" marginBottom={1} flexShrink={0}>
+            <box key={group.title} flexDirection="column" flexShrink={0}>
               <text fg={theme.cyan}>{group.title}</text>
               {group.rows.map(([keys, description]) => (
                 <box key={keys} flexDirection="row" flexShrink={0}>
-                  <box width={Math.min(19, Math.max(10, Math.floor(w * 0.3)))} flexShrink={0}>
+                  <box width={Math.min(19, Math.max(4, Math.floor(w * 0.3)))} paddingRight={1} flexShrink={0}>
                     <text fg={theme.text} wrapMode="word">
                       {keys}
                     </text>
@@ -76,7 +79,11 @@ export function ShortcutHelp({
           ))}
         </scrollbox>
         <box height={1} flexShrink={0} paddingX={1}>
-          <text fg={theme.dim}>j/k or ↑/↓ scroll</text>
+          <KeyHints
+            theme={theme}
+            hint={w >= 19 ? 'j/k · ↑↓ scroll' : '↑↓ scroll'}
+            onKey={(key) => scrollRef.current?.scrollBy(key.name === 'up' || key.name === 'k' ? -1 : 1)}
+          />
         </box>
       </box>
     </box>

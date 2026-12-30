@@ -286,7 +286,7 @@ export function TaskSidePanel({ messages, theme, width, height, session, todos: 
       titleAlignment="left"
     >
       {/* Tab header */}
-      <box paddingX={1} paddingTop={1} flexDirection="row">
+      <box paddingX={1} flexDirection="row">
         <text fg={tab === 'tasks' ? theme.text : theme.dim} wrapMode="none">
           {tab === 'tasks' ? `${registry.size}` : `${agents.length}`}
         </text>
@@ -329,23 +329,20 @@ export function TaskSidePanel({ messages, theme, width, height, session, todos: 
         <KeyHints hint="+/- width · = expand" theme={theme} />
       </box>
       {/* Content */}
-      <box height={Math.max(height - 7, 1)} flexDirection="column" paddingX={1} overflow="hidden">
+      <box flexGrow={1} flexBasis={0} minHeight={0} flexDirection="column" paddingX={1} overflow="hidden">
         {tab === 'tasks' ? (
           registry.size === 0 ? (
             <box flexGrow={1} flexDirection="column" alignItems="center" justifyContent="center" paddingX={1}>
-              <text fg={theme.cyan}>◇</text>
-              <box marginTop={1}>
-                <text fg={theme.text}>No tasks yet</text>
-              </box>
-              <box marginTop={1} width={Math.max(innerW - 2, 1)}>
+              <text fg={theme.cyan}>◇ No tasks yet</text>
+              {height >= 10 ? (
                 <text fg={theme.dim} wrapMode="word" textAlign="center" width={Math.max(innerW - 2, 1)}>
                   Tasks from this session will appear here.
                 </text>
-              </box>
+              ) : null}
             </box>
           ) : (
             <scrollbox
-              style={{ height: height - 7 }}
+              height="100%"
               backgroundColor={theme.surface}
               scrollY
               scrollbarOptions={{
@@ -397,7 +394,7 @@ export function TaskSidePanel({ messages, theme, width, height, session, todos: 
                 </box>
               ) : null}
               {groups.map(({ group, tasks }) => (
-                <box key={group} flexDirection="column" marginTop={group === groups[0]?.group && workflows.length === 0 ? 0 : 1}>
+                <box key={group} flexDirection="column">
                   <text fg={theme.dim} wrapMode="none">
                     {`${GROUP_LABEL[group]} · ${tasks.length}`}
                   </text>
@@ -432,19 +429,16 @@ export function TaskSidePanel({ messages, theme, width, height, session, todos: 
           )
         ) : agents.length === 0 ? (
           <box flexGrow={1} flexDirection="column" alignItems="center" justifyContent="center" paddingX={1}>
-            <text fg={theme.violet}>◇</text>
-            <box marginTop={1}>
-              <text fg={theme.text}>No agents yet</text>
-            </box>
-            <box marginTop={1} width={Math.max(innerW - 2, 1)}>
+            <text fg={theme.violet}>◇ No agents yet</text>
+            {height >= 10 ? (
               <text fg={theme.dim} wrapMode="word" textAlign="center" width={Math.max(innerW - 2, 1)}>
                 Agents started by this session will appear here.
               </text>
-            </box>
+            ) : null}
           </box>
         ) : (
           <scrollbox
-            style={{ height: height - 7 }}
+            height="100%"
             backgroundColor={theme.surface}
             scrollY
             scrollbarOptions={{
@@ -459,7 +453,7 @@ export function TaskSidePanel({ messages, theme, width, height, session, todos: 
               const activity = activityText ? truncate(activityText, agentLabelW - 4) : null
               const meta = agentMetaLine(agent)
               return (
-                <box key={agent.id} flexDirection="column" paddingLeft={1} marginTop={1}>
+                <box key={agent.id} flexDirection="column" paddingLeft={1}>
                   <box flexDirection="row">
                     <box width={glyphW}>
                       <text fg={agentStatusColor(agent.status, theme)} wrapMode="none">
