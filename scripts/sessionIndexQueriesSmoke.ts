@@ -34,6 +34,15 @@ try {
   ]
   await index.syncPersistedSessionMessages('claude', 'a', a)
   await index.syncPersistedSessionMessages('codex', 'b', b)
+  // Deleting a row looks for what refers to it: through an index, or by reading the whole other table for each row.
+  const { DatabaseSync } = await import('node:sqlite')
+  const file = new DatabaseSync(path.join(scratch, '.brumby-data', 'session-index', 'index.sqlite'), { readOnly: true })
+  const rows = (sql: string) => file.prepare(sql).all() as Record<string, string>[]
+  for (const { name: table } of rows("SELECT name FROM sqlite_master WHERE type = 'table'")) {
+    const leading = rows(`PRAGMA index_list('${table}')`).map(each => rows(`PRAGMA index_info('${each.name}')`)[0]?.name)
+    for (const { from } of rows(`PRAGMA foreign_key_list('${table}')`)) assert.ok(leading.includes(from!), `${table}.${from} needs an index`)
+  }
+  file.close()
   const keys = (response: Awaited<ReturnType<typeof index.searchPersistedSessions>>) => response.results.map(result => result.session.key).sort()
   assert.deepEqual(keys(await index.searchPersistedSessions({ query: 'quasar_name', messagesOnly: true })), ['claude:a', 'codex:b'])
   assert.deepEqual(keys(await index.searchPersistedSessions({ query: 'quasar_name', provider: 'claude', messagesOnly: true })), ['claude:a'])

@@ -108,6 +108,7 @@ export function initializeSchema(db: SqliteDatabase, invalidateSignatures: () =>
 
     CREATE INDEX IF NOT EXISTS file_edits_session_idx ON file_edits(session_key);
     CREATE INDEX IF NOT EXISTS file_edits_path_idx ON file_edits(file_path);
+    CREATE INDEX IF NOT EXISTS file_edits_message_idx ON file_edits(message_key);
   `)
   applySchemaMigrations(db, invalidateSignatures)
   setMeta(db, 'schema_version', String(SCHEMA_VERSION))
@@ -164,6 +165,7 @@ export function applySchemaMigrations(db: SqliteDatabase, invalidateSignatures: 
       );
       CREATE INDEX IF NOT EXISTS file_edits_session_idx ON file_edits(session_key);
       CREATE INDEX IF NOT EXISTS file_edits_path_idx ON file_edits(file_path);
+      CREATE INDEX IF NOT EXISTS file_edits_message_idx ON file_edits(message_key);
     `)
     invalidateSignatures()
     db.prepare("UPDATE sessions SET message_signature = NULL").run()
