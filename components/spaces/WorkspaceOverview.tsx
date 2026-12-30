@@ -17,6 +17,7 @@ import { NEW_SPACE_ID, newWorkspaceIn, shortPath, spacesCount, spacesRows } from
 import type { WebSpace, WebWorkspace, WebWorkspaceTab } from '@/lib/spaces/web'
 import { providerChipStyle, providerLabel } from '../session-list/presentation'
 import { SessionLine, badgeColor, titleOf, type SpacesManagerRequest } from './SpacesUi'
+import './overview.css'
 import type { SpacesModel } from './useSpaces'
 
 type Tile = {

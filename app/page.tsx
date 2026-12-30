@@ -12,7 +12,6 @@ import {
   workspaceBadges,
   type SpacesManagerRequest,
 } from '@/components/spaces/SpacesUi'
-import { WorkspaceOverview } from '@/components/spaces/WorkspaceOverview'
 import { LEGACY_SESSION_PROVIDER } from '@/lib/extensions/providers/catalog'
 import { usePluginDashboards, usePluginDashboardCommands } from '@/components/shell/usePluginDashboards'
 import type { PluginDashboardId } from '@/lib/plugins/dashboard'
@@ -72,6 +71,7 @@ import { usePluginSettingsSync } from '@/components/shell/usePluginSettingsSync'
 import { PaletteActionsPublisher, type PaletteActionsInput } from '@/components/command-palette/paletteActions'
 import { onDemandDialog } from '@/components/shell/onDemandDialog'
 const CommandPalette = onDemandDialog(() => import('@/components/CommandPalette'))
+const WorkspaceOverview = dynamic(() => import('@/components/spaces/WorkspaceOverview').then((module) => module.WorkspaceOverview), { ssr: false })
 const PluginSurfaceHost = dynamic(() => import('@/components/shell/PluginSurfaceHost'), { ssr: false })
 const PluginManager = onDemandDialog(() => import('@/components/shell/PluginManager'))
 const PluginWidgetHost = dynamic(() => import('@/components/shell/PluginWidgetHost').then((module) => module.PluginWidgetHost), { ssr: false })
