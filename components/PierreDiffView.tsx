@@ -14,6 +14,8 @@ import {
 } from '@pierre/diffs'
 import { patchFiles } from '@/lib/patchFiles'
 import { createFileTreeIconResolver, getBuiltInSpriteSheet, prepareFileTreeInput } from '@pierre/trees'
+import { DIFF_CODE_THEME } from '@/lib/diffCodeTheme'
+import { useCodeTheme } from './CodeThemeContext'
 import { DiffWorkerPool } from '@/components/DiffWorkerPool'
 import { EDITABLE_DIFF_HIGHLIGHTER_OPTIONS } from '@/components/pierreDiffWorker'
 
@@ -49,7 +51,24 @@ const COMPLETE_TREE_ICON_RESOLVER = createFileTreeIconResolver(COMPLETE_TREE_ICO
 const FileDiffAny = FileDiff as any
 const MultiFileDiffAny = MultiFileDiff as any
 
+export const DIFF_CODE_OPTIONS = { theme: DIFF_CODE_THEME }
+export const DIFF_CODE_CSS = `
+    :host {
+      --diffs-font-family: 'IBM Plex Mono', monospace;
+      --diffs-header-font-family: 'IBM Plex Sans', system-ui, sans-serif;
+      --diffs-font-size: 12px;
+      --diffs-line-height: 19px;
+      --diffs-addition-color-override: var(--code-add);
+      --diffs-deletion-color-override: var(--code-delete);
+      --diffs-modified-color-override: var(--code-modified);
+      --diffs-bg-addition-override: color-mix(in srgb, var(--code-add) 13%, var(--diffs-background));
+      --diffs-bg-deletion-override: color-mix(in srgb, var(--code-delete) 14%, var(--diffs-background));
+      --diffs-fg-number-override: color-mix(in srgb, var(--diffs-foreground) 74%, var(--diffs-background));
+    }
+`
+
 const DIFF_OPTIONS: FileDiffOptions<undefined, undefined> = {
+  ...DIFF_CODE_OPTIONS,
   diffStyle: 'unified',
   diffIndicators: 'classic',
   overflow: 'wrap',
@@ -58,28 +77,7 @@ const DIFF_OPTIONS: FileDiffOptions<undefined, undefined> = {
   enableLineSelection: true,
   disableVirtualizationBuffers: true,
   unsafeCSS: `
-    :host {
-      --diffs-font-family: 'IBM Plex Mono', monospace;
-      --diffs-header-font-family: 'IBM Plex Sans', system-ui, sans-serif;
-      --diffs-font-size: 12px;
-      --diffs-line-height: 19px;
-      --diffs-light-bg: var(--surface);
-      --diffs-dark-bg: var(--surface);
-      --diffs-light: var(--text);
-      --diffs-dark: var(--text);
-      --diffs-added-light: var(--green);
-      --diffs-added-dark: var(--green);
-      --diffs-deleted-light: var(--red);
-      --diffs-deleted-dark: var(--red);
-      --diffs-modified-light: var(--cyan);
-      --diffs-modified-dark: var(--cyan);
-      --diffs-bg-context-override: var(--surface);
-      --diffs-bg-context-gutter-override: var(--surface-2);
-      --diffs-bg-separator-override: var(--surface-2);
-      --diffs-bg-addition-override: color-mix(in srgb, var(--green) 13%, var(--surface));
-      --diffs-bg-deletion-override: color-mix(in srgb, var(--red) 14%, var(--surface));
-      --diffs-fg-number-override: var(--text-3);
-    }
+    ${DIFF_CODE_CSS}
     [data-diffs-header=default] {
       min-height: 30px;
       padding-inline: 10px;
@@ -118,6 +116,7 @@ type PierreDiffFrameProps = {
 }
 
 function PierreDiffFrame({ children, maxHeight, editable }: PierreDiffFrameProps) {
+  const { variables } = useCodeTheme()
   return (
     <DiffWorkerPool highlighterOptions={editable ? DIFF_WORKER_HIGHLIGHTER_OPTIONS : undefined}>
       <div
@@ -125,7 +124,9 @@ function PierreDiffFrame({ children, maxHeight, editable }: PierreDiffFrameProps
           maxHeight: maxHeight ?? undefined,
           overflow: maxHeight != null ? 'auto' : undefined,
           borderTop: '1px solid var(--border)',
-          background: 'var(--surface)',
+          ...variables,
+          background: 'var(--diffs-background)',
+          color: 'var(--diffs-foreground)',
         }}
       >
         <PierreBuiltInIconSprite />
@@ -214,6 +215,7 @@ export function PierreUnresolvedFileView({
   maxHeight?: number | null
   onContentsChange: (contents: string) => void
 }) {
+  const { variables } = useCodeTheme()
   const hostRef = useRef<HTMLDivElement>(null)
   const changeRef = useRef(onContentsChange)
   useEffect(() => {
@@ -237,7 +239,9 @@ export function PierreUnresolvedFileView({
         maxHeight: maxHeight ?? undefined,
         overflow: maxHeight != null ? 'auto' : undefined,
         borderTop: '1px solid var(--border)',
-        background: 'var(--surface)',
+        ...variables,
+        background: 'var(--diffs-background)',
+        color: 'var(--diffs-foreground)',
       }}
     >
       <PierreBuiltInIconSprite />
@@ -476,7 +480,7 @@ function PierreFallbackDiffView({ text, presentation }: { text: string; presenta
             return (
               <div
                 key={`${index}:${row.kind}:${row.text}`}
-                style={{ color: 'var(--cyan)', background: 'var(--surface-2)', whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}
+                style={{ color: 'var(--code-modified)', background: 'var(--diffs-background)', whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}
               >
                 {row.text}
               </div>
@@ -484,7 +488,7 @@ function PierreFallbackDiffView({ text, presentation }: { text: string; presenta
           }
           if (row.kind === 'meta') {
             return (
-              <div key={`${index}:${row.kind}:${row.text}`} style={{ color: 'var(--text-3)', whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
+              <div key={`${index}:${row.kind}:${row.text}`} style={{ color: 'var(--diffs-foreground)', whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
                 {row.text}
               </div>
             )
@@ -497,11 +501,11 @@ function PierreFallbackDiffView({ text, presentation }: { text: string; presenta
                   minWidth: 0,
                   background:
                     row.leftKind === 'deletion'
-                      ? 'color-mix(in srgb, var(--red) 14%, var(--surface))'
+                      ? 'color-mix(in srgb, var(--code-delete) 14%, var(--diffs-background))'
                       : row.leftKind === 'empty'
-                        ? 'var(--surface-2)'
+                        ? 'var(--diffs-background)'
                         : undefined,
-                  color: row.leftKind === 'deletion' ? 'var(--red)' : 'var(--text)',
+                  color: row.leftKind === 'deletion' ? 'var(--code-delete)' : 'var(--diffs-foreground)',
                   whiteSpace: 'pre-wrap',
                   wordBreak: 'break-word',
                   paddingRight: 8,
@@ -516,11 +520,11 @@ function PierreFallbackDiffView({ text, presentation }: { text: string; presenta
                   minWidth: 0,
                   background:
                     row.rightKind === 'addition'
-                      ? 'color-mix(in srgb, var(--green) 13%, var(--surface))'
+                      ? 'color-mix(in srgb, var(--code-add) 13%, var(--diffs-background))'
                       : row.rightKind === 'empty'
-                        ? 'var(--surface-2)'
+                        ? 'var(--diffs-background)'
                         : undefined,
-                  color: row.rightKind === 'addition' ? 'var(--green)' : 'var(--text)',
+                  color: row.rightKind === 'addition' ? 'var(--code-add)' : 'var(--diffs-foreground)',
                   whiteSpace: 'pre-wrap',
                   wordBreak: 'break-word',
                   paddingLeft: 8,
@@ -543,7 +547,7 @@ function PierreFallbackDiffView({ text, presentation }: { text: string; presenta
           <div
             key={`${index}:${line}`}
             style={{
-              color: isAdd ? 'var(--green)' : isDel ? 'var(--red)' : 'var(--text-3)',
+              color: isAdd ? 'var(--code-add)' : isDel ? 'var(--code-delete)' : 'var(--diffs-foreground)',
               whiteSpace: 'pre-wrap',
               wordBreak: 'break-word',
             }}

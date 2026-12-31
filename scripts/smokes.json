@@ -83,6 +83,7 @@
     "scripts/webCornerWidgetsSmoke.mjs",
     "scripts/webDiagnosticsPluginBrowserSmoke.mjs",
     "scripts/webDidYouKnowBrowserSmoke.mjs",
+    "scripts/webCodeThemeSmoke.mjs",
     "scripts/webEditorHighlightSmoke.mjs",
     "scripts/webFeatureGuideBrowserSmoke.mjs",
     "scripts/webHerdrBrowserSmoke.mjs",

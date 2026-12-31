@@ -1364,21 +1364,6 @@
   & .brumby-stream-diff-line--deletion code {
     opacity: 0.68;
   }
-  & .brumby-stream-diff-line [data-token='comment'] {
-    color: var(--text-3);
-  }
-  & .brumby-stream-diff-line [data-token='keyword'] {
-    color: var(--cyan);
-  }
-  & .brumby-stream-diff-line [data-token='string'] {
-    color: var(--green);
-  }
-  & .brumby-stream-diff-line [data-token='function'] {
-    color: var(--amber);
-  }
-  & .brumby-stream-diff-line :is([data-token='number'], [data-token='constant']) {
-    color: var(--violet);
-  }
   & .brumby-stream-file-heading strong {
     font-size: inherit;
   }
@@ -1399,7 +1384,7 @@
   }
   & .brumby-stream-diff-line code {
     font: inherit;
-    color: var(--text) !important;
+    color: var(--diffs-foreground) !important;
     background: transparent;
     padding: 0;
   }

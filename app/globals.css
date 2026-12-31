@@ -986,20 +986,20 @@ body {
   display: grid;
   grid-template-columns: 54px minmax(0, 1fr);
   min-width: 0;
-  color: var(--text-2);
+  color: var(--diffs-foreground);
   font-size: 11px;
   font-weight: 400;
   line-height: 1.55;
 }
 
 .brumby-stream-diff-line--addition {
-  background: color-mix(in srgb, var(--green) 10%, transparent);
-  color: var(--green);
+  background: color-mix(in srgb, var(--code-add) 10%, transparent);
+  color: var(--code-add);
 }
 
 .brumby-stream-diff-line--deletion {
-  background: color-mix(in srgb, var(--red) 10%, transparent);
-  color: var(--red);
+  background: color-mix(in srgb, var(--code-delete) 10%, transparent);
+  color: var(--code-delete);
 }
 
 .brumby-stream-diff-gutter {
@@ -1012,14 +1012,14 @@ body {
 .brumby-stream-diff-line code {
   min-width: 0;
   overflow: hidden;
-  color: inherit;
+  color: var(--diffs-foreground);
   text-overflow: ellipsis;
   white-space: pre;
 }
 
 .brumby-stream-diff-more {
   padding: 2px 8px 2px 54px;
-  color: var(--text-3);
+  color: var(--diffs-foreground);
   font-size: 10px;
   font-weight: 400;
 }

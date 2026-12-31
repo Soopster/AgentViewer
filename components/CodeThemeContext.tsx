@@ -1,9 +1,11 @@
 'use client'
 
 import { createContext, use, useCallback, useEffect, useMemo, useState } from 'react'
+import { diffCodeVariables } from '@/lib/codeThemeStyles'
 import { CODE_THEMES, DEFAULT_CODE_THEME_ID, STORAGE_KEY, type CodeThemeId } from '@/lib/codeThemes'
 
 type CodeThemeContextValue = {
+  variables: ReturnType<typeof diffCodeVariables>
   themeId: CodeThemeId
   setTheme: (id: CodeThemeId) => void
 }
@@ -15,6 +17,7 @@ function isCodeThemeId(value: string | null): value is CodeThemeId {
 }
 
 const CodeThemeContext = createContext<CodeThemeContextValue>({
+  variables: diffCodeVariables(DEFAULT_CODE_THEME_ID),
   themeId: DEFAULT_CODE_THEME_ID,
   setTheme: () => {},
 })
@@ -34,7 +37,7 @@ export function CodeThemeProvider({ children }: { children: React.ReactNode }) {
     localStorage.setItem(STORAGE_KEY, id)
   }, [])
 
-  const value = useMemo(() => ({ themeId, setTheme }), [setTheme, themeId])
+  const value = useMemo(() => ({ themeId, setTheme, variables: diffCodeVariables(themeId) }), [setTheme, themeId])
 
   return <CodeThemeContext.Provider value={value}>{children}</CodeThemeContext.Provider>
 }

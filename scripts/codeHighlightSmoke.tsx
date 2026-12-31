@@ -1,8 +1,9 @@
+import { DIFF_CODE_THEME } from '../lib/diffCodeTheme'
 import assert from 'node:assert/strict'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { highlightCode } from '../lib/codeHighlight'
 import { CODE_THEMES } from '../lib/codeThemes'
-import { codeStyleToHighlightsTheme, getCodeThemeStyle } from '../lib/codeThemeStyles'
+import { diffCodeVariables, codeStyleToHighlightsTheme, getCodeThemeStyle } from '../lib/codeThemeStyles'
 import { renderCodeHighlight } from '../components/renderCodeHighlight'
 import { preferredDiffHighlighter } from '../lib/diffHighlighter'
 import { spawnSync } from 'node:child_process'
@@ -47,8 +48,14 @@ assert.equal(await highlightCode('hello', 'made-up-language'), null)
 for (const alias of ['typescriptreact', 'javascriptreact', 'shell', 'zsh', 'docker', 'ps1']) assert(await highlightCode('hello', alias))
 for (const theme of CODE_THEMES) {
   const style = getCodeThemeStyle(theme.id)
+  const palette = codeStyleToHighlightsTheme(style)
+  assert.equal(palette.appearance, theme.dark ? 'dark' : 'light', theme.id)
+  assert.match(palette.style['editor.background'] ?? '', /^#[0-9a-f]{6}$/i, theme.id)
   const result = await highlightCode('const name = "hello" // comment', 'ts', codeStyleToHighlightsTheme(style))
   assert(result, theme.id)
+  const variables = diffCodeVariables(theme.id)
+  assert.equal(variables['--diffs-background']?.toLowerCase(), result.background?.toLowerCase())
+  assert.equal(variables['--diffs-token-keyword']?.toLowerCase(), result.lines[0]?.[0]?.color?.toLowerCase(), theme.id)
   assert(
     result.lines[0]?.some((token) => token.color?.startsWith('#')),
     theme.id,
@@ -71,7 +78,7 @@ const blocked = spawnSync(process.execPath, [fileURLToPath(import.meta.url), '--
 assert.equal(blocked.status, 0, blocked.stdout + blocked.stderr)
 const { getHighlighterOptions, getSharedHighlighter, getHighlighterType, parseDiffFromFile, renderDiffWithHighlighter } = await import('@pierre/diffs')
 const options = {
-  theme: { dark: 'pierre-dark', light: 'pierre-light' },
+  theme: DIFF_CODE_THEME,
   preferredHighlighter: preferredDiffHighlighter(),
   useTokenTransformer: true,
   tokenizeMaxLineLength: 1_000,
@@ -82,5 +89,7 @@ const highlighter = await getSharedHighlighter(getHighlighterOptions('typescript
 assert.equal(getHighlighterType(), 'highlights')
 const file = parseDiffFromFile({ name: 'test.ts', contents: 'const old = 1;\n' }, { name: 'test.ts', contents: 'const next = 2;\n' })
 const diff = renderDiffWithHighlighter(file, highlighter, options)
+assert.match(JSON.stringify(diff.code), /var\(--diffs-token-keyword\)/)
+assert.match(diff.themeStyles, /var\(--diffs-background\)/)
 assert(diff.code.additionLines.some(Boolean) && diff.code.deletionLines.some(Boolean))
 console.log('Highlights smoke passed: exact source/offsets, Unicode, multiline state, aliases, persisted palettes, web rendering and fallback')

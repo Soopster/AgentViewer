@@ -101,32 +101,8 @@ function normalizeCode(code: string): string {
   return code.endsWith('\n') ? code.slice(0, -1) : code
 }
 
-function useCodeHighlighterStyle() {
-  const { themeId } = useCodeTheme()
-  return getCodeThemeStyle(themeId)
-}
-
 // Keep highlighted and loading states at the same measured line height.
 const FENCE_PRE_STYLE = { margin: 0, padding: '12px 16px', fontSize: 13, lineHeight: 1.65, overflowX: 'auto' } as const
-
-function PlainFence({ language, code }: { language?: string; code: string }) {
-  return (
-    <div style={FENCE_PRE_STYLE}>
-      <pre
-        style={{
-          margin: 0,
-          fontFamily: "'IBM Plex Mono', monospace",
-          fontSize: 13,
-          lineHeight: 1.6,
-          color: 'var(--text-2)',
-          whiteSpace: 'pre',
-        }}
-      >
-        {code}
-      </pre>
-    </div>
-  )
-}
 
 function CopyCode({ code }: { code: string }) {
   const [label, setLabel] = useState('Copy')
@@ -161,11 +137,11 @@ export const FencedCodeBlock = memo(function FencedCodeBlock({
   codeString: string
   margin?: string | number
 }) {
-  const codeStyle = useCodeHighlighterStyle()
   const { themeId } = useCodeTheme()
+  const codeStyle = getCodeThemeStyle(themeId)
   const card = useWebViewStyle().codeBlocks === 'card'
   // The code theme's own ground: its colours are only readable on that, whatever the page's theme is.
-  const ground = card ? codeStyle['pre[class*="language-"]'] : undefined
+  const ground = codeStyle['pre[class*="language-"]']
   const normalized = normalizeCode(codeString)
   const cacheKey = `fence|${themeId}|${language ?? ''}|${codeString}`
   const eligible = shouldHighlightSyntax(codeString)
@@ -225,7 +201,7 @@ export const FencedCodeBlock = memo(function FencedCodeBlock({
           eligible ? (
             plainCodeHighlight({ children: normalized, style: codeStyle, customStyle: FENCE_PRE_STYLE })
           ) : (
-            <PlainFence language={language} code={normalized} />
+            <pre style={{ ...FENCE_PRE_STYLE, color: 'inherit', fontFamily: "'IBM Plex Mono', monospace" }}>{normalized}</pre>
           )
         }
       />
@@ -238,7 +214,7 @@ const VIEWER_CODE_TAG_STYLE = { fontFamily: "'IBM Plex Mono', monospace" }
 const VIEWER_LINE_NUMBER_STYLE: CSSProperties = {
   minWidth: '2.6em',
   paddingRight: '0.9em',
-  color: 'var(--text-3)',
+  color: 'color-mix(in srgb, currentColor 72%, transparent)',
   userSelect: 'none',
 }
 
@@ -259,8 +235,8 @@ export const CodeViewer = memo(function CodeViewer({
   startingLineNumber?: number
   expandToContentWidth?: boolean
 }) {
-  const codeStyle = useCodeHighlighterStyle()
   const { themeId } = useCodeTheme()
+  const codeStyle = getCodeThemeStyle(themeId)
   const resolvedLanguage = language ?? codeLanguageFromPath(filePath)
   const normalized = normalizeCode(code)
   // Include every prop that changes the produced <pre> tree in the cache key.
@@ -285,7 +261,8 @@ export const CodeViewer = memo(function CodeViewer({
         fontFamily: "'IBM Plex Mono', monospace",
         fontSize: 13,
         lineHeight: 1.6,
-        color: 'var(--text-2)',
+        color: codeStyle['pre[class*="language-"]']?.color,
+        background: codeStyle['pre[class*="language-"]']?.background,
         whiteSpace: 'pre',
         overflowX: expandToContentWidth ? 'visible' : 'auto',
         overflowY: maxHeight ? 'auto' : undefined,

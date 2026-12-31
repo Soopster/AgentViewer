@@ -323,7 +323,7 @@ function CodeArea({
           })}
         </div>
       </div>
-      <div style={{ position: 'relative', flex: 1, minWidth: 0 }}>
+      <div style={{ position: 'relative', flex: 1, minWidth: 0, background: theme.style['editor.background'] }}>
         <pre
           aria-hidden
           data-editor-highlight={tokens ? 'on' : 'off'}
@@ -366,8 +366,8 @@ function CodeArea({
             resize: 'none',
             outline: 'none',
             background: 'transparent',
-            color: tokens ? 'transparent' : 'var(--text)',
-            caretColor: 'var(--text)',
+            color: tokens ? 'transparent' : theme.style['editor.foreground'],
+            caretColor: theme.style['editor.foreground'],
             overflow: 'auto',
           }}
         />

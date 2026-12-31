@@ -3,7 +3,8 @@
 import { useDomDiffSeen } from '@/lib/comprehension/domSeen'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { PointerEvent as ReactPointerEvent, ReactNode } from 'react'
-import { DiffWorkerPool } from '@/components/shell/sdkDiff'
+import { useCodeTheme } from '@/components/shell/sdk'
+import { DIFF_CODE_OPTIONS, DIFF_CODE_CSS, DiffWorkerPool } from '@/components/shell/sdkDiff'
 import { patchFiles } from '@/lib/patchFiles'
 import { CodeView, type CodeViewAnnotationArgs, type CodeViewHandle } from '@pierre/diffs/react'
 import {
@@ -103,28 +104,7 @@ const LEFT_PANE_EXPANDED_WIDTH = 520
 const LEFT_PANE_MAX_WIDTH_RATIO = 0.5
 
 const CODE_VIEW_CSS = `
-  :host {
-    --diffs-font-family: 'IBM Plex Mono', monospace;
-    --diffs-header-font-family: 'IBM Plex Sans', system-ui, sans-serif;
-    --diffs-font-size: 12px;
-    --diffs-line-height: 19px;
-    --diffs-light-bg: var(--surface);
-    --diffs-dark-bg: var(--surface);
-    --diffs-light: var(--text);
-    --diffs-dark: var(--text);
-    --diffs-added-light: var(--green);
-    --diffs-added-dark: var(--green);
-    --diffs-deleted-light: var(--red);
-    --diffs-deleted-dark: var(--red);
-    --diffs-modified-light: var(--cyan);
-    --diffs-modified-dark: var(--cyan);
-    --diffs-bg-context-override: var(--surface);
-    --diffs-bg-context-gutter-override: var(--surface-2);
-    --diffs-bg-separator-override: var(--surface-2);
-    --diffs-bg-addition-override: color-mix(in srgb, var(--green) 13%, var(--surface));
-    --diffs-bg-deletion-override: color-mix(in srgb, var(--red) 14%, var(--surface));
-    --diffs-fg-number-override: var(--text-3);
-  }
+  ${DIFF_CODE_CSS}
   [data-diffs-header=default] {
     min-height: 34px;
     padding-inline: 10px;
@@ -924,9 +904,10 @@ export default function PullRequestView({ open, cwd, onClose, onAskAgent, onLink
 
   // ── CodeView wiring ────────────────────────────────────────────────────────
 
+  const { variables } = useCodeTheme()
   const codeViewOptions = useMemo(
     (): CodeViewOptions<ReviewMeta, undefined> => ({
-      themeType: 'system',
+      ...DIFF_CODE_OPTIONS,
       diffStyle: viewOptions.diffStyle,
       diffIndicators: 'classic',
       overflow: viewOptions.wrap ? 'wrap' : 'scroll',
@@ -1800,7 +1781,10 @@ export default function PullRequestView({ open, cwd, onClose, onAskAgent, onLink
                   ) : null}
                 </div>
               )}
-              <main ref={diffMainRef} style={{ display: 'flex', minWidth: 0, minHeight: 0, flex: 1, flexDirection: 'column', background: 'var(--surface)' }}>
+              <main
+                ref={diffMainRef}
+                style={{ ...variables, display: 'flex', minWidth: 0, minHeight: 0, flex: 1, flexDirection: 'column', background: 'var(--surface)' }}
+              >
                 {pr && items.length > 0 ? (
                   <DiffWorkerPool>
                     <CodeView<ReviewMeta>

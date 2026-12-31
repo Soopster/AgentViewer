@@ -28,6 +28,7 @@ import {
   normalizeToolThreadForNativeCard,
 } from './message-item/toolModel'
 import { backgroundNotice } from '@/lib/transcriptVisibility'
+import { useCodeTheme } from './CodeThemeContext'
 import { highlightCode, type CodeHighlight } from '@/lib/codeHighlight'
 import { foldedCommandSummary } from '@/lib/compactActivity'
 import { TranscriptTable } from './message-item/TranscriptTable'
@@ -153,6 +154,7 @@ function normalizeCode(code: string): string {
 }
 
 function PlainCodeBlock({ code, language, margin = 0, maxHeight }: { code: string; language?: string; margin?: string | number; maxHeight?: number }) {
+  const { variables } = useCodeTheme()
   return (
     <div style={{ margin, borderRadius: 6, overflow: 'hidden', border: '1px solid var(--border)', background: 'var(--surface)' }}>
       {language && (
@@ -181,7 +183,9 @@ function PlainCodeBlock({ code, language, margin = 0, maxHeight }: { code: strin
           fontFamily: "'IBM Plex Mono', monospace",
           fontSize: 13,
           lineHeight: 1.6,
-          color: 'var(--text-2)',
+          ...variables,
+          color: 'var(--diffs-foreground)',
+          background: 'var(--diffs-background)',
           whiteSpace: 'pre',
         }}
       >
@@ -364,26 +368,7 @@ function AgentProtocolCard({ codeString }: { codeString: string }) {
           )}
         </div>
       )}
-      {open && (
-        <pre
-          style={{
-            margin: 0,
-            borderTop: '1px solid var(--border)',
-            background: 'var(--surface-2)',
-            color: 'var(--text-3)',
-            fontFamily: "'IBM Plex Mono', monospace",
-            fontSize: 11,
-            lineHeight: 1.55,
-            maxHeight: 260,
-            overflow: 'auto',
-            padding: '10px 12px',
-            whiteSpace: 'pre-wrap',
-            wordBreak: 'break-word',
-          }}
-        >
-          {normalizeCode(codeString)}
-        </pre>
-      )}
+      {open && <CodeViewer language="json" code={codeString} maxHeight={260} />}
     </div>
   )
 }
@@ -1320,27 +1305,7 @@ function GenericToolCard({ thread }: { thread: ToolThread }) {
           <span style={{ color: 'var(--text-3)', fontSize: 11, marginLeft: 'auto' }}>{open ? '▲' : '▼'}</span>
         </div>
       }
-      body={
-        open ? (
-          <pre
-            style={{
-              padding: '10px 14px',
-              fontSize: 13,
-              margin: 0,
-              fontFamily: "'IBM Plex Mono', monospace",
-              color: 'var(--text-2)',
-              background: 'var(--surface)',
-              overflowX: 'auto',
-              maxHeight: 280,
-              overflowY: 'auto',
-              borderTop: '1px solid var(--border)',
-              lineHeight: 1.6,
-            }}
-          >
-            {inputJson}
-          </pre>
-        ) : undefined
-      }
+      body={open ? <CodeViewer language="json" code={inputJson} maxHeight={280} /> : undefined}
     />
   )
 }
@@ -4713,9 +4678,7 @@ function PluginToolCard({ thread }: { thread: ToolThread }) {
       {failed ? <div style={{ color: PLUGIN_CARD_TONE.error }}>tool call failed</div> : null}
       {showRaw && (
         <>
-          <pre style={{ marginTop: 6, fontSize: 11, maxHeight: 240, overflow: 'auto', color: 'var(--text-2)' }}>
-            {JSON.stringify(thread.toolUse.input, null, 2)}
-          </pre>
+          <CodeViewer language="json" code={JSON.stringify(thread.toolUse.input, null, 2)} maxHeight={240} />
           {thread.result && <ToolResultSection result={thread.result} toolName={thread.toolUse.name} />}
         </>
       )}
@@ -6377,6 +6340,7 @@ function usePreviewTokens(path: string, source: string) {
 
 function StreamFileUpdateRow({ thread }: { thread: ToolThread }) {
   const [open, setOpen] = useViewFold(true)
+  const { variables } = useCodeTheme()
   const { detailedEdits } = useWebViewStyle()
   const data = streamFileUpdateData(thread, detailedEdits)
   const tokens = usePreviewTokens(data?.path ?? '', detailedEdits && data && !open ? data.preview.map((line) => line.text).join('\n') : '')
@@ -6431,7 +6395,7 @@ function StreamFileUpdateRow({ thread }: { thread: ToolThread }) {
         </span>
       ) : null}
       {data.preview.length > 0 ? (
-        <span className="brumby-stream-diff-preview">
+        <span className="brumby-stream-diff-preview" style={{ ...variables, background: 'var(--diffs-background)' }}>
           {data.preview.map((line, index) => (
             <span key={line.key} className={`brumby-stream-diff-line brumby-stream-diff-line--${line.tone}`}>
               <span className="brumby-stream-diff-gutter">
@@ -6440,7 +6404,13 @@ function StreamFileUpdateRow({ thread }: { thread: ToolThread }) {
               <code>
                 {line.text && tokens?.[index]?.length
                   ? tokens[index].map((token, i) => (
-                      <span key={i} data-token={token.scope?.split('.')[0]}>
+                      <span
+                        key={i}
+                        data-token={token.scope?.split('.')[0]}
+                        style={{
+                          color: variables['--diffs-token-' + token.scope?.replaceAll('.', '-')] ?? variables['--diffs-token-' + token.scope?.split('.')[0]],
+                        }}
+                      >
                         {token.content}
                       </span>
                     ))

@@ -11,7 +11,7 @@ import synthwave84 from 'react-syntax-highlighter/dist/esm/styles/prism/synthwav
 import materialOceanic from 'react-syntax-highlighter/dist/esm/styles/prism/material-oceanic'
 import oneLight from 'react-syntax-highlighter/dist/esm/styles/prism/one-light'
 import ghColors from 'react-syntax-highlighter/dist/esm/styles/prism/ghcolors'
-import { DEFAULT_CODE_THEME_ID, type CodeThemeId } from './codeThemes'
+import { CODE_THEMES, DEFAULT_CODE_THEME_ID, type CodeThemeId } from './codeThemes'
 
 export type CodeThemeStyle = Record<string, CSSProperties>
 
@@ -41,8 +41,21 @@ const CODE_THEME_STYLES: Record<CodeThemeId, CodeThemeStyle> = {
   'gh-colors': ghColors,
 }
 
+// Normalize once so every renderer (including plain text) gets an opaque ground.
+const appearances = new WeakMap<CodeThemeStyle, 'dark' | 'light'>()
+for (const { id, dark } of CODE_THEMES) {
+  const style = withoutNoisyTokenUnderlines(CODE_THEME_STYLES[id])
+  const key = 'pre[class*="language-"]'
+  const { backgroundColor, backgroundImage: _gradient, ...root } = style[key]!
+  // Synthwave supplies a gradient over a transparent background. Use its main stop.
+  const background = id === 'synthwave84' ? '#2a2139' : (root.background ?? backgroundColor)
+  const normalized = { ...style, [key]: { ...root, background } }
+  CODE_THEME_STYLES[id] = normalized
+  appearances.set(normalized, dark ? 'dark' : 'light')
+}
+
 export function getCodeThemeStyle(themeId: CodeThemeId): CodeThemeStyle {
-  return withoutNoisyTokenUnderlines(CODE_THEME_STYLES[themeId] ?? CODE_THEME_STYLES[DEFAULT_CODE_THEME_ID])
+  return CODE_THEME_STYLES[themeId] ?? CODE_THEME_STYLES[DEFAULT_CODE_THEME_ID]
 }
 
 const highlightsThemes = new WeakMap<CodeThemeStyle, Theme>()
@@ -69,36 +82,37 @@ function highlightColor(value: unknown): string | undefined {
   if (values.length > 3) rgb.push(values[3]! * 255)
   return `#${rgb.map((n) => Math.round(n).toString(16).padStart(2, '0')).join('')}`
 }
+export const codeScopes: Record<string, string> = {
+  attribute: 'attr-name',
+  boolean: 'boolean',
+  comment: 'comment',
+  constant: 'constant',
+  constructor: 'class-name',
+  function: 'function',
+  keyword: 'keyword',
+  namespace: 'namespace',
+  number: 'number',
+  operator: 'operator',
+  preproc: 'important',
+  property: 'property',
+  punctuation: 'punctuation',
+  selector: 'selector',
+  string: 'string',
+  'string.regex': 'regex',
+  tag: 'tag',
+  type: 'class-name',
+  variable: 'variable',
+  'diff.minus': 'deleted',
+  'diff.plus': 'inserted',
+}
+
 /** Preserve the palettes behind persisted Prism theme IDs without asking
  * Highlights to understand Prism selectors or TextMate themes. */
 export function codeStyleToHighlightsTheme(style: CodeThemeStyle): Theme {
   const cached = highlightsThemes.get(style)
   if (cached) return cached
-  const scopes: Record<string, string> = {
-    attribute: 'attr-name',
-    boolean: 'boolean',
-    comment: 'comment',
-    constant: 'constant',
-    constructor: 'class-name',
-    function: 'function',
-    keyword: 'keyword',
-    namespace: 'namespace',
-    number: 'number',
-    operator: 'operator',
-    preproc: 'important',
-    property: 'property',
-    punctuation: 'punctuation',
-    selector: 'selector',
-    string: 'string',
-    'string.regex': 'regex',
-    tag: 'tag',
-    type: 'class-name',
-    variable: 'variable',
-    'diff.minus': 'deleted',
-    'diff.plus': 'inserted',
-  }
   const syntax: NonNullable<Theme['style']['syntax']> = {}
-  for (const [scope, selector] of Object.entries(scopes)) {
+  for (const [scope, selector] of Object.entries(codeScopes)) {
     const token = style[selector]
     if (token)
       syntax[scope] = {
@@ -110,7 +124,7 @@ export function codeStyleToHighlightsTheme(style: CodeThemeStyle): Theme {
   const root = style['pre[class*="language-"]'] ?? style['code[class*="language-"]'] ?? {}
   const theme: Theme = {
     name: 'Brumby code palette',
-    appearance: 'dark',
+    appearance: appearances.get(style) ?? 'dark',
     style: {
       'editor.foreground': highlightColor(root.color) ?? '#cccccc',
       'editor.background': highlightColor(root.background),
@@ -119,4 +133,31 @@ export function codeStyleToHighlightsTheme(style: CodeThemeStyle): Theme {
   }
   highlightsThemes.set(style, theme)
   return theme
+}
+
+export function diffCodeVariables(id: CodeThemeId) {
+  const { style, appearance } = codeStyleToHighlightsTheme(getCodeThemeStyle(id))
+  const fg = style['editor.foreground']!
+  const variables: Record<string, string> = {
+    '--diffs-foreground': fg,
+    '--diffs-background': style['editor.background']!,
+    '--code-add': appearance === 'dark' ? '#56d364' : '#116329',
+    '--code-delete': appearance === 'dark' ? '#ff7b72' : '#b42328',
+    '--code-modified': appearance === 'dark' ? '#79c0ff' : '#0969da',
+  }
+  for (const scope of Object.keys(codeScopes)) {
+    const token = style.syntax?.[scope]
+    variables['--diffs-token-' + scope.replaceAll('.', '-')] = (typeof token === 'object' && token?.color) || fg
+  }
+  // Shiki's CSS variable names when WebAssembly is unavailable.
+  for (const [alias, scope] of Object.entries({
+    'string-expression': 'string',
+    parameter: 'variable',
+    link: 'string',
+    inserted: 'diff-plus',
+    deleted: 'diff-minus',
+  })) {
+    variables['--diffs-token-' + alias] = variables['--diffs-token-' + scope]!
+  }
+  return variables
 }
