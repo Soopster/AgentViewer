@@ -60,6 +60,7 @@ const card = (session: Session): TuiTranscriptCard => ({
   category: 'conversation',
   autoFold: false,
   compactSummary: marker(session),
+  markdownContent: marker(session) + '\n~~~json\n{"example": 123}\n~~~',
   lines: [{ text: marker(session), tone: 'default' }],
   expandedLines: [{ text: marker(session), tone: 'default' }],
   searchText: marker(session),
@@ -240,6 +241,15 @@ const escape = async () => {
     setup.mockInput.pressEscape()
   })
   await settle(120)
+}
+// A reader shortcut opens the current card and returns to the same reader.
+{
+  const body = locate(marker('win-alpha'), frame('transcript-reader')!)
+  await click(body.x + 1, body.y)
+  await key('I')
+  await waitFor('reader inspector', () => setup.captureCharFrame().includes('JSON 1/1'))
+  await escape()
+  check(readerShows('alpha'), 'closing inspector lost the reader')
 }
 const portable = async (value: string) => {
   await act(async () => {

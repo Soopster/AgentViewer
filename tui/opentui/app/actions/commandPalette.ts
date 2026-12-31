@@ -67,6 +67,7 @@ export type ExecuteCommandPaletteContext = {
   focusedWindowItem: WindowItem | null
   composerTargetSession: Session | null
   closeCommandPalette: () => void
+  openShortcutGuide: () => void
   runPrNextStep: (session: Session | null) => void
   togglePrWatch: (session: Session | null) => void
   openPopoverWindow: (kind: PopoverWindowKind, pin?: SurfaceMeta, placement?: 'beside' | 'fill' | 'tab') => void

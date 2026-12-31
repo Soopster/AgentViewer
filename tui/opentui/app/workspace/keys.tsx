@@ -3,10 +3,12 @@
 import { useRef, useEffect, useMemo } from 'react'
 import { useKeyboard } from '@opentui/react'
 import { type ChordKeyEvent, type ChordMap, type ChordHelpRow, chordKeyEvent, SPLIT_CHORD_MAP } from '../../chordHelp'
-import { registerRootKeyDispatch } from '../../mouseKeys'
+import { inspectable } from '../../inspection'
+import { registerRootKeyDispatch, pressKeysLater } from '../../mouseKeys'
 import { useStableEvent } from '../../useStableEvent'
 import { useCellEffect } from '../../cell'
 import { viewMenuItemKey } from '../overlays/TranscriptViewMenuOverlay'
+import { shortcutGuide } from '../shortcutGuide'
 import { runExecuteCommandPalette } from '../actions/commandPalette'
 import type { WorkspaceShell } from './shell'
 import type { SessionSelection } from './selection'
@@ -309,18 +311,49 @@ export function useKeyRouting({
     [selectChordHelpIndex, runChordHelpFromMouse, closeChordHelpFromMouse],
   )
   // Mouse on the palette: hover selects, a click runs, a press outside closes.
-  const selectPaletteIndex = useStableEvent((index: number) => commandPalette.set(({ query }) => ({ query, index })))
+  const selectPaletteIndex = useStableEvent((index: number) => commandPalette.set((state) => ({ ...state, index })))
+  const toggleGuide = useStableEvent((fresh = false) => {
+    const current = commandPalette.get()
+    if (!fresh && current.guide) {
+      commandPalette.set({ query: current.query, index: 0 })
+      return
+    }
+    const pane = shell.splitFocusIndex === null ? transcript.selectedWindowHandleRef.current?.() : shell.splitPaneHandlesRef.current.get(shell.splitFocusIndex)
+    const card = pane?.getCursorCard()
+    const guide = shortcutGuide(views.availablePaletteCommands, {
+      effectiveFocus,
+      sidebarView,
+      composerActive: interaction.composerActive,
+      provider: attention.composerProvider,
+      inspectable: !!card && inspectable(card),
+      matches: searchMatchesCell.get().length > 0,
+      diff: !!pane?.visibleDiff?.(),
+      paging: attention.fleetStripVisible && fleetPageCount > 1,
+      tabs: reader.showTabs,
+      rail: lifecycle.showRail,
+      panel: selection.surfacePanelFocused,
+      tasks: interaction.taskPanelOpen,
+      split: shell.splitFocusIndex !== null,
+    })
+    commandPalette.set({ query: fresh ? '' : current.query, index: 0, guide })
+    interaction.setCommandPaletteOpen(true)
+  })
   const runPaletteCommand = useStableEvent((id: string) => executeCommandPalette(id))
   const closePaletteFromMouse = useStableEvent(() => closeCommandPalette())
   const commandPaletteMouse = useMemo(
-    () => ({ select: selectPaletteIndex, run: runPaletteCommand, close: closePaletteFromMouse }),
-    [selectPaletteIndex, runPaletteCommand, closePaletteFromMouse],
+    () => ({ select: selectPaletteIndex, run: runPaletteCommand, close: closePaletteFromMouse, toggleGuide }),
+    [selectPaletteIndex, runPaletteCommand, closePaletteFromMouse, toggleGuide],
   )
   const executeCommandPalette = useStableEvent((id: string) => {
     const tuiCodexModeByKey = tuiCodexModeByKeyCell.get()
     const composerAgentOptions = composerAgentOptionsCell.get(),
       searchMatches = searchMatchesCell.get()
     const selectedWorktreeTask = selectedWorktreeTaskCell.get()
+    if (id === 'inspect-current') {
+      closeCommandPalette()
+      pressKeysLater(['⇧I'])
+      return
+    }
     if (id === 'engineering-view') {
       closeCommandPalette()
       chooseTranscriptView('engineering')
@@ -355,6 +388,7 @@ export function useKeyRouting({
         focusedWindowItem,
         composerTargetSession,
         closeCommandPalette,
+        openShortcutGuide: () => toggleGuide(true),
         openPopoverWindow,
         runPrNextStep: sessionPr.runNextStep,
         togglePrWatch: sessionPr.toggleWatch,

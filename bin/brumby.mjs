@@ -224,6 +224,7 @@ function printUsage() {
 
 Modes:
   (default)  Launch the OpenTUI terminal app via Bun
+  chat       Native scrollback chat with a fixed composer [--provider <name>] [--instance <id>] [--session <id>]
   web        Launch the Next.js web app
   pair       Mint a pairing code for a phone against a running web daemon
   machines   List, add or remove other machines whose teams the TUI shows
@@ -594,6 +595,10 @@ async function runPairCommand(rawArgs) {
 if (command === '-h' || command === '--help' || command === 'help') {
   printUsage()
   process.exitCode = 0
+} else if (command === 'chat' && (args.includes('--help') || args.includes('-h'))) {
+  console.log(
+    'Usage: brumby chat [--provider <name>] [--instance <id>] [--session <id>] [--attach <url|port>]\nStart a chat in terminal scrollback or continue a session. Enter sends, Ctrl+C stops a turn, /exit quits.',
+  )
 } else if (command === 'pair') {
   await runPairCommand(args.slice(1))
 } else if (command === 'daemon') {

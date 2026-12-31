@@ -39,6 +39,34 @@ const openPalette = async () => {
 
 await settle(2500)
 await openPalette()
+const scope = node('command-palette-scope')!
+assert(scope && screen().includes('Tab Shortcuts here'))
+await act(async () => {
+  await setup.mockMouse.click(scope.x + 2, scope.y)
+})
+await settle(20)
+assert(screen().includes('keys · Tab All'))
+await act(async () => {
+  await setup.mockInput.typeText('refresh')
+})
+await settle(20)
+assert(node('command-palette-row:refresh'))
+await act(async () => {
+  setup.mockInput.pressKey('\t')
+})
+await settle(20)
+assert(screen().includes('Tab Shortcuts here') && node('command-palette-row:refresh'))
+await act(async () => {
+  for (let i = 0; i < 7; i++) setup.mockInput.pressBackspace()
+  await setup.mockInput.typeText('shortcut guide')
+  setup.mockInput.pressEnter()
+})
+await settle(60)
+assert(screen().includes('keys · Tab All') && screen().includes('type to filter'), 'guide command should open with an empty filter' + screen())
+await act(async () => {
+  setup.mockInput.pressKey('\t')
+})
+await settle(25)
 const palette = node('command-palette')!
 const before = position()?.[1]
 assert.equal(before, '1', 'the palette opens on its first command')

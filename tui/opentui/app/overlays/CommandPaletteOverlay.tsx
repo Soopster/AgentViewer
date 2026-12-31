@@ -1,4 +1,5 @@
 /** @jsxImportSource @opentui/react */
+import { actionPointer } from '../../pointer'
 import { SpanText } from '../../SpanText'
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { BoxRenderable } from '@opentui/core'
@@ -17,6 +18,7 @@ import { tuiIcon } from '../../icons'
 
 /** What the palette asks the root to do from the mouse. Stable callbacks. */
 export type CommandPaletteMouse = {
+  readonly toggleGuide: () => void
   readonly select: (index: number) => void
   readonly run: (commandId: string) => void
   readonly close: () => void
@@ -41,7 +43,8 @@ export const CommandPaletteOverlay = memo(function CommandPaletteOverlay({ comma
 })
 
 function CommandPalette({ width, height, palette, commands, top: commandPaletteTopOffset, theme, mouse }: Omit<CommandPaletteProps, 'commandPaletteOpen'>) {
-  const { query: commandPaletteQuery, index: commandPaletteIndex } = useCellValue(palette)
+  const { query: commandPaletteQuery, index: commandPaletteIndex, guide } = useCellValue(palette)
+  commands = guide?.commands ?? commands
   const filteredCommands = useMemo(() => filterPaletteCommands(commands, commandPaletteQuery), [commands, commandPaletteQuery])
   const paletteDisplayRows = useMemo(() => commandPaletteRows(filteredCommands, commandPaletteQuery), [filteredCommands, commandPaletteQuery])
   const commandPaletteBodyRows = Math.max(1, Math.min(paletteDisplayRows.length || 1, height - commandPaletteTopOffset - 7))
@@ -70,13 +73,13 @@ function CommandPalette({ width, height, palette, commands, top: commandPaletteT
   useEffect(() => {
     hoveredIndex.current = null
     setWheelStart(null)
-  }, [commandPaletteQuery])
+  }, [commandPaletteQuery, guide])
 
-  const paletteW = Math.min(width - 8, 76)
+  const paletteW = Math.max(1, Math.min(width - (width < 60 ? 4 : 8), 76))
   const shortcutW = Math.max(
     8,
     Math.min(
-      18,
+      Math.max(8, Math.min(18, paletteW - 18)),
       filteredCommands.reduce((longest, command) => Math.max(longest, command.key.length), 0),
     ),
   )
@@ -131,7 +134,20 @@ function CommandPalette({ width, height, palette, commands, top: commandPaletteT
           scrollBy(event.scroll?.direction === 'up' ? -WHEEL_ROWS : WHEEL_ROWS)
         }}
       >
-        <box paddingX={1} paddingTop={1} paddingBottom={1} backgroundColor={theme.surface2}>
+        <box paddingX={1} flexDirection="column" paddingBottom={1} backgroundColor={theme.surface2}>
+          <box
+            id="command-palette-scope"
+            height={1}
+            onMouse={actionPointer}
+            onMouseDown={(event) => {
+              event.stopPropagation()
+              if (event.button === 0) mouse?.toggleGuide()
+            }}
+          >
+            <text fg={theme.cyan} wrapMode="none">
+              {guide ? guide.title + ' keys · Tab All' : 'All · Tab Shortcuts here'}
+            </text>
+          </box>
           <SpanText wrapMode="none" selectable={false}>
             {renderInlineTextSegments(
               [

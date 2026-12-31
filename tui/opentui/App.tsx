@@ -21,6 +21,7 @@ import './slotRegistrations'
 import { PERF_LOG, PERF_LOG_PATH } from './app/perf'
 import { registerViewSidePanelSurfaces } from '../viewSpec'
 import { useEngineeringWorkspaceState } from './engineering/state'
+import { InspectionHost } from './inspection'
 import { KeptWorkspaces } from './KeptWorkspaces'
 import { useWorkspaceShell } from './app/workspace/shell'
 import { useSessionSelection } from './app/workspace/selection'
@@ -127,9 +128,11 @@ export default function OpenTuiApp({ startupCommand }: { startupCommand?: string
       </box>
     )
   return (
-    <KeptWorkspaces id={workspace.id} value={contextValue}>
-      {view}
-    </KeptWorkspaces>
+    <InspectionHost>
+      <KeptWorkspaces id={workspace.id} value={contextValue}>
+        {view}
+      </KeptWorkspaces>
+    </InspectionHost>
   )
 }
 

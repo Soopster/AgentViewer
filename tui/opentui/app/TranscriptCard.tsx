@@ -4,6 +4,7 @@ import { addedLinesOfDiff, useCodeSeen } from '../../../lib/comprehension/useCod
 import { cardFilePaths } from './cardFiles'
 import { nestedViewCardStyle, type ViewCardStyle, type ViewToolWidth } from '../../viewSpec'
 import { transcriptMeasure } from '../engineeringLayout'
+import { InspectAction, inspectable, useInspect } from '../inspection'
 import { TranscriptImages } from '../TranscriptImages'
 import { toolOutputPreview } from './toolOutputPreview'
 import { toggleFullToolOutput, useFullToolOutput } from './fullToolOutput'
@@ -143,6 +144,7 @@ function centredColumn({
 }
 
 export type TranscriptCardProps = {
+  hasExtras?: boolean
   card: TuiTranscriptCard
   display: CardDisplayData
   theme: TuiThemePalette
@@ -296,6 +298,7 @@ export const EMPTY_SPLIT_DIFF_ROWS: TuiPierreSplitRow[] = []
 export const EMPTY_DIFF_ROWS: Array<TuiPierreDiffRow | TuiPierreSplitRow> = []
 
 export function TranscriptCardInner({
+  hasExtras,
   card,
   display,
   theme,
@@ -688,7 +691,7 @@ export function TranscriptCardInner({
           )
         })}
         <box
-          id={`${card.images?.length ? 'card-content' : 'card'}:${card.key}`}
+          id={`${hasExtras ? 'card-content' : 'card'}:${card.key}`}
           flexDirection="row"
           width={agentWidth}
           // Explicit edges clear native borders when keyed cards change views.
@@ -1098,7 +1101,7 @@ export function TranscriptCardInner({
           : undefined
     return (
       <box
-        id={`${card.images?.length ? 'card-content' : 'card'}:${card.key}`}
+        id={`${hasExtras ? 'card-content' : 'card'}:${card.key}`}
         flexDirection="column"
         // Agents mode uses this same keyed outer card with a top separator.
         // Keep the stream/chat edge set explicit so returning here clears the
@@ -1378,7 +1381,7 @@ export function TranscriptCardInner({
           )
         })}
         <box
-          id={`${card.images?.length ? 'card-content' : 'card'}:${card.key}`}
+          id={`${hasExtras ? 'card-content' : 'card'}:${card.key}`}
           paddingX={1}
           width={readableCardWidth}
           flexDirection="row"
@@ -1477,7 +1480,7 @@ export function TranscriptCardInner({
   const body = (
     <box
       key="card"
-      id={`${card.images?.length ? 'card-content' : 'card'}:${card.key}`}
+      id={`${hasExtras ? 'card-content' : 'card'}:${card.key}`}
       {...(wrapped ? { alignSelf: userBubble ? ('flex-end' as const) : undefined } : row)}
       width={cardWidth}
       // Use an explicit empty edge set for the borderless stream/chat
@@ -1983,12 +1986,23 @@ export const TranscriptCard = React.memo(function TranscriptCardWithImages(props
     () => (props.isExpanded ? toolOutputPreview(props.card, props.display.bodyLines) : null),
     [props.card, props.display.bodyLines, props.isExpanded],
   )
-  if (!props.card.images?.length && !preview) return <TranscriptCardInner {...props} />
-  return <CardWithExtras props={props} preview={preview} />
+  const inspect = useInspect()
+  const showInspector = useMemo(() => !!inspect && inspectable(props.card), [inspect, props.card])
+  if (!props.card.images?.length && !preview && !showInspector) return <TranscriptCardInner {...props} />
+  return <CardWithExtras showInspector={showInspector} props={props} preview={preview} />
 })
 
 // Ordinary messages never need the full-output store or a clipping pass.
-function CardWithExtras({ props, preview }: { props: TranscriptCardProps; preview: ReturnType<typeof toolOutputPreview> }) {
+function CardWithExtras({
+  props,
+  preview,
+  showInspector,
+}: {
+  showInspector: boolean
+  props: TranscriptCardProps
+  preview: ReturnType<typeof toolOutputPreview>
+}) {
+  const inspect = useInspect()
   const showAll = useFullToolOutput(props.card.key)
   const column = centredColumn(props)
   const clippedProps = useMemo(
@@ -2008,7 +2022,7 @@ function CardWithExtras({ props, preview }: { props: TranscriptCardProps; previe
   )
   return (
     <box id={`card:${props.card.key}`} flexDirection="column" flexShrink={0}>
-      <TranscriptCardInner {...clippedProps} />
+      <TranscriptCardInner {...clippedProps} hasExtras />
       {preview ? (
         <box
           id={`tool-output-toggle:${props.card.key}`}
@@ -2026,6 +2040,7 @@ function CardWithExtras({ props, preview }: { props: TranscriptCardProps; previe
           </text>
         </box>
       ) : null}
+      {showInspector ? <InspectAction card={props.card} theme={props.theme} /> : null}
       {props.card.images?.length ? (
         <box
           flexDirection="column"
@@ -2034,7 +2049,12 @@ function CardWithExtras({ props, preview }: { props: TranscriptCardProps; previe
           marginBottom={column ? 1 : 0}
           alignItems={column && props.card.role === 'user' && props.viewStyle.messageLayout === 'bubbles' ? 'flex-end' : undefined}
         >
-          <TranscriptImages sources={props.card.images} width={Math.max(1, column ?? props.rightPaneWidth - 8)} muted={props.theme.muted} />
+          <TranscriptImages
+            onOpen={inspect ? (image) => inspect({ card: props.card, theme: props.theme, image }) : undefined}
+            sources={props.card.images}
+            width={Math.max(1, column ?? props.rightPaneWidth - 8)}
+            muted={props.theme.muted}
+          />
         </box>
       ) : null}
     </box>

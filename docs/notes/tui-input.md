@@ -113,3 +113,9 @@ and no frame comparison can see the difference.
 - In Diagnostics, `i` opens a temporary inspector. It handles only events routed to that view, masks ordinary text,
   and clears the last sample on exit. Do not subscribe to global input or retain raw events. `diagnosticsPanelSmoke`
   checks keyboard and mouse entry, modifier decoding, dismissal and reset.
+
+## Shortcuts for the focused pane
+
+Open the palette with ? and press Tab or click its scope row to switch between all commands and shortcuts for the current pane. Tab keeps the query. Selecting Keyboard shortcut guide opens the focused list with a fresh query. Search accepts Ctrl+ and Shift+ as well as their symbols.
+
+The palette stores the binding list for that visit in its own cell. Both the mouse rows and keyboard dispatch use that list. Rebuild it on entry from the enabled commands, current cursor and panels, and installed chords. Filter individual aliases so a still-active chord survives when its direct key belongs to another pane. See `shortcutExplorerSmoke.ts` and `commandPaletteMouseSmoke.tsx`.

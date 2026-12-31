@@ -4,7 +4,11 @@ import type { Cell } from '../cell'
 import { COMMAND_CATEGORY_ORDER } from './commands'
 import type { PaletteCommand, PaletteRow } from './types'
 
-export type CommandPaletteState = { readonly query: string; readonly index: number }
+export type CommandPaletteState = {
+  readonly query: string
+  readonly index: number
+  readonly guide?: ReturnType<typeof import('./shortcutGuide').shortcutGuide>
+}
 export const EMPTY_COMMAND_PALETTE: CommandPaletteState = { query: '', index: 0 }
 export type CommandPaletteCell = Cell<CommandPaletteState>
 
@@ -12,7 +16,10 @@ export type CommandPaletteCell = Cell<CommandPaletteState>
 export function filterPaletteCommands(commands: readonly PaletteCommand[], query: string): PaletteCommand[] {
   const q = query.toLowerCase()
   if (!q) return COMMAND_CATEGORY_ORDER.flatMap((category) => commands.filter((cmd) => cmd.category === category))
-  return commands.filter((cmd) => `${cmd.label} ${cmd.key} ${cmd.category}`.toLowerCase().includes(q))
+  const shortcut = q.replace(/(?:ctrl|control)\+/g, '⌃').replace(/shift\+/g, '⇧')
+  return commands.filter(
+    (cmd) => `${cmd.label} ${cmd.key} ${cmd.category}`.toLowerCase().includes(q) || (q !== shortcut && cmd.key.toLowerCase().includes(shortcut)),
+  )
 }
 
 /** The filtered commands as rows, under category headings while nothing is typed. */
@@ -33,25 +40,32 @@ export function handleCommandPaletteKey(
   sequence: string,
   {
     palette,
+    toggleGuide,
     commands,
     run,
     close,
   }: {
+    toggleGuide: () => void
     palette: CommandPaletteCell
     commands: readonly PaletteCommand[]
     run: (commandId: string) => void
     close: () => void
   },
 ): void {
-  const { query, index } = palette.get()
+  const { query, index, guide } = palette.get()
+  if (key.name === 'tab') {
+    toggleGuide()
+    return
+  }
+  commands = guide?.commands ?? commands
   if (key.name === 'escape' || sequence === '?') {
     close()
     return
   }
-  const type = (next: string) => palette.set({ query: next, index: 0 })
+  const type = (next: string) => palette.set({ guide, query: next, index: 0 })
   const move = (to: number) => {
     const last = Math.max(0, filterPaletteCommands(commands, query).length - 1)
-    palette.set({ query, index: Math.max(0, Math.min(last, to)) })
+    palette.set({ guide, query, index: Math.max(0, Math.min(last, to)) })
   }
   if (key.name === 'down' || (key.ctrl && key.name === 'j')) move(index + 1)
   else if (key.name === 'up' || (key.ctrl && key.name === 'k')) move(index - 1)

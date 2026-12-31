@@ -92,3 +92,9 @@ plugin is on) puts the request in `lib/editorOpenRequests.ts` and runs the `edit
 the request when it mounts or on notify, and refuses a path outside its project rather than guessing. ↗ still means
 your own IDE. `scripts/cardFilesSmoke.ts`; the web path was checked in headless Chrome. The TUI key was not driven
 in the real App.
+
+## Transcript inspector
+
+Shift+I in the reader opens the selected card. The inspect row and image thumbnails also open it. Use [ and ] to move between blocks or images, Tab to switch media on mixed cards, and Esc to return. The inspector owns keypresses and paste only while visible. Checklist changes are local to the viewer. Shell snippets can be copied and are never run.
+
+Keep the card path cheap. Skip live text and deferred tool bodies, parse blocks only on open, and keep the original image array so the thumbnail loader can read one indexed attachment at a time. The inspector labels decoded preview dimensions, capped at 2048 × 1536. Compare shares zoom and pan between adjacent images. See `inspectionSmoke.tsx` for the controls and `windowTreeSmoke.tsx` for reader dispatch.

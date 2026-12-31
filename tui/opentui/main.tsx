@@ -37,6 +37,16 @@ if (process.env.BRUMBY_TUI_SELF_TEST !== undefined) {
     },
   )
 }
+if (process.argv[2] === 'chat') {
+  try {
+    const { runNativeChat } = await import('./nativeChat')
+    await runNativeChat(process.argv.slice(3))
+    process.exit(0)
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : String(error))
+    process.exit(1)
+  }
+}
 startTranscriptWorkerEarly()
 
 // The user's mods join the plugin catalog before anything builds a table from it.

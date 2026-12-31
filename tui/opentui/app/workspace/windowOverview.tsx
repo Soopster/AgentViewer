@@ -26,6 +26,7 @@ import { handleModalDialogKeys } from '../keys/dialogKeys'
 import { handleOverlayAndMenuKeys } from '../keys/overlayKeys'
 import { handleAskAndShortcutKeys } from '../keys/askKeys'
 import { handleComposerKeys } from '../keys/composerKeys'
+import { inspectable, useInspect } from '../../inspection'
 import { handleGlobalChordKeys } from '../keys/globalChordKeys'
 import { handleSidebarKeys } from '../keys/sidebarKeys'
 import { sessionKey, isCollapsedByDefaultProject } from '../sessionList'
@@ -387,6 +388,7 @@ export function useWindowOverview({
     remoteCoordinatorKeyHandlerRef,
     composerFocusBlocked,
   } = interaction
+  const inspect = useInspect()
   const { theme, composerSyntaxStyle, densityState, presentationFocusMode, showRail, effectiveFocus, clearClosedSession, selectedSession, hasPrimaryFrame } =
     lifecycle
   const {
@@ -1406,6 +1408,7 @@ export function useWindowOverview({
           closeCommandPalette,
           commandPalette,
           availablePaletteCommands,
+          toggleGuide: keys.commandPaletteMouse.toggleGuide,
           executeCommandPalette,
           transcriptDiffDraft,
           setTranscriptDiffDraft,
@@ -1537,6 +1540,28 @@ export function useWindowOverview({
         return
       if (!windowControlsBlocked && windowPresentation && key.name === 'escape') {
         handled(restoreWindowPresentation)
+        return
+      }
+      if (
+        inspect &&
+        isShifted('I') &&
+        !key.ctrl &&
+        !key.meta &&
+        !key.option &&
+        !commandChordPending &&
+        !splitChordPending &&
+        !searchMode &&
+        !sessionSearchMode &&
+        !composerActive &&
+        !windowControlsBlocked &&
+        effectiveFocus === 'messages' &&
+        !focusedWindowSurface
+      ) {
+        const card = splitFocusIndex !== null ? splitPaneHandlesRef.current.get(splitFocusIndex)?.getCursorCard() : selectedInteractiveTranscriptCard
+        handled(() => {
+          if (card && inspectable(card)) inspect({ card, theme })
+          else showNotice('info', 'No images or interactive blocks in this message')
+        })
         return
       }
       if (

@@ -19,3 +19,5 @@ The launcher starts a bundle built from this checkout and builds one first when 
   build again at once, silently: while something kept editing the checkout it never got past "Preparing Brumby…". Only a first launch, with no
   earlier bundle, builds twice.
 - `BRUMBY_TUI_BUNDLE=0 bun run tui` runs the source instead. Half-built folders of a builder that is gone are removed (`pruneBundles`).
+
+`brumby chat [--provider <name>] [--instance <id>] [--session <id>]` uses the same TUI bundle and attach handling. The main entry branches before starting the full workspace and transcript worker. See `tui-terminal.md` for controls and scrollback behavior.

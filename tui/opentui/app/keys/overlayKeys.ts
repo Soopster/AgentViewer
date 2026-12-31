@@ -86,6 +86,7 @@ export function handleOverlayAndMenuKeys({
   closeCommandPalette,
   commandPalette,
   availablePaletteCommands,
+  toggleGuide,
   executeCommandPalette,
   transcriptDiffDraft,
   setTranscriptDiffDraft,
@@ -149,6 +150,7 @@ export function handleOverlayAndMenuKeys({
   closeCommandPalette: () => void
   commandPalette: CommandPaletteCell
   availablePaletteCommands: PaletteCommand[]
+  toggleGuide: () => void
   executeCommandPalette: (id: string) => void
   transcriptDiffDraft: TranscriptDiffNoteDraft | null
   setTranscriptDiffDraft: React.Dispatch<React.SetStateAction<TranscriptDiffNoteDraft | null>>
@@ -453,6 +455,7 @@ export function handleOverlayAndMenuKeys({
       handleCommandPaletteKey(key, sequence, {
         palette: commandPalette,
         commands: availablePaletteCommands,
+        toggleGuide,
         run: executeCommandPalette,
         close: closeCommandPalette,
       }),

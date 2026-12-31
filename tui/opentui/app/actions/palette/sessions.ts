@@ -206,14 +206,7 @@ registerHostCommand(['sidebar-view'], (ctx, id, locals) => {
   }
 })
 
-registerHostCommand(['shortcut-guide'], (ctx, id, locals) => {
-  const { showNotice } = ctx
-  switch (id) {
-    case 'shortcut-guide':
-      showNotice('info', 'Press ? at any time outside the composer to open this shortcut guide')
-      break
-  }
-})
+registerHostCommand(['shortcut-guide'], (ctx) => ctx.openShortcutGuide())
 
 registerHostCommand(['refresh'], (ctx, id, locals) => {
   const { provider, refreshSelectedSessionDetail, refreshSessions, selectedSessionTarget } = ctx
