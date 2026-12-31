@@ -63,7 +63,7 @@ function commandChordSections(): ChordSection[] {
       title: 'commands',
       entries: [
         ...[...source].map(([key, entry]) => ({
-          keys: key,
+          keys: key === ' ' ? 'space' : key,
           label: entry.label,
           short: entry.short,
           ...('hint' in entry ? { hint: entry.hint } : {}),

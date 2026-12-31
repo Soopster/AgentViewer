@@ -303,13 +303,9 @@ export function handleOverlayAndMenuKeys({
     return true
   }
 
-  // Reference card, not a picker: any key dismisses it rather than leaving
-  // the user hunting for the one that does. Only when it was opened on
-  // purpose — a self-revealed panel sits above a pending chord, and eating
-  // that chord's next key would make hesitating change what the key does.
+  // A delayed reveal leaves the next key to the pending chord.
+  // Only an explicitly opened picker owns typing and navigation.
   if (chordHelp?.dismissOnKey) {
-    // Scroll keys move a long panel (⌃B has more entries than fit); any other key closes it.
-    // Opened with `?`, the panel is a palette over the chord table.
     handled(() => {
       const view = chordHelpView(chordHelp)
       const move = (index: number) =>
@@ -322,11 +318,11 @@ export function handleOverlayAndMenuKeys({
         if (view.selected) runChordHelpRow(chordHelp.map, view.selected)
         return
       }
-      if (key.name === 'down' || (key.name === 'j' && !key.ctrl)) {
+      if (key.name === 'down' || (key.name === 'j' && key.ctrl)) {
         move(view.index + 1)
         return
       }
-      if (key.name === 'up' || (key.name === 'k' && !key.ctrl)) {
+      if (key.name === 'up' || (key.name === 'k' && key.ctrl)) {
         move(view.index - 1)
         return
       }

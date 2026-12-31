@@ -86,6 +86,29 @@ await act(async () => {
 await settle()
 assert(!node('command-palette'), 'a press outside did not close the palette')
 
+// Both pickers accept j/k in filter text. The palette can launch chord help directly.
+await openPalette()
+assert(screen().includes('↑↓ · ⌃J/K'))
+await act(async () => {
+  await setup.mockInput.typeText('command chords')
+})
+await settle()
+assert(screen().includes('⌃K ?'))
+await act(async () => {
+  setup.mockInput.pressEnter()
+})
+await settle()
+assert(screen().includes('command chords') && !node('command-palette'))
+await act(async () => {
+  await setup.mockInput.typeText('jk')
+})
+await settle()
+assert(screen().includes('> jk'))
+await act(async () => {
+  setup.mockInput.pressEscape()
+})
+await settle()
+
 // A click on a row runs it: filter to the plugin manager and click its row.
 await openPalette()
 await act(async () => {

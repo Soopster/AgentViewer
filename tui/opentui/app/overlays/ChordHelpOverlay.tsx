@@ -253,7 +253,7 @@ export function ChordHelpOverlay({
                   { text: chordHelp.query || 'type to filter', fg: chordHelp.query ? theme.text : theme.dim },
                   { text: '█', fg: theme.cyan },
                   { text: view.entries.length ? `  ${view.index + 1}/${view.entries.length}` : '', fg: theme.muted },
-                  { text: '  j/k move', fg: theme.dim },
+                  { text: '  ↑↓ · ⌃J/K move', fg: theme.dim },
                 ],
                 overlayW - 4,
                 theme.dim,

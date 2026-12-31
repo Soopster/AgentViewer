@@ -168,12 +168,13 @@ export function handleWindowAndTabKeys({
     return true
   }
 
-  if (effectiveFocus === 'messages' && key.name === 'w' && showTabs && shownPopoverTab) {
+  const closeTab = effectiveFocus === 'messages' && key.name === 'w' && !key.ctrl && !key.shift && !key.meta && !key.option
+  if (closeTab && showTabs && shownPopoverTab) {
     const id = shownPopoverTab
     handled(() => closePopoverTab(id))
     return true
   }
-  if (effectiveFocus === 'messages' && key.name === 'w' && !key.ctrl && !key.shift && !key.meta && selectedSession) {
+  if (closeTab && selectedSession) {
     handled(() => closeWindowSessionTab(selectedSession))
     return true
   }

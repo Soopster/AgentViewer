@@ -107,7 +107,9 @@ export function resolveChords(config: UserKeyConfig, knownCommands: ReadonlyMap<
     if (previous && !claimed.has(key)) problems.push(`⌃K ${key} was "${previous.label}"; now ${by}`)
     claimed.add(key)
   }
-  for (const [key, command] of Object.entries(config.chords)) {
+  for (const [key, configured] of Object.entries(config.chords)) {
+    // Older keys.json files may name the duplicate previous-pane palette entry.
+    const command = configured === 'split-flip' ? 'window-previous' : configured
     if (command === null) {
       bindings.delete(key)
       claimed.add(key)

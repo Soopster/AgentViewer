@@ -290,7 +290,14 @@ export function handleWindowControlKeys({
     }
     return true
   }
-  if (workspacesEnabled && !workspaceLaunched && !windowControlsBlocked && !key.ctrl && (key.name === 'return' || /^[1-4]$/.test(sequence))) {
+  if (
+    workspacesEnabled &&
+    !workspaceLaunched &&
+    !splitChordPending &&
+    !windowControlsBlocked &&
+    !key.ctrl &&
+    (key.name === 'return' || /^[1-4]$/.test(sequence))
+  ) {
     handled(() => {
       setWorkspaceLaunched(true)
       if (sequence === '3') openSurfaceWindow('terminal')
@@ -411,8 +418,7 @@ export function handleWindowControlKeys({
         toggleSplitPanes()
         return
       }
-      // Focus movement, tmux-shaped: o/→/tab walk forward, ← walks back,
-      // ; flips reader↔last pane, digits jump straight to a pane.
+      // o and Tab cycle. Arrows move spatially and ; returns to the last pane.
       if (sequence === 'o' || key.name === 'tab') {
         cycleSplitFocus(1)
         return

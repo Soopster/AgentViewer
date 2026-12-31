@@ -61,7 +61,7 @@ assert.ok(afterUnbound.includes('is not bound'), `The pending chord must still r
 assert.ok(!afterUnbound.includes('split pane keybinds'), 'Resolving the chord takes the self-revealed panel with it')
 
 // ── a panel opened on purpose is a palette over the chord table ───────────
-// It owns the keyboard: j/k and arrows move the selection, typing filters,
+// It owns the keyboard: Ctrl+J/K and arrows move the selection, typing filters,
 // ⏎ runs the selected chord, Esc closes. No key reaches the chord dispatcher.
 await act(async () => {
   mockInput.pressKey('b', { ctrl: true })
@@ -81,19 +81,19 @@ const selectedPosition = () =>
   )
 assert.equal(selectedPosition()?.[1], '1', 'the panel opens on its first entry')
 await act(async () => {
-  mockInput.pressKey('j')
+  mockInput.pressKey('j', { ctrl: true })
 })
 await settle(100)
 await act(async () => {
   mockInput.pressArrow('down')
 })
 await settle(100)
-assert.equal(selectedPosition()?.[1], '3', 'j and ↓ move the selection')
+assert.equal(selectedPosition()?.[1], '3', 'Ctrl+J and ↓ move the selection')
 await act(async () => {
-  await mockInput.typeText('widen')
+  await mockInput.typeText('jk')
 })
 await settle(150)
-assert.ok(captureCharFrame().includes('> widen'), 'typing filters the table')
+assert.ok(captureCharFrame().includes('> jk'), 'typing filters the table')
 assert.ok(!captureCharFrame().includes('⌃B w is not bound'), 'a typed key reached the chord dispatcher')
 assert.ok(captureCharFrame().includes('split pane keybinds'), 'typing closed the panel')
 await act(async () => {

@@ -3,7 +3,7 @@
 import { registerHostCommand } from '../hostCommands'
 import type { ExecuteCommandPaletteContext } from '../commandPalette'
 import { writeTuiTabsEnabled } from '../../../../../lib/tui/service'
-import { SPLIT_CHORD_MAP } from '../../../chordHelp'
+import { COMMAND_CHORD_MAP, SPLIT_CHORD_MAP } from '../../../chordHelp'
 
 registerHostCommand(['surface-placement'], (ctx, id, locals) => {
   const { toggleSurfacePanelPlacement } = ctx
@@ -317,11 +317,12 @@ registerHostCommand(['window-redo', 'window-reopen', 'window-recent', 'window-pr
   }
 })
 
-registerHostCommand(['split-help'], (ctx, id, locals) => {
+registerHostCommand(['command-help', 'split-help'], (ctx, id, locals) => {
   const { setChordHelp } = ctx
   switch (id) {
+    case 'command-help':
     case 'split-help':
-      setChordHelp({ map: SPLIT_CHORD_MAP, dismissOnKey: true })
+      setChordHelp({ map: id === 'command-help' ? COMMAND_CHORD_MAP : SPLIT_CHORD_MAP, dismissOnKey: true })
       break
   }
 })

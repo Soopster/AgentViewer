@@ -138,7 +138,7 @@ function CommandPalette({ width, height, palette, commands, top: commandPaletteT
                 { text: `${tuiIcon(icons, 'index-search', '>')} `, fg: theme.dim },
                 { text: commandPaletteQuery || 'type to filter', fg: commandPaletteQuery ? theme.text : theme.dim },
                 { text: '█', fg: theme.cyan },
-                { text: '  j/k · wheel · ⏎ or click run · esc', fg: theme.dim },
+                { text: '  ↑↓ · ⌃J/K · wheel · ⏎ or click run · esc', fg: theme.dim },
                 { text: positionHint, fg: theme.muted },
               ],
               paletteW - 4,

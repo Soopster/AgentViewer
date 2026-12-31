@@ -29,9 +29,11 @@ ids and labels lived apart, so a renamed command kept its old label.
   Hesitating on a prefix reveals its keys after `CHORD_HELP_REVEAL_MS`; the
   overlay's dismiss branch sits *above* the chord dispatcher, so a panel that
   absorbed the next key would mean hesitating changed what that key does. Only a
-  panel the user opened on purpose (`⌃B ?`, the palette) sets `dismissOnKey`, and
-  that is the one that closes on any key — a reference card the user asked for
-  should not leave them hunting for the key that dismisses it.
+  picker opened explicitly with `⌃B ?`, `⌃K ?` or the palette sets `dismissOnKey`.
+  In all three pickers printable letters filter, ↑/↓ or ⌃J/K move, Enter runs and Esc closes.
+  Keep distinct actions on separate chord rows since clicking runs the first alias.
+  The main palette reads ⌃K labels from the installed bindings after keys.json loads.
+  `paletteShortcutsSmoke.ts` checks the displayed keys and rebindings.
   `chordHelpRevealSmoke.tsx` presses an *unbound* key while a revealed panel is
   up and asserts the dispatcher's notice appears: the panel and the pending chord
   are both on screen, and which of them owns the next key is invisible in the
