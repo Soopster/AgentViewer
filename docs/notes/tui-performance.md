@@ -258,13 +258,13 @@
   gap — `readContextForConsumer` showed 1.51s from one sample), and the edge counts under
   "Called by"/"Calls" are samples, not invocations, so 645 there was 18 real `git` spawns.
 - **`findDescendantById` is a full-subtree walk, and the reader used to call it on a timer.**
-  OpenTUI's implementation recurses through every renderable and sorts each level's children on the
-  way down; under a mounted transcript that is the interior of every card. The scroll-slide and
+  OpenTUI 0.9.19 recurses through each level in layout order; under a mounted transcript that is the interior of every card. The scroll-slide and
   tab-restore fixups call it up to `READER_FIXUP_MAX_TRIES` times on a 16ms timer, and it profiled
   at **9.7% of all CPU** during tab switching. `findReaderCard` scans to
   `READER_CARD_SEARCH_DEPTH` instead, which is where a card box actually sits, and falls back to the
-  full search. `scrollChildIntoView(id)` takes only an id and does the same walk internally — it was
-  a tenth the cost, so it was left alone. **This is a CPU reduction, not a measured frame win**:
+  full search. `scrollChildIntoView(id)` does the same walk internally. With a mounted row ref,
+  pass the renderable directly. OpenTUI also reapplies the request after layout, so `VerticalTabs` needs
+  neither a timer nor a root layout listener (`verticalTabsSmoke`). **This is a CPU reduction, not a measured frame win**:
   interleaved A/B on `tab-switch` and `reader-scroll` could not resolve a difference in worst frame
   or over-budget count either way, which is what you would expect from work that runs on a timer
   between commits rather than inside one. Do not re-litigate it with those harnesses; the profile is

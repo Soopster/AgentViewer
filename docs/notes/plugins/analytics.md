@@ -24,3 +24,11 @@ AgentsView's cross-session reports, built here over providers' SDK reads. `scann
 - Not taken from AgentsView: PG/ClickHouse sync and its transcript-file parsers (providers are read only through SDKs).
 
 `bun run archive:smoke`.
+
+## OpenTUI session charts
+
+`Chart.tsx` draws each plot on one OpenTUI frame buffer. A resize clears the buffer, so the size keys the
+renderable and the layout effect paints the replacement. Token columns take the peak within each message
+range. Timeline columns instead sum timestamped messages and output tokens in the same time buckets.
+The arrow keys and mouse move one cursor shared by both plots. `analyticsChartsSmoke.tsx` checks the
+readouts, zero and fractional bars, and navigation in a dock and a popover.

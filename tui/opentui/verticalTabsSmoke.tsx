@@ -62,6 +62,13 @@ try {
     })
   }
   assert.ok(setup.captureCharFrame().includes('Session 19'), 'active tab scrolls into view')
+  const rail = setup.renderer.root.findDescendantById('vertical-tabs-scroll') as ScrollBoxRenderable
+  let searches = 0
+  const find = rail.findDescendantById.bind(rail)
+  rail.findDescendantById = (id) => {
+    if (id === 'vertical-tab:18') searches++
+    return find(id)
+  }
   const close = rect('vertical-tab-close:19')
   assert.ok(close.y >= 1 && close.y < 8, 'close target is inside the viewport')
   await act(async () => {
@@ -74,6 +81,7 @@ try {
     await new Promise((resolve) => setTimeout(resolve, 50))
     await setup.flush()
   })
+  assert.equal(searches, 0, 'active row reveal needs no subtree search')
   await act(async () => {
     const list = setup.renderer.root.findDescendantById('vertical-tabs-scroll') as ScrollBoxRenderable
     list.scrollTo(0)

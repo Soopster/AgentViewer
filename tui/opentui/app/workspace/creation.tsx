@@ -24,6 +24,7 @@ import {
 } from '../../../../lib/tui/service'
 import { checkpointForPrompt } from '../../../../lib/rewindCheckpoint'
 import { runRunTuiLocalCommand } from '../actions/commandPalette'
+import { useProgramStatus } from '../../programStatus'
 import { NATIVE_OSC_ENABLED } from '../timing'
 import type { ProtocolAgent, ProtocolRunSnapshot } from '../../../../lib/agentProtocol'
 import { resolveCoordinationTranscriptTarget } from '../../splitPaneState'
@@ -681,6 +682,7 @@ export function useSessionCreation({
     },
     [pendingPermissions],
   )
+  useProgramStatus(renderer, runningSessionsCell, pendingAsksByKeyCell, NATIVE_OSC_ENABLED && runningRegistryReady)
   const { publish: publishApplicationActivity, observesActivity } = useApplicationPlugins('tui', tuiApplicationPlugins, applicationServices)
   const activitySessionsCell = useDerivedCell(
     [runningSessionsCell, waitingSessionsCell, brumbyAttentionNotesCell],

@@ -1,4 +1,5 @@
 /** @jsxImportSource @opentui/react */
+import { Chart, plotColumns } from './Chart'
 import { SpanText } from '../../../tui/opentui/shell/sdk'
 import { PopoverDetachButton, popoverFrameCells, popoverRootProps, type TuiThemePalette, KeyHints } from '../../../tui/opentui/shell/sdk'
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -82,53 +83,6 @@ type Props = {
 }
 
 // ---------------------------------------------------------------------------
-// Chart components
-// ---------------------------------------------------------------------------
-
-function Sparkline({ values, width, height, theme, colors }: { values: number[]; width: number; height: number; theme: TuiThemePalette; colors: string[] }) {
-  if (values.length === 0 || height < 2) {
-    return (
-      <box width={width}>
-        <text fg={theme.dim}>(no data)</text>
-      </box>
-    )
-  }
-  const max = Math.max(1, ...values)
-  // Sample to fit width
-  const cols = Math.max(1, Math.min(width, values.length))
-  const step = values.length / cols
-  const sampled: number[] = []
-  for (let i = 0; i < cols; i += 1) {
-    const start = Math.floor(i * step)
-    const end = Math.max(start + 1, Math.floor((i + 1) * step))
-    let s = 0
-    for (let j = start; j < end && j < values.length; j += 1) s += values[j]!
-    sampled.push(s / Math.max(1, end - start))
-  }
-  const heights = sampled.map((v) => Math.round((v / max) * (height - 1)))
-  const rows: React.ReactNode[] = []
-  for (let r = height - 1; r >= 0; r -= 1) {
-    const chars: string[] = []
-    for (let c = 0; c < cols; c += 1) {
-      chars.push(heights[c]! >= r ? '█' : ' ')
-    }
-    const color = colors[Math.min(colors.length - 1, Math.floor(((height - 1 - r) / height) * colors.length))] ?? theme.cyan
-    rows.push(
-      <box key={r}>
-        <text fg={color} wrapMode="none">
-          {chars.join('')}
-        </text>
-      </box>,
-    )
-  }
-  return (
-    <box flexDirection="column" width={width}>
-      {rows}
-    </box>
-  )
-}
-
-// ---------------------------------------------------------------------------
 // AnalyticsPopover
 // ---------------------------------------------------------------------------
 
@@ -154,6 +108,10 @@ export function AnalyticsPopover({
   const pane = controlledPane ?? localPane
   const setPane = onPaneChange ?? setLocalPane
   const scrollRef = useRef<ScrollBoxRenderable>(null)
+  const stepBucket = useRef<((delta: number) => void) | null>(null)
+  React.useLayoutEffect(() => {
+    scrollRef.current?.scrollTo(0)
+  }, [pane])
 
   useEffect(() => {
     const requestId = ++requestRef.current
@@ -184,6 +142,10 @@ export function AnalyticsPopover({
 
   const handleKey = useCallback(
     (key: AnalyticsKeyEvent) => {
+      if (!key.ctrl && (key.name === 'left' || key.name === 'right') && stepBucket.current) {
+        stepBucket.current(key.name === 'left' ? -1 : 1)
+        return
+      }
       if (key.name === 'escape') {
         onClose()
         return
@@ -224,6 +186,7 @@ export function AnalyticsPopover({
   const popW = docked ? width : Math.min(width - 4, 140)
   const popH = docked ? height : Math.min(height - 4, 44)
   const tabsH = 3
+  const fullTabs = popW - frame >= 80
   const bodyH = popH - tabsH - frame - (header ? 1 : 0)
   const popTop = Math.floor((height - popH) / 2)
   const popLeft = Math.floor((width - popW) / 2)
@@ -242,24 +205,30 @@ export function AnalyticsPopover({
       {!docked && onDetach ? <PopoverDetachButton theme={theme} onPress={onDetach} /> : null}
       {header}
       {/* Tabs */}
-      <box height={tabsH} flexDirection="row" paddingX={1} border={['bottom']} borderStyle="single" borderColor={theme.border}>
-        {([0, 1, 2, 3, 4, 5, 6] as PaneId[]).map((p) => (
-          <box
-            key={p}
-            paddingX={1}
-            marginRight={1}
-            backgroundColor={pane === p ? theme.cyan : 'transparent'}
-            onMouseDown={(event: { button: number; stopPropagation?: () => void }) => {
-              if (event.button !== 0) return
-              event.stopPropagation?.()
-              setPane(p)
-            }}
-          >
-            <text fg={pane === p ? theme.surface : theme.muted}>{`[${p}] ${PANE_TITLES[p]}`}</text>
-          </box>
-        ))}
-        <box flexGrow={1} />
-        <KeyHints hint="tab/0-6 switch · j/k scroll · esc close" theme={theme} />
+      <box height={tabsH} flexShrink={0} flexDirection="column" paddingX={1} border={['bottom']} borderStyle="single" borderColor={theme.border}>
+        <box flexDirection="row" height={1}>
+          {([0, 1, 2, 3, 4, 5, 6] as PaneId[]).map((p) => (
+            <box
+              key={p}
+              paddingX={popW - frame >= 32 ? 1 : 0}
+              backgroundColor={pane === p ? theme.cyan : 'transparent'}
+              onMouseDown={(event: { button: number; stopPropagation?: () => void }) => {
+                if (event.button !== 0) return
+                event.stopPropagation?.()
+                setPane(p)
+              }}
+            >
+              <text fg={pane === p ? theme.surface : theme.muted} wrapMode="none">
+                {fullTabs || pane === p ? `${p} ${PANE_TITLES[p]}` : String(p)}
+              </text>
+            </box>
+          ))}
+        </box>
+        <KeyHints
+          hint={pane === 4 ? '←→ inspect · j/k scroll · tab switch · esc close' : 'tab/0-6 switch · j/k scroll · esc close'}
+          width={popW - frame - 2}
+          theme={theme}
+        />
       </box>
 
       {/* Body */}
@@ -277,7 +246,7 @@ export function AnalyticsPopover({
             {pane === 1 ? <TokensPane a={analytics} theme={theme} width={popW - frame - 2} /> : null}
             {pane === 2 ? <ToolsPane a={analytics} theme={theme} width={popW - frame - 2} /> : null}
             {pane === 3 ? <ActivityPane a={analytics} theme={theme} width={popW - frame - 2} /> : null}
-            {pane === 4 ? <TimelinePane a={analytics} theme={theme} width={popW - frame - 2} /> : null}
+            {pane === 4 ? <TimelinePane stepBucket={stepBucket} a={analytics} theme={theme} width={popW - frame - 2} /> : null}
             {pane === 5 ? <InsightsPane a={analytics} theme={theme} width={popW - frame - 2} /> : null}
             {pane === 6 ? <ProfilePane a={analytics} theme={theme} width={popW - frame - 2} /> : null}
           </>
@@ -358,6 +327,7 @@ function HealthBlock({ health, theme, width }: { health: HealthReport; theme: Tu
 
 function SummaryPane({ a, health, theme, width }: { a: Analytics; health: HealthReport; theme: TuiThemePalette; width: number }) {
   const colWidth = Math.floor((width - 2) / 2)
+  const output = useMemo(() => a.timeline.map((point) => point.outputTokens), [a.timeline])
   const rateInPerMin = a.durationMs && a.durationMs > 0 ? a.inputTokens / (a.durationMs / 60_000) : null
   const rateOutPerMin = a.durationMs && a.durationMs > 0 ? a.outputTokens / (a.durationMs / 60_000) : null
 
@@ -373,6 +343,12 @@ function SummaryPane({ a, health, theme, width }: { a: Analytics; health: Health
       {a.compacted ? <text fg={theme.amber}>Counts only what came after the last compaction. The Health tab has the whole session.</text> : null}
       <HealthBlock health={health} theme={theme} width={width} />
 
+      {a.outputTokens > 0 && (
+        <box flexDirection="column">
+          <text fg={theme.cyan}>Output tokens · peak per column</text>
+          <Chart values={output} width={Math.max(1, width - 2)} height={3} theme={theme} colors={[theme.cyan, theme.violet]} />
+        </box>
+      )}
       {/* KPI grid */}
       <box flexDirection="row" width={width}>
         <Kpi
@@ -699,8 +675,9 @@ function TokensPane({ a, theme, width }: { a: Analytics; theme: TuiThemePalette;
   const inputSeries = a.timeline.map((p) => p.inputTokens)
   const cacheSeries = a.timeline.map((p) => p.cacheReadTokens)
 
-  const chartH = 10
-  const chartW = Math.max(20, width - 4)
+  const chartH = 6
+  const chartW = Math.max(1, width - 2)
+  const maxOut = outputSeries.reduce((peak, value) => Math.max(peak, value), 1)
 
   // Cumulative output
   let sum = 0
@@ -710,29 +687,29 @@ function TokensPane({ a, theme, width }: { a: Analytics; theme: TuiThemePalette;
     <box flexDirection="column" paddingX={1} width={width}>
       <box>
         <text fg={theme.cyan} wrapMode="none">
-          ┄ Output tokens per message
+          Output tokens · peak per column
         </text>
       </box>
-      <Sparkline values={outputSeries} width={chartW} height={chartH} theme={theme} colors={[theme.cyan, theme.violet, theme.pink]} />
+      <Chart values={outputSeries} width={chartW} height={chartH} theme={theme} colors={[theme.cyan, theme.violet, theme.pink]} />
 
       <box marginTop={1}>
         <text fg={theme.cyan} wrapMode="none">
-          ┄ Input tokens per message
+          Input tokens · peak per column
         </text>
       </box>
-      <Sparkline values={inputSeries} width={chartW} height={chartH} theme={theme} colors={[theme.green, theme.cyan]} />
+      <Chart values={inputSeries} width={chartW} height={chartH} theme={theme} colors={[theme.green, theme.cyan]} />
 
       <box marginTop={1}>
         <text fg={theme.muted}>Cumulative output tokens</text>
       </box>
-      <Sparkline values={cumulative} width={chartW} height={chartH / 2} theme={theme} colors={[theme.amber]} />
+      <Chart values={cumulative} width={chartW} height={chartH / 2} theme={theme} colors={[theme.amber]} />
 
       <box marginTop={1}>
         <text fg={theme.cyan} wrapMode="none">
-          ┄ Cache read tokens per message
+          Cache reads · peak per column
         </text>
       </box>
-      <Sparkline values={cacheSeries} width={chartW} height={chartH / 2} theme={theme} colors={[theme.green]} />
+      <Chart values={cacheSeries} width={chartW} height={chartH / 2} theme={theme} colors={[theme.green]} />
 
       {a.cost > 0 ? (
         <box marginTop={1} flexDirection="column">
@@ -740,7 +717,7 @@ function TokensPane({ a, theme, width }: { a: Analytics; theme: TuiThemePalette;
             <span fg={theme.cyan}>┄ Cumulative cost</span>
             <span fg={theme.dim}>{`  ${fmtCost(a.cost)} total`}</span>
           </SpanText>
-          <Sparkline values={a.cumulativeCost} width={chartW} height={chartH / 2} theme={theme} colors={[theme.green, theme.amber]} />
+          <Chart format={fmtCost} values={a.cumulativeCost} width={chartW} height={chartH / 2} theme={theme} colors={[theme.green, theme.amber]} />
         </box>
       ) : null}
 
@@ -752,7 +729,6 @@ function TokensPane({ a, theme, width }: { a: Analytics; theme: TuiThemePalette;
           .toSorted((x, y) => y.outputTokens - x.outputTokens)
           .slice(0, 8)
           .map((p) => {
-            const maxOut = Math.max(1, ...outputSeries)
             const barWidth = Math.max(10, width - 40)
             return (
               <box key={p.index} flexDirection="row" width={width - 2}>
@@ -1093,7 +1069,57 @@ function LatencyHistogram({ latencies, theme, width }: { latencies: number[]; th
 // Timeline pane — message density over time, bucketed
 // ---------------------------------------------------------------------------
 
-function TimelinePane({ a, theme, width }: { a: Analytics; theme: TuiThemePalette; width: number }) {
+type BucketStep = React.RefObject<((delta: number) => void) | null>
+
+function TimelineCharts({ a, theme, width, stepBucket }: { a: Analytics; theme: TuiThemePalette; width: number; stepBucket: BucketStep }) {
+  const start = a.startTs!
+  const span = Math.max(1, a.endTs! - start)
+  const buckets = a.endTs === start ? 1 : plotColumns(width)
+  const bucketSize = span / buckets
+  const [position, setPosition] = useState(1)
+  const cursor = Math.round(position * (buckets - 1))
+  React.useLayoutEffect(() => {
+    stepBucket.current = (delta) => setPosition((p) => Math.max(0, Math.min(1, p + delta / Math.max(1, buckets - 1))))
+    return () => {
+      stepBucket.current = null
+    }
+  }, [stepBucket, buckets])
+  const { messages, output } = useMemo(() => {
+    const messages: number[] = new Array(buckets).fill(0)
+    const output: number[] = new Array(buckets).fill(0)
+    for (const p of a.timeline) {
+      if (p.ts === null) continue
+      const i = Math.min(buckets - 1, Math.floor((p.ts - start) / bucketSize))
+      messages[i] += 1
+      output[i] += p.outputTokens
+    }
+    return { messages, output }
+  }, [a.timeline, buckets, start, bucketSize])
+  const time = new Date(start + cursor * bucketSize).toLocaleTimeString(undefined, {
+    hour12: false,
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    fractionalSecondDigits: bucketSize < 1000 ? 3 : undefined,
+  })
+  const shared = { theme, width, height: 5, cursor, onPick: (i: number) => setPosition(i / Math.max(1, buckets - 1)) }
+  return (
+    <box flexDirection="column" width={width}>
+      <text fg={theme.dim}>
+        {buckets === 1
+          ? 'Single timestamp'
+          : `Bucket ${cursor + 1}/${buckets} · ~${bucketSize < 1000 ? Math.max(1, Math.round(bucketSize)) + 'ms' : fmtDuration(bucketSize)} each`}
+      </text>
+      <text fg={theme.text} bg={theme.surface2}>{`${time} · ${messages[cursor]} msg · ${output[cursor]} out`}</text>
+      <text fg={theme.cyan}>Messages per bucket</text>
+      <Chart {...shared} id="analytics-messages" values={messages} colors={[theme.cyan, theme.violet]} />
+      <text fg={theme.green}>Output tokens per bucket</text>
+      <Chart {...shared} id="analytics-output" values={output} colors={[theme.green, theme.amber]} />
+    </box>
+  )
+}
+
+function TimelinePane({ a, theme, width, stepBucket }: { a: Analytics; theme: TuiThemePalette; width: number; stepBucket: BucketStep }) {
   if (a.timeline.length === 0 || a.startTs === null || a.endTs === null) {
     return (
       <box paddingX={1}>
@@ -1101,44 +1127,10 @@ function TimelinePane({ a, theme, width }: { a: Analytics; theme: TuiThemePalett
       </box>
     )
   }
-  const span = Math.max(1, a.endTs - a.startTs)
-  const buckets = Math.max(8, Math.min(60, width - 12))
-  const bucketSize = span / buckets
-
-  const msgCounts = new Array(buckets).fill(0)
-  const outTokens = new Array(buckets).fill(0)
-  for (const p of a.timeline) {
-    if (p.ts === null) continue
-    const idx = Math.min(buckets - 1, Math.floor((p.ts - a.startTs) / bucketSize))
-    msgCounts[idx] += 1
-    outTokens[idx] += p.outputTokens
-  }
-
-  const startLabel = new Date(a.startTs).toLocaleString()
-  const endLabel = new Date(a.endTs).toLocaleString()
-  const bucketMs = bucketSize
-
   return (
     <box flexDirection="column" paddingX={1} width={width}>
-      <box>
-        <text fg={theme.muted}>{`${startLabel}  →  ${endLabel}`}</text>
-      </box>
-      <box marginBottom={1}>
-        <text fg={theme.dim}>{`${buckets} buckets · ~${fmtDuration(bucketMs)} per bucket`}</text>
-      </box>
-
-      <box marginTop={1}>
-        <text fg={theme.muted}>Messages per bucket</text>
-      </box>
-      <Sparkline values={msgCounts} width={buckets} height={8} theme={theme} colors={[theme.cyan, theme.violet]} />
-
-      <box marginTop={1}>
-        <text fg={theme.cyan} wrapMode="none">
-          ┄ Output tokens per bucket
-        </text>
-      </box>
-      <Sparkline values={outTokens} width={buckets} height={8} theme={theme} colors={[theme.green, theme.amber, theme.pink]} />
-
+      <text fg={theme.muted}>{`${new Date(a.startTs).toLocaleString()} → ${new Date(a.endTs).toLocaleString()}`}</text>
+      <TimelineCharts a={a} theme={theme} width={Math.max(1, width - 2)} stepBucket={stepBucket} />
       <box marginTop={1} flexDirection="column">
         <text fg={theme.cyan} wrapMode="none">
           ┄ Role distribution over time
@@ -1150,59 +1142,33 @@ function TimelinePane({ a, theme, width }: { a: Analytics; theme: TuiThemePalett
         <text fg={theme.cyan} wrapMode="none">
           ┄ Activity by hour of day (local)
         </text>
-        <HourHeatmap counts={a.hourActivity} theme={theme} width={Math.max(48, width - 4)} />
+        <ActivityChart counts={a.hourActivity} theme={theme} width={Math.max(1, width - 2)} />
       </box>
 
       <box marginTop={1} flexDirection="column">
         <text fg={theme.cyan} wrapMode="none">
           ┄ Activity by day of week (local)
         </text>
-        <DayOfWeekBar counts={a.dayOfWeekActivity} theme={theme} width={Math.max(28, width - 4)} />
+        <ActivityChart days counts={a.dayOfWeekActivity} theme={theme} width={Math.max(1, width - 2)} />
       </box>
     </box>
   )
 }
 
-function HourHeatmap({ counts, theme, width }: { counts: number[]; theme: TuiThemePalette; width: number }) {
-  const max = Math.max(1, ...counts)
-  // Each hour gets a cell. Cell width scales with terminal width.
-  const cellW = Math.max(1, Math.floor((width - 6) / 24))
-  const height = 5
-  // Build height × 24 grid
-  const heights = counts.map((c) => Math.round((c / max) * (height - 1)))
-  const rows: React.ReactNode[] = []
-  for (let r = height - 1; r >= 0; r -= 1) {
-    const cells: React.ReactNode[] = []
-    for (let h = 0; h < 24; h += 1) {
-      const on = (heights[h] ?? 0) >= r
-      const intensity = (counts[h] ?? 0) / max
-      const color = !on ? theme.surface2 : intensity > 0.66 ? theme.amber : intensity > 0.33 ? theme.violet : theme.cyan
-      cells.push(
-        <text key={h} fg={color} wrapMode="none">
-          {(on ? '█' : '░').repeat(cellW)}
-        </text>,
-      )
-    }
-    rows.push(
-      <box key={r} flexDirection="row">
-        {cells}
-      </box>,
-    )
-  }
-  // Hour axis
-  const axis: React.ReactNode[] = []
-  for (let h = 0; h < 24; h += 1) {
-    const label = h % 6 === 0 ? String(h).padStart(2, '0') : ' '
-    axis.push(
-      <text key={h} fg={theme.dim} wrapMode="none">
-        {label.padEnd(cellW, ' ').slice(0, cellW)}
-      </text>,
-    )
-  }
+function ActivityChart({ counts, theme, width, days = false }: { counts: number[]; theme: TuiThemePalette; width: number; days?: boolean }) {
+  const cols = plotColumns(width)
+  const ticks = days ? 7 : cols >= 36 ? 8 : cols >= 16 ? 4 : 2
+  const axis = Array.from({ length: ticks }, (_, i) => {
+    const size = Math.ceil(((i + 1) * cols) / ticks) - Math.ceil((i * cols) / ticks)
+    const label = days ? DAY_LABELS[i]! : String((i * 24) / ticks).padStart(2, '0')
+    return label.slice(0, size).padEnd(size)
+  }).join('')
   return (
-    <box flexDirection="column" width={width}>
-      {rows}
-      <box flexDirection="row">{axis}</box>
+    <box flexDirection="column">
+      <Chart values={counts} width={width} height={4} theme={theme} colors={[theme.amber, theme.violet, theme.cyan]} />
+      <text fg={theme.dim} wrapMode="none">
+        {' '.repeat(width - cols) + axis}
+      </text>
     </box>
   )
 }
@@ -1354,44 +1320,6 @@ function InsightsPane({ a, theme, width }: { a: Analytics; theme: TuiThemePalett
   )
 }
 
-function DayOfWeekBar({ counts, theme, width }: { counts: number[]; theme: TuiThemePalette; width: number }) {
-  const max = Math.max(1, ...counts)
-  const cellW = Math.max(1, Math.floor((width - 6) / 7))
-  const rows: React.ReactNode[] = []
-  for (let r = 4; r >= 0; r -= 1) {
-    const cells: React.ReactNode[] = []
-    for (let d = 0; d < 7; d += 1) {
-      const pct = (counts[d] ?? 0) / max
-      const filled = Math.round(pct * 4)
-      const on = filled >= r
-      const color = !on ? theme.surface2 : pct > 0.66 ? theme.violet : pct > 0.33 ? theme.cyan : theme.amber
-      cells.push(
-        <text key={d} fg={color} wrapMode="none">
-          {(on ? '█' : '░').repeat(cellW)}
-        </text>,
-      )
-    }
-    rows.push(
-      <box key={r} flexDirection="row">
-        {cells}
-      </box>,
-    )
-  }
-  const axis: React.ReactNode[] = DAY_LABELS.map((label, i) => (
-    <box key={label} width={cellW} marginRight={i < 6 ? 0 : 0}>
-      <text fg={theme.dim} wrapMode="none">
-        {label.slice(0, cellW)}
-      </text>
-    </box>
-  ))
-  return (
-    <box flexDirection="column" width={width}>
-      {rows}
-      <box flexDirection="row">{axis}</box>
-    </box>
-  )
-}
-
 function SizeHistogram({ values, theme, width }: { values: number[]; theme: TuiThemePalette; width: number }) {
   if (values.length === 0) {
     return (
@@ -1486,7 +1414,7 @@ function ProfilePane({ a, theme, width }: { a: Analytics; theme: TuiThemePalette
           ┄ Activity by day of week
         </text>
       </box>
-      <DayOfWeekBar counts={a.dayOfWeekActivity} theme={theme} width={width - 2} />
+      <ActivityChart days counts={a.dayOfWeekActivity} theme={theme} width={width - 2} />
 
       <box marginTop={1} marginBottom={1}>
         <text fg={theme.muted}>File extensions touched</text>

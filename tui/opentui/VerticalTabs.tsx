@@ -1,7 +1,6 @@
 /** @jsxImportSource @opentui/react */
-import { memo, useEffect, useRef } from 'react'
-import { LayoutEvents, type MouseEvent, type ScrollBoxRenderable, type TabSelectOption } from '@opentui/core'
-import { useRenderer } from '@opentui/react'
+import { memo, useLayoutEffect, useRef } from 'react'
+import { type BoxRenderable, type MouseEvent, type ScrollBoxRenderable, type TabSelectOption } from '@opentui/core'
 import type { TuiThemePalette } from '../theme'
 import { fitText } from './textLayout'
 import { tabStripLabel } from './tabStrip'
@@ -46,27 +45,11 @@ export const VerticalTabs = memo(function VerticalTabs({
   onRelease: (event: MouseEvent) => void
 }) {
   const scroll = useRef<ScrollBoxRenderable>(null)
-  const renderer = useRenderer()
-  useEffect(() => {
-    let timer: ReturnType<typeof setTimeout> | undefined
-    const reveal = () => {
-      const list = scroll.current
-      const row = list?.findDescendantById(`vertical-tab:${activeIndex}`)
-      if (!list || !row || list.viewport.height < 1 || row.y - list.content.y !== activeIndex) return
-      renderer.root.off(LayoutEvents.LAYOUT_CHANGED, afterLayout)
-      list.scrollChildIntoView(`vertical-tab:${activeIndex}`)
-    }
-    const afterLayout = () => {
-      clearTimeout(timer)
-      timer = setTimeout(reveal, 0)
-    }
-    renderer.root.on(LayoutEvents.LAYOUT_CHANGED, afterLayout)
-    timer = setTimeout(reveal, 0)
-    return () => {
-      clearTimeout(timer)
-      renderer.root.off(LayoutEvents.LAYOUT_CHANGED, afterLayout)
-    }
-  }, [activeIndex, options.length, height, renderer])
+  const activeRow = useRef<BoxRenderable>(null)
+  useLayoutEffect(() => {
+    // OpenTUI reapplies this request after layout, including on first mount.
+    if (activeRow.current) scroll.current?.scrollChildIntoView(activeRow.current)
+  }, [activeIndex, options.length, options[activeIndex]?.value, height])
   return (
     <SectionFrame
       theme={theme}
@@ -107,6 +90,7 @@ export const VerticalTabs = memo(function VerticalTabs({
           const label = tabStripLabel(option.name)
           return (
             <box
+              ref={active ? activeRow : undefined}
               id={`vertical-tab:${index}`}
               key={String(option.value)}
               height={1}
