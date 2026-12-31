@@ -15,7 +15,7 @@ const local: SlashCommandSuggestion[] = [
   { command: '/find', argumentHint: '<text>', description: 'Search recent saved messages' },
   { command: '/bookmarks', description: 'Show recent bookmarked messages' },
   { command: '/diagnostics', description: 'Show model and session details' },
-  { command: '/git', description: 'Show branch and working tree' },
+  { command: '/git', argumentHint: '[all]', description: 'Summarize changes or list all paths' },
   { command: '/diff', description: 'Preview staged and unstaged changes' },
   { command: '/copy', description: 'Copy latest reply' },
   { command: '/tools', description: 'Show full commands' },

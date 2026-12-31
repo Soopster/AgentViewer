@@ -163,7 +163,7 @@ export function mountChat(
             '/model choose model · /model <name> select · /model default clear override',
             '/recent list sessions · /resume <number or ID> switch chat',
             '/find <text> search recent messages · /bookmarks · /diagnostics',
-            '/new fresh chat · /history recent prompts · /git status · /diff tracked changes',
+            '/new fresh chat · /history recent prompts · /git summary · /git all list files · /diff tracked changes',
             'Enter send · Shift+Enter newline · ↑/↓ recent prompts from an empty composer',
             'Ctrl+C stop turn or exit when idle · /exit quit',
             '/copy copy latest reply · /tools show full shell commands · /session show session ID',
@@ -178,11 +178,11 @@ export function mountChat(
       note(prompts.length ? prompts.map((p, i) => i + 1 + ' · ' + p).join('\n') : 'No prompts sent yet')
       return
     }
-    if (text === '/git' || text === '/diff') {
+    if (text === '/git' || text === '/git all' || text === '/diff') {
       input.clear()
       const root = cwd()
       const { showChatGit } = await import('./nativeChatGit')
-      await showChatGit(renderer, root, text === '/diff')
+      await showChatGit(renderer, root, text)
       return
     }
     if (text === '/tools') {

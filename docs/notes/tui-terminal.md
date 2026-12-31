@@ -118,6 +118,6 @@ Type `/` to browse chat and provider commands. Use ↑ and ↓ to select, Tab to
 - `/new` starts fresh on the next send. `/history` lists prompts sent during this chat process.
 - `/recent` lists up to ten sessions for the provider. `/resume 2` or `/resume <ID>` reads the selected session and shows its latest 20 messages. Only replace the active session on a successful read.
 - `/find <text>` and `/bookmarks` show up to ten matches from recent saved messages. `/diagnostics` shows session and model details.
-- `/git` shows local branch and status. `/diff` previews staged and unstaged tracked changes. Both run on demand, with a limit of 80 lines of output.
+- `/git` shows branch tracking and up to two paths per group. A file with changes in both the index and working tree counts in both groups. `/git all` lists every path once. `/diff` previews up to 80 lines of staged and unstaged tracked changes. All run on demand.
 
 `nativeChatCompletionSmoke.ts` exercises these commands with a temporary repository and simulated sessions. `nativeChatTranscriptSmoke.ts` checks actual foreground colours in live and committed OpenTUI buffers.

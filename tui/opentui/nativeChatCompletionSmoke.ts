@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdtempSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { execFileSync } from 'node:child_process'
@@ -50,6 +50,7 @@ async function expectOutput(pattern: RegExp) {
     result += output()
   }
   assert.match(result, pattern)
+  return result
 }
 let sessions = 0
 const sent: unknown[] = []
@@ -117,6 +118,21 @@ try {
   await type('/diff')
   await enter()
   await expectOutput(/changed/)
+  mkdirSync('docs')
+  for (let i = 0; i < 153; i++) writeFileSync('docs/page-' + i + '.md', 'hello')
+  execFileSync('git', ['add', 'docs'])
+  writeFileSync('notes.txt', 'local')
+  await type('/git')
+  await enter()
+  const compact = await expectOutput(/Staged 154/)
+  assert.match(compact, /Unstaged 1/)
+  assert.match(compact, /Untracked 1/)
+  assert.match(compact, /docs\//)
+  assert.match(compact, /\/git all/)
+  assert(compact.split('\n').length <= 14, compact.slice(0, 400))
+  await type('/git all')
+  await enter()
+  await expectOutput(/docs\/page-99.md/)
   assert.equal(sessions, 0)
   await type('check @exa')
   await waitFor('example file.ts')
