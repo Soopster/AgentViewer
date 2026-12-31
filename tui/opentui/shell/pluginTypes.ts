@@ -20,6 +20,9 @@ export type TuiPluginKeyEvent = {
   eventType?: 'press' | 'repeat' | 'release'
   repeated?: boolean
   raw?: string
+  source?: 'raw' | 'kitty'
+  super?: boolean
+  hyper?: boolean
 }
 
 /**

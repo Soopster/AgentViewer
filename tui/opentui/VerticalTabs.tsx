@@ -1,4 +1,5 @@
 /** @jsxImportSource @opentui/react */
+import { actionPointer, grabPointer } from './pointer'
 import { memo, useLayoutEffect, useRef } from 'react'
 import { type BoxRenderable, type MouseEvent, type ScrollBoxRenderable, type TabSelectOption } from '@opentui/core'
 import type { TuiThemePalette } from '../theme'
@@ -28,6 +29,7 @@ export const VerticalTabs = memo(function VerticalTabs({
   onClose,
   onHorizontal,
   onPress,
+  onHover,
   onDrag,
   onRelease,
 }: {
@@ -40,6 +42,7 @@ export const VerticalTabs = memo(function VerticalTabs({
   iconSet?: ViewIconSet
   onClose: (index: number) => void
   onHorizontal: () => void
+  onHover?: (index: number | null) => void
   onPress: (index: number, event: MouseEvent) => void
   onDrag: (event: MouseEvent) => void
   onRelease: (event: MouseEvent) => void
@@ -69,6 +72,7 @@ export const VerticalTabs = memo(function VerticalTabs({
         <box flexGrow={1} />
         <box
           id="vertical-tabs-horizontal"
+          onMouse={actionPointer}
           width={3}
           onMouseDown={(event) => {
             if (event.button === 0) {
@@ -92,13 +96,19 @@ export const VerticalTabs = memo(function VerticalTabs({
             <box
               ref={active ? activeRow : undefined}
               id={`vertical-tab:${index}`}
+              onMouse={String(option.value).startsWith('popover:') ? actionPointer : grabPointer}
               key={String(option.value)}
               height={1}
               flexShrink={0}
               width={width - 1}
               flexDirection="row"
               backgroundColor={active ? theme.surface3 : theme.surface}
-              onMouseDown={(event) => onPress(index, event)}
+              onMouseOver={() => onHover?.(index)}
+              onMouseOut={() => onHover?.(null)}
+              onMouseDown={(event) => {
+                onHover?.(null)
+                onPress(index, event)
+              }}
               onMouseDrag={onDrag}
               onMouseUp={onRelease}
             >
@@ -115,6 +125,7 @@ export const VerticalTabs = memo(function VerticalTabs({
               </box>
               <box
                 id={`vertical-tab-close:${index}`}
+                onMouse={actionPointer}
                 width={3}
                 onMouseDown={(event) => {
                   if (event.button === 0) {

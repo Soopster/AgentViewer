@@ -1,5 +1,7 @@
 /** @jsxImportSource @opentui/react */
-import { drawn } from '../../cell'
+import { actionPointer, grabPointer } from '../../pointer'
+import { textWidth } from '../../textLayout'
+import { drawn, useCell } from '../../cell'
 import type { TuiThemePalette } from '../../../theme'
 import type { Dispatch } from 'react'
 import type { SetStateAction } from 'react'
@@ -283,6 +285,10 @@ export function WorkspaceBody(props: WorkspaceBodyProps) {
   const stripTabsWidth = tabStripTabsWidth(readerAreaWidth)
   const fittingTabs = Math.max(1, Math.floor(stripTabsWidth / Math.max(1, tabWidth)))
   const hiddenTabCount = tabDisplay.tabOverflow === 'more' && props.onOpenTabManager ? Math.max(0, tabOptions.length - fittingTabs) : 0
+  const hoveredTab = useCell<Session | null>(null)
+  React.useEffect(() => {
+    hoveredTab.set(null)
+  }, [hoveredTab, showHorizontalTabs, verticalTabsWidth, showTabs])
   const moreLabel = hiddenTabCount > 0 ? ` +${hiddenTabCount} ▾ ` : ''
   return (
     <box
@@ -299,6 +305,7 @@ export function WorkspaceBody(props: WorkspaceBodyProps) {
       {showTabs && verticalTabsWidth > 0 ? (
         <VerticalTabs
           options={tabOptions}
+          onHover={(index) => hoveredTab.set(index === null ? null : (visibleTabSessions[index] ?? null))}
           activeIndex={activeStripIndex}
           running={runningTabKeys}
           iconSet={tabDisplay.iconSet}
@@ -337,6 +344,19 @@ export function WorkspaceBody(props: WorkspaceBodyProps) {
         />
       ) : null}
       <box width={readerAreaWidth} flexDirection="column">
+        {showTabs &&
+          drawn([hoveredTab], () => {
+            const hovered = hoveredTab.get()
+            if (!hovered) return null
+            const key = sessionKey(hovered)
+            const session = visibleTabSessions.find((tab) => sessionKey(tab) === key)
+            if (!session) return null
+            const title = formatSessionTitle(session)
+            if (textWidth(title) <= (verticalTabsWidth > 0 ? verticalTabsWidth - 6 : tabWidth - 4)) return null
+            return (
+              <TabTitlePreview title={title} theme={theme} width={readerAreaWidth} top={showHorizontalTabs ? TAB_BAR_HEIGHT + (pinnedRowCount ? 1 : 0) : 0} />
+            )
+          })}
         {showHorizontalTabs && pinnedRowCount > 0 ? (
           <PinnedTabRow
             sessions={visibleTabSessions.slice(0, pinnedRowCount)}
@@ -382,6 +402,15 @@ export function WorkspaceBody(props: WorkspaceBodyProps) {
             )}
             <tab-select
               id="session-tabs"
+              onMouse={(event) => {
+                if (event.type === 'move' || event.type === 'over') {
+                  const session = tabAt(event.x)
+                  hoveredTab.set(session)
+                  if (!session || closeHit(event.x)) return actionPointer(event)
+                }
+                if (event.type === 'out' || event.type === 'down' || event.type === 'drag') hoveredTab.set(null)
+                grabPointer(event)
+              }}
               ref={tabSelectRef}
               options={tabOptions}
               // As wide as its tabs, so the + follows the last one.
@@ -699,6 +728,24 @@ export function WorkspaceBody(props: WorkspaceBodyProps) {
       ) : null}
 
       {menus}
+    </box>
+  )
+}
+
+// Let the pointer pass over other tabs without flashing their titles. Only
+// this preview subscribes to hover, so the reader stays out of the update.
+function TabTitlePreview({ title, theme, width, top }: { title: string; theme: TuiThemePalette; width: number; top: number }) {
+  const [visible, setVisible] = React.useState('')
+  React.useEffect(() => {
+    const timer = setTimeout(() => setVisible(title), 160)
+    return () => clearTimeout(timer)
+  }, [title])
+  if (visible !== title) return null
+  return (
+    <box id="session-tab-preview" position="absolute" top={top} left={0} width={width} paddingX={1} zIndex={12} backgroundColor={theme.surface3}>
+      <text fg={theme.text} maxHeight={3} wrapMode="word" selectable={false}>
+        {title}
+      </text>
     </box>
   )
 }

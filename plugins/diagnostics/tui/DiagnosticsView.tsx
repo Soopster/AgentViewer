@@ -6,7 +6,7 @@
 // (Copilot), so following the selection would do that on every keystroke.
 import { createPluginResourceScope } from '../../../lib/plugins/lifecycle'
 import { useTuiIcons, KeyHints } from '../../../tui/opentui/shell/sdk'
-import { useCallback, useEffect, useMemo, useRef } from 'react'
+import { useState as useLocalState, useCallback, useEffect, useMemo, useRef } from 'react'
 import type { ScrollBoxRenderable } from '@opentui/core'
 import type { Session, SessionDiagnosticSection } from '../../../lib/types'
 import { fitText, isCtrlKey, isShiftedKey, popoverRootProps, type TuiPluginKeyEvent, type TuiPluginViewProps } from '../../../tui/opentui/shell/sdk'
@@ -14,9 +14,40 @@ import { COMPACT_CONTEXT_ACTION } from '../../../lib/plugins/diagnostics'
 import { compactionLabel } from '../domain/actions'
 import { DiagnosticsTable, diagnosticRuns } from './DiagnosticsTable'
 
+// Keep only a display summary of the last event. Never retain raw input, paste
+// contents, or the event object in the host's persistent plugin state.
+function inspectKey(key: TuiPluginKeyEvent) {
+  const modifiers = [key.ctrl && 'Ctrl', key.option && 'Option', key.meta && 'Meta', key.super && 'Super', key.hyper && 'Hyper', key.shift && 'Shift'].filter(
+    Boolean,
+  )
+  const name = /^(left|right|up|down|home|end|pageup|pagedown|delete|backspace|insert|tab|return|enter|space|f[1-9][0-9]?)$/.test(key.name)
+    ? key.name === 'return'
+      ? 'Enter'
+      : key.name[0]!.toUpperCase() + key.name.slice(1)
+    : key.ctrl && /^[a-z]$/.test(key.name)
+      ? key.name.toUpperCase()
+      : 'Printable (hidden)'
+  const source = key.source === 'kitty' ? 'Kitty' : key.source === 'raw' ? 'Raw' : 'Unknown'
+  const type = key.repeated || key.eventType === 'repeat' ? 'repeat' : key.eventType === 'release' ? 'release' : 'press'
+  return { label: [...modifiers, name].join(' + '), source, type }
+}
+
 type McpPolicy = 'default' | 'auto'
 
-export function DiagnosticsView({ services, theme, width, height, placement, target, zIndex, useState, registerKeys, close }: TuiPluginViewProps) {
+export function DiagnosticsView({
+  services,
+  theme,
+  width,
+  height,
+  placement,
+  target,
+  zIndex,
+  useState,
+  registerKeys,
+  close,
+  focused,
+  setCapture,
+}: TuiPluginViewProps) {
   const icons = useTuiIcons()
   const diagnostics = services['session-diagnostics']!
   const offered = services.session?.session ?? null
@@ -35,6 +66,23 @@ export function DiagnosticsView({ services, theme, width, height, placement, tar
   const scrollRef = useRef<ScrollBoxRenderable | null>(null)
 
   const request = target.request ?? 0
+  const [inspecting, setInspecting] = useLocalState(false)
+  const [sample, setSample] = useLocalState<ReturnType<typeof inspectKey> | null>(null)
+  useEffect(() => {
+    if (!inspecting) return
+    if (!focused) {
+      setInspecting(false)
+      setSample(null)
+      return
+    }
+    setCapture(true)
+    return () => setCapture(false)
+  }, [inspecting, focused, setCapture])
+  useEffect(() => {
+    setInspecting(false)
+    setSample(null)
+  }, [request])
+
   const lifetime = useRef<AbortSignal | null>(null)
   const readSequence = useRef(0)
   const actionBusy = useRef(false)
@@ -171,6 +219,13 @@ export function DiagnosticsView({ services, theme, width, height, placement, tar
   const readDraft = services.composer?.readDraft
   const handleKey = useCallback(
     (key: TuiPluginKeyEvent) => {
+      if (inspecting) {
+        if (key.name === 'escape') {
+          setInspecting(false)
+          setSample(null)
+        } else setSample(inspectKey(key))
+        return true
+      }
       const shortcut = { ...key, meta: key.meta ?? false, option: key.option ?? false }
       if (filtering) {
         if (key.name === 'escape' || key.name === 'return') {
@@ -178,6 +233,11 @@ export function DiagnosticsView({ services, theme, width, height, placement, tar
           return true
         }
         return false
+      }
+      if (key.name === 'i' && !key.ctrl && !key.meta && !key.option && !key.shift && !key.super && !key.hyper) {
+        setSample(null)
+        setInspecting(true)
+        return true
       }
       if (key.name === 'escape' || isShiftedKey(shortcut, 'D') || isCtrlKey(shortcut, 'c')) {
         close()
@@ -288,6 +348,7 @@ export function DiagnosticsView({ services, theme, width, height, placement, tar
     },
     [
       close,
+      inspecting,
       controls,
       compaction,
       filtering,
@@ -312,8 +373,7 @@ export function DiagnosticsView({ services, theme, width, height, placement, tar
 
   const docked = placement !== 'overlay'
   const scrollbarOptions = useMemo(() => ({ trackOptions: { foregroundColor: theme.muted, backgroundColor: theme.surface2 } }), [theme.muted, theme.surface2])
-  if (!session && !offered) return <text fg={theme.dim}>{'  No session selected.'}</text>
-  const overlayWidth = docked ? width : Math.min(76, Math.max(width - 4, 40))
+  const overlayWidth = docked ? width : Math.min(76, Math.max(width - 4, 1))
   const overlayHeight = docked ? height : Math.min(height - 2, 28)
   return (
     <box
@@ -325,6 +385,12 @@ export function DiagnosticsView({ services, theme, width, height, placement, tar
     >
       <box paddingX={1} paddingTop={1} flexDirection="row" gap={1}>
         <text fg={theme.text}>DIAGNOSTICS</text>
+        <KeyHints theme={theme} hint="i Keyboard" onKey={handleKey} />
+        {session && overlayWidth >= 48 && !busy && !loading ? (
+          <text fg={theme.dim} truncate wrapMode="none" width={overlayWidth - 29}>
+            {session.sessionId}
+          </text>
+        ) : null}
         {loading ? <text fg={theme.dim}>· loading…</text> : null}
         {busy ? <text fg={theme.cyan}>· {busy}</text> : null}
       </box>
@@ -358,6 +424,7 @@ export function DiagnosticsView({ services, theme, width, height, placement, tar
         scrollY
         scrollbarOptions={scrollbarOptions}
       >
+        {!session && !offered ? <text fg={theme.dim}>No session selected.</text> : null}
         {shownSections.map((section) => (
           <box key={section.id} flexDirection="column" marginTop={1} flexShrink={0}>
             <box flexShrink={0} height={1}>
@@ -455,6 +522,20 @@ export function DiagnosticsView({ services, theme, width, height, placement, tar
           fg={theme.dim}
         />
       </box>
+      {inspecting ? (
+        <box position="absolute" top={0} left={0} width="100%" height="100%" zIndex={5} backgroundColor={theme.surface} paddingX={1} flexDirection="column">
+          <box flexDirection="row" height={1}>
+            <text fg={theme.cyan}>Keyboard inspector</text>
+            <box flexGrow={1} />
+            <KeyHints theme={theme} hint="Esc back" onKey={handleKey} />
+          </box>
+          <text fg={theme.dim}>{`Focus    Diagnostics · ${placement}`}</text>
+          <text fg={theme.text}>{sample?.label ?? 'Press a key or shortcut'}</text>
+          {sample ? <text fg={theme.muted}>{`Source ${sample.source} · ${sample.type}`}</text> : null}
+          <text fg={theme.dim}>Diagnostics actions paused. Plain text stays hidden.</text>
+          <text fg={theme.dim}>Only keys routed here appear. Try a modified arrow key.</text>
+        </box>
+      ) : null}
     </box>
   )
 }

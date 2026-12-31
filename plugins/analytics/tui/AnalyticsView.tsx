@@ -1,4 +1,5 @@
 /** @jsxImportSource @opentui/react */
+import { actionPointer } from '../../../tui/opentui/shell/sdk'
 import { Chart, plotColumns } from './Chart'
 import { SpanText } from '../../../tui/opentui/shell/sdk'
 import { PopoverDetachButton, popoverFrameCells, popoverRootProps, type TuiThemePalette, KeyHints } from '../../../tui/opentui/shell/sdk'
@@ -210,6 +211,7 @@ export function AnalyticsPopover({
           {([0, 1, 2, 3, 4, 5, 6] as PaneId[]).map((p) => (
             <box
               key={p}
+              onMouse={actionPointer}
               paddingX={popW - frame >= 32 ? 1 : 0}
               backgroundColor={pane === p ? theme.cyan : 'transparent'}
               onMouseDown={(event: { button: number; stopPropagation?: () => void }) => {

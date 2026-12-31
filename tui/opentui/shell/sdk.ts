@@ -23,6 +23,8 @@ export { filterComposerMentionEntries, type ComposerMentionFileEntry } from '../
 export { detectCodeFiletypeFromPath } from '../../../lib/codeLanguages'
 export { MODAL_CONTENT_Z_INDEX } from '../layers'
 export { getProviderAccent } from '../../theme'
+export { useCell, drawn } from '../cell'
+export { actionPointer, cellPointer, textPointer } from '../pointer'
 export { fitText, joinMeta } from '../textLayout'
 export { iconSetSegmentCaps, SEGMENT_CAPS, tuiFileIcon, tuiGitStatusIcon, tuiGlyph, tuiIcon, tuiTreeMarker, type TuiIconName } from '../icons'
 export { tuiIcons, useTuiIcons, useTuiIconSet, useTuiPopupIconSet, type TuiIcons } from '../iconContext'

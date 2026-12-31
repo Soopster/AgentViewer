@@ -1,4 +1,5 @@
 /** @jsxImportSource @opentui/react */
+import { cellPointer } from '../../../tui/opentui/shell/sdk'
 import { useLayoutEffect, useRef } from 'react'
 import { FrameBufferRenderable, parseColor, type MouseEvent } from '@opentui/core'
 import { extend } from '@opentui/react'
@@ -88,6 +89,7 @@ export function Chart({ id, values, width, height, theme, colors, format = fmtNu
       width={Math.max(1, width)}
       height={height}
       flexShrink={0}
+      onMouse={onPick ? cellPointer : undefined}
       onMouseDown={onPick ? pick : undefined}
       onMouseDrag={onPick ? pick : undefined}
     />

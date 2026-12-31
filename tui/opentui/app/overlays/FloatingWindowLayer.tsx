@@ -1,4 +1,5 @@
 /** @jsxImportSource @opentui/react */
+import { grabPointer, resizePointer } from '../../pointer'
 import type { TuiThemePalette } from '../../../theme'
 import React from 'react'
 import { WindowButton } from '../../WindowButton'
@@ -80,6 +81,7 @@ export function FloatingWindowLayer({
                 <>
                   <box
                     id="floating-title-handle"
+                    onMouse={grabPointer}
                     position="absolute"
                     left={left}
                     top={top}
@@ -97,6 +99,7 @@ export function FloatingWindowLayer({
                   </box>
                   <box
                     id="floating-resize"
+                    onMouse={resizePointer}
                     position="absolute"
                     left={left + rect.width - 1}
                     top={top + rect.height - 1}
@@ -151,6 +154,7 @@ export function FloatingWindowLayer({
             {!maximized ? (
               <box
                 id="floating-resize"
+                onMouse={resizePointer}
                 position="absolute"
                 bottom={0}
                 right={0}

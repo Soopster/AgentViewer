@@ -69,7 +69,24 @@ try {
     if (id === 'vertical-tab:18') searches++
     return find(id)
   }
+  const pointers: string[] = []
+  setup.renderer.setMousePointer = (shape) => {
+    pointers.push(shape)
+  }
   const close = rect('vertical-tab-close:19')
+  await act(async () => {
+    await setup.mockMouse.moveTo(4, close.y)
+  })
+  assert.equal(pointers.at(-1), 'grab')
+  await act(async () => {
+    await setup.mockMouse.drag(4, close.y, 9, close.y)
+  })
+  assert.ok(pointers.includes('grabbing'))
+  assert.notEqual(pointers.at(-1), 'grabbing')
+  await act(async () => {
+    await setup.mockMouse.moveTo(close.x + 1, close.y)
+  })
+  assert.equal(pointers.at(-1), 'pointer')
   assert.ok(close.y >= 1 && close.y < 8, 'close target is inside the viewport')
   await act(async () => {
     await setup.mockMouse.click(close.x + 1, close.y)

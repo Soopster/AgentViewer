@@ -1,4 +1,5 @@
 /** @jsxImportSource @opentui/react */
+import { grabPointer } from '../../pointer'
 import { SpanText } from '../../SpanText'
 import path from 'node:path'
 import { sidebarQuietColor } from '../SidebarChrome'
@@ -376,6 +377,7 @@ export function runBuildSidebarRow(ctx: BuildSidebarRowContext, entry: SidebarEn
   const metaWidth = innerWidth - 3 - (activityGlyph ? 2 + glyphGap.length : 0) - (openGlyph ? 2 + glyphGap.length : 0) - teamMark.length - beadMark.length
   return (
     <SidebarSessionRow
+      onMouse={sessionKey(entry.session) === renameSessionKey ? undefined : grabPointer}
       preview={{
         key: entry.key,
         title: retitleCoordinatorSession(formatSessionTitle(entry.session), ctx.coordinatorRunGoals),

@@ -1,4 +1,5 @@
 /** @jsxImportSource @opentui/react */
+import { actionPointer } from './pointer'
 // A title-bar button: dim at rest, lit under the pointer, acting on press. The
 // hover is what tells a terminal user a glyph in a border is clickable at all.
 import { memo, useState } from 'react'
@@ -37,6 +38,7 @@ export const WindowButton = memo(function WindowButton({
   return (
     <box
       id={id}
+      onMouse={actionPointer}
       onMouseOver={() => setHovered(true)}
       onMouseOut={() => setHovered(false)}
       onMouseDown={(event: { button: number; x: number; y: number; stopPropagation?: () => void }) => {

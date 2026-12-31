@@ -1,4 +1,5 @@
 /** @jsxImportSource @opentui/react */
+import { grabPointer } from './pointer'
 import React from 'react'
 import type { TuiThemePalette } from '../theme'
 import { formatSessionTitle } from '../format'
@@ -58,6 +59,7 @@ export const PinnedTabRow = React.memo(function PinnedTabRow({
           <box
             key={key}
             id={`pinned-tab:${key}`}
+            onMouse={grabPointer}
             width={chipWidth}
             marginRight={1}
             backgroundColor={selected ? theme.surface : background}

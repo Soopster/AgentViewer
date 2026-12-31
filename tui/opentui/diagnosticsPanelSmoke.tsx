@@ -131,6 +131,33 @@ try {
   })
   if (!setup.captureCharFrame().includes('COMMANDS')) fail('diagnostics rendered no sections')
 
+  act(() => setup.mockInput.pressKey('i'))
+  await settle()
+  if (!setup.captureCharFrame().includes('Keyboard inspector')) fail('i opens the keyboard inspector')
+  act(() => setup.mockInput.pressKey('c'))
+  await settle()
+  if (!setup.captureCharFrame().includes('Printable') || setup.captureCharFrame().includes('Compaction requested'))
+    fail('typing is private and actions are suppressed')
+  act(() => setup.mockInput.pressArrow('right', { shift: true }))
+  await settle()
+  if (!setup.captureCharFrame().includes('Shift + Right') || !/Source (Kitty|Raw)/.test(setup.captureCharFrame()))
+    fail('inspector shows the parsed key and modifier')
+  act(() => setup.mockInput.pressEscape())
+  await settle()
+  if (!setup.captureCharFrame().includes('COMMANDS')) fail('Escape restores diagnostics')
+  const clickHint = async (label: string) => {
+    const lines = setup.captureCharFrame().split('\n')
+    const y = lines.findIndex((line) => line.includes(label))
+    if (y < 0) fail('Missing ' + label)
+    await act(async () => {
+      await setup.mockMouse.click(lines[y]!.indexOf(label) + 1, y)
+    })
+    await settle()
+  }
+  await clickHint('i Keyboard')
+  if (!setup.captureCharFrame().includes('Press a key or shortcut')) fail('reopening the inspector must clear the previous event')
+  await clickHint('Esc back')
+  if (!setup.captureCharFrame().includes('COMMANDS')) fail('clicking Back returns to diagnostics')
   if (provider !== 'claude') {
     if (!setup.captureCharFrame().includes('12 / 120 tokens')) fail('missing context data')
     act(() => {

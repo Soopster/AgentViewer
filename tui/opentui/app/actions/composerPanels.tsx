@@ -1,4 +1,5 @@
 /** @jsxImportSource @opentui/react */
+import { textPointer } from '../../pointer'
 import type { Cell } from '../../cell'
 import { KeyHints } from '../../mouseKeys'
 import { ComposerListPanel } from '../overlays/ComposerListPanel'
@@ -336,6 +337,7 @@ export function runRenderComposerTextarea(
       ) : null}
       <textarea
         id="composer-textarea"
+        onMouse={textPointer}
         ref={composerTextareaRef}
         focused={composerActive && !windowControlMode}
         width={width === undefined ? undefined : width - (prefix ? 2 : 0)}

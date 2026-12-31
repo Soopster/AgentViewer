@@ -93,3 +93,13 @@ and no frame comparison can see the difference.
   the transcript, so the file-path click must come last or every later click lands
   on the editor — ordered earlier, the negative assertions passed against a
   covered transcript *and kept passing with the drag guard deleted*.
+
+## Pointer feedback and keyboard inspection
+
+- Attach the shared pointer handler to `onMouse`. OpenTUI bubbles this event before the specific hover and click handlers.
+  The innermost control owns the cursor. `verticalTabsSmoke` covers grab, drag and the nested close button.
+- Long paths use native `truncate` with `wrapMode="none"` and a width. Keep the full label in the renderable.
+  File hover only updates the path footer. Session tab hover only updates the title preview.
+- In Diagnostics, `i` opens a temporary inspector. It handles only events routed to that view, masks ordinary text,
+  and clears the last sample on exit. Do not subscribe to global input or retain raw events. `diagnosticsPanelSmoke`
+  checks keyboard and mouse entry, modifier decoding, dismissal and reset.

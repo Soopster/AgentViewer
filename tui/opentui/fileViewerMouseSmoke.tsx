@@ -12,6 +12,8 @@ const fixture = join(root, 'workspace')
 await mkdir(fixture)
 await mkdir(join(root, 'sibling'))
 await writeFile(join(root, 'sibling', 'sibling.txt'), 'SIBLING')
+const longName = 'components-session-workspace-detailed-preview.tsx'
+await writeFile(join(fixture, longName), 'LONG_FILE_PREVIEW')
 await mkdir(join(fixture, 'a-dir'))
 await writeFile(join(fixture, 'a-dir', 'inside.txt'), 'INSIDE_PREVIEW')
 await writeFile(join(fixture, 'b.txt'), 'CLICKED_FILE_PREVIEW\n' + Array.from({ length: 120 }, (_, index) => `preview line ${index}`).join('\n'))
@@ -65,6 +67,12 @@ try {
     }
     try {
       await settle(() => !!node('files-entry:b.txt'), 'listing loads')
+      const longRow = node('files-entry:' + longName)!
+      assert.ok(setup.captureCharFrame().split('\n')[longRow.y]!.includes('.tsx'), setup.captureCharFrame())
+      await act(async () => {
+        await setup.mockMouse.moveTo(longRow.x + 2, longRow.y)
+      })
+      assert.ok(setup.captureCharFrame().includes('preview.tsx'), setup.captureCharFrame())
       await click('files-entry:b.txt')
       await settle(() => setup.captureCharFrame().includes('CLICKED_FILE_PREVIEW'), 'single click previews file')
       assert.equal(edited.length, 0, 'single click does not edit')

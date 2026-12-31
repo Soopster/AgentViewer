@@ -1,5 +1,5 @@
 /** @jsxImportSource @opentui/react */
-import { WindowedRows } from '../../../tui/opentui/shell/sdk'
+import { actionPointer, useCell, drawn, WindowedRows } from '../../../tui/opentui/shell/sdk'
 import { SpanText } from '../../../tui/opentui/shell/sdk'
 import { PopoverDetachButton } from '../../../tui/opentui/shell/sdk'
 import { useWorkspaceState } from '../../../tui/opentui/shell/sdk'
@@ -300,6 +300,7 @@ export function FileViewerPopover({
   const [refreshVersion, setRefreshVersion] = useState(0)
   const [filterMode, setFilterMode] = useState(false)
   const [filter, setFilter] = useWorkspaceState('files:filter', '')
+  const hovered = useCell<FileEntry | null>(null)
   const [previewFocused, setPreviewFocused] = useState(false)
   const [previewExpanded, setPreviewExpanded] = useWorkspaceState('files:previewExpanded', false)
   const [previewWindowStart, setPreviewWindowStart] = useWorkspaceState('files:previewWindowStart', 0)
@@ -646,6 +647,13 @@ export function FileViewerPopover({
   const previewW = previewExpanded ? popW - 2 : Math.max(12, popW - 2 - leftW - middleW)
   const contentH = popH - 6
   const parentPath = dirname(directory)
+  const hoverProps = (entry: FileEntry) => ({
+    onMouse: actionPointer,
+    onMouseOver: () => hovered.set(entry),
+    onMouseOut: () => hovered.set((current) => (current === entry ? null : current)),
+  })
+  useEffect(() => hovered.set(null), [hovered, directory, previewExpanded, filteredEntries, selectedEntry])
+
   // The leading `/` is drawn separately; the root itself adds no segment (as
   // `[directory]` it rendered `///`).
   const parentSegments = directory.split('/').filter(Boolean)
@@ -706,7 +714,9 @@ export function FileViewerPopover({
       <box flexDirection="row" height={contentH}>
         {!previewExpanded && !narrow ? (
           <box width={leftW} border borderStyle="single" borderColor={theme.border} title=" Parent " flexDirection="column">
-            <text fg={theme.dim}>{fitText(parentPath, leftW - 2)}</text>
+            <text fg={theme.dim} truncate wrapMode="none" width={leftW - 2}>
+              {parentPath}
+            </text>
             <scrollbox id="files-parent-scroll" ref={parentScrollRef} scrollY style={{ height: contentH - 3 }}>
               <WindowedRows rows={parentEntries} height={contentH} scrollRef={parentScrollRef}>
                 {(entry) => {
@@ -716,6 +726,9 @@ export function FileViewerPopover({
                     <SpanText
                       key={entry.path}
                       id={`files-parent:${entry.name}`}
+                      {...hoverProps(entry)}
+                      width={leftW - 3}
+                      truncate
                       selectable={false}
                       wrapMode="none"
                       onMouseDown={(event) => {
@@ -727,7 +740,7 @@ export function FileViewerPopover({
                     >
                       <span fg={selected ? theme.cyan : theme.dim}>{`${selected ? '›' : ' '} `}</span>
                       <span fg={iconColor(icon, theme)}>{`${icon.glyph} `}</span>
-                      <span fg={selected ? theme.text : entry.kind === 'directory' ? theme.cyan : theme.muted}>{fitText(entry.name, leftW - 6)}</span>
+                      <span fg={selected ? theme.text : entry.kind === 'directory' ? theme.cyan : theme.muted}>{entry.name}</span>
                     </SpanText>
                   )
                 }}
@@ -760,6 +773,7 @@ export function FileViewerPopover({
                       <box
                         key={entry.path}
                         id={`files-entry:${entry.name}`}
+                        {...hoverProps(entry)}
                         height={1}
                         flexShrink={0}
                         flexDirection="row"
@@ -771,10 +785,10 @@ export function FileViewerPopover({
                           }
                         }}
                       >
-                        <SpanText wrapMode="none" selectable={false}>
+                        <SpanText width={nameWidth + 4} truncate wrapMode="none" selectable={false}>
                           <span fg={selected ? theme.cyan : theme.dim}>{`${selected ? '›' : ' '} `}</span>
                           <span fg={iconColor(icon, theme)}>{`${icon.glyph} `}</span>
-                          <span fg={selected ? theme.text : entry.kind === 'directory' ? theme.cyan : theme.text}>{fitText(entry.name, nameWidth)}</span>
+                          <span fg={selected ? theme.text : entry.kind === 'directory' ? theme.cyan : theme.text}>{entry.name}</span>
                         </SpanText>
                         <box flexGrow={1} />
                         <text fg={theme.dim} selectable={false}>
@@ -811,6 +825,9 @@ export function FileViewerPopover({
                     <SpanText
                       key={entry.path}
                       id={`files-preview-entry:${entry.name}`}
+                      {...hoverProps(entry)}
+                      width={previewW - 3}
+                      truncate
                       wrapMode="none"
                       selectable={false}
                       onMouseDown={(event) => {
@@ -820,7 +837,7 @@ export function FileViewerPopover({
                       }}
                     >
                       <span fg={iconColor(icon, theme)}>{`${icon.glyph} `}</span>
-                      <span fg={entry.kind === 'directory' ? theme.cyan : theme.muted}>{fitText(entry.name, previewW - 5)}</span>
+                      <span fg={entry.kind === 'directory' ? theme.cyan : theme.muted}>{entry.name}</span>
                     </SpanText>
                   )
                 }}
@@ -955,11 +972,15 @@ export function FileViewerPopover({
         </SpanText>
       </box>
       <box height={1} paddingX={1}>
-        <text fg={theme.dim} wrapMode="none">
-          {selectedEntry
-            ? fitText(`${selectedEntry.path}${selectedEntry.kind === 'file' ? `  ${formatSize(selectedEntry.size)}` : ''}`, popW - 4)
-            : 'No selection'}
-        </text>
+        {drawn([hovered], () => {
+          const pointed = hovered.get()
+          const statusEntry = pointed ?? selectedEntry
+          return (
+            <text id="files-path" fg={pointed ? theme.cyan : theme.dim} wrapMode="none" truncate width={popW - 4}>
+              {statusEntry ? statusEntry.path + (statusEntry.kind === 'file' && !pointed ? `  ${formatSize(statusEntry.size)}` : '') : 'No selection'}
+            </text>
+          )
+        })}
       </box>
     </box>
   )

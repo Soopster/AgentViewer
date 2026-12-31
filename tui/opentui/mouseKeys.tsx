@@ -1,4 +1,5 @@
 /** @jsxImportSource @opentui/react */
+import { actionPointer } from './pointer'
 // Mouse for every keyboard affordance. A popover advertises its keys in a hint
 // line ("r refresh · ⏎ open · esc close") and its tabs as "1 Overview 2 Inbox";
 // these primitives draw the same text and turn a click on it into the keystroke
@@ -211,6 +212,7 @@ function HintPieceText({
       wrapMode="none"
       selectable={false}
       flexShrink={0}
+      onMouse={actionPointer}
       onMouseOver={() => setHovered(true)}
       onMouseOut={() => setHovered(false)}
       onMouseDown={(event: { button: number; stopPropagation?: () => void }) => {
@@ -346,6 +348,7 @@ function TabText({ text, selected, fg, theme, onPress }: { text: string; selecte
       selectable={false}
       flexShrink={0}
       attributes={selected ? 1 : 0}
+      onMouse={actionPointer}
       onMouseOver={() => setHovered(true)}
       onMouseOut={() => setHovered(false)}
       onMouseDown={(event: { button: number; stopPropagation?: () => void }) => {

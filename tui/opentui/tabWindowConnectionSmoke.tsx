@@ -35,7 +35,7 @@ const session = (id: string, title: string, lastModified: number): Session => ({
   firstPrompt: title,
   lastModified,
 })
-const ALPHA = session('tabs-border-alpha', 'Alpha session', 1_700_000_000_000)
+const ALPHA = session('tabs-border-alpha', 'Alpha session with a deliberately long title for hover', 1_700_000_000_000)
 const BRAVO = session('tabs-border-bravo', 'Bravo session', 1_600_000_000_000)
 const SESSIONS = () => [{ ...ALPHA }, { ...BRAVO }]
 // The card lookup is handed a session or its info, which has no summary.
@@ -139,6 +139,15 @@ try {
     return Boolean(box && row(box.y).includes('Alpha session') && row(box.y).includes('Bravo session'))
   })
 
+  const stripRect = strip()!
+  await act(async () => {
+    await setup.mockMouse.moveTo(stripRect.x + 2, stripRect.y)
+  })
+  await waitFor('full session title on hover', () => !!rectOf('session-tab-preview') && setup.captureCharFrame().includes('deliberately long title for hover'))
+  await act(async () => {
+    await setup.mockMouse.moveTo(0, 0)
+  })
+  await waitFor('preview dismissed', () => !rectOf('session-tab-preview'))
   // Switch orientation through the actual palette, preserving open sessions.
   await act(async () => {
     setup.mockInput.pressKey('?')
@@ -162,7 +171,7 @@ try {
   await act(async () => {
     await setup.mockMouse.click(alphaRow.x + 4, alphaRow.y)
   })
-  await waitFor('vertical selection', () => setup.captureCharFrame().includes('Alpha session body'))
+  await waitFor('vertical selection', () => setup.captureCharFrame().includes('Alpha session with a deliberately long title for hover body'))
   const bravoRow = rectOf('vertical-tab:1')!
   await act(async () => {
     await setup.mockMouse.click(bravoRow.x + 4, bravoRow.y)

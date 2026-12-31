@@ -1,4 +1,5 @@
 /** @jsxImportSource @opentui/react */
+import { actionPointer } from '../../../tui/opentui/shell/sdk'
 import { WindowedRows } from '../../../tui/opentui/shell/sdk'
 import React from 'react'
 import type { RefObject } from 'react'
@@ -27,7 +28,6 @@ export type GitNavigation = {
   selector?: string
   depth?: number
 }
-const fit = (value: string, columns: number) => (value.length <= columns ? value : `${value.slice(0, Math.max(0, columns - 1))}…`)
 const clean = (value: string) => value.replace(/[\x00-\x1f\x7f]/g, ' ')
 export function GitSidebar({
   theme,
@@ -83,6 +83,7 @@ export function GitSidebar({
     return (
       <box
         id={`git-sidebar-row:${item.id}`}
+        onMouse={actionPointer}
         key={item.id}
         width={width - 1}
         height={1}
@@ -95,8 +96,8 @@ export function GitSidebar({
           onChoose(index)
         }}
       >
-        <text fg={selected || pointed ? theme.cyan : item.kind === 'group' ? theme.muted : theme.text} wrapMode="none">
-          {fit(`${prefix}${clean(item.label)}`, innerWidth)}
+        <text fg={selected || pointed ? theme.cyan : item.kind === 'group' ? theme.muted : theme.text} wrapMode="none" width={innerWidth} truncate>
+          {`${prefix}${clean(item.label)}`}
         </text>
       </box>
     )
@@ -104,8 +105,8 @@ export function GitSidebar({
   return (
     <box id="git-navigation" width={width} height={height} flexShrink={0} overflow="hidden" flexDirection="column" border={[]} backgroundColor={theme.surface2}>
       <box height={2} flexShrink={0} paddingX={1}>
-        <text fg={theme.text} wrapMode="none">
-          <b>{fit(clean(repository), Math.max(1, innerWidth - 3))}</b>
+        <text fg={theme.text} wrapMode="none" width={Math.max(1, innerWidth - 3)} truncate>
+          <b>{clean(repository)}</b>
         </text>
         <box
           id="git-sidebar-collapse"

@@ -1,5 +1,5 @@
 /** @jsxImportSource @opentui/react */
-import { PopoverDetachButton, popoverRootProps, useTuiIcons, KeyHints, WindowedRows } from '../../../tui/opentui/shell/sdk'
+import { actionPointer, textPointer, PopoverDetachButton, popoverRootProps, useTuiIcons, KeyHints, WindowedRows } from '../../../tui/opentui/shell/sdk'
 import { useWorkspaceContext, useWorkspaceState } from '../../../tui/opentui/shell/sdk'
 import { buildEditorFileTree as buildTree, compareEditorPaths, type TreeNode } from './editorFileTree'
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
@@ -5813,6 +5813,7 @@ export function EditorPopover({
             return (
               <box
                 key={tab.path}
+                onMouse={actionPointer}
                 paddingX={1}
                 // Without an explicit row, this box lays its children out in a
                 // column: the `×` then stretches across the whole tab (cross-axis
@@ -5828,6 +5829,8 @@ export function EditorPopover({
               >
                 <text
                   fg={selected ? theme.cyan : theme.dim}
+                  truncate
+                  maxWidth={Math.max(8, Math.floor(width / 3))}
                   wrapMode="none"
                 >{`${icons.nerd ? icons.file(tab.path) : `${selected ? '●' : '○'} `}${basename(tab.path)}${tabDirty ? ` ${icons.g('●')}` : ''} `}</text>
                 <text
@@ -5891,6 +5894,7 @@ export function EditorPopover({
                   return (
                     <box
                       key={row.path}
+                      onMouse={actionPointer}
                       height={1}
                       paddingX={1}
                       backgroundColor={selected ? theme.surface3 : theme.bg}
@@ -5910,8 +5914,8 @@ export function EditorPopover({
                         }
                       }}
                     >
-                      <text fg={selected ? theme.amber : fg} wrapMode="none">
-                        {fitText(`${indent}${glyph} ${row.name}`, explorerWidth - 4)}
+                      <text fg={selected ? theme.amber : fg} wrapMode="none" truncate width={explorerWidth - 4}>
+                        {`${indent}${glyph} ${row.name}`}
                       </text>
                     </box>
                   )
@@ -5936,6 +5940,7 @@ export function EditorPopover({
               >
                 <textarea
                   id="project-editor-textarea"
+                  onMouse={textPointer}
                   ref={setEditorRef}
                   initialValue={activeTab.content}
                   focused={focusPane === 'editor' && active}
@@ -6661,8 +6666,8 @@ export function EditorPopover({
         </box>
       ) : null}
       <box position="absolute" top={1} right={1} height={1} backgroundColor={theme.surface3} paddingX={1}>
-        <text fg={theme.dim} wrapMode="none">
-          {fitText(statusPath, Math.max(12, Math.floor(width * 0.35)))}
+        <text fg={theme.dim} wrapMode="none" truncate width={Math.max(12, Math.floor(width * 0.35))}>
+          {statusPath}
         </text>
       </box>
     </box>

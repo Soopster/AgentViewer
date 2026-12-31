@@ -1,4 +1,5 @@
 /** @jsxImportSource @opentui/react */
+import { grabPointer } from '../../pointer'
 import type { HistoryDirection } from '../../../../lib/earlierHistory'
 import type { TranscriptDiffSource } from '../transcriptDiffState'
 import { type Cell, drawn, type ReadableCell } from '../../cell'
@@ -788,6 +789,7 @@ export function runRenderWindowTabs(ctx: RenderWindowTabsContext, key: string, i
           <box
             key={member}
             id={`window-tab:${member}`}
+            onMouse={grabPointer}
             flexDirection="row"
             flexShrink={0}
             width={each}
