@@ -224,8 +224,8 @@ function NewWorkflow({
       close()
       return true
     }
-    if (key.name === 'f2' || key.name === 'f3' || key.name === 'f4') {
-      setCoordModalFocus(key.name === 'f2' ? 'prompt' : key.name === 'f3' ? 'playbook' : 'launch')
+    if ((key.meta || key.option) && !key.ctrl && !key.shift && /^[123]$/.test(key.name)) {
+      setCoordModalFocus(key.name === '1' ? 'prompt' : key.name === '2' ? 'playbook' : 'launch')
       return true
     }
     if (key.name === 'tab') {

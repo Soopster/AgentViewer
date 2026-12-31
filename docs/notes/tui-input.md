@@ -1,5 +1,9 @@
 # Key hints, chords and links
 
+Keep TUI shortcuts off the function row, which the operating system may own.
+`functionKeySmoke.ts` checks the shell and bundled plugins. Terminal scripting
+can still forward function keys to a program running inside the terminal.
+
 ## Every key hint is a button
 
 `tui/opentui/mouseKeys.tsx` (exported through `shell/sdk`) makes the TUI mouse-drivable without a second action table: `KeyHints` draws a hint line ("r refresh · esc close") whose keys press themselves, `KeyPrompt` a "y/n" question, `ClickableTabs` a numbered tab strip, `rowMouse`/`wheelKeys` list rows (a click selects, a click on the selected row is ⏎), `menuRowMouse`/`pickByArrows` the ↑/↓ menus (composer /, @, history, stash, rewind; question cards), `selectMouse` OpenTUI's `<select>`, which has no mouse of its own. Status-bar segments carry `press` (`inlineSegmentPressProps`).
@@ -25,6 +29,12 @@ ids and labels lived apart, so a renamed command kept its old label.
 `chordHelpSmoke.ts` now asserts both directions for ⌃K against
 `PORTABLE_COMMAND_CHORDS`, which is the dispatcher's own table.
 
+- **Wait for the letter after Shift.** Kitty can send standalone modifier presses
+  between a prefix and its second key. modifyOtherKeys can send a lowercase
+  sequence with Shift set. Resolve case before matching ⌃B commands so X reopens
+  a pane and x closes it. For ⌃B and ⌃K, prefer the terminal's decoded symbol.
+  When only Shift and the base key arrive, use US punctuation so Shift+5
+  splits instead of selecting pane 5. `uppercaseChordSmoke.ts` covers both protocols.
 - **A self-revealed panel must not consume the keystroke it is advertising.**
   Hesitating on a prefix reveals its keys after `CHORD_HELP_REVEAL_MS`; the
   overlay's dismiss branch sits *above* the chord dispatcher, so a panel that

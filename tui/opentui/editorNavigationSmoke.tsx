@@ -244,16 +244,16 @@ process.stdin.on('data', (chunk) => {
     const problemDeadline = performance.now() + 8_000
     while (performance.now() < problemDeadline) {
       act(() => {
-        handleKey?.(key('f7'))
+        handleKey?.(key('g', { meta: true }))
       })
       await settle(120)
       if (setup.captureCharFrame().includes('first fake problem')) break
     }
     const problemFrame = setup.captureCharFrame()
     if (!problemFrame.includes('first fake problem') || !problemFrame.includes('second fake problem')) {
-      throw new Error(`F7 did not list the file’s diagnostics:\n${problemFrame}`)
+      throw new Error(`Alt+G did not list the file’s diagnostics:\n${problemFrame}`)
     }
-    console.log('F7 lists every diagnostic in the file, not just the first.')
+    console.log('Alt+G lists every diagnostic in the file, not just the first.')
 
     await press(key('down'))
     await press(key('return'))

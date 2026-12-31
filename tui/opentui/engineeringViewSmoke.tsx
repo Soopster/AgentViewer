@@ -207,9 +207,9 @@ const settle = async () => {
     await new Promise((resolve) => setTimeout(resolve, 1200))
   })
 }
-const press = async (key: string) => {
+const press = async (key: string, meta = false) => {
   await act(async () => {
-    setup.mockInput.pressKey(key)
+    setup.mockInput.pressKey(key, { meta })
   })
   await settle()
 }
@@ -243,7 +243,7 @@ try {
   const inspector = setup.renderer.root.findDescendantById('engineering-inspector')
   if (width === 200 && !inspector) throw new Error('Wide view did not mount inspector')
   if (width < 132 && inspector) throw new Error('Narrow view squeezed in an inspector')
-  await press('F8')
+  await press('8', true)
   await act(async () => {
     setup.mockInput.pressEnter()
   })
@@ -264,7 +264,7 @@ try {
   await settle()
   if (width === 200) {
     // Per-file git actions run against the fixture repository and report what they did.
-    await press('F8')
+    await press('8', true)
     await press('s')
     if (!setup.captureCharFrame().includes('Staged review-me.ts')) throw new Error(`Stage did not report:\n${setup.captureCharFrame()}`)
     const staged = runFixture('git', ['status', '--porcelain'], { cwd: fixtureDirectory, encoding: 'utf8' }).stdout
@@ -290,7 +290,7 @@ try {
     })
     await settle()
   }
-  await press('F8')
+  await press('8', true)
   await press(']')
   await settle()
   frame = setup.captureCharFrame()
@@ -299,9 +299,9 @@ try {
     setup.mockInput.pressEscape()
   })
   await settle()
-  await press('F9')
+  await press('9', true)
   if (!setup.renderer.root.findDescendantById('engineering-terminal')) throw new Error('Terminal drawer inaccessible')
-  await press('F9')
+  await press('9', true)
   if (setup.renderer.root.findDescendantById('engineering-terminal')) throw new Error('Terminal drawer did not close')
   if (width === 200) {
     const click = async (id: string) => {
@@ -361,9 +361,9 @@ try {
     const dockWidth = setup.renderer.root.findDescendantById('engineering-inspector')!.width
     const headerRow = setup.captureCharFrame().split('\n')[0] ?? ''
     if (/\b(Build|Review|Agents)\b/.test(headerRow)) throw new Error('Separate engineering presets remain in the header')
-    await press('F7')
+    await press('7', true)
     if (setup.renderer.root.findDescendantById('engineering-inspector')) throw new Error('Focus did not hide docked inspector')
-    await press('F7')
+    await press('7', true)
     if (setup.renderer.root.findDescendantById('engineering-inspector')!.width !== dockWidth) throw new Error('Focus changed saved inspector width')
     if (!setup.captureCharFrame().includes('Application-recorded checks')) throw new Error('Focus changed selected inspector tab')
     await click('engineering-inspector-expand')

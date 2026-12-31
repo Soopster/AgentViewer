@@ -4,6 +4,37 @@ import { listPluginCommands } from '../../lib/plugins/catalog'
 
 export type ShortcutKeyEvent = Pick<KeyEvent, 'ctrl' | 'meta' | 'name' | 'option' | 'sequence' | 'shift'>
 
+// modifyOtherKeys and CSI-u can send Shift with just the base key. Only
+// assume US punctuation when the terminal supplied no distinct shifted text.
+const shiftedSymbols: Record<string, string> = {
+  '`': '~',
+  '1': '!',
+  '2': '@',
+  '3': '#',
+  '4': '$',
+  '5': '%',
+  '6': '^',
+  '7': '&',
+  '8': '*',
+  '9': '(',
+  '0': ')',
+  '-': '_',
+  '=': '+',
+  '[': '{',
+  ']': '}',
+  '\\': '|',
+  ';': ':',
+  "'": '"',
+  ',': '<',
+  '.': '>',
+  '/': '?',
+}
+
+export function chordSequence(key: Pick<ShortcutKeyEvent, 'name' | 'shift' | 'sequence'>): string {
+  if (!key.shift || key.name.length !== 1 || (key.sequence && key.sequence !== key.name)) return key.sequence
+  return shiftedSymbols[key.name] ?? key.name.toUpperCase()
+}
+
 export function isCtrlKey(key: ShortcutKeyEvent, char: string): boolean {
   const normalized = char.toLowerCase()
   const code = normalized.charCodeAt(0)

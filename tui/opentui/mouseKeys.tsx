@@ -88,7 +88,6 @@ export function keyFromLabel(label: string): SyntheticKey | null {
   if (NAMED[lower]) return key(NAMED[lower]![0], NAMED[lower]![1])
   if (NAMED[raw]) return key(NAMED[raw]![0], NAMED[raw]![1])
   if (ARROWS[raw]) return key(ARROWS[raw]!, '')
-  if (/^F([1-9]|1[0-2])$/.test(raw)) return key(raw.toLowerCase(), '')
   const shifted = raw.startsWith('⇧') ? raw.slice(1) : raw.toLowerCase().startsWith('shift+') ? raw.slice(6) : null
   if (shifted !== null) {
     if (ARROWS[shifted]) return key(ARROWS[shifted]!, '', { shift: true })

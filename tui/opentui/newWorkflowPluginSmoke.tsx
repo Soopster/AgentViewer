@@ -138,9 +138,9 @@ const waitFor = async (label: string, test: () => boolean) => {
   }
   throw new Error(`${label}\n${screen()}`)
 }
-const press = async (name: string, ctrl = false) => {
+const press = async (name: string, ctrl = false, meta = false) => {
   await act(async () => {
-    keys({ name, sequence: name, ctrl, shift: false })
+    keys({ name, sequence: name, ctrl, meta, shift: false })
   })
   await settle()
 }
@@ -191,15 +191,15 @@ if (width >= 150 && height >= 38) {
   await settle()
   await type('Verify output')
   assert.equal(screen().split('Verify output').length, 3, 'editing a check from the summary updates both columns')
-  await press('f2')
+  await press('1', false, true)
 }
 await type(' NATIVE-DRAFT')
 await waitFor('native prompt typed', () => screen().includes('NATIVE-DRAFT'))
-await press('f4')
+await press('3', false, true)
 assert(screen().includes('LAUNCH SUMMARY') && submissions.length === 0, 'review reveals summary without launching')
-await press('f3')
+await press('2', false, true)
 assert(screen().includes('Playbook') && screen().includes('LAUNCH WORKFLOW'), 'setup is reachable with the launch action pinned')
-await press('f2')
+await press('1', false, true)
 assert(screen().includes('NATIVE-DRAFT'), 'brief shortcut returns to the draft')
 await act(async () => {
   changeAccount('personal')

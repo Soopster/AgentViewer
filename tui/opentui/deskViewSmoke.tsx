@@ -188,7 +188,7 @@ const settle = async (ms = 60) => {
     await setup.flush()
   })
 }
-const press = async (name: string, extra: Partial<{ ctrl: boolean; shift: boolean; sequence: string }> = {}) => {
+const press = async (name: string, extra: Partial<{ ctrl: boolean; shift: boolean; sequence: string; meta: boolean }> = {}) => {
   act(() => {
     keyHandler?.({ name, ctrl: false, shift: false, sequence: name.length === 1 ? name : '', ...extra })
   })
@@ -220,6 +220,12 @@ if (hex(spanAt(39, 1).bg) !== DESK_COLORS.cancelRed) fail(`CANCEL key is not red
 const monitorHeaderRow = frame.split('\n').findIndex((line) => line.includes('TICKER'))
 const tickerCol = frame.split('\n')[monitorHeaderRow].indexOf('TICKER')
 if (hex(spanAt(monitorHeaderRow, tickerCol).fg) !== DESK_COLORS.amber) fail('column headings are not amber')
+
+await press('?')
+assert(setup.captureCharFrame().includes('1) HELP'))
+assert(setup.captureCharFrame().includes('Alt+1'))
+await press('1', { meta: true })
+assert(setup.captureCharFrame().includes('1) MON'))
 
 // Autocomplete: a partial mnemonic lists functions; ⏎ takes the highlighted one.
 await type('mo')

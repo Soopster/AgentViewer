@@ -237,7 +237,7 @@ try {
   await drag('pane-resize-files', 0, 3)
   await drag('pane-resize-files', 0, -3)
   await act(async () => {
-    setup.mockInput.pressKey('F9')
+    setup.mockInput.pressKey('9', { meta: true })
   })
   await settle(200)
   const drawer = node('engineering-terminal')
@@ -245,7 +245,7 @@ try {
   if (node('engineering-terminal').height !== drawer.height + 4) throw new Error('Terminal drawer did not grow')
   await drag('pane-resize-drawer', 0, 4)
   await act(async () => {
-    setup.mockInput.pressKey('F9')
+    setup.mockInput.pressKey('9', { meta: true })
   })
   await settle()
   await act(async () => {

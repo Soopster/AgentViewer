@@ -13,7 +13,7 @@ import { interruptTuiSessionTurn } from '../../../../lib/tui/service'
 import { transcriptWindowCommand } from '../../transcriptWindowInput'
 import { type Session } from '../../../../lib/types'
 import { chordUnknownKeyNotice, COMMAND_CHORD_MAP, type ChordMap, type ChordHelpState } from '../../chordHelp'
-import { portableChordCommand, portableCommandChord } from '../../shortcutKeys'
+import { chordSequence, portableChordCommand, portableCommandChord } from '../../shortcutKeys'
 import { type WindowItem, type PaneFocus, type NoticeTone } from '../types'
 import { TASK_PANEL_RESIZE_STEP } from '../layoutConstants'
 import { sessionKey } from '../sessionList'
@@ -198,6 +198,7 @@ export function handleGlobalChordKeys({
   // terminal input. Ctrl+K followed by a printable command key gives Windows
   // and other legacy terminals an unambiguous path to those same actions.
   if (commandChordPending && !windowControlsBlocked) {
+    sequence = chordSequence(key)
     handled(() => {
       setCommandChordPending(false)
       if (key.name === 'escape' || isCtrl('c') || isCtrl('g')) {

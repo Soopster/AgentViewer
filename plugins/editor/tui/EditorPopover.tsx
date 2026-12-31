@@ -397,7 +397,7 @@ const EDITOR_COMMANDS: readonly EditorCommand[] = [
   { id: 'restart-lsp', label: 'Developer: Restart Language Server', detail: 'Alt+R / Ctrl+Shift+R', keywords: 'lsp recover reconnect typescript' },
   { id: 'signature-help', label: 'IntelliSense: Signature Help', detail: 'Alt+K / Ctrl+Shift+Space', keywords: 'parameters function call lsp' },
   { id: 'new-file', label: 'File: New File', detail: 'Ctrl+N', keywords: 'create explorer path' },
-  { id: 'rename-file', label: 'File: Rename Explorer File', detail: 'Explorer F2', keywords: 'move path' },
+  { id: 'rename-file', label: 'File: Rename Explorer File', detail: 'Explorer Alt+E', keywords: 'move path' },
   { id: 'delete-file', label: 'File: Delete Explorer File', detail: 'Explorer Delete', keywords: 'remove path' },
   { id: 'find', label: 'Edit: Find in File', detail: 'Ctrl+F', keywords: 'search text' },
   { id: 'replace', label: 'Edit: Replace in File', detail: 'Ctrl+R', keywords: 'search substitute replace all' },
@@ -407,14 +407,14 @@ const EDITOR_COMMANDS: readonly EditorCommand[] = [
   { id: 'toggle-final-newline', label: 'Toggle Final Newline on Save', detail: '', keywords: 'eof newline posix save' },
   { id: 'goto-symbol', label: 'Go to Symbol in File', detail: 'Ctrl+Shift+O', keywords: 'outline function class method jump navigate @' },
   { id: 'goto-workspace-symbol', label: 'Go to Symbol in Workspace', detail: 'Alt+O', keywords: 'outline function class method project search @@' },
-  { id: 'show-problems', label: 'Problems: Show List', detail: 'F7', keywords: 'error warning issue diagnostics panel list' },
-  { id: 'next-diagnostic', label: 'Problems: Next Diagnostic', detail: 'F8', keywords: 'error warning issue' },
-  { id: 'previous-diagnostic', label: 'Problems: Previous Diagnostic', detail: 'Shift+F8', keywords: 'error warning issue' },
+  { id: 'show-problems', label: 'Problems: Show List', detail: 'Alt+G', keywords: 'error warning issue diagnostics panel list' },
+  { id: 'next-diagnostic', label: 'Problems: Next Diagnostic', detail: 'Alt+N', keywords: 'error warning issue' },
+  { id: 'previous-diagnostic', label: 'Problems: Previous Diagnostic', detail: 'Alt+B', keywords: 'error warning issue' },
   { id: 'show-hover', label: 'IntelliSense: Show Hover', detail: 'Ctrl+K', keywords: 'type documentation symbol' },
-  { id: 'goto-definition', label: 'Go to Definition', detail: 'F12', keywords: 'lsp symbol declaration jump' },
-  { id: 'find-references', label: 'Find All References', detail: 'Shift+F12', keywords: 'lsp symbol usages' },
-  { id: 'goto-implementation', label: 'Go to Implementation', detail: 'Ctrl+F12', keywords: 'lsp symbol implementation jump' },
-  { id: 'rename-symbol', label: 'Rename Symbol', detail: 'F2', keywords: 'lsp refactor workspace edit' },
+  { id: 'goto-definition', label: 'Go to Definition', detail: 'Alt+D', keywords: 'lsp symbol declaration jump' },
+  { id: 'find-references', label: 'Find All References', detail: 'Alt+Y', keywords: 'lsp symbol usages' },
+  { id: 'goto-implementation', label: 'Go to Implementation', detail: 'Alt+X', keywords: 'lsp symbol implementation jump' },
+  { id: 'rename-symbol', label: 'Rename Symbol', detail: 'Alt+E', keywords: 'lsp refactor workspace edit' },
   { id: 'code-actions', label: 'Quick Fix and Code Actions', detail: 'Alt+.', keywords: 'lsp fix refactor action' },
   { id: 'format-document', label: 'Format Document', detail: 'Shift+Alt+F', keywords: 'lsp formatting indent' },
   { id: 'project-search', label: 'Search: Find in Project', detail: 'Alt+/', keywords: 'live grep workspace quickfix text' },
@@ -456,7 +456,7 @@ const EDITOR_COMMANDS: readonly EditorCommand[] = [
   { id: 'jump-forward', label: 'Go Forward', detail: 'Alt+T', keywords: 'navigate history next location jump' },
   { id: 'toggle-velocity', label: 'Editor: Toggle Velocity Scrolling', detail: 'Explorer Shift+V', keywords: 'accelerate navigation scroll' },
   { id: 'command-palette', label: 'View: Command Palette', detail: 'Ctrl+Shift+P', keywords: 'commands run action palette' },
-  { id: 'show-shortcuts', label: 'Help: Keyboard Shortcuts', detail: 'F1 / Explorer ?', keywords: 'keys bindings reference cheatsheet help' },
+  { id: 'show-shortcuts', label: 'Help: Keyboard Shortcuts', detail: 'Alt+H / Explorer ?', keywords: 'keys bindings reference cheatsheet help' },
   { id: 'ask-explain', label: 'Agent: Explain', detail: '^A e', keywords: 'composer prompt describe understand llm send' },
   { id: 'ask-fix', label: 'Agent: Fix', detail: '', keywords: 'composer prompt bug repair' },
   { id: 'ask-test', label: 'Agent: Write Tests', detail: '', keywords: 'composer prompt unit test coverage' },
@@ -468,7 +468,7 @@ const EDITOR_COMMANDS: readonly EditorCommand[] = [
 
 type EditorShortcutGroup = { title: string; entries: readonly (readonly [string, string])[] }
 
-// The full reference lives behind F1 rather than under the buffer: a wall of
+// The full reference lives behind Alt+H rather than under the buffer: a wall of
 // every binding is not something an engineer reads, and it costs three rows of
 // the code they are actually looking at.
 const EDITOR_SHORTCUT_GROUPS: readonly EditorShortcutGroup[] = [
@@ -483,7 +483,7 @@ const EDITOR_SHORTCUT_GROUPS: readonly EditorShortcutGroup[] = [
       ['^⇧T', 'Reopen closed tab'],
       ['^Tab / ^PgUp/PgDn', 'Switch tabs'],
       ['^Q', 'Close editor'],
-      ['F2 / Del (explorer)', 'Rename / delete file'],
+      ['Alt+E / Del (explorer)', 'Rename / delete file'],
     ],
   },
   {
@@ -514,8 +514,8 @@ const EDITOR_SHORTCUT_GROUPS: readonly EditorShortcutGroup[] = [
       ['^⇧O / Alt+O', 'Symbol in file / workspace'],
       ['^M', 'Matching bracket'],
       ['^T / Alt+T', 'Go back / forward'],
-      ['F7', 'Problem list'],
-      ['F8 / ⇧F8', 'Next / previous problem'],
+      ['Alt+G', 'Problem list'],
+      ['Alt+N / Alt+B', 'Next / previous problem'],
       ['Alt+←/→', 'Move by word'],
       ['Home / End', 'Line start / end'],
       ['^Home / ^End', 'Buffer start / end'],
@@ -540,8 +540,8 @@ const EDITOR_SHORTCUT_GROUPS: readonly EditorShortcutGroup[] = [
       ['Tab / ⏎', 'Accept (⏎ once list is engaged)'],
       ['^K', 'Hover'],
       ['Alt+K / ^⇧Space', 'Signature help'],
-      ['F12 / ⇧F12 / ^F12', 'Definition / references / implementation'],
-      ['F2', 'Rename symbol'],
+      ['Alt+D / Alt+Y / Alt+X', 'Definition / references / implementation'],
+      ['Alt+E', 'Rename symbol'],
       ['Alt+.', 'Quick fix'],
       ['⇧Alt+F', 'Format document'],
       ['Alt+R / ^⇧R', 'Restart language server'],
@@ -555,7 +555,7 @@ const EDITOR_SHORTCUT_GROUPS: readonly EditorShortcutGroup[] = [
       ['Alt+Z', 'Word wrap'],
       ['Alt+V', 'Vim mode'],
       ['⇧V (explorer)', 'Velocity scrolling'],
-      ['F1', 'This reference'],
+      ['Alt+H', 'This reference'],
     ],
   },
   {
@@ -1466,7 +1466,7 @@ export function EditorPopover({
   const [syntaxSuspended, setSyntaxSuspended] = useState(false)
   const [closeConfirm, setCloseConfirm] = useState(false)
   const [shortcutsOpen, setShortcutsOpen] = useState(false)
-  // Stepping through problems one at a time (F8) answers "what is the next
+  // Stepping through problems one at a time (Alt+N) answers "what is the next
   // error"; it never answers "how many, and where". The list does, and shares
   // `diagnosticCursor` with the stepper so the two agree about where you are.
   const [problemsOpen, setProblemsOpen] = useState(false)
@@ -1756,7 +1756,7 @@ export function EditorPopover({
   const footerShortcutRows = useMemo(
     () =>
       packFooterShortcuts(
-        ['^S save', '^P open', '^⇧P commands', '^F find', '^Space complete', '^/ comment', 'F12 definition', '⇧Z zen', 'F1 help', '^Q exit'],
+        ['^S save', '^P open', '^⇧P commands', '^F find', '^Space complete', '^/ comment', 'Alt+D definition', '⇧Z zen', 'Alt+H help', '^Q exit'],
         Math.max(20, width - 4),
       ),
     [width],
@@ -4561,6 +4561,7 @@ export function EditorPopover({
     (key: EditorKeyEvent): boolean => {
       const sequence = key.sequence ?? ''
       const alt = Boolean(key.option || key.meta)
+      const altKey = alt && !key.ctrl && !key.shift ? key.name : ''
       if (alt && key.name === 'v') {
         toggleVimMode()
         return true
@@ -4568,10 +4569,12 @@ export function EditorPopover({
       // ⌃A is a prefix, the Git panel's `?` menu keys after it. Not Alt+letter
       // or function keys: macOS and terminals claim those before the app sees them.
       if (askChordRef.current) {
+        if (key.name === 'leftshift' || key.name === 'rightshift') return true
         askChordRef.current = false
-        const intent = SELECTION_ASK_INTENTS.find((entry) => entry.key === key.name && !key.ctrl && !alt && !key.shift)
+        const letter = key.name.toLowerCase()
+        const intent = SELECTION_ASK_INTENTS.find((entry) => entry.key === letter && !key.ctrl && !alt)
         if (intent) askAgent(intent.intent)
-        else if (key.name === 'h' && !key.ctrl && !alt) openFileHistory()
+        else if (letter === 'h' && !key.ctrl && !alt) openFileHistory()
         else if (key.name === 'return' || key.name === 'linefeed') openQuick('>Agent: ')
         else setMessage('Ask cancelled')
         return true
@@ -4602,7 +4605,7 @@ export function EditorPopover({
         return true
       }
       if (problemsOpen) {
-        if (key.name === 'escape' || key.name === 'f7') {
+        if (key.name === 'escape' || altKey === 'g') {
           setProblemsOpen(false)
           return true
         }
@@ -4977,13 +4980,13 @@ export function EditorPopover({
           setBlockSelection(null)
         }
       }
-      if (key.name === 'f2') {
+      if (altKey === 'e') {
         if (focusPane === 'explorer') openFilePrompt('rename')
         else void requestRename()
         return true
       }
-      if (key.name === 'f12') {
-        void requestSymbolNavigation(key.ctrl ? 'implementation' : key.shift ? 'references' : 'definition')
+      if (altKey === 'd' || altKey === 'y' || altKey === 'x') {
+        void requestSymbolNavigation(altKey === 'x' ? 'implementation' : altKey === 'y' ? 'references' : 'definition')
         return true
       }
       if (alt && key.shift && key.name === 'f') {
@@ -5227,7 +5230,7 @@ export function EditorPopover({
         toggleExplorer()
         return true
       }
-      if (key.name === 'f1') {
+      if (altKey === 'h') {
         setShortcutsOpen(true)
         return true
       }
@@ -5257,12 +5260,12 @@ export function EditorPopover({
         jumpToMatchingBracket()
         return true
       }
-      if (key.name === 'f7') {
+      if (altKey === 'g') {
         openProblems()
         return true
       }
-      if (key.name === 'f8') {
-        navigateDiagnostic(key.shift ? -1 : 1)
+      if (altKey === 'n' || altKey === 'b') {
+        navigateDiagnostic(altKey === 'b' ? -1 : 1)
         return true
       }
       if (key.ctrl && key.name === 'k') {
@@ -5686,7 +5689,7 @@ export function EditorPopover({
 
   const counts = useMemo(() => diagnosticCounts(diagnostics), [diagnostics])
   // Only the toggles that are on earn status-bar space; the bindings that turn
-  // them on live in the F1 reference.
+  // them on live in the Alt+H reference.
   const enabledToggles = [
     wordWrapEnabled ? 'Wrap' : null,
     saveHygiene.formatOnSave ? 'Format on save' : null,
@@ -6206,7 +6209,7 @@ export function EditorPopover({
           flexDirection="column"
           title={` Problems ${problemCursor + 1}/${diagnostics.length}${counts.errors > 0 ? ` · ${counts.errors} error${counts.errors === 1 ? '' : 's'}` : ''}${counts.warnings > 0 ? ` · ${counts.warnings} warning${counts.warnings === 1 ? '' : 's'}` : ''} `}
         >
-          <KeyHints hint={'Enter jump · ↑↓ select · F8 next · Esc close'} theme={theme} fg={theme.dim} />
+          <KeyHints hint={'Enter jump · ↑↓ select · Esc close'} theme={theme} fg={theme.dim} />
           <box flexGrow={1} flexDirection="row">
             <scrollbox flexGrow={1} scrollAcceleration={scrollAcceleration}>
               {diagnostics.slice(problemWindowStart, problemWindowStart + PROBLEM_VISIBLE_ROWS).map((diagnostic, visibleIndex) => {

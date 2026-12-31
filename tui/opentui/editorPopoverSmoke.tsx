@@ -230,7 +230,7 @@ process.stdin.on('data', (chunk) => {
     await new Promise((resolve) => setTimeout(resolve, 2_000))
     await setup.flush()
     const initialFrame = setup.captureCharFrame()
-    for (const expected of ['EDITOR', 'EXPLORER', 'main.ts', 'INSERT', '^P open', '^Space complete', 'F1 help', '⇧Z zen']) {
+    for (const expected of ['EDITOR', 'EXPLORER', 'main.ts', 'INSERT', '^P open', '^Space complete', 'Alt+H help', '⇧Z zen']) {
       if (!initialFrame.includes(expected)) throw new Error(`Missing ${expected} from editor frame:\n${initialFrame}`)
 
       // The footer stays one compact row; the full reference is behind `?` from
@@ -294,7 +294,7 @@ process.stdin.on('data', (chunk) => {
     })
     await flush(setup, 150)
     const zenFrame = setup.captureCharFrame()
-    if (zenFrame.includes('EXPLORER') || zenFrame.includes('F1 help') || zenFrame.includes('EDITOR ')) {
+    if (zenFrame.includes('EXPLORER') || zenFrame.includes('Alt+H help') || zenFrame.includes('EDITOR ')) {
       throw new Error(`Shift+Z did not maximise the buffer:\n${zenFrame}`)
     }
     if (!zenFrame.includes('Ln ') || !zenFrame.includes('Zen (Esc)') || !zenFrame.includes('main.ts')) {
@@ -306,7 +306,7 @@ process.stdin.on('data', (chunk) => {
     })
     await flush(setup, 150)
     const restoredFrame = setup.captureCharFrame()
-    if (!restoredFrame.includes('EXPLORER') || !restoredFrame.includes('F1 help')) {
+    if (!restoredFrame.includes('EXPLORER') || !restoredFrame.includes('Alt+H help')) {
       throw new Error(`Escape did not restore the editor chrome:\n${restoredFrame}`)
     }
     const restoredRows = restoredFrame.split('\n').filter((row) => /\d+ const /.test(row)).length
@@ -1372,11 +1372,11 @@ process.stdin.on('data', (chunk) => {
     })
     await setup.flush()
     act(() => {
-      handleKey?.({ name: 'f2', ctrl: false, shift: false, sequence: '' })
+      handleKey?.({ name: 'e', meta: true, ctrl: false, shift: false, sequence: '' })
     })
     await flush(setup, 200)
     if (!setup.captureCharFrame().includes('Rename symbol') || !setup.captureCharFrame().includes('answer')) {
-      throw new Error(`F2 did not prepare a symbol rename:\n${setup.captureCharFrame()}`)
+      throw new Error(`Alt+E did not prepare a symbol rename:\n${setup.captureCharFrame()}`)
     }
     for (let index = 0; index < 'answer'.length; index += 1) {
       act(() => {
@@ -1397,14 +1397,14 @@ process.stdin.on('data', (chunk) => {
       !navigationOrigin.plainText.includes('= renamedAnswer + 1') ||
       !setup.captureCharFrame().includes('Renamed symbol to')
     ) {
-      throw new Error(`F2 rename did not apply all active-buffer workspace edits: ${JSON.stringify(navigationOrigin?.plainText)}`)
+      throw new Error(`Alt+E rename did not apply all active-buffer workspace edits: ${JSON.stringify(navigationOrigin?.plainText)}`)
     }
     act(() => {
       navigationOrigin?.setCursor(1, 25)
     })
     await setup.flush()
     act(() => {
-      handleKey?.({ name: 'f12', ctrl: false, shift: false, sequence: '' })
+      handleKey?.({ name: 'd', meta: true, ctrl: false, shift: false, sequence: '' })
     })
     await flush(setup, 300)
     const definitionEditor = setup.renderer.root.findDescendantById('project-editor-textarea') as TextareaRenderable | null
@@ -1415,7 +1415,9 @@ process.stdin.on('data', (chunk) => {
       definitionEditor.logicalCursor.row !== 0 ||
       definitionEditor.logicalCursor.col !== 13
     ) {
-      throw new Error(`F12 did not jump to the LSP definition: ${JSON.stringify({ frame: setup.captureCharFrame(), cursor: definitionEditor?.logicalCursor })}`)
+      throw new Error(
+        `Alt+D did not jump to the LSP definition: ${JSON.stringify({ frame: setup.captureCharFrame(), cursor: definitionEditor?.logicalCursor })}`,
+      )
     }
     act(() => {
       handleKey?.({ name: 't', ctrl: true, shift: false, sequence: '\u0014' })
@@ -1428,12 +1430,12 @@ process.stdin.on('data', (chunk) => {
       )
     }
     act(() => {
-      handleKey?.({ name: 'f12', ctrl: false, shift: true, sequence: '' })
+      handleKey?.({ name: 'y', meta: true, ctrl: false, shift: false, sequence: '' })
     })
     await flush(setup, 250)
     const referencesFrame = setup.captureCharFrame()
     if (!referencesFrame.includes('references 1/2') || !referencesFrame.includes('second.ts:1:14')) {
-      throw new Error(`Shift+F12 did not show the multi-location reference picker:\n${referencesFrame}`)
+      throw new Error(`Alt+Y did not show the multi-location reference picker:\n${referencesFrame}`)
     }
     act(() => {
       handleKey?.({ name: 'escape', ctrl: false, shift: false, sequence: '\u001b' })

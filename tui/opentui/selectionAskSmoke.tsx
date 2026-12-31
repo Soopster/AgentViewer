@@ -146,6 +146,10 @@ try {
     assert(second.unsaved === true, 'an edited buffer was not reported as unsaved')
     assert(closes === 1, 'the editor closed over an unsaved buffer')
     console.log('With nothing selected the caret line goes, and an unsaved buffer keeps the editor open.')
+    await press({ name: 'a', ctrl: true, sequence: '\x01' })
+    await press({ name: 'leftshift', shift: true })
+    await press({ name: 'r', shift: true, sequence: 'R' })
+    assert(requests[2]?.intent === 'review', 'Shift followed by R should reach the review chord')
     console.log('Selection ask smoke passed')
   } finally {
     act(() => setup.renderer.destroy())

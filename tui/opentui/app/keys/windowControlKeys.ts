@@ -14,7 +14,7 @@ import { type RightPanelSurfaceKind } from '../../../../lib/rightPanel'
 import { type SendState, type Session } from '../../../../lib/types'
 import { type SplitPaneOrientation } from '../../splitPaneState'
 import { chordUnknownKeyNotice, COMMAND_CHORD_MAP, SPLIT_CHORD_MAP, type ChordMap, type ChordHelpState } from '../../chordHelp'
-import { portableChordCommand, portableCommandChord } from '../../shortcutKeys'
+import { chordSequence, portableChordCommand, portableCommandChord } from '../../shortcutKeys'
 import { type WindowItem, type PaneFocus, type NoticeTone } from '../types'
 import { type WindowSurfaceId } from '../SplitTranscriptPane'
 
@@ -206,6 +206,12 @@ export function handleWindowControlKeys({
   cycleSplitPaneSession: () => void
   toggleVoice: () => void
 }): boolean {
+  // Kitty can report the modifier press before the chord's actual second key.
+  if ((splitChordPending || commandChordPending) && !windowControlsBlocked && /^(left|right)(shift|ctrl|alt|super|hyper|meta)$/.test(key.name)) {
+    handled(() => {})
+    return true
+  }
+  if (splitChordPending || commandChordPending || windowControlMode) sequence = chordSequence(key)
   // Controls must precede captured shell/browser/editor input. Higher-priority
   // dialogs are excluded synchronously, before the cleanup effect runs.
   if (!windowControlsBlocked && windowControlMode) {
@@ -218,7 +224,7 @@ export function handleWindowControlKeys({
         }
         return
       }
-      const command = windowManagementKey(key)
+      const command = windowManagementKey({ ...key, sequence })
       if (command?.kind !== 'action' || !WINDOW_CONTROL_ACTIONS.find((action) => action.id === command.action)?.resize) endWindowResizeGroup()
       if (!command) return
       if (command.kind === 'exit') leaveWindowControls()
@@ -262,7 +268,7 @@ export function handleWindowControlKeys({
     return true
   }
   // ⌃⇧W: the open popover into a window, or a focused popover window back to full screen.
-  if (isCtrlShift('w')) {
+  if (!splitChordPending && isCtrlShift('w')) {
     const popover = openPopoverKind()
     if (popover) {
       handled(() => openPopoverWindow(popover))

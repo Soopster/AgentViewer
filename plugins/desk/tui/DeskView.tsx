@@ -98,7 +98,7 @@ const TAPE_STEP_MS = 250
 const NOW_TICK_MS = 30_000
 const UPTICK_HOLD_MS = 120_000
 
-type DeskKeyEvent = { name: string; ctrl: boolean; shift: boolean; meta?: boolean; sequence: string }
+type DeskKeyEvent = { name: string; ctrl: boolean; shift: boolean; meta?: boolean; option?: boolean; sequence: string }
 
 export type DeskViewProps = {
   sessions: Session[]
@@ -750,12 +750,13 @@ export function DeskView({
         runCommand('OPEN')
         return
       }
-      const fKey = key.name.match(/^f(\d{1,2})$/)
-      if (fKey) {
-        const number = Number(fKey[1])
-        const order = DESK_FUNCTIONS.filter((fn) => fn.id !== 'HELP')
-        const fn = number === 1 ? 'HELP' : order[number - 2]?.id
-        if (fn) setPanelFunction(focusIndex, fn)
+      if (key.sequence === '?' && !key.ctrl && !key.meta && !key.option) {
+        setPanelFunction(focusIndex, 'HELP')
+        return
+      }
+      if ((key.meta || key.option) && !key.ctrl && !key.shift && /^[1-9]$/.test(key.name)) {
+        const fn = DESK_FUNCTIONS[Number(key.name) - 1]
+        if (fn) setPanelFunction(focusIndex, fn.id)
         return
       }
       if (key.name === 'up' || key.name === 'down') {
@@ -1018,7 +1019,7 @@ const DeskKeyStrip = memo(function DeskKeyStrip({
       <box flexDirection="row">
         <KeyChip label="ESC" caption="CANCEL" bg={DESK_COLORS.cancelRed} fg={DESK_COLORS.white} onKey={onKey} />
         <KeyChip label="⏎" caption="GO" bg={DESK_COLORS.goGreen} fg={DESK_COLORS.white} onKey={onKey} />
-        <KeyChip label="F1" caption="HELP" bg={DESK_COLORS.goGreen} fg={DESK_COLORS.white} onKey={onKey} />
+        <KeyChip label="?" caption="HELP" bg={DESK_COLORS.goGreen} fg={DESK_COLORS.white} onKey={onKey} />
         <KeyChip label="⌫" caption="MENU" bg={DESK_COLORS.goGreen} fg={DESK_COLORS.white} onKey={onKey} />
         <KeyChip label="TAB" caption="PANEL" bg={DESK_COLORS.yellow} onKey={onKey} />
         {compact ? null : <KeyChip label="^L" caption="LAYOUT" bg={DESK_COLORS.yellow} onKey={onKey} />}

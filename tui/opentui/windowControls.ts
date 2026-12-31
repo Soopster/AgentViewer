@@ -138,7 +138,8 @@ export function windowManagementKey(
   if (['left', 'right', 'up', 'down'].includes(key.name)) return { kind: 'direction', direction: key.name as WindowDirection, swap: key.shift }
   if (key.name === 'tab') return { kind: 'cycle', direction: key.shift ? -1 : 1 }
   if (/^[0-9]$/.test(key.sequence)) return { kind: 'select', number: Number(key.sequence) }
-  const action = WINDOW_CONTROL_ACTIONS.find((action) => action.keys === key.sequence || action.keys === key.name)
+  const pressed = key.name === 'space' ? 'space' : key.sequence || key.name
+  const action = WINDOW_CONTROL_ACTIONS.find((action) => action.keys === pressed)
   return action ? { kind: 'action', action: action.id } : null
 }
 

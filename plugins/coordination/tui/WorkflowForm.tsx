@@ -246,13 +246,13 @@ export function WorkflowForm({
               <text fg={theme.text} wrapMode="none">
                 LAUNCH A WORKFLOW
               </text>
-              {contentWidth >= 70 ? (
+              {contentWidth >= 79 ? (
                 <box flexDirection="row">
                   {(
                     [
-                      ['prompt', 'F2 Brief'],
-                      ['playbook', 'F3 Setup'],
-                      ['launch', 'F4 Review'],
+                      ['prompt', 'Alt+1 Brief'],
+                      ['playbook', 'Alt+2 Setup'],
+                      ['launch', 'Alt+3 Review'],
                     ] as const
                   ).map(([target, label]) => (
                     <text
@@ -265,7 +265,7 @@ export function WorkflowForm({
                 </box>
               ) : null}
               <text fg={theme.muted} wrapMode="none">
-                {fitText(workspaceLabel, Math.max(1, contentWidth - 53)).trimEnd()}
+                {fitText(workspaceLabel, Math.max(1, contentWidth - 62)).trimEnd()}
               </text>
             </box>
             <scrollbox

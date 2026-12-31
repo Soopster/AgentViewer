@@ -808,15 +808,17 @@ export function buildHelpTable(): DeskTable {
   return {
     columns: [
       { title: 'FUNC', width: 5 },
+      { title: 'KEY', width: 6 },
       { title: 'TITLE', width: 19 },
       { title: 'WHAT IT SHOWS', width: 'flex' },
     ],
     summary: [{ text: 'TYPE A FUNCTION AND <GO>  ·  N <GO> PICKS ROW N  ·  LAY 1-6 <GO>  ·  OPEN · THEME · EXIT', tone: 'label' }],
-    rows: DESK_FUNCTIONS.map((fn) => ({
+    rows: DESK_FUNCTIONS.map((fn, index) => ({
       key: `help:${fn.id}`,
       functionId: fn.id,
       cells: [
         { text: fn.id, tone: 'key', bold: true },
+        { text: `Alt+${index + 1}`, tone: 'label' },
         { text: fn.title.toUpperCase(), tone: 'text' },
         { text: fn.description, tone: 'flat' },
       ],

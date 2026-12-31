@@ -53,7 +53,7 @@ import {
 } from './workbenchModel'
 export type { EngineeringCheck } from './workbenchModel'
 
-export type EngineeringKey = { name: string; sequence: string; ctrl: boolean; shift: boolean; meta?: boolean }
+export type EngineeringKey = { name: string; sequence: string; ctrl: boolean; shift: boolean; meta?: boolean; option?: boolean }
 export type EngineeringKeyHandler = (key: EngineeringKey) => boolean | 'input'
 const EMPTY_PROCESSES: readonly ManagedProcess[] = []
 const NO_SUBSCRIBE = () => () => {}
@@ -523,19 +523,20 @@ export function EngineeringFrame(given: Props) {
             : []
   const handler: EngineeringKeyHandler = (key) => {
     if (!active || props.blocked) return false
-    if (key.name === 'f7') {
+    const alt = (key.meta || key.option) && !key.ctrl && !key.shift
+    if (alt && key.name === '7') {
       setPreferences((previous) => ({ ...previous, focusMode: !engineeringFocusMode(previous) }))
       setFocused(null)
       setCompactOpen(false)
       return true
     }
-    if (key.name === 'f9') {
+    if (alt && key.name === '9') {
       setPreferences((previous) => ({ ...previous, drawerOpen: !previous.drawerOpen, focusMode: false }))
       setCompactOpen(false)
       focus('terminal')
       return true
     }
-    if (key.name === 'f8') {
+    if (alt && key.name === '8') {
       if (props.inspectorWindowOpen && focused === 'inspector') props.onInspectorLeave?.()
       else if (focused) setFocused(null)
       else {
@@ -968,7 +969,7 @@ export function EngineeringFrame(given: Props) {
               : notice
                 ? ` ${notice.text}`
                 : focused !== 'inspector'
-                  ? ' F8 focus inspector'
+                  ? ' Alt+8 focus inspector'
                   : preferences.inspector === 'work'
                     ? ' 1 Brief · 2 Catch up · 3 Evidence · 4 Agents'
                     : preferences.inspector === 'changes'
