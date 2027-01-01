@@ -18,8 +18,12 @@ Needs [Bun](https://bun.sh) 1.5 or later, which runs everything here. Node is no
 ```bash
 bun install
 bun run tui        # terminal app
+npm run chat       # lightweight chat, shared compiled TUI bundle
+npm run chat:dev   # chat directly from source
 bun run dev        # web app on http://localhost:3000
 ```
+
+Chat opens a provider picker. To skip it, run `npm run chat -- --provider codex`. Press Left in an empty composer to open recent sessions. Ctrl+T opens a tab. Click a tab or use Ctrl+N and Ctrl+P to restore its transcript and draft. Ctrl+W closes the current tab. Use `/provider`, `/model` and `/view` to choose an agent, model and transcript and composer style.
 
 The commands below use `brumby`. Run `bun link` in a checkout to put it on your `PATH`. From a published package the same entry points are `bunx @soopster/brumby` (terminal) and `bunx @soopster/brumby web` (web daemon).
 

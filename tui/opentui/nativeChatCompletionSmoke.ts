@@ -23,6 +23,10 @@ const setup = await testRender(null, {
   consoleMode: 'disabled',
   exitOnCtrlC: false,
 })
+// The test renderer has no physical terminal to erase. Drop prior screen commits.
+setup.renderer.resetSplitFooterForReplay = () => {
+  setup.externalOutput.take()
+}
 const keys = setup.mockInput
 const frame = () => setup.captureCharFrame()
 const output = () =>
@@ -56,7 +60,7 @@ let sessions = 0
 const sent: unknown[] = []
 const models: unknown[] = []
 try {
-  mountChat(
+  await mountChat(
     setup.renderer,
     { provider: 'codex', cwd },
     {
@@ -68,7 +72,16 @@ try {
         }
       },
       async readTuiSessions() {
-        return [{ provider: 'codex', sessionId: 'past', customTitle: 'Earlier work', cwd }]
+        return [
+          ...Array.from({ length: 100 }, (_, i) => ({
+            provider: 'codex' as const,
+            sessionId: 'old' + i,
+            customTitle: 'Other session ' + i,
+            cwd,
+            lastModified: Date.now() - (i + 1) * 86400000,
+          })),
+          { provider: 'codex', providerInstanceId: 'codex', sessionId: 'past', customTitle: 'Earlier work', createdAt: new Date().toISOString(), cwd },
+        ]
       },
       async readTuiSessionDetail(session) {
         if (session.sessionId !== 'past') throw Error('Read failed')
@@ -101,6 +114,22 @@ try {
       },
     },
   )
+  await step(() => keys.pressArrow('left'))
+  assert.match(frame(), /› Earlier work +now/)
+  assert.equal(frame().split('chat-complete-').length - 1, 2)
+  const lines = frame().split('\n')
+  assert.equal(lines.find((line) => line.includes('Earlier work'))?.indexOf('now'), lines.find((line) => line.includes('Other session 0'))?.indexOf('24h'))
+  await step(() => keys.pressKey('\x1b[6~'))
+  assert.match(frame(), /10\/101/)
+  await step(() => keys.pressKey('\x1b[5~'))
+  assert.match(frame(), /› Earlier work/)
+  setup.resize(36, 12)
+  await step()
+  assert.match(frame(), /Earlier work +now/)
+  setup.resize(80, 24)
+  await step()
+  await step(() => keys.pressEscape())
+  assert.doesNotMatch(frame(), /Earlier work/)
   await type('/')
   assert.match(frame(), /\/help/)
   assert.match(frame(), /\/new/)
@@ -117,7 +146,7 @@ try {
   await expectOutput(/example file\.ts/)
   await type('/diff')
   await enter()
-  await expectOutput(/changed/)
+  await expectOutput(/1 -hello\s+1 \+changed/)
   mkdirSync('docs')
   for (let i = 0; i < 153; i++) writeFileSync('docs/page-' + i + '.md', 'hello')
   execFileSync('git', ['add', 'docs'])
@@ -168,6 +197,13 @@ try {
     assert(result.includes(expected), command + ' ' + result)
   }
   assert.equal(sent.length, 2)
+  await type('/new')
+  await enter()
+  await step(() => keys.pressArrow('left'))
+  await enter()
+  assert.match(output(), /Saved reply/)
+  assert.match(frame(), /Earlier work/)
+  assert.doesNotMatch(frame(), /codex\|codex/)
   await type('/model')
   await enter()
   assert.match(frame(), /model-y/)
@@ -177,9 +213,9 @@ try {
   for (const text of ['first', 'again', '/model missing', 'still', '/model MODEL-X', 'changed', '/model default', 'reset', '/model model-y', '/new', 'fresh']) {
     await type(text)
     await enter()
+    if (text === '/model missing') assert.match(output(), /No model matches/)
   }
   assert.deepEqual(models.slice(2), ['model-y', 'model-y', 'model-y', 'model-x', undefined, undefined])
-  assert.match(output(), /No model matches/)
 } finally {
   await act(async () => setup.renderer.destroy())
 }

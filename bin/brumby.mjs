@@ -597,7 +597,7 @@ if (command === '-h' || command === '--help' || command === 'help') {
   process.exitCode = 0
 } else if (command === 'chat' && (args.includes('--help') || args.includes('-h'))) {
   console.log(
-    'Usage: brumby chat [--provider <name>] [--instance <id>] [--session <id>] [--attach <url|port>]\nStart a chat in terminal scrollback or continue a session. Enter sends, Ctrl+C stops a turn, /exit quits.',
+    'Usage: brumby chat [--source] [--provider <name>] [--instance <id>] [--session <id>] [--attach <url|port>]\nStart a chat in terminal scrollback or continue a session. Enter sends, Ctrl+C stops a turn, /exit quits. Use --source to skip the cached bundle.',
   )
 } else if (command === 'pair') {
   await runPairCommand(args.slice(1))
@@ -805,7 +805,8 @@ Run \`brumby coord <subcommand> --help\` for subcommand-specific options.`)
   trackExit(child)
 } else {
   const parsed = parseArgs(args)
-  const forwarded = parsed.forwarded.filter((arg) => arg !== '--daemon')
+  const sourceChat = command === 'chat' && parsed.forwarded.includes('--source')
+  const forwarded = parsed.forwarded.filter((arg) => arg !== '--daemon' && !(sourceChat && arg === '--source'))
   let attach = parsed.attach
   // `--daemon`: the work is hosted by a background daemon this window only
   // attaches to, so closing the window leaves turns and teammates running.
@@ -825,7 +826,7 @@ Run \`brumby coord <subcommand> --help\` for subcommand-specific options.`)
   // allocates an Error per JSX element for owner stacks — ~6,000 per session
   // opened) but broke running the TUI, because NODE_ENV reaches far more than
   // React: everything else the app and its dependencies load reads it too.
-  const entrypoint = tuiEntrypoint(BUN)
+  const entrypoint = tuiEntrypoint(BUN, sourceChat ? { ...process.env, BRUMBY_TUI_BUNDLE: '0' } : process.env)
   const tuiEnv = withTuiAllocatorEnv(process.env, tuiEngineEnv(entrypoint, BUN))
   if (attachUrl) tuiEnv.BRUMBY_ATTACH = attachUrl
   if (args.includes('--no-mouse')) tuiEnv.BRUMBY_DISABLE_MOUSE = '1'

@@ -89,6 +89,7 @@
     "desktop:build": "bun run build && bun run desktop:prepare && tauri build",
     "tui": "bun ./bin/brumby.mjs",
     "chat": "bun ./bin/brumby.mjs chat",
+    "chat:dev": "bun ./bin/brumby.mjs chat --source",
     "tui:dev": "bun --watch ./tui/opentui/main.tsx",
     "tui:spaces:smoke": "bun run ./tui/opentui/spacesSmoke.ts && bun run ./tui/opentui/spacesBackgroundSmoke.ts && bun run ./tui/opentui/spacesRenderSmoke.tsx && bun run ./tui/opentui/spacesFloatSmoke.tsx && bun run ./tui/opentui/spacesListSmoke.tsx && bun run ./tui/opentui/workspaceOverviewActionSmoke.tsx",
     "icons:smoke": "bun run ./tui/opentui/iconSetSmoke.tsx",

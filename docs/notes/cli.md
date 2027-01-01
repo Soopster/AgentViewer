@@ -20,4 +20,4 @@ The launcher starts a bundle built from this checkout and builds one first when 
   earlier bundle, builds twice.
 - `BRUMBY_TUI_BUNDLE=0 bun run tui` runs the source instead. Half-built folders of a builder that is gone are removed (`pruneBundles`).
 
-`brumby chat [--provider <name>] [--instance <id>] [--session <id>]` uses the same TUI bundle and attach handling. The main entry branches before starting the full workspace and transcript worker. See `tui-terminal.md` for controls and scrollback behavior.
+`brumby chat [--provider <name>] [--instance <id>] [--session <id>]` uses the same TUI bundle and attach handling. In a checkout, `npm run chat` and `bun run chat` use the same AOT-first bundle as the full TUI. Use `npm run chat:dev` or `brumby chat --source` to skip bundle preparation. Without `--provider`, chat opens a provider and account picker. Pass options with `npm run chat -- --provider codex`. The main entry branches before starting the full workspace and transcript worker. See `tui-terminal.md` for controls and scrollback behavior.

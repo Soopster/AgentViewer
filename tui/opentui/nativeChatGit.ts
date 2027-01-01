@@ -1,3 +1,4 @@
+import { highlightCodeLine, languageForPath } from './app/codeHighlight'
 import { bold, fg, StyledText, type CliRenderer } from '@opentui/core'
 import { runGitCommandStrict } from '../../lib/gitNodeProvider'
 import { isConflictEntry, parseStatusEntries, renameLabel } from '../../lib/gitWorkspaceStatus'
@@ -71,11 +72,30 @@ export async function showChatGit(renderer: CliRenderer, cwd: string, command: '
 
   const lines = sections.filter(Boolean).join('\n').split('\n')
   if (!lines[0]) return print(renderer, 'No staged or unstaged tracked changes', theme.muted)
-  const parts = lines.slice(0, 80).map((line, i) => {
-    const color =
-      line.startsWith('@@') || line.startsWith('diff --git') ? theme.cyan : line.startsWith('+') ? theme.green : line.startsWith('-') ? theme.red : theme.text
-    return fg(color)((i ? '\n' : '') + clean(line.length > 500 ? line.slice(0, 499) + '…' : line))
-  })
+  const parts = []
+  let lang: ReturnType<typeof languageForPath> = null
+  let hunk: { before: number; after: number } | undefined
+  for (const raw of lines.slice(0, 80)) {
+    const line = clean(raw.length > 500 ? raw.slice(0, 499) + '…' : raw)
+    const prefix: string = parts.length ? '\n' : ''
+    const start = line.match(/^@@ -(\d+)(?:,\d+)? \+(\d+)/)
+    if (start) hunk = { before: Number(start[1]), after: Number(start[2]) }
+    else if (hunk && /^[+ -]/.test(line)) {
+      const sign = line[0]!
+      const number = sign === '-' ? hunk.before : hunk.after
+      if (sign !== '-') hunk.after++
+      if (sign !== '+') hunk.before++
+      const color = sign === '-' ? theme.red : sign === '+' ? theme.green : theme.dim
+      parts.push(fg(color)(prefix + String(number).padStart(4) + ' ' + sign))
+      const code = line.slice(1)
+      if (lang && sign !== '-') for (const part of highlightCodeLine(code, lang, theme)) parts.push(fg(part.fg)(part.text))
+      else parts.push(fg(sign === '-' ? theme.muted : theme.text)(code))
+      continue
+    } else if (!line.startsWith('\\')) hunk = undefined
+    if (line.startsWith('diff --git')) lang = null
+    if (line.startsWith('+++ b/')) lang = languageForPath(line.slice(6).trimEnd())
+    parts.push(fg(start || line.startsWith('diff --git') ? theme.cyan : line === 'Staged' || line === 'Unstaged' ? theme.amber : theme.muted)(prefix + line))
+  }
   if (lines.length > 80) parts.push(fg(theme.amber)('\n… ' + (lines.length - 80) + ' more lines · open Git in the full TUI'))
   print(renderer, new StyledText(parts))
 }

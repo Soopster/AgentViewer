@@ -1,4 +1,5 @@
 import { type CliRenderer } from '@opentui/core'
+import { sessionActivityMs } from './app/sessionList'
 import type { Session, AgentProvider } from '../../lib/types'
 import { chatTheme, print, promptText } from './nativeChatTranscript'
 import { fitText } from './textLayout'
@@ -8,6 +9,17 @@ export type ChatReads = Pick<
   'readTuiSessions' | 'readTuiSessionDetail' | 'readTuiSessionBookmarkIds' | 'readTuiSessionDiagnostics'
 >
 
+export async function recentChatSessions(service: ChatReads, target: { provider: AgentProvider; providerInstanceId?: string }) {
+  const rows = await service.readTuiSessions(target.provider, target.providerInstanceId)
+  return rows
+    .filter(
+      (row) =>
+        (!row.provider || row.provider === target.provider) &&
+        (!target.providerInstanceId || (row.providerInstanceId ?? target.provider) === target.providerInstanceId),
+    )
+    .sort((a, b) => sessionActivityMs(b) - sessionActivityMs(a))
+}
+
 export function sessionCommands(renderer: CliRenderer, service: ChatReads, target: { provider: AgentProvider; providerInstanceId?: string }) {
   let recent: Session[] = []
   return async (command: string, arg: string, session: Session | undefined) => {
@@ -15,8 +27,7 @@ export function sessionCommands(renderer: CliRenderer, service: ChatReads, targe
     const note = (message: string) => print(renderer, message, theme.muted)
     if (command === '/recent') {
       recent = []
-      const sessions = await service.readTuiSessions(target.provider, target.providerInstanceId)
-      recent = sessions.filter((row) => !row.provider || row.provider === target.provider).slice(0, 10)
+      recent = (await recentChatSessions(service, target)).slice(0, 10)
       if (!recent.length) return note('No recent sessions for ' + target.provider)
       note('Recent · ' + target.provider + ' · /resume <number>')
       for (const [index, row] of recent.entries()) {

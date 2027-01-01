@@ -99,6 +99,15 @@ export function terminalSelectionColors(theme: TuiThemePalette): SelectionColors
     selectionFg: theme.text,
   }
 }
+export function promptBandBackground(theme: TuiThemePalette, band: ViewCardStyle['promptBand']) {
+  if (band === 'raised') return theme.surface3
+  if (band === 'contrast') return mixHexColor(theme.text, theme.bg, 0.36) ?? theme.surface3
+  if (band === 'faint') return mixHexColor(theme.text, theme.bg, 0.13) ?? theme.surface2
+  if (band === 'soft') return mixHexColor(theme.text, theme.bg, 0.2) ?? theme.surface2
+  if (band === 'surface') return theme.surface2
+  return band === 'continuous' ? continuousUserBackground(theme) : streamUserBackground(theme)
+}
+
 // opencode sets a prompt on a panel a shade away from the page rather than on a
 // tint of the accent, so the rule carries the colour and the band stays quiet.
 export function continuousUserBackground(theme: TuiThemePalette): string {

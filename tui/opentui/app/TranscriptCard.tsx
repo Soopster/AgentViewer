@@ -58,8 +58,7 @@ import {
   streamLandmarkText,
   streamLineMarker,
   mixHexColor,
-  continuousUserBackground,
-  streamUserBackground,
+  promptBandBackground,
   streamContinuationMarker,
   transcriptBackground,
   diffRowBackground,
@@ -1081,24 +1080,7 @@ export function TranscriptCardInner({
     const streamRendersSomething = streamHasBody || streamLandmarks.length > 0
     // User prompts get a full-width tinted band plus an accent rail so they
     // remain obvious even in palettes whose base user background is subtle.
-    const streamBg =
-      card.role === 'user' && !plainPrompt
-        ? viewStyle.promptBand === 'raised'
-          ? theme.surface3
-          : viewStyle.promptBand === 'contrast'
-            ? (mixHexColor(theme.text, theme.bg, 0.36) ?? theme.surface3)
-            : viewStyle.promptBand === 'faint'
-              ? (mixHexColor(theme.text, theme.bg, 0.13) ?? theme.surface2)
-              : viewStyle.promptBand === 'soft'
-                ? (mixHexColor(theme.text, theme.bg, 0.2) ?? theme.surface2)
-                : viewStyle.promptBand === 'surface'
-                  ? theme.surface2
-                  : viewStyle.promptBand === 'continuous'
-                    ? continuousUserBackground(theme)
-                    : streamUserBackground(theme)
-        : hasCursor
-          ? theme.surface2
-          : undefined
+    const streamBg = card.role === 'user' && !plainPrompt ? promptBandBackground(theme, viewStyle.promptBand) : hasCursor ? theme.surface2 : undefined
     return (
       <box
         id={`${hasExtras ? 'card-content' : 'card'}:${card.key}`}

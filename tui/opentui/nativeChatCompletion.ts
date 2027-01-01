@@ -8,7 +8,9 @@ import { fitText, textWidth } from './textLayout'
 const local: SlashCommandSuggestion[] = [
   { command: '/help', description: 'Show chat shortcuts' },
   { command: '/new', description: 'Start a fresh chat' },
+  { command: '/provider', argumentHint: '[name]', description: 'Switch provider or account' },
   { command: '/model', argumentHint: '[name]', description: 'Choose a model' },
+  { command: '/view', argumentHint: '[name]', description: 'Change transcript style' },
   { command: '/history', description: 'List recent prompts' },
   { command: '/recent', description: 'List recent sessions' },
   { command: '/resume', argumentHint: '<number or ID>', description: 'Switch conversation' },
@@ -61,26 +63,36 @@ export function chatCompletion(renderer: CliRenderer, input: TextareaRenderable,
     token = '',
     start = 0,
     message = ''
+  let heading = '',
+    subtitle = '',
+    pageSize = 1
   let timer: ReturnType<typeof setTimeout> | undefined
   let generation = 0
-  function paint() {
+  function paint(reserved = 0) {
     const theme = chatTheme(renderer)
-    const height = Math.min(4, Math.max(1, renderer.terminalHeight - 6), message ? 1 : choices.length)
-    menu.height = height
-    const offset = Math.max(0, selected - height + 1)
-    const parts = []
+    const room = Math.max(1, renderer.terminalHeight - 6 - reserved)
+    const header = heading && room > 1 ? 1 : 0
+    const height = Math.min(heading ? 9 : 4, room - header, message ? 1 : choices.length)
+    menu.height = height + header
+    pageSize = Math.max(1, height)
+    const offset = heading ? Math.min(choices.length - height, Math.floor(selected / pageSize) * pageSize) : Math.max(0, selected - height + 1)
+    const title = heading + ' · ' + (selected + 1) + '/' + choices.length + (subtitle ? ' · ' + subtitle : '')
+    const columns = heading === 'Recent sessions' ? Math.min(54, Math.max(1, renderer.width - (renderer.width >= 48 ? 26 : 12))) : 0
+    const parts = header ? [bold(fg(theme.amber)(fitText(title, renderer.width).trimEnd() + '\n'))] : []
     for (let i = offset; i < offset + height && !message; i++) {
       const item = choices[i]!
-      const label = fitText(item.label, Math.max(1, renderer.width - 2)).trimEnd()
+      const label = columns ? fitText(item.label, columns) : fitText(item.label, Math.max(1, renderer.width - 2)).trimEnd()
       const detail = fitText(item.detail, Math.max(0, renderer.width - textWidth(label) - 4)).trimEnd()
       if (i !== offset) parts.push(fg(theme.dim)('\n'))
       parts.push(i === selected ? bold(fg(theme.cyan)('› ' + label)) : fg(theme.text)('  ' + label))
-      if (detail) parts.push(fg(theme.muted)('  ' + detail))
+      if (detail) parts.push(fg(theme.muted)('  ' + clean(detail).replace(/[\n\t]/g, ' ')))
     }
     menu.content = new StyledText(message ? [fg(theme.muted)(message)] : parts)
-    return height
+    return height + header
   }
   function close() {
+    heading = ''
+    subtitle = ''
     clearTimeout(timer)
     generation++
     choices = []
@@ -127,7 +139,7 @@ export function chatCompletion(renderer: CliRenderer, input: TextareaRenderable,
   }
   input.onContentChange = sync
   input.onCursorChange = sync
-  renderer.once('destroy', close)
+  menu.once('destroyed', close)
   function pick(enter: boolean) {
     sync()
     const item = choices[selected]
@@ -162,6 +174,16 @@ export function chatCompletion(renderer: CliRenderer, input: TextareaRenderable,
     menu,
     paint,
     pick,
+    showChoices(items: Choice[], index = 0, title = '', context = '') {
+      close()
+      token = ''
+      choices = items
+      heading = title
+      subtitle = context
+      selected = Math.max(0, index)
+      update()
+    },
+    isOpen: () => !!(choices.length || message),
     showModels(models: SessionModelInfo[], current: string | null, choose: (value: string | undefined) => void) {
       close()
       token = ''
@@ -177,7 +199,13 @@ export function chatCompletion(renderer: CliRenderer, input: TextareaRenderable,
       )
       update()
     },
+    paged: () => !!heading && choices.length > pageSize,
     handle(key: string) {
+      if (heading && (key === 'pageup' || key === 'pagedown')) {
+        selected = Math.min(choices.length - 1, Math.max(0, selected + (key === 'pageup' ? -pageSize : pageSize)))
+        update()
+        return true
+      }
       if (!['up', 'down', 'tab', 'escape'].includes(key)) return false
       sync()
       if (!choices.length && !message) return false
